@@ -10,6 +10,16 @@ fn cli(root: &Path, args: &[&str]) -> Output {
         .output()
         .unwrap()
 }
+fn assert_ios_launch_files(root: &Path) {
+    let project = root.join("ios/FieldNotes.xcodeproj/project.pbxproj");
+    let project = std::fs::read_to_string(project).unwrap();
+    assert!(project.contains("EweLaunch/Launch.xcassets"));
+    assert!(project.contains("INFOPLIST_FILE = App/Info.plist;"));
+    let launch = std::fs::read_to_string(root.join("ios/App/Info.plist")).unwrap();
+    assert!(launch.contains("<key>UILaunchScreen</key>"));
+    assert!(launch.contains("<string>EweSplash</string>"));
+}
+
 #[test]
 fn compose_every_selection_and_share_native_inputs() {
     for mask in 1..8 {
@@ -36,6 +46,32 @@ fn compose_every_selection_and_share_native_inputs() {
         assert!(root.join("application/src/lib.rs").is_file());
         assert!(root.join("application/resources.toml").is_file());
         assert_eq!(root.join("native-core/Cargo.toml").is_file(), mask & 6 != 0);
+        let shared_manifest = std::fs::read_to_string(root.join("application/Cargo.toml")).unwrap();
+        let shared_build = std::fs::read_to_string(root.join("application/build.rs")).unwrap();
+        let shared_resource = shared_manifest
+            .lines()
+            .find(|line| line.starts_with("foundation_resources = "))
+            .unwrap();
+        let (resource_source, _) = shared_resource.split_once(", default-features = ").unwrap();
+        if mask & 1 != 0 {
+            let web_manifest = std::fs::read_to_string(root.join("web/Cargo.toml")).unwrap();
+            let browser_resource = web_manifest
+                .lines()
+                .find(|line| line.starts_with("foundation_resources = "))
+                .unwrap();
+            assert!(browser_resource.starts_with(resource_source));
+            assert!(browser_resource.contains(r#"features = ["browser-package"]"#));
+        }
+        assert!(shared_manifest.contains("features = [\"build\""));
+        assert_eq!(shared_manifest.contains("mobile-launch"), mask & 6 != 0);
+        assert_eq!(
+            shared_build.contains("launch::stage_from_cargo"),
+            mask & 6 != 0
+        );
+        assert_eq!(
+            shared_build.contains("var_os(\"CARGO_MANIFEST_DIR\")"),
+            mask & 6 != 0
+        );
         if mask & 6 != 0 {
             let theme = std::fs::read_to_string(root.join("public/launch-theme.toml")).unwrap();
             assert!(theme.contains("[background]"));
@@ -46,10 +82,31 @@ fn compose_every_selection_and_share_native_inputs() {
                 assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
             }
             let core = std::fs::read_to_string(root.join("native-core/Cargo.toml")).unwrap();
+            let native_source = core
+                .lines()
+                .find_map(|line| line.strip_prefix("foundation_ui_native = "))
+                .unwrap()
+                .strip_suffix(" }")
+                .unwrap();
+            assert!(native_source.contains(r#"tag = "native-ui-v"#));
+            assert_eq!(
+                resource_source,
+                format!("foundation_resources = {native_source}")
+            );
             assert!(!core.contains("foundation_resources"));
+        } else {
+            assert_eq!(
+                resource_source,
+                r#"foundation_resources = { version = "0.1.1""#
+            );
         }
         if mask & 2 != 0 {
             assert!(root.join("android/.gitignore").is_file());
+            let manifest =
+                std::fs::read_to_string(root.join("android/app/src/main/AndroidManifest.xml"))
+                    .unwrap();
+            assert!(manifest.contains("@style/EweLaunchTheme"));
+            assert!(manifest.contains("@mipmap/ewe_launcher"));
             assert!(
                 std::fs::read_to_string(root.join("android/app/build.gradle.kts"))
                     .unwrap()
@@ -57,10 +114,71 @@ fn compose_every_selection_and_share_native_inputs() {
             );
         }
         if mask & 4 != 0 {
-            assert!(root.join("ios/FieldNotes.xcodeproj").is_dir());
+            assert_ios_launch_files(&root);
         }
         assert!(!cli(tmp.path(), &args).status.success());
     }
+}
+#[test]
+fn server_mobile_projects_use_the_shared_startup_error() {
+    let tmp = tempfile::tempdir().unwrap();
+    let result = cli(
+        tmp.path(),
+        &[
+            "new",
+            "--name",
+            "RemoteNotes",
+            "--target",
+            "android",
+            "--target",
+            "ios",
+            "--app-id",
+            "dev.example.remotenotes",
+            "--host",
+            "server",
+        ],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let root = tmp.path().join("RemoteNotes");
+    let android = std::fs::read_to_string(
+        root.join("android/app/src/main/kotlin/ewe/starter/MainActivity.kt"),
+    )
+    .unwrap();
+    assert!(
+        android.find("installSplashScreen()").unwrap() < android.find("super.onCreate").unwrap()
+    );
+    assert!(android.contains("toHttpUrlOrNull()"));
+    assert!(android.contains("EweStartupView("));
+
+    let main_manifest = root.join("android/app/src/main/AndroidManifest.xml");
+    assert!(std::fs::read_to_string(main_manifest)
+        .unwrap()
+        .contains("@xml/ewe_server_network"));
+    let config = root.join("android/app/src/main/res/xml/ewe_server_network.xml");
+    let config = std::fs::read_to_string(config).unwrap();
+    assert!(config.contains("<domain includeSubdomains=\"false\">10.0.2.2</domain>"));
+    assert_eq!(config.matches("<domain ").count(), 1);
+    let debug_manifest = root.join("android/app/src/debug/AndroidManifest.xml");
+    assert!(!std::fs::read_to_string(debug_manifest)
+        .unwrap()
+        .contains("usesCleartextTraffic"));
+    let ios = std::fs::read_to_string(root.join("ios/App/App.swift")).unwrap();
+    assert!(ios.contains("EweStartupView("));
+    assert!(ios.contains("Use default server"));
+
+    let project = root.join("ios/RemoteNotes.xcodeproj/project.pbxproj");
+    assert_eq!(
+        std::fs::read_to_string(project)
+            .unwrap()
+            .matches("INFOPLIST_FILE = App/DebugInfo.plist;")
+            .count(),
+        1
+    );
+    assert!(!root.join("native-core").exists());
 }
 #[test]
 fn reject_invalid_inputs_before_creating_a_destination() {
@@ -132,6 +250,29 @@ fn human_and_automation_help_use_the_real_command_tree() {
             }
         }
     }
+}
+
+#[test]
+fn native_prepare_help_lists_only_native_flags() {
+    let directory = tempfile::tempdir().unwrap();
+    let prepare = cli(directory.path(), &["task", "run", "app:prepare", "--help"]);
+    assert!(prepare.status.success());
+    let prepare = String::from_utf8(prepare.stdout).unwrap();
+    assert!(
+        prepare.contains("[possible values: android, ios]"),
+        "{prepare}"
+    );
+    assert!(prepare.contains("--release"), "{prepare}");
+    assert!(!prepare.contains("--offline"), "{prepare}");
+
+    let build = cli(directory.path(), &["task", "run", "app:build", "--help"]);
+    assert!(build.status.success());
+    let build = String::from_utf8(build.stdout).unwrap();
+    assert!(
+        build.contains("[possible values: web, android, ios]"),
+        "{build}"
+    );
+    assert!(build.contains("--offline"), "{build}");
 }
 
 #[test]

@@ -4,7 +4,8 @@ use foundation_ui_native::{
     CoreConfig, CoreError, EventInput, HostTransport, NativeCore, NativePlatform,
 };
 use foundation_ui_wire::{
-    read_frame, writer::WriterConfig, EventId, NodeKind, UiOperationT, WireLimits,
+    read_frame, writer::WriterConfig, EventId, NodeKind, OperationT, UiOperationT, WebOperationT,
+    WireLimits,
 };
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
@@ -27,20 +28,21 @@ impl HostTransport for FailTransport {
 }
 
 fn operations(frame: &[u8]) -> Vec<UiOperationT> {
-    fn collect(op: UiOperationT, found: &mut Vec<UiOperationT>) {
-        match op {
+    fn collect(op: OperationT, found: &mut Vec<UiOperationT>) {
+        assert!(!matches!(op.web, WebOperationT::ScriptNode(_)));
+        match op.ui {
             UiOperationT::ReplaceSubtree(tree) => {
                 for child in tree.operations.unwrap_or_default() {
-                    collect(child.ui, found);
+                    collect(child, found);
                 }
             }
             UiOperationT::Place(tree) => {
                 for child in tree.operations.unwrap_or_default() {
-                    collect(child.ui, found);
+                    collect(child, found);
                 }
             }
             UiOperationT::LiveMount(_) => panic!("Unexpected live subscription"),
-            _ => found.push(op),
+            other => found.push(other),
         }
     }
     let frame = read_frame(frame, &WireLimits::default()).unwrap();
@@ -49,7 +51,7 @@ fn operations(frame: &[u8]) -> Vec<UiOperationT> {
     for message in body.messages.unwrap() {
         assert!(message.control.is_none(), "{:?}", message.control);
         if let Some(op) = message.operation {
-            collect(op.ui, &mut found);
+            collect(*op, &mut found);
         }
     }
     found
@@ -128,6 +130,11 @@ async fn dialogs_use_one_host_binding_and_cancel_without_transport() {
         let first = operations(&initial_todo_frame(core.clone()).await.unwrap());
         assert!(shows(&first, "0 open todos"));
         assert!(shows_control(&first, NodeKind::NAVIGATION_TITLE));
+        assert!(!first.iter().any(|op| matches!(
+            op,
+            UiOperationT::BindAction(binding)
+                if binding.action.as_deref() == Some("host:scroll_to_top")
+        )));
         assert!(shows_control(&first, NodeKind::SEGMENTED_CONTROL));
 
         let sheet = trigger(&core, &first, "host:open_add_dialog", "").await;
@@ -145,6 +152,9 @@ async fn dialogs_use_one_host_binding_and_cancel_without_transport() {
         let _ = binding(&sheet, "host:submit_todo");
         let closed = trigger(&core, &sheet, "host:close_dialog", "").await;
         assert!(!shows_control(&closed, NodeKind::MODAL));
+
+        let filtered = trigger(&core, &first, "host:filter_todos", "done").await;
+        assert!(shows_control(&filtered, NodeKind::SEGMENTED_CONTROL));
         assert_eq!(transport.0.load(Ordering::Relaxed), 0);
         let independent = create_local_todo_core(platform).unwrap();
         let other = operations(&initial_todo_frame(independent).await.unwrap());
@@ -205,14 +215,29 @@ async fn a_failed_addition_survives_restart_and_reuses_its_id() {
             path.to_str().unwrap().into(),
         )
         .unwrap();
-        use foundation_ui_wire::{writer::{write_caps, FrameHeader}, ServerActionT, ServerCapsT, SCHEMA_VERSION};
+        use foundation_ui_wire::{
+            writer::{write_caps, FrameHeader},
+            ServerActionT, ServerCapsT, SCHEMA_VERSION,
+        };
         let mut caps = ServerCapsT::default();
         caps.schema_version = SCHEMA_VERSION;
         caps.vocabulary_version = foundation_ui_wire::vocab::VOCABULARY_VERSION;
         let mut add = ServerActionT::default();
         add.name = Some("add_todo".into());
         caps.actions = Some(vec![add]);
-        core.apply_caps_frame(write_caps(&caps, FrameHeader { stream_id: 1, sequence_id: 1, ack: 0 }, &WriterConfig::default()).unwrap()).unwrap();
+        core.apply_caps_frame(
+            write_caps(
+                &caps,
+                FrameHeader {
+                    stream_id: 1,
+                    sequence_id: 1,
+                    ack: 0,
+                },
+                &WriterConfig::default(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
         core.set_frame_listener(preview.clone());
         core
     };
@@ -282,7 +307,11 @@ async fn a_failed_addition_survives_restart_and_reuses_its_id() {
         value: "Corrected title".into(),
         ..EventInput::receiving_view()
     };
-    let reply = corrected.trigger("host:submit_todo".into(), event).await.unwrap().unwrap();
+    let reply = corrected
+        .trigger("host:submit_todo".into(), event)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(shows(&operations(&reply), "Try again"));
     let corrected_key = {
         let requests = transport.0.lock().unwrap();
@@ -596,4 +625,95 @@ async fn mobile_storage_uses_the_full_legacy_filename_for_each_namespace() {
             .unwrap();
         assert_eq!(keys, [format!("pending/add:{id}")]);
     }
+}
+
+/// WHY: One persistent store can serve two open native hosts.
+/// WHAT: Use separate countdown scopes and recover the first scope after restart.
+#[valtron_test]
+async fn native_countdown_scopes_are_private_across_concurrent_cores() {
+    use foundation_ui_wire::{
+        writer::{write_caps, FrameHeader},
+        ServerActionT, ServerCapsT, SCHEMA_VERSION,
+    };
+
+    #[derive(Default)]
+    struct Capture(std::sync::Mutex<Vec<String>>);
+
+    #[async_trait::async_trait]
+    impl HostTransport for Capture {
+        async fn send(&self, request: Vec<u8>) -> Result<Option<Vec<u8>>, CoreError> {
+            let frame = read_frame(&request, &WireLimits::default()).unwrap();
+            let action = frame.kind_as_frame_request().unwrap().action().unwrap();
+            let input = action.input().unwrap().json().unwrap().bytes();
+            let data: serde_json::Value = serde_json::from_slice(input).unwrap();
+            let session = data["session"].as_str().unwrap().to_owned();
+            self.0.lock().unwrap().push(session);
+            Err(CoreError::Transport {
+                detail: "Drop the status reply".into(),
+            })
+        }
+    }
+
+    async fn send_query(core: &NativeCore) {
+        let reply = core
+            .trigger_structured(
+                "host:tick_todo_countdown".into(),
+                EventInput::receiving_view(),
+                br#"{"refresh":true}"#.to_vec(),
+            )
+            .await;
+        match reply {
+            Err(_) => {}
+            Ok(Some(bytes)) => {
+                let frame = read_frame(&bytes, &WireLimits::default()).unwrap();
+                let response = frame.kind_as_frame_message().unwrap();
+                assert!(response.messages().unwrap().iter().any(|message| {
+                    message
+                        .control()
+                        .and_then(|control| control.error())
+                        .is_some()
+                }));
+            }
+            Ok(None) => panic!("A missing reply must report an error"),
+        }
+    }
+
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("todos.json");
+    let transport = Arc::new(Capture::default());
+    let open = || {
+        let core = ui_todo::create_persistent_todo_core(
+            NativePlatform::Android,
+            transport.clone(),
+            path.to_str().unwrap().to_owned(),
+        )
+        .unwrap();
+        let mut caps = ServerCapsT::default();
+        caps.schema_version = SCHEMA_VERSION;
+        caps.vocabulary_version = foundation_ui_wire::vocab::VOCABULARY_VERSION;
+        let mut status = ServerActionT::default();
+        status.name = Some("current_countdown".into());
+        caps.actions = Some(vec![status]);
+        let header = FrameHeader {
+            stream_id: 1,
+            sequence_id: 1,
+            ack: 0,
+        };
+        core.apply_caps_frame(write_caps(&caps, header, &WriterConfig::default()).unwrap())
+            .unwrap();
+        core.set_frame_listener(Arc::new(LocalFrames::default()));
+        core
+    };
+
+    let primary = open();
+    let other = open();
+    send_query(&primary).await;
+    send_query(&other).await;
+    drop(primary);
+    send_query(&open()).await;
+    drop(other);
+    let sessions = transport.0.lock().unwrap();
+    assert_eq!(sessions.len(), 3);
+    assert_ne!(sessions[0], sessions[1]);
+    assert_eq!(sessions[0], sessions[2]);
 }

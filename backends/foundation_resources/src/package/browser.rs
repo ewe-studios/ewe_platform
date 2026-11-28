@@ -6,7 +6,7 @@ use std::{
     env,
     ffi::OsStr,
     fs,
-    io::{self, BufRead, BufReader, Read},
+    io::{self, BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -14,6 +14,7 @@ use std::{
 pub(super) fn build(options: &BrowserPackage<'_>) -> io::Result<()> {
     let package = required("CARGO_MANIFEST_DIR")?.canonicalize()?;
     let output = required("OUT_DIR")?;
+    let asset_directory = validate_layout(options)?;
     let target = output.join("browser-target");
     let cargo = required("CARGO")?;
     let manifest = package.join("Cargo.toml");
@@ -36,39 +37,12 @@ pub(super) fn build(options: &BrowserPackage<'_>) -> io::Result<()> {
     };
     println!("cargo:rerun-if-env-changed=WASM_BINDGEN");
     let private = tempfile::tempdir_in(&output)?;
+    let mut artifacts = Vec::new();
+    if let Some((template, directory)) = options.page.zip(asset_directory) {
+        artifacts.push(write_page(&package, private.path(), template, directory)?);
+    }
     let tree = private.path().join("modules");
-    if let Some(lock) = options.npm_lock {
-        npm_runtime(&package, lock, private.path(), &tree)?;
-    } else {
-        foundation_wasm_ui::build_hook::application_sources(&tree)?;
-    }
-    let entry = package.join(options.entry).canonicalize()?;
-    if !entry.starts_with(&package) {
-        return Err(io::Error::other("Application entry escapes its package"));
-    }
-    let parent = entry
-        .parent()
-        .ok_or_else(|| io::Error::other("Missing application directory"))?;
-    copy_sources(parent, &tree, parent, false)?;
-    let config = tree.join("ewe-app-config.js");
-    let mut config = fs::File::create_new(&config).map_err(|error| {
-        io::Error::new(
-            error.kind(),
-            format!("Create private module {}: {error}", config.display()),
-        )
-    })?;
-    use std::io::Write as _;
-    writeln!(
-        config,
-        "export const moduleUrl = new URL({}.split(\"/\").map(encodeURIComponent).join(\"/\"), import.meta.url).href;",
-        serde_json::to_string(options.module_path)?
-    )?;
-    drop(config);
-    let entry = tree.join(
-        entry
-            .file_name()
-            .ok_or_else(|| io::Error::other("Missing application entry name"))?,
-    );
+    let entry = stage_sources(options, &package, private.path(), &tree, asset_directory)?;
     let temporary = private.path().join("bindings");
     let app_stem = tools.produce(app, options.feature, "bundler", &temporary)?;
     fs::create_dir_all(tree.join("bindings"))?;
@@ -83,10 +57,10 @@ pub(super) fn build(options: &BrowserPackage<'_>) -> io::Result<()> {
         host_bindings.join(&bindings),
         tree.join("bindings").join(&bindings),
     )?;
-    let mut artifacts = vec![(
+    artifacts.push((
         options.module_path.to_owned(),
         temporary.join(format!("{app_stem}_bg.wasm")),
-    )];
+    ));
     if options.connect {
         let rpc = choose(&packages, "foundation_ui_connectrpc")?;
         add_companion(&tools, rpc, "browser", "rpc", &tree, &mut artifacts)?;
@@ -116,7 +90,123 @@ pub(super) fn build(options: &BrowserPackage<'_>) -> io::Result<()> {
     let script_file = private.path().join("bundle.js");
     fs::write(&script_file, script.bytes)?;
     artifacts.push(("bundle.js".to_owned(), script_file));
-    stage_artifacts(artifacts, &output)
+    stage_artifacts(
+        artifacts,
+        &output,
+        options.publish_dev_preview,
+        asset_directory,
+    )
+}
+
+fn validate_layout<'a>(options: &BrowserPackage<'a>) -> io::Result<Option<&'a str>> {
+    let asset_directory = options.page.map(|_| options.asset_directory);
+    if let Some(directory) = asset_directory {
+        crate::ResourceName::new(directory).map_err(io::Error::other)?;
+        if !directory
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte))
+        {
+            return Err(io::Error::other(
+                "Asset directory must use URL path characters",
+            ));
+        }
+    }
+    let check_base = url::Url::parse("https://example.invalid/app/").map_err(io::Error::other)?;
+    let service = check_base
+        .join(options.service_base)
+        .map_err(io::Error::other)?;
+    if !options.service_base.ends_with('/')
+        || options.service_base.starts_with("//")
+        || !matches!(service.scheme(), "http" | "https")
+        || !service.username().is_empty()
+        || service.password().is_some()
+        || service.query().is_some()
+        || service.fragment().is_some()
+    {
+        return Err(io::Error::other(
+            "Expected an HTTP service directory without credentials, query, or fragment",
+        ));
+    }
+    Ok(asset_directory)
+}
+
+fn write_page(
+    package: &Path,
+    private: &Path,
+    template: &Path,
+    directory: &str,
+) -> io::Result<(String, PathBuf)> {
+    let source = crate::build::checked_source(package, template)?;
+    println!("cargo:rerun-if-changed={}", source.display());
+    let page = fs::read_to_string(&source)?;
+    if !page.contains("{{ewe_assets}}") {
+        return Err(io::Error::other(
+            "Page template needs a {{ewe_assets}} marker",
+        ));
+    }
+    let index = private.join("index.html");
+    fs::write(&index, page.replace("{{ewe_assets}}", directory))?;
+    Ok(("index.html".to_owned(), index))
+}
+
+fn stage_sources(
+    options: &BrowserPackage<'_>,
+    package: &Path,
+    private: &Path,
+    tree: &Path,
+    asset_directory: Option<&str>,
+) -> io::Result<PathBuf> {
+    if let Some(lock) = options.npm_lock {
+        npm_runtime(package, lock, private, tree)?;
+    } else {
+        foundation_wasm_ui::build_hook::application_sources(tree)?;
+    }
+    let entry = package.join(options.entry).canonicalize()?;
+    if !entry.starts_with(package) {
+        return Err(io::Error::other("Application entry escapes its package"));
+    }
+    let parent = entry
+        .parent()
+        .ok_or_else(|| io::Error::other("Missing application directory"))?;
+    copy_sources(parent, tree, parent, false)?;
+    write_config(options, tree, asset_directory)?;
+    Ok(tree.join(
+        entry
+            .file_name()
+            .ok_or_else(|| io::Error::other("Missing application entry name"))?,
+    ))
+}
+
+fn write_config(
+    options: &BrowserPackage<'_>,
+    tree: &Path,
+    asset_directory: Option<&str>,
+) -> io::Result<()> {
+    let config = tree.join("ewe-app-config.js");
+    let mut config = fs::File::create_new(&config).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("Create private module {}: {error}", config.display()),
+        )
+    })?;
+    writeln!(
+        config,
+        "export const moduleUrl = new URL({}.split(\"/\").map(encodeURIComponent).join(\"/\"), import.meta.url).href;",
+        serde_json::to_string(options.module_path)?
+    )?;
+    writeln!(
+        config,
+        "export const assetBase = new URL('./', import.meta.url).href;
+const mount = new URL({}, assetBase);
+export const serviceBase = new URL({}, mount).href;
+export const serviceUrl = route => new URL(route.startsWith('/') && !route.startsWith('//') ? route.slice(1) : route, serviceBase).href;",
+        serde_json::to_string(&asset_directory.map_or_else(
+            || "./".to_owned(),
+            |directory| "../".repeat(directory.split('/').count()),
+        ))?,
+        serde_json::to_string(options.service_base)?,
+    )?;
+    Ok(())
 }
 
 fn npm_runtime(package: &Path, lock: &Path, private: &Path, tree: &Path) -> io::Result<()> {
@@ -186,7 +276,12 @@ fn npm_runtime(package: &Path, lock: &Path, private: &Path, tree: &Path) -> io::
     Ok(())
 }
 
-fn stage_artifacts(artifacts: Vec<(String, PathBuf)>, output: &Path) -> io::Result<()> {
+fn stage_artifacts(
+    artifacts: Vec<(String, PathBuf)>,
+    output: &Path,
+    publish_dev_preview: bool,
+    asset_directory: Option<&str>,
+) -> io::Result<()> {
     let mut generated = Vec::new();
     for (index, (name, source)) in artifacts.into_iter().enumerate() {
         if source.extension() == Some(OsStr::new("wasm")) {
@@ -212,7 +307,11 @@ fn stage_artifacts(artifacts: Vec<(String, PathBuf)>, output: &Path) -> io::Resu
         }
         generated.push((name, relative));
     }
-    stage_outputs(&generated).map(drop)
+    stage_outputs(&generated, publish_dev_preview)?;
+    if let Some(directory) = asset_directory {
+        println!("cargo:rustc-env=EWE_BROWSER_ASSET_DIRECTORY={directory}");
+    }
+    Ok(())
 }
 
 fn add_companion(
@@ -227,7 +326,8 @@ fn add_companion(
     let name = tools.produce(package, feature, "web", &out)?;
     let private = tools.private_bindings.join(folder);
     fs::create_dir_all(&private)?;
-    copy_sources(&out, &private, &out, true)?;
+    let source_root = out.canonicalize()?;
+    copy_sources(&out, &private, &source_root, true)?;
     let file = format!("{name}_bg.wasm");
     assets.push((format!("{folder}/{file}"), out.join(file)));
     Ok(())
@@ -255,7 +355,8 @@ fn copy_sources(dir: &Path, dest: &Path, root: &Path, generated: bool) -> io::Re
             fs::create_dir_all(&target)?;
             copy_sources(&path, &target, root, generated)?;
         } else if path.extension() == Some(OsStr::new("js")) {
-            if !path.canonicalize()?.starts_with(root) {
+            let source = path.canonicalize()?;
+            if !source.starts_with(root) {
                 return Err(io::Error::other(format!(
                     "Source escapes its directory: {}",
                     path.display()
@@ -270,7 +371,7 @@ fn copy_sources(dir: &Path, dest: &Path, root: &Path, generated: bool) -> io::Re
             if !generated {
                 println!("cargo:rerun-if-changed={}", path.display());
             }
-            fs::copy(path, target)?;
+            fs::copy(source, target)?;
         }
     }
     Ok(())

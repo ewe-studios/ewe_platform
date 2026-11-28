@@ -1,7 +1,7 @@
 [package]
 name = "ui_todo"
 default-run = "ui_todo"
-version = "0.0.3"
+version = "0.0.4"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -18,7 +18,7 @@ foundation_ui_gpu = { path = "../../backends/foundation_ui_gpu", optional = true
 bytemuck = { version = "1.25.2", features = ["derive"] }
 font8x8 = "0.3.1"
 foundation_db = { workspace = true }
-foundation_resources = { path = "../../backends/foundation_resources", default-features = false, features = ["server"], optional = true }
+foundation_resources = { workspace = true, features = ["server"], optional = true }
 foundation_macros = { workspace = true, optional = true }
 foundation_nostd = { path = "../../backends/foundation_nostd", optional = true }
 foundation_compact = { path = "../../backends/foundation_compact", version = "0.2.7", default-features = false, features = ["serde"] }
@@ -47,8 +47,9 @@ tempfile = { workspace = true, optional = true }
 
 foundation_browser = { path = "../../backends/foundation_browser", optional = true }
 
-foundation_ui_native = { path = "../../backends/foundation_ui_native", version = "0.1.1", optional = true }
+foundation_ui_native = { path = "../../backends/foundation_ui_native", version = "0.1.2", optional = true }
 uniffi = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"], optional = true }
 thiserror = { workspace = true, optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
@@ -66,7 +67,7 @@ foundation_core = { path = "../../backends/foundation_core" }
 
 [build-dependencies]
 foundation_theme = { path = "../../backends/foundation_theme" }
-foundation_resources = { path = "../../backends/foundation_resources", default-features = false, features = ["build"] }
+foundation_resources = { workspace = true, features = ["build"] }
 foundation_connectrpc_codegen = { path = "../../backends/foundation_connectrpc_codegen", optional = true }
 
 [lints]
@@ -75,7 +76,7 @@ workspace = true
 [features]
 mathalley-web = ["dep:foundation_ui_gpu", "dep:wasm-bindgen", "dep:js-sys", "dep:wasm-bindgen-futures","foundation_context/wasm-bindgen"]
 default = ["server"]
-server = ["dep:async-channel", "foundation_db/libsql", "dep:tempfile", "dep:foundation_resources", "dep:foundation_macros", "dep:foundation_nostd", "foundation_ui_runtime/action-server", "foundation_resources/browser-package", "dep:foundation_wasm_ui", "dep:buffa", "dep:foundation_connectrpc_codegen", "dep:foundation_connectrpc", "dep:foundation_ui_connectrpc", "foundation_ui_http/live-stream", "foundation_core/multi", "dep:foundation_core", "dep:foundation_ui_http", "dep:foundation_http", "dep:futures-lite"]
+server = ["dep:async-channel", "foundation_db/libsql-local", "dep:tempfile", "dep:foundation_resources", "dep:foundation_macros", "dep:foundation_nostd", "foundation_ui_runtime/action-server", "foundation_resources/browser-package", "dep:foundation_wasm_ui", "dep:buffa", "dep:foundation_connectrpc_codegen", "dep:foundation_connectrpc", "dep:foundation_ui_connectrpc", "foundation_ui_http/live-stream", "foundation_core/multi", "dep:foundation_core", "dep:foundation_ui_http", "dep:foundation_http", "dep:futures-lite", "dep:tracing-subscriber"]
 web = ["dep:wasm-bindgen", "foundation_wasm_ui/browser-storage", "foundation_ui_runtime/action-browser", "dep:foundation_core", "dep:foundation_wasm_ui", "foundation_context/host-abi"]
 mobile = ["dep:foundation_ui_gpu", "foundation_ui_runtime/action-mobile", "foundation_ui_runtime/action-server", "dep:foundation_core", "dep:thiserror", "dep:buffa", "dep:foundation_connectrpc_codegen", "dep:foundation_ui_connectrpc", "dep:foundation_connectrpc", "foundation_ui_native/storage", "dep:uniffi"]
 browser-tests = ["server", "dep:foundation_browser", "dep:foundation_codegen", "foundation_wasm_ui/build-hook"]

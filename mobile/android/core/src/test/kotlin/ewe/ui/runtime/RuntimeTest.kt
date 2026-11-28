@@ -3,6 +3,7 @@ package ewe.ui.runtime
 import ewe.ui.*
 import ewe.ui.flatbuffers.FlatBufferBuilder
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -229,6 +230,77 @@ class RuntimeTest {
     }
 
     @Test
+    fun dedicatedMountUsesItsOwnConnectionDuringReplay() {
+        val store = NodeStore(Clock())
+        val caps = frame({ b ->
+            val server = ServerCaps.createServerCaps(b, CapsStatus.Ok, 1u, 1u, 9u, 0u, 0, true, 0u)
+            Message.createMessage(b, 0, 0, Control.createControl(b, server, 0, 0, 0))
+        })
+        assertTrue(store.receive(caps))
+        assertTrue(store.subscriptionReplay)
+        val direct = mutableListOf<Pair<ULong, ULong>>()
+        var directClosed = 0
+        val factory = object : ChannelFactory {
+            override fun open(
+                endpoint: String, transport: UByte, streamId: ULong, resumeFrom: ULong,
+                onFrame: (ByteArray) -> Unit, onClose: (Throwable?) -> Unit,
+            ): Channel {
+                direct += streamId to resumeFrom
+                return Channel { directClosed++ }
+            }
+        }
+        var managedOpened = 0
+        var managedClosed = 0
+        val manager = ConnectionManager()
+        manager.register(LiveTransport.WebSocket) { _, _ ->
+            managedOpened++
+            Channel { managedClosed++ }
+        }
+
+        fun attach(id: UInt, stream: ULong, cursor: ULong, sharing: UByte, keepAlive: Boolean = false) {
+            assertTrue(store.receive(frame(
+                shared(UiOperation.LiveMount) { b ->
+                    LiveMount.createLiveMount(
+                        b, id, LiveKind.Stream, stream, LiveTransport.WebSocket, b.createString("/live"),
+                        cursor, sharing, keepAlive,
+                    )
+                },
+                shared(UiOperation.AppendChild) { AppendChild.createAppendChild(it, 1u, id) },
+            )))
+        }
+
+        manager.use {
+            LiveMountHost(store, factory, manager).use {
+                store.setCursor(9u, 23u)
+                attach(50u, 9u, 19u, ConnectionSharing.Dedicated)
+                attach(51u, 10u, 51u, ConnectionSharing.Dedicated)
+                assertEquals(listOf(9uL to 23uL, 10uL to 51uL), direct)
+                assertEquals(0, managedOpened)
+
+                store.setCursor(9u, 24u)
+                store.onGap?.invoke(9u, 24u)
+                assertEquals(listOf(9uL to 23uL, 10uL to 51uL, 9uL to 24uL), direct)
+                assertEquals(1, directClosed)
+
+                attach(52u, 11u, 0u, ConnectionSharing.TransportDefault)
+                attach(53u, 12u, 0u, ConnectionSharing.Shared)
+                assertEquals(1, managedOpened)
+                attach(54u, 13u, 0u, ConnectionSharing.Dedicated, keepAlive = true)
+                attach(55u, 14u, 0u, ConnectionSharing.Dedicated, keepAlive = true)
+                assertEquals(3, managedOpened)
+                assertTrue(store.receive(frame(
+                    shared(UiOperation.Remove) { Remove.createRemove(it, 54u) },
+                    shared(UiOperation.Remove) { Remove.createRemove(it, 55u) },
+                )))
+                assertEquals(0, managedClosed)
+            }
+            assertEquals(3, directClosed)
+            assertEquals(1, managedClosed)
+        }
+        assertEquals(3, managedClosed)
+    }
+
+    @Test
     fun mobileCommandsAndViews() {
         val calls = mutableListOf<UShort>()
         val store =
@@ -313,6 +385,81 @@ class RuntimeTest {
             observer.stop()
             observer.clear()
         }
+    }
+
+    @Test
+    fun unknownBehaviourReportsPreserveNamesAndApplyTheNextRow() {
+        val store = NodeStore(Clock())
+        assertTrue(
+            store.receive(
+                frame(
+                    shared(UiOperation.CreateNode) {
+                        CreateNode.createCreateNode(it, 40u, NodeKind.TEXT)
+                    },
+                    shared(UiOperation.AppendChild) { AppendChild.createAppendChild(it, 1u, 40u) },
+                )
+            )
+        )
+        val unknownNumeric = shared(UiOperation.UiBehaviour) {
+            UiBehaviour.createUiBehaviour(it, 40u, 999u, 0)
+        }
+        val unknownName = mobile(MobileOperation.MobileBehaviour) {
+            val name = it.createString("fixture_unregistered")
+            MobileBehaviour.createMobileBehaviour(it, 40u, MobileBehaviourId.UNKNOWN, name, 0)
+        }
+        val validText = shared(UiOperation.SetText) {
+            SetText.createSetText(it, 40u, it.createString("Still visible"))
+        }
+
+        assertTrue(store.receive(frame(unknownNumeric, unknownName, validText)))
+        val reports = store.reports.map { report ->
+            listOf("code", "row", "node", "name").map { report.getValue(it).jsonPrimitive.content }
+        }
+        assertEquals(
+            listOf(
+                listOf("UnknownBehaviour", "0", "40", "999"),
+                listOf("UnknownBehaviour", "1", "40", "fixture_unregistered"),
+            ),
+            reports,
+        )
+        assertEquals(listOf(40u), store.record(1u)!!.children)
+        assertEquals("Still visible", store.record(40u)!!.text)
+        assertTrue(store.record(40u)!!.behaviours.isEmpty())
+    }
+
+    @Test
+    fun knownBehaviourRemountKeepsTheSiblingUnchanged() {
+        val store = NodeStore(Clock())
+        val node = shared(UiOperation.CreateNode) { CreateNode.createCreateNode(it, 40u, NodeKind.STACK) }
+        val attach = shared(UiOperation.AppendChild) { AppendChild.createAppendChild(it, 1u, 40u) }
+        val bind = shared(UiOperation.UiBehaviour) {
+            UiBehaviour.createUiBehaviour(it, 40u, BehaviourId.DISMISS, 0)
+        }
+        assertTrue(store.receive(frame(
+            node, attach,
+            shared(UiOperation.CreateNode) { CreateNode.createCreateNode(it, 41u, NodeKind.STACK) },
+            shared(UiOperation.AppendChild) { AppendChild.createAppendChild(it, 1u, 41u) },
+            bind,
+        )))
+        val first = requireNotNull(store.record(40u))
+        val sibling = requireNotNull(store.record(41u))
+        assertEquals(setOf("DISMISS"), first.behaviours)
+        assertTrue(sibling.behaviours.isEmpty())
+
+        assertTrue(store.receive(frame(shared(UiOperation.Remove) { Remove.createRemove(it, 40u) })))
+        assertNull(store.record(40u))
+        assertEquals(listOf(41u), store.record(1u)!!.children)
+        assertSame(sibling, store.record(41u))
+
+        assertTrue(store.receive(frame(node, attach)))
+        val replacement = requireNotNull(store.record(40u))
+        assertNotSame(first, replacement)
+        assertTrue(replacement.behaviours.isEmpty())
+        assertTrue(store.receive(frame(bind)))
+        assertEquals(setOf("DISMISS"), replacement.behaviours)
+        assertSame(sibling, store.record(41u))
+        assertTrue(sibling.behaviours.isEmpty())
+        assertTrue(store.reports.isEmpty())
     }
 
     @Test

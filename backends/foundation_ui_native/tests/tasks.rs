@@ -28,8 +28,16 @@ impl TaskOutput for Capture {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+enum Fixture {
+    #[default]
+    Silent,
+    Artifacts,
+    MissingArtifact,
+}
+
 #[derive(Default)]
-struct FakeProcess(Mutex<Vec<ProcessCommand>>, bool);
+struct FakeProcess(Mutex<Vec<ProcessCommand>>, Fixture);
 
 impl TaskProcess for FakeProcess {
     fn run(
@@ -39,7 +47,7 @@ impl TaskProcess for FakeProcess {
         _: Cancellation,
     ) -> BoxFuture<'_, TaskResult> {
         Box::pin(async move {
-            if self.1 {
+            if !matches!(self.1, Fixture::Silent) {
                 if command.program == "mise" && command.args.first().is_some_and(|arg| arg == "env")
                 {
                     output.write(OutputStream::Stdout, br#"{"PATH":"/tools","ANDROID_HOME":"/android home","ANDROID_NDK":"123"}"#)
@@ -54,13 +62,20 @@ impl TaskProcess for FakeProcess {
                             .nth(1)
                             .expect("Cargo argument")
                     };
-                    let directory = std::path::PathBuf::from(after("-o"));
+                    let directory = std::path::PathBuf::from(after("--target-dir"));
                     let package = after("-p").to_string_lossy();
-                    for abi in ["arm64-v8a", "x86_64"] {
-                        let abi = directory.join(abi);
-                        std::fs::create_dir_all(&abi).map_err(TaskError::operation)?;
-                        std::fs::write(abi.join(format!("lib{package}.so")), package.as_bytes())
+                    if matches!(self.1, Fixture::Artifacts) {
+                        for triple in ["aarch64-linux-android", "x86_64-linux-android"] {
+                            let release = directory.join(triple).join("release");
+                            std::fs::create_dir_all(&release).map_err(TaskError::operation)?;
+                            std::fs::write(
+                                release.join(format!("lib{package}.so")),
+                                package.as_bytes(),
+                            )
                             .map_err(TaskError::operation)?;
+                            std::fs::write(release.join("libdependency.so"), b"dependency")
+                                .map_err(TaskError::operation)?;
+                        }
                     }
                 }
             }
@@ -89,6 +104,90 @@ fn command(
     let mut runner = TaskRunner::new(ctx, argv.iter().map(Into::into).collect());
     runner.register(tasks::set()?)?;
     futures_lite::future::block_on(runner.run())
+}
+
+fn android_root() -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("release")).unwrap();
+    std::fs::write(root.path().join("release/native-ui.toml"), "").unwrap();
+    std::fs::write(root.path().join("Cargo.toml"), "").unwrap();
+    root
+}
+
+#[test]
+fn android_build_stages_only_the_requested_library_for_each_abi() {
+    let root = android_root();
+    let process = Arc::new(FakeProcess(Mutex::default(), Fixture::Artifacts));
+    command(
+        root.path(),
+        &["native-task", "task", "run", "native:build-android"],
+        process.clone(),
+        Arc::new(Capture::default()),
+    )
+    .unwrap();
+    let calls = process.0.lock().unwrap();
+    let build = calls
+        .iter()
+        .find(|call| call.program == "cargo")
+        .expect("Cargo invocation");
+    let args = build
+        .args
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    assert!(!args.iter().any(|arg| arg == "-o"));
+    assert!(args.iter().any(|arg| arg == "--target-dir"));
+    assert!(build
+        .env
+        .iter()
+        .any(|(key, value)| key == "CARGO_NDK_OUTPUT_PATH" && value.is_none()));
+    drop(calls);
+    for abi in ["arm64-v8a", "x86_64"] {
+        let directory = root
+            .path()
+            .join("mobile/android/binding/src/main/jniLibs")
+            .join(abi);
+        assert_eq!(directory.read_dir().unwrap().count(), 1);
+        assert_eq!(
+            std::fs::read(directory.join("libfoundation_ui_native.so")).unwrap(),
+            b"foundation_ui_native"
+        );
+        assert!(!directory.join("libdependency.so").exists());
+    }
+}
+
+#[test]
+fn android_emulator_audio_is_enabled_by_default_and_can_be_muted() {
+    let enabled = foundation_ui_native::tasks::device::with_android_audio(
+        ProcessCommand::new("emulator"),
+        true,
+    );
+    assert!(!enabled.args.iter().any(|arg| arg == "-no-audio"));
+    let muted = foundation_ui_native::tasks::device::with_android_audio(
+        ProcessCommand::new("emulator"),
+        false,
+    );
+    assert!(muted.args.iter().any(|arg| arg == "-no-audio"));
+}
+
+#[test]
+fn android_build_reports_the_missing_artifact() {
+    let root = android_root();
+    let process = Arc::new(FakeProcess(Mutex::default(), Fixture::MissingArtifact));
+    let error = command(
+        root.path(),
+        &["native-task", "task", "run", "native:build-android"],
+        process,
+        Arc::new(Capture::default()),
+    )
+    .unwrap_err();
+    let expected = std::path::Path::new("aarch64-linux-android")
+        .join("release")
+        .join("libfoundation_ui_native.so");
+    assert!(
+        error.to_string().contains(&expected.display().to_string()),
+        "{error}"
+    );
 }
 
 #[test]
@@ -279,7 +378,11 @@ async fn check_swift_revision(
 ) -> TaskResult {
     let url = "https://example.invalid/release.zip";
     let original = "1".repeat(64);
-    let updated = "2".repeat(64);
+    let archive = tempfile::NamedTempFile::new().unwrap();
+    let bytes = b"archive fixture\r\n\x00raw bytes";
+    std::fs::write(archive.path(), bytes).unwrap();
+    let updated = tasks::stage::digest(archive.path()).await?;
+    assert_eq!(updated, hex::encode(Sha256::digest(bytes)));
     let path = args.source.join("Package.swift");
     let before = std::fs::read_to_string(&path).unwrap();
     let (same, manifest) =
@@ -290,18 +393,32 @@ async fn check_swift_revision(
         tasks::swift_release_manifest(&ctx, &args.source, &args.base, url, &updated).await?;
     assert_ne!(revision.0, args.base);
     assert_eq!(revision.1, before.replace(&original, &updated));
-    let temp = tempfile::tempdir().unwrap();
-    ctx.exec(
-        ProcessCommand::new("git")
-            .args(["clone", "--quiet"])
-            .arg(&args.source)
-            .arg(temp.path()),
-    )
-    .await?;
-    assert_eq!(
-        tasks::swift_release_manifest(&ctx, temp.path(), &args.base, url, &updated).await?,
-        revision
-    );
+    for autocrlf in ["false", "true"] {
+        let temp = tempfile::tempdir().unwrap();
+        ctx.exec(
+            ProcessCommand::new("git")
+                .args(["clone", "--quiet", "--config"])
+                .arg(format!("core.autocrlf={autocrlf}"))
+                .arg(&args.source)
+                .arg(temp.path()),
+        )
+        .await?;
+        let checkout = std::fs::read_to_string(temp.path().join("Package.swift")).unwrap();
+        let expected = if autocrlf == "true" {
+            before.replace('\n', "\r\n")
+        } else {
+            before.clone()
+        };
+        assert_eq!(checkout, expected);
+        assert_eq!(
+            tasks::swift_release_manifest(&ctx, temp.path(), &args.base, url, &original).await?,
+            (args.base.clone(), before.clone())
+        );
+        assert_eq!(
+            tasks::swift_release_manifest(&ctx, temp.path(), &args.base, url, &updated).await?,
+            revision
+        );
+    }
     assert_eq!(std::fs::read_to_string(path).unwrap(), before);
     Ok(())
 }
@@ -338,6 +455,7 @@ fn swift_release_reproduces_the_checksum_commit_in_an_independent_clone() {
         String::from_utf8(output.stdout).unwrap().trim().to_owned()
     };
     git(&["init", "--quiet"]);
+    git(&["config", "core.autocrlf", "false"]);
     let checksum = "1".repeat(64);
     std::fs::write(root.join("Package.swift"),format!(".binaryTarget(name: \"Archive\", url: \"https://example.invalid/release.zip\", checksum: \"{checksum}\")\n")).unwrap();
     git(&["add", "Package.swift"]);

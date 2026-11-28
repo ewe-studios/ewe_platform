@@ -6,6 +6,62 @@ use foundation_browser::{BrowserDriver, LaunchConfig};
 use foundation_context::Ctx;
 use foundation_ui_wire::writer::WriterConfig;
 
+/// WHY: The packaged Todo page must run its web action without using the server.
+/// WHAT: Activate the focused title and verify that its page script scrolls the viewport.
+#[test]
+fn packaged_todo_header_runs_a_local_page_script() {
+    with_browser_server(|driver, url, _| {
+        let page = driver.new_page().unwrap();
+        open_document(&page, url);
+        let header = page.locator("#todo-list-heading");
+        header.expect().to_be_visible().unwrap();
+        assert_eq!(
+            page.eval(
+                r##"(async () => {
+                while (!window.todoReady) await new Promise(requestAnimationFrame);
+                document.querySelector("#page").style.minHeight = "200vh";
+                document.querySelector("#todo-list-heading").focus();
+                const send = window.fetch.bind(window);
+                window.scrollActionRequests = 0;
+                window.fetch = (...args) => {
+                    window.scrollActionRequests++;
+                    return send(...args);
+                };
+                window.scrollTo(0, 300);
+                return window.scrollY > 0;
+            })()"##
+            )
+            .unwrap()
+            .as_bool(),
+            Some(true)
+        );
+        header.press(" ").unwrap();
+        assert_eq!(
+            page.eval(
+                r##"(async () => {
+                await new Promise(requestAnimationFrame);
+                const header = document.querySelector("#todo-list-heading");
+                return [window.scrollY, window.scrollActionRequests, document.activeElement.id,
+                    document.querySelector("#notice").value, header.getAttribute("primal:onclick")];
+            })()"##
+            )
+            .unwrap(),
+            serde_json::json!([0, 0, "todo-list-heading", "", "host:scroll_to_top"])
+        );
+
+        let done = r#"#todo-filter button[value="done"]"#;
+        page.locator(done).click().unwrap();
+        page.locator(&format!(r#"{done}[aria-pressed="true"]"#))
+            .expect()
+            .to_be_visible()
+            .unwrap();
+        assert_eq!(
+            page.eval("window.scrollActionRequests").unwrap().as_u64(),
+            Some(0)
+        );
+    });
+}
+
 #[test]
 fn server_and_host_actions_work() {
     with_browser_server(|driver, url, channel| {
@@ -17,7 +73,7 @@ fn server_and_host_actions_work() {
         shared_count.expect().to_have_text("0 open todos").unwrap();
         assert_eq!(
             other.eval(r#"performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname).filter(path => path.endsWith(".js")).join(",")"#).unwrap().as_str(),
-            Some("/bundle.js")
+            Some("/pkg/bundle.js")
         );
         let page = driver.new_page().unwrap();
         open_document(&page, url);
@@ -219,19 +275,26 @@ fn server_and_host_actions_work() {
         });
         assert_eq!(
             rpc.eval(r#"performance.getEntriesByType("resource").map(e => new URL(e.name).pathname).filter(p => p.endsWith(".js")).join(",")"#).unwrap().as_str(),
-            Some("/bundle.js")
+            Some("/pkg/bundle.js")
         );
         assert_eq!(
-            rpc.eval(r#"performance.getEntriesByType("resource").filter(e => new URL(e.name).pathname === "/rpc/foundation_ui_connectrpc_bg.wasm").length"#).unwrap().as_u64(),
+            rpc.eval(r#"performance.getEntriesByType("resource").filter(e => new URL(e.name).pathname === "/pkg/rpc/foundation_ui_connectrpc_bg.wasm").length"#).unwrap().as_u64(),
             Some(1)
         );
         let calls = "performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname === '/ewe.ui.v1.Actions/Exchange').length";
-        assert_eq!(rpc.eval(calls).unwrap().as_u64(), Some(1));
-        open.click().unwrap();
+        rpc.eval("(async () => { while (!window.todoReady) await new Promise(requestAnimationFrame); })()")
+            .unwrap();
+        let start = rpc.eval(calls).unwrap().as_u64().unwrap();
+        assert!(start >= 1);
+        // Open the dialog without changing tab visibility or refreshing the countdown.
+        let selector = serde_json::json!(button("host:open_add_dialog"));
+        rpc.eval(&format!("document.querySelector({selector}).click()"))
+            .unwrap();
         let input = rpc.locator("dialog:modal input");
         input.expect().to_be_visible().unwrap();
-        assert_eq!(rpc.eval(calls).unwrap().as_u64(), Some(1));
+        assert_eq!(rpc.eval(calls).unwrap().as_u64(), Some(start));
         input.fill("RPC task").unwrap();
+        let before_submit = rpc.eval(calls).unwrap().as_u64().unwrap();
         input.press("Enter").unwrap();
         rpc.locator("#open-count")
             .expect()
@@ -241,7 +304,7 @@ fn server_and_host_actions_work() {
             .expect()
             .to_be_visible()
             .unwrap();
-        assert_eq!(rpc.eval(calls).unwrap().as_u64(), Some(2));
+        assert_eq!(rpc.eval(calls).unwrap().as_u64(), Some(before_submit + 1));
         open_document(&rpc, "about:blank");
         let starter = driver.new_page().unwrap();
         open_document(&starter, &format!("{url}?count"));
@@ -506,8 +569,8 @@ fn game_view_keeps_the_todo_subscription_and_draws_on_the_host_device() {
                     panic!("{e:?}: {:?}", page.eval("document.body.innerText"))
                 });
                 assert_eq!(
-                page.eval(r#"performance.getEntriesByType("resource").map(e => new URL(e.name).pathname).filter(p => p.endsWith(".js") || p.includes("/mathalley/")).join(",")"#).unwrap().as_str(),
-                Some("/bundle.js,/mathalley/ui_todo_bg.wasm")
+                page.eval(r#"performance.getEntriesByType("resource").map(e => new URL(e.name).pathname).filter(p => p.endsWith(".js") || p.includes("/pkg/mathalley/")).join(",")"#).unwrap().as_str(),
+                Some("/pkg/bundle.js,/pkg/mathalley/ui_todo_bg.wasm")
             );
                 if pass == 0 {
                     page.eval(&game_test_bindings()).unwrap();

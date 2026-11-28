@@ -208,3 +208,119 @@ Pending titles follow the same search rules as confirmed titles.
 | Pixel | [Light](design/android-search-light.png) and [large dark text](design/android-search-dark-large.png) | [Search with the keyboard open](design/android-search-keyboard.png) |
 | iPhone | [Light](design/ios-native-search.png) and [large dark text](design/ios-dark-native-search.png) | [Attached sheet](design/ios-entry-attached.png) and [keyboard](design/ios-entry-keyboard.png) |
 | iPhone with large dark text | [Search](design/ios-dark-native-search.png) | [Attached sheet](design/ios-dark-entry-attached.png) and [keyboard](design/ios-dark-entry-keyboard.png) |
+
+## Browser list color scheme
+
+The browser changes the row text color when the system selects a dark appearance.
+The page canvas remains white. A populated title has a contrast ratio of approximately 1.45 to 1.
+[Issue 1069](https://github.com/ewe-studios/ewe_platform/issues/1069) tracks this problem.
+
+- [Current light list](design/browser-light-list-before.png)
+- [Current dark list](design/browser-dark-list-before.png)
+
+Declare support for light and dark appearances in the Todo page template.
+This declaration makes the standard browser canvas and form colors follow the selected appearance.
+Keep the existing theme token values and controls.
+
+1. Load a populated Todo list in Chromium with each appearance.
+2. Check that populated row titles and dialog text have a contrast ratio of at least 4.5 to 1.
+3. Use the keyboard to reach the filter and dialog controls. Check that you can see the focus outline.
+4. Complete a Todo. Check its state, count, and filter placement.
+5. Capture the list and open dialog in each appearance.
+
+The row title contrast is 7.47 to 1 in light appearance and 12.90 to 1 in dark appearance.
+The filter focus outline contrast is 5.98 to 1 in light and 10.76 to 1 in dark.
+The dialog text contrast is 21 to 1 in light and 18.73 to 1 in dark.
+Keyboard focus remains inside the dialog. Complete moves the row to Done and updates the open count.
+
+- [Light list](design/browser-light-list.png)
+- [Light dialog](design/browser-light-dialog.png)
+- [Dark list](design/browser-dark-list.png)
+- [Dark dialog](design/browser-dark-dialog.png)
+
+### iPhone Simulator rerun on 2026-11-28
+
+A new iPhone 17 simulator runs iOS 27.0. It uses the retained Feature 37 Todo apps and a separate loopback server and database.
+Todo Server opens to the Todos list with zero items on its first launch. The server test adds a task and marks it complete.
+The on-device test creates, filters, completes, reopens and deletes a task. This test uses the standard controls.
+
+[First launch on iPhone 17 Simulator](screenshots/iphone17-simulator-first-launch-2026-11-28.png)
+
+
+### Physical iPhone setup on 2026-11-28
+
+The iPhone 13 Pro runs iOS 27.2.1 with Developer Mode enabled.
+Xcode signs the scratch Todo On Device application with the existing Apple Development identity.
+The signature passes verification. The provisioning profile includes this phone and the scratch bundle identifier.
+The device accepts installation. A launch before device approval returns a security error.
+The owner trusts the Personal Team on the phone. The device then launches the app without a debugger and reports its running process.
+A separate signed Todo Server app installs and launches on the same phone.
+A relay binds to the wired developer tunnel. It accepts connections from the paired phone only.
+It forwards to the existing Mac loopback server. The phone connects without any Todo write from the check.
+The phone screen shows the Todos title and the Play Mathalley control.
+
+### Physical iPhone debugger-stopped launch on 2026-11-28
+
+A fresh Todo Server Proof installation starts with the debugger stop enabled.
+The first capture shows the static Todos launch image before the app runs.
+The first debugger session ends before the app reaches the server.
+On a second launch of the same installation, an interactive debugger continues the stopped process.
+The phone connects through the wired relay. The next capture shows the Todos screen with its live controls.
+The capture includes only the screen header. The check makes no changes to Todo items.
+
+The normal first launch reaches the active state at 19:16:10.794. The screen capture shows the Todos title.
+The debugger-stopped request starts at 19:45:58.518 and shows the same title in the launch image.
+The separate debugger retry reaches scene readiness at 19:50:14.230.
+The debugger loads symbols before the app continues. This delay does not measure the launch-image service timeout.
+The scoped phone logs show no matching launch-image timeout or error 8 on either launch.
+Later snapshot requests for the resumed scene complete with error code 0.
+
+[First stopped launch image](screenshots/iphone13-pro-debugger-stopped-todo-2026-11-28.png)
+[Todo controls after debugger continuation](screenshots/iphone13-pro-debugger-resumed-todo-2026-11-28.png)
+
+### Physical iPhone Todo handoff
+
+Use a signed scratch Todo Server for the first-install and VoiceOver checks.
+Run the preparation task and start a separate server from the repository root.
+
+```sh
+native-task task run native:todo:prepare-ios
+todo_device_run=$(mktemp -d "${TMPDIR:-/tmp}/ewe-todo-device.XXXXXX")
+cargo run --locked --profile uat -p ui_todo --bin ui_todo -- 127.0.0.1:0 --store "$todo_device_run/todo.sqlite3"
+```
+
+Use the printed address to seed the scratch store from the browser.
+Add three uniquely named test items.
+Use an approved device-reachable endpoint for this scratch port.
+Keep the Todo process bound to loopback. Leave the check pending if the phone cannot reach that endpoint.
+
+1. Open the [Todo Server project](../../../../examples/ui_todo/ios/todo_server/README.md). Select a signing team.
+   Select the physical device and TodoServer scheme.
+2. Build two fresh scratch bundle identifiers. Set `EWE_TODO_SERVER_URL` in both builds for launches outside the Xcode scheme.
+3. Install the first signed application. Launch it with no debugger. Record the launch time, first title and first visible seeded item.
+4. Install the second application. Launch it with `--start-stopped`. Capture the screen before the application runs.
+5. Continue the second process in the debugger. Record scene readiness and first list content.
+   Save logs for the scratch bundle and the launch-image service.
+6. Compare both results with issue 831. Record any launch-image timeout, including the reported error and elapsed time.
+
+Use the built application paths and scratch bundle identifiers in these commands.
+
+```sh
+xcrun devicectl device install app --device "$IPHONE" "$TODO_NORMAL_APP"
+xcrun devicectl device process launch --device "$IPHONE" "$TODO_NORMAL_ID"
+xcrun devicectl device install app --device "$IPHONE" "$TODO_PAUSED_APP"
+xcrun devicectl device process launch --device "$IPHONE" --start-stopped "$TODO_PAUSED_ID"
+```
+
+To continue the paused application, start `xcrun lldb`.
+Enter `device select IPHONE` and `device process attach -p PROCESS_ID`. Use the selected device and launch process identifier.
+Enter `continue` after you record the launch image.
+
+For VoiceOver, use the live scratch list after a normal launch.
+Focus one test item. Select Delete from VoiceOver Actions and double-tap.
+The confirmation opens without a row reveal gesture. Focus enters the confirmation.
+Cancel once and check that the item remains. Repeat and confirm the deletion.
+Check that the named item is gone and the other two items remain.
+Record the spoken action, confirmation and result with the device and operating system.
+[First launch issue 831](https://github.com/ewe-studios/ewe_platform/issues/831)
+[VoiceOver issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168)
