@@ -49,6 +49,7 @@ pub fn pool() {
 /// A test that starts threads which drive their own futures calls this before
 /// it joins them. Otherwise the helper threads would wait for a pool that the
 /// test thread still holds.
+#[cfg_attr(not(feature = "artifacts"), allow(dead_code))]
 pub fn release() {
     LEASE.with(|lease| {
         drop(lease.borrow_mut().take());
