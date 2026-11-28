@@ -634,3 +634,96 @@ fn ready_future_does_not_self_wake_a_driving_stream() {
         Poll::Ready(_) | Poll::Pending => panic!("expected Ready(Some((9, _)))"),
     }
 }
+
+/// A driving stream that yields a run of `Ignore` items before it parks. It
+/// counts its pulls, so a test can prove the adapter stops at its budget.
+struct IgnoringDrivingStream {
+    inner: DrivingStream,
+    ignores_left: usize,
+    pulls: Arc<AtomicUsize>,
+}
+
+impl Iterator for IgnoringDrivingStream {
+    type Item = Stream<usize, &'static str>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.pulls.fetch_add(1, Ordering::SeqCst);
+        if self.ignores_left > 0 {
+            self.ignores_left -= 1;
+            return Some(Stream::Ignore);
+        }
+        self.inner.next()
+    }
+}
+
+impl WakeableStream for IgnoringDrivingStream {
+    fn wake(&mut self, cb: WakeCallback) -> WakeResult {
+        self.inner.wake(cb)
+    }
+
+    fn wake_send(&mut self, cb: SendWakeCallback) -> WakeResult {
+        self.inner.wake_send(cb)
+    }
+
+    fn announce(&mut self) {
+        self.inner.announce();
+    }
+
+    fn drives_its_producer(&self) -> bool {
+        true
+    }
+
+    fn can_make_progress(&self) -> bool {
+        true
+    }
+}
+
+/// A driving stream that yields `Ignore` forever must not keep the host inside
+/// one poll: `Ignore` counts against the same re-drive budget as `Wait`.
+#[test]
+fn parking_future_stream_bounds_a_run_of_ignores() {
+    let (iterator, queue) = waking_iter::<usize, &'static str>();
+    let pulls = Arc::new(AtomicUsize::new(0));
+    let source = IgnoringDrivingStream {
+        inner: DrivingStream { inner: iterator },
+        ignores_left: 5,
+        pulls: Arc::clone(&pulls),
+    };
+    let mut stream = StreamParkingFutureStream::new(source).with_wait_redrive_budget(0);
+    let (waker, count) = counting_waker();
+
+    assert!(matches!(poll_next(&mut stream, &waker), Poll::Pending));
+    assert_eq!(
+        pulls.load(Ordering::SeqCst),
+        1,
+        "one pull is the budget; the rest must wait for a wake"
+    );
+    assert_eq!(count.load(Ordering::SeqCst), 0, "parked: no self-wake");
+
+    queue.push(Stream::Next(4)).unwrap();
+    assert_eq!(count.load(Ordering::SeqCst), 1, "the push woke the stream");
+
+    // Each later poll consumes at most one more `Ignore`, then parks until the
+    // wake that the queued item already fired. Five ignores and one item need
+    // six polls, never one unbounded poll.
+    let mut ready = None;
+    for _ in 0..8 {
+        match poll_next(&mut stream, &waker) {
+            Poll::Ready(Some(item)) => {
+                ready = Some(item);
+                break;
+            }
+            Poll::Ready(None) => panic!("the stream ended before the item"),
+            Poll::Pending => {}
+        }
+    }
+    assert_eq!(
+        ready,
+        Some(Stream::Next(4)),
+        "the queued item reaches the consumer"
+    );
+    assert!(
+        pulls.load(Ordering::SeqCst) <= 7,
+        "the run of ignores is spread over polls"
+    );
+}

@@ -84,7 +84,27 @@ where
                     this.collected.push(v);
                 }
                 Some(Stream::Ignore) => {
-                    wait_redrive_budget = this.wait_redrive_budget;
+                    if iter.drives_its_producer() {
+                        // An `Ignore` from a driving stream is a control state
+                        // the producer consumed inside `next()`. It counts
+                        // against the re-drive budget like `Wait`: a producer
+                        // that yields `Ignore` forever must not keep the
+                        // single-threaded host inside this poll.
+                        if wait_redrive_budget > 0 {
+                            wait_redrive_budget -= 1;
+                        } else {
+                            let waker = cx.waker().clone();
+                            match iter.wake_send(Box::new(move || waker.wake())) {
+                                WakeResult::Successful => return Poll::Pending,
+                                WakeResult::NotSupported => {
+                                    cx.waker().wake_by_ref();
+                                    return Poll::Pending;
+                                }
+                            }
+                        }
+                    } else {
+                        wait_redrive_budget = this.wait_redrive_budget;
+                    }
                 }
                 Some(Stream::Spread(items)) => {
                     wait_redrive_budget = this.wait_redrive_budget;
@@ -210,7 +230,27 @@ where
                     return Poll::Ready(Some((v, remaining)));
                 }
                 Some(Stream::Ignore) => {
-                    wait_redrive_budget = this.wait_redrive_budget;
+                    if iter.drives_its_producer() {
+                        // An `Ignore` from a driving stream is a control state
+                        // the producer consumed inside `next()`. It counts
+                        // against the re-drive budget like `Wait`: a producer
+                        // that yields `Ignore` forever must not keep the
+                        // single-threaded host inside this poll.
+                        if wait_redrive_budget > 0 {
+                            wait_redrive_budget -= 1;
+                        } else {
+                            let waker = cx.waker().clone();
+                            match iter.wake_send(Box::new(move || waker.wake())) {
+                                WakeResult::Successful => return Poll::Pending,
+                                WakeResult::NotSupported => {
+                                    cx.waker().wake_by_ref();
+                                    return Poll::Pending;
+                                }
+                            }
+                        }
+                    } else {
+                        wait_redrive_budget = this.wait_redrive_budget;
+                    }
                 }
                 Some(Stream::Pending(_) | Stream::Init | Stream::Wait)
                     if iter.drives_its_producer()
@@ -336,7 +376,27 @@ where
                     return Poll::Ready(Some((p, remaining)));
                 }
                 Some(Stream::Ignore) => {
-                    wait_redrive_budget = this.wait_redrive_budget;
+                    if iter.drives_its_producer() {
+                        // An `Ignore` from a driving stream is a control state
+                        // the producer consumed inside `next()`. It counts
+                        // against the re-drive budget like `Wait`: a producer
+                        // that yields `Ignore` forever must not keep the
+                        // single-threaded host inside this poll.
+                        if wait_redrive_budget > 0 {
+                            wait_redrive_budget -= 1;
+                        } else {
+                            let waker = cx.waker().clone();
+                            match iter.wake_send(Box::new(move || waker.wake())) {
+                                WakeResult::Successful => return Poll::Pending,
+                                WakeResult::NotSupported => {
+                                    cx.waker().wake_by_ref();
+                                    return Poll::Pending;
+                                }
+                            }
+                        }
+                    } else {
+                        wait_redrive_budget = this.wait_redrive_budget;
+                    }
                 }
                 Some(Stream::Init | Stream::Wait)
                     if iter.drives_its_producer()
@@ -513,7 +573,27 @@ where
                 Some(Stream::Next(v)) => return Poll::Ready(Some(Stream::Next(v))),
                 Some(Stream::Spread(items)) => return Poll::Ready(Some(Stream::Spread(items))),
                 Some(Stream::Ignore) => {
-                    wait_redrive_budget = this.wait_redrive_budget;
+                    if iter.drives_its_producer() {
+                        // An `Ignore` from a driving stream is a control state
+                        // the producer consumed inside `next()`. It counts
+                        // against the re-drive budget like `Wait`: a producer
+                        // that yields `Ignore` forever must not keep the
+                        // single-threaded host inside this poll.
+                        if wait_redrive_budget > 0 {
+                            wait_redrive_budget -= 1;
+                        } else {
+                            let waker = cx.waker().clone();
+                            match iter.wake_send(Box::new(move || waker.wake())) {
+                                WakeResult::Successful => return Poll::Pending,
+                                WakeResult::NotSupported => {
+                                    cx.waker().wake_by_ref();
+                                    return Poll::Pending;
+                                }
+                            }
+                        }
+                    } else {
+                        wait_redrive_budget = this.wait_redrive_budget;
+                    }
                 }
                 Some(Stream::Pending(_) | Stream::Init | Stream::Wait)
                     if iter.drives_its_producer()
@@ -656,7 +736,27 @@ where
             match iter.next() {
                 Some(Stream::Next(v)) => return Poll::Ready(Some(v)),
                 Some(Stream::Ignore) => {
-                    wait_redrive_budget = this.wait_redrive_budget;
+                    if iter.drives_its_producer() {
+                        // An `Ignore` from a driving stream is a control state
+                        // the producer consumed inside `next()`. It counts
+                        // against the re-drive budget like `Wait`: a producer
+                        // that yields `Ignore` forever must not keep the
+                        // single-threaded host inside this poll.
+                        if wait_redrive_budget > 0 {
+                            wait_redrive_budget -= 1;
+                        } else {
+                            let waker = cx.waker().clone();
+                            match iter.wake_send(Box::new(move || waker.wake())) {
+                                WakeResult::Successful => return Poll::Pending,
+                                WakeResult::NotSupported => {
+                                    cx.waker().wake_by_ref();
+                                    return Poll::Pending;
+                                }
+                            }
+                        }
+                    } else {
+                        wait_redrive_budget = this.wait_redrive_budget;
+                    }
                 }
                 Some(Stream::Pending(_) | Stream::Init | Stream::Wait)
                     if iter.drives_its_producer()
