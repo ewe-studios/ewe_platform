@@ -2094,3 +2094,7 @@ The Android emulator can stay offline past the default boot deadline. Use the ex
 Xcode fetches the monorepo submodules when it resolves the public Swift package.
 The extra public-only check reaches the exact release revision before it fetches those submodules.
 The signed local package verifies the same release runtime without that checkout.
+
+The cancelled replay removes its simulator.
+A Git submodule process survives Xcode and needs a separate stop.
+[Xcode cancellation issue 1307](https://github.com/ewe-studios/ewe_platform/issues/1307)
