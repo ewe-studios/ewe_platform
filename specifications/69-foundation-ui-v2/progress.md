@@ -2726,3 +2726,11 @@ The macOS Todo process target passes two tests with zero ignores.
 It checks safe request logging and a saved record after restart.
 The full hosted Linux HTTP and Todo jobs await runners.
 [Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683)
+
+### Physical VoiceOver scope for the current closeout
+
+The owner defers the physical iPhone VoiceOver checks for Features 23 and 32.
+The open issue retains Delete activation, countdown speech, and focus for later verification.
+The earlier accessibility criteria and simulator results still apply to their stated scope.
+First launch remains a separate physical check in issue 831.
+[Open VoiceOver issue](https://github.com/ewe-studios/ewe_platform/issues/1168)

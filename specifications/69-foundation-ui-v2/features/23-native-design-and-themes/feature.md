@@ -280,6 +280,9 @@ Later snapshot requests for the resumed scene complete with error code 0.
 
 ### Physical iPhone Todo handoff
 
+The owner defers physical VoiceOver Delete activation from the current Specification 69 closeout.
+The steps remain available for the open issue 1168. First launch remains in issue 831.
+
 Use a signed scratch Todo Server for the first-install and VoiceOver checks.
 Run the preparation task and start a separate server from the repository root.
 

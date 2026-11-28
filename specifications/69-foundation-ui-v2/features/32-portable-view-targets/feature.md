@@ -420,6 +420,9 @@ Document which application abstractions disappeared and which remaining state ea
 
 ### Physical iPhone countdown handoff
 
+The owner defers physical VoiceOver countdown speech and focus from the current Specification 69 closeout.
+The steps remain available for the open issue 1168.
+
 Use the signed Todo Server and scratch store from the [physical Todo handoff](../23-native-design-and-themes/feature.md#physical-iphone-todo-handoff).
 With VoiceOver enabled, focus and activate **Pause input for one minute**.
 Record the speech from the request until input returns. Leave the timer untouched for several seconds.

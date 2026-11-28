@@ -2022,3 +2022,9 @@ The reactor change in `32a154445` removes the earlier descriptor registration be
 This supports the HTTP connection code when the body reader takes over the socket.
 Run `connection_correctness_tests` on Linux to check this path.
 The delayed body test reads all seven bytes at `2568886b0`.
+
+### Keep the physical VoiceOver handoffs
+
+The simulator records spoken content and focus with its accessibility service.
+The physical handoffs retain the steps for activation, speech cadence, and focus.
+The owner defers those physical checks from this closeout.
