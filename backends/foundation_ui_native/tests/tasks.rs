@@ -703,3 +703,204 @@ fn android_timeout_requires_the_requested_window_to_have_focus() {
         assert_eq!(result.is_ok(), success, "{status} {focus}: {result:?}");
     }
 }
+
+#[test]
+fn public_starter_tasks_register_once_and_parse_existing_options() {
+    let mut runner = TaskRunner::new(Ctx::host(), vec!["native-task".into()]);
+    runner.register(tasks::release_set().unwrap()).unwrap();
+    let command = runner.root_command();
+    let named = command
+        .find_subcommand("task")
+        .and_then(|task| task.find_subcommand("run"))
+        .expect("task run commands");
+    for (name, option) in [
+        ("native:release:test-ios-starter", "local-package"),
+        ("native:release:test-android-starter", "maven"),
+    ] {
+        let mut found = named
+            .get_subcommands()
+            .filter(|child| child.get_name() == name);
+        let child = found.next().expect("public starter task");
+        assert!(found.next().is_none());
+        assert!(child
+            .get_arguments()
+            .any(|arg| arg.get_long() == Some(option)));
+    }
+}
+
+#[test]
+fn native_starter_dispatch_checks_hosts_without_the_todo_runner() {
+    let root = android_root();
+    for (name, expected) in [
+        ("native:release:test-android-starter", "Set ANDROID_HOME"),
+        (
+            "native:release:test-ios-starter",
+            if cfg!(target_os = "macos") {
+                "starter-check.toml"
+            } else {
+                "requires macOS and Xcode"
+            },
+        ),
+    ] {
+        let process = Arc::new(FakeProcess::default());
+        let error = command(
+            root.path(),
+            &["native-task", "task", "run", name],
+            Arc::clone(&process),
+            Arc::new(Capture::default()),
+        )
+        .expect_err("task must report the missing host or fixture");
+        assert!(error.to_string().contains(expected), "{error}");
+        assert!(process.0.lock().unwrap().is_empty());
+    }
+}
+
+#[derive(Default)]
+struct StarterProcess {
+    operations: Mutex<Vec<&'static str>>,
+}
+
+impl TaskProcess for StarterProcess {
+    fn run(
+        &self,
+        command: ProcessCommand,
+        output: Arc<dyn TaskOutput>,
+        cancel: Cancellation,
+    ) -> BoxFuture<'_, TaskResult> {
+        Box::pin(async move {
+            let program = Path::new(&command.program).file_stem().unwrap();
+            let args = command
+                .args
+                .iter()
+                .map(|arg| arg.to_str().unwrap())
+                .collect::<Vec<_>>();
+            if program == "fixture-server" {
+                self.operations.lock().unwrap().push("server");
+                output
+                    .write(OutputStream::Stdout, b"Open http://127.0.0.1:48123/\n")
+                    .await
+                    .map_err(TaskError::operation)?;
+                cancel.cancelled().await;
+                self.operations.lock().unwrap().push("server-stop");
+                return Err(TaskError::Cancelled);
+            }
+            let mut reply = String::new();
+            {
+                let mut operations = self.operations.lock().unwrap();
+                match (program.to_str().unwrap(), args.as_slice()) {
+                    ("rsync", _) => operations.push("copy"),
+                    ("gradlew", _) => {
+                        assert!(args.iter().any(|arg| arg.starts_with("-PeweRepository=")));
+                        operations.push("gradle");
+                    }
+                    ("fixture-seed", ["task", "run", "seed", "http://127.0.0.1:48123"]) => {
+                        assert!(!operations.contains(&"refresh"));
+                        operations.push("seed");
+                    }
+                    ("adb", ["-s", "test-device", "reverse", "tcp:48123", "tcp:48123"]) => {
+                        operations.push("reverse")
+                    }
+                    ("adb", ["-s", "test-device", "reverse", "--remove", "tcp:48123"]) => {
+                        operations.push("reverse-remove")
+                    }
+                    ("adb", ["-s", "test-device", "install", "-r", _]) => {
+                        operations.push("install")
+                    }
+                    (
+                        "adb",
+                        ["-s", "test-device", "shell", "am", "start", "-n", "ewe.starter/.MainActivity", "--es", "server", "http://127.0.0.1:48123"],
+                    ) => operations.push("launch"),
+                    ("adb", ["-s", "test-device", "shell", "uiautomator", "dump", file]) => {
+                        reply = (*file).into();
+                    }
+                    ("adb", ["-s", "test-device", "shell", "input", "tap", "5", "5"]) => {
+                        assert!(operations.contains(&"seed"));
+                        operations.push("refresh");
+                    }
+                    ("adb", ["-s", "test-device", "shell", "cat", _]) => {
+                        let refreshed = operations.contains(&"refresh");
+                        let count = if refreshed { "1" } else { "0" };
+                        operations.push(if refreshed { "one" } else { "zero" });
+                        reply = [count, "Open todos", "Refresh"].into_iter().map(|label| format!(
+                            r#"<node package="ewe.starter" class="android.widget.TextView" text="{label}" bounds="[0,0][10,10]"/>"#
+                        )).collect::<String>();
+                    }
+                    _ => panic!("unexpected starter command: {program:?} {args:?}"),
+                }
+            };
+            if !reply.is_empty() {
+                output
+                    .write(OutputStream::Stdout, reply.as_bytes())
+                    .await
+                    .map_err(TaskError::operation)?;
+            }
+            Ok(())
+        })
+    }
+}
+
+#[test]
+fn android_starter_uses_the_server_seed_and_device_without_todo_tasks() {
+    let root = android_root();
+    let fixture = root.path().join("examples/mobile_starter");
+    std::fs::create_dir_all(&fixture).unwrap();
+    std::fs::write(
+        fixture.join("starter-check.toml"),
+        include_str!("../../../examples/mobile_starter/starter-check.toml"),
+    )
+    .unwrap();
+    std::fs::write(
+        root.path().join("release/native-ui.toml"),
+        include_str!("../../../release/native-ui.toml"),
+    )
+    .unwrap();
+    std::fs::create_dir(root.path().join("maven")).unwrap();
+    let clock = foundation_core::valtron::SimulatedClock::new(std::time::Duration::ZERO);
+    let ctx = Ctx::fixed(Arc::new(clock));
+    foundation_core::env::install(&ctx, |ctx| foundation_core::env::simulated(ctx, 0))
+        .expect("install simulated effects");
+    let mut env = NativeBuildEnv::new(root.path().into());
+    env.devices = env
+        .devices
+        .with_value("ANDROID_HOME", root.path().join("sdk"))
+        .with_value("EWE_ANDROID_SERIAL", "test-device")
+        .with_value("EWE_TODO_BIN", "fixture-server")
+        .with_value("EWE_TODO_SEED_BIN", "fixture-seed");
+    ctx.store(env);
+    let process = Arc::new(StarterProcess::default());
+    ctx.store(TaskEnv {
+        process: process.clone(),
+        output: Arc::new(Capture::default()),
+        cancellation: Cancellation::new(),
+    });
+    let argv = [
+        "native-task",
+        "task",
+        "run",
+        "native:release:test-android-starter",
+        "--maven",
+        "maven",
+    ];
+    let mut runner = TaskRunner::new(ctx, argv.iter().map(Into::into).collect());
+    runner.register(tasks::release_set().unwrap()).unwrap();
+    futures_lite::future::block_on(runner.run()).unwrap();
+    let seen = process.operations.lock().unwrap();
+    assert_eq!(
+        *seen,
+        [
+            "copy",
+            "gradle",
+            "server",
+            "reverse",
+            "install",
+            "launch",
+            "zero",
+            "seed",
+            "zero",
+            "refresh",
+            "one",
+            "reverse-remove",
+            "server-stop",
+        ]
+    );
+}

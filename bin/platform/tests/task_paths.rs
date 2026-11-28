@@ -39,6 +39,12 @@ fn both_executables_share_sorted_task_listing() {
     assert!(tasks.contains(&"generate"));
     assert!(tasks.contains(&"codegen:normalize"));
     assert!(tasks.contains(&"native:release:publish"));
+    for starter in [
+        "native:release:test-ios-starter",
+        "native:release:test-android-starter",
+    ] {
+        assert_eq!(tasks.iter().filter(|&&task| task == starter).count(), 1);
+    }
     assert!(tasks.contains(&"ci:plan"));
     assert!(tasks.contains(&"toolchain:check"));
     assert!(tasks.contains(&"wire:generate"));

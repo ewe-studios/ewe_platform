@@ -7316,7 +7316,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_ui_native"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "ash",
  "async-channel",
@@ -17225,8 +17225,10 @@ version = "0.0.4"
 dependencies = [
  "async-channel",
  "async-trait",
+ "base64 0.22.1",
  "buffa",
  "bytemuck",
+ "clap",
  "font8x8",
  "foundation_browser",
  "foundation_codegen",
@@ -17241,6 +17243,7 @@ dependencies = [
  "foundation_macros",
  "foundation_nostd",
  "foundation_resources",
+ "foundation_tasks",
  "foundation_theme",
  "foundation_ui_connectrpc",
  "foundation_ui_gpu",
@@ -17278,7 +17281,6 @@ dependencies = [
  "foundation_ui_wire",
  "futures-lite",
  "futures-util",
- "quick-xml 0.42.0",
  "regex",
  "serde",
  "serde_json",

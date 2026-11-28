@@ -376,3 +376,27 @@ fn native_preparation_checks_server_project_targets_before_starting_tools() {
         assert!(String::from_utf8_lossy(&output.stderr).contains(message));
     }
 }
+
+#[test]
+fn public_starter_tasks_each_have_one_command() {
+    let root = tempfile::tempdir().unwrap();
+    let result = cli(root.path(), &["task", "ls"]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let listing = String::from_utf8(result.stdout).unwrap();
+    for name in [
+        "native:release:test-ios-starter",
+        "native:release:test-android-starter",
+    ] {
+        assert_eq!(
+            listing
+                .lines()
+                .filter(|line| line.split_whitespace().next() == Some(name))
+                .count(),
+            1
+        );
+    }
+}

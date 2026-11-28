@@ -226,3 +226,17 @@ Verify that a tag endpoint that returns 404 can coexist with a draft that the re
 Verify that absence and other lookup failures retain their existing behavior.
 Verify that the recovery job rejects changed source, artifact, and candidate metadata before publication.
 [Issue 1267](https://github.com/ewe-studios/ewe_platform/issues/1267)
+
+## Register public starter checks in the native framework
+
+The native framework owns both public starter commands and their execution.
+The repository runner and the standalone native runner use the same release task set.
+This change affects command registration and execution. It has no screen design changes.
+
+- Register `native:release:test-ios-starter` and `native:release:test-android-starter` in `foundation_ui_native::tasks::release_set`.
+- Preserve command names, arguments, exit results, and existing Todo aliases.
+- Remove duplicate starter registrations and command forwarding through the Todo task executable.
+- Reuse shared device operations. Keep starter assertions and application fixtures with their respective examples.
+- Keep application-specific compatibility commands separate from framework release registration.
+- Test the framework registry directly and check both runner entry points for duplicate or missing commands.
+- Run the existing starter fixtures. Verify that the release commands can run without the Todo task manifest.

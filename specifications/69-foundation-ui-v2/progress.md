@@ -2793,3 +2793,16 @@ The sandbox demo lock now selects database crate version `0.0.13`.
 The lockfile check passes on the focused fix branch.
 The hosted retry runs the HTTP and Todo packages.
 [Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661)
+
+### Public starter task ownership
+
+The native framework registers both public starter tasks in its release task set.
+The Todo runner uses the same handlers for its existing starter names.
+The starter fixture supplies the expected controls and the Todo server settings.
+The Todo action fixture stays with the application and runs in its own process.
+The development native crate moves to version `0.1.3` for the shared Rust interfaces.
+The native integration suite passes 35 tests, including manifest-free Android dispatch with a process double.
+The Todo task suite passes two tests, including both aliases.
+One existing native documentation test remains ignored.
+The live simulator and emulator replays continue.
+[Starter task issue 1303](https://github.com/ewe-studios/ewe_platform/issues/1303)

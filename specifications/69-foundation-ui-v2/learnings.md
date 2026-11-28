@@ -2079,3 +2079,10 @@ The standard output writer applies to the native form of the macro.
 
 A local Worker request checks console output without production bindings.
 Capture the native standard output in a separate process.
+
+### Verify release starter execution without the application task manifest
+
+The root Cargo workspace lists the Todo task package.
+Build the native runner, the Todo server, and the action fixture before a manifest-free replay.
+Use a scratch source root with the starter files and prebuilt fixture paths.
+The native runner then exercises the device without starting the Todo task runner.

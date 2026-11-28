@@ -18,6 +18,7 @@ mod release;
 mod sign;
 pub mod stage;
 mod staging;
+mod starter;
 pub mod swift;
 pub use swift::release as swift_release_manifest;
 pub mod sync;
@@ -215,6 +216,11 @@ pub fn add_apple_build(set: &mut TaskSet) -> TaskResult {
 /// Returns task registration errors.
 pub fn release_set() -> Result<TaskSet, TaskError> {
     let mut set = TaskSet::new("foundation_ui_native").with_namespace("native");
+    starter::register(
+        &mut set,
+        "release:test-ios-starter",
+        "release:test-android-starter",
+    )?;
     set.add(
         "release:check-version",
         "Check the release tag against its configuration",
@@ -283,4 +289,12 @@ enum Templates {
     Both,
     Ios,
     Android,
+}
+
+/// Register the original application task names for the public starter checks.
+///
+/// # Errors
+/// Returns a conflict if the task set already has either name.
+pub fn add_starter_aliases(set: &mut TaskSet) -> TaskResult {
+    starter::register(set, "test-ios-starter", "test-android-starter")
 }

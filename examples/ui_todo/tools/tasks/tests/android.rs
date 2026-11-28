@@ -158,3 +158,28 @@ fn android_build_installs_two_abis_for_the_binding_and_todo() {
         }
     }
 }
+
+#[test]
+fn todo_runner_preserves_both_starter_aliases() {
+    let mut runner = TaskRunner::new(Ctx::host(), vec!["ui_todo_tasks".into()]);
+    runner.register(ui_todo_tasks::set().unwrap()).unwrap();
+    let command = runner.root_command();
+    let commands = command
+        .find_subcommand("task")
+        .unwrap()
+        .find_subcommand("run")
+        .unwrap();
+    for (name, option) in [
+        ("todo:test-ios-starter", "local-package"),
+        ("todo:test-android-starter", "maven"),
+    ] {
+        let mut found = commands
+            .get_subcommands()
+            .filter(|task| task.get_name() == name);
+        let task = found.next().expect("starter alias");
+        assert!(found.next().is_none());
+        assert!(task
+            .get_arguments()
+            .any(|argument| argument.get_long() == Some(option)));
+    }
+}

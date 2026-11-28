@@ -90,20 +90,6 @@ async fn main(mut runner: TaskRunner) -> TaskResult {
         "Test the Android Todo applications",
         &[Option("maven")],
     )?;
-    application_command(
-        &mut set,
-        "release:test-ios-starter",
-        "todo:test-ios-starter",
-        "Test the Apple starter application",
-        &[Option("local-package")],
-    )?;
-    application_command(
-        &mut set,
-        "release:test-android-starter",
-        "todo:test-android-starter",
-        "Test the Android starter application",
-        &[Option("maven")],
-    )?;
     runner.register(set)?;
     runner.run().await
 }

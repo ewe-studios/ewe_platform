@@ -47,7 +47,7 @@ tempfile = { workspace = true, optional = true }
 
 foundation_browser = { path = "../../backends/foundation_browser", optional = true }
 
-foundation_ui_native = { path = "../../backends/foundation_ui_native", version = "0.1.2", optional = true }
+foundation_ui_native = { path = "../../backends/foundation_ui_native", version = "0.1.3", optional = true }
 uniffi = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, features = ["env-filter"], optional = true }
 thiserror = { workspace = true, optional = true }
@@ -59,6 +59,10 @@ wasm-bindgen-futures = {workspace = true, optional = true}
 foundation_core = { path = "../../backends/foundation_core", optional = true, features = ["js-foundation-wasm"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+base64.workspace = true
+clap.workspace = true
+foundation_tasks.workspace = true
+foundation_ui_native = { path = "../../backends/foundation_ui_native", version = "0.1.3", features = ["tasks"] }
 tempfile.workspace = true
 foundation_ui_runtime = { path = "../../backends/foundation_ui_runtime", features = ["action-browser", "action-mobile", "action-server"] }
 async-trait = { workspace = true }
@@ -133,4 +137,10 @@ required-features = ["server"]
 [[example]]
 name = "todo_replay_fixture"
 path = "tests/fixtures/replay_server.rs"
+required-features = ["server"]
+
+
+[[example]]
+name = "todo_starter_seed"
+path = "tests/fixtures/starter_seed_main.rs"
 required-features = ["server"]
