@@ -5,7 +5,7 @@ The source does not identify the 42 results individually. This table maps the fe
 It records the current scenario and the proof for each case.
 
 Run the commands in the [macro crate scenario guide](../../../../backends/foundation_macros/docs/scenarios/README.md).
-A fixture link gives a reproducible candidate. A pending row still needs the shown check.
+A fixture link gives a reproducible check. A blocked row still needs the work in its issue.
 This record does not replace the separate review of removed operations.
 
 | Case | Historical source | Scenario | Fixture | Result |
@@ -15,7 +15,7 @@ This record does not replace the separate review of removed operations.
 | 3 | [`lib.rs:116`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L116) | Retain mobile file metadata and use an asset root | [mobile_assets_keep_metadata_and_use_the_runtime_root](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Passed and linked from source |
 | 4 | [`lib.rs:145`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L145) | Embed a file with Unicode encodings | [can_read_data_from_js_host_runtime](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Passed and linked from source |
 | 5 | [`lib.rs:200`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L200) | Attach a named WebAssembly entry point | [wasm_entrypoint_compile_tests](../../../../backends/foundation_macros/tests/units/foundation_macros_wasm_entrypoint_tests.rs) | Passed and linked from source |
-| 6 | [`lib.rs:238`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L238) | Configure a WebAssembly console tracing subscriber | [wasm_logs on fetch](../../../../examples/cf-agent-loop/src/lib.rs) | Pending Workers check |
+| 6 | [`lib.rs:238`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L238) | Configure a WebAssembly console tracing subscriber | [Worker console probe](../../../../backends/foundation_macros/docs/scenarios/test-hosts.md#check-the-logging-outputs) | Local Worker returns success and emits the console marker |
 | 7 | [`lib.rs:302`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L302) | Derive a type UUID | [derive_macro_works](../../../../backends/foundation_core/tests/type_uuid_tests.rs) | Passed on macOS |
 | 8 | [`lib.rs:326`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L326) | Attach a UUID to an external type | [external_type_uuid_proc_macro](../../../../backends/foundation_core/tests/type_uuid_tests.rs) | Passed on macOS |
 | 9 | [`lib.rs:341`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L341) | Encode and decode a tagged message | [heterogeneous_message_types](../../../../backends/foundation_nativeapis/tests/ipc/mod.rs) | Passed on Linux |
@@ -28,7 +28,7 @@ This record does not replace the separate review of removed operations.
 | 16 | [`lib.rs:512`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L512) | Encode a record to Arrow | [test_to_arrow_single_row](../../../../backends/foundation_macros/tests/units/foundation_macros_arrow_serialize_tests.rs) | Passed and linked from source |
 | 17 | [`lib.rs:534`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L534) | Decode an Arrow record | [test_roundtrip_single](../../../../backends/foundation_macros/tests/units/foundation_macros_arrow_serialize_tests.rs) | Passed and linked from source |
 | 18 | [`lib.rs:611`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L611) | Run a WebAssembly test inside the Valtron pool | [valtron_wasm_test_initializes_the_pool](../../../../backends/foundation_core/integration/wasm_tests/src/lib.rs) | Passed on the embedded JavaScript host |
-| 19 | [`lib.rs:633`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L633) | Bind a runnable asynchronous WebAssembly case | [wasm-bindgen cases](../../../../backends/foundation_core/tests/valtron/async_first_api.rs) | Pending Bindgen check |
+| 19 | [`lib.rs:633`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L633) | Bind a runnable asynchronous WebAssembly case | [wasm-bindgen cases](../../../../backends/foundation_core/tests/valtron/async_first_api.rs) | Passed on the Deno host |
 | 20 | [`lib.rs:710`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L710) | Serialize tests with the Foundation macro | [Injected-clock serial test](../../../../backends/foundation_wasm/tests/clock_injection.rs) | Passed on macOS |
 | 21 | [`lib.rs:731`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L731) | Enforce a test timeout | [timeout guard tests](../../../../backends/foundation_core/tests/valtron/timeout_guard_unwind.rs) | Passed on macOS |
 | 22 | [`lib.rs:784`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L784) | Drive a server and page from the browser test macro | [macro_drives_a_served_page](../../../../backends/foundation_browser/tests/smoke.rs) | Passed on macOS with Chromium |
@@ -48,7 +48,7 @@ This record does not replace the separate review of removed operations.
 | 36 | [`valtron_entry.rs:17`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/valtron_entry.rs#L17) | Run a function inside the Valtron pool | [valtron_entry_point_wraps_and_returns](../../../../backends/foundation_core/tests/valtron/valtron_macro_tests.rs) | Passed on macOS |
 | 37 | [`valtron_entry.rs:24`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/valtron_entry.rs#L24) | Old expansion of the Valtron entry point | [Obsolete expansion uses an outdated pool initializer](../../../../backends/foundation_macros/src/valtron_entry.rs) | Removed with owner approval |
 | 38 | [`valtron_entry.rs:56`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/valtron_entry.rs#L56) | Use the Valtron test macro for test registration | [explicit_seed_and_threads_are_accepted](../../../../backends/foundation_core/tests/valtron/valtron_macro_tests.rs) | Passed on macOS |
-| 39 | [`wasm_logs.rs:18`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/wasm_logs.rs#L18) | Set up WebAssembly console logging and native standard output | [WebAssembly console caller](../../../../examples/cf-agent-loop/src/lib.rs) | Pending Worker and native logging checks |
+| 39 | [`wasm_logs.rs:18`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/wasm_logs.rs#L18) | Set up WebAssembly console logging and native standard output | [Worker and native logging probes](../../../../backends/foundation_macros/docs/scenarios/test-hosts.md#check-the-logging-outputs) | The Worker console and native standard output both emit their markers |
 | 40 | [`wasm_test.rs:19`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/wasm_test.rs#L19) | Export a WebAssembly test | [passes_simple sample](../../../../backends/foundation_testbed/integration/module/src/lib.rs) | Passed through its discovered export |
 | 41 | [`wasm_test.rs:26`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/wasm_test.rs#L26) | Keep the body and call its WebAssembly export | [passes_simple sample](../../../../backends/foundation_testbed/integration/module/src/lib.rs) | Passed through its discovered export |
 | 42 | [`context.rs:159`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_signals/src/context.rs#L159) | Toggle a signal from a button click without a value | [button_callback_toggles_signal_without_a_value](../../../../backends/foundation_wasm_ui/tests/html_macro_tests.rs) | Passed and linked from source |
@@ -77,11 +77,11 @@ See the application scenario guide for the separate encoding and benchmark bound
 
 ## Remaining runtime checks
 
+Thirty-eight scenarios pass their checks. The owner approves removal of two obsolete examples. Two scenarios remain blocked.
+
 | Cases | Check |
 | --- | --- |
 | 2 | Resolve the declared workspace across an intermediate directory. Assert file and directory contents from a workspace member and a standalone package. |
-| 6, 39 | Capture a console message from a Worker request and a standard output message from a separate native process. See [issue 1298](https://github.com/ewe-studios/ewe_platform/issues/1298). |
-| 19 | Run the asynchronous WebAssembly case with the JavaScript host. |
 | 32 | Verify that a test uses the selected Docker or headless browser back end. A local session does not establish this result. |
 
 The [platform test plan](../../../../specifications/completed/52-tauri-foundation-platform/features/F29-platform-completeness/feature.md) records the deferred remote connections.

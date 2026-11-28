@@ -2076,3 +2076,6 @@ Set the dynamic library path to that toolchain when you run its Cargo binary dir
 The WebAssembly tracing back ends install a subscriber for the console writer.
 The standard output writer applies to the native form of the macro.
 [Logging walkthrough issue 1298](https://github.com/ewe-studios/ewe_platform/issues/1298)
+
+A local Worker request checks console output without production bindings.
+Capture the native standard output in a separate process.

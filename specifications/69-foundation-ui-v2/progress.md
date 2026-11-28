@@ -2780,3 +2780,16 @@ The typed message fixture passes on Linux in the continuous integration (CI) ima
 The embedded JavaScript host discovers and passes the exported WebAssembly sample.
 The wrapper calls the original test body before it reports the result.
 The Core WebAssembly suite passes all 48 cases, including the Valtron pool check.
+The separate Deno host suite passes all 43 cases, with zero ignored tests.
+The local Worker returns a successful response and emits the expected console trace.
+A separate native process emits the expected trace to standard output.
+Thirty-eight of the 42 historical scenarios pass. Two obsolete examples have approved removals.
+Issues 1289 and 1290 still block two scenarios.
+[Feature 12 scenario map](features/12-legacy-wire-retirement/example-scenarios.md)
+
+### Sandbox demo lock integration
+
+The sandbox demo lock now selects database crate version `0.0.13`.
+The lockfile check passes on the focused fix branch.
+The hosted retry runs the HTTP and Todo packages.
+[Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661)
