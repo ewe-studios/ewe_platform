@@ -20,7 +20,7 @@ use crate::shared::control::slave_client::SlaveClient;
 use crate::shared::control::stop::{kill_record, spawn_detached, start_watcher};
 use crate::shared::control::{wait_until, SandboxState};
 use crate::shared::control::{SandboxHandle, SandboxIdPolicy};
-use crate::shared::driver::{CreateProgress, LaunchStream, SubstrateHandle};
+use crate::shared::driver::{CreateProgress, LaunchStream, SandboxDriver, SubstrateHandle};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{CreateStream, ExecFileCalls};
 use crate::shared::ids::SandboxId;
@@ -111,6 +111,34 @@ pub struct CreateTask {
     pub last_progress: Option<u8>,
     /// The spec that the caller gave.
     pub spec: SandboxSpec,
+    /// The record work that the host already did.
+    ///
+    /// `Some` when the host wrote the record before the task started. The task
+    /// then launches the substrate and waits for readiness, and never awaits
+    /// the record store.
+    prepared: Option<PreparedCreate>,
+    /// Whether the task writes and removes the stored record itself.
+    ///
+    /// It is `true` for a task that starts on the engine and `false` for a
+    /// prepared create. The host owns the store I/O of a prepared create,
+    /// because a Durable Object (DO) storage promise settles only on the host
+    /// coroutine.
+    owns_record: bool,
+}
+
+/// The record work of one create that the host finished.
+///
+/// [`prepare_create`] builds it on the host coroutine. The create task then
+/// only runs the substrate lifecycle.
+pub struct PreparedCreate {
+    /// The driver that runs the sandbox.
+    pub driver: Arc<dyn SandboxDriver>,
+    /// The sandbox identifier.
+    pub id: SandboxId,
+    /// The spec, with the manager defaults.
+    pub spec: SandboxSpec,
+    /// The record, already in the registry and in the record store.
+    pub record: Arc<SandboxRecord>,
 }
 
 impl CreateTask {
@@ -124,6 +152,26 @@ impl CreateTask {
             guard,
             last_progress: None,
             spec,
+            prepared: None,
+            owns_record: true,
+        }
+    }
+
+    /// A task for a create whose record the host already wrote.
+    #[must_use]
+    pub fn prepared(inner: Arc<Inner>, prepared: PreparedCreate, guard: Arc<CreateGuard>) -> Self {
+        let record = Arc::clone(&prepared.record);
+        let spec = prepared.spec.clone();
+        guard.set_record(Arc::clone(&record));
+        Self {
+            inner,
+            state: Some(CreateState::Choose),
+            record: Some(record),
+            guard,
+            last_progress: None,
+            spec,
+            prepared: Some(prepared),
+            owns_record: false,
         }
     }
 
@@ -141,6 +189,39 @@ impl CreateTask {
         self.last_progress = Some(rank);
         true
     }
+}
+
+/// Writes one record where its store settles.
+///
+/// A task that the host prepared keeps the store input/output on the host: it
+/// defers the write and returns at once. The host flushes it. A task that owns
+/// its record awaits the store, as every native host does.
+///
+/// # Errors
+/// The error of the record store that this task awaits itself.
+async fn write_record(
+    inner: &Arc<Inner>,
+    owns_record: bool,
+    stored: crate::shared::driver::StoredRecord,
+) -> SandboxResult<()> {
+    if !owns_record {
+        if let Some(writer) = inner.record_writer() {
+            writer.defer(stored);
+            return Ok(());
+        }
+    }
+    inner.store.put(stored).await
+}
+
+/// Removes one record where its store settles.
+async fn remove_record(inner: &Arc<Inner>, owns_record: bool, id: SandboxId) {
+    if !owns_record {
+        if let Some(writer) = inner.record_writer() {
+            writer.defer_remove(id);
+            return;
+        }
+    }
+    let _ = inner.store.remove(&id).await;
 }
 
 /// Resolves a named image to a root file and rewrites the spec (section 6.3).
@@ -382,7 +463,116 @@ pub async fn create_sandbox(
     }
 }
 
+/// Prepares one create on the host coroutine.
+///
+/// It resolves the image, applies the manager defaults, chooses the driver and
+/// the identifier, builds the record, puts it in the registry and writes it
+/// through the record store. The store write runs on the calling async task, so
+/// a DO storage promise settles there.
+///
+/// A caller that drops this future before it returns removes the record from
+/// the registry again. The host cannot remove a stored record without a wait,
+/// so the create task defers the later writes and the host flushes them.
+///
+/// # Errors
+/// The error of the image, the driver, the capacity or the record store.
+pub(crate) async fn prepare_create(
+    inner: &Inner,
+    spec: SandboxSpec,
+) -> SandboxResult<PreparedCreate> {
+    let (resolved, manifest) = resolve_image(inner, &spec).await?;
+    let spec = apply_default_limits(&resolved, &inner.config.limits);
+    let (driver, _report) = choose_driver(inner, &spec).await?;
+    if inner.live_count() >= inner.config.max_sandboxes {
+        return Err(SandboxError::TooManySessions.into());
+    }
+    let ctx = inner.ctx.clone();
+    let id = match &inner.config.id_policy {
+        SandboxIdPolicy::Random => {
+            let mut chosen = SandboxId::generate(&ctx);
+            while inner.record(&chosen).is_some() {
+                chosen = SandboxId::generate(&ctx);
+            }
+            chosen
+        }
+        SandboxIdPolicy::Fixed(id) => {
+            if inner.record(id).is_some() {
+                return Err(SandboxError::TooManySessions.into());
+            }
+            id.clone()
+        }
+    };
+    let created = created_unix_ms(&ctx);
+    let expires_at_unix_ms = lifetime_deadline(created, spec.ttl);
+    let mut record = SandboxRecord::new(
+        id.clone(),
+        driver.id(),
+        spec.clone(),
+        created,
+        expires_at_unix_ms,
+    );
+    record.manifest = manifest;
+    let record = Arc::new(record);
+    inner.insert(Arc::clone(&record));
+    let keep = RegistryKeep {
+        inner,
+        id: Some(id.clone()),
+    };
+    if let Err(error) = inner.store.put(record.stored()).await {
+        return Err(error.current_context().clone().into());
+    }
+    keep.keep();
+    Ok(PreparedCreate {
+        driver,
+        id,
+        spec,
+        record,
+    })
+}
+
+/// Removes the registry entry of a create that did not reach its task.
+struct RegistryKeep<'a> {
+    inner: &'a Inner,
+    id: Option<SandboxId>,
+}
+
+impl RegistryKeep<'_> {
+    /// Keeps the entry for the create task.
+    fn keep(mut self) {
+        self.id = None;
+    }
+}
+
+impl Drop for RegistryKeep<'_> {
+    fn drop(&mut self) {
+        if let Some(id) = self.id.take() {
+            self.inner.remove(&id);
+        }
+    }
+}
+
 async fn choose(ctx: Ctx, mut task: CreateTask) -> (CreateTask, Status) {
+    if let Some(prepared) = task.prepared.take() {
+        let PreparedCreate {
+            driver,
+            id,
+            spec,
+            record,
+        } = prepared;
+        task.record = Some(Arc::clone(&record));
+        task.spec.clone_from(&spec);
+        let deadline = ctx.clock().now() + spec.limits.boot_timeout;
+        let launch = driver.launch(ctx, id.clone(), spec.clone(), deadline);
+        return (
+            task.next(CreateState::Launch {
+                id,
+                spec,
+                launch,
+                deadline,
+            }),
+            TaskStatus::Ignore,
+        );
+    }
     let (resolved, manifest) = match resolve_image(&task.inner, &task.spec).await {
         Ok(value) => value,
         Err(error) => return fail(task, error.current_context().clone()).await,
@@ -510,13 +700,15 @@ async fn launch_state(
                 Ok(client) => Arc::new(client),
                 Err(error) => return fail(task, error.current_context().clone()).await,
             };
-            if let Some(record) = &task.record {
+            if let Some(record) = task.record.clone() {
                 record
                     .state
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .client = Some(Arc::clone(&client));
-                if let Err(error) = task.inner.store.put(record.stored()).await {
+                if let Err(error) =
+                    write_record(&task.inner, task.owns_record, record.stored()).await
+                {
                     return fail(task, error.current_context().clone()).await;
                 }
             }
@@ -541,9 +733,9 @@ async fn launch_state(
         }
         Some(Stream::Next(Err(error))) => {
             // The driver cleaned up its own partial work.
-            if let Some(record) = &task.record {
+            if let Some(record) = task.record.clone() {
                 task.inner.remove(&record.id);
-                let _ = task.inner.store.remove(&record.id).await;
+                remove_record(&task.inner, task.owns_record, record.id.clone()).await;
             }
             task.guard.finish();
             (task.next(CreateState::Done), TaskStatus::Ready(Err(error)))
@@ -595,7 +787,7 @@ async fn nested_ready(
     if task.guard.is_cancelled() {
         return stopped(task);
     }
-    if let Err(error) = task.inner.store.put(record.stored()).await {
+    if let Err(error) = write_record(&task.inner, task.owns_record, record.stored()).await {
         return fail(task, error.current_context().clone()).await;
     }
     start_watcher(Arc::clone(&task.inner), Arc::clone(&record));
@@ -823,7 +1015,7 @@ async fn prepare(
                     ..info
                 });
             }
-            if let Err(error) = task.inner.store.put(record.stored()).await {
+            if let Err(error) = write_record(&task.inner, task.owns_record, record.stored()).await {
                 return fail(task, error.current_context().clone()).await;
             }
             start_watcher(Arc::clone(&task.inner), Arc::clone(&record));
@@ -867,7 +1059,7 @@ async fn fail(task: CreateTask, error: SandboxError) -> (CreateTask, Status) {
             let _ = substrate.cleanup().await;
         }
         task.inner.remove(&record.id);
-        let _ = task.inner.store.remove(&record.id).await;
+        remove_record(&task.inner, task.owns_record, record.id.clone()).await;
     }
     task.guard.finish();
     (
@@ -890,7 +1082,7 @@ async fn fail_without_kill(task: CreateTask, error: SandboxError) -> (CreateTask
             let _ = substrate.cleanup().await;
         }
         task.inner.remove(&record.id);
-        let _ = task.inner.store.remove(&record.id).await;
+        remove_record(&task.inner, task.owns_record, record.id.clone()).await;
     }
     task.guard.finish();
     (
@@ -927,6 +1119,9 @@ pub fn slave_limits(limits: &SandboxLimits) -> SlaveLimits {
 /// A caller that drops this future cancels the task and kills any substrate
 /// that the task already launched.
 ///
+/// The record work runs on this host coroutine. The create task defers its
+/// later writes, and this coroutine flushes them before it returns.
+///
 /// # Errors
 /// The error of the create, or [`SandboxError::SlaveHandshake`] when the task
 /// ends without a result.
@@ -934,22 +1129,70 @@ pub(crate) async fn create_ready(
     inner: Arc<Inner>,
     spec: SandboxSpec,
 ) -> SandboxResult<SandboxHandle> {
+    let prepared = prepare_create(&inner, spec).await?;
+    let id = prepared.id.clone();
     let guard = CreateGuard::new(Arc::clone(&inner));
     let _cancel = CancelOnDrop(Arc::clone(&guard));
-    let task = CreateTask::new(inner, spec, Arc::clone(&guard));
-    let stream =
-        foundation_core::valtron::execute(create_sandbox::new(task), None).map_err(|error| {
-            SandboxError::Io {
+    let task = CreateTask::prepared(Arc::clone(&inner), prepared, Arc::clone(&guard));
+    let stream = match foundation_core::valtron::execute(create_sandbox::new(task), None) {
+        Ok(stream) => stream,
+        Err(error) => {
+            // No await before the return: the iterator type is not `Send`.
+            guard.finish();
+            discard_queued(&inner, &id);
+            return Err(SandboxError::Io {
                 op: "create".to_string(),
                 message: error.to_string(),
             }
-        })?;
-    let (result, _rest) = stream
-        .into_ready_future()
-        .await
-        .ok_or(SandboxError::SlaveHandshake)?;
+            .into());
+        }
+    };
+    let Some((result, rest)) = stream.into_ready_future().await else {
+        guard.finish();
+        discard_queued(&inner, &id);
+        return Err(SandboxError::SlaveHandshake.into());
+    };
+    // Finish the guard first, so the later drop of the task does not cancel
+    // the sandbox that just became ready. Then drop the rest of the iterator
+    // before the host awaits the store.
     guard.finish();
+    drop(rest);
+    // The create task deferred its record writes. Write them here, on the host
+    // coroutine, where the store settles. A failed flush leaves no record.
+    if let Some(writer) = inner.record_writer() {
+        if let Err(error) = writer.flush().await {
+            discard_created(&inner, &id).await;
+            if result.is_ok() {
+                return Err(error);
+            }
+        }
+    }
     result
+}
+
+/// Removes one record from the registry and queues its removal.
+///
+/// A caller that cannot await the store calls this. The next flush removes the
+/// stored record.
+fn discard_queued(inner: &Inner, id: &SandboxId) {
+    inner.remove(id);
+    if let Some(writer) = inner.record_writer() {
+        writer.defer_remove(id.clone());
+    }
+}
+
+/// Removes one record from the registry and the store on the host coroutine.
+///
+/// It also queues one removal, so a later flush does not write the operation
+/// that a failed flush kept and its record again.
+async fn discard_created(inner: &Inner, id: &SandboxId) {
+    inner.remove(id);
+    if let Err(error) = inner.store.remove(id).await {
+        tracing::warn!(error = %error, %id, "the failed create left the stored record");
+    }
+    if let Some(writer) = inner.record_writer() {
+        writer.defer_remove(id.clone());
+    }
 }
 
 /// The progress stream of one create.
@@ -959,6 +1202,31 @@ pub(crate) async fn create_ready(
 pub(crate) fn create_stream(inner: Arc<Inner>, spec: SandboxSpec) -> CreateStream {
     let guard = CreateGuard::new(Arc::clone(&inner));
     let task = CreateTask::new(inner, spec, Arc::clone(&guard));
+    start_stream(task, guard)
+}
+
+/// Creates one sandbox with its record work on the host coroutine.
+///
+/// The record write runs here, where a DO storage promise settles. The create
+/// task then runs only the substrate lifecycle: it defers every later record write
+/// to the host [`RecordWriter`], and the host flushes it.
+///
+/// [`RecordWriter`]: crate::shared::control::RecordWriter
+///
+/// # Errors
+/// The error of [`prepare_create`]. A failure writes no record.
+pub(crate) async fn create_on_host(
+    inner: Arc<Inner>,
+    spec: SandboxSpec,
+) -> SandboxResult<CreateStream> {
+    let prepared = prepare_create(&inner, spec).await?;
+    let guard = CreateGuard::new(Arc::clone(&inner));
+    let task = CreateTask::prepared(Arc::clone(&inner), prepared, Arc::clone(&guard));
+    Ok(start_stream(task, guard))
+}
+
+/// Starts the engine of one create task and boxes it as a create stream.
+fn start_stream(task: CreateTask, guard: Arc<CreateGuard>) -> CreateStream {
     match foundation_core::valtron::execute(create_sandbox::new(task), None) {
         Ok(iterator) => CreateStream::new(
             Box::new(foundation_compact::SendWrapper::new(iterator)),

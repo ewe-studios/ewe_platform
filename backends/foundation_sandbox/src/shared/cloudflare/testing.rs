@@ -21,7 +21,7 @@ use crate::shared::cloudflare::{
     CloudflareHost, ContainerApi, ContainerStart, DoAlarm, DoStorage, PortError, PortRequest,
     PortResponse, SandboxIndex, ServiceBinding,
 };
-use crate::shared::control::SandboxInfo;
+use crate::shared::control::{RecordStore, RecordWriter, SandboxInfo, StoreRecordWriter};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SlaveConnector;
 use crate::shared::ids::SandboxId;
@@ -913,12 +913,21 @@ pub fn host(
     config: crate::shared::cloudflare::CloudflareConfig,
     service: Option<Arc<dyn ServiceBinding>>,
 ) -> CloudflareHost {
+    let storage_port: Arc<dyn DoStorage> = storage.clone();
+    let alarm_port: Arc<dyn DoAlarm> = alarm.clone();
+    let store: Arc<dyn RecordStore> = Arc::new(crate::shared::cloudflare::DoRecordStore::new(
+        storage_port,
+        Arc::clone(&index),
+        alarm_port,
+    ));
+    let record_writer: Arc<dyn RecordWriter> = Arc::new(StoreRecordWriter::new(store));
     CloudflareHost {
         container,
         storage,
         alarm,
         index,
         service,
+        record_writer,
         config: Arc::new(config),
     }
 }

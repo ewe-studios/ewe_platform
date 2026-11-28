@@ -144,12 +144,32 @@ pub struct Inner {
     pub config: ManagerConfig,
     /// The resolver of a named image. `None` refuses `RootFs::Image`.
     image_resolver: Mutex<Option<Arc<dyn ImageResolver>>>,
+    /// Defers record writes to the host. `None` when the create task writes the
+    /// store itself.
+    record_writer: Mutex<Option<Arc<dyn crate::shared::control::RecordWriter>>>,
     entries: Mutex<HashMap<SandboxId, Arc<SandboxRecord>>>,
     stopped: Mutex<Vec<(SandboxId, ExitReport)>>,
     restored: AtomicBool,
 }
 
 impl Inner {
+    /// Sets the writer that defers record writes to the host.
+    pub fn set_record_writer(&self, writer: Arc<dyn crate::shared::control::RecordWriter>) {
+        *self
+            .record_writer
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(writer);
+    }
+
+    /// The writer that defers record writes to the host.
+    #[must_use]
+    pub fn record_writer(&self) -> Option<Arc<dyn crate::shared::control::RecordWriter>> {
+        self.record_writer
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
     /// Adds one record to the registry.
     pub fn insert(&self, record: Arc<SandboxRecord>) {
         self.entries
@@ -277,6 +297,11 @@ impl SandboxManager {
         store: Arc<dyn RecordStore>,
         config: ManagerConfig,
     ) -> Self {
+        // The default writer writes to this manager's own store when the host
+        // flushes it. A host with a foreign store replaces it.
+        let record_writer: Arc<dyn crate::shared::control::RecordWriter> = Arc::new(
+            crate::shared::control::StoreRecordWriter::new(Arc::clone(&store)),
+        );
         Self {
             inner: Arc::new(Inner {
                 ctx,
@@ -285,6 +310,7 @@ impl SandboxManager {
                 store,
                 config,
                 image_resolver: Mutex::new(None),
+                record_writer: Mutex::new(Some(record_writer)),
                 entries: Mutex::new(HashMap::new()),
                 stopped: Mutex::new(Vec::new()),
                 restored: AtomicBool::new(false),
@@ -307,6 +333,9 @@ impl SandboxManager {
     ) -> Self {
         let slot = Arc::new(OnceLock::new());
         drivers.push(Arc::new(NestedDriver::with_slot(Arc::clone(&slot))));
+        let record_writer: Arc<dyn crate::shared::control::RecordWriter> = Arc::new(
+            crate::shared::control::StoreRecordWriter::new(Arc::clone(&store)),
+        );
         let inner = Arc::new(Inner {
             ctx,
             drivers,
@@ -314,6 +343,7 @@ impl SandboxManager {
             store,
             config,
             image_resolver: Mutex::new(None),
+            record_writer: Mutex::new(Some(record_writer)),
             entries: Mutex::new(HashMap::new()),
             stopped: Mutex::new(Vec::new()),
             restored: AtomicBool::new(false),
@@ -455,6 +485,27 @@ impl SandboxManager {
         let _ = self.inner.store.remove(id).await;
     }
 
+    /// Sets the writer that defers record writes to the host.
+    ///
+    /// A host with a store whose writes settle only on its own async task
+    /// injects one. The create task then defers its record writes and the host
+    /// flushes them.
+    pub fn set_record_writer(&self, writer: Arc<dyn crate::shared::control::RecordWriter>) {
+        self.inner.set_record_writer(writer);
+    }
+
+    /// Removes one record from the registry and the store.
+    ///
+    /// It runs on the caller's async task, so a host flushes it where its
+    /// store writes settle. It also queues one removal, so a later flush does
+    /// not write the operation of a failed flush and its record again.
+    pub(crate) async fn discard(&self, id: &SandboxId) {
+        self.remove_stored(id).await;
+        if let Some(writer) = self.inner.record_writer() {
+            writer.defer_remove(id.clone());
+        }
+    }
+
     /// The container control of the first driver in `drivers` that has one.
     #[must_use]
     pub fn containers(&self) -> Option<Arc<dyn ContainerControl>> {
@@ -508,6 +559,11 @@ impl SandboxProvider for SandboxManager {
 
     fn create_with_progress(&self, spec: SandboxSpec) -> CreateStream {
         crate::shared::control::create::create_stream(Arc::clone(&self.inner), spec)
+    }
+
+    fn create_on_host(&self, spec: SandboxSpec) -> BoxFuture<'_, SandboxResult<CreateStream>> {
+        let inner = Arc::clone(&self.inner);
+        send_box(async move { crate::shared::control::create::create_on_host(inner, spec).await })
     }
 
     fn get(

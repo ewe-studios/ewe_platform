@@ -267,8 +267,17 @@ impl SandboxService for ControlService {
         // single step type, so the parking adapter below keeps every progress
         // point and parks on `Wait` through the engine wake. No timer and no
         // interval take part.
+        //
+        // The record work runs here, on the host coroutine, before the stream
+        // starts: a Durable Object storage promise settles only there, never
+        // inside the engine.
+        let stream = self
+            .control
+            .create_on_host(request.msg.spec)
+            .await
+            .map_err(|error| self.connect_error(&error))?;
         let steps = CreateSteps {
-            inner: self.control.create_with_progress(request.msg.spec),
+            inner: stream,
             max_error_message: self.limits.max_error_message,
         };
         let parked = foundation_core::valtron::StreamParkingFutureStream::new(steps);

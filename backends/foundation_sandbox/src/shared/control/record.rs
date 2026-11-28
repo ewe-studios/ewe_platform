@@ -30,6 +30,122 @@ pub trait RecordStore: Send + Sync + 'static {
     fn list(&self) -> BoxFuture<'_, SandboxResult<Vec<StoredRecord>>>;
 }
 
+/// One record operation that the host writes later.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeferredRecord {
+    /// Writes this record, or replaces the record with the same identifier.
+    Put(Box<crate::shared::driver::StoredRecord>),
+    /// Removes the record with this identifier.
+    Remove(SandboxId),
+}
+
+/// Defers record writes so that the create task never awaits the store.
+///
+/// A Durable Object (DO) storage promise settles only on the DO's own async
+/// future. A valtron task parks on a queue wake that such a promise never
+/// sends, so the create task must not await the store. It calls [`defer`] and
+/// returns at once. The host calls [`flush`] on its own async task.
+///
+/// [`defer`]: RecordWriter::defer
+/// [`flush`]: RecordWriter::flush
+pub trait RecordWriter: Send + Sync + 'static {
+    /// Queues one record write. It returns at once and does no input/output.
+    fn defer(&self, record: crate::shared::driver::StoredRecord);
+
+    /// Queues one record removal. It returns at once and does no input/output.
+    fn defer_remove(&self, id: SandboxId);
+
+    /// Writes every queued operation, in order, on the caller's async task.
+    ///
+    /// # Errors
+    /// The first error of the store. The rest of the batch waits for the next
+    /// flush.
+    fn flush(&self) -> BoxFuture<'_, SandboxResult<()>>;
+}
+
+/// A record writer over one [`RecordStore`].
+///
+/// It is the writer of a host whose store writes settle on its own async task:
+/// the Cloudflare Durable Object, and any native host that injects it. A flush
+/// writes at once.
+pub struct StoreRecordWriter {
+    store: Arc<dyn RecordStore>,
+    queue: Mutex<Vec<DeferredRecord>>,
+}
+
+impl StoreRecordWriter {
+    /// A writer over one store.
+    #[must_use]
+    pub fn new(store: Arc<dyn RecordStore>) -> Self {
+        Self {
+            store,
+            queue: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// The operations that wait for the next flush, in order.
+    #[must_use]
+    pub fn pending(&self) -> Vec<DeferredRecord> {
+        self.queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    fn take(&self) -> Vec<DeferredRecord> {
+        std::mem::take(
+            &mut *self
+                .queue
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    }
+
+    /// Returns an operation that failed back to the front of the queue.
+    fn restore(&self, operations: Vec<DeferredRecord>) {
+        let mut queue = self
+            .queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut operations = operations;
+        operations.extend(queue.drain(..));
+        *queue = operations;
+    }
+}
+
+impl RecordWriter for StoreRecordWriter {
+    fn defer(&self, record: crate::shared::driver::StoredRecord) {
+        self.queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(DeferredRecord::Put(Box::new(record)));
+    }
+
+    fn defer_remove(&self, id: SandboxId) {
+        self.queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(DeferredRecord::Remove(id));
+    }
+
+    fn flush(&self) -> BoxFuture<'_, SandboxResult<()>> {
+        let batch = self.take();
+        Box::pin(async move {
+            for (index, operation) in batch.iter().enumerate() {
+                let result = match operation {
+                    DeferredRecord::Put(record) => self.store.put(record.as_ref().clone()).await,
+                    DeferredRecord::Remove(id) => self.store.remove(id).await,
+                };
+                if let Err(error) = result {
+                    self.restore(batch[index..].to_vec());
+                    return Err(error);
+                }
+            }
+            Ok(())
+        })
+    }
+}
+
 /// A record store in process memory.
 #[derive(Debug, Default)]
 pub struct MemoryRecordStore {

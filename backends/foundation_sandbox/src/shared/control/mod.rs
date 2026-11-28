@@ -47,7 +47,10 @@ pub use handle::{
 #[cfg(feature = "control")]
 pub use manager::{DropPolicy, ManagerConfig, SandboxIdPolicy, SandboxManager};
 #[cfg(feature = "control")]
-pub use record::{MemoryRecordStore, RecordState, RecordStore, SandboxRecord, StopGate};
+pub use record::{
+    DeferredRecord, MemoryRecordStore, RecordState, RecordStore, RecordWriter, SandboxRecord,
+    StopGate, StoreRecordWriter,
+};
 #[cfg(feature = "control")]
 pub use service::{authorize, ControlService, DisabledControl, SandboxRpcClient};
 #[cfg(feature = "control")]
@@ -185,6 +188,30 @@ pub trait SandboxProvider: Send + Sync + 'static {
 
     /// Creates one sandbox and reports its progress.
     fn create_with_progress(&self, spec: SandboxSpec) -> CreateStream;
+
+    /// Creates one sandbox and reports its progress, with the record work on
+    /// this host future.
+    ///
+    /// The default keeps the record work in the create task, as
+    /// [`Self::create_with_progress`] does. A provider whose record store has
+    /// foreign input/output overrides it: a DO storage promise settles only on
+    /// the host coroutine, so the create task must not await it. Such a provider
+    /// writes the record here, and the create task only defers later writes to the
+    /// host [`RecordWriter`].
+    ///
+    /// # Errors
+    /// The error of the record work. A failure writes no record.
+    fn create_on_host(&self, spec: SandboxSpec) -> BoxFuture<'_, SandboxResult<CreateStream>> {
+        #[cfg(feature = "control")]
+        {
+            send_box(async move { Ok(self.create_with_progress(spec)) })
+        }
+        #[cfg(not(feature = "control"))]
+        {
+            let _ = spec;
+            unreachable!("the sandbox provider lives behind the control feature")
+        }
+    }
 
     /// Finds a live sandbox.
     fn get(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>>;
