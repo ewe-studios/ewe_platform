@@ -211,7 +211,10 @@ pub trait SandboxProvider: Send + Sync + 'static {
     /// # Errors
     /// The error of the record work. A failure writes no record.
     #[cfg(feature = "control")]
-    fn create_on_host(&self, spec: SandboxSpec) -> BoxFuture<'_, SandboxResult<create::HostCreate>> {
+    fn create_on_host(
+        &self,
+        spec: SandboxSpec,
+    ) -> BoxFuture<'_, SandboxResult<create::HostCreate>> {
         send_box(async move {
             Ok(create::HostCreate {
                 stream: self.create_with_progress(spec),

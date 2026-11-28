@@ -403,6 +403,14 @@ This change closes the next stall of #1283 and #1301.
   (`Container::wait_for_exit`), and `log_tail`, `kill` and `cleanup` on the
   failure paths, and the injected boot timer. They are #1308 (the exit wait),
   #1309 (the failure-path cleanup) and #1310 (the Worker timer).
+- Two continuous integration (CI) findings of pull request #1302 are fixed in
+  the same branch. `serve::rpc_error_variants` used the five-second default
+  remote procedure call (RPC) deadline; a loaded runner returned
+  `deadline_exceeded` instead of `NotFound`, so the test client now waits 60 s.
+  The nested `examples/cf-sandbox-demo/Cargo.lock` was stale on master, and the
+  Plan job's `--locked` check failed; the lockfile now pins `foundation_db`
+  0.0.13, every nested lockfile passes `cargo metadata --locked`, and #1305 is
+  closed.
 
 ## The Cloudflare sandbox demo (2026-11-28)
 

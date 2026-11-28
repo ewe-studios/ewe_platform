@@ -181,7 +181,9 @@ fn call_prepare(
 ) -> BoxFuture<'static, SandboxResult<crate::shared::rpc::messages::PrepareResponse>> {
     match probe {
         Some(probe) => probe.prepare(client, request, timeout),
-        None => crate::shared::control::send_box(async move { client.prepare(request, timeout).await }),
+        None => {
+            crate::shared::control::send_box(async move { client.prepare(request, timeout).await })
+        }
     }
 }
 

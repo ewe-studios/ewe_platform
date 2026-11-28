@@ -239,7 +239,10 @@ impl SlaveProbe for HostSlaveProbe {
 }
 
 /// Waits for the answer of one request. It asks the host on the first poll.
-async fn await_answer(state: &Mutex<ProbeState>, request: &mut Option<ProbeRequest>) -> ProbeAnswer {
+async fn await_answer(
+    state: &Mutex<ProbeState>,
+    request: &mut Option<ProbeRequest>,
+) -> ProbeAnswer {
     std::future::poll_fn(|context| {
         let host_waker = {
             let mut state = state
