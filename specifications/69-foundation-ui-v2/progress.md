@@ -2732,5 +2732,8 @@ The full hosted Linux HTTP and Todo jobs await runners.
 The owner defers the physical iPhone VoiceOver checks for Features 23 and 32.
 The open issue retains Delete activation, countdown speech, and focus for later verification.
 The earlier accessibility criteria and simulator results still apply to their stated scope.
-First launch remains a separate physical check in issue 831.
+The iPhone launch, Todo Server, and Metal checks pass.
+The Samsung graphics, rotation, and audio checks pass.
+The owner hears Mathalley on both phones.
+[iPhone Server](https://github.com/ewe-studios/ewe_platform/commit/d449584a6) · [iPhone launch](https://github.com/ewe-studios/ewe_platform/commit/98c4ec2b2) · [iPhone Metal](https://github.com/ewe-studios/ewe_platform/commit/823a77789) · [Samsung](https://github.com/ewe-studios/ewe_platform/commit/6f647a125)
 [Open VoiceOver issue](https://github.com/ewe-studios/ewe_platform/issues/1168)
