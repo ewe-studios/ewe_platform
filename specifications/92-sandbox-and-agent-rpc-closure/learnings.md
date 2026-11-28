@@ -355,3 +355,44 @@ Proposed next step, for review only: one manifest shape for the image, and
 `agent-slave` as the supervisor. It reuses the probe runner of
 `foundation_registrar` and restarts a process when a probe fails. This is not
 implemented now.
+
+## The record write belongs at the host boundary (2026-11-28)
+
+The probes of #1283 showed the last stall: the 795-byte record write, awaited
+inside the create task. The same write from the Durable Object's own async
+future settled. A valtron task parks on a queue wake. The workerd promise never
+sends that wake. No wake experiment moved the stall, because the layer was
+wrong.
+
+The record write now sits at the host boundary. The create task queues a write
+and returns at once. The host writes the queue on its own async task, before it
+reports success. The seam is the `RecordWriter` trait in the shared layer, so
+the create task never names a store, a key or the `worker` crate.
+
+Two traps:
+
+1. A native host has no foreign promise. It must keep the same observable
+   result, so the default writer writes through the manager's own store. The
+   create method flushes it at the end, and the streaming path keeps its direct
+   write.
+2. A failed flush must not resurrect a failed record on a later flush. The
+   writer keeps the failed operation and its tail, as the feature requires, so
+   the host also queues one removal after it removes the record. The next flush
+   writes the failed operation and then removes it.
+
+A fake wake must fire its callback. `StreamParkingFutureStream` returns
+`Poll::Pending` when a `wake` answers `WakeResult::Successful`, and it assumes
+the source fires the callback. A fake source that answers `Successful` and
+drops the callback parks the test for ever. The adapter also rechecks the
+stream once after a successful wake, so a ready source needs one wake for the
+run, not one for each progress point (#1296).
+
+The record seam is not the last foreign promise. On a deployed preview, the
+host prepare wrote the record and the index entry, and the create task then
+burned the DO CPU at its first slave call: `info()` from `await_slave`. The
+probe before the call printed; the probe after it did not, and the exit, cancel
+and timer probes never ran. The `ContainerPortTransport` request is a
+JavaScript promise. From the host it works (a live `Exec` passes); from the
+valtron create task it spins. The same seam that moved the record write must
+move `Info` and `Prepare`: start them on the host and hand the result back
+through a valtron-safe channel (#1301).

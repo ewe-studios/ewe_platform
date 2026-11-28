@@ -332,6 +332,45 @@ one holder in the Linux kernel (see `learnings.md`).
 - Next: move Durable Object storage writes off the valtron engine on wasm, then
   run one create on a preview.
 
+## The create task defers record writes to the host (2026-11-28)
+
+Feature 10 of the spec closes the remaining stall of #1283.
+
+- The shared layer gains the `RecordWriter` seam. `defer` queues a write and
+  returns at once. `defer_remove` queues a removal. `flush` writes the queue in
+  order on the caller's async task. `StoreRecordWriter` writes through a
+  `RecordStore`. A failed operation stays at the front of the queue.
+- `CloudflareHost` carries the writer. `CloudflareHost::from_state` builds
+  `WorkerRecordWriter` over the Worker storage and the record store. A native
+  manager builds `StoreRecordWriter` over its own store. Only the wasm adapter
+  names the `worker` crate.
+- `SandboxProvider::create_on_host` prepares the record on the host coroutine:
+  the image, the driver, the identifier and the first record. `ControlService::create`
+  uses it. The create task defers later writes and never awaits the store.
+- `DoControlPlane::handle` flushes the queue before each frame of a streaming
+  answer. A failed flush removes the record and sends the typed error frame.
+- Tests: B1 `the_create_task_never_awaits_the_store`, B2
+  `the_record_lands_before_the_host_reports_created`, B3
+  `a_failed_flush_leaves_no_record_and_keeps_the_operation` and
+  `a_failed_host_flush_returns_the_typed_error`, B4 `the_store_sees_the_queue_order`,
+  B6 `a_native_host_creates_and_lists_as_before`. The properties
+  `queue_order_is_total` and `flush_failure_keeps_the_rest` use the seed file
+  `tests/control/record_writer.proptest-regressions`.
+- The full suite found a hung test from the stream-bridge work of #1286:
+  `create_stream_wakes_on_each_progress_point` (`service_create.rs`) parks for
+  ever, because its fake source returns `WakeResult::Successful` and never
+  fires the callback. #1296 records it. The test now fires the callback from a
+  wake thread and asserts the adapter's register-then-recheck contract. It is
+  `create_stream_wakes_once_for_a_ready_source`.
+- Live: the storage stall is fixed. On a deployed preview Worker the host prepare
+  writes the record and the Worker index entry, and both complete. The Durable
+  Object then exceeds its CPU limit at the next step: the create task awaits the
+  slave `Info` fetch from inside valtron, and that JavaScript promise spins
+  (#1301). The preview Worker and its container are deleted. B5 stays blocked,
+  so #1283 stays open.
+- The engine-side slave call needs the same host-boundary seam as the record
+  write. Feature 10 is incomplete until B5 passes.
+
 ## The Cloudflare sandbox demo (2026-11-28)
 
 - The Worker re-exports the three Durable Object (DO) classes of
