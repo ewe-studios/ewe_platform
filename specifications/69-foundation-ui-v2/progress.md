@@ -2811,5 +2811,8 @@ The Android starter passes with signed Maven files for version `0.1.2`.
 The emulator passes with a 600-second boot limit after the first boot times out.
 The Apple starter passes with the Swift source at `8f8a11572` and its signed binary archive.
 Both live runs start without the Todo task manifest. Both check the count after Refresh and remove their device.
-The Apple public-only replay resolves version `0.1.2` and continues to fetch source submodules.
+Clippy reports no warnings for the native and Todo task crates.
+The extra public-only Apple replay resolves version `0.1.2`.
+The replay stops before the app build while Xcode fetches nested tooling submodules.
+[Swift package checkout issue 1306](https://github.com/ewe-studios/ewe_platform/issues/1306)
 [Starter task issue 1303](https://github.com/ewe-studios/ewe_platform/issues/1303)

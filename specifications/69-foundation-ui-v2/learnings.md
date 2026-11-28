@@ -2090,3 +2090,7 @@ The native runner then exercises the device without starting the Todo task runne
 The release version and the starter project pin must agree in the scratch source root.
 The Apple local package uses the exact release source and the archive that matches its recorded digest.
 The Android emulator can stay offline past the default boot deadline. Use the existing boot limit for the replay.
+
+Xcode fetches the monorepo submodules when it resolves the public Swift package.
+The extra public-only check reaches the exact release revision before it fetches those submodules.
+The signed local package verifies the same release runtime without that checkout.
