@@ -14,9 +14,11 @@ use foundation_core::valtron::{
     WakeResult, WakeableStream,
 };
 use foundation_errstacks::ErrorTrace;
+use futures::future::{select, Either};
 use futures::{Stream as FuturesStream, StreamExt};
 
 use crate::shared::control::handle::ScopedCalls;
+use crate::shared::control::probe::SlaveProbe;
 use crate::shared::control::send_box;
 use crate::shared::control::{ExitReport, RemoteSandboxOps, SandboxHandle, SandboxInfo};
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -238,6 +240,30 @@ impl WakeableStream for CreateSteps {
     }
 }
 
+/// Reads the next create item, and runs the slave calls that the create task
+/// asks for on this host coroutine.
+///
+/// The create task never awaits a slave promise. It asks the probe for each
+/// call and waits on an in-process cell. This loop takes each request, runs it
+/// here, and stores the answer. A request that the task made inside the last
+/// stream poll leaves the probe ready, so the select never misses it.
+async fn next_with_probe(
+    parked: &mut foundation_core::valtron::StreamParkingFutureStream<CreateSteps>,
+    probe: &dyn SlaveProbe,
+) -> Option<Stream<CreateStep, CreateStep>> {
+    loop {
+        if let Some(request) = probe.take() {
+            probe.complete(request.run().await);
+            continue;
+        }
+        let asked = probe.requested();
+        match select(Box::pin(futures::StreamExt::next(parked)), asked).await {
+            Either::Left((item, _asked)) => return item,
+            Either::Right(((), _next)) => {}
+        }
+    }
+}
+
 #[allow(
     clippy::unused_async_trait_impl,
     reason = "the service trait declares async methods; the bodies only await the control plane"
@@ -271,23 +297,33 @@ impl SandboxService for ControlService {
         // The record work runs here, on the host coroutine, before the stream
         // starts: a Durable Object storage promise settles only there, never
         // inside the engine.
-        let stream = self
+        let created = self
             .control
             .create_on_host(request.msg.spec)
             .await
             .map_err(|error| self.connect_error(&error))?;
         let steps = CreateSteps {
-            inner: stream,
+            inner: created.stream,
             max_error_message: self.limits.max_error_message,
         };
         let parked = foundation_core::valtron::StreamParkingFutureStream::new(steps);
-        let stream = futures::stream::unfold(parked, |mut parked| async move {
-            while let Some(item) = futures::StreamExt::next(&mut parked).await {
-                if let Stream::Next(event) = item {
-                    return Some((event, parked));
+        let probe = created.probe;
+        let stream = futures::stream::unfold((parked, probe), |(mut parked, probe)| async move {
+            loop {
+                // The create task must not await a slave promise. It asks the
+                // probe for each `Info` and `Prepare` call; this host coroutine
+                // runs the call and hands the answer back. After an answer, the
+                // loop drives the create stream again, so the task reads it.
+                let item = match &probe {
+                    Some(probe) => next_with_probe(&mut parked, probe.as_ref()).await,
+                    None => futures::StreamExt::next(&mut parked).await,
+                };
+                match item {
+                    Some(Stream::Next(event)) => return Some((event, (parked, probe))),
+                    Some(_) => {}
+                    None => return None,
                 }
             }
-            None
         });
         Ok(Box::pin(stream))
     }

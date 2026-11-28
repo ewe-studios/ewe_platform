@@ -15,6 +15,7 @@ use futures::future::{select, select_all, Either};
 
 use crate::shared::control::handle::LocalSandboxOps;
 use crate::shared::control::manager::{apply_default_limits, choose_driver, Inner};
+use crate::shared::control::probe::SlaveProbe;
 use crate::shared::control::record::{created_unix_ms, lifetime_deadline, SandboxRecord};
 use crate::shared::control::slave_client::SlaveClient;
 use crate::shared::control::stop::{kill_record, spawn_detached, start_watcher};
@@ -28,6 +29,7 @@ use crate::shared::images::{apply_manifest, check_arch};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{PrepareRequest, SlaveInfo, SlaveLimits};
 use crate::shared::spec::{GuestMount, NetworkMode, RootFs, RootSetup, SandboxSpec};
+use crate::shared::BoxFuture;
 
 /// One step of the create task.
 pub enum CreateState {
@@ -124,6 +126,9 @@ pub struct CreateTask {
     /// because a Durable Object (DO) storage promise settles only on the host
     /// coroutine.
     owns_record: bool,
+    /// The host that runs the slave `Info` and `Prepare` calls, when the task
+    /// must not await them itself.
+    probe: Option<Arc<dyn SlaveProbe>>,
 }
 
 /// The record work of one create that the host finished.
@@ -141,6 +146,45 @@ pub struct PreparedCreate {
     pub record: Arc<SandboxRecord>,
 }
 
+/// One create that the host drives.
+///
+/// The caller reads [`stream`](Self::stream) and drives
+/// [`probe`](Self::probe) next to it. The create task asks the probe for every
+/// slave call, and the caller runs the call on its own async task. A caller
+/// that has no probe reads the stream alone.
+pub struct HostCreate {
+    /// The progress stream of the create.
+    pub stream: CreateStream,
+    /// The probe that the caller drives, when the create task must not await
+    /// the slave itself.
+    pub probe: Option<Arc<dyn SlaveProbe>>,
+}
+
+/// One `Info` call, on the host when the create task has a probe.
+fn call_info(
+    probe: Option<&Arc<dyn SlaveProbe>>,
+    client: Arc<SlaveClient>,
+    timeout: Duration,
+) -> BoxFuture<'static, SandboxResult<SlaveInfo>> {
+    match probe {
+        Some(probe) => probe.info(client, timeout),
+        None => crate::shared::control::send_box(async move { client.info(timeout).await }),
+    }
+}
+
+/// One `Prepare` call, on the host when the create task has a probe.
+fn call_prepare(
+    probe: Option<&Arc<dyn SlaveProbe>>,
+    client: Arc<SlaveClient>,
+    request: PrepareRequest,
+    timeout: Duration,
+) -> BoxFuture<'static, SandboxResult<crate::shared::rpc::messages::PrepareResponse>> {
+    match probe {
+        Some(probe) => probe.prepare(client, request, timeout),
+        None => crate::shared::control::send_box(async move { client.prepare(request, timeout).await }),
+    }
+}
+
 impl CreateTask {
     /// A task for one spec and its guard.
     #[must_use]
@@ -154,12 +198,21 @@ impl CreateTask {
             spec,
             prepared: None,
             owns_record: true,
+            probe: None,
         }
     }
 
     /// A task for a create whose record the host already wrote.
+    ///
+    /// `probe` is `Some` when the host must run the slave `Info` and `Prepare`
+    /// calls: the create task then awaits no host promise.
     #[must_use]
-    pub fn prepared(inner: Arc<Inner>, prepared: PreparedCreate, guard: Arc<CreateGuard>) -> Self {
+    pub fn prepared(
+        inner: Arc<Inner>,
+        prepared: PreparedCreate,
+        guard: Arc<CreateGuard>,
+        probe: Option<Arc<dyn SlaveProbe>>,
+    ) -> Self {
         let record = Arc::clone(&prepared.record);
         let spec = prepared.spec.clone();
         guard.set_record(Arc::clone(&record));
@@ -172,6 +225,7 @@ impl CreateTask {
             spec,
             prepared: Some(prepared),
             owns_record: false,
+            probe,
         }
     }
 
@@ -845,11 +899,12 @@ async fn await_slave(
     let left = deadline.saturating_duration_since(now);
     let timeout = left.min(spec.limits.rpc_timeout);
     let info_client = Arc::clone(&client);
+    let info = call_info(task.probe.as_ref(), info_client, timeout);
     let exit_handle = Arc::clone(&substrate.handle);
     let timer_ctx = ctx.clone();
     let cancel_guard = Arc::clone(&task.guard);
     let futures: Vec<Pin<Box<dyn Future<Output = Wait> + Send>>> = vec![
-        Box::pin(async move { Wait::Info(info_client.info(timeout).await) }),
+        Box::pin(async move { Wait::Info(info.await) }),
         Box::pin(async move { Wait::Exit(exit_handle.exited().await) }),
         Box::pin(async move {
             cancel_guard.cancelled().await;
@@ -996,7 +1051,7 @@ async fn prepare(
         limits: slave_limits(&spec.limits),
     };
     let cancel_guard = Arc::clone(&task.guard);
-    let prepare = client.prepare(request, left);
+    let prepare = call_prepare(task.probe.as_ref(), client, request, left);
     let cancel = async move { cancel_guard.cancelled().await };
     match select(Box::pin(prepare), Box::pin(cancel)).await {
         Either::Right(((), _prepare)) => stopped(task),
@@ -1133,7 +1188,7 @@ pub(crate) async fn create_ready(
     let id = prepared.id.clone();
     let guard = CreateGuard::new(Arc::clone(&inner));
     let _cancel = CancelOnDrop(Arc::clone(&guard));
-    let task = CreateTask::prepared(Arc::clone(&inner), prepared, Arc::clone(&guard));
+    let task = CreateTask::prepared(Arc::clone(&inner), prepared, Arc::clone(&guard), None);
     let stream = match foundation_core::valtron::execute(create_sandbox::new(task), None) {
         Ok(stream) => stream,
         Err(error) => {
@@ -1211,6 +1266,11 @@ pub(crate) fn create_stream(inner: Arc<Inner>, spec: SandboxSpec) -> CreateStrea
 /// task then runs only the substrate lifecycle: it defers every later record write
 /// to the host [`RecordWriter`], and the host flushes it.
 ///
+/// When the manager has a [`SlaveProbe`], the create task asks it for every
+/// slave `Info` and `Prepare` call. The returned [`HostCreate::probe`] must be
+/// driven while the caller reads the stream, because a DO slave promise settles
+/// only on the host coroutine.
+///
 /// [`RecordWriter`]: crate::shared::control::RecordWriter
 ///
 /// # Errors
@@ -1218,11 +1278,25 @@ pub(crate) fn create_stream(inner: Arc<Inner>, spec: SandboxSpec) -> CreateStrea
 pub(crate) async fn create_on_host(
     inner: Arc<Inner>,
     spec: SandboxSpec,
-) -> SandboxResult<CreateStream> {
+) -> SandboxResult<HostCreate> {
+    let probe = inner.slave_probe();
+    if let Some(probe) = &probe {
+        // One create starts with an empty cell. A cancelled create can leave an
+        // answer that no task reads.
+        probe.reset();
+    }
     let prepared = prepare_create(&inner, spec).await?;
     let guard = CreateGuard::new(Arc::clone(&inner));
-    let task = CreateTask::prepared(Arc::clone(&inner), prepared, Arc::clone(&guard));
-    Ok(start_stream(task, guard))
+    let task = CreateTask::prepared(
+        Arc::clone(&inner),
+        prepared,
+        Arc::clone(&guard),
+        probe.clone(),
+    );
+    Ok(HostCreate {
+        stream: start_stream(task, guard),
+        probe,
+    })
 }
 
 /// Starts the engine of one create task and boxes it as a create stream.

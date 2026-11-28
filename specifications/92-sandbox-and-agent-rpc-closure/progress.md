@@ -1,6 +1,6 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-_Last updated: 2026-11-28._
+_Last updated: 2026-11-29._
 
 ## Status at a glance
 
@@ -370,6 +370,39 @@ Feature 10 of the spec closes the remaining stall of #1283.
   so #1283 stays open.
 - The engine-side slave call needs the same host-boundary seam as the record
   write. Feature 10 is incomplete until B5 passes.
+
+## The create task defers the slave calls to the host (2026-11-29)
+
+This change closes the next stall of #1283 and #1301.
+
+- The shared layer gains the `SlaveProbe` seam, next to `RecordWriter`.
+  `HostSlaveProbe` holds one in-process request and answer cell. The create task
+  calls `info` or `prepare` and waits on the cell. The host calls `take`, runs
+  `ProbeRequest::run` on the host coroutine, and calls `complete`.
+- `ControlService::create` drives the probe next to the create stream. It
+  selects the stream read against `requested`, runs each request on the host
+  coroutine, and re-drives the stream after the answer. The create task never
+  awaits a JavaScript promise. No wake must cross from workerd to valtron.
+- `DoControlPlane::open` injects `host.slave_probe`. `CloudflareHost` builds
+  `HostSlaveProbe`. `create_on_host` returns `HostCreate`, the stream plus the
+  probe. `create_stream` and `create_ready` keep the direct slave call, so a
+  native host keeps the same observable result.
+- `create_on_host` resets the cell before each create, and the cell keeps an
+  `inflight` flag, so a second poll does not ask again.
+- Tests: `slave_info_that_never_settles_does_not_stall_the_create` proves the
+  host takes the request and the create path parks, while the slave `Info`
+  promise never settles. It fails on the old code, where the create task awaited
+  the port promise and the host took no request.
+  `the_host_runs_info_and_prepare_before_ready` proves the host delivers both
+  answers and the create reports `created` after it has them. Both live in
+  `tests/cloudflare/probe.rs`.
+- Next: deploy one preview Worker, send one enveloped `Create`, prove `created`
+  and a later `list`, and record the Durable Object CPU time. B5 then passes and
+  #1283 closes; #1301 closes when the live create returns `created`.
+- Remaining host awaits in the create task: `SubstrateHandle::exited`
+  (`Container::wait_for_exit`), and `log_tail`, `kill` and `cleanup` on the
+  failure paths, and the injected boot timer. They are #1308 (the exit wait),
+  #1309 (the failure-path cleanup) and #1310 (the Worker timer).
 
 ## The Cloudflare sandbox demo (2026-11-28)
 

@@ -537,6 +537,12 @@ impl DoControlPlane {
         // The create task defers its record writes; this Durable Object flushes them
         // on its own async task, where a storage promise settles.
         manager.set_record_writer(Arc::clone(&host.record_writer));
+        // The create task asks this host for each slave `Info` and `Prepare`
+        // call. The create stream of this Durable Object drives the probe, where a
+        // container port promise settles.
+        manager.set_slave_probe(
+            Arc::clone(&host.slave_probe) as Arc<dyn crate::shared::control::SlaveProbe>
+        );
 
         let provider: Arc<dyn SandboxProvider> = manager.clone();
         let sandbox_service = Arc::new(ControlService::new(provider, limits.clone()));

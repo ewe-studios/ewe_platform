@@ -921,6 +921,7 @@ pub fn host(
         alarm_port,
     ));
     let record_writer: Arc<dyn RecordWriter> = Arc::new(StoreRecordWriter::new(store));
+    let slave_probe = Arc::new(crate::shared::control::HostSlaveProbe::new());
     CloudflareHost {
         container,
         storage,
@@ -928,6 +929,7 @@ pub fn host(
         index,
         service,
         record_writer,
+        slave_probe,
         config: Arc::new(config),
     }
 }

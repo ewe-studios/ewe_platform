@@ -29,6 +29,8 @@ pub mod handle;
 #[cfg(feature = "control")]
 pub mod manager;
 #[cfg(feature = "control")]
+pub mod probe;
+#[cfg(feature = "control")]
 pub mod record;
 #[cfg(feature = "control")]
 pub mod service;
@@ -46,6 +48,8 @@ pub use handle::{
 };
 #[cfg(feature = "control")]
 pub use manager::{DropPolicy, ManagerConfig, SandboxIdPolicy, SandboxManager};
+#[cfg(feature = "control")]
+pub use probe::{HostSlaveProbe, ProbeAnswer, ProbeRequest, SlaveProbe};
 #[cfg(feature = "control")]
 pub use record::{
     DeferredRecord, MemoryRecordStore, RecordState, RecordStore, RecordWriter, SandboxRecord,
@@ -199,18 +203,21 @@ pub trait SandboxProvider: Send + Sync + 'static {
     /// writes the record here, and the create task only defers later writes to the
     /// host [`RecordWriter`].
     ///
+    /// The result also carries the slave probe, when the provider has one. The
+    /// caller must drive it while it reads the stream: the create task asks for
+    /// each `Info` and `Prepare` call, and the host runs the call on its own
+    /// async task.
+    ///
     /// # Errors
     /// The error of the record work. A failure writes no record.
-    fn create_on_host(&self, spec: SandboxSpec) -> BoxFuture<'_, SandboxResult<CreateStream>> {
-        #[cfg(feature = "control")]
-        {
-            send_box(async move { Ok(self.create_with_progress(spec)) })
-        }
-        #[cfg(not(feature = "control"))]
-        {
-            let _ = spec;
-            unreachable!("the sandbox provider lives behind the control feature")
-        }
+    #[cfg(feature = "control")]
+    fn create_on_host(&self, spec: SandboxSpec) -> BoxFuture<'_, SandboxResult<create::HostCreate>> {
+        send_box(async move {
+            Ok(create::HostCreate {
+                stream: self.create_with_progress(spec),
+                probe: None,
+            })
+        })
     }
 
     /// Finds a live sandbox.

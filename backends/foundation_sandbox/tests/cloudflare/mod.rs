@@ -6,6 +6,7 @@ mod driver;
 mod host_storage;
 mod lifetime;
 mod model_slave;
+mod probe;
 mod routing;
 mod stream_cost;
 mod support;

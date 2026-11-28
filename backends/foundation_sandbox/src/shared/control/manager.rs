@@ -147,6 +147,9 @@ pub struct Inner {
     /// Defers record writes to the host. `None` when the create task writes the
     /// store itself.
     record_writer: Mutex<Option<Arc<dyn crate::shared::control::RecordWriter>>>,
+    /// Runs the slave `Info` and `Prepare` calls on the host. `None` when the
+    /// create task calls the slave itself.
+    slave_probe: Mutex<Option<Arc<dyn crate::shared::control::SlaveProbe>>>,
     entries: Mutex<HashMap<SandboxId, Arc<SandboxRecord>>>,
     stopped: Mutex<Vec<(SandboxId, ExitReport)>>,
     restored: AtomicBool,
@@ -165,6 +168,23 @@ impl Inner {
     #[must_use]
     pub fn record_writer(&self) -> Option<Arc<dyn crate::shared::control::RecordWriter>> {
         self.record_writer
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Sets the probe that runs the slave calls on the host.
+    pub fn set_slave_probe(&self, probe: Arc<dyn crate::shared::control::SlaveProbe>) {
+        *self
+            .slave_probe
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(probe);
+    }
+
+    /// The probe that runs the slave calls on the host.
+    #[must_use]
+    pub fn slave_probe(&self) -> Option<Arc<dyn crate::shared::control::SlaveProbe>> {
+        self.slave_probe
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
@@ -311,6 +331,7 @@ impl SandboxManager {
                 config,
                 image_resolver: Mutex::new(None),
                 record_writer: Mutex::new(Some(record_writer)),
+                slave_probe: Mutex::new(None),
                 entries: Mutex::new(HashMap::new()),
                 stopped: Mutex::new(Vec::new()),
                 restored: AtomicBool::new(false),
@@ -344,6 +365,7 @@ impl SandboxManager {
             config,
             image_resolver: Mutex::new(None),
             record_writer: Mutex::new(Some(record_writer)),
+            slave_probe: Mutex::new(None),
             entries: Mutex::new(HashMap::new()),
             stopped: Mutex::new(Vec::new()),
             restored: AtomicBool::new(false),
@@ -494,6 +516,16 @@ impl SandboxManager {
         self.inner.set_record_writer(writer);
     }
 
+    /// Sets the probe that runs the slave `Info` and `Prepare` calls on the
+    /// host.
+    ///
+    /// A host whose slave calls settle only on its own async task injects one.
+    /// The host path of the create then asks the host for each call, and the
+    /// create task awaits no host promise.
+    pub fn set_slave_probe(&self, probe: Arc<dyn crate::shared::control::SlaveProbe>) {
+        self.inner.set_slave_probe(probe);
+    }
+
     /// Removes one record from the registry and the store.
     ///
     /// It runs on the caller's async task, so a host flushes it where its
@@ -561,7 +593,10 @@ impl SandboxProvider for SandboxManager {
         crate::shared::control::create::create_stream(Arc::clone(&self.inner), spec)
     }
 
-    fn create_on_host(&self, spec: SandboxSpec) -> BoxFuture<'_, SandboxResult<CreateStream>> {
+    fn create_on_host(
+        &self,
+        spec: SandboxSpec,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::control::create::HostCreate>> {
         let inner = Arc::clone(&self.inner);
         send_box(async move { crate::shared::control::create::create_on_host(inner, spec).await })
     }

@@ -396,3 +396,47 @@ JavaScript promise. From the host it works (a live `Exec` passes); from the
 valtron create task it spins. The same seam that moved the record write must
 move `Info` and `Prepare`: start them on the host and hand the result back
 through a valtron-safe channel (#1301).
+
+## The slave calls belong at the host boundary (2026-11-29)
+
+The record write seam was not the last foreign promise. On a deployed preview,
+the create task wrote no record and then burned the Durable Object (DO) central
+processing unit (CPU) time at its first slave call. A temporary probe printed
+`info call` and then stopped; the exit, cancel and timer probes never ran. The
+create task awaited `SlaveClient::info` from inside valtron. That call becomes a
+`ContainerPortTransport` request: `worker::Container::get_tcp_port` and `fetch`,
+a JavaScript promise. The promise settles in the workerd event loop. A valtron
+task parks on a queue wake that the promise never sends. The same `Exec` from
+the host works, because the host coroutine drives its own promise.
+
+**Dead ends.** A second transport that parks under valtron on wasm repeats the
+wake-bridge problem of #1283. A fixed timeout hides the stall and adds a wrong
+deadline. A sleep or a busy loop burns the same CPU and needs a limit that the
+design does not have.
+
+**The landed seam.** The shared layer gains `SlaveProbe`, next to
+`RecordWriter`. The create task calls `probe.info` or `probe.prepare` and waits
+on a plain in-process cell. The host calls `take` while it drives the create
+stream, runs `ProbeRequest::run` on the host coroutine, and calls `complete`.
+`ControlService::create` selects between the stream read and `probe.requested`,
+so it parks until the create task asks for a call and then runs it. After an
+answer, the loop drives the stream again, so the task reads the cell. No wake
+must cross from workerd into valtron: the host coroutine that fills the cell
+also re-polls the stream.
+
+**A shared cell needs a reset.** A cancelled create can leave an answer that no
+task reads. `create_on_host` calls `reset` before it builds the task. The probe
+also keeps `inflight`, so a second poll of the same call does not ask again.
+
+**What stays native.** `create_stream` and `create_ready` keep the direct slave
+call. Only `create_on_host` carries a probe, so a native host keeps the same
+observable result and no test needs the host loop to drive a call it does not
+make.
+
+**Remaining host awaits in the create task.** The readiness wait also awaits
+`SubstrateHandle::exited`, which wraps `Container::wait_for_exit`. The failure
+paths await `log_tail`, `kill` and `cleanup`. The boot deadline awaits the
+injected timer. Each is a host promise or a host timer on the create task. The
+`Info` call blocked the live create first, and `Prepare` was next; both now use
+the probe. The rest are #1308 (the exit wait), #1309 (the failure-path cleanup)
+and #1310 (the Worker timer).
