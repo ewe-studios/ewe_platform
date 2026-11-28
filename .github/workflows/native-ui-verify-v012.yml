@@ -1,0 +1,77 @@
+name: Verify public Native UI 0.1.2
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+env:
+  # Install only the pinned tools that each job uses.
+  MISE_AUTO_INSTALL: "false"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: native-ui-v012-public-verification
+  cancel-in-progress: false
+
+jobs:
+  public-install:
+    if: github.repository_id == '751439655' && github.ref == 'refs/heads/master' && github.ref_protected
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b00b5e70c99f433822af9e872e454e5da394e6e7
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46121293056
+          name: signed-native-packages-2
+          path: candidate
+      - &install-native-protoc
+        name: Install the pinned Protocol Buffers compiler
+        run: |
+          command -v mise >/dev/null || brew install mise
+          mise trust --yes mise.toml
+          mise install --locked --yes protoc
+          echo "$(mise where protoc)/bin" >> "$GITHUB_PATH"
+      - &build-native-task
+        name: Build the native task command
+        run: |
+          cargo build --locked --profile uat -p foundation_ui_native --features tasks --bin native-task --target-dir "$RUNNER_TEMP/native-task"
+          echo "$RUNNER_TEMP/native-task/uat" >> "$GITHUB_PATH"
+      - name: Resolve both public packages and run the Swift starter
+        run: |
+          unset ANDROID_SDK_ROOT
+          mise install --locked --yes java gradle http:android-sdk python node
+          mise run toolchain:android
+          mise exec -- native-task task run native:release:verify --candidate candidate --templates both --public
+          mise exec -- native-task task run native:release:test-ios-starter
+
+  android-device:
+    if: github.repository_id == '751439655' && github.ref == 'refs/heads/master' && github.ref_protected
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b00b5e70c99f433822af9e872e454e5da394e6e7
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.3.0
+        with:
+          install: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - *install-native-protoc
+      - *build-native-task
+      - name: Run the public Android starter
+        run: |
+          unset ANDROID_SDK_ROOT
+          sudo chmod a+rw /dev/kvm
+          mise trust --yes mise.toml
+          mise install --locked --yes java gradle http:android-sdk python node
+          mise run toolchain:android
+          mise exec -- native-task task run native:release:test-android-starter
