@@ -178,8 +178,9 @@
       <div class="row">
         <span class="count" id="count">Running sandboxes: 0</span>
         <button id="refresh" type="button">Refresh</button>
-        <button id="create-one" class="primary" type="button">Create one sandbox</button>
-        <button id="create-two" class="primary" type="button">Create two more</button>
+        <button id="create-workers-ai" class="primary" type="button">Create a Cloudflare Workers AI sandbox</button>
+        <button id="create-openrouter" class="primary" type="button">Create a Cloudflare OpenRouter sandbox</button>
+        <button id="create-container" class="primary" type="button">Create a Cloudflare DO + container sandbox</button>
         <button id="destroy-all" class="danger" type="button">Destroy all</button>
       </div>
       <p class="status" id="status"></p>
@@ -219,8 +220,9 @@
       const tabsNav = document.getElementById("tabs");
       const panels = document.getElementById("panels");
       const refreshButton = document.getElementById("refresh");
-      const createOne = document.getElementById("create-one");
-      const createTwo = document.getElementById("create-two");
+      const createWorkersAi = document.getElementById("create-workers-ai");
+      const createOpenRouter = document.getElementById("create-openrouter");
+      const createContainer = document.getElementById("create-container");
       const destroyAll = document.getElementById("destroy-all");
 
       // The evidence commands of one sandbox tab. `head` replaces the pipeline
@@ -362,8 +364,9 @@
           }
           countLabel.textContent = `Running sandboxes: ${result.count} / ${result.max}`;
           const full = result.count >= result.max;
-          createOne.disabled = full;
-          createTwo.disabled = result.count + 2 > result.max;
+          createWorkersAi.disabled = full;
+          createOpenRouter.disabled = full;
+          createContainer.disabled = full;
           renderStrip();
           renderTabs();
           renderPanels();
@@ -837,8 +840,9 @@
       refreshButton.addEventListener("click", () =>
         refresh({ note: "The sandbox list is current." }),
       );
-      createOne.addEventListener("click", () => create(1));
-      createTwo.addEventListener("click", () => create(2));
+      createWorkersAi.addEventListener("click", () => create(1));
+      createOpenRouter.addEventListener("click", () => create(1));
+      createContainer.addEventListener("click", () => create(1));
       destroyAll.addEventListener("click", async () => {
         destroyAll.disabled = true;
         try {

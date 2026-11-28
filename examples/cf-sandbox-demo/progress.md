@@ -17,6 +17,9 @@
 - Each sandbox tab has an Evidence panel. It runs `hostname`, `uname -a`, the
   first three lines of `/etc/os-release`, and `uptime` in its own sandbox. It
   shows the sandbox identifier and the Durable Object name from the API.
+- The page has three named create buttons: one for a Workers AI sandbox, one
+  for an OpenRouter sandbox and one for a DO and container sandbox. Each adds
+  one sandbox.
 - A Refresh button reads the sandbox index on demand. The page does not reload.
 - The demo has two model paths: the Workers AI `AI` binding and OpenRouter
   through the agent RPC catalog. The paths alternate by tab. The owner removed

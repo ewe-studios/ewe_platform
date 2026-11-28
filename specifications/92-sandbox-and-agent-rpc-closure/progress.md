@@ -363,6 +363,8 @@ token permissions and enough free disk runs `mise run deploy` and
 
 Branch `feat/cf-demo-ui` adds these controls to the page:
 
+- Three named create buttons: a Workers AI sandbox, an OpenRouter sandbox and a
+  DO and container sandbox. Each adds one sandbox.
 - A sandbox strip below the create buttons. One card holds each sandbox, with
   its own message box. The strip reads the index again after every create and
   every destroy.

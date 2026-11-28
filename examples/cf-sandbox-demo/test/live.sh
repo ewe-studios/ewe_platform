@@ -342,9 +342,12 @@ step "the page shows the new controls"
 page="$(curl -sS "${URL}/")"
 if printf '%s' "${page}" | grep -q 'id="strip"' \
     && printf '%s' "${page}" | grep -q 'id="refresh"' \
+    && printf '%s' "${page}" | grep -q 'Create a Cloudflare Workers AI sandbox' \
+    && printf '%s' "${page}" | grep -q 'Create a Cloudflare OpenRouter sandbox' \
+    && printf '%s' "${page}" | grep -q 'Create a Cloudflare DO + container sandbox' \
     && printf '%s' "${page}" | grep -q 'Central chat' \
     && printf '%s' "${page}" | grep -q 'Evidence'; then
-    pass "the page has the sandbox strip, the Refresh button, the central chat and the Evidence panel"
+    pass "the page has the sandbox strip, the Refresh button, the three named create buttons, the central chat and the Evidence panel"
 else
     fail "the page is missing a new control"
 fi

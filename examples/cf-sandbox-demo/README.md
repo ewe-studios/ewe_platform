@@ -9,8 +9,12 @@ preview, runs the proof, and removes the preview.
 
 - How many sandboxes run. The count comes from the sandbox index.
 - A **Refresh** button that reads the index again. The page does not reload.
-- A button that creates one sandbox and a button that creates two more. Each
-  sandbox is its own Durable Object (DO) and its own container.
+- Three named create buttons: **Create a Cloudflare Workers AI sandbox**,
+  **Create a Cloudflare OpenRouter sandbox** and **Create a Cloudflare DO +
+  container sandbox**. Each adds one sandbox. The tabs alternate between the
+  Workers AI and OpenRouter paths, so the third sandbox uses the Workers AI
+  path until the container model host lands (issue #1276). Each sandbox is its
+  own Durable Object (DO) and its own container.
 - A **sandboxes strip** below the create buttons. One card holds each sandbox.
   Each card has its own message box, so the user writes to that sandbox
   directly. The strip reads the index again after every create and every
