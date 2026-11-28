@@ -10,7 +10,7 @@
 # `worker-build` 0.8.7. The README shows how to install them.
 
 [tasks.build]
-description = "Build the static slave, the container model server and the Worker module"
+description = "Build the static slave and the Worker module"
 run = """
 set -euo pipefail
 rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
@@ -23,15 +23,6 @@ RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
     --profile agent --no-default-features --features slave,cli,control,firecracker \
     --target x86_64-unknown-linux-musl
 cp "${root_target}/x86_64-unknown-linux-musl/agent/agent-slave" agent-slave
-
-# The model server that runs beside the slave in the same container.
-model_target="${CARGO_TARGET_DIR:-model/target}"
-# The root `.cargo/config.toml` sets `linker = "clang"` for Linux targets, which
-# on a macOS host resolves to the Apple linker. Override it for musl, as the
-# slave build above does.
-RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-  cargo build --manifest-path model/Cargo.toml --release --target x86_64-unknown-linux-musl
-cp "${model_target}/x86_64-unknown-linux-musl/release/demo-model" demo-model
 
 # The Worker module.
 worker-build --release
@@ -98,9 +89,13 @@ test/live.sh
 description = "Remove the persistent Worker and its container"
 run = """
 set -euo pipefail
-export CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-${CLOUDFLARE_WORKERS_AI_API_TOKEN:-}}"
-if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
-    echo "set CLOUDFLARE_API_TOKEN (or CLOUDFLARE_WORKERS_AI_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID" >&2
+# `wrangler` uses an API token when one is present, and otherwise its own
+# OAuth login (`wrangler login`). Both work here.
+if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    export CLOUDFLARE_API_TOKEN
+fi
+if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    echo "set CLOUDFLARE_ACCOUNT_ID, or log in with wrangler login" >&2
     exit 2
 fi
 wrangler delete --name ewe-sandbox-demo --config wrangler.toml --force || true
