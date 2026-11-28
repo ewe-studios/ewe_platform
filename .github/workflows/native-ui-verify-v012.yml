@@ -7,6 +7,7 @@ on:
 env:
   # Install only the pinned tools that each job uses.
   MISE_AUTO_INSTALL: "false"
+  MISE_ENV: release-verify
 
 permissions:
   actions: read
@@ -25,6 +26,21 @@ jobs:
         with:
           ref: b00b5e70c99f433822af9e872e454e5da394e6e7
           persist-credentials: false
+      - &setup-public-rust
+        name: Use the pinned stable Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          toolchain="$(cat ci/release-rust-toolchain)"
+          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+          # Every nested mise invocation must remove the nightly profile overrides.
+          cat > mise.release-verify.toml <<'EOF'
+          [env]
+          CARGO_UNSTABLE_CODEGEN_BACKEND = false
+          CARGO_PROFILE_DEV_CODEGEN_BACKEND = false
+          CARGO_PROFILE_UAT_CODEGEN_BACKEND = false
+          EOF
       - uses: actions/download-artifact@v8
         with:
           github-token: ${{ github.token }}
@@ -36,12 +52,27 @@ jobs:
         run: |
           command -v mise >/dev/null || brew install mise
           mise trust --yes mise.toml
+          mise trust --yes mise.release-verify.toml
           mise install --locked --yes protoc
           echo "$(mise where protoc)/bin" >> "$GITHUB_PATH"
       - &build-native-task
         name: Build the native task command
         run: |
-          cargo build --locked --profile uat -p foundation_ui_native --features tasks --bin native-task --target-dir "$RUNNER_TEMP/native-task"
+          set -euo pipefail
+          mise exec -- sh -eu -c '
+            test -z "${CARGO_UNSTABLE_CODEGEN_BACKEND+x}${CARGO_PROFILE_DEV_CODEGEN_BACKEND+x}${CARGO_PROFILE_UAT_CODEGEN_BACKEND+x}"
+            rustc --version
+            cargo --version
+            case "$(rustc --version)" in
+              "rustc $RUSTUP_TOOLCHAIN "*) ;;
+              *) exit 1 ;;
+            esac
+            case "$(cargo --version)" in
+              "cargo $RUSTUP_TOOLCHAIN "*) ;;
+              *) exit 1 ;;
+            esac
+            cargo build --locked --profile uat -p foundation_ui_native --features tasks --bin native-task --target-dir "$RUNNER_TEMP/native-task"
+          '
           echo "$RUNNER_TEMP/native-task/uat" >> "$GITHUB_PATH"
       - name: Resolve both public packages and run the Swift starter
         run: |
@@ -59,6 +90,7 @@ jobs:
         with:
           ref: b00b5e70c99f433822af9e872e454e5da394e6e7
           persist-credentials: false
+      - *setup-public-rust
       - uses: jdx/mise-action@v5.3.0
         with:
           install: false
