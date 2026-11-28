@@ -2072,3 +2072,7 @@ The context fixture exercises an unavailable socket on purpose.
 
 The Linux test needs the pinned Rust toolchain in the container.
 Set the dynamic library path to that toolchain when you run its Cargo binary directly.
+
+The WebAssembly tracing back ends install a subscriber for the console writer.
+The standard output writer applies to the native form of the macro.
+[Logging walkthrough issue 1298](https://github.com/ewe-studios/ewe_platform/issues/1298)

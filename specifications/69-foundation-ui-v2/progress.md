@@ -2774,3 +2774,9 @@ The context argument fixture passes one test with an unavailable socket.
 The WireGuard configuration fixture passes one test, and the proxy macro suite passes 13 tests.
 The code-first service returns the expected greeting from a local server.
 The typed message fixture passes on Linux in the continuous integration (CI) image.
+
+### Feature 12 WebAssembly scenario replay on 2026-11-29
+
+The embedded JavaScript host discovers and passes the exported WebAssembly sample.
+The wrapper calls the original test body before it reports the result.
+The Core WebAssembly suite passes all 48 cases, including the Valtron pool check.
