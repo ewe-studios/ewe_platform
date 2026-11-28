@@ -203,7 +203,11 @@ fn rpc_error_variants() {
     let client = SandboxRpcClient::connect(
         ctx.clone(),
         ConnectAddr::Unix(socket.0.clone()),
-        SandboxLimits::default(),
+        // The test maps two error variants. A loaded continuous integration
+        // (CI) runner must not turn a local socket call into a deadline error,
+        // which is a third variant, so the client deadline is wider than the
+        // five-second default.
+        SandboxLimits::default().with_rpc_timeout(Duration::from_secs(60)),
     )
     .expect("the client connects");
     let missing: SandboxId = "aaaaaaaaaaaa".parse().expect("id");
