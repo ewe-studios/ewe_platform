@@ -194,14 +194,7 @@ pub fn embed_directory_as(item: TokenStream) -> TokenStream {
 ///
 /// The struct MUST have a `root: PathBuf` field.
 ///
-/// ```ignore
-/// use foundation_macros::MobileDirectory;
-/// use std::path::PathBuf;
-///
-/// #[derive(MobileDirectory)]
-/// #[source = "$CARGO_MANIFEST_DIR/public/app"]
-/// pub struct AppAssets { root: PathBuf }
-/// ```
+/// See the [runnable asset scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/embedded-assets.md).
 #[proc_macro_derive(MobileDirectory, attributes(source))]
 pub fn mobile_directory(item: TokenStream) -> TokenStream {
     mobile_directory::mobile_directory_on_struct(item)
@@ -218,42 +211,9 @@ pub fn mobile_directory(item: TokenStream) -> TokenStream {
 ///
 /// `$CURRENT_CRATE`: as placeholder for the file path of the current crate.
 ///
-/// Examples:
-///
-/// (`ignore`: the derive embeds the referenced files at expansion time, so the
-/// example only compiles in a crate that actually has these files.)
-///
-/// ```ignore
-///  use foundation_macros::EmbedFileAs;
-///
-///  // Use root crate directory to better ensure consistent path
-///  #[derive(EmbedFileAs)]
-///  #[source = "$ROOT_CRATE/runtime/js/js_host_runtime.js"]
-///  pub struct JSHostRuntime;
-///
-///  // Use is_binary to indicate file is not a string file but binary file
-///  // so file does not get a valid utf16 content.
-///  #[derive(EmbedFileAs)]
-///  #[is_binary]
-///  #[source = "$ROOT_CRATE/runtime/js/js_host_runtime.js"]
-///  pub struct JSHostRuntime;
-///
-///  // Use crate directory to better ensure consistent path
-///  #[derive(EmbedFileAs)]
-///  #[source = "$CURRENT_CRATE/runtime/js/runtime.js"]
-///  pub struct RuntimeCore;
-///
-///  #[derive(EmbedFileAs)]
-///  #[source = "runtime/js/packer.js"]
-///  #[gzip_compression]
-///  pub struct PackerCore2;
-///
-///  #[derive(EmbedFileAs)]
-///  #[source = "runtime/js/packer.js"]
-///  #[brottli_compression]
-///  pub struct PackerCore3;
-/// ```
-///
+/// Set `with_utf16` to retain the UTF-16 bytes of a text file.
+/// Use `read_utf8` to read a binary file as raw bytes.
+/// See the [runnable asset scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/embedded-assets.md).
 #[proc_macro_derive(
     EmbedFileAs,
     attributes(source, gzip_compression, brottli_compression, with_utf16)
@@ -278,14 +238,7 @@ pub fn embed_file_as(item: TokenStream) -> TokenStream {
 ///
 /// # Examples
 ///
-/// ```ignore
-/// use foundation_macros::wasm_entrypoint;
-///
-/// #[wasm_entrypoint(name = "auth_worker", desc = "Authentication worker")]
-/// pub fn auth_handler() {
-///     // Function body
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md).
 ///
 /// # Panics
 ///
@@ -450,15 +403,7 @@ pub fn message_box_derive(item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::scaffoldable;
-///
-/// #[scaffoldable]
-/// impl MyService {
-///     pub fn process(&self, input: &[u8]) -> Vec<u8> { /* ... */ }
-///     pub fn status(&self) -> Status { /* ... */ }
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_attribute]
 pub fn scaffoldable(attr: TokenStream, item: TokenStream) -> TokenStream {
     scaffold::scaffoldable(attr.into(), item.into()).into()
@@ -469,21 +414,7 @@ pub fn scaffoldable(attr: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::{scaffoldable, Scaffold};
-///
-/// #[scaffoldable]
-/// impl InMemoryStore {
-///     pub fn get(&self, key: &str) -> Option<Vec<u8>> { /* ... */ }
-///     pub fn set(&self, key: &str, value: Vec<u8>) { /* ... */ }
-/// }
-///
-/// #[derive(Scaffold)]
-/// pub struct ThreadSafeStore {
-///     #[scaffold(field)]
-///     inner: Arc<Mutex<InMemoryStore>>,
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_derive(Scaffold, attributes(scaffold, scaffold_call))]
 pub fn scaffold_derive(item: TokenStream) -> TokenStream {
     scaffold::scaffold_derive(item.into()).into()
@@ -494,19 +425,7 @@ pub fn scaffold_derive(item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::{scaffold_impl, scaffold};
-///
-/// #[scaffold_impl(via = "self.fs")]
-/// impl VfsFileSystem for DirectoryDelta {
-///     fn stat(&self, path: &str) -> VfsResult<VfsMetadata> { scaffold!() }
-///
-///     fn open_directory(&self, path: &str) -> VfsResult<Self::Directory> {
-///         let inner = self.fs.open_directory(path)?;
-///         Ok(FilteredDirectory { inner })
-///     }
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_attribute]
 pub fn scaffold_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     scaffold::scaffold_impl(attr.into(), item.into()).into()
@@ -521,16 +440,7 @@ pub fn scaffold_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::ArrowSchema;
-///
-/// #[derive(ArrowSchema)]
-/// struct FileEntry {
-///     name: String,
-///     size: u64,
-///     checksum: Option<Vec<u8>>,
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_derive(ArrowSchema)]
 pub fn arrow_schema_derive(item: TokenStream) -> TokenStream {
     arrow_schema::arrow_schema_derive(item.into()).into()
@@ -543,15 +453,7 @@ pub fn arrow_schema_derive(item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::{ArrowSchema, ArrowJsonSchema};
-///
-/// #[derive(ArrowSchema, ArrowJsonSchema)]
-/// struct FileEntry {
-///     name: String,
-///     size: u64,
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_derive(ArrowJsonSchema)]
 pub fn arrow_json_schema_derive(item: TokenStream) -> TokenStream {
     arrow_json_schema::arrow_json_schema_derive(item.into()).into()
@@ -565,16 +467,7 @@ pub fn arrow_json_schema_derive(item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::JsonSchema;
-///
-/// #[derive(JsonSchema)]
-/// struct UserProfile {
-///     name: String,
-///     age: u32,
-///     bio: Option<String>,
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_derive(JsonSchema)]
 pub fn json_schema_derive(item: TokenStream) -> TokenStream {
     json_schema::json_schema_derive(item.into()).into()
@@ -590,15 +483,7 @@ pub fn json_schema_derive(item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::{ArrowSchema, ToArrow};
-///
-/// #[derive(ArrowSchema, ToArrow)]
-/// struct FileEntry {
-///     name: String,
-///     size: u64,
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_derive(ToArrow)]
 pub fn to_arrow_derive(item: TokenStream) -> TokenStream {
     to_arrow::to_arrow_derive(item.into()).into()
@@ -612,15 +497,7 @@ pub fn to_arrow_derive(item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::{ArrowSchema, FromArrow};
-///
-/// #[derive(ArrowSchema, FromArrow)]
-/// struct FileEntry {
-///     name: String,
-///     size: u64,
-/// }
-/// ```
+/// See the [runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_derive(FromArrow)]
 pub fn from_arrow_derive(item: TokenStream) -> TokenStream {
     from_arrow::from_arrow_derive(item.into()).into()
@@ -998,16 +875,6 @@ pub fn wireguard(input: TokenStream) -> TokenStream {
 
 /// `#[wireguard_main]` — entry point that initialises the valtron pool, joins the mesh,
 /// and hands a [`WgHandle`] to the annotated function (spec-55, feature 09).
-///
-/// ```ignore
-/// use foundation_wireguard::wireguard_main;
-///
-/// #[wireguard_main(config = "wireguard.toml")]
-/// fn main(handle: &foundation_wireguard::native::WgHandle) {
-///     let stream = handle.tcp_connect(peer_ip, 8080).unwrap();
-///     // ...
-/// }
-/// ```
 #[proc_macro_attribute]
 pub fn wireguard_main(attr: TokenStream, item: TokenStream) -> TokenStream {
     wireguard::wireguard_main_impl(&attr, item)
@@ -1110,13 +977,7 @@ pub fn theme_tokens(item: TokenStream) -> TokenStream {
 /// blocks are a compile error) and expands to a `const`-capable
 /// `foundation_theme::GeneratedTheme` with compile-time-generated CSS.
 ///
-/// ```ignore
-/// let theme = theme! {
-///     colors  { primary: { light: "#3b82f6", dark: "#60a5fa" }, bg: "#ffffff" }
-///     spacing { sm: 8px, md: 16px }
-/// };
-/// let app = App::new().theme(theme);
-/// ```
+/// See the [runnable theme scenario](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md).
 #[proc_macro]
 pub fn theme(input: TokenStream) -> TokenStream {
     theme_macro::theme(input.into()).into()
@@ -1178,14 +1039,7 @@ pub fn service(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Re-expands a descriptor macro exported by `#[service]` in
 /// another crate inside a new module.
 ///
-/// # Example
-///
-/// ```ignore
-/// use foundation_connectrpc::generate;
-/// generate!(my_api::my_api_rpc_definitions => mod my_svc {
-///     server, client
-/// });
-/// ```
+/// See the [runnable service generation scenario](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/network-and-view-macros.md).
 #[proc_macro]
 pub fn generate(input: TokenStream) -> TokenStream {
     connectrpc_service::expand_generate(input.into()).into()

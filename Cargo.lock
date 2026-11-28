@@ -16121,6 +16121,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tests_js_invoke_function_and_return_dom"
+version = "0.0.1"
+dependencies = [
+ "foundation_wasm",
+ "foundation_wasm_ui",
+]
+
+[[package]]
 name = "textwrap"
 version = "0.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

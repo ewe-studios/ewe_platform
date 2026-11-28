@@ -23,6 +23,21 @@ The game releases and recreates the output track during a separate focus interru
 Muted samples remain zero after Home and return and after a second focus interruption.
 [Physical sound observation](features/36-mathalley-game-view/feature.md#physical-phone-sound-observation-on-2026-11-28)
 
+## Feature 12 runnable documentation scenarios
+
+The [case map](features/12-legacy-wire-retirement/example-scenarios.md) lists 42 historical examples.
+The approved obsolete entry-point examples are removed.
+The native macro tests verify named WebAssembly compilation, data schemas, and delegation.
+Two additional app examples use the passing theme and mount tests.
+The current browser frame fixtures match the old document and registry results for all 19 operations.
+The current frame comparison passes 20 checks. The full JavaScript run passes 184 tests with zero skips.
+The complete run builds the Document Object Model (DOM) return fixture from source with the UAT profile.
+The application, theme, and HTML suites pass 7, 6, and 31 tests.
+The crate-relative asset checks pass both fixtures. The workspace-relative check exposes issue 1290.
+Case 32 still needs actual backend connections. See issue 1289.
+The generation fixture builds the server and client from the same service descriptor.
+The case map records the other runtime checks still awaiting results.
+
 ## Android countdown and physical Mathalley checks
 
 A scratch Android application reproduces the cold-launch warning with the previously staged native library.
@@ -2739,3 +2754,10 @@ The Samsung graphics, rotation, and audio checks pass.
 The owner hears Mathalley on both phones.
 [iPhone Server](https://github.com/ewe-studios/ewe_platform/commit/d449584a6) · [iPhone launch](https://github.com/ewe-studios/ewe_platform/commit/98c4ec2b2) · [iPhone Metal](https://github.com/ewe-studios/ewe_platform/commit/823a77789) · [Samsung](https://github.com/ewe-studios/ewe_platform/commit/6f647a125)
 [Open VoiceOver issue](https://github.com/ewe-studios/ewe_platform/issues/1168)
+
+### Obsolete historical examples
+
+The old Valtron expansion predates the root context and its environment. Remove the expansion sketch from the macro documentation.
+The WireGuard entry-point snippet uses an undefined peer and handle. Remove that snippet.
+Keep the remaining historical examples under review. The obsolete snippets do not become scenario files.
+[Historical example inventory](completion-audit.md#feature-12-ignored-cases)

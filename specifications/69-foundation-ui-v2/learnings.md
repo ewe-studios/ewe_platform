@@ -12,6 +12,22 @@ A completed answer on a subsequent replay does not establish the cause of the hi
 A detached Android audio requester can exercise an interruption while the game remains in the foreground.
 An output track can carry zero samples after it restarts. Check both track lifecycle and sample values.
 
+## Feature 12 runnable documentation scenarios
+
+The old binary fixtures compare document details and both node registry tables.
+Capture those expected results before removing the reference implementation.
+The current test must match the recorded effects and require that all 19 cases run.
+Retired encoding layout tests and size comparisons are separate from document behavior.
+Two ignored application examples are outside the historical count of 42.
+The Document Object Model (DOM) return fixture uses the public WebAssembly host function and the DOM invocation extension.
+Build that fixture before the JavaScript suite to exercise the returned handle.
+The embedding root search stops at the first directory without a Cargo manifest.
+The file derive no longer accepts the old binary attribute. Read binary assets as bytes.
+The debug UTF-16 accessor ignores its opt-in flag. [Issue 1292](https://github.com/ewe-studios/ewe_platform/issues/1292) records the profile difference.
+[Binary example issue 1291](https://github.com/ewe-studios/ewe_platform/issues/1291)
+The platform test attribute does not connect its Docker and headless modes to those hosts.
+[Embedding root issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290) · [Platform test issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289)
+
 ## Android countdown and physical Mathalley checks
 
 The Android user interface can load Todos when its staged native library has older host actions.
@@ -2034,3 +2050,9 @@ The owner defers those physical checks from this closeout.
 A nested example lock can still name an old local crate version after a workspace merge.
 The Plan checks the sandbox demo lock even when the workflow selects only HTTP and Todo.
 The scratch resolution updates the local database crate and preserves the other dependency entries.
+
+### Obsolete example criteria
+
+Compare examples with the current macro expansion and its public inputs.
+Remove an obsolete expansion sketch. Use an executable fixture for a supported usage example.
+[Historical example inventory](completion-audit.md#feature-12-ignored-cases)
