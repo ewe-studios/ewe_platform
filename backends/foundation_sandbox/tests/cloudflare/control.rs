@@ -420,9 +420,9 @@ fn create_readiness_parks_on_the_timer_once_per_attempt() {
         .collect(),
     );
     let planner = support::planner(&h, Some(h.id()));
-    let mut stream = planner.sandboxes().create_with_progress(spec());
+    let stream = planner.sandboxes().create_with_progress(spec());
     let mut progress = 0usize;
-    while let Some(item) = stream.next() {
+    for item in stream {
         if matches!(item, foundation_core::valtron::Stream::Pending(_)) {
             progress += 1;
         }
