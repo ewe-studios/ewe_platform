@@ -598,3 +598,54 @@ Four compiler tests passed, including lazy module reuse and asset requests below
 The 0.1.13 runtime archive passed an independent browser check on 25 November 2026.
 The module import and both classic scripts each loaded one script, dispatched callback 7, and displayed “Updated”.
 A local registry checked credential selection, matching retries, and conflicting archive integrity with test credentials.
+
+## Guest command execution and runner startup
+
+Migration item 4 now has both tasks in Rust. `images:vm-exec` writes the prologue and the script to the guest and streams the result. `images:vm-runner` starts the just-in-time runner and checks it after a wait.
+Both tasks reuse the loopback SSH connection and keep status 255 for a connection failure.
+A shared `failure` helper puts the guest message in the error text.
+The workflow installs the task runner with `ci/actions/install-task-runner`.
+`register-runner` and the VM workflow now call the tasks instead of `vm.nu`.
+The Nushell `exec`, `runner`, and `runner-alive` commands are removed. The README and provisioner comments name the tasks.
+Five new fixture tests pass: the write and stream path, a write failure, an empty JIT config, a runner that exits at once, and an SSH failure.
+All 40 `foundation_ci` tests pass. Strict Clippy reports no warning.
+Native Windows and macOS guest runs remain open; the local fixtures use a fake SSH client.
+
+## Guest transfer, logs, wait, and shutdown verification
+
+The Nushell wrappers delegate `push`, `pull`, `wait-runner`, `logs`, and `down` to the typed tasks.
+The wrapper calls are in `ci/platform-images/scripts/vm.nu` at lines 138, 149, 162, 176, and 184.
+The full `foundation_ci` suite passes 40 integration tests and zero doc tests.
+Strict Clippy passes for all targets with `-D warnings`.
+The fixture suite verifies binary transfer, failed download preservation, runner timeout, log preservation, and container cleanup.
+The current macOS host has Docker, Nushell, Secure Shell (SSH), and Xcode.
+It has no `/dev/kvm` device and no Windows guest.
+Native Windows and hardware-accelerated guest verification remain unavailable here.
+
+A stale path requirement blocked every locked Cargo command before this work.
+`foundation_sandbox` asked for `foundation_netio 0.0.18` while the crate was `0.0.19`. The requirement now matches.
+
+## Feature 05 shared native startup
+
+The isolated startup branch imports the approved Android and iOS launch design and editable assets.
+The generator retains the resource build feature for web-only applications. Issue #1057 records the draft failure.
+A generated web-only shared package compiles with the local resource package. Eight command tests pass.
+Two generated projects use one Cargo target directory. Editing all three launch inputs rebuilds the native outputs without a clean.
+The generated iOS server application builds with a local Swift package and simulator framework. Its bundle contains the launch declaration, icon, and assets.
+The generated Android server application builds with local Android modules. Its package contains both framework library architectures.
+Issue #1059 limits Android server traffic exceptions to the emulator host. The iOS debug exception applies only to loopback.
+The generated server app opens on the iPhone simulator. It shows connection progress, server content in both appearances, and the malformed address action.
+The Android server app displays the system launch artwork in light and dark mode. Its recovery action reaches the first view after a malformed address.
+Both on-device apps open and increment without a server. Both server apps recover after a malformed address.
+The property list launch declaration shows the iOS artwork in both appearances. Issue #1061 records the original blank transition.
+The signed Android release app opens its default emulator address and recovers from a malformed address with the exact-host policy.
+The installed iOS Release app reaches its loopback default on iOS 27.0 with no transport exception.
+The design records both system launch appearances, the first view, and recovery from a startup error.
+
+
+## Spec 90 worktree consolidation
+
+The archived startup and generator tests are in `work/spec90` at `81e999398`.
+Combined keeps the later startup behavior introduced in `640d1436f` and the later native host fixes.
+The Android game fixture keeps image columns in the image coordinate type.
+The staging test checks that the build does not request the cargo-ndk output copy.

@@ -446,3 +446,18 @@ above `XCODE_MIN`. The Android task needs a network connection the first time.
 - [x] Feature 01, feature 13, feature 14 and feature 15 name this check in their verify
       sections.
 - [x] The check list of the `story-driven-specification` skill passes.
+
+### Current host verification
+
+The Rust toolchain task replaces the shell implementation in commit `8dc5ed53b`.
+Run `mise run toolchain:check` on Linux, macOS, and Windows.
+Use the pinned tools on each host. Install the Android packages before the macOS check.
+Record the exact command, source revision, and hosted job result for each host.
+
+The actual toolchain checks pass on all three hosted operating systems.
+The macOS job checks the installed Android packages and Xcode.
+Linux and Windows use the specified host-only skips.
+
+[Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659/job/140997373844)
+[macOS job](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659/job/140992328824)
+[Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659/job/140992328899)

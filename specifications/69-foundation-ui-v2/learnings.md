@@ -1,5 +1,130 @@
 # Spec 69 learnings
 
+## Samsung rotation and audio output
+
+Android can report a landscape display size before its rotation animation ends.
+A tilted game frame is not a valid source of tap coordinates.
+The replay checks both sides of the surface edges and captures the tap frame after the game dialog is ready.
+It closes the game before it restores rotation. This keeps the explicit close in the same window as the result.
+A completed answer on a subsequent replay does not establish the cause of the historical application timeout.
+[Fixture issue 1264](https://github.com/ewe-studios/ewe_platform/issues/1264) · [Focus issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146)
+
+A detached Android audio requester can exercise an interruption while the game remains in the foreground.
+An output track can carry zero samples after it restarts. Check both track lifecycle and sample values.
+
+## Android countdown and physical Mathalley checks
+
+The Android user interface can load Todos when its staged native library has older host actions.
+A structured countdown request then returns the typed `UnknownAction` error before it uses the server.
+The native library staged in both application directories matches the older installed library.
+Rebuild and stage the native library when the application adds host actions.
+The intact Mathalley attachment registers the named Todo view. A temporary probe without that attachment gives a separate test error.
+[Countdown issue 1245](https://github.com/ewe-studios/ewe_platform/issues/1245) · [Probe correction 1260](https://github.com/ewe-studios/ewe_platform/issues/1260)
+
+An Android audio focus grant and an output track establish the application path to the audio system.
+A speaker check also needs a person or a recording at the physical output.
+Returning from Home tests application lifecycle and does not establish an independent audio interruption.
+
+## macOS HTTP slow-client event stream
+
+The old fixture sleeps after each one-byte client read.
+The prior hosted default recipe takes 28.19 seconds for the slow-client case.
+The `multi,quic` recipe then reaches the 30-second writer watchdog.
+The repaired reader waits for the writer to register for space.
+It frees one byte and fires the registered wake signal.
+This keeps backpressure and exact byte checks independent of sleep granularity.
+[Prior job](https://github.com/ewe-studios/ewe_platform/actions/runs/46088801494/job/140813752967) · [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/46122965004/job/140911712754) · [Issue 546](https://github.com/ewe-studios/ewe_platform/issues/546)
+
+## Specification 69 closure audit
+
+An open issue can refer to a fix that is already in the source tree.
+The baseline includes commits for Android library staging, the Android continuation bound, and phone-sized drawing surfaces.
+Issues #837, #879, and #722 stay open. Link the existing test records before deciding whether more implementation is necessary.
+The corrected landscape sampler reaches the recorded scenes. Complete the full replay required by #843.
+
+A standalone local build proves local package use. Published Rust and Android packages need separate consumer checks.
+A three-host pass applies to its recorded commit and package. Repeat affected checks after packaging or transport changes.
+The current Todo package loads one script from the site root. The Feature 37 ledger separates subdirectory support from the proposed two-script output.
+
+### Todo browser package closure
+
+The native-only packaging path can choose the Web target on a desktop host.
+It can publish a resource tree without the browser script or browser module.
+The package target selects resources. A separate setting determines which build publishes beside the server.
+Existing web callers keep their default publication behavior. An explicit destination publishes only to that destination.
+Issue #784 records both browser-driver event correlation and a response-header stall without a browser.
+Test the server and the driver separately. A driver change cannot establish that reused server connections work.
+A queued request remains in the server socket during a stall. The server send queue is empty.
+The selector can report a read event before the reactor adds its cache entry.
+The focused socket test records a read event for a token with no entry. The task never sees that event.
+Hold the cache write lock through selector registration and cache insertion. The drain loop then sees the entry.
+A proxy that only forwards `/todo/` returns the page. The page still points to the script, style, and icon at the root.
+The proxy returns 404 for the page's references and 200 for the prefixed assets.
+The package needs one mount-aware configuration for assets and services to pass a prefix-only proxy.
+
+### Todo application mount
+
+A reverse proxy can strip the app mount before forwarding a request.
+Read the mount from the script's public address. The server does not see this address after the proxy strips the mount.
+Keep logical resource names on disk. The provider adds the configured browser directory to the lookup paths.
+The browser resolves named resources from the asset directory. The action and live transports use the separate service address.
+The root service keeps its existing pending database name. Other service paths include their resolved path in that name.
+The old pending key belongs to the browser origin. Import it only for the original root service.
+A socket handshake reply enters the frame queue. The advertised actions change when the queue applies the reply.
+Flush the queue before the reconnect notification. The app then refreshes its countdown through that notification.
+
+
+## Android drawing window replacement
+
+The Android window can close while the graphics owner works on a frame.
+Canceling a Kotlin wait does not stop graphics work that has already started.
+The Android bridge marks the window as retired before it starts asynchronous cleanup.
+The graphics owner checks that mark before drawing, recovery, and presentation.
+The view publishes an attached surface only while it owns that window.
+A new window can reuse the name of a retired window. It keeps the same graphics device.
+
+## Android Todo Server startup address
+
+The launcher starts the activity without the custom server extra. Port forwarding does not supply that extra.
+The app reads its packaged address from a Gradle resource. An explicit valid address takes precedence and is saved.
+The pending input file still uses a hash of the resolved address.
+
+## Shared web button styles
+
+Ordinary shared buttons use the `.ewe-button` class. The base stylesheet did not include it.
+The filter buttons have the same class. The standalone button rules exclude buttons in a segmented control.
+The secondary surface uses browser colors. The application theme continues to supply the primary color.
+The Todo page still uses a light canvas with a dark preference. [Issue 1069](https://github.com/ewe-studios/ewe_platform/issues/1069) tracks the contrast.
+Regenerate the vocabulary and the classic browser scripts from the shared stylesheet. The Todo build embeds the vocabulary in its bundle.
+
+## Browser graphics instance flags
+
+The browser canvas starts its own graphics owner. A shared constructor change must include this call.
+The browser keeps the default instance flags. The Android host selects the flags for the Ranchu emulator.
+Issue [1085](https://github.com/ewe-studios/ewe_platform/issues/1085) tracks the missing browser argument.
+
+## Todo local database build
+
+The Todo server and native clients use local database files.
+Libsql enables replication by default. Replication adds the Tonic transport, Tokio Stream, and Hyper Timeout.
+Select the libsql core feature for local storage. Keep the original libsql feature for remote replicas.
+Give the dependency and the replica feature different names. This keeps the local feature from enabling the replica feature.
+A local-only state store returns an unsupported operation error when the configuration selects a replica.
+[Issue 1076](https://github.com/ewe-studios/ewe_platform/issues/1076) tracks unused dependencies for the Cloudflare adapters.
+
+## Feature 32 — Todo input pause
+
+- A private action reply keeps pause state out of the live feed that all Todo clients share.
+- Use `HttpApp::with_context` to preserve injected entries. The `with_ctx` constructor starts with an empty entry map.
+- A browser can copy session storage when it opens a tab. A browser lock separates concurrent copies.
+- A browser without Web Locks uses a new scope on load. It cannot recover a previous document’s pause.
+- One native core holds the file lock for the persistent scope. Additional cores use separate temporary scopes.
+- The host measures remaining time with its monotonic clock. The server sends a duration and confirms the release.
+- [Issue 1062](https://github.com/ewe-studios/ewe_platform/issues/1062) tracks dedicated connections when native replay is enabled.
+- Dispatch Android actions before entering the native bridge. The test app stops responding with immediate dispatch.
+- A future can wake a waiting caller while it holds a lock. Immediate resumption can try to take that lock.
+- [Issue 1066](https://github.com/ewe-studios/ewe_platform/issues/1066) records the Android action dispatch failure.
+
 ## Todo Server launch on iPhone
 
 A simulator launch argument applies to one process. The installed app needs its server address in its bundle.
@@ -1196,3 +1321,687 @@ The mise environment sets the development profile to Cranelift. Cranelift cannot
 sha2 0.11 does not re-export that type, so the workspace build failed.
 Call `as_slice` on the value instead. This works for either array type.
 The mise environment sets the development profile to Cranelift. Cranelift cannot compile the wasmtime inline assembly.
+
+## Shared Android library staging
+
+`cargo ndk -o <directory>` copies the library it selects, which was a dependency here.
+Build with an explicit `--target-dir` and copy `lib<library>.so` from `<target-dir>/<triple>/release` yourself.
+Name the Cargo library separately from the package. The two are equal today, but the artifact name follows the library.
+
+## A public alias must not fix a feature-dependent bound
+
+`ExchangeContinuation` forced `Send` on every non-wasm target, but the split extensions are sendable only with `multi`.
+Name the concrete continuation type. Its bounds then follow the feature set of each build.
+The host build hid the defect because the default features include `multi`.
+Check a crate with the feature set that the consumer uses, not only with its defaults.
+
+## Take the texture limit from the adapter
+
+The device limit came from the configuration default of 2048 pixels. A phone display is taller than that.
+Read the limit from the adapter report and keep one documented fallback for a zero report.
+Check the extent before each configuration, and return a typed error that carries the values.
+A rejected extent must leave the owner usable; the next valid configuration must present.
+
+## 2026-11-27 — Todo native core and renderer coverage
+
+The Todo mobile tests run the Rust core on macOS with iPhone and Android configurations.
+They read the operations in the resulting frames.
+Use the installed iPhone and Android applications to verify how Swift and Kotlin apply those frames.
+Use the shared peer test for list changes and filter state. Check dialogs and notifications in each renderer.
+
+## 2026-11-27 — Todo renderer test artifacts
+
+A cached Android application rejects the current typed action input. Incoming row data also fails to decode.
+A current Android application passes when it uses the same source tree as the server.
+Keep the Java archive, generated bindings, and Rust library from the same revision.
+
+The Todo server's browser files disappear from the shared profile output during a mobile build.
+The server and browser tests still pass when they read their own packaged files.
+Keep the server executable and its browser files together in a separate directory during native builds.
+See [issue 1060](https://github.com/ewe-studios/ewe_platform/issues/1060).
+
+The iPhone test runner can address the installed application by its bundle identifier.
+Keep device results separate from tests that inspect frames only.
+The headless Android emulator can return a black screenshot. Its accessibility tree still identifies the visible controls and messages.
+
+## Ranchu Vulkan debug utilities
+
+The exact installed library maps the crash to the Vulkan debug object-name call during device creation.
+The Vulkan backend requests the debug utility extension when the instance sets the debug flag.
+The host removes that flag only when Android reports Ranchu hardware and an active emulator.
+Other device flags and explicit host policy keep their values.
+Discarding hardware abstraction layer labels would suppress this object name. It would leave the Vulkan extension enabled.
+After the first game closes, Android reports an abandoned surface queue. The second game does not present a frame.
+The lost surface handler tries to configure the surface again. It may delay later work on the graphics worker.
+
+## 2026-11-27 — Android emulator audio
+
+The Mathalley Android route already streams procedural samples through `AudioTrack`.
+The test task passed `-no-audio` to every new emulator, so speaker verification could not work.
+Keep emulator audio enabled unless the task host requests mute.
+
+## 2026-11-28 — Mathalley sound at the host
+
+The first shared policy change leaves a second mute flag in the Todo launcher.
+Remove that flag so an enabled launch can send samples to the host.
+
+Android AudioFlinger can count frames while the host gets only background noise.
+Compare the output of a known guest tone and the game's expected notes.
+The default VirtIO sound card passes both checks after a full boot.
+The alternative sound card leaves this Android image with no sound device.
+
+A private Core Audio tap captures the emulator output on the host.
+The capture contains the game's three intro notes when sound is on.
+The capture returns to its noise floor when the game shows `SOUND OFF`.
+
+## Chromium navigation completion
+
+One Chrome DevTools Protocol (CDP) connection can carry events for many tabs.
+Use the session identifier in the event envelope to select a tab.
+Use the frame and loader identifiers in the event to select its document.
+The loader identifies one document load. Reloading the same address can create a new loader.
+Subscribe before the navigation command because the load event can arrive before the command response.
+Read navigation errors from the result before waiting. A fragment change keeps the loader and has no new load event.
+The parallel Linux run in the emulated image hits fixture request and navigation deadlines.
+The same browser test binaries pass when the tests run one at a time.
+
+## 2026-11-28 — Landscape replay input focus
+
+A frame can show the rotated game before Android completes the focus change.
+The inset detector finds a landscape game surface with bounds from (128, 189) to (2400, 1017).
+The tap at (1176, 866) lies in the first answer. Android reports an input dispatch timeout before scoring.
+The app main thread waits in `HardwareRenderer.setStopped`. See [issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146).
+
+## 2026-11-28 — Android failure banner inset
+
+Apply the inset to the parent of the live banner and the screen only while the banner is visible.
+The parent consumes the inset, so the screen's top app bar does not add it again.
+Test a live channel drop through a separate local proxy. Restore the proxy before tapping Retry.
+The default Hypertext Transfer Protocol (HTTP) action path recovers. WebSocket actions have a separate retry failure in [issue 1148](https://github.com/ewe-studios/ewe_platform/issues/1148).
+
+## Native dedicated connections during replay
+
+The server can offer subscription replay to the whole view.
+A mount with no sharing choice can use that capability to select a managed connection.
+An explicit dedicated mount uses its own stream cursor and a direct connection by default.
+Keep-alive is a separate policy. The manager can retain a dedicated connection without sharing it.
+Two retained dedicated mounts at the same endpoint must open two connections.
+
+## 2026-11-28 — Dialog Back test
+
+Repeat the Back test in isolation, in its class, and in the full suite.
+On the Android 36 review emulator, the existing key event dismisses the dialog once in all three runs.
+See [issue 692](https://github.com/ewe-studios/ewe_platform/issues/692).
+
+## 2026-11-28 — Android replay title input
+
+The Android Debug Bridge (ADB) input command can return while the focused editor still has a partial title.
+A later accessibility read shows the same partial text when the replay starts input during keyboard setup.
+Touchscreen keyboard input writes and saves the full title on the same Connect path.
+Wait for the editor and keyboard before sending input. Read the focused editor value before permitting submission.
+See [issue 737](https://github.com/ewe-studios/ewe_platform/issues/737).
+
+## 2026-11-28 — Android side inset acceptance
+
+Test the same display size as the reported failure.
+At 1560 by 720, the existing detector finds the 83-pixel left inset.
+Verify the score before and after the landscape tap. The presence of a rendered frame alone cannot verify input.
+
+## Issue evidence and unsigned acceptance checks
+
+A staged Android library proves the copy step. The installed application check needs its own link to that library.
+Run Node tests with explicit file patterns. The documented directory arguments do not resolve under the pinned Node version.
+The browser behavior comparisons permit disposal hooks and still compare the behavior logic byte for byte.
+Keep historical commit structure and skipped tests visible during acceptance review.
+
+## Native search input fixture
+
+The presentation reference test generates one node for each native presentation kind.
+A new kind changes the generated frame and snapshot.
+Regenerate both files with the reference test. Copy both files to each native package and run its reader test.
+
+## 2026-11-28 — Android speech and countdown checks
+
+An accessibility label does not prove that a screen reader speaks the label.
+Enable touch exploration and use the emulator touch device. Confirm that the target app has focus before recording.
+Keep speech recordings separate from accessibility tree results.
+On the countdown check, use a second client with its own session. Capture the peer update before the modal closes.
+
+## Legacy browser record size
+
+Local storage returns a string measured in 16-bit code units.
+The browser counts its encoded bytes before it passes the string across the Wasm boundary.
+The size test uses accented text and an emoji. Chromium rejects a seven-byte limit and accepts eight bytes.
+The second read confirms that the first read leaves the source record in place.
+
+## Mounted browser testing
+
+The browser sends an absolute action address even when the route is on the same origin.
+Interception tests compare the URL path. A raw string comparison does not match that request.
+An input click can bring a Chromium tab to the front. The app then refreshes its countdown over Connect.
+The Connect test opens the local dialog without changing tab visibility.
+It counts requests before and after submission, once the page is ready.
+
+## 2026-11-28 — Native socket action recovery
+
+A WebSocket send queues a message for transfer. An action reply shows that the server processed the action.
+The sequence number identifies the reply within one stream. Include the stream identifier when matching replies.
+A reply can arrive after the local timeout or cancellation.
+Deliver it through the existing reply path so it can confirm the pending operation.
+A reconnect can open the socket before it receives the new capabilities. Wait for those capabilities before loading the view.
+On Android, answer a peer close frame. A callback for completed closure alone can leave recovery waiting for that answer.
+
+## Focused feature gates
+
+Use the current CI executable with the current package configuration.
+The older executable does not know the sandbox worker recipe.
+Cargo metadata also needs compatible versions for optional path dependencies.
+The six-package plan works after the database dependency uses the workspace version.
+A passing compile-fail test can still report unused dependency patches in its nested build.
+
+## Android peer title input
+
+The peer helper sent one key at a time. It accepted keyboard visibility before the editor held focus.
+The regular Android helper waits for editor focus and the complete title.
+The peer helper now uses the same input sequence.
+
+## Database version resolution
+
+Cargo permits dependency declarations in tables and inline values.
+The first dependency search missed five version fields in tables.
+The workspace and all eleven standalone manifests that use this database now resolve with their lockfiles.
+
+## iPhone simulator speech
+
+Xcode 27.2 can request spoken focus text from the simulator VoiceOver service.
+Read current speech before moving focus. The first movement can pass the title or the Add control.
+Reset VoiceOver before direct taps. An aborted test can leave it enabled.
+A standard automated double tap did not activate the spoken Delete command.
+The speech result has the focused utterance. It has no history for counting all countdown announcements.
+
+## Three-host Todo verification
+
+The mounted Chrome page and two native hosts can use one scratch server through a replay gate.
+The gate holds an action without blocking the other hosts.
+A failed reply changes the sender's pending row to a retry row.
+The confirmed row reaches both peers with the same identifier after retry.
+
+## Native release preview prerequisites
+
+Gradle imports a bill of materials (BOM) to manage Compose dependency versions.
+The generated Maven package descriptor can omit a version for a direct external dependency.
+Require the exact version for each Ewe dependency after the descriptor parser reads its coordinates.
+Include the descriptor path in parse errors.
+See [issue 1165](https://github.com/ewe-studios/ewe_platform/issues/1165).
+
+The native Todo tests can build the browser server package during setup.
+A WebAssembly build can finish before binding generation starts.
+Install the locked binding command in the same environment as both Todo test suites.
+See [issue 1166](https://github.com/ewe-studios/ewe_platform/issues/1166).
+
+## 2026-11-28 — Android full-resolution landscape replay
+
+A landscape frame can appear while Android changes focus.
+Wait for the accessibility controls in the game dialog before the replay sends the touch.
+Wait for the round result before restoring portrait. The input command only reports that its own work completed.
+The previous focus timeout did not recur. These runs verify the result and the replay order.
+
+## Scoped operating-system plan
+
+The CI workflow accepts an explicit package list on a manual run.
+The plan reports an operating-system matrix for that list and keeps the stored test exceptions.
+The macOS plan excludes HTTP under issue 546.
+The Windows plan excludes the browser and HTTP under issue 531, and the database under issue 519.
+The current plan output does not establish a passing test on those platforms.
+
+## WebAssembly time serialization
+
+The time modules implement serialization traits without exporting any items.
+Their two glob reexports match no public items and emit warnings.
+The implementations remain available after removing the reexports.
+
+## 2026-11-28 — Vulkan aggregate device features
+
+Vulkan permits a device to enable promoted features in an aggregate record.
+The record can store the same flags at different offsets from the individual structures.
+Compare the named fields. An enabled aggregate record alone does not show that each required feature is enabled.
+
+## Unknown behaviour on Kotlin
+
+The Android name table has no entry for a newer shared behaviour identifier.
+Use the original numeric value as the diagnostic name. A custom mobile behaviour keeps its text name.
+Test the public frame receiver with both forms followed by a valid row.
+This verifies Feature 16 rejection and continuation. Feature 15 also specifies the exact report value.
+
+The original Feature 16 comparison mentions a marker-only change.
+The historical script bodies match. Their delimiters, imports and cleanup wrappers have separate changes.
+The original acceptance line stays open for review.
+
+## Todo client action selection
+
+The server keeps the action declarations for controls that run in a client.
+The runtime selects which action bodies to compile.
+Cargo can select both roles for the same test build.
+Private client state and helpers use the same compile selection as the client action bodies.
+
+## 2026-11-28 — Graphics worker and browser verification
+
+Check the Linux process status after the test summaries. The original shutdown failure occurred after the tests reported success.
+For the browser check, build and bind the library and the test module. The page imports both modules.
+Use the test profile for the Wasm build. The local Cranelift code generator cannot build this Wasm target.
+
+## Idle connections after the browser exits
+
+A macOS process sample shows the idle HTTP handler repeatedly registering a closed peer socket.
+The request parser also uses an empty public result for a tolerated leading blank line.
+The handler now receives separate internal results for the two cases.
+It closes the peer at end of input and continues reading after a blank line.
+
+## 2026-11-28 — Browser verification instructions
+
+The old two-writer parity target ran before the legacy writer was removed.
+Use the current browser suite for the retained row and column fixtures.
+Keep the earlier two-wire result in its migration record.
+
+## 2026-11-28 — Linux native bridge verification
+
+The Linux fallback reports an incompatible surface and consumes both of its inputs.
+Check that path with the Linux target. The Apple and Android builds use platform-specific surface code.
+
+## Native preview keyboard and replay checks
+
+A software keyboard exposes different space key labels across simulator versions.
+Enter the space in the focused field. Verify the full text and the keyboard before the capture.
+Retain the layout checks above the keyboard.
+
+The Android task and its instrumentation must use the same result text.
+The instrumentation sends two delete requests and checks the missing record after each request.
+The Android Debug Bridge (ADB) raw report gives the result text and success code.
+
+## 2026-11-28 — Standalone browser runtime
+
+A browser server can serve the connection module without exposing the missing dependency in the embedded runtime.
+Run an import in a directory that contains only the embedded runtime.
+Put the connection implementation in that runtime. Re-export the same constructor from the connection module.
+
+## 2026-11-28 — Search input guide
+
+The runtime includes its guide in its Rust documentation.
+A runnable block needs its own imports and values. A named host binding can refer to an action that the application registers.
+
+## 2026-11-28 — Package examples and parity audit
+
+Use the standalone examples with their own Cargo manifests and profiles.
+Install the locked JavaScript dependencies before checking generated wire bindings.
+Verify each WebAssembly entropy backend at runtime. The compact probes check both a working host and an absent entropy source.
+The time source guard now runs through the repository's Rust check command.
+
+## Hosted audit SDK path
+
+The hosted macOS runner exports its own Android Software Development Kit (SDK) path.
+The tool manager sets the pinned path in ANDROID_HOME.
+Clear ANDROID_SDK_ROOT in the Android sample step before Gradle reads both values.
+This step runs in the macOS build job. The package test shards run separately.
+
+## Strict lint across Todo build roles
+
+The server build starts separate Cargo builds for the transport, the Todo browser client, and the Mathalley client.
+The first transport failure can hide later Todo warnings.
+Run the same top-level command after each repair to reach all build roles.
+
+The pending record batch completes immediately in the in-memory store.
+It still uses the same future interface as the native and browser stores.
+A ready future keeps that interface without another scheduler step.
+The countdown request keeps the serialized field name `request`.
+An unused state flag has no reader. Expiry still clears the pending request.
+
+## 2026-11-28 — Simulator graphics extent and device ownership
+
+The native bridge reports an oversized extent as `GraphicsError.IncompatibleSurface`.
+The Swift test checks that public error and presents again on the same graphics owner.
+Keep the borrowed device and the owned surface checks in one simulator run.
+
+## 2026-11-28 — Mobile, release, and graphics audit
+
+The device creation record lists extensions separately from the feature chain.
+The guide describes which promoted fields the lease validator can read.
+The staged package tests verify native consumption. Public consumption requires published package artifacts.
+
+## 2026-11-28 — Scoped source formatting
+
+Compare the staged Rust bytes with the formatter output before committing.
+Keep formatter changes in a separate commit from fixes to validators and test fixtures.
+
+## 2026-11-28 — Strict Foundation UI package lint
+
+Run strict lint against the configured feature variants and the test targets.
+The reference interpreter checks names before changing its view.
+Keep that check and the fixture rows independent from the code that applies the operations.
+
+## Android native library variant ownership
+
+Gradle can prepare one build type before it packages the other build type.
+A shared staging directory lets one preparation replace the files for the other package.
+Separate generated source directories keep the Kotlin and native files with their build type.
+
+The first local library fixture predates the current launch theme and its splash screen dependency.
+A fresh publication from the Android sources supplies both inputs.
+Gradle can strip symbols from a packaged shared library.
+The executable section comparison still identifies the exact Rust build type after stripping.
+
+### Final acceptance review
+
+A passing three-host Todo run does not cover the page-script action in the served browser application.
+The page script needs its own browser gesture and network result. Issue 1190 tracks this requirement.
+Historical commit limits and permitted source edits require evidence from the original change.
+A new test can retain a runtime result. The original commit count and source edits stay part of the review.
+
+## Todo browser page action route
+
+The initial view already receives the negotiated mount surface.
+The shared Todo tree can include the script and binding only for the browser.
+Scoped script hydration registers the function through the existing browser action registry.
+The application boot path uses the same framework startup.
+
+The driver submits Space as a keyboard activation for the browser title.
+Its Enter path keeps focus but does not activate the button in this test.
+[Driver follow-up](https://github.com/ewe-studios/ewe_platform/issues/1192)
+
+The Linux `foundation_core` build recipe runs the repository time-source guard.
+The scoped Specification 69 plan omits that recipe. Its failing calls belong to the Agent RPC shutdown path.
+The wait uses real elapsed time. A simulated request clock must not extend its host shutdown budget.
+
+## Native package platform test prerequisites
+
+A Windows verbatim path preserves separators in a string suffix.
+Join the environment path and suffix with the platform path type before the embed derive opens the directory.
+The native task tests compile and exercise the same embedded templates.
+
+A Todo server test also builds its browser assets.
+Use the shard's package list to install the pinned browser binding program before that test.
+The separate macOS build job and native preview have their own setup.
+
+## Macro test dependency and publication
+
+The workspace database dependency adds a version to a development dependency.
+Cargo keeps the versioned dependency when it packages the macro crate.
+The database crate uses the macro crate, so the publish order has a cycle.
+The path-only development entry preserves the local test and removes the dependency from the archive.
+Build the package in a normal clone to verify the normalized manifest.
+
+## Browser package source root
+
+A generated source directory can use a symlink in the Cargo target path.
+Resolve the root and compare it with the resolved file.
+Copy the same resolved file after that check.
+The mixed package fixture covers a valid companion and a nested link outside the source directory.
+
+## Native consumer package identity
+
+Cargo distinguishes a Git package from a registry package even when their names and versions match.
+The former mobile generator selected the resource crate from both sources.
+The native release tag already supplies the source for the native core.
+
+The earlier registry resource path needs 16 absent versions.
+Two available immutable crates require an older macro version than the current workspace.
+The scratch Git mirror confirms the single resource source.
+The full Git probe spends 9.0 GiB on recursive checkout before it reaches dependency resolution.
+[Git checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1200)
+
+## Package test evidence by revision
+
+A package can keep a passing test result while later documentation changes.
+Compare its test recipe dependencies for each operating system before reusing that result.
+Record tool setup and compiler checks separately from package tests.
+Use an isolated workflow commit for the Windows preview job selection.
+
+### Windows storage compatibility
+
+The Todo server uses the local libSQL store. The JSON file-state store uses a separate path and format.
+A failure in the JSON path does not prevent a direct libSQL test recipe.
+The package runner accepts named test files in `windows-runs`. The plan records only the package that runs.
+The audit must name the selected tests when the package has partial coverage.
+The database test dependency keeps its default features. The proposed recipe limits the test files that run.
+The Windows package executor starts Cargo with a canonical checkout path and sets a canonical default target.
+The generated binding file is absent after that build. The compiler loads all three forms when the file exists.
+Ordinary Cargo creates the file in a short-path checkout. Its single reopen test passes.
+The two runs use different shells. A direct copy test must record the copy status and file presence in each shell.
+
+A physical application launch uses its built-in server address outside the Xcode scheme.
+Keep the scratch server on loopback and use an approved device-reachable endpoint.
+Foreground changes and audio-session interruptions require separate records.
+
+## Generated wire fixture line endings
+
+Git can change a tracked text file during checkout.
+Use a line-feed attribute on the generated text files that tests compare by byte.
+The Windows log compares the same values with different line endings.
+An automatic CRLF checkout reproduces the difference without changing the source files.
+
+## Swift release manifest bytes
+
+Git can change line endings in a working copy without changing the selected commit.
+Read the tracked manifest from Git. Set its checksum from the original archive bytes.
+The regression checks the same source and generated revisions in both checkout modes.
+
+## Native preview stages
+
+A passing native package preview checks staged package consumers and both mobile Todo hosts.
+Run the separate generated project check to exercise the CLI's emitted native project.
+The current generator resolves one Foundation Resources source in the mobile and mixed browser graphs.
+The scratch Git mirror omits unrelated tool submodules and retains the package source bytes.
+The Android emulator tool reports duplicate SDK paths from the installation aliases.
+[Android SDK discovery](https://github.com/ewe-studios/ewe_platform/issues/1206)
+
+## Component integration lint
+
+A strict lint failure can prevent the package test command from running.
+Compare collections directly to show their contents when assertions fail.
+Keep the setup, inputs, and checks of the existing tests.
+
+## Resource build hook test lint
+
+The Linux lint counts 101 lines in the test against a maximum of 100.
+Move fixture setup into a helper. Keep the test commands and assertions together.
+The rejection case checks that an incomplete input leaves published files intact.
+The external consumer checks a live file and embedded bytes in separate build profiles.
+
+A socket read into a nonempty buffer returns zero bytes at end of stream.
+A chunk feeder can supply an empty chunk while it waits for more input.
+Use the socket decoder for live WebSocket reads. Keep one decoder for the connection.
+
+## Windows project template names
+
+An embedded directory can supply backslashes in its relative names.
+Use slash names to select and include templates. Read bytes with the original key.
+Reject absolute paths, parent components, and duplicate logical names.
+Use native path components to compare the files that the generator writes.
+
+## Browser socket fixture
+
+A socket read can return part of an upgrade header.
+Read the full bounded header and join the endpoint thread before accepting a test result.
+A failed handshake hid the raw socket close defect in the previous fixture.
+
+A native server uses the same socket reader as the client.
+Retire a live TCP read at end of stream. Keep caller-fed empty chunks as pending.
+
+## Native publication gate
+
+Verify the release environment and credential names before creating a trigger tag.
+Use the downloaded manifest to reproduce the Swift checksum commit in a separate checkout.
+The staged archive can test consumers while the public package endpoints remain empty.
+
+The browser lint command checks its own package with `--no-deps`.
+Run the NetIO package lint to check its public redirect policy.
+Its independent options keep their existing types and defaults.
+
+## Host test provenance
+
+A package job can stop at formatting or lint before the test step.
+Record the source revision and the test step for each platform.
+Use the current package commands to check earlier lint repairs on the target host.
+
+## Remaining issue review
+
+Check live issue titles and states before recording a closure.
+Check the exact issue command when the source or its dependency declarations already changed.
+Keep historical acceptance wording and link the later governing behavior.
+
+## Windows HTTP test scope
+
+Give the WireGuard test dependency the same Unix condition as its overlay test.
+The portable HTTP tests run on Windows without that dependency.
+The platform plan can select those tests while keeping the server fixtures on Unix.
+
+## Windows generated database bindings
+
+The libSQL build script trusts the copy tool when it reports success.
+The short verbatim target reports success without a file. The deep verbatim target reports a missing path.
+Both shells create the file with ordinary short and deep paths. The compiler reads a present binding with either path form.
+Keep the discovered checkout path for child processes. Keep canonical paths for workspace comparisons.
+[Windows differential run](https://github.com/ewe-studios/ewe_platform/actions/runs/46086332741/job/140804306826)
+
+## Application prepare command help
+
+Use a native help definition for the prepare task.
+Keep the existing error for calls that request the web target.
+Verify both command help pages and the application tests.
+
+## Application operations manuals
+
+The generator exposes application tasks from the local manifest.
+A task in the Rust package also needs a manifest declaration before the generator can expose it.
+The Todo task help reads the three required options and two optional values from the application manifest.
+The native preview artifact contains unsigned packages. The protected tag job signs its own verified candidate.
+[Issue 1216](https://github.com/ewe-studios/ewe_platform/issues/1216) · [Native release workflow](../../.github/workflows/native-ui-release.yml)
+
+## Windows package path verification
+
+The packager fixture removes a path prefix with native path components.
+Compare the returned paths directly with the expected file paths.
+The Windows run checks the same package contents and workspace member as macOS.
+
+## Windows browser coverage
+
+Keep the native client tests available on Windows.
+The local browser harness uses the Unix HTTP server and stays on Unix.
+The Windows recipe runs the driver tests without the local server APIs.
+
+## Native release workflow identity
+
+A release tag runs the workflow at its source revision.
+A credential change in another branch does not change the tagged workflow.
+The registrar GitHub App installation token expires after one hour. The Central polling limit is 30 minutes by default.
+Create the publication token after the signed artifact upload to keep its full lifetime for publication.
+[Native release workflow](../../.github/workflows/native-ui-release.yml)
+
+## Native release preview with App tokens
+
+A workflow-only child commit preserves the prior candidate's package inputs.
+The artifact manifest identifies the child commit as its source revision. Its archive digests differ from the earlier preview.
+Keep the exact preview branch available when you merge master on an integration branch.
+The environment can exist with publication secrets and no reviewer rule.
+Check the rule and the public signing key before any release tag push.
+[Preview run](https://github.com/ewe-studios/ewe_platform/actions/runs/46099351076)
+
+## Integrated native release preview
+
+Merging master kept the package version and changed both archive digests.
+Use the unsigned manifest from the exact integrated revision to verify its archive bytes and Swift checksum commit.
+[Integrated unsigned candidate](https://github.com/ewe-studios/ewe_platform/actions/runs/46106592555/artifacts/15250267442)
+
+## Public signing key retrieval
+
+A successful upload response alone does not confirm a public key lookup.
+Use a fresh keyring to retrieve the certificate and compare its full fingerprint before pushing the release tag.
+[Central public key requirements](https://central.sonatype.org/publish/requirements/gpg/#distributing-your-public-key)
+
+## Tagged native validation retry
+
+Compare a tagged failure with a preview of the exact same source.
+Check whether the named Gradle marker exists before you change a version pin.
+A successful simulator boot does not prove that Xcode can resolve the destination.
+[Android issue 1255](https://github.com/ewe-studios/ewe_platform/issues/1255) · [iPhone issue 1259](https://github.com/ewe-studios/ewe_platform/issues/1259)
+
+## Native release approval gate
+
+The release tag can produce a different archive from an earlier preview at the same commit.
+Verify the archive against the manifest from that tag run before publication.
+[Unsigned tag candidate](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/artifacts/15259881520)
+
+## Acceptance reconciliation
+
+The Feature 12 historical count matches 41 ignored macro examples and one ignored signal example.
+The aggregate alone cannot verify a specific ignored snippet.
+Match hosted results to the package source, selected dependency graph, toolchain, and test recipe before reusing them.
+[Acceptance reconciliation](completion-audit.md#acceptance-reconciliation-28-november-2026)
+
+
+### Test action state and behavior over multiple updates
+
+A single tap cannot show whether the next tap uses new state. Send a second attachment before the next tap.
+Give the parent state too. This makes the test detect state that the child copies from its parent by mistake.
+Deliver the update through the live channel after the action returns no immediate frame.
+
+A remount can reuse the old node number. Check the object identity and make one event before you bind again.
+This detects an old listener that remains active after removal.
+
+The retained iPhone framework contains device and simulator code. Use the integrated Swift scheme on the simulator for this artifact.
+A macOS package test needs a framework with macOS code.
+
+### Keep one libSQL dependency
+
+The older libSQL versions came from runtime and test dependencies.
+Use the workspace alias for both. Keep local tests on the core feature when they need no network.
+Select the four libSQL test targets directly to verify the upgrade on Windows while the file store opt-out applies.
+
+[Hosted Windows storage run](https://github.com/ewe-studios/ewe_platform/actions/runs/46144926975)
+
+### Use a short Cargo home on Windows
+
+Cargo resolves pinned Git sources before it builds a selected workspace package.
+The Durable Streams checkout includes a tracked Swift file with a 178-character relative path.
+The runner's default Cargo home gives this file a 261-character checkout path.
+Use the short Windows Cargo home and keep the dependency revision fixed.
+
+[Checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+
+### Use resource identifiers outside file names
+
+A Windows file name cannot hold every resource identifier. File names also compare without case on the test runner.
+Use a fixed-length digest for each new file name. Keep the identifier in the record.
+Read and update existing files at their original location. Compare the record identifier before using a legacy name.
+Use an operating system lock to serialize writes across processes.
+
+[Windows file-store issue](https://github.com/ewe-studios/ewe_platform/issues/519)
+
+### Test the normal Todo process
+
+A storage test can pass while the native server fails to build.
+Start the production binary twice. Send a service request to the bound port each time.
+Keep Unix descriptor methods behind Unix build conditions. Windows uses the existing timer wait path.
+
+[Windows Todo issue](https://github.com/ewe-studios/ewe_platform/issues/1194)
+
+### Check every nested Cargo lock
+
+The standard plan stops at the first stale lock. Check all tracked lock files after merging changed dependency manifests.
+A workspace that stands alone cannot inherit dependencies from the outer workspace.
+Give the simulation workspace its actual local database path and retain its disabled default features.
+
+[Lock issue](https://github.com/ewe-studios/ewe_platform/issues/1275)
+
+### Todo request logging
+
+The request target can include a raw query even when the HTTP parser supplies separate query fields.
+The shared logger now separates the path from the raw query before it formats the request line.
+It adds parsed query fields only when the caller enables them. Todo disables this option.
+The Todo binary installs its terminal tracing subscriber before it starts the server.
+
+### GitHub release drafts and retries
+
+The authenticated release list can return a draft when the tag lookup returns 404.
+Check the list for the exact tag before you attempt to create another draft.
+Check existing asset digests and the deployment receipt before you resume a transfer.
+The native package recovery uses the signed artifact from the failed tag run.

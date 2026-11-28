@@ -228,7 +228,7 @@ impl Device<'_> {
                     "delivered targeted expiry.",
                 )
                 .await?;
-                self.instrument(&["-e", "server", &url], "Second delete refused:")
+                self.instrument(&["-e", "server", &url], "Repeated delete succeeded.")
                     .await?;
                 self.start(&url).await?;
                 self.ui("server-delete").await?;
@@ -304,7 +304,8 @@ async fn run(ctx: &TaskContext, args: Options, todo: bool) -> TaskResult {
     };
     ctx.exec(ProcessCommand::new(&device.adb).arg("start-server"))
         .await?;
-    let start = ProcessCommand::new(emulator)
+    let audio = super::android_audio_enabled(&env.devices)?;
+    let start = super::with_android_audio(ProcessCommand::new(emulator), audio)
         .current_dir(&root)
         .env("ANDROID_AVD_HOME", avd)
         .env("ANDROID_SDK_ROOT", sdk)
@@ -314,7 +315,6 @@ async fn run(ctx: &TaskContext, args: Options, todo: bool) -> TaskResult {
             "-port",
             &port.to_string(),
             "-no-window",
-            "-no-audio",
             "-no-snapshot",
             "-no-boot-anim",
             "-partition-size",

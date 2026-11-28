@@ -11,6 +11,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
+enum BrowserBuild {
+    IncludeApplication,
+    ResourcesOnly,
+}
+
 /// Package settings for a Cargo application that has a WebAssembly library target.
 pub struct BrowserPackage<'a> {
     entry: &'a Path,
@@ -20,8 +25,12 @@ pub struct BrowserPackage<'a> {
     resources: bool,
     companions: Vec<(&'a str, &'a str)>,
     generated: Vec<(&'a str, Vec<u8>)>,
-    browser: bool,
+    browser: BrowserBuild,
+    publish_dev_preview: bool,
     npm_lock: Option<&'a Path>,
+    page: Option<&'a Path>,
+    asset_directory: &'a str,
+    service_base: &'a str,
 }
 
 impl<'a> BrowserPackage<'a> {
@@ -36,9 +45,42 @@ impl<'a> BrowserPackage<'a> {
             resources: false,
             companions: Vec::new(),
             generated: Vec::new(),
-            browser: true,
+            browser: BrowserBuild::IncludeApplication,
+            publish_dev_preview: true,
             npm_lock: None,
+            page: None,
+            asset_directory: "pkg",
+            service_base: "./",
         }
+    }
+
+    /// Serve a generated page at the application mount.
+    ///
+    /// Replace each `{{ewe_assets}}` marker in the template with the relative asset directory.
+    /// The `packaged_resources!` provider serves that directory under the application mount.
+    #[must_use]
+    pub fn with_page(mut self, template: &'a Path) -> Self {
+        self.page = Some(template);
+        self
+    }
+
+    /// Set the relative browser asset directory for a generated page. The default is `pkg`.
+    ///
+    /// Use a relative path without a trailing slash.
+    #[must_use]
+    pub fn with_asset_directory(mut self, directory: &'a str) -> Self {
+        self.asset_directory = directory;
+        self
+    }
+
+    /// Set the browser service base independently of assets. The default is the application mount.
+    ///
+    /// The address can be relative to the mount, relative to its origin, or an HTTP address.
+    /// End the address with a slash.
+    #[must_use]
+    pub fn with_service_base(mut self, base: &'a str) -> Self {
+        self.service_base = base;
+        self
     }
 
     /// Select the Cargo feature that enables the application's browser library.
@@ -80,7 +122,21 @@ impl<'a> BrowserPackage<'a> {
     /// Select whether this build needs the browser application in addition to manifest resources.
     #[must_use]
     pub fn browser_enabled(mut self, enabled: bool) -> Self {
-        self.browser = enabled;
+        self.browser = if enabled {
+            BrowserBuild::IncludeApplication
+        } else {
+            BrowserBuild::ResourcesOnly
+        };
+        self
+    }
+
+    /// Control publication beside the development server executable.
+    ///
+    /// Publication is enabled by default for Web staging without an explicit destination.
+    /// Package-local staging and explicit destinations use the same target in both settings.
+    #[must_use]
+    pub fn with_dev_preview(mut self, enabled: bool) -> Self {
+        self.publish_dev_preview = enabled;
         self
     }
 
@@ -158,8 +214,10 @@ impl<'a> BrowserPackage<'a> {
             file.write_all(bytes)?;
             file.persist(path)?;
         }
-        if !self.browser || env::var_os("EWE_RESOURCE_TARGET").is_some_and(|t| t != "web") {
-            return crate::build::stage_from_cargo().map(drop);
+        if matches!(self.browser, BrowserBuild::ResourcesOnly)
+            || env::var_os("EWE_RESOURCE_TARGET").is_some_and(|t| t != "web")
+        {
+            return crate::build::stage_outputs(&[], self.publish_dev_preview).map(drop);
         }
         for (_, folder) in &self.companions {
             ResourceName::new(folder).map_err(io::Error::other)?;

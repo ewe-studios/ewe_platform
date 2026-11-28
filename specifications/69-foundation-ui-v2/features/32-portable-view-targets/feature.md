@@ -1,6 +1,6 @@
 # Feature 32. Target views and elements by name
 
-The framework placement stages and count migration are complete. The Todo agent owns the remaining target migration under issue #714.
+The framework, count, and Todo target migrations are complete. [Issue 714](https://github.com/ewe-studios/ewe_platform/issues/714)
 
 ## Glossary
 
@@ -244,6 +244,70 @@ Ignore a stale release for an older block. Test a lost request and a lost releas
 Verify pointer, keyboard, back navigation, and assistive input on all three hosts.
 Use an injected clock for timing tests. Capture pending, retry, and blocked screens on each host during implementation.
 
+### Proposed implementation and acceptance order
+
+![Proposed Todo countdown with the list behind a modal](screenshots/block-design.svg)
+
+The drawing shows the proposed content. Each renderer uses its native modal and adaptive text sizes.
+
+1. Verify the existing list, filter, dialog, and notification updates on all three hosts. Record each result separately.
+2. Add a Todo action to request the block. Scope the request to the initiating client and its current session.
+3. Reuse the request identifier after a lost response. A retry must return the original block and expiry.
+4. Store the active block on the server. Use the injected clock and identifier source.
+5. Add a named target for the countdown. Keep the list subscription and the current selection during the block.
+6. On restart or reconnect, request the current block. At expiry, reconcile with the server if its release did not arrive.
+7. Restore focus when the block ends. Ignore a release for an earlier block.
+8. Test lost messages, repeated requests, and a second client with an injected clock. Run one real minute on each renderer.
+9. Capture the blocked screen on each host. Check large text, screen reader focus, keyboard input, and back navigation.
+
+Announce the pause and release once. Offer the current time remaining when the user reads the timer.
+While the modal is visible, keep accessibility focus inside it. Restore focus to the initiating control if it still exists.
+
+The owner approves this design and implementation on 2026-11-27.
+
+
+### Chromium countdown verification on 2026-11-27
+
+The browser keeps the same request across a lost request and a lost reply.
+A second tab can add a task while the first tab is blocked. The first tab receives it.
+The first tab restores its pause after a reload. Tab and Escape keep input in the modal.
+The browser checks with the server after a lost release. Input returns after one minute.
+Focus returns to the pause button.
+
+![The pause request waits for a reply](screenshots/web-countdown-pending.png)
+![The browser allows a retry after a lost reply](screenshots/web-countdown-retry.png)
+![The modal shows the countdown](screenshots/web-countdown-blocked.png)
+![The list shows the peer’s task after release](screenshots/web-countdown-resumed.png)
+
+### iPhone countdown verification on 2026-11-27
+
+The iPhone simulator exposes the countdown label and blocks taps on the pause button.
+The pause continues after the app restarts. The timer releases input after one minute.
+Chromium adds a task while the countdown is visible. The iPhone shows the task behind the modal.
+
+![The iPhone shows a peer task during the pause](screenshots/iphone-countdown-peer.png)
+![The iPhone restores input at release](screenshots/iphone-countdown-resumed.png)
+
+### iPhone Simulator countdown rerun on 2026-11-28
+
+The Todo Server test opens the pause and sees a countdown label. The pause button cannot receive taps.
+The application restarts while input is blocked. The modal stays through the remaining interval.
+At expiry, the pause button accepts input again. The test takes screenshots before and after release.
+Physical VoiceOver speech and focus still need review.
+
+[Countdown before restart](screenshots/iphone17-simulator-paused-2026-11-28.png) · [Input after expiry](screenshots/iphone17-simulator-resumed-2026-11-28.png)
+
+
+### Android countdown verification on 2026-11-27
+
+The Android emulator exposes the countdown label at 130 percent text size.
+The Back button leaves the modal open. The modal hides the list controls from the accessibility tree.
+Chromium adds a task while the countdown is visible. The Android list count increases behind the modal.
+The app restores the pause after a process restart. The test observes release after 62.39 seconds, including polling.
+
+![The Android modal shows the countdown after a peer update](screenshots/android-countdown-peer.png)
+![Android restores input and shows the peer task](screenshots/android-countdown-resumed.png)
+
 ### Browser verification on 2026-11-22
 
 Chrome shows the pending row before the test proxy delivers the addition. The confirmed count stays at zero.
@@ -353,3 +417,15 @@ Verify each removal against existing behavior. Test a lost reply, duplicate deli
 Document which application abstractions disappeared and which remaining state each acceptance test requires.
 
 [Feature 37](../37-todo-server-build-and-state/feature.md) defines the current Todo implementation and removal checks.
+
+### Physical iPhone countdown handoff
+
+Use the signed Todo Server and scratch store from the [physical Todo handoff](../23-native-design-and-themes/feature.md#physical-iphone-todo-handoff).
+With VoiceOver enabled, focus and activate **Pause input for one minute**.
+Record the speech from the request until input returns. Leave the timer untouched for several seconds.
+VoiceOver announces the pause once. Speech stays quiet between the pause and expiry while the timer is untouched.
+Read the timer on demand. The current remaining time is spoken and focus stays inside the modal.
+At expiry, VoiceOver says **Input resumed** once. Focus returns to **Pause input for one minute**.
+Activate an ordinary list control to confirm input works again.
+Record the duration and the spoken phrases. Keep the result separate from simulator focus samples.
+[Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168)

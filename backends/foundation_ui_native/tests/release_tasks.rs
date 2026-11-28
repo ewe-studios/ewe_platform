@@ -40,7 +40,20 @@ struct Remote {
     signer: String,
     ambiguous: bool,
     changed_tag: bool,
+    hidden_draft: bool,
+    absent_draft: bool,
+    lookup_denied: bool,
 }
+impl Remote {
+    fn release(&self) -> Value {
+        let assets = self
+            .assets
+            .iter()
+            .map(|(name, digest)| json!({"name": name, "digest": digest}));
+        json!({"draft": true, "assets": assets.collect::<Vec<_>>()})
+    }
+}
+
 #[derive(Default)]
 struct Registry(Mutex<Remote>);
 impl TaskProcess for Registry {
@@ -57,6 +70,7 @@ impl TaskProcess for Registry {
                 .map(|s| s.to_str().unwrap())
                 .collect::<Vec<_>>();
             assert!(args.iter().all(|s| !s.contains("dGVzdDpwYXNz")));
+            let mut exit = Ok(());
             let response = {
                 let mut remote = self.0.lock().unwrap();
                 let op = cmd.program.to_str().unwrap();
@@ -67,16 +81,52 @@ impl TaskProcess for Registry {
                         format!("[GNUPG:] VALIDSIG {} signer\n", remote.signer)
                     }
                     ("gh", ["api", "--include", route, "--jq", _]) => {
-                        let obj = if route.contains("git/ref/tags/") {
+                        let mut status = "200 OK";
+                        let object = if route.contains("git/ref/tags/") {
                             json!({"type":"commit","sha":if remote.changed_tag { "changed" } else { REVISION }})
                         } else if route.contains("git/commits/") {
                             json!({"sha":REVISION})
                         } else if route.contains("releases/tags/") {
-                            json!({"draft":true,"assets":remote.assets.iter().map(|(name,digest)|json!({ "name":name,"digest":digest})).collect::<Vec<_>>()})
+                            if remote.hidden_draft || remote.lookup_denied || remote.absent_draft {
+                                status = if remote.lookup_denied {
+                                    "403 Forbidden"
+                                } else {
+                                    "404 Not Found"
+                                };
+                                exit = Err(TaskError::Exit {
+                                    program: "gh".into(),
+                                    code: 1,
+                                });
+                                json!({})
+                            } else {
+                                remote.release()
+                            }
                         } else {
                             panic!("Unknown GitHub lookup {route}")
                         };
-                        format!("HTTP/2.0 200 OK\r\nX-Test: local\r\n\r\n{obj}\n")
+                        format!("HTTP/2.0 {status}\r\nX-Test: local\r\n\r\n{object}\n")
+                    }
+                    ("gh", ["api", "--paginate", route, "--jq", filter]) => {
+                        assert_eq!(*route, "repos/demo/project/releases?per_page=100");
+                        assert!(filter.contains("select(.tag_name == \"native-ui-v1.2.3\")"));
+                        if remote.absent_draft {
+                            String::new()
+                        } else {
+                            remote.release().to_string()
+                        }
+                    }
+                    (
+                        "gh",
+                        ["release", "create", "native-ui-v1.2.3", "--repo", "demo/project", ..],
+                    ) => {
+                        assert!(
+                            remote.absent_draft,
+                            "An existing draft must not be recreated"
+                        );
+                        remote.absent_draft = false;
+                        remote.hidden_draft = true;
+                        remote.operations.push("create draft".into());
+                        String::new()
                     }
                     (
                         "gh",
@@ -134,7 +184,8 @@ impl TaskProcess for Registry {
             };
             out.write(OutputStream::Stdout, response.as_bytes())
                 .await
-                .map_err(TaskError::operation)
+                .map_err(TaskError::operation)?;
+            exit
         })
     }
 }
@@ -277,6 +328,48 @@ fn published_receipt_avoids_a_second_upload() {
     );
 }
 #[test]
+fn a_draft_hidden_from_tag_lookup_reuses_its_published_receipt() {
+    let f = Fixture::new();
+    f.remote.0.lock().unwrap().hidden_draft = true;
+    f.resume(&["PUBLISHED"]);
+    f.run().unwrap();
+    assert_eq!(
+        f.remote.0.lock().unwrap().operations,
+        [
+            "download central-deployment.json",
+            &format!("status?id={ID}"),
+            "release"
+        ]
+    );
+}
+
+#[test]
+fn a_new_draft_is_found_after_creation() {
+    let f = Fixture::new();
+    let mut remote = f.remote.0.lock().unwrap();
+    remote.absent_draft = true;
+    remote.assets.clear();
+    remote
+        .states
+        .extend(["VALIDATED".into(), "PUBLISHED".into()]);
+    drop(remote);
+    f.run().unwrap();
+    let remote = f.remote.0.lock().unwrap();
+    assert_eq!(remote.operations.first().unwrap(), "create draft");
+    assert_eq!(remote.operations.last().unwrap(), "release");
+    assert!(remote.assets.contains_key("native-ui.json"));
+    assert!(remote.assets.contains_key("central-deployment.json"));
+}
+
+#[test]
+fn denied_tag_lookup_stops_before_fallback_and_writes() {
+    let f = Fixture::new();
+    f.remote.0.lock().unwrap().lookup_denied = true;
+    assert!(f.run().is_err());
+    assert!(f.remote.0.lock().unwrap().operations.is_empty());
+}
+
+#[test]
 fn validated_receipt_publishes_once() {
     let f = Fixture::new();
     f.resume(&["VALIDATING", "VALIDATED", "PUBLISHED"]);
@@ -366,4 +459,118 @@ fn new_deployment_records_its_receipt_before_releasing() {
             < position("delete central-deployment-pending.json")
     );
     assert!(position("delete central-deployment-pending.json") < position("release"));
+}
+
+#[test]
+fn maven_inputs_allow_managed_external_versions_but_require_matching_ewe_versions() {
+    use foundation_ui_native::tasks::stage;
+
+    let root = tempfile::tempdir().unwrap();
+    let repository = root.path().join("maven");
+    let release = root.path().join("release");
+    fs::create_dir(&release).unwrap();
+    fs::write(
+        release.join("native-ui.toml"),
+        r#"
+version = "0.1.2"
+repository = "ewe-studios/ewe_platform"
+apple_archive = "EweCoreFFI.xcframework.zip"
+maven_group = "io.github.ewe-studios"
+maven_modules = ["ewe-ui-core", "ewe-ui-binding", "ewe-ui"]
+android_targets = ["arm64-v8a", "x86_64"]
+swift_product = "EweUI"
+"#,
+    )
+    .unwrap();
+    let config = stage::config(root.path()).unwrap();
+
+    let dependency = |group: &str, artifact: &str, version: &str| {
+        format!("<dependency><groupId>{group}</groupId><artifactId>{artifact}</artifactId>{version}</dependency>")
+    };
+    let ui = repository.join("io/github/ewe-studios/ewe-ui/0.1.2/ewe-ui-0.1.2.pom");
+    for (module, packaging) in [
+        ("ewe-ui-core", "jar"),
+        ("ewe-ui-binding", "aar"),
+        ("ewe-ui", "aar"),
+    ] {
+        let folder = repository
+            .join("io/github/ewe-studios")
+            .join(module)
+            .join("0.1.2");
+        fs::create_dir_all(&folder).unwrap();
+        let stem = format!("{module}-0.1.2");
+        let dependencies = if module == "ewe-ui" {
+            let bom = dependency(
+                "androidx.compose",
+                "compose-bom",
+                "<version>2026.11.01</version><type>pom</type><scope>import</scope>",
+            );
+            let core = dependency(
+                "io.github.ewe-studios",
+                "ewe-ui-core",
+                "<version>0.1.2</version>",
+            );
+            let binding = dependency(
+                "io.github.ewe-studios",
+                "ewe-ui-binding",
+                "<version>0.1.2</version>",
+            );
+            let foundation = dependency("androidx.compose.foundation", "foundation", "");
+            format!(
+                "<dependencyManagement><dependencies>{bom}</dependencies></dependencyManagement>
+                 <dependencies>{core}{binding}{foundation}</dependencies>"
+            )
+        } else {
+            String::new()
+        };
+        let pom = format!(
+            "<project>
+              <groupId>io.github.ewe-studios</groupId><artifactId>{module}</artifactId>
+              <version>0.1.2</version><packaging>{packaging}</packaging>
+              <name>{module}</name><description>Native package fixture</description>
+              <url>https://github.com/ewe-studios/ewe_platform</url>
+              <licenses><license><name>MIT</name></license></licenses>
+              <developers><developer><name>Ewe Studios</name></developer></developers>
+              <scm><connection>scm:git:https://github.com/ewe-studios/ewe_platform</connection></scm>
+              {dependencies}
+             </project>"
+        );
+        fs::write(folder.join(format!("{stem}.pom")), pom).unwrap();
+        let primary = folder.join(format!("{stem}.{packaging}"));
+        if module == "ewe-ui-binding" {
+            let mut archive = ZipWriter::new(File::create(primary).unwrap());
+            for abi in ["arm64-v8a", "x86_64"] {
+                archive
+                    .start_file(
+                        format!("jni/{abi}/libfoundation_ui_native.so"),
+                        SimpleFileOptions::default(),
+                    )
+                    .unwrap();
+                archive.write_all(b"library fixture").unwrap();
+            }
+            archive.finish().unwrap();
+        } else {
+            fs::write(primary, b"package fixture").unwrap();
+        }
+        for extension in ["-sources.jar", "-javadoc.jar", ".module"] {
+            fs::write(folder.join(format!("{stem}{extension}")), b"fixture").unwrap();
+        }
+    }
+
+    let inputs = || futures_lite::future::block_on(stage::maven_inputs(&repository, &config));
+    assert_eq!(inputs().unwrap().len(), 15);
+    let pom = fs::read_to_string(&ui).unwrap();
+    let explicit = dependency(
+        "io.github.ewe-studios",
+        "ewe-ui-core",
+        "<version>0.1.2</version>",
+    );
+    for wrong in ["", "<version>0.1.1</version>"] {
+        let replacement = dependency("io.github.ewe-studios", "ewe-ui-core", wrong);
+        fs::write(&ui, pom.replace(&explicit, &replacement)).unwrap();
+        let error = inputs().unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("Missing runtime dependency ewe-ui-core"));
+    }
 }

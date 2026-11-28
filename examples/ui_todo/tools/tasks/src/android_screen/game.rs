@@ -1,5 +1,5 @@
 //! Replay a seeded Mathalley game and inspect the frames presented by Android.
-use super::{Screen, cleanup, sleep};
+use super::{cleanup, sleep, Screen};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use std::{
     fs::File,
@@ -85,18 +85,28 @@ fn sample(png: &Path, rgb: &Path, color: Option<[u8; 3]>) -> io::Result<Option<S
             break row + 1;
         }
     };
+    // The screen can have landscape dimensions while Android still rotates the view.
+    // Check the opposite edge before using the surface bounds for a tap.
+    let opposite = u64::from(width - width / 4);
+    if width > height
+        && (pixel(opposite, u64::from(top))? != background
+            || pixel(opposite, u64::from(bottom - 1))? != background)
+    {
+        return Ok(None);
+    }
     let mut row = vec![0; width as usize * 3];
     pixels.seek(SeekFrom::Start(3 * u64::from(width) * u64::from(top)))?;
     pixels.read_exact(&mut row)?;
-    let Some(left) = row.chunks_exact(3).position(|rgb| rgb == background) else {
+    let mut columns = (0..width)
+        .zip(row.as_chunks::<3>().0)
+        .filter_map(|(x, rgb)| (*rgb == background).then_some(x));
+    let Some(left) = columns.next() else {
         return Ok(None);
     };
-    let Some(right) = row.chunks_exact(3).rposition(|rgb| rgb == background) else {
-        return Ok(None);
-    };
+    let right = columns.next_back().unwrap_or(left);
     let scene = Scene {
-        left: left as u32,
-        width: (right - left + 1) as u32,
+        left,
+        width: right - left + 1,
         top,
         height: bottom - top,
     };
@@ -208,6 +218,10 @@ pub(crate) async fn run(ctx: TaskContext, args: Options) -> TaskResult {
     restore.extend(rotation.split_whitespace());
     screen.shell(&["wm", "user-rotation", "lock", "1"]).await?;
     let result = async {
+        // Wait for the dialog, then read the surface used for the answer tap.
+        screen
+            .wait(&["Back to Todos", "Mathalley game"], &[])
+            .await?;
         let scene = presented(
             &screen,
             &args.captures,
@@ -216,11 +230,20 @@ pub(crate) async fn run(ctx: TaskContext, args: Options) -> TaskResult {
             true,
         )
         .await?;
-        touch(&screen, &scene, 105, 690).await
+        touch(&screen, &scene, 105, 690).await?;
+        // Keep the display in landscape until the game processes the answer.
+        presented(
+            &screen,
+            &args.captures,
+            "android-gumball-landscape-result",
+            Some([0xfd, 0xf3, 0xdc]),
+            true,
+        )
+        .await?;
+        screen.tap("Back to Todos", &[]).await
     }
     .await;
     cleanup(result, screen.restore(&restore).await)?;
-    screen.tap("Back to Todos", &[]).await?;
     screen.wait(&["Play Mathalley"], &[]).await?;
     Ok(())
 }

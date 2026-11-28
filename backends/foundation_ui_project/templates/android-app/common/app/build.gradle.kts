@@ -32,7 +32,11 @@ android {
         versionName = "{{ VERSION }}"
         ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
     }
-{% if HOST == "on-device" %}    sourceSets["main"].kotlin.directories.add("generated/kotlin")
+{% if COMPOSED and HOST == "on-device" %}    for (type in listOf("debug", "release")) {
+        sourceSets[type].kotlin.directories.add("build/generated/ewe-native/$type/kotlin")
+        sourceSets[type].jniLibs.directories.add("build/generated/ewe-native/$type/jniLibs")
+    }
+{% elif HOST == "on-device" %}    sourceSets["main"].kotlin.directories.add("generated/kotlin")
     sourceSets["main"].jniLibs.directories.add("generated/jniLibs")
 {% endif %}    buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -49,12 +53,16 @@ abstract class StageAppResources @Inject constructor(private val commands: ExecO
     @get:Input abstract val cargoProfile: Property<String>
     @get:Internal abstract val producerDirectory: DirectoryProperty
     @get:OutputDirectory abstract val assets: DirectoryProperty
+{% if COMPOSED %}    @get:OutputDirectory abstract val launchRes: DirectoryProperty
+{% endif %}
 
     @TaskAction
     fun stage() {
         commands.exec {
             workingDir(packageDirectory.get().asFile)
             environment("EWE_RESOURCE_TARGET", "android")
+{% if COMPOSED %}            environment("EWE_LAUNCH_DEST", launchRes.get().asFile.parentFile)
+{% endif %}
             environment("EWE_RESOURCE_DEST", assets.dir("EweResources").get().asFile)
             environment("CARGO_TARGET_DIR", producerDirectory.get().asFile)
             commandLine("cargo", "check", "--profile", cargoProfile.get(), "--manifest-path", "Cargo.toml", "--no-default-features", "--lib")
@@ -70,10 +78,13 @@ extensions.getByType<ApplicationAndroidComponentsExtension>().onVariants { varia
         packageDirectory.set(layout.projectDirectory.dir("../{{ RESOURCE_PACKAGE }}"))
         producerDirectory.set(layout.buildDirectory.dir("resource-producer/${variant.name}"))
         assets.set(layout.buildDirectory.dir("generated/ewe-assets/${variant.name}"))
-        // Cargo tracks the manifest, directories and generated inputs.
+{% if COMPOSED %}        launchRes.set(layout.buildDirectory.dir("generated/ewe-launch/${variant.name}/res"))
+{% endif %}        // Cargo tracks the manifest, directories and generated inputs.
         outputs.upToDateWhen { false }
     }
     variant.sources.assets?.addGeneratedSourceDirectory(task, StageAppResources::assets)
+{% if COMPOSED %}    variant.sources.res?.addGeneratedSourceDirectory(task, StageAppResources::launchRes)
+{% endif %}
 }
 
 {% if COMPOSED and HOST == "on-device" %}
@@ -81,6 +92,7 @@ extensions.getByType<ApplicationAndroidComponentsExtension>().onVariants { varia
     val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
     val native = tasks.register<Exec>("prepare${variantName}Rust") {
         workingDir(rootProject.projectDir.parentFile)
+        environment("EWE_ANDROID_BUILD_TYPE_STAGING", "1")
         commandLine(providers.environmentVariable("EWE_UI_BIN").getOrElse("ewe_ui"), "task", "run", "app:prepare", "--target", "android")
         if (variant.buildType == "release") args("--release")
     }

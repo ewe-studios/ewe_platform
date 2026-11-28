@@ -1,5 +1,167 @@
 # Spec 69 progress
 
+## Samsung rotation, texture, and audio checks
+
+The Samsung SM-A5560 reaches the Gumball result from the first settled landscape tap at (1120,889).
+Three full phone replays record a 2340 by 1080 result and return to Todos.
+The final task build sees the focused window 6.47 seconds after the rotation request.
+It sends the first tap in 162 milliseconds. It closes the game before it restores rotation.
+The Todo task test suite passes its Android target test with the `uat` profile.
+The emulator records a Gumball result at 2400 by 1080. Its earlier return step times out after restoring rotation.
+The emulator is disconnected before the last task rerun. The historical focus issue stays open.
+[Fixture issue 1264](https://github.com/ewe-studios/ewe_platform/issues/1264) · [Focus issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146)
+
+The Samsung passes the Android Vulkan host-owned texture test.
+The test checks the processed pixel after Rust returns the lease and checks the blue pixel in the host window.
+The signed scratch test package has SHA-256 digest `f5f61dafe3cfb332cb2f16ce41edf35b31380a1c96ae50f5a2020fc2eb28fa79`.
+It uses the ARM64 native library from the verified Todo On Device package.
+The compiled test case is `HostGraphicsTest#processHostOwnedVulkanTextureThroughLocalAction`.
+
+The Samsung reports built-in speaker routing.
+The scratch audio probe records opening and later answer peaks at separate times.
+The game releases and recreates the output track during a separate focus interruption.
+Muted samples remain zero after Home and return and after a second focus interruption.
+[Physical sound observation](features/36-mathalley-game-view/feature.md#physical-phone-sound-observation-on-2026-11-28)
+
+## Android countdown and physical Mathalley checks
+
+A scratch Android application reproduces the cold-launch warning with the previously staged native library.
+Its typed result is `UnknownAction` for `host:tick_todo_countdown`.
+With the countdown-capable library, the same direct call returns a framed reply.
+Both intact application variants build. The emulator displays enabled pause controls in both variants.
+The server variant opens the pause at 2.70 seconds and restores it at 5.68 seconds after the first tap.
+The accessible label reports 59 seconds remaining. Input resumes at 63.78 seconds.
+The scratch server stores data separately from the owner's server.
+[Countdown issue 1245](https://github.com/ewe-studios/ewe_platform/issues/1245)
+
+The Samsung SM-A5560 at Android application programming interface (API) level 37 runs both signed Android packages.
+The Todo On Device package has Secure Hash Algorithm 256 (SHA-256) digest `174c877264f8312b1eefdf4cefb49fbb25d77b778f6a33f8b543f9ab98c5e879`.
+The Todo Server package has SHA-256 digest `e57e164f1aa6a8df154f5937cfde122e7ea1404930513d373724335e81f44f56`.
+The server app opens in 1.923 seconds and remains in the foreground.
+Android Debug Bridge (ADB) forwards phone port 57841 to the running host server.
+A read-only initial frame and the phone's rendered list have a matching server-specific label.
+The pause control is enabled. The application displays no countdown or connection warning.
+The server application uses the Kotlin host source at `645bfbe27` and the verified countdown-capable native library.
+
+Todo On Device uses the arm64-v8a library from the verified emulator package.
+Its activity and Mathalley dialog receive focus. The 1080 by 2340 game frame shows Round 1 and a score of 430.
+Android reports a game audio focus grant and the application creates audio output tracks.
+The return from Home shows Todos.
+The owner hears game sound on this phone and on iPhone 13 Pro.
+Record each cue, the output route, mute retention, and an independent interruption separately.
+[Physical sound observation](features/36-mathalley-game-view/feature.md#physical-phone-sound-observation-on-2026-11-28)
+The focus issue stays open. This physical session covers portrait input.
+[Rotation issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146)
+
+## macOS HTTP slow-client event stream
+
+The fixture uses one byte of client drain for each writer wait. It checks every event byte.
+The macOS arm64 local run passes both tests in `sse_writer_tests` with `multi quic` and profile `uat`.
+The GitHub-hosted macOS job passes 248 default tests and 251 `multi,quic` tests.
+Each recipe has one existing ignored documentation test and zero failures.
+Both event-stream tests pass in both recipes. The test binary takes 0.24 and 0.25 seconds.
+The hosted job tests fixture commit `bc0b73206` with workflow selection commit `637241979`.
+[Hosted job](https://github.com/ewe-studios/ewe_platform/actions/runs/46122965004/job/140911712754) · [Issue 546](https://github.com/ewe-studios/ewe_platform/issues/546)
+
+## Specification 69 closure audit
+
+The [completion audit](completion-audit.md) records the state of 36 features at `71466b255`.
+Feature 18 is reserved. The baseline includes the approved Feature 36 plan and the Ranchu startup repair.
+The shared Android drawing surface and Feature 37 acceptance stay open.
+First, reproduce the owner’s report that Android Mathalley flashes, then disappears.
+Record the installed build and check for a crash, navigation, or a blank surface.
+Verify sustained visible play and input on the first and second launch. Then stabilize browser packaging and close delivery defects.
+Verify public package inputs in parallel. Collect final platform evidence and run the specification-wide gates.
+
+Feature 37 has durable server evidence for restart, retrieval, listing, and deletion retries.
+The final release still needs the clean-target package check and subdirectory requests.
+Repeat the affected three-host paths on the final package. Record each command, build profile, platform, and source revision.
+
+### Todo browser package closure
+
+The owner approves steps 1 through 4 in the [Feature 37 brief](features/37-todo-server-build-and-state/feature.md#proposed-packaging-closure-sequence).
+Todo server builds publish resources beside the executable. Mobile-only builds stage resources for their own package.
+The independent Chromium fixture serves one script and compiles the browser module in both build orders.
+It checks a separate Apple payload and preserves published bytes after a rejected build.
+A scratch Todo server returns the same script and WebAssembly module after a mobile-only build in the same profile.
+The response checks cover status, media type, and exact bytes. The mobile output contains the Todo icon and version.
+A browser build with a missing resource fails. The running scratch server still serves both files.
+The Todo builds use `cargo build --locked -p ui_todo --profile uat --bin ui_todo` and the mobile feature without defaults.
+A scratch Todo server reproduces issue #784 independently of Chromium.
+Six clients repeat script requests. Across eight runs, 3,982 responses succeed and 16 requests wait five seconds for headers.
+The reactor keeps the cache write lock through registration so it retains the first read event.
+The socket regression fails before the repair. The reactor suite, check, and Clippy pass on macOS.
+All six connection correctness tests also pass on macOS.
+The reactor suite passes in the Linux continuous integration image on the AMD64 architecture.
+The cross-target check also builds the Linux input and output completion registration path.
+After the repair, 48 connections each complete 100 script requests. All return status 200 and the full 768,028-byte script.
+The rebuilt native server uses the same published browser resource tree. It uses a separate local store.
+The largest response-header wait is 1346 milliseconds.
+The subdirectory audit reproduces issue #839. The page loads at `/todo/` but sends its script, style, and icon requests to the root.
+The application path changes and final package checks run in the mounted package worktree.
+The shared Cargo run commands and the two-script output amendment remain separate proposals.
+
+### Mounted Todo package
+
+The owner approves the public `pkg/` directory for the browser. The files stay in `public/ui_todo/` on disk.
+The generated page and application configuration use the same asset directory.
+A clean development build serves the moved executable and its public tree outside the source checkout.
+Chromium passes the default prefix fixture at `/todo/`. Each page requests one script.
+The fixture checks the page, stylesheet, icon, application module, and game module media types.
+Fetch, Connect, and the socket complete actions. Add, Complete, Reopen, and Delete reach both browser peers.
+A forced socket disconnect closes the first connection. The next connection sends its handshake and countdown refresh.
+The old origin-wide pending key imports at the root. Prefix services keep separate databases and leave those entries at the root.
+A named resource streams to the browser. The game module loads on demand, draws, and returns to the Todo list.
+The relocated executable reopens its scratch store in a second process. The initial page still shows the saved record.
+The override uses `/todo/static/v2/` for assets and `/api/` for services. No Todo JavaScript change is necessary.
+A missing generated stylesheet and a missing page template both fail before publication. All published file hashes stay equal.
+The framework applies the handshake reply before the app refreshes countdown state. [Issue 1147](https://github.com/ewe-studios/ewe_platform/issues/1147)
+Import of the old origin-wide pending key is limited to its original root service. [Issue 1149](https://github.com/ewe-studios/ewe_platform/issues/1149)
+A clean release build runs from an empty directory with only the executable.
+The same Chromium fixture passes against its embedded assets and after a server process restart.
+The native device checks continue.
+
+
+## Android Todo Server startup address
+
+- Read the default address from the Android project settings.
+- Save a valid launch override in private app settings. Use it on the next launcher start.
+- Keep each address in its own namespace for pending input. [Issue 1071](https://github.com/ewe-studios/ewe_platform/issues/1071)
+- Verify a fresh configured start and a launcher restart with no address extra on the Android emulator.
+
+## Browser graphics build
+
+The browser canvas owner supplies the default graphics instance flags.
+The WebAssembly target builds the graphics crate. The Android Ranchu flag policy stays in the native host.
+Issue [1085](https://github.com/ewe-studios/ewe_platform/issues/1085) records the build failure.
+
+## Shared web button styles
+
+- Restore secondary styles for Play Mathalley, Pause input, Retry pause, and Edit title.
+- Keep the controls at their content width. Show keyboard focus and the disabled state.
+- Retain the appearance of the Add, filter, completion, and delete controls. [Issue 1067](https://github.com/ewe-studios/ewe_platform/issues/1067)
+- Verify both theme preferences with populated rows. Verify the dark browser surface with a test setting.
+
+## Todo local database build
+
+- Select local-only libsql for the Todo server and native storage.
+- Keep the existing libsql feature for callers that use remote replicas.
+- Check the locked server, iPhone, and Android build graphs. Only the local database code remains.
+- Pass 13 database tests, 14 Todo server tests, and seven native Todo tests on macOS.
+- Compile the existing replica feature and the SQLite vector store.
+- [Issue 1070](https://github.com/ewe-studios/ewe_platform/issues/1070) tracks the extra database dependencies.
+
+## Feature 32 — Todo input pause
+
+- Add a named input pause control and modal to the shared Todo view.
+- Keep the list subscription active during an input pause.
+- Request the current pause after a host starts or returns to the foreground.
+- Pass 14 action and store tests. The countdown test uses an injected clock, timer, and identifier source.
+- Pass seven native core tests, including concurrent scopes and restart recovery.
+- Verify Chromium input, live delivery, reload, and release. Save four browser captures.
+- Verify the iPhone simulator pause, restart, accessible label, and release. Save two iPhone captures.
+- Verify the Android emulator pause, Back button, accessible label, restart, live update, and release. Save two Android captures.
+
 ## Todo Server launch on iPhone
 
 Issue [825](https://github.com/ewe-studios/ewe_platform/issues/825) covers the installed server address and the launch screen.
@@ -1479,7 +1641,7 @@ Three server module checks passed, including duplicate identifier rejection.
 The relocated server served its page, bundle, browser binary, and initial view from an empty working directory.
 Both live connection and snapshot race tests passed against the durable server.
 
-The packaged page still requests the site root when a proxy mounts it below a subdirectory.
+The earlier package requested the site root when a proxy mounted it below a subdirectory.
 [Issue 839](https://github.com/ewe-studios/ewe_platform/issues/839) records the three failed requests.
 
 The relocation check moved the server, its public directory, and its SQLite database together.
@@ -1514,3 +1676,1031 @@ The JWK builder now calls `as_slice` on each P-256 coordinate.
 All `foundation_proxy` tests pass.
 The 145 Python CI tests pass.
 `publish_crates.py --dry-run` lists the publish order from the merged manifests.
+
+## Shared Android library staging
+
+Issue [837](https://github.com/ewe-studios/ewe_platform/issues/837) is fixed for the shared build provider.
+The provider no longer passes an output directory to `cargo-ndk`.
+It builds into an explicit target directory and copies `lib<library>.so` from each triple's release directory.
+The other known library files are still removed from each destination.
+A missing artifact returns an error that names its path.
+Two new tests cover both ABI destinations and the missing artifact. The Todo task test follows the same shape.
+Strict Clippy passes for the crate, and all 26 native task tests pass.
+The real Android build now finishes. Both architectures receive `libui_todo.so` (22 MB and 21 MB) and `libfoundation_ui_native.so` (11.5 MB).
+
+## Android client continuation compiles
+
+Issue [879](https://github.com/ewe-studios/ewe_platform/issues/879) is fixed.
+The Android graph builds `foundation_netio` without the `multi` feature, so the split extensions are not sendable there.
+The old alias forced `Send` on every non-wasm target.
+`ExchangeContinuation` now names the concrete split type. Its `Send` bound follows the selected extensions.
+No in-tree caller of the alias exists besides the function that returns it.
+`cargo check -p foundation_netio --target aarch64-linux-android` passes with the Android compiler.
+The host build without the `multi` feature also passes; it failed before the change.
+All netio test suites pass, with 1242 tests in the largest. Strict Clippy reports no warning.
+The wasm check passes with the `std` and `wire-native` features.
+The full `native:build-android --with-todo` run now finishes in 1 minute 24 seconds and stages both libraries.
+
+## Phone-sized graphics surfaces
+
+Issue [722](https://github.com/ewe-studios/ewe_platform/issues/722) is fixed.
+The device asked for the 2048 texture limit in its configuration. A 1206 by 2241 phone surface then failed the check on the worker.
+The device now asks for the adapter's own two-dimensional texture limit. A zero report uses the documented 2048 fallback.
+Attach and resize check the extent before every configuration.
+An unsupported extent returns `ExtentUnsupported`, which carries the width, height and limit.
+The surface owner stays available, and the next valid configuration presents.
+`GraphicsError` is unchanged; the new variant maps to `IncompatibleSurface`.
+Five new tests pass, including a Metal attach, a rejected oversized resize and a later presentation on this Mac.
+
+## On-device Apple module maps
+
+Issue [811](https://github.com/ewe-studios/ewe_platform/issues/811) is already fixed by commit `3881e0553`, which is on master.
+The application archive holds no `HeadersPath`, so `EweCoreFFI` supplies the only `include/module.modulemap`.
+The generated `CounterFFI/module.modulemap` stays in its own directory, where `SWIFT_INCLUDE_PATHS` finds it.
+A generated `CounterApp` built and launched on the iPhone 18 Pro simulator with Xcode 27.2 and the iOS 27.2 kit. It showed the counter and the Increment control.
+The regression assertion already exists in `bin/ewe_ui/tests/mobile.py`.
+
+Issues [719](https://github.com/ewe-studios/ewe_platform/issues/719) (native release versions) and [834](https://github.com/ewe-studios/ewe_platform/issues/834) (typed Mathalley command) were also fixed on master. All three issues are closed.
+Issue [714](https://github.com/ewe-studios/ewe_platform/issues/714) stays open until the native renderer checks run.
+
+## 2026-11-27 — Todo native core verification
+
+Six Todo mobile integration tests pass on macOS with the `uat` profile and the `mobile` feature.
+The tests check dialog dispatch and cancellation for the iPhone and Android configurations.
+They also check list updates, frozen search results, and retry after restart.
+
+Issue [714](https://github.com/ewe-studios/ewe_platform/issues/714) remains open.
+Check list updates, filter state, dialogs, and notifications in Chrome and both installed mobile applications.
+The separate one-minute block demonstration remains open.
+
+## 2026-11-27 — Todo renderer verification
+
+These checks cover the Todo list, filters, dialogs, and notifications before the countdown change.
+
+- Chrome loads the packaged browser application. The server and browser action test passes with two tabs.
+- It checks row changes, the selected Done filter, and the draft while the peer adds a row.
+- It checks Add cancellation, delete confirmation, and the notification on the client that adds the row.
+- The installed iPhone application keeps the Done filter and the typed draft while Chrome adds a row.
+- It displays the completed row and removes it after the connection resumes. A local Add displays the confirmation.
+- The installed Android application hides an open row under Done and keeps the Add dialog during the tested changes.
+- Its independent check opens and cancels the Add dialog. It then adds, completes, reopens, and deletes a row.
+- A local Add shows the row, one confirmed open item, and the **Todo added** notification.
+
+The full peer test passes in 322 seconds with Chrome 157, an iPhone 17 simulator, and Android 16.
+Each peer adds, completes, reopens, and deletes one row. The other two peers show each row change.
+The test holds and fails one Add from each phone. Retrying confirms the original row.
+The server, replay fixture, and Android package use the combined source at `b3fa90f7a`.
+The iPhone runner directs the test to the installed Todo Server application on iOS 27.0.
+The one-minute block check belongs to the separate countdown change.
+
+Run the browser test with `cargo test --locked --profile uat -p ui_todo --features browser-tests --test todo_browser_tests`.
+Follow the peer test setup in the [Todo example guide](../../examples/ui_todo/README.md#verify-list-changes-from-a-browser-peer).
+
+- [Chrome confirmation](features/32-portable-view-targets/screenshots/verified-chrome-confirmation.png)
+- [iPhone confirmation](features/32-portable-view-targets/screenshots/verified-iphone-confirmation.png)
+- [Android confirmation accessibility labels](features/32-portable-view-targets/screenshots/verified-android-confirmation.txt)
+
+## Android Mathalley device initialization
+
+The Android 16 Ranchu emulator exits when the graphics device names a Vulkan object.
+The native host omits the Vulkan debug utility extension on this emulator and keeps validation.
+The same Todo installation opens Mathalley, presents Train, and accepts an answer.
+The score changes from zero to 100. Back returns to the same Todo list.
+The application keeps its endpoint and application data during the update.
+A second game visit shows a blank surface in the same process. Issue [1078](https://github.com/ewe-studios/ewe_platform/issues/1078) tracks this separate failure.
+
+## Shared Android drawing window lifetime
+
+The shared Android drawing view retires its window before it asks the graphics owner to release it.
+Mathalley waits for release before it closes the dialog. The native owner keeps the graphics device for the next window.
+A replacement can reuse the name of a retired window. A live duplicate still returns an error.
+The native and graphics tests pass on macOS. The Compose framework test and Todo Debug package build for Android.
+The Android 16 Ranchu emulator opens the title through the ordinary Todo launcher and keeps it visible.
+The Todo list, application identifier, and data directory stay the same after the in-place update.
+Both game visits in one process show a stable title, draw Train, and accept a correct answer.
+Back restores the same Todo list after each visit. Android records no crash for that process.
+Three Android framework tests pass on the same emulator.
+The replacement test verifies a red frame on the new window and rejects the old frame callback.
+The other tests verify two independent windows and a Vulkan device that the host owns.
+
+## 2026-11-28 — Android emulator sound
+
+The shared Android launcher enables sound by default.
+Set `EWE_ANDROID_MUTE=1` or `EWE_ANDROID_AUDIO=0` to mute a new emulator.
+Remove the unconditional mute flag from the Todo launcher so it follows the shared setting.
+
+On the Android 36 ARM64 review device, the emulator output contains the Mathalley intro notes.
+The game shows `SOUND OFF` after the mute tap. The captured signal drops about 40 decibels to the noise floor.
+The host capture measures digital output. A physical speaker check remains open.
+See [issue 1083](https://github.com/ewe-studios/ewe_platform/issues/1083).
+
+## Chromium navigation completion
+
+The browser driver waits for the load event for the session, frame, and document loader that Chromium identifies.
+A fragment change completes on the command response. A failed navigation returns the browser's error.
+A local service holds a script response in one tab while a second tab loads.
+The previous driver reports success for the blocked tab. The fixed driver waits for that tab's timeout.
+A replacement document in the same tab also leaves the requested load pending.
+Chrome for Testing 157 passes all 40 browser driver tests on macOS.
+Google Chrome 158 passes all three navigation regressions on macOS.
+The Linux continuous integration image passes all 40 tests with browser tests enabled.
+Run its browser tests one at a time on the emulated host.
+[Issue 1143](https://github.com/ewe-studios/ewe_platform/issues/1143) records the driver defect.
+[Issue 784](https://github.com/ewe-studios/ewe_platform/issues/784) tracks the separate Todo server header stall.
+
+## 2026-11-28 — Android landscape replay
+
+The patched local Todo app reaches Gumball in portrait and landscape on the Android 36 review emulator.
+The replay finds the left edge of the landscape game at pixel 128 and calculates a tap inside answer 8.
+Android stops the app during the input dispatch timeout. The score change remains unverified.
+See [issue 843](https://github.com/ewe-studios/ewe_platform/issues/843) and [issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146).
+
+## 2026-11-28 — Android failure banner
+
+The Android host applies the status bar inset while it shows a live failure banner.
+The Android 36 test moves the banner from y=0 to y=128, below the status bar.
+After Retry, the normal Todo title uses its original bounds.
+See [issue 849](https://github.com/ewe-studios/ewe_platform/issues/849).
+
+## Native dedicated connections during replay
+
+Android and iOS use the dedicated connection for an explicit dedicated mount after replay negotiation.
+A dedicated connection resumes from its own stream cursor.
+A keep-alive request retains a separate connection for each dedicated mount at the same endpoint.
+The Android core suite passes 19 tests. The Swift host suite passes 25 tests.
+Both suites reproduce the wrong connection selection before the fix.
+[Issue 1062](https://github.com/ewe-studios/ewe_platform/issues/1062)
+
+## 2026-11-28 — Android dialog Back
+
+The Android 36 ARM64 emulator passes the isolated dialog Back test and all four tests in its class.
+The full Android user interface test suite passes all ten tests.
+The Back test checks one dismissal and the removal of the dialog. No source change is necessary.
+See [issue 692](https://github.com/ewe-studios/ewe_platform/issues/692).
+
+## 2026-11-28 — Android Todo replay input
+
+The Android replay waits for editor focus and a visible keyboard before it enters a title.
+The replay checks the full title in the focused editor before it submits.
+On Android 36, the touchscreen keyboard and the updated input sequence both save full titles through Connect.
+See [issue 737](https://github.com/ewe-studios/ewe_platform/issues/737).
+
+## 2026-11-28 — Android landscape score
+
+The replay passes on the same emulator at the issue's 1560 by 720 landscape size.
+It finds the game at x=83 and taps answer 8 at (772, 572).
+The score increases from 1000 to 1250, and the replay returns to Todos.
+The test restores the original display size after the run.
+Issue 1146 tracks the separate full-size focus timeout.
+
+## Issue evidence and unsigned acceptance checks
+
+[Issue 879](https://github.com/ewe-studios/ewe_platform/issues/879) is closed after the Android continuation build record.
+[Issue 722](https://github.com/ewe-studios/ewe_platform/issues/722) is closed after the macOS Metal test passes attach, rejection, and recovery on one owner.
+[Issue 837](https://github.com/ewe-studios/ewe_platform/issues/837) is closed.
+The [native package preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46060536936/job/140713453224) builds both target libraries with the shared provider.
+It installs and launches both Todo applications, then passes the offline and server screen checks.
+The [unsigned acceptance inventory](completion-audit.md#unsigned-feature-12-14-and-16-checks) records the current checks and remaining evidence.
+
+## Native search input fixture
+
+The reference generator adds the search input to the native presentation fixture.
+The Rust, Swift, and Kotlin packages use the same frame and expected snapshot.
+The Rust reference suite passes 102 tests. The Swift fixture test and six Kotlin conformance tests pass.
+[Issue 1158](https://github.com/ewe-studios/ewe_platform/issues/1158)
+
+## 2026-11-28 — Android features 23 and 32
+
+The isolated Android local fixture submits from the keyboard, completes a row, selects Done, and preserves a row after Cancel.
+The server fixture confirms removal of the selected row. Its current record is empty.
+
+TalkBack speech reaches the host output.
+The recordings identify Add, the selected All filter, the unchecked Complete box, the checked Reopen box, and Delete.
+Direct touch exploration reaches Delete on the same screen. These results use recorded speech.
+
+The countdown test uses 130 percent text size. Back keeps the pause in effect.
+The accessibility tree hides the background controls while the modal is open.
+An independent client adds a Todo during the pause. The Android app shows it behind the modal.
+A restart preserves the pause. Input returns after 67.82 seconds, including polling.
+The countdown check uses the rendered frame and accessibility tree.
+
+## Bounded legacy Todo records
+
+The browser checks the encoded size of the old Todo record before it sends that record to WebAssembly (Wasm).
+The default limit is one mebibyte. The browser store accepts an override.
+An oversized record reports an error and stays in local storage.
+The native file provider already checks the file size and reads through a bounded reader.
+[Issue 726](https://github.com/ewe-studios/ewe_platform/issues/726)
+
+## Feature 37 native and browser checks
+
+The native storage test binary from `9042cc69d` passes all seven cases again.
+The native record provider, Todo records, and mobile test sources match the combined branch.
+The concurrent core test retains both keys after two independent failures.
+Each retry removes only its own pending key.
+The Chromium application test repeats this sequence across two tabs.
+The WebAssembly (Wasm) storage test runs against two separate browser consumers. All five cases pass.
+[Issue 728](https://github.com/ewe-studios/ewe_platform/issues/728)
+
+Both iPhone simulator suites pass with the Todo package from `8a76496d9`.
+The ordinary data service test receives the fixture item `Buy milk` and the typed missing-record error.
+A separate XCTest opens the installed icon and verifies its SHA-256 hash.
+Android instrumentation streams the same seeded item and checks the missing-record error.
+A separate Android instrumentation test verifies the installed icon.
+Both platforms use the `todo_data_fixture` example under `examples/ui_todo/tests/fixtures`.
+
+The Chromium browser test suites pass six enabled cases at `d23a07603`.
+The browser and iPhone completed synchronized changes through the replay fixture.
+The Android peer task used a separate path for title input. Its first-character wait expired.
+[Issue 1163](https://github.com/ewe-studios/ewe_platform/issues/1163)
+
+The package builds with `cargo build --locked -p ui_todo --profile uat` and the `--release` setting.
+The development check moves the executable and `public/ui_todo` directory together.
+The release check moves only the executable.
+Run `node examples/ui_todo/tests/mounted_package.mjs <binary> <chromium>` for either package.
+For the override, add `static/v2 /api/` after the browser path.
+Commands and devices use scratch stores.
+
+Run `cargo test --locked --profile uat -p ui_todo --features browser-tests` for the browser checks.
+The three targets are `browser_pending`, `browser_resources`, and `todo_browser_tests`.
+Set `PRIMAL_TEST_CHROMIUM_BIN` to Chromium and use one test thread.
+The separate live shared-count case needs three connected hosts.
+
+## 2026-11-28 — Native socket action recovery
+
+Android and iOS wait for an action reply with the same stream identifier and sequence number.
+A connection failure or timeout returns control to the pending operation.
+The view loader waits for fresh connection capabilities, which include the stream identifier.
+
+An Android proxy drops the first Add action before it reaches the server.
+The pending row shows Try again. The connection banner offers Retry.
+The proxy holds the new capabilities for 10.49 seconds. Banner Retry completes after the proxy releases them.
+Row Try again saves one confirmed Todo. The isolated database contains one matching record.
+
+The iPhone simulator repeats the dropped Add with the native socket.
+Reconnect waits while the proxy holds its capabilities for 4.45 seconds.
+Row Try again removes the pending status and confirms one Todo. The isolated database contains one matching record.
+The simulator user interface test passes.
+
+The Android core and user interface suites pass 19 and 6 tests. The Swift suite passes 29 tests on macOS.
+The native channel tests cover rejected, missing, late, mismatched, and cancelled replies.
+The Android shared channel test also restores two streams with separate capability replies.
+See [issue 727](https://github.com/ewe-studios/ewe_platform/issues/727) and [issue 1148](https://github.com/ewe-studios/ewe_platform/issues/1148).
+
+## Focused feature gates
+
+The retired application programming interface (API) compile-fail test passes.
+The nested build reports three unused dependency patches.
+The TypeScript wire reader passes 12 fixture tests. FlatBuffers compiler 25.9.23 confirms the generated files match.
+Seven runtime lowering tests and three component behaviour matrix tests pass.
+The continuous integration (CI) planner selects all six requested packages after the database version repair.
+This check tests plan generation. The operating-system runs remain separate.
+
+The Android peer test now uses the editor focus and full-title check used by the regular Android task.
+Android and Chrome complete the held Add, failed reply, retry, confirmation, Complete, Reopen, and Delete.
+Chrome sees the same identifier after retry. The Android capture records pending and retry states.
+The synchronized test with the iPhone simulator remains in progress.
+[Issue 1163](https://github.com/ewe-studios/ewe_platform/issues/1163)
+
+The locked metadata check passes for the full workspace and eleven standalone manifests.
+The six-package continuous integration plan succeeds.
+[Issue 1164](https://github.com/ewe-studios/ewe_platform/issues/1164)
+
+## Apple Todo simulator checks
+
+The iPhone simulator runs iOS 27 with Xcode 27.2 build 27B52.
+Todo On Device passes five tests. Todo Server passes six tests.
+The runs include server and local changes, list filters, and the large entry and search controls.
+The tests skip the optional theme and peer setups when their environment values are absent.
+
+The VoiceOver service speaks Add, selected Open, Complete, selected Done, selected Reopen, and the Todo title.
+The Actions menu speaks Delete from the Todo row.
+The automated double tap does not open the confirmation. Confirmation activation still needs a physical iPhone check.
+
+The pause test passes. VoiceOver speaks the pause title, the remaining seconds, and Input resumed.
+The test opens the pause with a direct tap before it enables VoiceOver.
+Its sampled focus stays in the modal while it is open.
+
+The resource build separates layout validation, page generation, and publication.
+All six staging tests and both runtime tests pass.
+Clippy passes with warnings denied for `foundation_resources` with `browser-package,server` and all targets.
+The rebuilt development Todo passes the mounted Chromium check again.
+
+## Feature 37 three-host verification
+
+The synchronized test passes with Chrome, the iOS 27 simulator, and the Android 16 emulator.
+Each client adds, completes, reopens, and deletes one Todo.
+The other clients see each mutation. The peer filter and draft keep their state.
+Both native apps show a pending addition and then a retry after the proxy returns an error.
+Retry confirms the same operation. Chrome applies the change after its live feed resumes.
+
+The replay server uses the mounted package from `8a76496d9` and the reactor fix in `64f5f4fb7`.
+The Rust Chromium checks include the navigation fix in `474404fc2`.
+The Android peer helper uses the verified source in `142966ed7`.
+The Apple application uses the scratch TodoServer build. The Android emulator uses installed Todo Server 0.1.0.
+The separate socket tests cover the native transport changes in `e6004d9a8`.
+The reported mobile results use a simulator and an emulator.
+
+Build the fixtures with `cargo build --locked --profile uat -p ui_todo --examples`.
+Start `node examples/ui_todo/tests/mobile-list-peer.mjs` from the repository root.
+Set `EWE_TODO_PEER_ADB` to the Android Debug Bridge executable and select the emulator with `EWE_TODO_PEER_ANDROID_SERIAL`.
+Use the printed server and driver addresses as the two XCTest runner variables.
+Set `TEST_RUNNER_EWE_TODO_PEER_ANDROID=1`.
+Run the TodoServer scheme with `testBrowserPeerUpdatesRowsWithoutReplacingFilterOrDraft`.
+See the [list check](../../examples/ui_todo/README.md#verify-list-changes-from-a-browser-peer).
+
+The browser and native pending and retry screenshots remain in the [Feature 32 captures](features/32-portable-view-targets/feature.md).
+The [acceptance ledger](completion-audit.md#feature-37-acceptance-ledger) records all twelve checks.
+
+## Apple renderer focused checks
+
+The Swift host applies a known text row after it reports an unknown node in the same frame.
+The same frame supplies server capabilities. The action core receives those bytes once.
+The focused test passes on macOS with Xcode 27.2 and the local framework archive.
+The test uses the current renderer and host source files. The test fixture stays in the scratch checkout.
+
+## Native release preview prerequisites
+
+The first preview builds both Android Todo application variants and the native Apple library.
+The Apple job stops at Maven dependency validation. The Android job stops at browser binding generation before installation.
+The workflow installs the locked Protocol Buffers and WebAssembly binding commands.
+The Maven checker accepts managed external versions and requires the exact candidate version on both Ewe dependencies.
+The branch preview tests version 0.1.2. The shared branch still selects version 0.1.1 for public mobile packages.
+The [second preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46060536936) runs both checks.
+
+## 2026-11-28 — Android full-resolution landscape replay
+
+The replay waits for the game dialog after the first landscape frame.
+It captures the round result before it restores the original rotation.
+Two runs at 2400 by 1080 reach Round 1 Complete with three hearts and return to Todos.
+Android reports no additional Application Not Responding (ANR) exit.
+Three baseline captures also show a successful landscape answer when the replay waits long enough to capture the result.
+The Todo task test passes.
+See [issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146).
+
+## Scoped operating-system plan
+
+The local Apple and Android toolchain checks pass.
+The Apple check uses Xcode 27.2. The Android check confirms the locked Java, Gradle, Kotlin and Android tools.
+The package plan selects 14 Linux packages, 13 macOS packages and 11 Windows packages.
+The repository limits active jobs to eight on Linux and two each on macOS and Windows.
+The nested lockfile check passes with registry access.
+The [scoped hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/46063284113) uses revision `89fde9934`.
+That revision includes the Todo role-warning and Vulkan graphics fixes.
+
+The physical iPhone check for VoiceOver Delete and countdown speech remains open.
+[Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168)
+
+Two unused WebAssembly time reexports are removed.
+The time serialization implementations stay in their existing modules.
+The locked `foundation_compact` WebAssembly check with `serde` reports no warnings.
+[Issue 472](https://github.com/ewe-studios/ewe_platform/issues/472)
+
+## 2026-11-28 — Vulkan aggregate device features
+
+The device lease validator reads promoted feature fields from the Vulkan 1.1, 1.2, and 1.3 aggregate records.
+It accepts the aggregate chain with all required fields and rejects a missing required field.
+Both focused tests pass on the Android 36 Arm emulator and the Linux AMD64 continuous integration image.
+These tests exercise the device creation records without creating a device.
+See [issue 691](https://github.com/ewe-studios/ewe_platform/issues/691).
+
+## Unknown behaviour on Kotlin
+
+The Android renderer reports the original unknown numeric identifier and unknown custom name.
+The public frame test verifies both reports, the retained node, and the following text update.
+The test fails with UNKNOWN before the fix and passes with 999 after it.
+The Kotlin core suite passes 20 tests.
+[Issue 1171](https://github.com/ewe-studios/ewe_platform/issues/1171)
+
+## Todo server role warnings
+
+The server and maintenance binaries build in the acceptance profile with no compiler warnings.
+The mobile-only library builds with no compiler warnings.
+The WebAssembly (Wasm) client builds with warnings denied in its release profile.
+Run the builds with the `server`, `mobile`, or `web` feature for the corresponding target.
+
+The action target passes all fourteen tests with both roles active.
+The backup target passes all three tests.
+The moved development package passes the Chromium mount and client action checks again.
+[Issue 789](https://github.com/ewe-studios/ewe_platform/issues/789)
+
+## 2026-11-28 — Graphics worker and browser verification
+
+The Linux AMD64 integration process exits with status zero on two default-concurrency runs.
+Each run passes 14 tests and skips three adapter tests.
+A separate run enables the adapter tests and passes all 17 tests.
+The shutdown test waits for the owner to release its provider before the test exits.
+[Issue 696](https://github.com/ewe-studios/ewe_platform/issues/696)
+
+The graphics library and the browser test build for WebAssembly (Wasm).
+Google Chrome 158 completes the graphics test on the Apple Metal 3 adapter.
+The shared service finishes an accepted canvas request before shutdown returns.
+The next canvas request fails while the browser host stays open.
+The three pixel samples match red, blue, and blue.
+[Issue 700](https://github.com/ewe-studios/ewe_platform/issues/700)
+
+Strict Clippy passes on Linux AMD64 for all graphics targets.
+The lease tests name the adapter options and device descriptor types in their default values.
+[Issue 701](https://github.com/ewe-studios/ewe_platform/issues/701)
+
+## Release and fixture follow-up checks
+
+The external Cargo target fixture uses a temporary package and separate migration files.
+It reports `migrations: group is missing migration number 2` on the current branch.
+Set `CARGO_TARGET_DIR` outside the checkout and run the `embed_migrations_rejects_a_gap` macro test.
+The fixture repair first appears in `067b4523e`. [Issue 712](https://github.com/ewe-studios/ewe_platform/issues/712)
+
+The wire constructors initialize the generated request and reply fields directly.
+The strict library check passes. The wire integration target passes all 96 tests.
+[Issue 846](https://github.com/ewe-studios/ewe_platform/issues/846)
+
+The retired failure limiter and its recording method are absent.
+The active state signer returns `StateError::MissingEnv` for a missing clock or random number generator.
+The missing-services test passes in the runtime integration target.
+[Issue 619](https://github.com/ewe-studios/ewe_platform/issues/619)
+
+The Android build proof uses the existing Kotlin pin alongside the Android Gradle Plugin (AGP).
+The pinned Gradle check compiles Kotlin with AGP 9.5.1 and Android platform 36.
+The application archive, manifest, and signature checks pass.
+Gradle reports no compatibility warning for `Configuration.setVisible`.
+[Issue 615](https://github.com/ewe-studios/ewe_platform/issues/615)
+
+### Fresh iPhone simulator launch
+
+Two newly signed scratch app identities use the same installed Todo server build.
+The debugger-paused launch command returns after 3.23 seconds.
+Its capture shows the launch screen title while the process waits for the debugger.
+The normal launch command returns after 0.58 seconds.
+Its later capture shows the full Todo view. SpringBoard records scene readiness.
+Neither capture run shows the earlier timeout in the filtered launch service logs.
+A physical iPhone is unavailable for this repeat. [Issue 831](https://github.com/ewe-studios/ewe_platform/issues/831)
+
+- [Debugger-paused launch](features/23-native-design-and-themes/design/ios-first-install-paused.png)
+- [Normal launch](features/23-native-design-and-themes/design/ios-first-install-ready.png)
+
+### Todo server idleness after a peer closes
+
+A fresh Chrome starter completes one Refresh against the scratch Todo server and exits.
+Before the fix, the process consumes 9.17 to 23.67 central processing unit (CPU) seconds per 12-second interval.
+After the fix, it consumes 0.02 to 0.03 CPU seconds per interval.
+The socket regression fails before the fix. All eight connection tests pass after the fix.
+
+A read that reaches the end of the peer input closes the handler.
+A blank line leaves the handler ready to check the next buffered request.
+The public reader retains its previous return values.
+
+Six clients repeat the response check over 48 reused connections.
+All 4,800 script responses have status 200 and contain 769,431 bytes.
+The largest header wait is 188.949 milliseconds.
+The scratch server uses a separate Todo store. [Issue 673](https://github.com/ewe-studios/ewe_platform/issues/673)
+
+## 2026-11-28 — Browser verification instructions
+
+The package guides now point to the current browser frame and behaviour specifications.
+The browser guide runs the retained row and column checks and links to the old parity record.
+The JavaScript browser and component suites pass 175 tests. One legacy fixture stays excluded.
+[Issue 1176](https://github.com/ewe-studios/ewe_platform/issues/1176)
+
+## 2026-11-28 — Linux native bridge verification
+
+Strict Clippy passes for all targets of the default native package on Linux AMD64.
+The default integration suite passes all 11 tests and exits with status zero.
+The graphics crate also passes its Linux WebAssembly build check.
+[Issue 713](https://github.com/ewe-studios/ewe_platform/issues/713)
+
+## Native preview keyboard and replay checks
+
+The hosted candidate stage builds and verifies both starters.
+The full preview then reports two application test failures.
+The iPhone test cannot find the expected space key label on Xcode 26.6.
+With the test repair, Xcode 27.2 passes search and entry in both appearances and all three theme capture paths.
+[Issue 1179](https://github.com/ewe-studios/ewe_platform/issues/1179)
+
+The installed Android test checks successful repeated deletion. The task expected an old refusal result.
+The scratch emulator reports success after both deletion attempts and both missing-record checks.
+[Issue 1181](https://github.com/ewe-studios/ewe_platform/issues/1181)
+The [application test preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46067419598) uses revision `8ce2352b9` with both repairs.
+The [revision coverage ledger](completion-audit.md#revision-coverage-after-the-scoped-run) tracks package evidence after the operating-system run's source commit.
+
+## 2026-11-28 — Standalone browser runtime
+
+The embedded browser runtime loads as one module.
+The connection module exports the same connection manager as the standalone runtime.
+The generated regular and minified bundles match.
+The JavaScript suites pass 176 tests and skip one legacy fixture.
+The WebAssembly testbed passes both integration tests, including the isolated staged runtime.
+[Issue 1177](https://github.com/ewe-studios/ewe_platform/issues/1177)
+
+## 2026-11-28 — Search input guide
+
+The search input example imports the template macro and supplies a query and host action name.
+The runtime guide passes 12 documentation tests. Two existing examples stay excluded.
+[Issue 1182](https://github.com/ewe-studios/ewe_platform/issues/1182)
+
+## 2026-11-28 — Package examples and parity audit
+
+The wire writer, vocabulary, standalone text update, and custom protocol examples run.
+The renamed reactive fixture builds. The renamed action fixture builds for native and WebAssembly.
+The generated wire bindings match. The TypeScript wire reader passes all 12 fixtures.
+The wire suite passes 92 tests with default features disabled. Its WebAssembly build check passes in the same configuration.
+Both WebAssembly crypto host probes pass.
+The runtime guide passes 12 runnable examples and retains two existing exclusions.
+The audit lists the package gates for features 01 through 13, 17, 20, and 27 through 31.
+The global time source guard reports two agent shutdown calls. The clock parameter guard passes.
+[Issue 1180](https://github.com/ewe-studios/ewe_platform/issues/1180)
+
+## macOS audit Android toolchain sample
+
+The scoped run passes its plan job. Its separate macOS build job stops before the Android sample compiles.
+Gradle reports different SDK paths from the runner and the pinned configuration.
+The workflow clears the deprecated SDK variable for the sample.
+The shell check confirms that the pinned path reaches the sample command.
+The hosted macOS sample builds and verifies its archive. [Sample job](https://github.com/ewe-studios/ewe_platform/actions/runs/46088801494/job/140804585088) [Issue 1185](https://github.com/ewe-studios/ewe_platform/issues/1185)
+
+## Strict Todo lint check
+
+The strict Todo check passes for the server and both nested WebAssembly builds.
+It uses `cargo clippy --locked --profile uat -p ui_todo --lib --bins --no-deps -j1 -- -D warnings`.
+The server action suite passes 14 tests. The native client suite passes seven tests.
+Chromium passes three tests for countdown expiry, imported records, and pending changes across tabs.
+The browser suite takes 72.81 seconds.
+
+The browser transport now documents the errors from its three fallible entry points.
+The Todo changes keep the serialized request and the same state transitions.
+[Todo lint issue](https://github.com/ewe-studios/ewe_platform/issues/1175)
+[Transport documentation issue](https://github.com/ewe-studios/ewe_platform/issues/1183)
+
+## 2026-11-28 — Simulator graphics extent and device ownership
+
+The iPhone simulator passes all three Metal graphics tests.
+The owned surface test rejects the oversized extent with the public surface error.
+The next valid resize presents. Readback finds both expected colors.
+The handoff tests use the original Metal queue and texture and check host refusal.
+The Android 36 Arm emulator passes both owned surface tests and the borrowed Vulkan test.
+[Issue 1186](https://github.com/ewe-studios/ewe_platform/issues/1186)
+
+## 2026-11-28 — Mobile, release, and graphics audit
+
+The audit maps features 15, 19, 21 through 26, and 32 through 36 to their evidence.
+It records device tests, public package checks, and the available local package results.
+The Android lending guide describes the accepted Vulkan aggregate records.
+[Issue 1188](https://github.com/ewe-studios/ewe_platform/issues/1188)
+
+## 2026-11-28 — Scoped source formatting
+
+The formatter updates 23 changed Specification 69 source and test files.
+The staged Rust files match the formatter output byte for byte.
+The workspace format check reports 21 remaining files outside this scope.
+[Issue 1184](https://github.com/ewe-studios/ewe_platform/issues/1184)
+
+## 2026-11-28 — Strict Foundation UI package lint
+
+Strict Clippy passes for all default wire, runtime, and browser UI targets on macOS.
+It also passes for the wire reference target and the browser UI tasks and build hook.
+The live channel suite passes ten tests. The vocabulary suite passes three tests.
+The reference integration suite passes 102 tests. Its portable target fixture still matches the saved bytes.
+[Issue 1187](https://github.com/ewe-studios/ewe_platform/issues/1187)
+
+## Android template build variants
+
+The current generator creates a fresh composed on-device Android counter.
+Gradle builds its debug and release application packages in both task orders.
+Each build uses a local 0.1.2 publication compiled from the current Android library sources.
+The package check uses the x86-64 Android target.
+
+The check compares each staged shared library with the corresponding Cargo output.
+It compares the executable section in each application package with that staged library.
+Both orders produce the same result for each build type.
+The debug and release executable sections differ.
+
+| Build type | Executable section hash |
+| --- | --- |
+| Debug | `5ad697a2b4694be1b0acbe227900da95ddb7997d158ee614548b7416ee800db4` |
+| Release | `50c7358bfc6acf2bc72c771f474f30118aa26506ac84a693a013aed71fad1e86` |
+
+Both native provider tests pass. The tests cover the legacy directory and a failed rebuild.
+The legacy test checks all four supported Android processor targets.
+The failed rebuild test confirms that both previously staged variants remain available.
+[Android variant issue](https://github.com/ewe-studios/ewe_platform/issues/800)
+
+### Final acceptance review
+
+The [remaining closure gates](completion-audit.md#remaining-closure-gates-28-november-2026) account for all 36 features.
+Issue 1190 tracks the served Todo web-only page action. The existing shared and remote actions pass.
+The native wire suite passes 19 writer tests. The native writer removes both `HtmlMorph` and `ScriptNode`.
+The focused Swift host suite passes six renderer tests. It uses a local Mac archive and excludes the unrelated Todo bridge.
+The new test checks the next row after an unknown node and one exact capabilities callback.
+Both native behaviour matrix checks and the Python test pass. The browser suite passes 176 tests with one recorded legacy skip.
+The integration test module declaration removes the Node warning in issue 1191.
+
+## Todo browser page action
+
+The packaged Chromium page handles `host:scroll_to_top` on the Todo title.
+The test moves the page down 300 pixels and presses Space.
+The viewport returns to zero. The title keeps focus. The action sends no request.
+The same test selects the Done filter with no request.
+The existing browser server and host action suite also passes.
+
+All seven native host tests pass. The first frame contains no web script or scroll binding.
+The native filter stays local. The strict Todo Clippy check passes.
+[Page action issue](https://github.com/ewe-studios/ewe_platform/issues/1190)
+
+### Workspace formatter and time-source guard
+
+The pinned workspace formatter passes at `d735d249a`. The formatter changes 23 Rust files.
+The CI package passes 40 tests. The task package passes 19 tests.
+Issue 1189 is closed. The clock-parameter guard reports no violations.
+Issue 1180 remains open for the Linux `foundation_core` build recipe.
+
+## Native package platform test prerequisites
+
+The scoped Windows shard passes its graphics test. The native task build fails while it opens the staged project templates.
+The embedded path now uses the platform path join. The local packager suite passes 10 tests. The native task integration suite passes 29 tests.
+The next Windows run verifies the original path from Cargo's output directory. [Issue 1193](https://github.com/ewe-studios/ewe_platform/issues/1193)
+
+The macOS Todo package test needs the locked WebAssembly binding tool.
+The workflow uses the planner's package names to select the tool setup.
+The Windows Todo shard also installs the WebAssembly target.
+The local plan selects the correct shards. The local setup exports wasm-bindgen 0.2.130.
+The next hosted run verifies the selected setup. [Issue 1195](https://github.com/ewe-studios/ewe_platform/issues/1195)
+
+## Release archive cycle check
+
+The pinned Rust 1.98.0 workspace cycle check passes.
+The macro crate uses a path-only database dependency in its migration tests.
+The normalized macro archive omits that development dependency.
+The locked migration fixture passes its expected gap rejection.
+[Publication cycle issue](https://github.com/ewe-studios/ewe_platform/issues/1196)
+
+## Browser package source root
+
+The Chromium package fixture reproduces the generated source failure with a symlinked Cargo target.
+The package resolves the generated directory once and copies each resolved file after its boundary check.
+The fixed fixture publishes the companion module and rejects a nested source link outside its source directory.
+The published output stays byte-identical after the rejected build.
+[Issue 1197](https://github.com/ewe-studios/ewe_platform/issues/1197)
+
+## Hosted native candidate archive
+
+The Apple preview passes both starter builds and both iPhone Todo application suites on Xcode 26.6.
+The uploaded candidate contains the unsigned 0.1.2 archives for source revision `8ce2352b9`.
+Both archive digests match the downloaded build record.
+The Android preview runner remains queued.
+[Verified candidate artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/46067419598/artifacts/15234251065)
+
+## Native release source alignment
+
+The installed application generator passes all eight tests.
+A generated mobile project uses one native Git tag for the native core and resource provider.
+A mixed browser target selects that same source for browser packaging.
+The web-only path keeps its existing registry requirement.
+
+The scratch Git consumer locks one resource package for the native and mixed browser roles.
+The lock checks retain the expected feature sets.
+The public release still requires the approved version and source, the protected environment, and published inputs.
+[Release prerequisites](features/19-native-package-releases/release-prerequisites.md)
+
+## Windows Todo compatibility preview
+
+The Windows preview uses the product candidate `ec8819205`.
+Its test-only commit `63c937cee` selects the normal Windows package recipes.
+The planner selects Todo, the native task, the project generator and vectors.
+Two Windows shards can run at once. The product candidate remains isolated until the Windows evidence is available.
+[Windows compatibility preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46074778509)
+
+### Windows storage compatibility
+
+The first Windows Todo build stops in the libSQL 0.6 dependency stack. The native system crate uses a Unix path API.
+The [Windows compatibility preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46074778509) tests source `ec8819205` for issue 1194.
+The source selects libSQL 0.10.0 for all workspace consumers and keeps the Todo local feature.
+On macOS, 14 Todo actions, 15 SQLite virtual file system tests, and 24 vector tests pass.
+The new Todo server reopens a test database from the old package. The initial response contains the original completed item.
+The database crate also passes its default build check and strict lint for both libSQL feature sets.
+The Windows Todo and vector packages stop before their tests. The compiler cannot read the generated `libsql-ffi` bindings path.
+The path has a Windows verbatim drive prefix. Issue 1205 tracks the failure.
+The Todo reopen test with a Unicode file name remains pending.
+
+Issue 519 tracks the separate JSON file-state store. The old Windows suite passes the plain-key compare-and-set test.
+The namespaced test fails. A name with a slash becomes a file name with a colon.
+The full database package remains excluded on Windows. A proposed recipe selects four local libSQL test files.
+The planner schedules that recipe. All 14 selected tests pass on macOS.
+The [next Windows run](https://github.com/ewe-studios/ewe_platform/actions/runs/46080239956) tests the partial recipe at preview commit `47cfbf6f4`.
+The standard Windows job finds no generated binding file. It stops before the four test targets run.
+Three compiler controls read a present binding with ordinary, native verbatim, and mixed paths.
+Ordinary Cargo passes the Unicode reopen test from a new short-path checkout.
+The test drops both handles before reopening the database. It confirms the import receipt and deletion.
+The package executor keeps the discovered checkout path for Windows child processes.
+The standard recipe passes all 14 local libSQL tests with the 0.10 candidate. The executor regression also passes.
+Git Bash and PowerShell controls create the file at ordinary short and deep paths.
+The short verbatim path reports success without a file. The deep verbatim path fails with a missing path error.
+Todo and vector tests still need a run with the corrected executor.
+Issue 519 records the excluded full database suite. The partial recipe still needs the matching product dependency graph.
+[Windows differential run](https://github.com/ewe-studios/ewe_platform/actions/runs/46086332741/job/140804306826)
+
+### Physical phone handoff
+
+The Feature 23 handoff gives the signed scratch install and both first-launch paths.
+Feature 32 gives the VoiceOver speech and focus checks. Feature 36 gives the physical sound and interruption checks.
+The results still need physical devices.
+
+## Windows generated wire fixture checkout
+
+The Windows test output differs from the generator only in line endings.
+The new Git attributes preserve line feed for the generated vocabulary and the native snapshot text.
+The automatic CRLF checkout check reproduces the old change and preserves all four tested files after the fix.
+The byte comparisons and binary wire fixtures stay the same.
+[Issue 1202](https://github.com/ewe-studios/ewe_platform/issues/1202)
+
+## Canonical Swift release manifest
+
+The Windows native task test builds its templates and runs the release tests.
+Two checkouts can return different manifest line endings for one checksum commit.
+Read the manifest blob from the selected Git revision.
+Check the original archive checksum and the manifest from both checkout modes.
+
+The forced checkout regression reproduces the failure on macOS.
+The native integration suite passes all 29 tests with the fix.
+The hosted Windows native task suite passes all 29 tests.
+The checksum regression passes in both checkout modes.
+[Windows native shard](https://github.com/ewe-studios/ewe_platform/actions/runs/46080239956/job/140785098550) · [Issue 1204](https://github.com/ewe-studios/ewe_platform/issues/1204)
+
+## Native package preview follow-up
+
+The unsigned 0.1.2 preview at `8ce2352b9` passes on Apple and Android.
+The Android task builds both architectures, runs both Todo apps, and checks the repeated delete result.
+The Apple job builds both starters against the local candidate archives.
+The source predates the latest generated template and native library staging fixes.
+[Hosted preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46067419598) · [Android assertion](https://github.com/ewe-studios/ewe_platform/issues/1181)
+
+The current preview at `4e4a50b9d` includes the template source and Android build type staging fixes.
+This source differs from `957736c46` only in the nine package version references.
+All eight local generator integration tests pass.
+The hosted preview and both generated Android archive build orders pass.
+The approved publication waits for the protected environment and release credentials.
+[Exact version proposal](features/19-native-package-releases/release-prerequisites.md#verified-012-proposal)
+[Current preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46079128868)
+
+The Windows precursor builds the embedded project templates and runs 29 native task tests.
+The Swift manifest assertion fails before the canonical checkout fix.
+The separate project crate links on Windows and defines zero tests.
+Its generated project assertions run in the command-line application crate.
+[Native shard](https://github.com/ewe-studios/ewe_platform/actions/runs/46074778509/job/140763397493) · [Project shard](https://github.com/ewe-studios/ewe_platform/actions/runs/46074778509/job/140763397530)
+
+## UI component Linux test lint
+
+The Linux package job stops at 14 strict Clippy diagnostics in two integration tests.
+Keep the existing assertions and test cases.
+Run the existing Linux strict lint and test commands before delivery.
+[Issue 1208](https://github.com/ewe-studios/ewe_platform/issues/1208)
+
+The Linux AMD64 build passes the exact strict Clippy gate.
+All 56 integration tests pass. Two existing documentation tests stay ignored.
+
+## Resource build hook Linux test lint
+
+Extract the fixture setup from the existing Cargo build hook test.
+The exact Linux AMD64 strict Clippy commands pass with both server feature sets.
+The feature sets are `mobile-launch,server` and `browser-package,server`.
+The Cargo hook suite passes both tests with each server feature set.
+It checks directory changes, rejected inputs, recovery, and both external consumer profiles.
+[Issue 1209](https://github.com/ewe-studios/ewe_platform/issues/1209)
+
+### Browser WebSocket end of stream
+
+The native client keeps the frame decoder across socket reads.
+The decoder resumes partial headers, masks, and payloads after a timeout or a would-block error.
+A raw close reports end of stream. A received Close frame retains its status and reason.
+The first browser replay confirms the raw close after a valid handshake.
+The focused Rust tests cover partial bytes, empty reads, and complete close frames.
+[Issue 1212](https://github.com/ewe-studios/ewe_platform/issues/1212)
+
+## Windows project template names
+
+The generated application test fails to find embedded templates on Windows.
+The candidate uses slash names for template selection and keeps each original data key.
+All 12 packager tests pass on macOS. The eight application tests and strict packager Clippy pass.
+The Windows fixture checks backslash names, carriage return and line feed, and invalid entries.
+[Issue 1211](https://github.com/ewe-studios/ewe_platform/issues/1211) · [Windows candidate run](https://github.com/ewe-studios/ewe_platform/actions/runs/46086332741)
+
+The separate packager test checks generated file paths with native path components.
+Its expected file lists and workspace member are the same.
+All 12 packager tests pass with the fixture correction on macOS.
+The hosted Windows suite passes all 12 tests. The plan enables its normal recipe.
+[Issue 527](https://github.com/ewe-studios/ewe_platform/issues/527)
+
+## Windows browser test fixtures
+
+The portable browser run finds a diagnostic path format mismatch.
+The connection fixture now reads the full upgrade header and joins the endpoint thread.
+The raw socket close and idle timeout tests pass with the WebSocket client repair.
+All 20 default browser tests and strict Clippy pass on macOS.
+The hosted Windows default recipe passes all 19 tests without an endpoint panic.
+[Browser test job](https://github.com/ewe-studios/ewe_platform/actions/runs/46090234572/job/140813003067) · [Fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1210) · [Socket close issue](https://github.com/ewe-studios/ewe_platform/issues/1212)
+
+### Native WebSocket server shutdown
+
+The real nonblocking socket test reproduces a server poll after peer end of stream.
+The server now retires the connection after raw end of stream.
+It still parks on a would-block or timeout result. A received Close frame still drains the task.
+The 176 focused WebSocket tests pass with both socket paths.
+[Issue 1214](https://github.com/ewe-studios/ewe_platform/issues/1214)
+
+### NetIO redirect policy lint
+
+The NetIO package requires strict Clippy for its default and QUIC feature sets.
+Both commands and the default build check pass on macOS.
+The macOS default suite passes 1,340 tests.
+The Linux recipe passes both strict lint checks. It passes 1,338 default tests and 1,501 QUIC tests.
+Each of these suites records two existing ignored documentation tests.
+The lint exception applies only to the four independent options in `RedirectConfig`.
+[Issue 1213](https://github.com/ewe-studios/ewe_platform/issues/1213)
+
+## Scoped host follow-ups
+
+The baseline package jobs finish. The coverage record lists tests that ran and gates that stopped first.
+The current Linux and macOS run selects only the remaining recipes.
+The current Windows run covers the database, HTTP client, and generated application.
+[Coverage record](completion-audit.md#completed-baseline-and-scoped-follow-up)
+
+## Remaining issue review
+
+The dated completion ledger checks current issue states against the feature criteria.
+It records the remaining hosted tests, physical checks, release access, and historical decisions.
+The original workspace dependency warning command passes without warnings.
+[Completion ledger](completion-audit.md#remaining-closure-ledger-28-november-2026) · [Issue 596](https://github.com/ewe-studios/ewe_platform/issues/596)
+
+## Windows HTTP and project generator proof
+
+Hosted Windows runs 82 portable HTTP tests in each of the default and `multi,quic` recipes.
+Both runs pass with zero ignored tests from the selected suites.
+The plan enables these two recipes. HTTP serving and its integration fixtures require Unix.
+The dependency build reports the existing NetIO warnings in issue 489.
+[HTTP shard](https://github.com/ewe-studios/ewe_platform/actions/runs/46086332741/job/140804306861) · [Issue 489](https://github.com/ewe-studios/ewe_platform/issues/489)
+
+The Windows generator shard passes all eight application tests.
+The matching source renders the templates with the same byte lookup keys.
+The Windows packager and browser fixtures pass their separate recipes.
+[Generator shard](https://github.com/ewe-studios/ewe_platform/actions/runs/46086332741/job/140804306868) · [Issue 1211](https://github.com/ewe-studios/ewe_platform/issues/1211)
+
+## Application prepare command help
+
+The prepare help lists Android and iPhone and describes the release profile.
+The build help lists web and its offline option.
+The legacy prepare command for web still returns the native target error.
+All nine application tests pass. Strict Clippy passes for all application targets.
+The composition test keeps every file assertion and extracts its iPhone checks.
+[Help issue 1207](https://github.com/ewe-studios/ewe_platform/issues/1207) · [Test lint issue 1215](https://github.com/ewe-studios/ewe_platform/issues/1215)
+
+## Application operations manuals
+
+The command manuals cover generated builds, Todo tasks, native packages, and the browser runtime release.
+The native publication manual records the organization signing secret and the repository fingerprint variable.
+Declare the Android game check in the Todo manifest. Verify help and the three required options.
+[Operations manuals](../../bin/ewe_ui/docs/README.md) · [Issue 1216](https://github.com/ewe-studios/ewe_platform/issues/1216)
+
+## Windows package path verification
+
+The hosted packager recipe passes all 12 tests with zero ignored tests.
+The three generator tests cover static files, a standalone package, and a workspace member.
+The plan runs this package on Windows with its default recipe.
+[Packager job](https://github.com/ewe-studios/ewe_platform/actions/runs/46090234572/job/140813003158) · [Issue 527](https://github.com/ewe-studios/ewe_platform/issues/527)
+
+### Portable Windows browser gate
+
+The package plan selects the portable browser default recipe on Windows.
+The hosted test runs 19 checks, including both streamed upgrade cases.
+A separate Chrome run passes all three navigation checks after the transport repair.
+The local HTTP server fixture requires Unix. Issue 531 tracks the remaining server scope.
+[Windows browser proof](https://github.com/ewe-studios/ewe_platform/actions/runs/46090234572/job/140813003067) · [Portable gate](https://github.com/ewe-studios/ewe_platform/issues/1203)
+
+## Native release workflow identity
+
+The protected native job creates a registrar GitHub App token before signing and a fresh token before publication.
+Each token requests Contents write for the current repository. Token creation failure stops the job.
+The updated release source needs a preview and owner approval. The protected environment and public checks remain pending.
+[Release prerequisites](features/19-native-package-releases/release-prerequisites.md#release-prerequisites-for-the-updated-workflow)
+
+## Native release preview with App tokens
+
+The exact 0.1.2 preview revision changes only the native release workflow.
+The manual preview passes the candidate and Android example jobs. The downloaded unsigned archives match the manifest digests.
+The environment has both Central secrets and requires review by `influx6`.
+A separate branch merges master and keeps version 0.1.2. See the integrated preview below.
+The initial public signing key lookups fail. The release start record below gives the verified retrieval.
+[Preview run](https://github.com/ewe-studios/ewe_platform/actions/runs/46099351076) · [Release prerequisites](features/19-native-package-releases/release-prerequisites.md#updated-012-preview)
+
+## Integrated native release preview
+
+The separate integration at `b00b5e70c` passes the macOS and Android preview jobs.
+The unsigned 0.1.2 candidate identifies that revision. The two downloaded archives match their recorded digests.
+GitHub skips publication and the public checks in the preview. The release start record below gives the later owner approval.
+[Integrated preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46106592555) · [Release prerequisites](features/19-native-package-releases/release-prerequisites.md#integration-with-master)
+
+## Approved native release starts
+
+The Ubuntu keyserver returns the public signing certificate to a fresh keyring.
+The owner approves the verified integration commit for 0.1.2. The release tag points to that exact commit.
+The tag run starts the candidate checks. The publication job waits for their results and the required reviewer.
+[Tag run](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056) · [Release start record](features/19-native-package-releases/release-prerequisites.md#approved-012-release-start)
+
+## Tagged native validation retry
+
+The first tag attempt fails the Android plugin resolution and the iPhone simulator destination checks.
+The exact source passes both checks in the earlier unsigned preview.
+The failed-job retry uses the same release tag. Publication still needs a successful prerequisite run and reviewer approval.
+[Attempt 2](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/attempts/2) · [Release retry evidence](features/19-native-package-releases/release-prerequisites.md#tagged-validation-retry)
+
+## Native release approval gate
+
+The tag attempt passes both prerequisite jobs. Both unsigned archive digests match the downloaded files.
+GitHub waits for the `native-ui-release` reviewer. Signing, publication, and the public checks follow that approval.
+[Release approval gate](features/19-native-package-releases/release-prerequisites.md#release-approval-gate)
+
+## Acceptance reconciliation
+
+The owner accepts the extra Feature 12 commits and the additional Feature 16 source edits.
+All required behavior and test coverage still apply.
+The acceptance ledger inventories the 42 historical documentation cases and identifies the event and platform checks that remain.
+[Acceptance reconciliation](completion-audit.md#acceptance-reconciliation-28-november-2026)
+
+
+### Native action state and behavior regression checks on 2026-11-28
+
+The browser frame suite passes 28 tests. Two focused behavior checks fail when the test run disables cleanup and reverses reporting.
+The Swift package passes nine selected iPhone simulator tests. The Kotlin host passes both selected behavior tests.
+
+The action tests cover fresh attached state, an empty sibling attachment, and a later live frame after a nil immediate reply.
+The behavior tests cover sibling isolation, removal, remount, unknown identities, and the valid operation after those identities.
+
+[Feature 14 action state check](features/14-native-ios-renderer/feature.md#action-state-regression-check)
+[Feature 16 behavior checks](features/16-behaviour-matrix/feature.md#behaviour-dispatch-regression-checks)
+
+### libSQL 0.10 storage verification
+
+Commit `e21414550` pins the workspace to one libSQL version, 0.10.0.
+The locked user acceptance test (UAT) profile passes 13 libSQL tests on macOS.
+The tests cover key-value data, state, batches, and documents.
+The hosted Windows run selects the same four suites with only the libSQL feature.
+The preview commit changes only the test workflow.
+
+[Hosted Windows storage run](https://github.com/ewe-studios/ewe_platform/actions/runs/46144926975)
+[Todo server platform plan](features/37-todo-server-build-and-state/feature.md#windows-storage-and-server-completion)
+
+### Windows dependency checkout
+
+The first Windows jobs stop during the Git checkout for the pinned Durable Streams dependency.
+The retry uses a short Cargo home. It passes all 13 libSQL tests with zero ignored tests.
+The tests use the locked dependency graph and the UAT profile on Windows Server 2025.
+
+[Checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+[Passing libSQL job](https://github.com/ewe-studios/ewe_platform/actions/runs/46146043319/job/140982229052)
+
+### Windows file-store tests
+
+The locked UAT run passes 44 tests across the six file-store and caller targets.
+The new checks cover portable identifiers and legacy records.
+The atomic update test checks that the record directory has no temporary files after writes.
+The package plan restores the normal Windows database recipes.
+On macOS, 43 tests pass before the atomic test reports a full temporary volume.
+The same atomic test passes with a temporary directory on the build volume.
+
+[Windows file-store job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627441)
+
+### Windows Todo server restart
+
+The normal Todo server starts on a free loopback port on Windows.
+The test submits one Todo through the public action service and reads it through the Todo service.
+It stops the server, starts it on the same Unicode database path, and reads the saved record again.
+The same test passes on macOS.
+
+[Windows Todo process job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627669)
+
+### Nested workspace locks
+
+The hosted plan stops when Cargo rejects the first stale nested lock file.
+The local lock check passes all 37 tracked nested files after the repair.
+The hosted retry checks the database, HTTP, and Todo packages.
+The retry also checks the pinned tools on the hosted operating systems.
+
+[Lock issue](https://github.com/ewe-studios/ewe_platform/issues/1275)
+[Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659)
+
+### Todo request-arrival logging
+
+The native Todo server uses the shared HTTP request logger.
+The terminal record contains the request method, path, and client address when available.
+The Todo configuration omits query values, headers, and bodies.
+The focused middleware suite passes four tests, including the enabled and disabled query settings.
+The isolated Todo terminal smoke test remains in progress.
+
+[Request logger issue 1084](https://github.com/ewe-studios/ewe_platform/issues/1084)
+
+### Native package draft recovery
+
+The protected release job signs the approved 0.1.2 candidate.
+GitHub creates the draft, but the tag-based release lookup returns 404.
+The job stops before it uploads an asset or requests a Central deployment.
+The recovery change adds a draft lookup and a guarded dispatch for the same signed candidate.
+Public publication and consumer checks remain open.
+
+[Draft recovery](features/19-native-package-releases/feature.md#resume-the-approved-012-draft)

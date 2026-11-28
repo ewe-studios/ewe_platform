@@ -312,6 +312,26 @@ one holder in the Linux kernel (see `learnings.md`).
   `/dev/net/tun` and unprivileged user namespaces. #1095 stays open until that row is
   green on the runner.
 
+## The create stream burns the Durable Object CPU (2026-11-28)
+
+- `fix/create-cpu` (commits `c47b54ac6`, `21524c835`, `c28dd38ad`): the stream
+  bridges no longer wake their own consumer after the re-drive budget, and an
+  `Ignore` from a driving stream counts against that budget. Tests:
+  `parking_future_stream_does_not_self_wake_a_driving_stream`,
+  `ready_future_does_not_self_wake_a_driving_stream`,
+  `parking_future_stream_bounds_a_run_of_ignores` and
+  `create_readiness_parks_on_the_timer_once_per_attempt`.
+- Measurement: a fake container with 40 `NotListening` answers gives 42
+  fetches, 41 timer waits, 28 pulls and 4 progress points in 21 ms. The
+  readiness wait parks on the injected timer, so it is not a poll loop.
+- Live: a preview `sandbox_worker` still resets the Durable Object at
+  `cpuTime=62000`. The probes put the stall at the 795-byte `storage.put`
+  inside the create task; the storage promise's waker never fires. #1283.
+- The demo preview cannot create: its `/api/sandboxes` sends a bare JSON body to
+  the streaming `Create` route (#1284).
+- Next: move Durable Object storage writes off the valtron engine on wasm, then
+  run one create on a preview.
+
 ## The Cloudflare sandbox demo (2026-11-28)
 
 - The Worker re-exports the three Durable Object (DO) classes of

@@ -115,6 +115,51 @@ Move reusable logic from repository scripts into callable providers. Keep packag
 Providers may invoke Cargo, the project's Gradle wrapper, Xcode, and device tools through the task process interface.
 An installed framework command must work with the generated application and its declared dependencies outside the framework checkout.
 
+### Proposed shared application run tasks
+
+The application registers the tasks from `foundation_ui_native` in its own task set.
+The application supplies its server entry point, address, resource location, and supported targets.
+The provider owns the task names, argument checks, device selection, browser launch, and process handling.
+The application can add its own tasks beside these commands.
+
+| Command from the application directory | Expected result |
+|---|---|
+| `cargo run` | Run the default application operation. Todo serves its web application. |
+| `cargo run task serve` | Run the application server in this terminal. Print the browser address after the listener binds. |
+| `cargo run task web` | Open the configured server address in the default browser. Reuse the server that the developer starts with `serve`. |
+| `cargo run task android` | Select an Android device. Build, install, and open the application through the existing native provider. |
+| `cargo run task ios` | Select an Apple device on a supported host. Build, install, and open the application through the existing native provider. |
+| `cargo run task desktop` | Expose this command only when the application declares a supported desktop target and a launch provider. |
+
+```mermaid
+flowchart LR
+    User[Cargo command] --> App[Application task set]
+    App --> Shared[foundation_ui_native run tasks]
+    Shared --> Server[Application server]
+    Shared --> Browser[System browser]
+    Shared --> Devices[Existing device providers]
+```
+
+The application declares its capabilities once. Each command uses that declaration.
+
+Register the shared commands in the same `TaskSet` as the example commands.
+Use `TaskRunner` to dispatch both sets of names. Reject duplicate names during registration.
+Reuse the device selection and launch functions in `foundation_ui_native::tasks::project`.
+Use `foundation_ui_project` for application metadata. Keep the installed `ewe_ui` executable outside the application dependency graph.
+Use the existing server entry point directly. A server task must never start the default Cargo command recursively.
+The web task opens the published address, including its port and subpath. It leaves the foreground server under user control.
+
+1. Use the existing task registry and the native build, install, and device operations. Keep application code in the application.
+2. Preserve existing Todo address and database arguments. Support explicit device selection when several devices are available.
+3. Run the server in the foreground. Forward cancellation, stream output, report bind failures, and preserve the exit status.
+4. Pass paths and addresses as separate process arguments. Use the host browser launcher on Linux, macOS, and Windows.
+5. Report missing platform tools and unsupported targets before starting a build. Keep mobile tool dependencies out of the browser application.
+6. Exercise the public commands in Todo and a second application. Include an installed generator consumer outside the repository.
+7. Check paths with spaces, occupied ports, ambiguous device names, browser launch failures, and cancellation.
+8. Run portable task tests on Linux, macOS, and Windows. Check Apple launch behavior on macOS.
+
+The proposed change requires owner approval before implementation.
+
 ### Implement task operations in Rust
 
 Write task logic directly in reusable Rust functions. This includes file staging, argument validation, device selection, process supervision, and test assertions.
@@ -239,10 +284,13 @@ Both local and server hosts follow this sequence.
 - Android supplies a launch theme through the Ewe Android library. The generated manifest selects it.
 - The generated activity calls `installSplashScreen()` before `super.onCreate()`. It then displays the Ewe Compose host.
 - The Android theme uses the application icon and a configurable background. It selects the application theme after launch.
-- On iOS, the generator supplies the launch declaration and any required assets in the application target.
+- On iOS, the generator supplies a launch screen property list and a catalog with the named image and colors.
+- The iOS catalog fits the launch image in a 144-point square. It keeps the aspect ratio and transparency.
 - The iOS entry imports `EweUI` for the shared SwiftUI startup view.
 - Each host displays progress while the application starts. It displays an actionable error when startup fails.
 - Local hosts open the first view without a server address or a network connection.
+- Android server builds permit local Hypertext Transfer Protocol (HTTP) to the emulator address `10.0.2.2` only.
+- The iOS server debug build declares an HTTP exception for `127.0.0.1`. Other addresses use the platform transport rules.
 - Generate an application with its own name and icon. Launch it in both host modes on each platform.
 - Check a cold start in light and dark mode. Verify the transition to content and the startup error view.
 
@@ -270,6 +318,20 @@ dark = "#101820"
 6. Android uses the launch theme before Compose starts. iOS uses the named colors and image before SwiftUI starts.
 7. Build each platform with the defaults. Replace all three files and rebuild without cleaning.
 8. Inspect the installed launcher icon and capture the cold start in light and dark modes.
+
+#### iOS simulator evidence
+
+The operating system shows the launch artwork in [light mode](design/ios-server-splash-light.png) and [dark mode](design/ios-server-splash-dark.png).
+The generated server app shows [connection progress](design/ios-server-progress-light.png) before the first view.
+The server supplies the first view in [light mode](design/ios-server-content-light.png) and [dark mode](design/ios-server-content-dark.png).
+A malformed address shows the [startup error and recovery action](design/ios-server-invalid.png). The action opens the [first server view](design/ios-server-recovered.png).
+The on-device application starts without a server. Its [counter reaches one](design/ios-on-device-incremented.png) after one tap.
+
+#### Android emulator evidence
+
+The operating system shows the launch artwork in [light mode](design/android-server-splash-light.png) and [dark mode](design/android-server-splash-dark.png).
+A malformed address shows the [startup error](design/android-server-invalid.png).
+Select **Use default server** to open the [first server view](design/android-server-recovered.png).
 
 ## Human help and agent guide
 

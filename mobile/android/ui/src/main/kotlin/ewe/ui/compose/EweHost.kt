@@ -1,11 +1,18 @@
 package ewe.ui.compose
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
 import ewe.ui.android.OkHttpRpcClient
 import io.github.ewe_studios.ewe.core.ConnectSender
@@ -46,6 +53,7 @@ fun RemoteEweScreen(
     connections: ConnectionManager? = null,
     viewDataAction: String? = null,
     onAttached: (NativeCore, NodeStore) -> Unit = { _, _ -> },
+    onViewReady: (EventBridge) -> Unit = {},
 ) {
     EweHost(listOf(endpoint, initialPath, actionPath, transport, connections ?: ""), "Connecting…", modifier, theme) { host ->
         val client = OkHttpClient()
@@ -58,7 +66,10 @@ fun RemoteEweScreen(
         val manager = connections ?: factory.connectionManager().also { host.onClose(it::close) }
         val socket = (transport as? ActionTransport.WebSocket)?.let { socketTransport ->
             SocketActionConnection(manager, socketTransport.path, { host.apply(it, "action reply") },
-                { host.store.onError?.invoke("Transport", it.message.orEmpty()) }).also { host.onClose(it::close) }
+                { host.store.onError?.invoke("Transport", it.message.orEmpty()) }).also {
+                host.onClose(it::close)
+                host.awaitActionConnection = it::awaitReady
+            }
         }
         val sender = if (transport !is ActionTransport.Connect) socket ?: connection else {
             val network = NativeHttpClient(OkHttpRpcClient(client))
@@ -75,7 +86,9 @@ fun RemoteEweScreen(
         val hello = socket?.let { binding.helloFor(it.requestTag) } ?: binding.hello()
         connection.configure(hello)
         host.apply(requireNotNull(sender.send(hello)) { "Missing server capabilities" }, "capabilities")
-        host.loadView { connection.initial(initialPath) }
+        host.loadView(onInstalled = { onViewReady(checkNotNull(host.bridge)) }) {
+            connection.initial(initialPath)
+        }
     }
 }
 
@@ -88,12 +101,35 @@ fun LocalEweScreen(
     theme: EweTheme = EweTheme(),
     viewDataAction: String? = null,
     onAttached: (NativeCore, NodeStore) -> Unit = { _, _ -> },
+    onViewReady: (EventBridge) -> Unit = {},
 ) {
     EweHost(emptyList(), "Loading…", modifier, theme) { host ->
         val core = createCore()
         host.attach(core, null, viewDataAction = viewDataAction)
         onAttached(core, host.store)
         host.applyInitial(initialFrame(core))
+        onViewReady(checkNotNull(host.bridge))
+    }
+}
+
+/** Display a startup message and an optional recovery action. */
+@Composable
+fun EweStartupView(
+    message: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String = "Retry",
+    onAction: (() -> Unit)? = null,
+) {
+    Surface(modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        ) {
+            if (onAction == null) CircularProgressIndicator()
+            Text(message)
+            if (onAction != null) TextButton(onClick = onAction) { Text(actionLabel) }
+        }
     }
 }
 
@@ -109,7 +145,8 @@ private fun EweHost(
     val registry = remember { BehaviourRegistry.standard }
     val setup by rememberUpdatedState(start)
     var current by remember { mutableStateOf<ScreenHost?>(null) }
-    DisposableEffect(view, config) {
+    var attempt by remember(config) { mutableIntStateOf(0) }
+    DisposableEffect(view, config, attempt) {
         val store = NodeStore(
             MainGapTimer(), commands = SystemCommandHost(view), supportsBehaviour = registry::supports,
         )
@@ -118,17 +155,25 @@ private fun EweHost(
         host.start(setup)
         onDispose { host.close() }
     }
-    Surface(modifier.fillMaxSize()) {
-        Column {
-            val host = current
-            val status = host?.status ?: loading
-            if (status.isNotEmpty()) {
-                Text(status)
-                if (host?.store?.recovery != null && status != loading) {
-                    androidx.compose.material3.TextButton(onClick = { host.start { it.retryView() } }) { Text("Retry") }
+    val host = current
+    val bridge = host?.bridge
+    if (host == null || bridge == null || !host.ready) {
+        val status = host?.status ?: loading
+        if (status == loading) EweStartupView(status, modifier)
+        else EweStartupView(status, modifier, onAction = { attempt += 1 })
+    } else {
+        Surface(modifier.fillMaxSize()) {
+            val status = host.status
+            val layout = if (status.isNotEmpty()) Modifier.statusBarsPadding() else Modifier
+            Column(layout) {
+                if (status.isNotEmpty()) {
+                    Text(status)
+                    if (host.store.recovery != null && status != loading) {
+                        TextButton(onClick = { host.start { it.retryView() } }) { Text("Retry") }
+                    }
                 }
+                EweScreen(host.store, bridge, behaviours = registry, theme = theme, graphics = host.graphics)
             }
-            host?.bridge?.let { EweScreen(host.store, it, behaviours = registry, theme = theme, graphics = host.graphics) }
         }
     }
 }
@@ -136,6 +181,9 @@ private fun EweHost(
 private class ScreenHost(val store: NodeStore, private val loading: String) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val cleanup = mutableListOf<() -> Unit>(store::close)
+    var awaitActionConnection: suspend () -> Unit = {}
+    var ready by mutableStateOf(false)
+        private set
     var status by mutableStateOf(loading)
         private set
     var graphics: (() -> io.github.ewe_studios.ewe.core.NativeGraphics)? = null
@@ -213,9 +261,16 @@ private class ScreenHost(val store: NodeStore, private val loading: String) : Au
         check(store.receive(frame)) { "Invalid $name frame: ${store.reports.lastOrNull()}" }
     }
 
-    suspend fun loadView(load: suspend () -> ByteArray) {
-        val loader = store.registerLoader(scope, load = load)
-        loader.onInstalled = { status = "" }
+    suspend fun loadView(onInstalled: () -> Unit, load: suspend () -> ByteArray) {
+        val loader = store.registerLoader(scope) {
+            awaitActionConnection()
+            load()
+        }
+        loader.onInstalled = {
+            ready = true
+            status = ""
+            onInstalled()
+        }
         loader.open()
     }
 
@@ -225,8 +280,9 @@ private class ScreenHost(val store: NodeStore, private val loading: String) : Au
     }
 
     fun applyInitial(frame: ByteArray) {
-        if (status == loading) status = ""
         apply(frame, "initial")
+        ready = true
+        if (status == loading) status = ""
     }
 
     override fun close() {
@@ -236,7 +292,7 @@ private class ScreenHost(val store: NodeStore, private val loading: String) : Au
             try {
                 close()
             } catch (error: Exception) {
-                if (failure == null) failure = error else failure?.addSuppressed(error)
+                if (failure == null) failure = error else failure.addSuppressed(error)
             }
         }
         cleanup.clear()

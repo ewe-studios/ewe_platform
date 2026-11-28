@@ -21,12 +21,32 @@ pub mod metal;
 mod surfaces;
 #[cfg(any(target_os = "android", target_os = "linux"))]
 pub mod vulkan;
-pub use surfaces::{RenderHost, SurfaceId};
+pub use surfaces::{check_surface_extent, RenderHost, SurfaceId};
+
+/// Host policy for the graphics instances that the service owns.
+#[derive(Clone, Copy, Debug)]
+pub struct OwnedInstanceFlags(pub wgpu::InstanceFlags);
+
+impl OwnedInstanceFlags {
+    /// Remove Vulkan debug utilities on the Ranchu emulator.
+    #[must_use]
+    pub fn for_android(mut self, is_ranchu: bool, is_emulator: bool) -> Self {
+        if is_ranchu && is_emulator {
+            self.0.remove(wgpu::InstanceFlags::DEBUG);
+        }
+        self
+    }
+}
 
 /// Requested features and limits apply to this host's single device.
 #[derive(Clone, Debug)]
 pub struct GpuConfig {
     pub features: wgpu::Features,
+    /// Requested device limits.
+    ///
+    /// The device requests the adapter's two-dimensional texture limit.
+    /// `max_texture_dimension_2d` is the fallback for an adapter that reports
+    /// no limit. Its default is 2048 pixels, the WebGPU downlevel default.
     pub limits: wgpu::Limits,
     pub backends: wgpu::Backends,
     /// The default queue accepts 64 waiting commands. Further callers await capacity.
@@ -46,6 +66,44 @@ impl Default for GpuConfig {
     }
 }
 
+impl GpuConfig {
+    /// Return the surface extent limit for one adapter report.
+    ///
+    /// A non-zero adapter report wins. A zero report uses the configured
+    /// fallback, `limits.max_texture_dimension_2d`. The fallback default is
+    /// 2048 pixels, the WebGPU downlevel default.
+    #[must_use]
+    pub fn surface_extent_limit(&self, adapter: u32) -> u32 {
+        if adapter > 0 {
+            adapter
+        } else {
+            self.limits.max_texture_dimension_2d
+        }
+    }
+
+    /// Return the limits to request from one adapter.
+    fn requested_limits(&self, adapter: &wgpu::Limits) -> wgpu::Limits {
+        let mut limits = self.limits.clone();
+        limits.max_texture_dimension_2d =
+            self.surface_extent_limit(adapter.max_texture_dimension_2d);
+        limits
+    }
+}
+
+/// Compare requested limits against an adapter report.
+///
+/// A zero two-dimensional texture report counts as absent, so the configured
+/// fallback applies.
+fn check_adapter_limits(reported: &wgpu::Limits, requested: &wgpu::Limits) -> bool {
+    if reported.max_texture_dimension_2d == 0 {
+        let mut comparable = reported.clone();
+        comparable.max_texture_dimension_2d = requested.max_texture_dimension_2d;
+        requested.check_limits(&comparable)
+    } else {
+        requested.check_limits(reported)
+    }
+}
+
 #[derive(Debug, Clone, derive_more::Display, derive_more::Error)]
 pub enum GpuError {
     #[display("The host graphics service has stopped")]
@@ -54,6 +112,10 @@ pub enum GpuError {
     Unavailable(#[error(not(source))] String),
     #[display("The requested features or limits exceed the adapter capabilities")]
     Unsupported,
+    #[display(
+        "The surface extent {width} by {height} exceeds the maximum texture dimension {limit}"
+    )]
+    ExtentUnsupported { width: u32, height: u32, limit: u32 },
     #[display("The graphics device was lost")]
     DeviceLost,
     #[display("The registered surface has been removed")]
@@ -142,18 +204,17 @@ impl GraphicsDevice {
             .request_adapter(&wgpu::RequestAdapterOptions::default())
             .await
             .map_err(|e| GpuError::Unavailable(e.to_string()))?;
+        let reported = adapter.limits();
+        let requested = config.requested_limits(&reported);
         if !adapter.features().contains(config.features)
-            || !config.limits.check_limits(&adapter.limits())
+            || !check_adapter_limits(&reported, &requested)
         {
             return Err(GpuError::Unsupported);
         }
-        // Surface dimensions use the adapter's native resolution.
-        let mut limits = config.limits.clone();
-        limits.max_texture_dimension_2d = adapter.limits().max_texture_dimension_2d;
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 required_features: config.features,
-                required_limits: limits,
+                required_limits: requested,
                 ..Default::default()
             })
             .await
@@ -217,26 +278,34 @@ impl GpuService {
         }
         #[cfg(target_family = "wasm")]
         browser::ensure_available()?;
+        let flags = ctx
+            .get::<OwnedInstanceFlags>()
+            .map_or_else(wgpu::InstanceFlags::default, |policy| policy.0);
         let (work, receiver) = async_channel::bounded(config.queue_capacity);
         let (finished, stopped) = async_channel::bounded(1);
         #[cfg(not(target_family = "wasm"))]
         std::thread::Builder::new()
             .name("foundation-ui-gpu".into())
             .spawn(move || {
-                futures_lite::future::block_on(Self::drive(config, receiver, provider));
+                futures_lite::future::block_on(Self::drive(config, receiver, provider, flags));
                 drop(finished);
             })
             .map_err(|e| GpuError::Unavailable(e.to_string()))?;
         #[cfg(target_family = "wasm")]
         wasm_bindgen_futures::spawn_local(async move {
-            Self::drive(config, receiver, provider).await;
+            Self::drive(config, receiver, provider, flags).await;
             drop(finished);
         });
         Ok((*ctx.get_or_insert(Self { work, stopped })).clone())
     }
-    fn owner(config: GpuConfig, provider: Arc<dyn DeviceProvider>) -> GpuOwner {
+    fn owner(
+        config: GpuConfig,
+        provider: Arc<dyn DeviceProvider>,
+        flags: wgpu::InstanceFlags,
+    ) -> GpuOwner {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: config.backends,
+            flags,
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
         GpuOwner {
@@ -249,8 +318,13 @@ impl GpuService {
             leased_texture: None,
         }
     }
-    async fn drive(config: GpuConfig, receiver: Receiver<Work>, provider: Arc<dyn DeviceProvider>) {
-        let mut owner = Self::owner(config, provider);
+    async fn drive(
+        config: GpuConfig,
+        receiver: Receiver<Work>,
+        provider: Arc<dyn DeviceProvider>,
+        flags: wgpu::InstanceFlags,
+    ) {
+        let mut owner = Self::owner(config, provider, flags);
         while let Ok(job) = receiver.recv().await {
             job(&mut owner).await;
         }

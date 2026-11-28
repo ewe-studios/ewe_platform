@@ -36,7 +36,9 @@ impl From<GpuError> for GraphicsError {
             GpuError::Unsupported => Self::Unsupported,
             GpuError::DeviceLost => Self::DeviceLost,
             GpuError::StaleSurface => Self::StaleSurface,
-            GpuError::IncompatibleSurface => Self::IncompatibleSurface,
+            GpuError::ExtentUnsupported { .. } | GpuError::IncompatibleSurface => {
+                Self::IncompatibleSurface
+            }
             GpuError::Suspended => Self::Suspended,
             GpuError::Cancelled => Self::Cancelled,
         }
@@ -46,6 +48,28 @@ impl From<GpuError> for GraphicsError {
 #[derive(uniffi::Object)]
 pub struct NativeGraphics {
     service: GpuService,
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn configure_android_host(ctx: &Ctx) {
+    use foundation_ui_gpu::OwnedInstanceFlags;
+    use std::ffi::CStr;
+
+    fn property_is(name: &CStr, expected: &CStr) -> bool {
+        let mut value = [0; libc::PROP_VALUE_MAX as usize];
+        // SAFETY: Android writes at most PROP_VALUE_MAX bytes, with a final zero.
+        let length = unsafe { libc::__system_property_get(name.as_ptr(), value.as_mut_ptr()) };
+        // SAFETY: A positive length means Android wrote a zero-terminated value.
+        length > 0 && unsafe { CStr::from_ptr(value.as_ptr()) } == expected
+    }
+
+    // Ranchu can fail when wgpu names Vulkan objects through VK_EXT_debug_utils.
+    // Keep validation and omit that extension for the affected emulator only.
+    let flags = OwnedInstanceFlags(wgpu::InstanceFlags::default()).for_android(
+        property_is(c"ro.hardware", c"ranchu"),
+        property_is(c"ro.boot.qemu", c"1"),
+    );
+    drop(ctx.get_or_insert(flags));
 }
 
 impl NativeGraphics {
@@ -61,6 +85,8 @@ impl NativeGraphics {
 #[derive(uniffi::Object)]
 pub struct NativeDrawingTarget {
     target: target::Target,
+    #[cfg(target_os = "android")]
+    retired: std::sync::atomic::AtomicBool,
 }
 #[derive(uniffi::Object)]
 pub struct NativeDrawingSurface {
@@ -77,6 +103,14 @@ impl RenderHost for DrawingHost {
     fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }
+    #[cfg(target_os = "android")]
+    fn is_live(&self) -> bool {
+        !self
+            .target
+            .retired
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
     fn create_surface(
         &self,
         instance: &wgpu::Instance,
