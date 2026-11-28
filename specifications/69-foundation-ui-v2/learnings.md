@@ -2028,3 +2028,9 @@ The delayed body test reads all seven bytes at `2568886b0`.
 The simulator records spoken content and focus with its accessibility service.
 The physical handoffs retain the steps for activation, speech cadence, and focus.
 The owner defers those physical checks from this closeout.
+
+### Keep the standalone sandbox demo lock current
+
+A nested example lock can still name an old local crate version after a workspace merge.
+The Plan checks the sandbox demo lock even when the workflow selects only HTTP and Todo.
+The scratch resolution updates the local database crate and preserves the other dependency entries.

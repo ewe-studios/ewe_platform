@@ -10,7 +10,7 @@ The 36 indexed features and their verified scenarios remain in the checkpoints.
 
 | Gate | Remaining proof |
 |---|---|
-| Affected platform recipes and pinned tools | The pinned tool check passes on Linux, macOS, and Windows. All nine database recipes pass. Five Linux baseline packages pass on the replay. The current Linux HTTP and Todo recipes await runners. See the [exact source revisions and test counts](#exact-pinned-tool-checks). |
+| Affected platform recipes and pinned tools | The pinned tool check passes on Linux, macOS, and Windows. All nine database recipes pass. Five Linux baseline packages pass on the replay. The current Linux HTTP and Todo run stops at a stale sandbox demo lock. See the [exact source revisions and test counts](#exact-pinned-tool-checks). |
 | macOS Hypertext Transfer Protocol (HTTP) | The hosted package recipes pass 248 default and 251 `multi,quic` tests. The slow event-stream case passes in both recipes. Each recipe has one existing ignored documentation test. [Hosted job](https://github.com/ewe-studios/ewe_platform/actions/runs/46122965004/job/140911712754) · [Issue 546](https://github.com/ewe-studios/ewe_platform/issues/546) |
 | Windows HTTP and browser | Windows HTTP passes both portable recipes with 82 tests each. The plan now enables those recipes. Unix serves HTTP with the existing server tests. The portable browser recipe passes on Windows. The combined plan still needs that recipe. [Issue 531](https://github.com/ewe-studios/ewe_platform/issues/531) · [Portable recipes](https://github.com/ewe-studios/ewe_platform/issues/1203) · [Browser fixture](https://github.com/ewe-studios/ewe_platform/issues/1210) |
 | Windows database and Todo server | The current Windows tests pass 13 libSQL and 44 file-store checks. The production Todo binary binds, writes, restarts, and reads its saved record. Issues 519 and 1194 close. The full package recipes have a separate run. [Current coverage](#current-storage-and-todo-platform-checks) |
@@ -609,7 +609,8 @@ The delayed request body test passes locally on macOS and Linux at this revision
 The Linux result uses the pinned compiler in the cached continuous integration image.
 The two local macOS Todo process tests also pass.
 They check safe request logging and recovery of a saved record after a restart.
-The full hosted Linux recipes remain queued.
-[Earlier Linux HTTP result](https://github.com/ewe-studios/ewe_platform/actions/runs/46152954791) · [Current Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683)
+The hosted Plan fails before the Linux package jobs.
+Its sandbox demo lock lists the local database crate at 0.0.11. The resolved version is 0.0.13.
+[Earlier Linux HTTP result](https://github.com/ewe-studios/ewe_platform/actions/runs/46152954791) · [Current Linux Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683/job/141024735362)
 
 [Current package and toolchain run](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659) · [Linux baseline replay](https://github.com/ewe-studios/ewe_platform/actions/runs/46150406097)

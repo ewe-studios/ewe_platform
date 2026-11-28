@@ -2724,8 +2724,10 @@ At `2568886b0`, the delayed HTTP body test passes on macOS and in the Linux cont
 Both runs use the locked user acceptance test profile. Each run passes one test with zero ignores.
 The macOS Todo process target passes two tests with zero ignores.
 It checks safe request logging and a saved record after restart.
-The full hosted Linux HTTP and Todo jobs await runners.
-[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683)
+The hosted Plan fails before the Linux HTTP and Todo jobs.
+The new sandbox demo uses a stale lock for the local database crate.
+A scratch metadata check regenerates a one-line change from version 0.0.11 to 0.0.13.
+[Hosted Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683/job/141024735362)
 
 ### Physical VoiceOver scope for the current closeout
 
