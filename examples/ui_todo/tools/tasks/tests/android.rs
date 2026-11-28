@@ -53,6 +53,7 @@ impl TaskProcess for FakeProcess {
                             .nth(1)
                             .expect("Cargo argument")
                     };
+                    assert!(!command.args.iter().any(|flag| flag == "-o"));
                     let directory = std::path::PathBuf::from(after("--target-dir"));
                     let package = after("-p").to_string_lossy();
                     for triple in ["aarch64-linux-android", "x86_64-linux-android"] {

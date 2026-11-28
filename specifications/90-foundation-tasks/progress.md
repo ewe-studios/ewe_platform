@@ -641,3 +641,11 @@ The property list launch declaration shows the iOS artwork in both appearances. 
 The signed Android release app opens its default emulator address and recovers from a malformed address with the exact-host policy.
 The installed iOS Release app reaches its loopback default on iOS 27.0 with no transport exception.
 The design records both system launch appearances, the first view, and recovery from a startup error.
+
+
+## Spec 90 worktree consolidation
+
+The archived startup and generator tests are in `work/spec90` at `81e999398`.
+Combined keeps the later startup behavior introduced in `640d1436f` and the later native host fixes.
+The Android game fixture keeps image columns in the image coordinate type.
+The staging test checks that the build does not request the cargo-ndk output copy.

@@ -439,3 +439,10 @@ The Android emulator can return a black guest capture with host graphics. Softwa
 The dark launch test holds the system splash with a temporary callback. It compares the packaged launch resources with the product.
 The installed Android Release app rejects its default HTTP address without an exception.
 The Android server manifest names one emulator host in both build configurations. All other hosts retain the platform default.
+
+
+## Spec 90 worktree consolidation
+
+The earlier Android draft prepares both architecture files before it publishes either file.
+The later implementation uses isolated Cargo targets and selects the requested library.
+The older two-file preparation stays available for later review in [the Android task snapshot](https://github.com/ewe-studios/ewe_platform/blob/81e9993985b6a59f769806904e098d4c35197b13/backends/foundation_ui_native/src/tasks/android.rs).
