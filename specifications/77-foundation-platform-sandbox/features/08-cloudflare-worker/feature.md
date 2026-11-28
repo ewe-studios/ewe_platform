@@ -39,10 +39,12 @@ sandbox.stop().await?;
 This is MVP-B: the control plane runs in a DO, the slave runs in the DO's container, and
 the caller uses the same `SandboxProvider` API as on a host.
 
-The second substrate of decision D16 shares this Worker. `ModelSlaveDo` answers the same
-`SlaveService` with one model turn for each `exec`. A `SandboxSpec` with the driver
-`cloudflare-do` starts no container; its calls reach the slave DO through the `SLAVE` service
-binding. The library part is feature 07, section 6.10.
+**The model slave is removed by spec 92 feature 08 (2026-11-28).** The earlier design gave
+this Worker a second substrate: a DO class that answered `SlaveService` with one model turn
+for each `exec`, reached through the `SLAVE` service binding. Decision D16 is superseded. The
+Worker now hosts the `foundation_ai_agentrpc` DO class instead. That class serves instances,
+turns and `GetCapabilities` (spec 83 feature 06). It is not a sandbox, and a turn does not
+travel on `exec`.
 
 This feature owns the two supported Cloudflare deployment paths. The Rust deployer in
 `foundation_deployment_cloudflare` is the primary path. The manual `wrangler` adapter is a
@@ -61,8 +63,6 @@ deployment surface; it does not own one.
   by `wrangler`."
 - **S7**: "A caller with a `Provider` starts a Cloudflare sandbox."
 - **S8**: "The two deploy paths apply the same plan and give the same Worker."
-- **S9**: "A caller creates a sandbox whose slave is a model DO; no container starts, and a
-  command answers with one model turn."
 
 | # | Use case | Actor | Trigger | Result |
 |---|---|---|---|---|
@@ -74,7 +74,6 @@ deployment surface; it does not own one.
 | U6 | Deploy | operator | `CloudflareDeployer::deploy`, or `npx wrangler deploy` | The Worker, the DO classes, the image and the routes exist. |
 | U7 | Provider | orchestration code | `SandboxDeploymentProvider::cloudflare(control)` | A `SandboxDeploymentHandle`. |
 | U8 | Check a deploy | operator | `CloudflareDeployer::status` | The deployment state and the Worker URL. |
-| U9 | Route a model sandbox | Worker | `Create` with driver `cloudflare-do` | `SandboxDo` launches no container; the slave is the `SLAVE` binding. |
 
 ## 3. Bounded context
 
@@ -90,8 +89,6 @@ adapters, the end-to-end tests, the Cloudflare `Provider` constructor.
 | Worker entry | The `fetch` handler. | `infrastructure/sandbox_worker/src/lib.rs` |
 | `SandboxDo` | The DO class of one sandbox. Holds a `DoControlPlane`. | `src/sandbox_do.rs` (wrapper only) |
 | `SandboxIndexDo` | One DO (name `index`) with the list of sandboxes. | `src/index_do.rs` |
-| `ModelSlaveDo` | The DO class of one model slave (decision D16). Holds a `ModelSlave` of feature 07. | `src/model_slave_do.rs` (wrapper only) |
-| Model key | The secret that one model API call uses. | the operator, through a `SecretRef` in the plan |
 | Index entry | Sandbox ID to `SandboxInfo`. | `SandboxIndexDo` storage |
 | Worker token | The secret `SANDBOX_TOKEN`. | the operator |
 | Container image | The image with `agent-slave`. | `infrastructure/sandbox_worker/Dockerfile` |
@@ -166,12 +163,15 @@ Links to other entities: the deployed Worker's bindings and DO migrations equal 
 | I11 | `FoundationCloudflareDeployer` is the primary path. `WranglerCloudflareDeployer` is a supported fallback. The deploy task selects the foundation path when no adapter is named. |
 | I12 | The plan holds secret names and sources, never secret values. A printed plan has no credential. |
 | I13 | A failed deploy leaves the previous Worker live. `rollback` is idempotent. |
-| I14 | A `SandboxSpec` with the driver `cloudflare-do` starts no container. Every plan names the `SLAVE` binding and the `ModelSlaveDo` class. The model slave gives no operating-system isolation, and the README says so. |
+
+The D16 invariant I14 (a model sandbox starts no container) is removed by spec 92 feature 08
+(2026-11-28). The model and agent service lives in the `foundation_ai_agentrpc` DO class;
+spec 83 feature 06 owns it.
 
 ### 4.3 Must have
 
-- `infrastructure/sandbox_worker` with `SandboxDo`, `SandboxIndexDo`, `ModelSlaveDo`, the
-  entry, the `wrangler.toml`, the `Dockerfile`, the README.
+- `infrastructure/sandbox_worker` with `SandboxDo`, `SandboxIndexDo`, the entry, the
+  `wrangler.toml`, the `Dockerfile`, the README.
 - `shared::cloudflare::routing`.
 - `ProviderId::CloudflareContainer` and `SandboxDeploymentProvider::cloudflare`.
 - `CloudflareDeployer`, `DeploymentPlan`, `DeploymentOutcome`, `DeploymentStatus`,
@@ -274,17 +274,9 @@ Feature: Cloudflare Worker
     When the plan is printed
     Then the secret value is absent
 
-  Scenario: A model sandbox starts no container
-    Given a client that creates a sandbox with the driver cloudflare-do
-    When the sandbox is created and a command runs
-    Then no container starts for that sandbox
-    And "docker ps" names no container that the sandbox created
-
-  Scenario: A model slave runs one turn
-    Given the Worker points the model backend at the local fake model server
-    When the caller runs ["echo", "hello"] in a model sandbox
-    Then stdout is the answer of the fake model server
-    And the exit code is 0
+# The earlier "A model sandbox starts no container" and "A model slave runs one turn"
+# scenarios are removed by spec 92 feature 08 (2026-11-28). Spec 83 feature 06 tests the
+# foundation_ai_agentrpc DO class.
 ```
 
 ## 6. Technical breakdown
@@ -327,8 +319,6 @@ explicit line; add the line if the pattern does not cover it).
 | `src/lib.rs` | The `fetch` entry. |
 | `src/sandbox_do.rs` | `#[durable_object] pub struct SandboxDo`. |
 | `src/index_do.rs` | `#[durable_object] pub struct SandboxIndexDo`. |
-| `src/model_slave_do.rs` | `#[durable_object] pub struct ModelSlaveDo`: builds `WorkerStorage`, `WorkerModelClient` and `ModelSlave`, and calls `ModelSlave::handle`. |
-| `src/model_client.rs` | `WorkerModelClient`: `CloudflareAi` calls the `AI` binding; `OpenRouter` sends one streaming HTTP request to `base_url` with the key from the `Ctx` environment entry. |
 | `wrangler.toml` | Section 6.5. |
 | `Dockerfile` | Section 6.6. |
 | `README.md` | Deploy and token steps. |
@@ -370,20 +360,17 @@ builds the response `ReadableStream` from it and holds it for the life of the re
 ID comes from storage; feature 07, section 6.6), then `on_alarm()`.
 Nothing else.
 
-`DoControlPlane` registers both drivers of feature 07: `CloudflareContainerDriver` and
-`CloudflareDoDriver`. The `SandboxSpec` decides which one launches the sandbox (feature 02).
-The token check of the Worker entry covers both.
+`DoControlPlane` registers the container driver of feature 07 (`CloudflareContainerDriver`).
+The token check of the Worker entry covers it.
 
 The DO name is not in `worker::State` directly; the Worker entry sends it in the header
 `x-ewe-sandbox-id` on each forwarded request, and the DO checks that it parses as a
 `SandboxId`.
 
-**`ModelSlaveDo`.** Holds `state`, `env` and a `OnceCell<ModelSlave>`. On the first request
-it builds `WorkerStorage` from the state, a `WorkerModelClient` from `env` and the
-`ModelConfig` that the deployed plan gives, and a `ModelSlave` (feature 07, section 6.10);
-then it calls `ModelSlave::handle(request)`. Its DO name is the sandbox id of the control DO
-that uses it, so one sandbox has one model slave. `alarm` does nothing: a model slave has
-no timer.
+**The `foundation_ai_agentrpc` DO class.** The earlier `ModelSlaveDo` is removed by spec 92
+feature 08 (2026-11-28). The Worker hosts the `foundation_ai_agentrpc` DO class instead. It
+serves instances, turns and `GetCapabilities` (spec 83 feature 06). It does not answer
+`exec`, and it is not a sandbox.
 
 **`SandboxIndexDo`.** Storage keys `sbx:<id>` with the JSON `SandboxInfo`. It serves three
 internal paths (not part of `SandboxService`): `PUT /index/<id>` (body: `SandboxInfo`),
@@ -439,18 +426,13 @@ class_name = "SandboxDo"
 name = "SANDBOX_INDEX"
 class_name = "SandboxIndexDo"
 
-# The model slave of decision D16.
-[[durable_objects.bindings]]
-name = "SLAVE"
-class_name = "ModelSlaveDo"
-
-# The Cloudflare Model API. Only the `CloudflareAi` backend uses it.
+# The Workers AI provider of the agent-rpc DO class (spec 83 feature 06).
 [ai]
 binding = "AI"
 
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["SandboxDo", "SandboxIndexDo", "ModelSlaveDo"]
+new_sqlite_classes = ["SandboxDo", "SandboxIndexDo"]
 
 [[containers]]
 class_name = "SandboxDo"
@@ -473,8 +455,9 @@ the value of the Cloudflare minimal example, `instance: "lite"`); `SandboxSpec.v
 The token: `npx wrangler secret put SANDBOX_TOKEN`; for `wrangler dev`, a `.dev.vars` file
 that is in `.gitignore`.
 
-The `SLAVE` class starts no container. The `CloudflareAi` backend uses the `AI` binding and
-no key. A Worker with the `OpenRouter` backend also sets `MODEL_API_KEY`.
+The `SLAVE` binding and its DO class are removed by spec 92 feature 08 (2026-11-28). The
+`ai_agentrpc` DO class of spec 83 feature 06 is added to this Worker; that feature names its
+class and its binding. The `AI` binding serves that class.
 
 ### 6.6 The image
 
@@ -636,11 +619,14 @@ the Docker client, the command runner (wrangler only), the secret store and the 
 missing entry is `HostNotConfigured`. Tests use fakes.
 
 **The sandbox plan.** `DeploymentPlan::sandbox_worker()` returns the plan of sections 6.5
-and 6.6: Worker `ewe-sandbox`, bindings `SANDBOX`, `SANDBOX_INDEX`, `SLAVE` and `AI`, the
-three DO classes, the `containers` entry with class `SandboxDo`, image `./Dockerfile`,
-`max_instances 10`, `instance_type "lite"`, and the `SANDBOX_TOKEN` secret. The
-`MODEL_API_KEY` secret is in the plan only when the model backend is `OpenRouter`.
+and 6.6: Worker `ewe-sandbox`, bindings `SANDBOX`, `SANDBOX_INDEX` and `AI`, the two sandbox
+DO classes, the `containers` entry with class `SandboxDo`, image `./Dockerfile`,
+`max_instances 10`, `instance_type "lite"`, and the `SANDBOX_TOKEN` secret.
 `wrangler.toml` is a view of this plan for the manual path; the plan is the source of truth.
+
+The `SLAVE` binding and the `MODEL_API_KEY` secret left the sandbox plan with decision D16
+(spec 92 feature 08, 2026-11-28). The `ai_agentrpc` DO class of spec 83 feature 06 brings its
+own bindings and secrets in its own plan.
 
 **The agent-rpc plan.** Spec 83 feature 06 builds its own `DeploymentPlan` with its Worker
 name, bindings, DO migrations and container class, and calls the same `CloudflareDeployer`.
@@ -671,8 +657,6 @@ Property tests (`proptest`, from the workspace dependency list, with a fixed see
 | I4 | `e2e_cloudflare_large_stream` (20 MB of output arrives in order with flat client memory) | the same | identity |
 | "Stop destroys the container" | `e2e_cloudflare_stop` (checks `docker ps` for the container that `wrangler dev` made) | the same | conservation |
 | I9, "The slave and the Worker have the same version" | `e2e_cloudflare_versions` | the same | identity |
-| I14, "A model sandbox starts no container", "A model slave runs one turn" | `e2e_cloudflare_model_sandbox`: create with the driver `cloudflare-do`; `docker ps` shows no new container; `["echo", "hello"]` answers the text of the fake model server; `write_file` and `read_file` work; a restart of `wrangler dev` finds the file table | the same | expected outcome, conservation |
-| I14, the token check on the slave path | `e2e_cloudflare_model_token`: a client with no token and a model sandbox | the same | expected outcome |
 | restart of a DO | `e2e_cloudflare_restart`: create; stop and start `wrangler dev` with the same state directory (`--persist-to`); then `Get`. The test reads `docker ps` first to know which case it is in: the container survived (then `Get` must give `Ready`, and a new command must work, with no second `Prepare` in the slave) or it did not (then `Get` must give `NotFound`, and `List` must be empty). Each case has one exact expected result. | the same | expected outcome |
 | "A provider starts a Cloudflare sandbox" | `provider_e2e_cloudflare` | `backends/foundation_sandbox/tests/provider/` | example |
 | I10, "Both deployers apply one plan" | `deploy_plan_parity` (both adapters receive the same `DeploymentPlan`; their recorded calls name the same Worker, bindings, migrations, container class and routes) | `foundation_deployment_cloudflare/tests/deploy_plan.rs` | identity |
@@ -683,11 +667,9 @@ Property tests (`proptest`, from the workspace dependency list, with a fixed see
 | foundation adapter | `foundation_deploy_mock` (a fake API and Docker client; each step in order) | the same | example |
 | wrangler adapter | `wrangler_deploy_command_lines` (a fake `CommandRunner`; the generated `wrangler.toml`, the deploy command and the secret commands) | the same | example |
 
-The model tests need no model key. `test/run.sh` starts a local fake model server: one small
-HTTP server that answers each request with a fixed text. The test plan sets
-`ModelBackend::OpenRouter { base_url }` to that server. This fake is the only local form of
-the model service; a real model API is a manual step, as the real-network deploy is. Record
-the date and the result in `progress.md`.
+The model sandbox tests (`e2e_cloudflare_model_sandbox` and `e2e_cloudflare_model_token`) are
+removed by spec 92 feature 08 (2026-11-28). Spec 83 feature 06 tests the `ai_agentrpc` DO
+class.
 
 The `e2e_cloudflare` tests need `wrangler`, `worker-build` and Docker. They read
 `EWE_SANDBOX_WORKER_URL` and `EWE_SANDBOX_WORKER_TOKEN`; when the URL is not set they print
@@ -728,6 +710,7 @@ cargo test -p foundation_deployment_cloudflare --profile uat deploy_
 - The README tells an operator how to deploy and how to set the token.
 - Both deploy paths apply one plan. The foundation path is the default; the `wrangler` path
   is a tested fallback.
-- A model sandbox of the driver `cloudflare-do` runs with no container and answers each
-  `exec` with one model turn (decision D16, feature 07 section 6.10).
 - `progress.md` records MVP-B and the manual deploy result.
+
+The earlier D16 condition (a `cloudflare-do` sandbox answers each `exec` with a model turn) is
+removed by spec 92 feature 08 (2026-11-28). The `foundation_ai_agentrpc` DO class replaces it.

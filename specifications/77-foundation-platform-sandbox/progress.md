@@ -153,11 +153,11 @@ Two corrections from the owner changed the design.
    `Provider` facades are in `src/providers/`, behind the `provider` feature. Only the
    `Provider` trait stays in `foundation_deployment_platform`. Decisions D1, D4 and D11 are
    revised.
-3. **A Cloudflare slave may be another Durable Object (DO).** That DO answers
-   `SlaveService` with agent turns against OpenRouter or the Cloudflare Model API. The
-   driver id is `cloudflare-do`. It gives no operating-system isolation. Decision D16,
-   feature 07 section 6.10, and feature 08's Worker hosts the class `ModelSlaveDo` beside
-   `SandboxDo` and `SandboxIndexDo`.
+3. **(Superseded 2026-11-28 by spec 92 feature 08.)** A Cloudflare slave may be another
+   Durable Object (DO). That DO answers `SlaveService` with agent turns against OpenRouter or
+   the Cloudflare Model API. The driver id is `cloudflare-do`. It gives no
+   operating-system isolation. Decision D16, feature 07 section 6.10, and feature 08's Worker
+   hosts the class `ModelSlaveDo` beside `SandboxDo` and `SandboxIndexDo`.
 
 ## Feature 01: the slave core (2026-11-25)
 
@@ -458,6 +458,9 @@ commit is the record.
 
 The feature 07 and feature 08 documents now agree with decision D16. One part was not
 written down before: where each piece lives.
+
+**Historical record (2026-11-25). Superseded 2026-11-28 by spec 92 feature 08.** A model
+runtime is not a sandbox, and a turn does not travel on `exec`.
 
 | Piece | Owner |
 |---|---|
