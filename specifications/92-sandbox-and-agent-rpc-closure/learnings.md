@@ -218,3 +218,38 @@ device attach is a missing configuration step, not a missing command-line flag.
 A third trap: the guest kernel does not configure its own interface. The driver writes
 `ewe.net=<address>/<prefix>,<gateway>` to the kernel command line, and the slave sets
 the address, netmask, up flag and default route before it serves.
+
+## The create burns the Durable Object CPU (2026-11-28)
+
+The deployed Worker answered `starting` and then the Durable Object was reset
+after 66.5 s. The limit is 60 s. A direct deployed `sandbox_worker` reproduced
+it: `outcome=exceededCpu`, `cpuTime=62000`.
+
+**The readiness wait is not the burn.** A fake container that answers
+`NotListening` 40 times and then serves the slave (`tests/cloudflare/control.rs`)
+shows 42 fetches (two per attempt, because the typed `Info` client retries one
+transport error), 41 timer waits, 28 `CreateStream` pulls, 4 progress points
+and 21 ms. Each retry parks on the injected timer.
+
+**Two bridge bugs.** The stream-to-future bridges re-drove a driving stream on
+`Wait` and, when the bounded budget was spent, registered the wake and still
+called `cx.waker().wake_by_ref()`. A driving stream that yields `Ignore`
+forever also kept the host inside one poll because `Ignore` reset the budget.
+Both are fixed on `fix/create-cpu` with red/green tests.
+
+**The remaining stall is a Durable Object storage write.** Console probes on a
+preview Worker show that the create stops at
+`storage put enter sandbox bytes=795` inside `DoRecordStore::put`, awaited from
+the valtron create task. The same `Storage::put` from the Durable Object's own
+coroutine (`sandbox_id`, `idle_deadline_ms`) completes. The storage `JsFuture`'s
+waker never fires and no executor resume runs for the rest of the 60 s. #1283
+records it.
+
+**The demo cannot show the create.** Its `/api/sandboxes` forwards a bare JSON
+body to the streaming `Create` procedure, so the server decodes `"spe` as a
+frame length (`envelope length 577990757 exceeds read_max_bytes`). #1284.
+
+**A live probe needs the right tail invocation.** `wrangler tail --name X` is
+invalid in wrangler 4; the Worker is positional. The Durable Object's own
+invocation appears as a second tail event with its `outcome`, `wallTime`,
+`cpuTime` and its `console.log` lines.
