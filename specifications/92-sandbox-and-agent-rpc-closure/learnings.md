@@ -282,3 +282,26 @@ Model research for when the path lands:
 
 A slave `--model` mode is the wrong design. `foundation_ai` owns models and
 `foundation_agent_rpc` owns instances and turns.
+
+## A lost wake hangs the nested stop test (2026-11-28)
+
+`control::nested::stop_parent_stops_children` hangs in about 10 to 15 percent of
+runs. Seven of 60 runs hung on native macOS; every one stopped at that test
+with no result line. A `sample` stack of a hung process shows the test thread
+parked in `futures_executor` `block_on`, every `valtron-worker` idle in
+`ThreadYielder::wait_once`, and the timer thread waiting with no due deadline.
+No task is queued, so the in-memory transport lost a wake: the response push
+did not reach the client waker.
+
+The stop has no second deadline. Its grace timer runs on the simulated clock,
+and this test never advances that clock, so a lost wake waits forever. This is
+why the hang does not fail with a timeout.
+
+Issue #1281 tracks the lost wake. `stop_parent_stops_children` and
+`nested_terminate_kills_after_the_outer_grace` carry `#[ignore]` until it is
+fixed; the nested filter then passed 60 of 60 runs.
+
+The `dual-container` probe also showed that `wrangler` 4.144.0 starts one
+container per Durable Object and serves each over its own transmission control
+protocol (TCP) port, locally and deployed. The second-container port theory in
+issue #1221 is therefore wrong.
