@@ -66,13 +66,12 @@ web-sys = { workspace = true, optional = true, features = [
 wasm-bindgen-test.workspace = true
 tracing-test = { version = "0.2", features = ["no-env-filter"] }
 tracing-subscriber = "0.3"
-proptest = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 libc = "0.2"
 # The SQL VFS tests run against a real SQLite engine, not a fake. The workspace
 # already builds libsql for foundation_db; this crate reuses the same version.
-libsql = "0.6"
+libsql_backend = { workspace = true, features = ["core"] }
 serial_test = { workspace = true }
 # The property test modules are native only. proptest's fork feature pulls
 # rusty-fork and wait-timeout, which do not build for wasm32; keeping the

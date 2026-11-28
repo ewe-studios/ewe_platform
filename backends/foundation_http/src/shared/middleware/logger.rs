@@ -143,12 +143,13 @@ impl LoggerMiddleware {
         self.config.level
     }
 
-    /// Extract client IP from request extensions.
+    /// Read the client IP from the request or its connection.
     fn extract_client_ip(req: &SimpleIncomingRequest) -> Option<String> {
         req.extensions
             .as_ref()
             .and_then(|ext| ext.get::<ClientIp>())
             .map(|cip| cip.0.clone())
+            .or_else(|| req.connection.peer_addr.map(|peer| peer.ip().to_string()))
     }
 }
 
@@ -161,7 +162,8 @@ impl Default for LoggerMiddleware {
 impl RequestMiddleware for LoggerMiddleware {
     fn handle(&self, _ctx: &Ctx, req: &mut SimpleIncomingRequest) -> MiddlewareResult {
         let method = format!("{}", req.method);
-        let path = &req.request_url.url;
+        let target = req.request_url.url.as_str();
+        let path = target.split_once('?').map_or(target, |(path, _)| path);
 
         // Build log message
         let mut parts = Vec::new();

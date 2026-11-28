@@ -345,6 +345,11 @@ pub fn agent_rpc_plan(config: &AgentRpcConfig) -> DeploymentPlan;
   `SecretRef` only, and the deployer sets the value (spec 77 feature 08, invariant I12).
 - The internal container service of spec 77 feature 07 sits behind the Worker secret. This
   feature never opens a second container service.
+- **Auth inside one container (decision, 2026-11-28).** There is no token and no TLS
+  between the processes inside one container. The container is the trust boundary. The
+  processes reach each other through the declared endpoints. The token stays only on the
+  external edge, from the Worker or the Durable Object (DO) to `agent-slave`. TLS and
+  mutual TLS (mTLS) stay for client-facing edges only.
 
 ### Performance Considerations
 

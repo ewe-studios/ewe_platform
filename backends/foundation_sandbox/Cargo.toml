@@ -24,7 +24,7 @@ foundation_macros = { path = "../foundation_macros", version = "0.0.25" }
 # `Secret` and `extract_bearer_token` (spec 86). The crate never defines a
 # second secret type. `default-features = false` keeps the database, JWT and
 # signed-secret providers out of this crate.
-foundation_auth = { path = "../foundation_auth", version = "0.0.16", default-features = false }
+foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 async-trait = { workspace = true }
@@ -184,6 +184,11 @@ firecracker = [
     "dep:base85rs",
     "dep:foundation_api_common",
     "dep:foundation_codegentools",
+    # The guest network uses the shared smoltcp data plane in Ethernet mode
+    # (spec 92, feature 02, task T11).
+    "dep:foundation_nativeapis",
+    "foundation_nativeapis/netstack",
+    "foundation_nativeapis/tap",
     "firecracker_actions",
     "firecracker_balloon",
     "firecracker_boot_source",
@@ -286,6 +291,11 @@ slave = [
 ]
 # The simulation helpers (feature 02).
 testing = []
+# Opt-in for the Cloudflare end-to-end tests that keep two containers in one
+# Worker. Issue #1221 tracks them, and the default end-to-end run skips them so
+# that the local `sandbox-cloudflare` job stays clean. It affects only the
+# native tests of `tests/e2e_cloudflare`; it adds no code to the library.
+dual-container = []
 
 # The control-plane program (feature 06). `serve` needs the control plane; the
 # `run` path also needs a driver, which this build gives when a driver feature
@@ -307,6 +317,14 @@ required-features = ["cli", "slave"]
 name = "sandbox-krun"
 path = "src/bin/sandbox_krun.rs"
 required-features = ["libkrun-runner"]
+
+# The Firecracker guest network helper (spec 92, feature 02, task T11). It makes
+# the private user and network namespace and the TAP device of one microVM, and
+# bridges the device frames to the control plane.
+[[bin]]
+name = "agent-fc-net"
+path = "src/bin/agent_fc_net.rs"
+required-features = ["firecracker"]
 
 # The slave process of the tests. A libtest test cannot be that process: the
 # harness starts a thread before the test, and the process main thread keeps

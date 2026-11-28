@@ -556,9 +556,6 @@ wasm = "enforce"
 wasm-runs = ["--no-default-features --features wasm"]
 
 [packages.foundation_db]
-# Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-windows-tests = "none"
-windows-reason = "Known bug on Windows: #519: file store paths fail (os error 87 and 123). Remove this opt-out when the issue is fixed."
 # `libsql` adds the libsql KV/state/document-store and rate-limit tests.
 # `testing` adds the fault-injecting storage wrappers (spec 83 feature 04).
 runs = ["", "libsql", "testing"]
@@ -642,7 +639,7 @@ wasm-runs = [""]
 # caught in CI. `vfs-object-netio` compiles the native S3 transport and its
 # `TcpListener` tests; its live tests skip without `EWE_S3_ENDPOINT` and run in
 # the `durable-conformance` gate, which starts MinIO.
-runs = ["", "fd", "fd,uring", "vfs-native,vfs-d1,vfs-r2", "netstack", "vfs-fuse", "vfs-preload", "vfs-native,vfs-ptrace", "vfs-native,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow", "vfs-object-http", "vfs-object-netio"]
+runs = ["", "fd", "fd,uring", "vfs-native,vfs-d1,vfs-r2", "netstack", "netstack,tap", "vfs-fuse", "vfs-preload", "vfs-native,vfs-ptrace", "vfs-native,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow", "vfs-object-http", "vfs-object-netio"]
 # At zero clippy warnings in the default build, the `vfs-preload` shim tree
 # (spec 70 feature 113) and the `ipc` message bus (issue #487): a new one fails CI.
 clippy-runs = ["", "vfs-object-http", "vfs-object-netio", "vfs-preload", "ipc"]
@@ -666,7 +663,7 @@ container-options = "--security-opt seccomp=unconfined"
 # handler (default `signal`), the polling watcher (`watcher-macos`), the Mach
 # port IPC transport (`vfs-ipc`) and the userspace data plane (`netstack`). The
 # `tun` (needs root), `uring`, `ptrace`, FUSE and preload sets are Linux-only.
-macos-runs = ["", "fd", "watcher-macos", "netstack", "vfs-native,vfs-ipc", "vfs-object-http"]
+macos-runs = ["", "fd", "watcher-macos", "netstack", "netstack,tap", "vfs-native,vfs-ipc", "vfs-object-http"]
 # Windows runs (job `windows-test`): the Windows signal handler (default
 # `signal`), the polling watcher (`watcher-windows`) and the named-pipe IPC
 # transport (`ipc`). `fd`, `uring`, `ptrace`, FUSE and preload are Unix-only.
@@ -751,6 +748,18 @@ windows-tests = "none"
 windows-reason = "Docker discovery, systemd discovery and cgroup metrics need Linux tools: /var/run/docker.sock, systemctl and /sys/fs/cgroup."
 # The end-to-end run skips itself when no Docker daemon answers.
 runs = ["", "docker-tests"]
+
+[packages.foundation_connectrpc_auth]
+# The moved auth tests come from foundation_connectrpc. They open no socket and
+# need no platform tool, so they run on macOS. The Windows opt-out mirrors
+# foundation_connectrpc and foundation_auth: #531: tests fail and the kept log
+# shows no cause. Remove this line when the issue is fixed.
+windows-tests = "none"
+windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
+# The auth layer builds for wasm32: the agent-rpc Worker uses it there.
+wasm = "enforce"
+# At zero clippy warnings: a new one fails CI.
+clippy-deny-warnings = true
 
 [packages.foundation_connectrpc]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.

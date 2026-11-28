@@ -296,3 +296,83 @@ Use the countdown and pending captures referenced above to check the view.
 1. Run the server library and binary Clippy checks with warnings denied.
 2. Run the browser countdown check. Verify pending, retry, and resume.
 3. Run the native client tests. Verify the independent countdown sessions.
+
+## Windows storage and server completion
+
+The owner approves the Windows repairs for issues 519 and 1194.
+Use one workspace libSQL version at 0.10.0. Keep the local feature for the Todo server and the replica features for existing consumers.
+Preserve existing SQLite databases and resource files. Use portable resource file names and a file lock on Windows.
+
+1. Apply the verified dependency changes to the current source. Update the lock file for the current workspace.
+2. Preserve legacy resource reads. Check new names, updates, listing, deletion, and compare-and-set on Windows.
+3. Trace the Todo route from its normal entry point through the native HTTP server on Windows.
+4. Enable a package recipe after its build and runtime checks pass on the target system.
+5. Run the hosted Windows libSQL suites and six file-store targets. Check each reported test count.
+6. Start the normal Todo server on a free loopback port. Submit a Todo and read it through the public service.
+7. Restart the server on the same database path. Confirm the public service reads the saved Todo.
+8. Fix the pinned Git dependency checkout on Windows. Keep its current revision.
+9. Clear the Linux all-targets test lint diagnostics. Preserve the action assertions.
+10. Repeat affected Linux and macOS recipes against the updated dependency graph.
+
+Keep the current application screens and captures. This work changes storage and server support.
+[Windows file store](https://github.com/ewe-studios/ewe_platform/issues/519) · [Windows Todo server](https://github.com/ewe-studios/ewe_platform/issues/1194)
+
+[Windows Git checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+
+### Windows hosted results
+
+- The four libSQL suites pass 13 tests with zero ignores. [Storage job](https://github.com/ewe-studios/ewe_platform/actions/runs/46146043319/job/140982229052)
+- Six file-store and caller suites pass 44 tests with zero ignores. [File-store job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627441)
+- The normal Todo process passes the bind, mutation, and restart test. [Todo job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627669)
+
+### Verify the nested workspace locks
+
+The hosted plan checks every tracked nested lock file. Refresh a lock when its manifest graph changes.
+Keep the existing crate pins where the new graph permits them. Check all nested locks before the platform rerun.
+
+### Todo server request logging
+
+The native Todo server records each request when it arrives.
+The record contains the method, path, and client address when available.
+The Todo server omits query values, request headers, and request bodies.
+The terminal logger uses `RUST_LOG` when the operator sets it. The default shows request-arrival records.
+
+Verify that one scratch request produces one terminal record.
+Send synthetic query and header values. Verify that neither value appears in the log.
+The request log does not measure response time or status.
+
+### Use the configured Cargo output directory
+
+The application prepare command builds bindings and native libraries.
+It currently supplies a new Cargo target inside each generated library project.
+The framework Android build also supplies a private compiler target after it clears the child environment.
+
+1. Read Cargo's configured target for the actual manifest before the Android environment is cleared.
+2. Honor both a relative and an absolute Cargo target setting.
+3. Reuse the existing compiler artifact reader to locate the library and binding generator.
+4. Keep the Android generated module, Apple framework, and release package destinations.
+5. Build two generated projects with distinct identifiers against one Cargo target.
+6. Check both native build profiles. Verify each app gets its own library and launch resources.
+
+Use the isolated browser build directory inside Cargo's output. Its separate lock prevents a nested Cargo build from blocking its parent.
+
+[Configured Cargo target issue](https://github.com/ewe-studios/ewe_platform/issues/1277)
+
+### Run the object-store race on Windows
+
+The full database recipes time out after they seed the object-store race.
+Keep 20 contenders and the one-winner assertion.
+Run the contenders as futures on the test executor.
+Use the mock to verify that at least two conditional writes overlap before it applies either write.
+Run the affected Windows database recipes.
+
+[Object-store race issue](https://github.com/ewe-studios/ewe_platform/issues/1278)
+
+### Read the slow-client test clock from its context
+
+The Linux HTTP package gate rejects direct clock calls in the event-stream test.
+Give the writer and its slow reader the same test context clock.
+Keep the byte-by-byte wait and complete-event assertion.
+Run both strict HTTP lint recipes and the hosted test recipes.
+
+[Slow-client clock issue](https://github.com/ewe-studios/ewe_platform/issues/1279)

@@ -1,5 +1,28 @@
 # Spec 69 progress
 
+## Samsung rotation, texture, and audio checks
+
+The Samsung SM-A5560 reaches the Gumball result from the first settled landscape tap at (1120,889).
+Three full phone replays record a 2340 by 1080 result and return to Todos.
+The final task build sees the focused window 6.47 seconds after the rotation request.
+It sends the first tap in 162 milliseconds. It closes the game before it restores rotation.
+The Todo task test suite passes its Android target test with the `uat` profile.
+The emulator records a Gumball result at 2400 by 1080. Its earlier return step times out after restoring rotation.
+The emulator is disconnected before the last task rerun. The historical focus issue stays open.
+[Fixture issue 1264](https://github.com/ewe-studios/ewe_platform/issues/1264) · [Focus issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146)
+
+The Samsung passes the Android Vulkan host-owned texture test.
+The test checks the processed pixel after Rust returns the lease and checks the blue pixel in the host window.
+The signed scratch test package has SHA-256 digest `f5f61dafe3cfb332cb2f16ce41edf35b31380a1c96ae50f5a2020fc2eb28fa79`.
+It uses the ARM64 native library from the verified Todo On Device package.
+The compiled test case is `HostGraphicsTest#processHostOwnedVulkanTextureThroughLocalAction`.
+
+The Samsung reports built-in speaker routing.
+The scratch audio probe records opening and later answer peaks at separate times.
+The game releases and recreates the output track during a separate focus interruption.
+Muted samples remain zero after Home and return and after a second focus interruption.
+[Physical sound observation](features/36-mathalley-game-view/feature.md#physical-phone-sound-observation-on-2026-11-28)
+
 ## Feature 12 runnable documentation scenarios
 
 The [case map](features/12-legacy-wire-retirement/example-scenarios.md) lists 42 historical examples.
@@ -2609,6 +2632,88 @@ The owner accepts the extra Feature 12 commits and the additional Feature 16 sou
 All required behavior and test coverage still apply.
 The acceptance ledger inventories the 42 historical documentation cases and identifies the event and platform checks that remain.
 [Acceptance reconciliation](completion-audit.md#acceptance-reconciliation-28-november-2026)
+
+
+### Native action state and behavior regression checks on 2026-11-28
+
+The browser frame suite passes 28 tests. Two focused behavior checks fail when the test run disables cleanup and reverses reporting.
+The Swift package passes nine selected iPhone simulator tests. The Kotlin host passes both selected behavior tests.
+
+The action tests cover fresh attached state, an empty sibling attachment, and a later live frame after a nil immediate reply.
+The behavior tests cover sibling isolation, removal, remount, unknown identities, and the valid operation after those identities.
+
+[Feature 14 action state check](features/14-native-ios-renderer/feature.md#action-state-regression-check)
+[Feature 16 behavior checks](features/16-behaviour-matrix/feature.md#behaviour-dispatch-regression-checks)
+
+### libSQL 0.10 storage verification
+
+Commit `e21414550` pins the workspace to one libSQL version, 0.10.0.
+The locked user acceptance test (UAT) profile passes 13 libSQL tests on macOS.
+The tests cover key-value data, state, batches, and documents.
+The hosted Windows run selects the same four suites with only the libSQL feature.
+The preview commit changes only the test workflow.
+
+[Hosted Windows storage run](https://github.com/ewe-studios/ewe_platform/actions/runs/46144926975)
+[Todo server platform plan](features/37-todo-server-build-and-state/feature.md#windows-storage-and-server-completion)
+
+### Windows dependency checkout
+
+The first Windows jobs stop during the Git checkout for the pinned Durable Streams dependency.
+The retry uses a short Cargo home. It passes all 13 libSQL tests with zero ignored tests.
+The tests use the locked dependency graph and the UAT profile on Windows Server 2025.
+
+[Checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+[Passing libSQL job](https://github.com/ewe-studios/ewe_platform/actions/runs/46146043319/job/140982229052)
+
+### Windows file-store tests
+
+The locked UAT run passes 44 tests across the six file-store and caller targets.
+The new checks cover portable identifiers and legacy records.
+The atomic update test checks that the record directory has no temporary files after writes.
+The package plan restores the normal Windows database recipes.
+On macOS, 43 tests pass before the atomic test reports a full temporary volume.
+The same atomic test passes with a temporary directory on the build volume.
+
+[Windows file-store job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627441)
+
+### Windows Todo server restart
+
+The normal Todo server starts on a free loopback port on Windows.
+The test submits one Todo through the public action service and reads it through the Todo service.
+It stops the server, starts it on the same Unicode database path, and reads the saved record again.
+The same test passes on macOS.
+
+[Windows Todo process job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627669)
+
+### Nested workspace locks
+
+The hosted plan stops when Cargo rejects the first stale nested lock file.
+The local lock check passes all 37 tracked nested files after the repair.
+The hosted retry checks the database, HTTP, and Todo packages.
+The retry also checks the pinned tools on the hosted operating systems.
+
+[Lock issue](https://github.com/ewe-studios/ewe_platform/issues/1275)
+[Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659)
+
+### Todo request-arrival logging
+
+The native Todo server uses the shared HTTP request logger.
+The terminal record contains the request method, path, and client address when available.
+The Todo configuration omits query values, headers, and bodies.
+The focused middleware suite passes four tests, including the enabled and disabled query settings.
+The isolated Todo terminal smoke test remains in progress.
+
+[Request logger issue 1084](https://github.com/ewe-studios/ewe_platform/issues/1084)
+
+### Native package draft recovery
+
+The protected release job signs the approved 0.1.2 candidate.
+GitHub creates the draft, but the tag-based release lookup returns 404.
+The job stops before it uploads an asset or requests a Central deployment.
+The recovery change adds a draft lookup and a guarded dispatch for the same signed candidate.
+Public publication and consumer checks remain open.
+
+[Draft recovery](features/19-native-package-releases/feature.md#resume-the-approved-012-draft)
 
 ## Obsolete historical examples
 

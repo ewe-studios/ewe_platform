@@ -646,6 +646,19 @@ impl Reactor {
         interest: Interest,
     ) -> io::Result<()> {
         let _guard = self.reg_lock.lock().expect("reg_lock poisoned");
+        // The selector keeps one entry per descriptor, and the latest
+        // registration owns it (see the mapping below). Remove any earlier entry
+        // first: epoll rejects a second `ADD` of one descriptor with `EEXIST`
+        // (Linux), while kqueue replaces the token silently. Several layers
+        // register one connection descriptor: the HTTP server's idle reader and
+        // writer, and the RPC connection driver.
+        if let Err(error) = self.registry.deregister_fd(fd) {
+            // `ENOENT` means the selector holds no entry. `EBADF` means the
+            // descriptor is already closed. Both leave nothing to replace.
+            if !matches!(error.raw_os_error(), Some(libc::ENOENT) | Some(libc::EBADF)) {
+                return Err(error);
+            }
+        }
         let mut entries = self.entries.write().expect("entries lock poisoned");
         self.registry.register_fd(fd, token, interest)?;
         entries.insert(
@@ -903,10 +916,12 @@ impl Reactor {
             .expect("entries lock poisoned")
             .get(&token)
         {
-            // Forget the last delivered read event. The kqueue selector
-            // suppresses a readable event when the fd's byte count did not
-            // grow, so a drained fd that receives a smaller frame produces no
-            // new edge until it is re-armed. A no-op on epoll and io_uring.
+            // Forget the last delivered pipe read event. The kqueue selector
+            // suppresses a readable pipe event when the byte count did not
+            // grow, so a drained pipe that receives a smaller frame produces no
+            // new edge until it is re-armed. Sockets are edge-triggered by the
+            // kernel and are not suppressed, so this is a no-op for them. It is
+            // also a no-op on epoll and io_uring.
             self.poll.rearm_readable(entry.fd);
             *entry.waker.lock().expect("waker lock poisoned") = Some(waker);
             true

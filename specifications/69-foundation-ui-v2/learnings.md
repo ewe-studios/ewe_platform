@@ -1,5 +1,17 @@
 # Spec 69 learnings
 
+## Samsung rotation and audio output
+
+Android can report a landscape display size before its rotation animation ends.
+A tilted game frame is not a valid source of tap coordinates.
+The replay checks both sides of the surface edges and captures the tap frame after the game dialog is ready.
+It closes the game before it restores rotation. This keeps the explicit close in the same window as the result.
+A completed answer on a subsequent replay does not establish the cause of the historical application timeout.
+[Fixture issue 1264](https://github.com/ewe-studios/ewe_platform/issues/1264) · [Focus issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146)
+
+A detached Android audio requester can exercise an interruption while the game remains in the foreground.
+An output track can carry zero samples after it restarts. Check both track lifecycle and sample values.
+
 ## Feature 12 runnable documentation scenarios
 
 The old binary fixtures compare document details and both node registry tables.
@@ -1932,6 +1944,75 @@ The Feature 12 historical count matches 41 ignored macro examples and one ignore
 The aggregate alone cannot verify a specific ignored snippet.
 Match hosted results to the package source, selected dependency graph, toolchain, and test recipe before reusing them.
 [Acceptance reconciliation](completion-audit.md#acceptance-reconciliation-28-november-2026)
+
+
+### Test action state and behavior over multiple updates
+
+A single tap cannot show whether the next tap uses new state. Send a second attachment before the next tap.
+Give the parent state too. This makes the test detect state that the child copies from its parent by mistake.
+Deliver the update through the live channel after the action returns no immediate frame.
+
+A remount can reuse the old node number. Check the object identity and make one event before you bind again.
+This detects an old listener that remains active after removal.
+
+The retained iPhone framework contains device and simulator code. Use the integrated Swift scheme on the simulator for this artifact.
+A macOS package test needs a framework with macOS code.
+
+### Keep one libSQL dependency
+
+The older libSQL versions came from runtime and test dependencies.
+Use the workspace alias for both. Keep local tests on the core feature when they need no network.
+Select the four libSQL test targets directly to verify the upgrade on Windows while the file store opt-out applies.
+
+[Hosted Windows storage run](https://github.com/ewe-studios/ewe_platform/actions/runs/46144926975)
+
+### Use a short Cargo home on Windows
+
+Cargo resolves pinned Git sources before it builds a selected workspace package.
+The Durable Streams checkout includes a tracked Swift file with a 178-character relative path.
+The runner's default Cargo home gives this file a 261-character checkout path.
+Use the short Windows Cargo home and keep the dependency revision fixed.
+
+[Checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+
+### Use resource identifiers outside file names
+
+A Windows file name cannot hold every resource identifier. File names also compare without case on the test runner.
+Use a fixed-length digest for each new file name. Keep the identifier in the record.
+Read and update existing files at their original location. Compare the record identifier before using a legacy name.
+Use an operating system lock to serialize writes across processes.
+
+[Windows file-store issue](https://github.com/ewe-studios/ewe_platform/issues/519)
+
+### Test the normal Todo process
+
+A storage test can pass while the native server fails to build.
+Start the production binary twice. Send a service request to the bound port each time.
+Keep Unix descriptor methods behind Unix build conditions. Windows uses the existing timer wait path.
+
+[Windows Todo issue](https://github.com/ewe-studios/ewe_platform/issues/1194)
+
+### Check every nested Cargo lock
+
+The standard plan stops at the first stale lock. Check all tracked lock files after merging changed dependency manifests.
+A workspace that stands alone cannot inherit dependencies from the outer workspace.
+Give the simulation workspace its actual local database path and retain its disabled default features.
+
+[Lock issue](https://github.com/ewe-studios/ewe_platform/issues/1275)
+
+### Todo request logging
+
+The request target can include a raw query even when the HTTP parser supplies separate query fields.
+The shared logger now separates the path from the raw query before it formats the request line.
+It adds parsed query fields only when the caller enables them. Todo disables this option.
+The Todo binary installs its terminal tracing subscriber before it starts the server.
+
+### GitHub release drafts and retries
+
+The authenticated release list can return a draft when the tag lookup returns 404.
+Check the list for the exact tag before you attempt to create another draft.
+Check existing asset digests and the deployment receipt before you resume a transfer.
+The native package recovery uses the signed artifact from the failed tag run.
 
 ## Obsolete example criteria
 

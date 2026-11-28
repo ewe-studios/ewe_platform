@@ -14,6 +14,28 @@ Specs 77 and 83 merged with three kinds of debt:
 This spec exists to pay those debts. A feature of this spec is done when its issues are
 closed, not when its code compiles.
 
+## Feature 00 tasks T5 and T6 (2026-11-28)
+
+- **A skip can look like a pass.** The Vault test started a dev container, but a Vault dev
+  server mounts no secrets engine. The key call returned 404, the test returned, and the run
+  was green. The test now enables Transit, and the job fails when the output names a skip.
+- **`up --wait` fails on a one-shot service.** The `vault-init` service exits 0 after it
+  enables Transit, and compose treats the exited container as a failed service. The job now
+  waits for `vault` only and runs `vault-init` with `run --rm`.
+- **A test filter can match no case and still pass.** The `kms_tests` target root is
+  `tests/kms/mod.rs`, so its cases are top-level modules. The filter `kms::kms_vault_transit`
+  selected nothing; the filter `kms_vault_transit` selects the test. The job now also fails
+  when the output does not name the case.
+- **A wasm test build compiles every target of the crate.** `wasm-testbed ... bindgen-web`
+  runs `cargo build --tests` for the package, so every native test target and
+  dev-dependency must also build for wasm32. The native suites now declare
+  `cfg(not(target_arch = "wasm32"))`, and their file-system and database dev-dependencies
+  use the same cfg. `socket2` (through `foundation_testing`) was the first failure.
+- **Cranelift cannot build wasm.** mise sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`.
+  A direct `cargo build --target wasm32-unknown-unknown` then fails with "Support for this
+  target has not been implemented yet". Use `--profile uat`, or unset the variable; the
+  wasm-testbed tool removes it for its nested build.
+
 ## Feature 02: sandbox follow-ups (2026-11-28)
 
 - **A plain layer body hides the decode.** The layer stream test must serve a real gzip
@@ -89,6 +111,27 @@ Two traps:
    `sim_tests` target imported a module gated on `testing`, and `SimRuntime::start` had no
    `# Panics` section. Run clippy on the crate you change, not only on your own targets.
 
+## The create stream carries its engine wake (2026-11-28)
+
+`CreateStream` boxes `Box<dyn Iterator<Item = Stream<...>> + Send>`. A trait object over
+`WakeableStream` cannot keep the wake. `StreamIterator` is a supertrait with a blanket
+implementation, so the projection through the wrapper does not resolve (E0284). The type
+must name the concrete item type. `CreateSource` names
+`Stream<SandboxResult<SandboxHandle>, CreateProgress>` once, and the boxed `SendWrapper<T>`
+forwards `wake`, `wake_send`, `announce`, `drives_its_producer` and `can_make_progress`. On
+wasm the wrapper needs no `Send` bound; on a native target it needs `T: Send`.
+
+`StreamParkingFutureStream` treats `Stream::Pending` as a control state on a driving stream:
+it re-drives and never yields the progress point. A create that feeds the raw `CreateStream`
+straight into the adapter loses every progress event. A local `CreateSteps` adapter first
+turns the progress point and the result into one step type, so the adapter surfaces both and
+keeps the park on `Wait`. The stock `map_pending_and_done` combinator does this too, but its
+non-`multi` form is not `Send`, so the wasm check rejects it. `CreateSteps` holds the
+already-`Send` `CreateStream` directly.
+
+A drop hook cancels the create. The guard ignores the drop after the create finishes, so a
+consumed stream does not cancel its own sandbox.
+
 ## A `Drop` that blocks a pool worker deadlocks the pool (2026-11-28)
 
 The KMS local test hang (#1169) looked like a stuck error-body read. A trace shows that the
@@ -107,6 +150,40 @@ Two lessons:
    symptom names. The `400` response had `Content-Length: 34` and `Connection: close`. The
    body reader returned all 34 bytes, then `None`.
 
+## Feature 05: the auth layer moves above the RPC crate (2026-11-28)
+
+- **An optional dependency still closes a package cycle.** Cargo rejects
+  `foundation_gcp_kms -> foundation_auth -> foundation_connectrpc ->
+  foundation_auth` even when the last edge is optional and its feature is off.
+  The edge must be deleted, not disabled (#1107).
+- **A feature that carries wasm glue pollutes every consumer.** The old `auth`
+  feature sat in `rpc`, so every wasm build of `foundation_connectrpc` linked
+  `foundation_auth` and its `wasm` feature. The auth code now lives in
+  `foundation_connectrpc_auth`, so `rpc` has no `foundation_auth` dependency
+  (#756).
+- **A module move must move its tests.** The two suites moved with the file and
+  changed only their import paths. The old `#![cfg(feature = "auth")]` gate went
+  away: the new crate always compiles auth.
+- **A moved module still names its old internals.** Every `crate::shared::...`
+  path became `foundation_connectrpc::shared::...`. The connectrpc modules are
+  public, so the new crate needs no new re-exports.
+- **A nested workspace pins the old edge too.** `cargo metadata --locked` fails
+  for every nested `Cargo.lock` that lists `foundation_auth` under
+  `foundation_connectrpc`. Regenerate each lockfile after the manifest change.
+- **A pipe hides the exit code of `cargo fmt --check`.** `cargo fmt ... | head`
+  reports the exit code of `head`. Run the check without a pipe, or read zsh's
+  `pipestatus`, or a formatting failure looks like a pass.
+- **A shared dependency change must refresh every nested lock.** The spec 71
+  merge changed the workspace dependencies and left 17 nested `Cargo.lock` files
+  stale. `check-lockfiles` checks every tracked nested lock, so one workspace
+  change can fail the gate repo-wide (#1239). Run the command before a merge,
+  not only after a feature change.
+- **A signature change must move every caller.** Master's `guarded_turn` lost
+  the `env` argument, but `native_shutdown_tests` still passed it, so the
+  `foundation_agent_rpc` test suite did not compile on master (#1236). A merge
+  that changes a public function must run the crate's tests, not only the tests
+  of the crate it adds.
+
 ## macOS refuses a timeout on a peer-closed socket (2026-11-28)
 
 The focused local-server test failed before it reached the body read. The server wrote the
@@ -119,3 +196,162 @@ Lesson: BSD sockets reject a socket option after the peer shuts the socket down,
 the option cannot matter. Map `EINVAL` for every socket arm, not only the Unix-domain one.
 The response bytes and EOF are already at hand, so the missing timeout changes nothing.
 
+
+## A TAP device has one holder, so Firecracker cannot share it (2026-11-28)
+
+The issue text for #1095 proposed a stack in the control plane on the TAP side and
+Firecracker on the same TAP device. A Linux TAP device attaches to one descriptor. A
+second `TUNSETIFF` without `IFF_MULTI_QUEUE` returns `EBUSY`. Multi-queue divides the
+frames between queues, so it cannot give the same frame to both ends either.
+
+The working design is a helper process in the namespace. `agent-fc-net` creates the
+namespace and a persistent TAP device, then reads and writes the device frames with an
+`AF_PACKET` socket. A packet socket does not hold the TAP device, so Firecracker can
+open it. The helper copies frames to the control plane over a Unix datagram pair,
+where the existing smoltcp Ethernet stack and its port relays run. The helper needs no
+root: the new user namespace gives it `CAP_NET_ADMIN` and `CAP_NET_RAW`.
+
+A second trap: Firecracker has no `--tap-device` argument. The interface is
+`PUT /network-interfaces/{iface_id}` with `host_dev_name` and `guest_mac`. A failed
+device attach is a missing configuration step, not a missing command-line flag.
+
+A third trap: the guest kernel does not configure its own interface. The driver writes
+`ewe.net=<address>/<prefix>,<gateway>` to the kernel command line, and the slave sets
+the address, netmask, up flag and default route before it serves.
+
+## The create burns the Durable Object CPU (2026-11-28)
+
+The deployed Worker answered `starting` and then the Durable Object was reset
+after 66.5 s. The limit is 60 s. A direct deployed `sandbox_worker` reproduced
+it: `outcome=exceededCpu`, `cpuTime=62000`.
+
+**The readiness wait is not the burn.** A fake container that answers
+`NotListening` 40 times and then serves the slave (`tests/cloudflare/control.rs`)
+shows 42 fetches (two per attempt, because the typed `Info` client retries one
+transport error), 41 timer waits, 28 `CreateStream` pulls, 4 progress points
+and 21 ms. Each retry parks on the injected timer.
+
+**Two bridge bugs.** The stream-to-future bridges re-drove a driving stream on
+`Wait` and, when the bounded budget was spent, registered the wake and still
+called `cx.waker().wake_by_ref()`. A driving stream that yields `Ignore`
+forever also kept the host inside one poll because `Ignore` reset the budget.
+Both are fixed on `fix/create-cpu` with red/green tests.
+
+**The remaining stall is a Durable Object storage write.** Console probes on a
+preview Worker show that the create stops at
+`storage put enter sandbox bytes=795` inside `DoRecordStore::put`, awaited from
+the valtron create task. The same `Storage::put` from the Durable Object's own
+coroutine (`sandbox_id`, `idle_deadline_ms`) completes. The storage `JsFuture`'s
+waker never fires and no executor resume runs for the rest of the 60 s. #1283
+records it.
+
+**The demo cannot show the create.** Its `/api/sandboxes` forwards a bare JSON
+body to the streaming `Create` procedure, so the server decodes `"spe` as a
+frame length (`envelope length 577990757 exceeds read_max_bytes`). #1284.
+
+**A live probe needs the right tail invocation.** `wrangler tail --name X` is
+invalid in wrangler 4; the Worker is positional. The Durable Object's own
+invocation appears as a second tail event with its `outcome`, `wallTime`,
+`cpuTime` and its `console.log` lines.
+
+## A demo command line has no shell (2026-11-28)
+
+The sandbox `Exec` service takes an argument vector and runs no shell. The
+Evidence panel therefore cannot run `cat /etc/os-release | head -3`. It runs
+`head -n 3 /etc/os-release`, which shows the same three lines. A page command
+that needs a pipeline must pass the pipeline as program arguments, or the
+service must gain a shell mode. The demo does not want a shell mode.
+
+## Worker headers carry the model metadata before the body (2026-11-28)
+
+The demo page must show the model path, the service, the address and the
+protocol above each answer. It must not guess them. The Worker sets them as
+response headers on the streamed chat response. Headers arrive before the first
+body byte, so the page builds the line while the answer streams. The same
+values are JSON fields in `GET /api/sandboxes`, so a tab shows the line before
+its first turn.
+
+## `mise run deploy` ignores the preview name (2026-11-28)
+
+The `deploy` task always uses `wrangler.toml`, whose names are the persistent
+demo. A preview deploy must write its own config, as `test/live.sh` does.
+Issue #1266 tracks the fix. A user who sets `EWE_DEMO_NAME` and runs
+`mise run deploy` changes the public demo.
+
+## The container-hosted agent-rpc path (deferred, 2026-11-28)
+
+The owner discarded the deterministic echo server in the demo container. The
+slave must not have a model mode. The right third model path is the agent-rpc
+capability path. `foundation_agent_rpc` has `NativeHost`, `LocalCatalog`,
+`ModelSource::Gguf` (in-process llama.cpp), `GetCapabilities` with
+`ModelKind::{Api, Candle, Gguf}` and `Device::{Cpu, Gpu, Metal}`,
+`CreateInstance` and `ChatStream`. `AgentContainer` and `AGENT_RPC_PORT`
+already describe the container host. Issue #1276 tracks the work and lists the
+four gaps:
+
+1. No `serve` command starts `NativeHost` with a GGUF file. The `agent-rpc`
+   binary only runs `keys`.
+2. No container entrypoint starts that host beside `agent-slave`.
+3. No Worker or Durable Object (DO) client carries `GetCapabilities`,
+   `CreateInstance` and `ChatStream` through `ContainerService/Fetch`.
+4. No container-network auth mode fits a Worker. `InsecurePlaintext` refuses a
+   non-loopback bind, and certificate (mTLS) enrolment is not possible from a
+   Worker `ContainerFetch`.
+
+Do not build the GGUF image on this host. Kiri emulates linux/amd64 on two
+virtual CPUs (vCPUs) and compiled 26 crates in 24 minutes. Build it on native
+amd64 continuous integration (CI), or use a prebuilt image.
+
+Do not pass `--target x86_64-unknown-linux-gnu` in the CI-image Docker builder.
+It fails with "invalid metadata for crate std". The build without `--target`
+proceeds.
+
+Model research for when the path lands:
+
+- Gemma 3 270M Instruct QAT `Q4_0`: 241,410,624 bytes, SHA-256
+  `3626e245220ca4a1c5911eb4010b3ecb7bdbf5bc53c79403c21355354d1e2dc6`, under the
+  Gemma Terms of Use.
+- Apache-2.0 fallback: SmolLM2-360M-Instruct `Q4_K_M`, 270,590,880 bytes.
+- Use the `standard-1` container class (4 GiB). The `basic` class (1 GiB) is
+  too small.
+
+A slave `--model` mode is the wrong design. `foundation_ai` owns models and
+`foundation_agent_rpc` owns instances and turns.
+
+## A lost wake hangs the nested stop test (2026-11-28)
+
+`control::nested::stop_parent_stops_children` hangs in about 10 to 15 percent of
+runs. Seven of 60 runs hung on native macOS; every one stopped at that test
+with no result line. A `sample` stack of a hung process shows the test thread
+parked in `futures_executor` `block_on`, every `valtron-worker` idle in
+`ThreadYielder::wait_once`, and the timer thread waiting with no due deadline.
+No task is queued, so the in-memory transport lost a wake: the response push
+did not reach the client waker.
+
+The stop has no second deadline. Its grace timer runs on the simulated clock,
+and this test never advances that clock, so a lost wake waits forever. This is
+why the hang does not fail with a timeout.
+
+Issue #1281 tracks the lost wake. `stop_parent_stops_children` and
+`nested_terminate_kills_after_the_outer_grace` carry `#[ignore]` until it is
+fixed; the nested filter then passed 60 of 60 runs.
+
+The `dual-container` probe also showed that `wrangler` 4.144.0 starts one
+container per Durable Object and serves each over its own transmission control
+protocol (TCP) port, locally and deployed. The second-container port theory in
+issue #1221 is therefore wrong.
+
+## The container supervisor (for review, 2026-11-28)
+
+The finished specifications 78 and 82 hold the design. Specification 78 gives
+the manifest `entries` with `probes`. Specification 82 runs an `ewe-registrar`
+sidecar that runs startup, liveness and readiness probes.
+`foundation_registrar` has `ManifestView` and `ProbeSpec`.
+
+`agent-slave` does not use any of it. The sandbox image manifest has no
+`entries` and no probes.
+
+Proposed next step, for review only: one manifest shape for the image, and
+`agent-slave` as the supervisor. It reuses the probe runner of
+`foundation_registrar` and restarts a process when a probe fails. This is not
+implemented now.

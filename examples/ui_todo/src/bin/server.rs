@@ -3,8 +3,21 @@ use foundation_ui_wire::writer::WriterConfig;
 use foundation_wasm_ui::server::{BacklogConfig, LiveChannel};
 use std::path::PathBuf;
 
-#[foundation_core::valtron::valtron(seed = 0)]
 fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+                tracing_subscriber::EnvFilter::new(
+                    "foundation_http::shared::middleware::logger=info",
+                )
+            }),
+        )
+        .try_init()?;
+    run_server()
+}
+
+#[foundation_core::valtron::valtron(seed = 0)]
+fn run_server() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut args = std::env::args_os().skip(1).peekable();
     let address = args
         .next_if(|value| value != "--store")
