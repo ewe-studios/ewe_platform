@@ -429,3 +429,13 @@ The static musl slave builds on the host with the command of `mise run build`:
 12 minutes 41 seconds. The CI image cannot do this build: its rustup lacks the
 `x86_64-unknown-linux-musl` target, and the build fails with `can't find crate
 for core`.
+
+## Planned: the layering correction and the registrar (2026-11-28, owner-approved)
+
+| Feature | Plan | Reason |
+|---|---|---|
+| 08 | Rename the crate to `foundation_ai_agentrpc` and the binary to `ai_agentrpc`; delete `ModelSlave` and its provider copy from `foundation_sandbox`; host the model runtime as an agent-rpc service; `ai_agentrpc serve` | The names did not say what the programs do, and model code lived in the sandbox crate |
+| 09 | The manifest gains `services` with an `endpoints` list and the three probes, TOML by default and JSON still accepted; the registrar starts, probes, keeps alive, restarts and stops them | Specs 78 and 82 already define probes; start, keep and restart were the recorded open question |
+
+Decision D16 of spec 77 is superseded: a model runtime may be a Durable Object, but it is not
+a sandbox, and a turn does not travel on `exec`.
