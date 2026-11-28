@@ -414,3 +414,18 @@ The Linux reactor check passed in the CI image: 3, 1 and 2 tests passed, with
 one doc test ignored, and `REACTOR_EXIT=0`. The connectrpc auth check passed:
 26 and 4 tests passed, one ignored, `AUTH_EXIT=0`. The image runs amd64 under
 Rosetta, so each build takes a long time.
+
+The sandbox control suite (`--no-default-features --features "control
+testing"`) ran on 2026-11-28 in the same image: 166 passed, 3 failed, 2
+ignored in 19.6 s. The three failures are environment limits, not this branch:
+`control::exec::command_timeout` (the exit signal list is empty, expected
+`[9]`), `control::exec::stdin_bytes_mode` (read 0 bytes, expected 2), and
+`images::store::snapshot_keeps_holes` (the copy holds 8192 blocks, the source
+8). None of those test files changed on this branch, and the same suite passes
+on native macOS with 166 passed and 2 ignored, on one thread and on two.
+
+The static musl slave builds on the host with the command of `mise run build`:
+`agent-slave` is a 5,647,352 byte x86-64 static-pie executable, stripped, in
+12 minutes 41 seconds. The CI image cannot do this build: its rustup lacks the
+`x86_64-unknown-linux-musl` target, and the build fails with `can't find crate
+for core`.
