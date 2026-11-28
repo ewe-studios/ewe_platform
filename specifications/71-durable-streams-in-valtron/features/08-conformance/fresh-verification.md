@@ -37,7 +37,7 @@ load for the server suite (see D1).
 | wasm32 build of the R2 path | Verified | `cargo check --profile uat --target wasm32-unknown-unknown -p foundation_nativeapis --no-default-features --features vfs-object-wasm` → `Finished`. |
 | Derived timer: order Env, then `Clock::timer()`, then `ContextTimer` | Verified | `backends/foundation_context/src/lib.rs:555-572`. Tests `env_timer_overrides_the_default`, `clock_timer_wins_over_the_default`, `ctx_timer_defaults_to_the_clock` (`backends/foundation_context/tests/ctx_timer.rs:107,125,138`). |
 | Timer thread moved to `foundation_context::timer` | Verified | `backends/foundation_context/src/timer.rs` (thread `valtron-timer`, `notify_clock_advanced`). Re-export: `backends/foundation_core/src/valtron/timer.rs:13-15`. |
-| #1090 fixed at the call sites | Verified | `foundation_event_stream/src/shared/engine.rs:969` (`send_bounded` uses `self.ctx.timer()`); `foundation_agent_rpc/src/core/turn.rs:150`. |
+| #1090 fixed at the call sites | Verified | `foundation_event_stream/src/shared/engine.rs:969` (`send_bounded` uses `self.ctx.timer()`); `foundation_ai_agentrpc/src/core/turn.rs:150`. |
 | No stub on a live durable path | Verified | No `#[ignore]`, `todo!`, `unimplemented!` or `unreachable!` in the durable sources. The one `unimplemented!` is a cfg fallback when no HTTP backend feature is on (`foundation_netio/src/network_client.rs:460`). The two ignored tests are doc examples, not durable paths (`fd::completion`, `FileWatcherBuilder`). |
 | Feature checkboxes match reality | Verified | Checked tasks in features 08, 09, 10, 11 and spec 92 have code and tests behind them (see section 3). |
 
