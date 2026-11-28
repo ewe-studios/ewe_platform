@@ -53,10 +53,10 @@ moved it to the end of the list when feature 07 was split into separate features
 |---|---|---|---|
 | K1 | `foundation_db`: `insert_if_absent_async` with a default body; `StorageError::Unsupported` if missing | feature 07 T6 | tests pass on memory, Turso, libsql |
 | K2 | `foundation_auth::keystore`: `KeyStore`, `KeyRecord`, `KeyMaterial`, the four stores, sealing (`KekSealer`, `PassphraseSealer`); `seal_with` / `open_with` in `foundation_compact` | feature 07 T7 (store and sealing parts), T1 (`seal_with`) | `KeyStore` contract, sealing and race tests pass |
-| K3 | `KekSource`, async `KeySealer`, native and Worker KEK sources, `WebCryptoSealer`, always-encrypt rule, migration of the POC plain-text key files, KEK rotation, `agent-rpc keys migrate` | feature 07 T23 | [key-protection.md](./key-protection.md) section 8 tests pass (except Vault) |
+| K3 | `KekSource`, async `KeySealer`, native and Worker KEK sources, `WebCryptoSealer`, always-encrypt rule, migration of the POC plain-text key files, KEK rotation, `ai_agentrpc keys migrate` | feature 07 T23 | [key-protection.md](./key-protection.md) section 8 tests pass (except Vault) |
 | K4 | Envelope encryption with a remote KMS: `EnvelopeSealer`, `KmsBackend`; Vault Transit, then AWS KMS and GCP Cloud KMS | feature 07 T24 | sealer contract passes with `FakeKms`; the Vault test passes |
 | K5 | Passphrase-protected key files (OpenSSH `bcrypt-pbkdf`, encrypted PKCS#8) with the passphrase from a KEK source | new | an encrypted `ssh-keygen` key loads with its passphrase and fails without it |
-| K6 | Rotation by `kid` with no gap: several verifying keys from the key store, an `agent-rpc keys rotate` command | spec 81 feature 00 auth.md section 3.6 | old secrets verify until they expire; new secrets use the new key |
+| K6 | Rotation by `kid` with no gap: several verifying keys from the key store, an `ai_agentrpc keys rotate` command | spec 81 feature 00 auth.md section 3.6 | old secrets verify until they expire; new secrets use the new key |
 
 ```mermaid
 flowchart LR
@@ -80,9 +80,9 @@ _The diagram shows which task must finish before another task starts._
 
 ```bash
 cargo fmt --all --check
-cargo clippy -p foundation_auth -p foundation_agent_rpc --all-targets --profile uat --no-deps -- -D warnings
+cargo clippy -p foundation_auth -p foundation_ai_agentrpc --all-targets --profile uat --no-deps -- -D warnings
 cargo test -p foundation_auth --features testing --profile uat keystore
-cargo test -p foundation_agent_rpc --features testing --profile uat kek_
+cargo test -p foundation_ai_agentrpc --features testing --profile uat kek_
 cargo test -p foundation_auth --features testing --profile uat kms
 ```
 
@@ -95,6 +95,6 @@ Docker is absent.
   `EnvelopeSealer` with `FakeKms`.
 - No store writes an unsealed private key. A legacy plain-text key file is sealed and then
   removed.
-- `agent-rpc keys migrate` and `agent-rpc keys rotate` work against a legacy state directory.
+- `ai_agentrpc keys migrate` and `ai_agentrpc keys rotate` work against a legacy state directory.
 - The Vault Transit test passes when Docker is present.
 - The `Debug` output and the error text of every key type hold no key bytes.
