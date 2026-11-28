@@ -37,6 +37,7 @@ A feature of this spec is done when its issues are closed, not when its code com
 | 07 | [Google Cloud Run demo](features/07-gcp-cloudrun-demo/feature.md) | Two slaves and a local master on Cloud Run |
 | 08 | [`foundation_ai_agentrpc` and no models in the sandbox](features/08-ai-agentrpc-rename-and-layering/feature.md) | The rename, the end of decision D16, and the model code out of `foundation_sandbox` |
 | 09 | [Registrar supervision](features/09-registrar-supervision/feature.md) | Manifest version 2 with `services`, and the registrar that starts, probes, keeps and stops them |
+| 10 | [Record writes at the host boundary](features/10-host-boundary-record-writes/feature.md) | The create task defers record writes; the host flushes them (#1283) |
 
 Out of scope:
 
@@ -96,6 +97,8 @@ happens when they are absent (the test prints the reason and returns).
   model code.
 - The manifest accepts version 2 with a `services` list, and the registrar starts, probes,
   keeps and stops each declared service (feature 09).
+- The create task awaits no storage call, the host flushes the record before it reports
+  success, and #1283 is closed (feature 10).
 
 Completed specs 78 and 82 stay as historical records and keep their original names. Features
 08 and 09 extend them; the addenda at the end of their `requirements.md` point here.
@@ -110,4 +113,5 @@ Completed specs 78 and 82 stay as historical records and keep their original nam
 5. Feature 08 after feature 00: it renames the crate and the binary and removes the model code
    from `foundation_sandbox`.
 6. Feature 09 after feature 08: manifest version 2 and the registrar supervision.
-7. Feature 02 last: a list of independent, small corrections, in severity order.
+7. Feature 10 after feature 00: the live create needs the host-boundary write.
+8. Feature 02 last: a list of independent, small corrections, in severity order.
