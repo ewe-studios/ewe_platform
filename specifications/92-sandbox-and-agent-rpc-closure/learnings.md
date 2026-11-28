@@ -305,3 +305,18 @@ The `dual-container` probe also showed that `wrangler` 4.144.0 starts one
 container per Durable Object and serves each over its own transmission control
 protocol (TCP) port, locally and deployed. The second-container port theory in
 issue #1221 is therefore wrong.
+
+## The container supervisor (for review, 2026-11-28)
+
+The finished specifications 78 and 82 hold the design. Specification 78 gives
+the manifest `entries` with `probes`. Specification 82 runs an `ewe-registrar`
+sidecar that runs startup, liveness and readiness probes.
+`foundation_registrar` has `ManifestView` and `ProbeSpec`.
+
+`agent-slave` does not use any of it. The sandbox image manifest has no
+`entries` and no probes.
+
+Proposed next step, for review only: one manifest shape for the image, and
+`agent-slave` as the supervisor. It reuses the probe runner of
+`foundation_registrar` and restarts a process when a probe fails. This is not
+implemented now.
