@@ -525,7 +525,7 @@ The Todo server test starts its production binary and reads a persisted Todo aft
 | File store, macOS | The six compiled targets pass 43 tests. The atomic write test passes on retry with its temporary directory on a volume with free space. |
 | Todo server, macOS | The local process test passes with the production binary. It sends a mutation over a loopback connection and checks the saved record after restart. |
 | Todo server, Windows | `30dadd7f8` passes the process test with the normal binary. It binds, writes, reads, restarts, and reads the saved record. [Job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627669) |
-| Current package and toolchain jobs | The first run stops at the nested lock check. The local project lock check passes all 37 tracked locks after the repair. The exact hosted package and tool results remain pending. [Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/46147420114/job/140986436958) · [Retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659) |
+| Current package and toolchain jobs | The first run stops at the nested lock check. The local project lock check passes all 37 tracked locks after the repair. Hosted Plan passes the same 37 checks. The package and toolchain results appear below. [Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/46147420114/job/140986436958) · [Retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659) |
 
 The preview commits change the workflow only after the listed source commits.
 The Windows workflow uses a short Cargo home and keeps the pinned Durable Streams Git revision.
@@ -564,6 +564,39 @@ The Linux and Windows checks follow the approved scope for those hosts.
 The Linux follow-up selects all six packages that failed in the baseline.
 It includes the current Todo request logger and action test fixes.
 Its source revision is `0b81fc978`. The workflow-only commit is `732efd12c`.
-The six package results remain pending.
+Five package jobs pass. The Todo job passes strict Clippy and fails the server restart test.
+That run precedes the bootstrap fix in `c7ab4d38f`.
+
+| Linux package | Tests passed by recipe | Ignored by recipe |
+| --- | --- | --- |
+| `foundation_ui_wire` | 96 default, 102 reference | 0, 0 |
+| `foundation_wasm_ui` | 116 default, 118 tasks and build hook | 2, 2 |
+| `foundation_ui_components` | 56 | 2 |
+| `foundation_resources` | 12 mobile launch, 10 browser package | 0, 0 |
+| `foundation_ui_runtime` | 94 | 2 |
+
+The ignored cases in these jobs are documentation tests. Keep them visible in the recipe totals.
+The current master changes the workspace lock and the runtime development dependency on `foundation_auth`.
+The five passing jobs apply to their recorded source revision.
+
+The database reruns use source revision `fb52b6178`.
+The object store race sends 20 writes and checks the saved winner.
+Its fixture waits for two conditional requests before either write can proceed.
+
+| Database host | Default | libSQL | Testing |
+| --- | --- | --- | --- |
+| Linux | 268 | 297 | 268 |
+| macOS | 268 | 297 | 268 |
+| Windows | 256 | 275 | 256 |
+
+All nine database recipes pass with zero ignored tests.
+[Linux and macOS database](https://github.com/ewe-studios/ewe_platform/actions/runs/46153479222) · [Windows database](https://github.com/ewe-studios/ewe_platform/actions/runs/46152582208)
+
+The earlier Linux HTTP rerun passes both strict lint recipes.
+Both test recipes fail while waiting for a delayed request body.
+The current run tests HTTP and Todo at master revision `2568886b0`.
+It includes the Linux descriptor registration fix and the Todo server bootstrap fix.
+The focused delayed request body test also passes on local macOS at this revision.
+[Earlier Linux HTTP result](https://github.com/ewe-studios/ewe_platform/actions/runs/46152954791) · [Current Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683)
 
 [Current package and toolchain run](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659) · [Linux baseline replay](https://github.com/ewe-studios/ewe_platform/actions/runs/46150406097)

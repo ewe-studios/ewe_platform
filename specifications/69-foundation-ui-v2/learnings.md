@@ -2005,3 +2005,12 @@ The authenticated release list can return a draft when the tag lookup returns 40
 Check the list for the exact tag before you attempt to create another draft.
 Check existing asset digests and the deployment receipt before you resume a transfer.
 The native package recovery uses the signed artifact from the failed tag run.
+
+### Verify the object store race through the test executor
+
+The old fixture ran the 20 writers from separate blocking calls.
+Hosted macOS and Windows timed out after the seed read and before any contender reached the service.
+Polling the contenders on the test executor preserves the existing concurrency.
+The mock verifies that two conditional requests reach it before either can write.
+The service returns one winner, and the test reads the winner's stored data.
+[Race issue](https://github.com/ewe-studios/ewe_platform/issues/1278)

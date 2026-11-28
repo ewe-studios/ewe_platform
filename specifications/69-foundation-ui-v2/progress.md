@@ -2704,3 +2704,16 @@ The recovery change adds a draft lookup and a guarded dispatch for the same sign
 Public publication and consumer checks remain open.
 
 [Draft recovery](features/19-native-package-releases/feature.md#resume-the-approved-012-draft)
+
+### Hosted database and Linux package reruns
+
+The database runs at source revision `fb52b6178` pass all nine recipes.
+Each of the Linux and macOS suites passes 268 default, 297 libSQL, and 268 testing cases.
+The Windows suite passes 256 default, 275 libSQL, and 256 testing cases.
+None of those recipes ignores a test.
+[Linux and macOS](https://github.com/ewe-studios/ewe_platform/actions/runs/46153479222) · [Windows](https://github.com/ewe-studios/ewe_platform/actions/runs/46152582208)
+
+Five of the six Linux baseline package reruns pass at `0b81fc978`.
+The Todo restart test fails on the source before the bootstrap fix.
+The current Linux HTTP and Todo run uses master revision `2568886b0`.
+[Baseline replay](https://github.com/ewe-studios/ewe_platform/actions/runs/46150406097) · [Current run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683)
