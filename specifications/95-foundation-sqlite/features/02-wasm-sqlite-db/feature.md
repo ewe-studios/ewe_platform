@@ -43,9 +43,9 @@ The store holds one connection. Every trait method uses it.
 
 ## Implementation contract
 
-1. `WasmSqliteDB` holds one `SendWrapper<Connection>`, one `Arc<AtomicU32>` for open cursors, and one connection context.
+1. `WasmSqliteDB` holds one `SendWrapper<Connection>` and one `Arc<AtomicU32>` for open cursors.
 2. `in_memory(ctx)` opens a memory database, then applies `DB_CORE`.
-3. `open(config, ctx)` opens `config.name`, then applies `DB_CORE`. Feature 3 adds the snapshot load.
+3. `open(config, ctx)` opens the in-memory database for `config.engine.name`, then applies `DB_CORE`.
 4. `migrate` calls `MigrationRunner::from_static(&DB_CORE).run_async(&EmptyFs::new(), self)`.
 5. A migration error maps to `StorageError::Migration`.
 6. The constructor stores no process-wide state.

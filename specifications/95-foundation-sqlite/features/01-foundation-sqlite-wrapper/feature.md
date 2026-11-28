@@ -43,8 +43,9 @@ A query runs to completion. The caller gets one result and no hidden yield point
 
 ## Package and dependencies
 
-1. Create `backends/foundation_sqlite` with version `0.0.1` and the workspace edition.
-2. Declare `sqlite-wasm-rs` once in the root `Cargo.toml`:
+1. Add `tools/sqlite-wasm-rs` as a submodule and pin it at tag `v0.6.3`.
+2. Create `backends/foundation_sqlite` with version `0.0.1` and the workspace edition.
+3. Declare `sqlite-wasm-rs` once in the root `Cargo.toml`:
 
 ```toml
 sqlite-wasm-rs = { version = "=0.6.3", default-features = false }
@@ -66,7 +67,7 @@ foundation_compact = { workspace = true }
 ## Implementation contract
 
 1. `Connection` owns `Arc<ConnectionInner>`. The inner type holds the `sqlite3*` and closes it in `Drop`.
-2. `Connection::open` calls `sqlite3_open_v2` with `READWRITE | CREATE | URI`. The default virtual file system (VFS) is `memvfs`.
+2. `Connection::open` calls `sqlite3_open_v2` with the configured name and `READWRITE | CREATE | URI`. The default virtual file system (VFS) is `memvfs`.
 3. `Connection::open` applies `sqlite3_busy_timeout`, `PRAGMA foreign_keys`, and `PRAGMA journal_mode`.
 4. `execute` prepares one statement, binds the values, steps it once, and finalizes it. It returns `sqlite3_changes64`.
 5. `query` prepares one statement and returns `Rows`. `Rows` owns the statement and a connection handle.
@@ -81,12 +82,12 @@ foundation_compact = { workspace = true }
 14. `Value` maps to `sqlite3_bind_*` and `sqlite3_column_*`. Text uses `SQLITE_UTF8` and `SQLITE_TRANSIENT`.
 15. `FromValue` and `ToValue` cover `i64`, `i32`, `u32`, `u64`, `f64`, `bool`, `String`, `&str`, `Vec<u8>`, `&[u8]`, and `Option<T>`.
 16. `u64` and `u32` convert through `i64` and fail with `SqliteError` when the value is too large.
-17. `SqliteError` keeps `code`, `extended_code`, and `message`. It implements `Display`, `Debug`, `std::error::Error`, and `is_busy`.
+17. `SqliteError::Engine` keeps the code, extended code and message. `SqliteError` implements `Display`, `Debug`, `std::error::Error`, and `is_busy`.
 18. `export` calls `sqlite3_serialize` for schema `main`, copies the bytes, and frees the buffer with `sqlite3_free`.
 19. `import` allocates with `sqlite3_malloc64`, copies the bytes, and calls `sqlite3_deserialize` with `FREEONCLOSE | RESIZEABLE`.
 20. `export` returns an error when a transaction is open. The caller must export between operations.
 21. `pragma` and `set_pragma` accept only a bare name from `[A-Za-z_][A-Za-z0-9_]*`. They reject every other string.
-22. `Config::default` sets 5 seconds, foreign keys on, and `JournalMode::Delete`.
+22. `Config::default` uses `":memory:"`, 5 seconds, foreign keys on, and `JournalMode::Delete`.
 23. `journal_mode` accepts `Delete`, `Persist`, `Memory` and `Off`. `Wal` is absent from the type.
 24. The crate sets no process-wide state. Two connections are independent.
 

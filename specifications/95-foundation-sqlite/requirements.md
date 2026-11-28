@@ -1,5 +1,5 @@
 ---
-description: "Add a safe SQLite wrapper for wasm32-unknown-unknown and a foundation_db backend that runs in a browser."
+description: "Add a pure-Wasm SQLite engine for wasm32-unknown-unknown and a JavaScript-backed browser engine."
 status: draft
 created: 2026-11-29
 has_features: true
@@ -25,96 +25,120 @@ tasks:
 | Browser | A program that shows web pages and runs WebAssembly modules. |
 | SQLite | A small relational database engine that stores data in one file. |
 | Structured Query Language (SQL) | The text language that reads and writes a SQLite database. |
+| Engine | The code that runs SQLite queries. This specification has two engines. |
+| Static engine | The SQLite C code that the Rust compiler links into the Wasm binary. |
+| Browser engine | The SQLite code that the page ships as a separate JavaScript module and Wasm file. |
+| Application binary interface (ABI) | The fixed set of JavaScript functions that the Wasm code calls. |
 | Virtual file system (VFS) | The layer that gives SQLite its storage. |
-| Origin private file system (OPFS) | A private file area that a browser gives to one web origin. |
-| Dedicated worker | A browser thread that runs one script apart from the page. |
-| IndexedDB | A browser database that stores key-value records and binary data. |
-| Snapshot | A full copy of the database bytes at one moment. |
-| Transaction | A group of SQL statements that apply together or not at all. |
 | Prepared statement | A compiled SQL statement that runs many times with new values. |
+| Cursor | The object that reads the rows of one prepared statement. |
+| Transaction | A group of SQL statements that apply together or not at all. |
 | Migration | A numbered SQL change that moves a schema to its next version. |
 | Foreign function interface (FFI) | The direct call between Rust code and C code. |
 | Application programming interface (API) | The public functions and types that a crate exports. |
 | Continuous integration (CI) | The service that builds the repository and runs its checks. |
-| Secure context | A page served over Hypertext Transfer Protocol Secure (HTTPS) or from localhost. |
+| Hypertext Transfer Protocol Secure (HTTPS) | The encrypted web transfer protocol. |
+| Secure context | A page served over HTTPS or from localhost. |
 
 ## Goal and stories
 
-An application author adds SQLite to a browser application.
-The author uses the same `foundation_db` traits as on the server.
-The data survives a page reload.
-A wasm crate author uses the same wrapper without a browser.
-The author writes no `unsafe` code and no JavaScript.
+A crate author targets `wasm32-unknown-unknown` and gets SQLite in the binary.
+The author calls a synchronous API and writes no `unsafe` code.
+The same author, on a browser target, gets a second SQLite implementation.
+That implementation uses the official SQLite JavaScript library.
+The library comes from the `foundation_wasm_ui` runtime bundle.
+The author calls an asynchronous API and awaits each result.
 
-The owner approved these choices on 2026-11-29:
+The owner defined two implementations on 2026-11-29:
 
-- The new code serves `wasm32-unknown-unknown` only. Native hosts keep libsql and Turso.
-- The first release keeps the database in memory and saves snapshots to IndexedDB.
-- A later feature adds OPFS persistence inside a dedicated worker.
+1. `sqlite-wasm-rs`: pure Wasm SQLite, built into the binary, safe synchronous API.
+2. `sqlite-wasm`: JavaScript SQLite, bundled in `foundation_wasm_ui`, safe asynchronous API.
+   The API expects an ABI that the browser supplies.
 
 ```mermaid
 flowchart TB
-    App[Browser application] --> Ui[foundation_wasm_ui storage]
-    Ui --> Db[foundation_db WasmSqliteDB]
-    Ui --> Snap[BrowserStore snapshot]
-    Db --> Wrap[foundation_sqlite Connection]
-    Wrap --> Ffi[sqlite-wasm-rs FFI]
-    Ffi --> Mem[memvfs: database in memory]
-    Ffi -. later feature .-> Opfs[opfs-sahpool VFS]
-    Opfs -. requires .-> Worker[Dedicated worker]
+    subgraph Static["Static engine: no JavaScript"]
+        C1[Application code] --> W1[foundation_sqlite Connection]
+        W1 --> R[sqlite-wasm-rs FFI]
+        R --> M[memvfs in memory]
+    end
+    subgraph Browser["Browser engine: JavaScript ABI"]
+        C2[Application code] --> W2[foundation_sqlite BrowserSqliteDB]
+        W2 --> A[foundation_wasm host function]
+        A --> H[foundation_wasm_ui runtime]
+        H --> J[sqlite-wasm JavaScript and Wasm]
+    end
+    W1 --> S[foundation_db WasmSqliteDB]
 ```
 
-The wrapper owns every unsafe FFI call. The store owns the mapping to the storage traits.
+The static engine has no JavaScript dependency. The browser engine requires the runtime bundle.
 
 ## Current state
 
 `foundation_db` stores browser data in IndexedDB or localStorage through `BrowserStore`.
 It implements only `KeyValueStore`. [Browser store](../../backends/foundation_db/src/wasm/browser.rs)
 
-The `foundation_wasm_ui` runtime selects a storage provider at boot.
-It offers `memory`, `indexedDB` and `localStorage`. [UI storage](../../backends/foundation_wasm_ui/src/storage.rs)
-
 The native SQL stores implement `QueryStore`, `KeyValueStore`, `BlobStore` and `RateLimiterStore`.
 They share one document store over any `QueryStore`. [SQL document store](../../backends/foundation_db/src/core/backends/sql_document_store.rs)
 
 The crate defines the core schema as 28 numbered migrations in one group. [Migrations](../../backends/foundation_db/src/core/schema/migrations.rs)
 
-No crate in the workspace uses SQLite on wasm today.
+`foundation_wasm` declares one Wasm import module, `abi`, and one host function transport. [Host runtime](../../backends/foundation_wasm/src/host_runtime.rs)
+
+`foundation_wasm_ui` owns the JavaScript runtime assets and their bundle. [Runtime assets](../../backends/foundation_wasm_ui/runtimes)
+
+No crate in the workspace uses SQLite on Wasm today.
 
 ## Decisions
 
 | Number | Decision | Reason |
 |---|---|---|
 | D1 | The new crate is `foundation_sqlite` in `backends/foundation_sqlite`. | The repository names packages with underscores. |
-| D2 | The crate compiles only for `wasm32-unknown-unknown`. | Native hosts already have libsql and Turso. A second C SQLite adds cost. |
-| D3 | `sqlite-wasm-rs` is the only engine, version 0.6.3, declared once in the workspace. | The crate has `links = "wsqlite3"`, so one copy links per graph. |
-| D4 | The wrapper API is synchronous. | The engine is synchronous. On one thread, async adds no concurrency. |
-| D5 | `foundation_db` wraps the wrapper in `async fn` methods with no yield point. | The storage traits are async by rule. On `wasm32-unknown-unknown` the code runs on one thread, so the adapter never parks. |
-| D6 | The store is `Send + Sync` through `foundation_compact::SendWrapper`. | `wasm32-unknown-unknown` without atomics has one thread. [Send wrapper](../../backends/foundation_compact/src/send_wrapper.rs) |
-| D7 | The journal mode is `DELETE`, never `WAL`. | The engine has no shared-memory callbacks, so `WAL` cannot work. |
-| D8 | Persistence starts as a snapshot to IndexedDB. | The current browser application runs on the main thread. OPFS needs a dedicated worker. |
-| D9 | OPFS support comes in feature 4 with a worker host and client. | The owner chose both persistence modes. |
-| D10 | A database name is at most 499 bytes in OPFS mode. | The `opfs-sahpool` VFS enforces this limit. |
-| D11 | The crate never loads a dynamic extension. | The engine compiles with `SQLITE_OMIT_LOAD_EXTENSION`. |
+| D2 | One crate holds both engines, gated by target and feature. | Callers see one import path and two clear types. |
+| D3 | The static engine is `sqlite-wasm-rs` 0.6.3 and the only C code. | It builds into the binary for `wasm32-unknown-unknown`. |
+| D4 | The static API is synchronous. | The engine is synchronous. On one thread, async adds no concurrency. |
+| D5 | The browser engine is the official `sqlite-wasm` JavaScript library. | It ships a tested JavaScript and Wasm pair and owns its own file storage. |
+| D6 | The browser API is asynchronous. | Each call crosses the Wasm and JavaScript boundary and returns a Promise. |
+| D7 | The browser engine expects the global ABI `EweSqlite` with one `call` function. | The Wasm side has one stable contract and no module loading code. |
+| D8 | `foundation_wasm_ui` owns the JavaScript asset and its bundle entries. | That crate owns every runtime asset and the npm package. |
+| D9 | The browser wrapper uses `foundation_wasm` host functions. | The repository has one Wasm-to-JavaScript transport. |
+| D10 | The repository gains no native SQLite engine. | Native hosts keep libsql and Turso. |
+| D11 | The static engine journal mode is `DELETE`, never `WAL`. | The engine has no shared-memory callbacks. |
+| D12 | `foundation_db` adds `WasmSqliteDB` over the static engine only. | The browser store is a later step, after the async API lands. |
+| D13 | Both upstream projects are git submodules under `tools/`. | The repository tracks the exact source of each engine. |
+| D14 | The submodule tag matches the Cargo and runtime versions. | A version drift check catches an update in one place only. |
 
-## Architecture and ownership
+## Source tracking
 
-| Owner | Responsibility |
-|---|---|
-| `backends/foundation_sqlite` | Safe connection, statement, cursor, transaction, value types, errors, configuration, export and import. |
-| `backends/foundation_db` | `WasmSqliteDB`: trait implementations, schema migration, snapshot policy, provider arm. |
-| `backends/foundation_wasm_ui` | The `sqlite` storage provider and its boot sequence. |
-| `backends/foundation_ci` | The wasm build and test entries for the new suites. |
+Add two git submodules, with the same `depth = 1` style as `tools/dawn`.
 
-The dependency direction is one way: `foundation_db` depends on `foundation_sqlite`.
-`foundation_sqlite` depends on `sqlite-wasm-rs`, `foundation_compact` and, in feature 4, `sqlite-wasm-vfs`.
+```ini
+[submodule "tools/sqlite-wasm-rs"]
+	path = tools/sqlite-wasm-rs
+	depth = 1
+	url = https://github.com/Spxg/sqlite-wasm-rs.git
+[submodule "tools/sqlite-wasm"]
+	path = tools/sqlite-wasm
+	depth = 1
+	url = https://github.com/sqlite/sqlite-wasm.git
+```
+
+| Submodule | Pin | Checked against |
+|---|---|---|
+| `tools/sqlite-wasm-rs` | tag `v0.6.3` | the `sqlite-wasm-rs` workspace version |
+| `tools/sqlite-wasm` | tag `3.54.1-build1` | `runtimes/sqlite/VERSION` |
+
+1. The build uses the published crate and the generated runtime files.
+2. The submodules record the exact upstream source for review and patches.
+3. A version drift check fails CI when the three values disagree.
+4. A patch flow is out of scope. A later feature can build from a submodule.
 
 ## Public API of `foundation_sqlite`
 
-The crate exports these types. Every type is safe for a caller.
+### Static engine: `Connection`
+
+The crate exports these types on `wasm32-unknown-unknown`. Every type is safe for a caller.
 The API is synchronous by design. A call runs to completion and never yields.
-`wasm32-unknown-unknown` has one thread, so an `async` signature adds no concurrency there.
-The `async fn` methods in `foundation_db` only satisfy the trait contract.
 
 ```rust
 pub struct Connection { /* one sqlite3 handle, shared by its cursors */ }
@@ -152,7 +176,6 @@ impl Transaction<'_> {
     pub fn commit(self) -> Result<(), SqliteError>;
     pub fn rollback(self) -> Result<(), SqliteError>;
 }
-// Drop rolls back a transaction that did not finish.
 
 pub struct Rows { /* owns the prepared statement and a connection handle */ }
 
@@ -178,6 +201,7 @@ pub trait ToValue { fn to_value(&self) -> Value; }
 
 #[derive(Debug, Clone)]
 pub struct Config {
+    pub name: String,
     pub busy_timeout: std::time::Duration,
     pub foreign_keys: bool,
     pub journal_mode: JournalMode,
@@ -187,160 +211,216 @@ pub struct Config {
 pub enum JournalMode { Delete, Persist, Memory, Off }
 
 #[derive(Debug)]
-pub struct SqliteError { /* code, extended code, message */ }
+pub enum SqliteError {
+    /// The engine returned an error code.
+    Engine { code: i32, extended: i32, message: String },
+    /// The browser ABI is absent.
+    AbiAbsent { message: String },
+    /// The browser reply is not valid.
+    InvalidReply { message: String },
+    /// The operation is not possible.
+    Unsupported { message: String },
+}
 
 impl SqliteError {
-    pub fn code(&self) -> i32;
-    pub fn extended_code(&self) -> i32;
+    pub fn code(&self) -> Option<i32>;
     pub fn message(&self) -> &str;
     pub fn is_busy(&self) -> bool;
 }
 ```
 
-`Config::default` sets a busy timeout of 5 seconds, foreign keys on, and `JournalMode::Delete`.
-The 5-second default bounds a blocked writer and matches common SQLite bindings.
-Feature 4 adds `Config::vfs` and `Connection::open_persistent`.
+`Config::default` uses the name `":memory:"`, a busy timeout of 5 seconds, foreign keys on, and `JournalMode::Delete`.
 
-The wrapper applies these rules:
+### Browser engine: `BrowserSqliteDB`
 
-1. `Rows` prepares its statement once and steps it on each call.
-2. `Rows` copies each value out of SQLite before the next step.
-3. `Rows` finalizes its statement when it drops.
-4. `Rows` holds a shared handle, so it can outlive the `Connection` value.
-5. `Connection` closes the engine when the last handle drops.
-6. `Transaction::commit` fails while a `Rows` from that transaction is open.
-7. Every bound text and blob uses `SQLITE_TRANSIENT`.
-8. Every engine call maps its result code to `SqliteError`.
+The browser engine is behind the feature `browser`. Its API is asynchronous.
+
+```rust
+pub struct BrowserSqliteDB { /* one database name and one host function handle */ }
+
+impl BrowserSqliteDB {
+    /// Open the named database through the browser ABI.
+    pub async fn open(options: BrowserSqliteOptions) -> Result<Self, SqliteError>;
+    /// Run one statement. Return the number of changed rows.
+    pub async fn execute(&self, sql: &str, params: &[Value]) -> Result<u64, SqliteError>;
+    /// Run one statement and return every row.
+    pub async fn query(&self, sql: &str, params: &[Value]) -> Result<QueryResult, SqliteError>;
+    /// Run several statements in one transaction.
+    pub async fn execute_batch(&self, sql: &str) -> Result<(), SqliteError>;
+    /// Close the database in the browser.
+    pub async fn close(self) -> Result<(), SqliteError>;
+}
+
+pub struct BrowserSqliteOptions {
+    pub name: String,
+    pub vfs: BrowserVfs,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BrowserVfs { Default, Opfs }
+
+pub struct QueryResult {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<Value>>,
+}
+```
+
+`BrowserSqliteOptions::default` uses the name `foundation` and `BrowserVfs::Default`.
+
+## Browser ABI contract
+
+The browser engine expects one global object, `EweSqlite`, on `globalThis`.
+The object has one function, `call`. The function receives one JSON string and returns a Promise.
+The Promise resolves to one JSON string.
+
+```javascript
+globalThis.EweSqlite = {
+  /** @param {string} request  @returns {Promise<string>} */
+  call(request) { /* the foundation_wasm_ui adapter */ }
+};
+```
+
+The Wasm side registers a small shim as one host function:
+
+```javascript
+function (request) {
+  var api = globalThis.EweSqlite;
+  if (!api || typeof api.call !== "function") {
+    return Promise.reject(new Error("EweSqlite ABI is absent; load the foundation-wasm-ui SQLite runtime"));
+  }
+  return api.call(request);
+}
+```
+
+`foundation_sqlite` registers this source with `foundation_wasm::internal_api::HostFunction::register_function`.
+It invokes the function with `HostFunction::invoke_async`.
+It receives the reply through `foundation_wasm::internal_api::register_internal_callback`.
+It unregisters the callback after the reply.
+
+### Request
+
+```json
+{"db":"foundation","op":"execute","sql":"INSERT INTO t (a) VALUES (?)","params":[{"type":"integer","value":1}]}
+```
+
+### Response
+
+```json
+{"ok":true,"changes":1}
+```
+
+```json
+{"ok":false,"code":2067,"message":"UNIQUE constraint failed: t.a"}
+```
+
+### Operations
+
+| `op` | Request fields | Success fields |
+|---|---|---|
+| `open` | `db`, `vfs` | none |
+| `execute` | `db`, `sql`, `params` | `changes` |
+| `query` | `db`, `sql`, `params` | `columns`, `rows` |
+| `batch` | `db`, `sql` | none |
+| `close` | `db` | none |
+
+Values use one tagged form:
+
+```json
+{"type":"null"}
+{"type":"integer","value":42}
+{"type":"real","value":1.5}
+{"type":"text","value":"hello"}
+{"type":"blob","value":"AAEC"}
+```
+
+The `blob` value is base64 text.
 
 ## `WasmSqliteDB` in `foundation_db`
 
-The store lives in `backends/foundation_db/src/wasm/sqlite.rs`. A new feature `sqlite-wasm` gates it.
+`WasmSqliteDB` implements `QueryStore`, `KeyValueStore`, `BlobStore` and `RateLimiterStore` over the static engine.
+`SqlDocumentStore<WasmSqliteDB>` gives `DocumentStore`.
 
 ```rust
-pub struct WasmSqliteDB { /* one connection, one cursor counter, one name */ }
+pub struct WasmSqliteDB { /* one connection and one cursor counter */ }
 
 impl WasmSqliteDB {
-    /// An in-memory database with the core schema applied.
     pub async fn in_memory(ctx: Ctx) -> StorageResult<Self>;
-    /// Open the named database and apply the core migrations.
-    /// The `open` call loads a snapshot when feature 3 supplies one.
     pub async fn open(config: WasmSqliteConfig, ctx: Ctx) -> StorageResult<Self>;
-    /// Apply one more migration set after the core set.
     pub async fn migrate(&self, set: &MigrationSet) -> StorageResult<RunSummary>;
 }
 
 pub struct WasmSqliteConfig {
-    pub name: String,
     pub engine: Config,
 }
 
 pub type WasmSqliteDocumentStore = SqlDocumentStore<WasmSqliteDB>;
 ```
 
-Feature 3 adds `snapshot` and `policy` fields to `WasmSqliteConfig`.
-
-The store implements four traits: `QueryStore`, `KeyValueStore`, `BlobStore` and `RateLimiterStore`.
-`SqlDocumentStore<WasmSqliteDB>` gives `DocumentStore` from the same connection.
+The store applies `MigrationRunner::from_static(&DB_CORE)` before the first use.
 
 | Trait | Storage | Notes |
 |---|---|---|
-| `QueryStore` | any SQL | `batch_is_transactional()` returns `true`. A batch uses `BEGIN`, then `COMMIT` or `ROLLBACK`. |
+| `QueryStore` | any SQL | `batch_is_transactional()` returns `true`. |
 | `KeyValueStore` | `kv_store` from migration 001 | Values are JSON text. |
 | `KeyValueStore::take` | `DELETE ... RETURNING` | `take_is_atomic()` returns `true`. |
 | `KeyValueStore::insert_if_absent_async` | `INSERT ... ON CONFLICT DO NOTHING` | `true` when one row changed. |
 | `BlobStore` | `blobs` table, created on first use | Mirrors the libsql store. |
-| `RateLimiterStore` | `rate_limits` from migration 027 | Same fixed-window rules as the native stores. |
+| `RateLimiterStore` | `rate_limits` from migration 027 | Shared statements in `core/rate_limit.rs`. |
 | `DocumentStore` | `documents` from migrations 020 to 022 | Through `SqlDocumentStore`. |
-
-The store applies `MigrationRunner::from_static(&DB_CORE)` before the first use.
-The migration runner needs a `Ctx` clock, so `open` takes one.
 
 A row stream stays open across `await`. The store counts open cursors.
 `execute_batch_statements` returns `StorageError::Generic` when a cursor is open.
-The native stores use a lock timeout for the same case.
 
-## Persistence stage 1: snapshots
+## `foundation_wasm_ui` runtime asset
 
-The store loads one snapshot at open and saves one after a configured number of writes.
-A write count or a time limit triggers a save. Both are configuration fields.
-
-```rust
-#[async_trait]
-pub trait SnapshotStore: Send + Sync {
-    async fn load(&self, name: &str) -> StorageResult<Option<Vec<u8>>>;
-    async fn save(&self, name: &str, data: &[u8]) -> StorageResult<()>;
-    async fn remove(&self, name: &str) -> StorageResult<()>;
-}
-
-pub struct SnapshotPolicy {
-    pub after_writes: u32,
-    pub after: std::time::Duration,
-}
-```
-
-`SnapshotPolicy::default` uses 256 writes and 30 seconds.
-The clock comes from `Ctx`.
-The application calls `flush()` when the page becomes hidden, because `Drop` cannot await a save.
-`BrowserSnapshotStore` uses IndexedDB through two new JavaScript operations, `putBytes` and `getBytes`.
-`MemorySnapshotStore` serves the tests.
-
-A crash between snapshots loses the writes after the last snapshot. The design accepts this loss.
-A caller that needs every write saved uses the OPFS mode in feature 4.
-
-## Persistence stage 2: OPFS in a worker
-
-`opfs-sahpool` needs a dedicated worker and a secure context.
-It also needs one `install` call per page load.
-
-The feature adds:
-
-- `Connection::open_persistent(config, options)` in `foundation_sqlite`.
-- `WasmSqliteDB::open_persistent(config, options, ctx)` in `foundation_db`.
-- `foundation_sqlite::worker::serve(name)`, the dedicated-worker entry point.
-- `WorkerSqliteDB` on the main thread, which forwards each trait method over `postMessage`.
-
-The worker protocol uses `serde_json` messages.
-Each request carries its own `MessagePort`.
-The worker sends exactly one response on that port.
-Binary values use base64 text.
-A request that fails returns the engine code and message.
+The crate ships one new file, `runtimes/foundation-sqlite.js`.
+The file loads the official library once and installs `globalThis.EweSqlite`.
+The official library files join the runtime asset list.
+The adapter keeps one open database per name.
+The adapter returns a rejected Promise when the library fails to load.
+The adapter never calls `eval` and never writes to the document.
 
 ## Error mapping
 
 | Condition | `foundation_sqlite` | `foundation_db` |
 |---|---|---|
-| Engine call fails | `SqliteError` with the code | `StorageError::Backend(message)` |
-| Open fails | `SqliteError` | `StorageError::Connection(message)` |
+| Static engine call fails | `SqliteError::Engine` | `StorageError::Backend(message)` |
+| Browser ABI is absent | `SqliteError::AbiAbsent` | not applicable in feature 2 |
+| Browser reply is `ok:false` | `SqliteError::Engine` with the reply code | not applicable in feature 2 |
 | Value conversion fails | `SqliteError` | `StorageError::SqlConversion(message)` |
 | Migration fails | not applicable | `StorageError::Migration(message)` |
 | Operation not possible | `SqliteError` | `StorageError::Unsupported(name)` |
 
-The store keeps the SQLite code in the message text, for example `SQLITE_CONSTRAINT_UNIQUE (2067)`.
+The static error keeps the SQLite code in the message text, for example `SQLITE_CONSTRAINT_UNIQUE (2067)`.
 
 ## Testing
 
 | Suite | Where | Host |
 |---|---|---|
-| Wrapper unit and contract tests | `backends/foundation_sqlite/tests/` | Deno, then Chromium |
+| Static wrapper tests | `backends/foundation_sqlite/tests/` | Deno, then Chromium |
 | Store contract tests | `backends/foundation_db/integration/sqlite/` | Deno |
-| Snapshot tests | `backends/foundation_db/integration/browser/` | Chromium |
-| OPFS tests | `backends/foundation_db/integration/sqlite_opfs/` | Chromium, dedicated worker |
+| Browser wrapper tests | `backends/foundation_sqlite/integration/browser/` | Chromium |
+| Runtime adapter tests | `backends/foundation_wasm_ui/integration/test/` | Node |
+| Real runtime test | `examples/ui_todo/tests/` | Chromium |
 
-The store contract reuses the existing generic helpers where they compile for wasm.
+The store contract reuses the existing generic helpers where they compile for Wasm.
 This covers `check_take`, `check_insert_if_absent`, the blob contract macro and the document store cases.
-A test that needs threads stays out of the wasm suites.
+The browser wrapper test supplies a mock `EweSqlite` global that records requests and returns fixed replies.
+The real runtime test writes a row, reloads the page, and reads the row.
 
 ## CI
 
-`foundation_sqlite` is a wasm-only crate. It compiles to an empty library on native hosts.
+`foundation_sqlite` compiles to an empty library on native hosts.
 
-- Add `[packages.foundation_sqlite]` with `wasm = "enforce"`, `wasm-runs = ["", "opfs"]`, and `test = "off"`.
+- Add `[packages.foundation_sqlite]` with `wasm = "enforce"`, `wasm-runs = ["", "browser"]`, and `test = "off"`.
 - Set `macos-tests = "none"` and `windows-tests = "none"` with the reason "wasm32-only crate".
-- Add the crate to the `wasm_build` list in `recipes.rs` for the default tree and the `opfs` tree.
+- Add the crate to the `wasm_build` list in `recipes.rs` for the default tree and the `browser` tree.
 - Add the Deno run and the Chromium run to `wasm_suite`.
-- Add `--no-default-features --features sqlite-wasm` and `--no-default-features --features sqlite-wasm,browser-storage` to `foundation_db`'s `wasm-runs`.
+- Add `--no-default-features --features sqlite-wasm` to `foundation_db`'s `wasm-runs`.
+- Add the new runtime asset to the `wasm-bundle:runtime` check and the npm package file list.
+- Add a drift check that compares each submodule tag with its version file.
 
-The wasm build needs a clang that targets `wasm32`. The Linux CI image has one.
+The static build needs a clang that targets `wasm32`. The Linux CI image has one.
 A local macOS host uses Homebrew clang, version 23 or later.
 
 ## Verification commands
@@ -349,14 +429,17 @@ A local macOS host uses Homebrew clang, version 23 or later.
 cargo fmt --all --check
 cargo clippy -p foundation_sqlite --all-targets -- -D warnings
 cargo check -p foundation_sqlite --target wasm32-unknown-unknown
+cargo check -p foundation_sqlite --target wasm32-unknown-unknown --features browser
 cargo check -p foundation_db --target wasm32-unknown-unknown \
   --no-default-features --features sqlite-wasm
+cargo run -p foundation_wasm_ui --features tasks --bin ewe-wasm-bundle -- \
+  task run wasm-bundle:runtime --check
 cargo run -p foundation_testbed --features wasm --profile uat \
   --bin wasm-testbed -- test bindgen-deno ./backends/foundation_sqlite
 cargo run -p foundation_testbed --features wasm --profile uat \
   --bin wasm-testbed -- test bindgen-deno ./backends/foundation_db/integration/sqlite
 cargo run -p foundation_testbed --features wasm --profile uat \
-  --bin wasm-testbed -- browser ./backends/foundation_db/integration/browser --headless
+  --bin wasm-testbed -- browser ./backends/foundation_sqlite/integration/browser --headless
 ```
 
 ## Out of scope
@@ -366,21 +449,24 @@ cargo run -p foundation_testbed --features wasm --profile uat \
 - Encryption at rest through SQLite3MultipleCiphers or SQLCipher.
 - Vector search through `sqlite-vec`.
 - A query builder, an object-relational mapper (ORM), or compiled statement caching.
-- Multi-tab coordination. Each tab owns its own database copy.
+- A browser store in `foundation_db`. Feature 4 delivers the async Rust API only.
+- Multi-tab coordination.
 
 ## Feature order
 
 | Feature | Depends on | Scope |
 |---|---|---|
-| [1. Wrapper crate](features/01-foundation-sqlite-wrapper/feature.md) | none | Safe API, memory VFS, errors, transactions, export and import. |
+| [1. Static wrapper](features/01-foundation-sqlite-wrapper/feature.md) | none | Safe synchronous API over `sqlite-wasm-rs`. |
 | [2. Store backend](features/02-wasm-sqlite-db/feature.md) | 1 | `WasmSqliteDB`, four traits, documents, migrations, provider arm. |
-| [3. Snapshots](features/03-browser-snapshot/feature.md) | 2 | IndexedDB bytes, snapshot policy, `sqlite` UI provider. |
-| [4. OPFS worker](features/04-opfs-worker/feature.md) | 2, 3 | OPFS install, worker host, main-thread client. |
+| [3. Browser runtime](features/03-browser-runtime/feature.md) | none | The `foundation_wasm_ui` asset, the `EweSqlite` ABI, and the bundle entries. |
+| [4. Browser wrapper](features/04-browser-sqlite-db/feature.md) | 1, 3 | `BrowserSqliteDB`, the host-function call, and the async reply. |
+
+Features 1 and 3 are independent. Feature 4 needs both.
 
 ## Implementation checklist
 
-- [ ] Feature 1: build the wrapper crate and its wasm test suite.
+- [ ] Feature 1: build the static wrapper and its Wasm test suite.
 - [ ] Feature 2: build the store, its trait contract tests, and the provider arm.
-- [ ] Feature 3: add the snapshot store, the policy, and the UI provider.
-- [ ] Feature 4: add OPFS, the worker host, and the client.
+- [ ] Feature 3: add the JavaScript adapter, the ABI, and the bundle entries.
+- [ ] Feature 4: add the async wrapper and the host-function reply path.
 - [ ] Add the CI entries and prove the build on Linux and macOS.
