@@ -162,9 +162,9 @@ impl<'a> Screen<'a> {
         absent: &[&str],
         editor: Option<&str>,
     ) -> Result<Nodes, TaskError> {
-        let editor_requirement = editor
-            .map(|title| format!(" and focused editor value {title:?}"))
-            .unwrap_or_default();
+        let editor_requirement = editor.map_or_else(String::new, |title| {
+            format!(" and focused editor value {title:?}")
+        });
         let file = "/sdcard/ewe-screen.xml";
         let start = self.ctx.context().clock().elapsed();
         let mut visible = Nodes::new();

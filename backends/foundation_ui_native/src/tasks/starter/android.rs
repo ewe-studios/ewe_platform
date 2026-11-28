@@ -79,8 +79,7 @@ pub(super) async fn run(ctx: TaskContext, args: Options) -> TaskResult {
     } else {
         "aosp_atd"
     };
-    let (ctx, root) = (&ctx, root.as_path());
-    let fixture = &fixture;
+    let (ctx, root, fixture) = (&ctx, root.as_path(), &fixture);
     android::with_device(ctx, root, &sdk, stage, image, |adb| async move {
         fixture
             .server
