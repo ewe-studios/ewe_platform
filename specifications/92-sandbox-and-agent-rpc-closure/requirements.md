@@ -7,7 +7,8 @@ are._
 (DO); Key Management Service (KMS); deterministic simulation testing (DST); AeroSpace and
 Defence Industries Association of Europe (ASD), the owner of the STE standard ASD-STE100.
 
-Status: **draft**, owner direction 2026-11-27.
+Status: **draft**, owner direction 2026-11-27. The owner approved the rename, layering and
+registrar plan (features 08 and 09) on 2026-11-28.
 
 ## 1. Goal
 
@@ -31,6 +32,11 @@ A feature of this spec is done when its issues are closed, not when its code com
 | 02 | [Sandbox follow-ups](features/02-sandbox-follow-ups/feature.md) | #977, #978, #966, #969, #970, #972, #1013, #1022, #1023, #935, #1008 |
 | 03 | [GCP KMS over gRPC](features/03-gcp-kms-grpc/feature.md) | The Cloud KMS protos, a gRPC path in `GcpKmsBackend`, and localgcp as the local emulator (#984, GCP half) |
 | 04 | [Live cloud resources with the cloud CLI](features/04-live-cloud-resources/feature.md) | Real AWS and GCP KMS resources, created and destroyed by the cloud CLI, for the gated proof (#984) |
+| 05 | [Remove the auth back edge from connectrpc](features/05-connectrpc-auth-layering/feature.md) | `foundation_connectrpc` no longer depends on `foundation_auth` (#1107, #756) |
+| 06 | [Cloudflare demo](features/06-cloudflare-demo/feature.md) | The sandbox and the agent RPC in one deployed application |
+| 07 | [Google Cloud Run demo](features/07-gcp-cloudrun-demo/feature.md) | Two slaves and a local master on Cloud Run |
+| 08 | [`foundation_ai_agentrpc` and no models in the sandbox](features/08-ai-agentrpc-rename-and-layering/feature.md) | The rename, the end of decision D16, and the model code out of `foundation_sandbox` |
+| 09 | [Registrar supervision](features/09-registrar-supervision/feature.md) | Manifest version 2 with `services`, and the registrar that starts, probes, keeps and stops them |
 
 Out of scope:
 
@@ -85,6 +91,14 @@ happens when they are absent (the test prints the reason and returns).
 - The ten issues of feature 02 are closed.
 - #1107 and #756 are closed: `foundation_connectrpc` no longer depends on `foundation_auth`
   (feature 05).
+- The rename lands (feature 08): the crates are `foundation_ai_agentrpc` and
+  `foundation_ai_agentrpc_dst`, the binary is `ai_agentrpc`, and `foundation_sandbox` has no
+  model code.
+- The manifest accepts version 2 with a `services` list, and the registrar starts, probes,
+  keeps and stops each declared service (feature 09).
+
+Completed specs 78 and 82 stay as historical records and keep their original names. Features
+08 and 09 extend them; the addenda at the end of their `requirements.md` point here.
 
 ## 6. Order
 
@@ -93,4 +107,7 @@ happens when they are absent (the test prints the reason and returns).
 3. Feature 04: the live resources with the cloud CLI, when the operator provides the credentials.
 4. Feature 01: it changes what the DST proves and touches `foundation_ai` and
    `foundation_core`.
-5. Feature 02 last: a list of independent, small corrections, in severity order.
+5. Feature 08 after feature 00: it renames the crate and the binary and removes the model code
+   from `foundation_sandbox`.
+6. Feature 09 after feature 08: manifest version 2 and the registrar supervision.
+7. Feature 02 last: a list of independent, small corrections, in severity order.

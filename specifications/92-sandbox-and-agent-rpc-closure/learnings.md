@@ -180,7 +180,7 @@ Two lessons:
   not only after a feature change.
 - **A signature change must move every caller.** Master's `guarded_turn` lost
   the `env` argument, but `native_shutdown_tests` still passed it, so the
-  `foundation_agent_rpc` test suite did not compile on master (#1236). A merge
+  `foundation_ai_agentrpc` test suite did not compile on master (#1236). A merge
   that changes a public function must run the crate's tests, not only the tests
   of the crate it adds.
 
@@ -247,7 +247,7 @@ Issue #1266 tracks the fix. A user who sets `EWE_DEMO_NAME` and runs
 
 The owner discarded the deterministic echo server in the demo container. The
 slave must not have a model mode. The right third model path is the agent-rpc
-capability path. `foundation_agent_rpc` has `NativeHost`, `LocalCatalog`,
+capability path. `foundation_ai_agentrpc` has `NativeHost`, `LocalCatalog`,
 `ModelSource::Gguf` (in-process llama.cpp), `GetCapabilities` with
 `ModelKind::{Api, Candle, Gguf}` and `Device::{Cpu, Gpu, Metal}`,
 `CreateInstance` and `ChatStream`. `AgentContainer` and `AGENT_RPC_PORT`
@@ -281,7 +281,7 @@ Model research for when the path lands:
   too small.
 
 A slave `--model` mode is the wrong design. `foundation_ai` owns models and
-`foundation_agent_rpc` owns instances and turns.
+`foundation_ai_agentrpc` owns instances and turns.
 
 ## A lost wake hangs the nested stop test (2026-11-28)
 
@@ -320,3 +320,41 @@ Proposed next step, for review only: one manifest shape for the image, and
 `agent-slave` as the supervisor. It reuses the probe runner of
 `foundation_registrar` and restarts a process when a probe fails. This is not
 implemented now.
+
+**The owner rejected this proposal on 2026-11-28.** `agent-slave` stays a program
+runner. The registrar supervises the declared services (feature 09).
+
+## The plan of 2026-11-28: names, layering and supervision
+
+The owner approved three changes on 2026-11-28. Features 08 and 09 carry them.
+
+**The rename.** The names now say what each program does:
+
+| Name before | Name after |
+|---|---|
+| crate `foundation_agent_rpc` | crate `foundation_ai_agentrpc` |
+| binary `agent-rpc` | binary `ai_agentrpc` |
+| crate `foundation_agent_rpc_dst` | crate `foundation_ai_agentrpc_dst` |
+
+The three programs have three separate jobs:
+
+- `agent-sandbox` is the sandbox master (`SandboxService`).
+- `agent-slave` runs inside one sandbox (`SlaveService`). It runs programs on request. It is
+  not a supervisor and it knows no models.
+- `foundation_ai_agentrpc` (`ai_agentrpc`) is the model and agent server. It serves instances,
+  turns and `GetCapabilities`. It is the only crate that wraps `foundation_ai`.
+
+**D16 is superseded.** The useful part stays: a model runtime may be a Durable Object (DO).
+The wrong part goes: that DO is not a sandbox, and a turn does not travel on `exec`. The
+model code leaves `foundation_sandbox`: `ModelSlave`, `ModelBackend`, `ModelClient`,
+`open_router_delta` and `ModelSecrets`. The DO class hosts the agent-rpc service instead. The
+capability channel is `GetCapabilities`, and `SlaveInfo` gains no model field.
+
+**The registrar supervises.** Manifest version 2 adds a `services` list with endpoints and
+startup, readiness and liveness probes. The registrar starts each service, probes it, keeps
+it alive with exponential backoff and stops it in reverse order. This resolves the open
+question of spec 82 feature 01.
+
+Completed specs 78 and 82 keep their original names and text. Their `requirements.md` ends
+with a dated addendum that points here.
+
