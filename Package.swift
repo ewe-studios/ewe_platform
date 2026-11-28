@@ -8,7 +8,7 @@ let core: Target = FileManager.default.fileExists(atPath: directory.appending(pa
     ? .binaryTarget(name: "EweCoreFFI", path: localBinary)
     : .binaryTarget(name: "EweCoreFFI",
         url: "https://github.com/ewe-studios/ewe_platform/releases/download/native-ui-v0.1.2/EweCoreFFI.xcframework.zip",
-        checksum: "1c339daa36ebb995d62dbd611b9fd423a40bfc8bd548fdae6cf26d4494948aa6")
+        checksum: "b67a81a5f89f6f5d35bb2a8fd10856147ad34597cec042278e0e6fd9ccd5e132")
 
 let package = Package(name: "EweUI", platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "EweUI", targets: ["EweUI"])],
