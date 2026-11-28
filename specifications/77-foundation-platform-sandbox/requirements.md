@@ -88,8 +88,8 @@ model-slave substrate from this specification. The DO class hosts the `foundatio
 service instead.
 
 The crate `foundation_agent_rpc` is now `foundation_ai_agentrpc`, and its binary `agent-rpc`
-is now `ai_agentrpc` (spec 92 feature 08, 2026-11-28). This specification uses "agent-rpc" only
-as the name of the system.
+is now `ai_agentrpc` (spec 92 feature 08, 2026-11-28). The program and the Cloudflare DO class
+are `ai_agentrpc`.
 
 This spec gives them one model.
 
@@ -100,7 +100,7 @@ This spec gives them one model.
 ```mermaid
 graph TD
   subgraph Callers
-    A[agent-rpc and other Rust code]
+    A[ai_agentrpc and other Rust code]
     P[Provider facades in foundation_deployment_platform]
     C[agent-sandbox command line]
   end
@@ -138,7 +138,7 @@ _Caption: callers talk to one control plane; the control plane starts a substrat
   it. Drivers are the only substrate-specific code in the control plane.
 - **A caller** uses the control plane as a library (`SandboxProvider` trait on
   `SandboxManager`), or over RPC (`SandboxService`, with `SandboxRpcClient` that
-  implements the same trait). agent-rpc can use either.
+  implements the same trait). ai_agentrpc can use either.
 
 ### 2.2 The same core in every place
 
@@ -242,7 +242,7 @@ How the control plane reaches a slave:
   reason, and nothing stays."
 - **S6**: "The same request works when the control plane is in a host program, in a
   Cloudflare DO, or inside a container."
-- **S7**: "agent-rpc uses the control plane through Rust calls or through RPC, with the same
+- **S7**: "ai_agentrpc uses the control plane through Rust calls or through RPC, with the same
   results."
 - **S8**: "A caller with a `Provider` starts a sandbox like any other platform resource."
 
@@ -586,7 +586,7 @@ pub trait ContainerControl: Send + Sync + 'static {
   platform's text. A caller that waits for a server to listen retries until its deadline.
 - A `ContainerHandle` is the only writer of its container. `destroy` is idempotent.
 
-The agent-rpc Cloudflare host (spec 83 feature 06) is the first caller outside this spec. It
+The ai_agentrpc Cloudflare host (spec 83 feature 06) is the first caller outside this spec. It
 takes `&CloudflarePlatform` (section 6.0), reads `control` or `containers`, starts a
 container, talks to its port, runs commands through the slave, and stops it.
 
@@ -686,7 +686,7 @@ Each item becomes a GitHub issue when feature 06 lands.
 - Cloudflare Sandbox product functions with no call in the Rust `worker` crate: more than
   one image for each class, container snapshots, outbound interception, bucket mounts and
   directory backups (feature 17, section 6.4).
-- The agent-rpc Worker, its bindings and its model path. Spec 83 feature 06 builds them on
+- The ai_agentrpc Worker, its bindings and its model path. Spec 83 feature 06 builds them on
   this spec's container control and deployer.
 
 ## 8. Tests
@@ -759,7 +759,7 @@ out in `ci/packages.toml` with a reason (`.agents` rule 16).
 | D16 | (2026-11-25, **superseded 2026-11-28 by [spec 92 feature 08](../92-sandbox-and-agent-rpc-closure/features/08-ai-agentrpc-rename-and-layering/feature.md)**) The earlier text made a model runtime a second DO that answers `SlaveService`, so a model runtime was a sandbox with the same RPC surface, with driver id `cloudflare-do`. The useful part stays: a model runtime may be a DO. The wrong part goes: it is not a sandbox, and a turn does not travel on `exec`. The DO class hosts the `foundation_ai_agentrpc` service. The capability channel is `GetCapabilities`, and `SlaveInfo` gains no model field. |
 | D14 | (2026-11-12) The Docker Sandboxes product is not ready. Feature 16 is a draft and not a must have. It is not scheduled, and no milestone needs it. |
 | D15 | (2026-11-14) Spec 77 owns Cloudflare container control and Cloudflare deployment. `foundation_deployment_cloudflare` is the primary deploy path; the manual `wrangler` adapter is a supported fallback. Both apply one `DeploymentPlan`. Spec 83 feature 06 consumes these surfaces and builds the agent-rpc Worker on them. |
-| D16 | (2026-11-15) The target vocabulary is two levels with the same shape: `SandboxProvider` and `SandboxHandle`, `ContainerControl` and `ContainerHandle` (section 6.0). The old control trait is `SandboxProvider`; the old handle struct is `SandboxHandle`; the old id-policy enum of feature 02 is `SandboxIdPolicy`, because `IdSource` is the spec 84 trait. Feature 06's deployment adapter is `SandboxDeploymentProvider` with the handle `SandboxDeploymentHandle`, so it does not clash with the control. Every outside caller takes a reference to the wrapper of section 6.0 (the concrete type, or `&dyn Platform` when a function serves several parts). `foundation_context` gets no change. |
+| D19 | (2026-11-15, renumbered 2026-11-28 from a duplicate D16) The target vocabulary is two levels with the same shape: `SandboxProvider` and `SandboxHandle`, `ContainerControl` and `ContainerHandle` (section 6.0). The old control trait is `SandboxProvider`; the old handle struct is `SandboxHandle`; the old id-policy enum of feature 02 is `SandboxIdPolicy`, because `IdSource` is the spec 84 trait. Feature 06's deployment adapter is `SandboxDeploymentProvider` with the handle `SandboxDeploymentHandle`, so it does not clash with the control. Every outside caller takes a reference to the wrapper of section 6.0 (the concrete type, or `&dyn Platform` when a function serves several parts). `foundation_context` gets no change. |
 | D17 | (2026-11-15) The secret and the bearer check come from spec 86 (`Secret`, `extract_bearer_token`, `Secret::ct_eq`). This spec defines neither. Mutual TLS comes from spec 87; the native listener may add it, and a Worker uses `CfMtlsAuth`. The wasm gaps (the streaming client, the streaming bridges and sink, `StubHttpClient`) come from spec 85; the transport is `H1Transport` on every host. |
 | D18 | (2026-11-27) The owner rejected feature 16 (the Docker Sandboxes product driver, `sbx`). The product is not stable, and no other feature needs it. The feature file keeps its history with `status: rejected`. |
 
