@@ -441,6 +441,23 @@ The repository retains existing ignored fixtures and manifest warnings. The chec
 
 This change affects build-time asset paths. The existing design has no screen assets for this behavior.
 
+### Connect the selected platform test host
+
+[Issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289) tracks the platform test macro.
+
+- Keep the default in-memory session for tests that select no external host.
+- Keep the session binding available when the test selects a Docker or browser host.
+- Give Docker tests a connected handle to the exact named container.
+- Use the existing Docker test environment to verify readiness and run test commands.
+- In the live test, read a known response from a service in the selected container.
+- Give headless tests a page in a Chromium process through the existing browser driver.
+- In the live browser test, load a document, invoke JavaScript, and check the page result.
+- Fail when the selected container or browser is unavailable. Include the host and the cause.
+- Keep the body from running when host setup fails. Verify this with a body that would produce a distinct failure.
+- Run the live host cases with real Docker and Chromium. Keep the default case runnable without either host.
+
+The Docker service and browser page serve as executable fixtures. The design has no application screen assets for these tests.
+
 ## 10. Done when
 
 - [x] The package or feature README is current. Its examples and validation commands pass.
