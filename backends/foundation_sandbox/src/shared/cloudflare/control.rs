@@ -450,6 +450,18 @@ pub enum StopReason {
     Expired,
 }
 
+/// The probe of one DO: the direct host caller of the slave calls.
+fn host_probe(host: &CloudflareHost, ctx: &Ctx) -> Arc<crate::shared::control::HostSlaveProbe> {
+    Arc::new(crate::shared::control::HostSlaveProbe::new(Arc::new(
+        crate::shared::cloudflare::DirectSlaveCaller::new(
+            Arc::clone(&host.container),
+            host.service.clone(),
+            host.config.max_error_message,
+            ctx.clone(),
+        ),
+    )))
+}
+
 /// The shared state of one DO control plane.
 struct Inner {
     ctx: Ctx,
@@ -457,6 +469,8 @@ struct Inner {
     manager: Arc<SandboxManager>,
     handler: ConnectRpcHandler,
     id: SandboxId,
+    /// Runs the slave `Info` and `Prepare` calls on this host coroutine.
+    probe: Arc<crate::shared::control::HostSlaveProbe>,
     restored: AtomicBool,
     last_stop_reason: std::sync::Mutex<Option<StopReason>>,
 }
@@ -538,11 +552,11 @@ impl DoControlPlane {
         // on its own async task, where a storage promise settles.
         manager.set_record_writer(Arc::clone(&host.record_writer));
         // The create task asks this host for each slave `Info` and `Prepare`
-        // call. The create stream of this Durable Object drives the probe, where a
-        // container port promise settles.
-        manager.set_slave_probe(
-            Arc::clone(&host.slave_probe) as Arc<dyn crate::shared::control::SlaveProbe>
-        );
+        // call. The create stream of this Durable Object drives the probe, and
+        // the probe runs the call with a direct fetch on this host coroutine,
+        // where a container port promise settles.
+        let probe = host_probe(&host, &ctx);
+        manager.set_slave_probe(Arc::clone(&probe) as Arc<dyn crate::shared::control::SlaveProbe>);
 
         let provider: Arc<dyn SandboxProvider> = manager.clone();
         let sandbox_service = Arc::new(ControlService::new(provider, limits.clone()));
@@ -582,6 +596,7 @@ impl DoControlPlane {
                 manager,
                 handler,
                 id,
+                probe,
                 restored: AtomicBool::new(false),
                 last_stop_reason: std::sync::Mutex::new(None),
             }),
@@ -598,6 +613,13 @@ impl DoControlPlane {
     #[must_use]
     pub fn sandboxes(&self) -> Arc<dyn SandboxProvider> {
         self.inner.manager.clone()
+    }
+
+    /// The probe that runs the slave `Info` and `Prepare` calls on this host
+    /// coroutine.
+    #[must_use]
+    pub fn slave_probe(&self) -> Arc<crate::shared::control::HostSlaveProbe> {
+        Arc::clone(&self.inner.probe)
     }
 
     /// The configuration of this DO.

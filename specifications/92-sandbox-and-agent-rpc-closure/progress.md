@@ -378,15 +378,25 @@ This change closes the next stall of #1283 and #1301.
 - The shared layer gains the `SlaveProbe` seam, next to `RecordWriter`.
   `HostSlaveProbe` holds one in-process request and answer cell. The create task
   calls `info` or `prepare` and waits on the cell. The host calls `take`, runs
-  `ProbeRequest::run` on the host coroutine, and calls `complete`.
+  `probe.run` on the host coroutine, and calls `complete`.
 - `ControlService::create` drives the probe next to the create stream. It
   selects the stream read against `requested`, runs each request on the host
   coroutine, and re-drives the stream after the answer. The create task never
   awaits a JavaScript promise. No wake must cross from workerd to valtron.
-- `DoControlPlane::open` injects `host.slave_probe`. `CloudflareHost` builds
-  `HostSlaveProbe`. `create_on_host` returns `HostCreate`, the stream plus the
-  probe. `create_stream` and `create_ready` keep the direct slave call, so a
-  native host keeps the same observable result.
+- The typed client on the host is not enough. The live probe showed `port tcp
+  ready 1024` and then 32 s of CPU, because the Hypertext Transfer Protocol
+  (HTTP) version 1.1 client starts its exchange with `valtron::send`. The
+  `SlaveCaller` trait runs the two unary calls with a direct
+  `ContainerApi::fetch` or `ServiceBinding::fetch` on the host coroutine.
+  `DirectSlaveCaller` sends the Connect JSON request and reads the generated
+  answer type. A fetch error becomes a retryable `unavailable` error, and the
+  call deadline runs on the injected host timer.
+- The create task carries the slave endpoint in the `AwaitSlave` and `Prepare`
+  states, so the direct caller knows whether to use the container port or a
+  service binding.
+- `DoControlPlane::open` builds and injects the probe. `create_on_host` returns
+  `HostCreate`, the stream plus the probe. `create_stream` and `create_ready`
+  keep the direct slave call, so a native host keeps the same observable result.
 - `create_on_host` resets the cell before each create, and the cell keeps an
   `inflight` flag, so a second poll does not ask again.
 - Tests: `slave_info_that_never_settles_does_not_stall_the_create` proves the
@@ -396,9 +406,15 @@ This change closes the next stall of #1283 and #1301.
   `the_host_runs_info_and_prepare_before_ready` proves the host delivers both
   answers and the create reports `created` after it has them. Both live in
   `tests/cloudflare/probe.rs`.
-- Next: deploy one preview Worker, send one enveloped `Create`, prove `created`
-  and a later `list`, and record the Durable Object CPU time. B5 then passes and
-  #1283 closes; #1301 closes when the live create returns `created`.
+- Live proof on 2026-11-28: the preview Worker `ewe-sandbox-info-check` sent one
+  enveloped `Create` and answered 200 in 1.65 s with `preparing`,
+  `substrate_started`, `slave_connected`, `slave_ready` and `created` for
+  `13a8ac3f4b19`. A later `List` returned that sandbox in the `ready` state. The
+  Worker log held no `exceededCpu` event; the most sandbox Durable Object CPU in
+  the window was 6 ms, against the 32,000 ms limit of the failed run. The
+  sandboxes, the Worker and its container were deleted, and `wrangler
+  containers list` held no matching entry. B5 passes; #1301 closes.
+- Next: the two-sandbox demo of #1283. #1283 stays open until it passes.
 - Remaining host awaits in the create task: `SubstrateHandle::exited`
   (`Container::wait_for_exit`), and `log_tail`, `kill` and `cleanup` on the
   failure paths, and the injected boot timer. They are #1308 (the exit wait),

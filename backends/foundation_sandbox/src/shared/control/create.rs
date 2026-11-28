@@ -15,13 +15,15 @@ use futures::future::{select, select_all, Either};
 
 use crate::shared::control::handle::LocalSandboxOps;
 use crate::shared::control::manager::{apply_default_limits, choose_driver, Inner};
-use crate::shared::control::probe::SlaveProbe;
+use crate::shared::control::probe::{ProbeCall, SlaveProbe};
 use crate::shared::control::record::{created_unix_ms, lifetime_deadline, SandboxRecord};
 use crate::shared::control::slave_client::SlaveClient;
 use crate::shared::control::stop::{kill_record, spawn_detached, start_watcher};
 use crate::shared::control::{wait_until, SandboxState};
 use crate::shared::control::{SandboxHandle, SandboxIdPolicy};
-use crate::shared::driver::{CreateProgress, LaunchStream, SandboxDriver, SubstrateHandle};
+use crate::shared::driver::{
+    CreateProgress, LaunchStream, SandboxDriver, SlaveEndpoint, SubstrateHandle,
+};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{CreateStream, ExecFileCalls};
 use crate::shared::ids::SandboxId;
@@ -77,6 +79,8 @@ pub enum CreateState {
         client: Arc<SlaveClient>,
         /// What the slave answered in `Info`.
         info: SlaveInfo,
+        /// How to reach the slave.
+        endpoint: SlaveEndpoint,
         /// The one deadline of the whole create.
         deadline: Instant,
     },
@@ -97,6 +101,8 @@ pub struct SubstrateParts {
     pub root: RootSetup,
     /// The mounts of the guest.
     pub mounts: Vec<GuestMount>,
+    /// How to reach the slave.
+    pub endpoint: SlaveEndpoint,
 }
 
 /// One run of the create story.
@@ -164,10 +170,15 @@ pub struct HostCreate {
 fn call_info(
     probe: Option<&Arc<dyn SlaveProbe>>,
     client: Arc<SlaveClient>,
+    endpoint: &SlaveEndpoint,
     timeout: Duration,
 ) -> BoxFuture<'static, SandboxResult<SlaveInfo>> {
     match probe {
-        Some(probe) => probe.info(client, timeout),
+        Some(probe) => probe.info(ProbeCall {
+            client,
+            endpoint: endpoint.clone(),
+            timeout,
+        }),
         None => crate::shared::control::send_box(async move { client.info(timeout).await }),
     }
 }
@@ -176,11 +187,19 @@ fn call_info(
 fn call_prepare(
     probe: Option<&Arc<dyn SlaveProbe>>,
     client: Arc<SlaveClient>,
+    endpoint: &SlaveEndpoint,
     request: PrepareRequest,
     timeout: Duration,
 ) -> BoxFuture<'static, SandboxResult<crate::shared::rpc::messages::PrepareResponse>> {
     match probe {
-        Some(probe) => probe.prepare(client, request, timeout),
+        Some(probe) => probe.prepare(
+            ProbeCall {
+                client,
+                endpoint: endpoint.clone(),
+                timeout,
+            },
+            request,
+        ),
         None => {
             crate::shared::control::send_box(async move { client.prepare(request, timeout).await })
         }
@@ -505,10 +524,11 @@ pub async fn create_sandbox(
             mounts,
             client,
             info,
+            endpoint,
             deadline,
         } => Some(
             prepare(
-                ctx, task, id, spec, substrate, root, mounts, client, info, deadline,
+                ctx, task, id, spec, substrate, root, mounts, client, info, endpoint, deadline,
             )
             .await,
         ),
@@ -779,6 +799,7 @@ async fn launch_state(
                         handle,
                         root,
                         mounts,
+                        endpoint,
                     },
                     client,
                     deadline,
@@ -901,7 +922,12 @@ async fn await_slave(
     let left = deadline.saturating_duration_since(now);
     let timeout = left.min(spec.limits.rpc_timeout);
     let info_client = Arc::clone(&client);
-    let info = call_info(task.probe.as_ref(), info_client, timeout);
+    let info = call_info(
+        task.probe.as_ref(),
+        info_client,
+        &substrate.endpoint,
+        timeout,
+    );
     let exit_handle = Arc::clone(&substrate.handle);
     let timer_ctx = ctx.clone();
     let cancel_guard = Arc::clone(&task.guard);
@@ -936,6 +962,7 @@ async fn await_slave(
                     mounts: substrate.mounts,
                     client,
                     info,
+                    endpoint: substrate.endpoint,
                     deadline,
                 }),
                 status,
@@ -1033,6 +1060,7 @@ async fn prepare(
     mounts: Vec<GuestMount>,
     client: Arc<SlaveClient>,
     info: SlaveInfo,
+    endpoint: SlaveEndpoint,
     deadline: Instant,
 ) -> (CreateTask, Status) {
     let now = ctx.clock().now();
@@ -1053,7 +1081,7 @@ async fn prepare(
         limits: slave_limits(&spec.limits),
     };
     let cancel_guard = Arc::clone(&task.guard);
-    let prepare = call_prepare(task.probe.as_ref(), client, request, left);
+    let prepare = call_prepare(task.probe.as_ref(), client, &endpoint, request, left);
     let cancel = async move { cancel_guard.cancelled().await };
     match select(Box::pin(prepare), Box::pin(cancel)).await {
         Either::Right(((), _prepare)) => stopped(task),

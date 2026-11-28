@@ -219,7 +219,6 @@ fn planner(
         index: Arc::clone(&harness.host.index),
         service: None,
         record_writer: writer,
-        slave_probe: Arc::new(foundation_sandbox::shared::control::HostSlaveProbe::new()),
         config: Arc::clone(&harness.host.config),
     };
     block_on(DoControlPlane::open(

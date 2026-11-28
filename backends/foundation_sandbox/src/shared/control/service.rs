@@ -253,7 +253,7 @@ async fn next_with_probe(
 ) -> Option<Stream<CreateStep, CreateStep>> {
     loop {
         if let Some(request) = probe.take() {
-            probe.complete(request.run().await);
+            probe.complete(probe.run(request).await);
             continue;
         }
         let asked = probe.requested();

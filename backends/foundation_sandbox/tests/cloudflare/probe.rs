@@ -96,12 +96,12 @@ fn slave_info_that_never_settles_does_not_stall_the_create() {
         "the create must park while the slave Info promise is pending"
     );
     assert_eq!(
-        h.host.slave_probe.dispatched(),
+        planner.slave_probe().dispatched(),
         1,
         "the host took the Info request"
     );
     assert_eq!(
-        h.host.slave_probe.served(),
+        planner.slave_probe().served(),
         0,
         "the host cannot answer a pending Info call"
     );
@@ -134,12 +134,12 @@ fn the_host_runs_info_and_prepare_before_ready() {
     let created = matches!(events.last(), Some(Ok(CreateEvent::Created(_))));
     assert!(created, "the create result is created");
     assert_eq!(
-        h.host.slave_probe.dispatched(),
+        planner.slave_probe().dispatched(),
         2,
         "the host took the Info and Prepare requests"
     );
     assert_eq!(
-        h.host.slave_probe.served(),
+        planner.slave_probe().served(),
         2,
         "the host delivered the Info and Prepare answers"
     );

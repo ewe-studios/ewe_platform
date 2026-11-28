@@ -49,7 +49,10 @@ pub use handle::{
 #[cfg(feature = "control")]
 pub use manager::{DropPolicy, ManagerConfig, SandboxIdPolicy, SandboxManager};
 #[cfg(feature = "control")]
-pub use probe::{HostSlaveProbe, ProbeAnswer, ProbeRequest, SlaveProbe};
+pub use probe::{
+    ClientSlaveCaller, HostSlaveProbe, ProbeAnswer, ProbeCall, ProbeRequest, SlaveCaller,
+    SlaveProbe,
+};
 #[cfg(feature = "control")]
 pub use record::{
     DeferredRecord, MemoryRecordStore, RecordState, RecordStore, RecordWriter, SandboxRecord,

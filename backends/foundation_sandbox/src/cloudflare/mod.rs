@@ -340,7 +340,6 @@ impl CloudflareHost {
             index,
             service: None,
             record_writer,
-            slave_probe: Arc::new(crate::shared::control::HostSlaveProbe::new()),
             config: Arc::new(config),
         })
     }

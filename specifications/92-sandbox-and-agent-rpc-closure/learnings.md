@@ -412,17 +412,31 @@ the host works, because the host coroutine drives its own promise.
 **Dead ends.** A second transport that parks under valtron on wasm repeats the
 wake-bridge problem of #1283. A fixed timeout hides the stall and adds a wrong
 deadline. A sleep or a busy loop burns the same CPU and needs a limit that the
-design does not have.
+design does not have. Moving the typed `SlaveClient::info` call to the host is
+also not enough: the live probe showed `port tcp ready 1024` and then 32 s of
+CPU. The HTTP/1.1 client starts its exchange with `valtron::send(drive)`, so the
+container fetch promise is still woken through a valtron task queue even when a
+host coroutine awaits the client future.
 
-**The landed seam.** The shared layer gains `SlaveProbe`, next to
-`RecordWriter`. The create task calls `probe.info` or `probe.prepare` and waits
-on a plain in-process cell. The host calls `take` while it drives the create
-stream, runs `ProbeRequest::run` on the host coroutine, and calls `complete`.
-`ControlService::create` selects between the stream read and `probe.requested`,
-so it parks until the create task asks for a call and then runs it. After an
-answer, the loop drives the stream again, so the task reads the cell. No wake
-must cross from workerd into valtron: the host coroutine that fills the cell
-also re-polls the stream.
+**The landed seam.** The shared layer gains `SlaveProbe` and `SlaveCaller`, next
+to `RecordWriter`. The create task calls `probe.info` or `probe.prepare` and
+waits on a plain in-process cell. The host calls `take` while it drives the
+create stream, runs the request through its `SlaveCaller` on the host coroutine,
+and calls `complete`. `ControlService::create` selects between the stream read
+and `probe.requested`, so it parks until the create task asks for a call and
+then runs it. After an answer, the loop drives the stream again, so the task
+reads the cell. No wake must cross from workerd into valtron: the host coroutine
+that fills the cell also re-polls the stream.
+
+**The direct caller.** `CloudflareHost` builds `DirectSlaveCaller`. It sends the
+`Info` and `Prepare` messages as Connect JSON unary calls with
+`ContainerApi::fetch` or `ServiceBinding::fetch`, and it awaits the JavaScript
+promise directly on the host coroutine. It uses the generated request and answer
+types. A fetch error becomes a retryable `unavailable` error, so the readiness
+wait still retries a container that is not listening. The call deadline runs on
+the injected host timer, not on a valtron timer. The create task carries the
+slave endpoint in the `AwaitSlave` and `Prepare` states, so the caller knows
+whether to use the container port or a service binding.
 
 **A shared cell needs a reset.** A cancelled create can leave an answer that no
 task reads. `create_on_host` calls `reset` before it builds the task. The probe
@@ -433,10 +447,20 @@ call. Only `create_on_host` carries a probe, so a native host keeps the same
 observable result and no test needs the host loop to drive a call it does not
 make.
 
+**Live proof.** The preview Worker `ewe-sandbox-info-check` ran the fixed build.
+One enveloped `Create` answered 200 in 1.65 s with `preparing`,
+`substrate_started`, `slave_connected`, `slave_ready` and `created`. A later
+`List` returned the sandbox `13a8ac3f4b19` in the `ready` state. The Worker log
+held no `exceededCpu` event; the most CPU that the sandbox Durable Object used
+in the window was 6 ms, against the 32,000 ms limit of the failed run. The
+message reported the Linux kernel `6.18.64-cloudflare-microvm-2026.11.44`. The
+sandboxes, the Worker and its container were then deleted, and
+`wrangler containers list` held no matching entry.
+
 **Remaining host awaits in the create task.** The readiness wait also awaits
 `SubstrateHandle::exited`, which wraps `Container::wait_for_exit`. The failure
-paths await `log_tail`, `kill` and `cleanup`. The boot deadline awaits the
-injected timer. Each is a host promise or a host timer on the create task. The
-`Info` call blocked the live create first, and `Prepare` was next; both now use
-the probe. The rest are #1308 (the exit wait), #1309 (the failure-path cleanup)
-and #1310 (the Worker timer).
+paths await `log_tail`, `kill` and `cleanup`. The boot deadline and the retry
+back-off await the injected timer. Each is a host promise or a host timer on the
+create task. The `Info` call blocked the live create first, and `Prepare` was
+next; both now use the probe. The rest are #1308 (the exit wait), #1309 (the
+failure-path cleanup) and #1310 (the Worker timer).

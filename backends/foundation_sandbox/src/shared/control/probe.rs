@@ -16,46 +16,28 @@ use std::task::{Poll, Waker};
 use std::time::Duration;
 
 use crate::shared::control::SlaveClient;
+use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::rpc::messages::{PrepareRequest, PrepareResponse, SlaveInfo};
 use crate::shared::BoxFuture;
+
+/// One slave call, with the client and the endpoint that reach it.
+pub struct ProbeCall {
+    /// The typed client of the slave.
+    pub client: Arc<SlaveClient>,
+    /// How to reach the slave. The host uses it for a direct call.
+    pub endpoint: SlaveEndpoint,
+    /// The deadline of this one call.
+    pub timeout: Duration,
+}
 
 /// One slave call that the host performs for the create task.
 pub enum ProbeRequest {
     /// The create task waits for the slave to answer. This is the readiness
     /// probe of the create.
-    Info {
-        /// The typed client of the slave.
-        client: Arc<SlaveClient>,
-        /// The deadline of this one call.
-        timeout: Duration,
-    },
+    Info(ProbeCall),
     /// The create task prepares the guest.
-    Prepare {
-        /// The typed client of the slave.
-        client: Arc<SlaveClient>,
-        /// The request of the call.
-        request: PrepareRequest,
-        /// The deadline of this one call.
-        timeout: Duration,
-    },
-}
-
-impl ProbeRequest {
-    /// Performs the call on the caller's async task.
-    ///
-    /// The host awaits this on its own coroutine, so the slave promise settles
-    /// where its wake reaches the caller.
-    pub async fn run(self) -> ProbeAnswer {
-        match self {
-            Self::Info { client, timeout } => ProbeAnswer::Info(client.info(timeout).await),
-            Self::Prepare {
-                client,
-                request,
-                timeout,
-            } => ProbeAnswer::Prepare(client.prepare(request, timeout).await),
-        }
-    }
+    Prepare(ProbeCall, PrepareRequest),
 }
 
 /// The answer of one [`ProbeRequest`].
@@ -66,32 +48,69 @@ pub enum ProbeAnswer {
     Prepare(SandboxResult<PrepareResponse>),
 }
 
+/// Runs a slave call where its promise settles.
+///
+/// The default caller awaits the typed client. A host whose promises settle
+/// only on its own coroutine supplies a caller that runs the call there.
+pub trait SlaveCaller: Send + Sync + 'static {
+    /// Runs one `Info` call.
+    fn info(&self, call: ProbeCall) -> BoxFuture<'static, SandboxResult<SlaveInfo>>;
+
+    /// Runs one `Prepare` call.
+    fn prepare(
+        &self,
+        call: ProbeCall,
+        request: PrepareRequest,
+    ) -> BoxFuture<'static, SandboxResult<PrepareResponse>>;
+}
+
+/// The caller that awaits the typed client.
+///
+/// It is the default of a host with no foreign promise: the client future
+/// settles on the caller's async task.
+pub struct ClientSlaveCaller;
+
+impl SlaveCaller for ClientSlaveCaller {
+    fn info(&self, call: ProbeCall) -> BoxFuture<'static, SandboxResult<SlaveInfo>> {
+        let timeout = call.timeout;
+        crate::shared::control::send_box(async move { call.client.info(timeout).await })
+    }
+
+    fn prepare(
+        &self,
+        call: ProbeCall,
+        request: PrepareRequest,
+    ) -> BoxFuture<'static, SandboxResult<PrepareResponse>> {
+        let timeout = call.timeout;
+        crate::shared::control::send_box(async move { call.client.prepare(request, timeout).await })
+    }
+}
+
 /// Runs the slave calls that the create task must not await.
 ///
 /// The create task calls [`info`](Self::info) or [`prepare`](Self::prepare) and
 /// waits on an in-process cell. The host calls [`take`](Self::take) while it
-/// drives the create stream, runs the request on its own async task, and calls
-/// [`complete`](Self::complete). The host registers [`requested`](Self::requested)
-/// so it parks until the create task asks for a call.
+/// drives the create stream, runs [`run`](Self::run) on its own async task, and
+/// calls [`complete`](Self::complete). The host registers
+/// [`requested`](Self::requested) so it parks until the create task asks for a
+/// call.
 pub trait SlaveProbe: Send + Sync + 'static {
     /// Asks the host for one `Info` call. The answer arrives through the cell.
-    fn info(
-        &self,
-        client: Arc<SlaveClient>,
-        timeout: Duration,
-    ) -> BoxFuture<'static, SandboxResult<SlaveInfo>>;
+    fn info(&self, call: ProbeCall) -> BoxFuture<'static, SandboxResult<SlaveInfo>>;
 
     /// Asks the host for one `Prepare` call. The answer arrives through the
     /// cell.
     fn prepare(
         &self,
-        client: Arc<SlaveClient>,
+        call: ProbeCall,
         request: PrepareRequest,
-        timeout: Duration,
     ) -> BoxFuture<'static, SandboxResult<PrepareResponse>>;
 
     /// Takes the pending request, if the create task asked for a call.
     fn take(&self) -> Option<ProbeRequest>;
+
+    /// Runs the request on the caller's async task.
+    fn run(&self, request: ProbeRequest) -> BoxFuture<'static, ProbeAnswer>;
 
     /// Stores the answer of the request and wakes the create task.
     fn complete(&self, answer: ProbeAnswer);
@@ -121,19 +140,24 @@ struct ProbeState {
 /// The default host-boundary probe.
 ///
 /// The host that builds it also drives the create stream. It takes each request
-/// and runs it where its slave promise settles.
-#[derive(Default)]
+/// and runs it through its [`SlaveCaller`].
 pub struct HostSlaveProbe {
+    caller: Arc<dyn SlaveCaller>,
     state: Arc<Mutex<ProbeState>>,
     dispatched: AtomicUsize,
     served: AtomicUsize,
 }
 
 impl HostSlaveProbe {
-    /// An empty probe.
+    /// A probe over one caller.
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(caller: Arc<dyn SlaveCaller>) -> Self {
+        Self {
+            caller,
+            state: Arc::new(Mutex::new(ProbeState::default())),
+            dispatched: AtomicUsize::new(0),
+            served: AtomicUsize::new(0),
+        }
     }
 
     /// How many requests the host already took, in total.
@@ -162,12 +186,8 @@ impl HostSlaveProbe {
 }
 
 impl SlaveProbe for HostSlaveProbe {
-    fn info(
-        &self,
-        client: Arc<SlaveClient>,
-        timeout: Duration,
-    ) -> BoxFuture<'static, SandboxResult<SlaveInfo>> {
-        let mut request = Some(ProbeRequest::Info { client, timeout });
+    fn info(&self, call: ProbeCall) -> BoxFuture<'static, SandboxResult<SlaveInfo>> {
+        let mut request = Some(ProbeRequest::Info(call));
         let state = Arc::clone(&self.state);
         Box::pin(async move {
             match await_answer(&state, &mut request).await {
@@ -179,15 +199,10 @@ impl SlaveProbe for HostSlaveProbe {
 
     fn prepare(
         &self,
-        client: Arc<SlaveClient>,
+        call: ProbeCall,
         request: PrepareRequest,
-        timeout: Duration,
     ) -> BoxFuture<'static, SandboxResult<PrepareResponse>> {
-        let mut request = Some(ProbeRequest::Prepare {
-            client,
-            request,
-            timeout,
-        });
+        let mut request = Some(ProbeRequest::Prepare(call, request));
         let state = Arc::clone(&self.state);
         Box::pin(async move {
             match await_answer(&state, &mut request).await {
@@ -203,6 +218,18 @@ impl SlaveProbe for HostSlaveProbe {
             self.dispatched.fetch_add(1, Ordering::SeqCst);
         }
         request
+    }
+
+    fn run(&self, request: ProbeRequest) -> BoxFuture<'static, ProbeAnswer> {
+        let caller = Arc::clone(&self.caller);
+        Box::pin(async move {
+            match request {
+                ProbeRequest::Info(call) => ProbeAnswer::Info(caller.info(call).await),
+                ProbeRequest::Prepare(call, request) => {
+                    ProbeAnswer::Prepare(caller.prepare(call, request).await)
+                }
+            }
+        })
     }
 
     fn complete(&self, answer: ProbeAnswer) {
