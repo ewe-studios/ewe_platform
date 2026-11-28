@@ -2717,3 +2717,12 @@ Five of the six Linux baseline package reruns pass at `0b81fc978`.
 The Todo restart test fails on the source before the bootstrap fix.
 The current Linux HTTP and Todo run uses master revision `2568886b0`.
 [Baseline replay](https://github.com/ewe-studios/ewe_platform/actions/runs/46150406097) · [Current run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683)
+
+### Current Linux HTTP and local Todo checks
+
+At `2568886b0`, the delayed HTTP body test passes on macOS and in the Linux container.
+Both runs use the locked user acceptance test profile. Each run passes one test with zero ignores.
+The macOS Todo process target passes two tests with zero ignores.
+It checks safe request logging and a saved record after restart.
+The full hosted Linux HTTP and Todo jobs await runners.
+[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683)

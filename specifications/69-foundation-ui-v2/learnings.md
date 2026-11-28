@@ -2014,3 +2014,11 @@ Polling the contenders on the test executor preserves the existing concurrency.
 The mock verifies that two conditional requests reach it before either can write.
 The service returns one winner, and the test reads the winner's stored data.
 [Race issue](https://github.com/ewe-studios/ewe_platform/issues/1278)
+
+### Validate descriptor takeover on Linux
+
+The earlier Linux run reports an empty delayed request body.
+The reactor change in `32a154445` removes the earlier descriptor registration before it adds a new one.
+This supports the HTTP connection code when the body reader takes over the socket.
+Run `connection_correctness_tests` on Linux to check this path.
+The delayed body test reads all seven bytes at `2568886b0`.
