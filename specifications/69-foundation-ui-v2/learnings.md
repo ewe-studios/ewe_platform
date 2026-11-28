@@ -2065,3 +2065,7 @@ Enable `browser-tests` and check that the fixture runs.
 Select the WebAssembly environment to load its Mise task definitions.
 The typed message case is only present with the Linux and interprocess communication build settings.
 [Scenario command issue 1294](https://github.com/ewe-studios/ewe_platform/issues/1294)
+
+The Docker macro has a successful return path when no daemon is available.
+Check daemon events to confirm that the live tests start and remove the containers.
+The context fixture exercises an unavailable socket on purpose.

@@ -2769,4 +2769,8 @@ The replay uses scenario source revision `e30f535f7` on macOS.
 The type identifier suite passes six tests.
 The Valtron macro suite passes 11 tests. The timeout guard suite passes two tests.
 The serial clock fixture and the Chromium served-page fixture each pass one test.
+The container macro suite passes three live Redis tests. Docker records four container starts and removals.
+The context argument fixture passes one test with an unavailable socket.
+The WireGuard configuration fixture passes one test, and the proxy macro suite passes 13 tests.
+The code-first service returns the expected greeting from a local server.
 The typed message fixture requires a Linux host.
