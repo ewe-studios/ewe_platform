@@ -21,7 +21,7 @@ impl Library<'_> {
     pub fn framework() -> Self {
         Self {
             package: "foundation_ui_native",
-            arguments: &[],
+            arguments: &["--lib"],
             destinations: vec!["mobile/android/binding/src/main/jniLibs".into()],
         }
     }
@@ -47,15 +47,12 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
         "x86_64-linux-android",
     ]))
     .await?;
-    let stage = blocking::unblock(tempfile::tempdir)
-        .await
-        .map_err(TaskError::operation)?;
-    for (index, library) in packages.iter().enumerate() {
-        let source = stage.path().join(index.to_string());
+    let target = root.join("target");
+    for library in packages {
         compile(
             ctx,
             root,
-            &source,
+            &target,
             library.package,
             library.arguments,
             &environment,
@@ -67,6 +64,7 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
             .map(|p| root.join(p))
             .collect::<Vec<_>>();
         let package = library.package.to_owned();
+        let source = target.clone();
         blocking::unblock(move || {
             for target in destinations {
                 install(&source, &target, &package)?;
@@ -75,9 +73,7 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
         })
         .await?;
     }
-    blocking::unblock(move || stage.close())
-        .await
-        .map_err(TaskError::operation)
+    Ok(())
 }
 
 async fn read_environment(
@@ -135,10 +131,13 @@ async fn compile(
             "arm64-v8a",
             "-t",
             "x86_64",
-            "-o",
+            "build",
+            "--locked",
+            "--release",
+            "--target-dir",
         ])
         .arg(output)
-        .args(["build", "--locked", "-p", package, "--release"])
+        .args(["-p", package])
         .args(flags.iter().copied());
     for (name, value) in environment {
         command = command.env(name, value);
@@ -153,14 +152,21 @@ fn install(source: &Path, output: &Path, library: &str) -> TaskResult {
         "foundation_nativeapis",
         "foundation_ui_connectrpc",
     ];
-    for abi in ["arm64-v8a", "x86_64"] {
+    let mut prepared = Vec::new();
+    for (abi, triple) in [
+        ("arm64-v8a", "aarch64-linux-android"),
+        ("x86_64", "x86_64-linux-android"),
+    ] {
         let target = output.join(abi);
         std::fs::create_dir_all(&target).map_err(TaskError::operation)?;
-        let mut temporary =
-            tempfile::NamedTempFile::new_in(&target).map_err(TaskError::operation)?;
-        let mut input =
-            std::fs::File::open(source.join(abi).join(&name)).map_err(TaskError::operation)?;
-        std::io::copy(&mut input, &mut temporary).map_err(TaskError::operation)?;
+        let temporary = tempfile::NamedTempFile::new_in(&target).map_err(TaskError::operation)?;
+        let artifact = source.join(triple).join("release").join(&name);
+        std::fs::copy(&artifact, temporary.path()).map_err(|error| {
+            TaskError::operation(format!("Stage {}: {error}", artifact.display()))
+        })?;
+        prepared.push((target, temporary));
+    }
+    for (target, temporary) in prepared {
         temporary
             .persist(target.join(&name))
             .map_err(TaskError::operation)?;

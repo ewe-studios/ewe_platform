@@ -393,6 +393,13 @@ The helper scales the source icon and validates all inputs before replacing a na
 The browser can call Connect and stream the icon without loading the game binary.
 Chromium records the game request only after the Play action. This distinguishes lazy loading from a cached second request.
 
+Cargo can finish an Android release build before cargo-ndk reports that its copy failed.
+The requested ARM64 library exports the generated game route even when the output directory contains only a dependency.
+Read the named library from Cargo's selected architecture and profile directory. Issue #808 uses the same method in generated applications.
+
+The generated mobile projects can use local Rust, Android, and Apple package inputs before publication.
+The external installation check keeps these paths in the temporary consumer projects.
+
 The provisioning command must preserve the installer exit status when it also writes a log.
 The guest shell enables pipeline failure reporting. A loopback SSH test verified status 37 and guest cleanup.
 

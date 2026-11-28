@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="22685" targetRuntime="iOS.CocoaTouch" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" launchScreen="YES" initialViewController="launch-controller">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="22685"/>
+        <capability name="Named colors" minToolsVersion="9.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="launch-scene"><objects>
+            <viewController id="launch-controller" sceneMemberID="viewController">
+                <view key="view" contentMode="scaleToFill" id="launch-view">
+                    <rect key="frame" x="0" y="0" width="393" height="852"/>
+                    <subviews>
+                        <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="EweSplash" translatesAutoresizingMaskIntoConstraints="NO" id="splash">
+                            <rect key="frame" x="124.5" y="354" width="144" height="144"/>
+                            <constraints>
+                                <constraint firstAttribute="width" constant="144" id="splash-width"/>
+                                <constraint firstAttribute="height" constant="144" id="splash-height"/>
+                            </constraints>
+                        </imageView>
+                    </subviews>
+                    <color key="backgroundColor" name="EweLaunchBackground"/>
+                    <constraints>
+                        <constraint firstItem="splash" firstAttribute="centerX" secondItem="launch-view" secondAttribute="centerX" id="center-x"/>
+                        <constraint firstItem="splash" firstAttribute="centerY" secondItem="launch-view" secondAttribute="centerY" id="center-y"/>
+                    </constraints>
+                </view>
+            </viewController>
+            <placeholder placeholderIdentifier="IBFirstResponder" id="responder" sceneMemberID="firstResponder"/>
+        </objects></scene>
+    </scenes>
+    <resources>
+        <image name="EweSplash" width="144" height="144"/>
+        <namedColor name="EweLaunchBackground"><color red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/></namedColor>
+    </resources>
+</document>

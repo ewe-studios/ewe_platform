@@ -575,6 +575,17 @@ Opening Mathalley requests its binary once, draws the title, and returns to Todo
 The relocated application serves the style sheet, script, four WebAssembly binaries, and version file.
 Editing the relocated version file changes the development server response.
 
+The Android library builds its shared startup view with progress, retry, and an action for an invalid server address.
+The generated starter handles a malformed address before creating its native core. Issue #836 tracks installed application verification.
+The Android library archive and the Swift startup view compile. The installed generator and native application checks remain in progress.
+
+Issue #837 affects the shared Android release task. Cargo creates the requested library, but the cargo-ndk copy step fails.
+The working change selects the compiled library by its Cargo target triple. Both architecture checks remain in progress.
+
+The installed generator created server and on-device applications outside the checkout.
+Both projects contain the editable images, theme, Android resource task, and Apple launch storyboard.
+The complete command guide writes successfully to a file. Issue #842 tracks early closure of an output pipe.
+
 The typed virtual machine provisioning task now drives the existing Nushell command.
 The local Secure Shell (SSH) test transferred the selected layer and ran its installer.
 A second installer returned status 37. The task kept its log and removed the temporary directory.

@@ -36,6 +36,13 @@ fn compose_every_selection_and_share_native_inputs() {
         assert!(root.join("application/src/lib.rs").is_file());
         assert!(root.join("application/resources.toml").is_file());
         assert_eq!(root.join("native-core/Cargo.toml").is_file(), mask & 6 != 0);
+        let shared_manifest = std::fs::read_to_string(root.join("application/Cargo.toml")).unwrap();
+        let shared_build = std::fs::read_to_string(root.join("application/build.rs")).unwrap();
+        assert_eq!(shared_manifest.contains("mobile-launch"), mask & 6 != 0);
+        assert_eq!(
+            shared_build.contains("launch::stage_from_cargo"),
+            mask & 6 != 0
+        );
         if mask & 6 != 0 {
             let theme = std::fs::read_to_string(root.join("public/launch-theme.toml")).unwrap();
             assert!(theme.contains("[background]"));
@@ -50,6 +57,11 @@ fn compose_every_selection_and_share_native_inputs() {
         }
         if mask & 2 != 0 {
             assert!(root.join("android/.gitignore").is_file());
+            let manifest =
+                std::fs::read_to_string(root.join("android/app/src/main/AndroidManifest.xml"))
+                    .unwrap();
+            assert!(manifest.contains("@style/EweLaunchTheme"));
+            assert!(manifest.contains("@mipmap/ewe_launcher"));
             assert!(
                 std::fs::read_to_string(root.join("android/app/build.gradle.kts"))
                     .unwrap()
@@ -57,7 +69,11 @@ fn compose_every_selection_and_share_native_inputs() {
             );
         }
         if mask & 4 != 0 {
-            assert!(root.join("ios/FieldNotes.xcodeproj").is_dir());
+            let project = root.join("ios/FieldNotes.xcodeproj/project.pbxproj");
+            let project = std::fs::read_to_string(project).unwrap();
+            assert!(project.contains("EweLaunch/Launch.xcassets"));
+            assert!(project.contains("INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen"));
+            assert!(root.join("ios/App/LaunchScreen.storyboard").is_file());
         }
         assert!(!cli(tmp.path(), &args).status.success());
     }
