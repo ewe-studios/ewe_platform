@@ -10,10 +10,10 @@ This record does not replace the separate review of removed operations.
 
 | Case | Historical source | Scenario | Fixture | Result |
 | ---: | --- | --- | --- | --- |
-| 1 | [`html_macro/mod.rs:8`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/html_macro/mod.rs#L8) | HTML tree and signal effects | [reactive_slot_renders_and_updates](../../../../backends/foundation_wasm_ui/tests/html_macro_tests.rs) | Pending HTML check |
-| 2 | [`lib.rs:66`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L66) | Embed a directory by workspace or crate path | [can_read_data_from_js_host_runtime](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Pending Embeds check |
-| 3 | [`lib.rs:116`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L116) | Retain mobile file metadata and use an asset root | [mobile_assets_keep_metadata_and_use_the_runtime_root](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Pending Embeds check |
-| 4 | [`lib.rs:145`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L145) | Embed a file with Unicode encodings | [can_read_data_from_js_host_runtime](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Pending Embeds check |
+| 1 | [`html_macro/mod.rs:8`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/html_macro/mod.rs#L8) | HTML tree and signal effects | [reactive_slot_renders_and_updates](../../../../backends/foundation_wasm_ui/tests/html_macro_tests.rs) | Passed and linked from source |
+| 2 | [`lib.rs:66`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L66) | Embed a directory by workspace or crate path | [Crate-relative fixture](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Crate-relative path passes. Workspace path blocked by [issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290) |
+| 3 | [`lib.rs:116`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L116) | Retain mobile file metadata and use an asset root | [mobile_assets_keep_metadata_and_use_the_runtime_root](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Passed and linked from source |
+| 4 | [`lib.rs:145`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L145) | Embed a file with Unicode encodings | [can_read_data_from_js_host_runtime](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Passed and linked from source |
 | 5 | [`lib.rs:200`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L200) | Attach a named WebAssembly entry point | [wasm_entrypoint_compile_tests](../../../../backends/foundation_macros/tests/units/foundation_macros_wasm_entrypoint_tests.rs) | Passed and linked from source |
 | 6 | [`lib.rs:238`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L238) | Configure a WebAssembly console tracing subscriber | [wasm_logs on fetch](../../../../examples/cf-agent-loop/src/lib.rs) | Pending Workers check |
 | 7 | [`lib.rs:302`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L302) | Derive a type UUID | [derive_macro_works](../../../../backends/foundation_core/tests/type_uuid_tests.rs) | Pending UUID check |
@@ -40,8 +40,8 @@ This record does not replace the separate review of removed operations.
 | 28 | [`lib.rs:928`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L928) | Build a proxy configuration | [test_proxy_macro_minimal](../../../../backends/foundation_proxy/tests/proxy_macro_tests.rs) | Pending Proxy check |
 | 29 | [`lib.rs:1020`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L1020) | Build and apply a theme | [theme_macro_builds_app_injects_and_reads_back](../../../../backends/foundation_wasm_ui/tests/theme_tests.rs) | Passed and linked from source |
 | 30 | [`lib.rs:1069`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L1069) | Declare a code-first Connect RPC service | [Code-first service round trip](../../../../backends/foundation_connectrpc/examples/code_first_service/main.rs) | Pending round-trip check |
-| 31 | [`lib.rs:1090`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L1090) | Generate a Rust service module | [No exact generate macro calling test found](../../../../backends/foundation_macros/src/connectrpc_service.rs) | Exact executable case pending |
-| 32 | [`platform_test.rs:5`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/platform_test.rs#L5) | Select platform test backends | [No exact caller covering all backend variants found](../../../../backends/foundation_macros/src/platform_test.rs) | Exact executable case pending |
+| 31 | [`lib.rs:1090`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L1090) | Generate a Rust service module | [Generated server and client from a service descriptor](../../../../backends/foundation_macros/tests/units/foundation_macros_connectrpc_tests.rs) | Passed and linked from source |
+| 32 | [`platform_test.rs:5`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/platform_test.rs#L5) | Select platform test backends | [Platform test backend limitation](https://github.com/ewe-studios/ewe_platform/issues/1289) | Backend proof blocked |
 | 33 | [`theme_tokens.rs:10`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/theme_tokens.rs#L10) | Derive and render theme tokens | [theme_tokens_generate_the_spec_css](../../../../backends/foundation_wasm_ui/tests/theme_tests.rs) | Passed and linked from source |
 | 34 | [`type_uuid.rs:102`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/type_uuid.rs#L102) | Attach a UUID to an external type | [external_type_uuid_proc_macro](../../../../backends/foundation_core/tests/type_uuid_tests.rs) | Pending UUID check |
 | 35 | [`type_uuid.rs:133`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/type_uuid.rs#L133) | Dispatch message variants by type | [heterogeneous_message_types](../../../../backends/foundation_nativeapis/tests/ipc/mod.rs) | Pending IPC check |
@@ -51,7 +51,7 @@ This record does not replace the separate review of removed operations.
 | 39 | [`wasm_logs.rs:18`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/wasm_logs.rs#L18) | Set up WebAssembly console and standard-output logging | [console caller only. Standard output needs separate proof](../../../../examples/cf-agent-loop/src/lib.rs) | Pending Workers check |
 | 40 | [`wasm_test.rs:19`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/wasm_test.rs#L19) | Export a WebAssembly test | [WebAssembly test manifest and runner](../../../../backends/foundation_core/integration/wasm_tests/src/lib.rs) | Pending Owned check |
 | 41 | [`wasm_test.rs:26`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/wasm_test.rs#L26) | Keep the body and call its WebAssembly export | [WebAssembly test manifest and runner](../../../../backends/foundation_core/integration/wasm_tests/src/lib.rs) | Pending Owned check |
-| 42 | [`context.rs:159`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_signals/src/context.rs#L159) | Toggle a signal from a button click without a value | [button_callback_toggles_signal_without_a_value](../../../../backends/foundation_wasm_ui/tests/html_macro_tests.rs) | Pending HTML check |
+| 42 | [`context.rs:159`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_signals/src/context.rs#L159) | Toggle a signal from a button click without a value | [button_callback_toggles_signal_without_a_value](../../../../backends/foundation_wasm_ui/tests/html_macro_tests.rs) | Passed and linked from source |
 
 ## Additional WebAssembly UI cases
 
@@ -74,3 +74,20 @@ The current comparison passes the same count and checks every result without a r
 The full current WebAssembly UI JavaScript run passes 184 tests with zero skips.
 The scenario guide builds the Document Object Model (DOM) return fixture before the suite starts.
 See the application scenario guide for the separate encoding and benchmark boundaries.
+
+## Remaining runtime checks
+
+| Cases | Check |
+| --- | --- |
+| 2 | Resolve the declared workspace across an intermediate directory. Assert file and directory contents from a workspace member and a standalone package. |
+| 6, 39 | Capture the console message from a Worker request and the standard output message from a separate WebAssembly entry point. |
+| 7–9, 34–35 | Run the two type identifier fixtures and the typed interprocess message fixture. |
+| 18, 40–41 | Run the discovered owned WebAssembly cases and check that the original body and exported test both run. |
+| 19 | Run the asynchronous WebAssembly case with the JavaScript host. |
+| 20–22, 36, 38 | Run the serial, timeout, browser, and Valtron test commands. |
+| 23–26, 28 | Run the container, configuration, and proxy fixtures with the required local hosts. |
+| 30 | Run the code-first service round trip and assert the response from its local server. |
+| 32 | Verify that a test uses the selected Docker or headless browser back end. A local session does not establish this result. |
+
+The [platform test plan](../../../../specifications/completed/52-tauri-foundation-platform/features/F29-platform-completeness/feature.md) records the deferred remote connections.
+The macro still documents these modes. Keep the example visible while [issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289) is open.

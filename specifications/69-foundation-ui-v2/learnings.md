@@ -21,6 +21,12 @@ Retired encoding layout tests and size comparisons are separate from document be
 Two ignored application examples are outside the historical count of 42.
 The Document Object Model (DOM) return fixture uses the public WebAssembly host function and the DOM invocation extension.
 Build that fixture before the JavaScript suite to exercise the returned handle.
+The embedding root search stops at the first directory without a Cargo manifest.
+The file derive no longer accepts the old binary attribute. Read binary assets as bytes.
+The debug UTF-16 accessor ignores its opt-in flag. [Issue 1292](https://github.com/ewe-studios/ewe_platform/issues/1292) records the profile difference.
+[Binary example issue 1291](https://github.com/ewe-studios/ewe_platform/issues/1291)
+The platform test attribute does not connect its Docker and headless modes to those hosts.
+[Embedding root issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290) · [Platform test issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289)
 
 ## Android countdown and physical Mathalley checks
 

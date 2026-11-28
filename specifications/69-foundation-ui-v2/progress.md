@@ -32,7 +32,11 @@ Two additional app examples use the passing theme and mount tests.
 The current browser frame fixtures match the old document and registry results for all 19 operations.
 The current frame comparison passes 20 checks. The full JavaScript run passes 184 tests with zero skips.
 The complete run builds the Document Object Model (DOM) return fixture from source with the UAT profile.
-Keep pending runtime cases visible while their exact scenarios lack a test result.
+The application, theme, and HTML suites pass 7, 6, and 31 tests.
+The crate-relative asset checks pass both fixtures. The workspace-relative check exposes issue 1290.
+Case 32 still needs actual backend connections. See issue 1289.
+The generation fixture builds the server and client from the same service descriptor.
+The case map records the other runtime checks still awaiting results.
 
 ## Android countdown and physical Mathalley checks
 

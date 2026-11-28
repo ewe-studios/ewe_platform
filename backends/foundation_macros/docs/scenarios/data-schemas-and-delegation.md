@@ -11,7 +11,7 @@ cargo test --locked --profile uat -p foundation_core --test type_uuid_tests
 ```
 
 ```sh
-cargo test --locked --profile uat -p foundation_nativeapis --features ipc --test vfs_async heterogeneous_message_types
+cargo test --locked --profile uat -p foundation_nativeapis --features ipc --test ipc heterogeneous_message_types
 ```
 
 The following fixtures give the setup and assertions.

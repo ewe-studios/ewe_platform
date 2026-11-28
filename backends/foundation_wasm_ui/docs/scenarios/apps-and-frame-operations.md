@@ -24,6 +24,11 @@ The [mount fixture](../../tests/app_tests.rs) mounts content first and a script 
 It checks that the two frames append to the body in the same order.
 A separate test verifies that a mounted element uses the reserved body target.
 
+## Toggle a signal from a button
+
+The [button fixture](../../tests/html_macro_tests.rs) gets the callback identifier from the rendered operation.
+It sends two clicks without a value and checks both signal states.
+
 ## Preserve the effect of retired operations
 
 [The frame test](../../integration/test/retired-operations.test.js) uses the 19 current binary fixtures.

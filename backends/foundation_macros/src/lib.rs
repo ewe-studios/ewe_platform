@@ -194,14 +194,7 @@ pub fn embed_directory_as(item: TokenStream) -> TokenStream {
 ///
 /// The struct MUST have a `root: PathBuf` field.
 ///
-/// ```ignore
-/// use foundation_macros::MobileDirectory;
-/// use std::path::PathBuf;
-///
-/// #[derive(MobileDirectory)]
-/// #[source = "$CARGO_MANIFEST_DIR/public/app"]
-/// pub struct AppAssets { root: PathBuf }
-/// ```
+/// See the [runnable asset scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/embedded-assets.md).
 #[proc_macro_derive(MobileDirectory, attributes(source))]
 pub fn mobile_directory(item: TokenStream) -> TokenStream {
     mobile_directory::mobile_directory_on_struct(item)
@@ -218,42 +211,9 @@ pub fn mobile_directory(item: TokenStream) -> TokenStream {
 ///
 /// `$CURRENT_CRATE`: as placeholder for the file path of the current crate.
 ///
-/// Examples:
-///
-/// (`ignore`: the derive embeds the referenced files at expansion time, so the
-/// example only compiles in a crate that actually has these files.)
-///
-/// ```ignore
-///  use foundation_macros::EmbedFileAs;
-///
-///  // Use root crate directory to better ensure consistent path
-///  #[derive(EmbedFileAs)]
-///  #[source = "$ROOT_CRATE/runtime/js/js_host_runtime.js"]
-///  pub struct JSHostRuntime;
-///
-///  // Use is_binary to indicate file is not a string file but binary file
-///  // so file does not get a valid utf16 content.
-///  #[derive(EmbedFileAs)]
-///  #[is_binary]
-///  #[source = "$ROOT_CRATE/runtime/js/js_host_runtime.js"]
-///  pub struct JSHostRuntime;
-///
-///  // Use crate directory to better ensure consistent path
-///  #[derive(EmbedFileAs)]
-///  #[source = "$CURRENT_CRATE/runtime/js/runtime.js"]
-///  pub struct RuntimeCore;
-///
-///  #[derive(EmbedFileAs)]
-///  #[source = "runtime/js/packer.js"]
-///  #[gzip_compression]
-///  pub struct PackerCore2;
-///
-///  #[derive(EmbedFileAs)]
-///  #[source = "runtime/js/packer.js"]
-///  #[brottli_compression]
-///  pub struct PackerCore3;
-/// ```
-///
+/// Set `with_utf16` to retain the UTF-16 bytes of a text file.
+/// Use `read_utf8` to read a binary file as raw bytes.
+/// See the [runnable asset scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/embedded-assets.md).
 #[proc_macro_derive(
     EmbedFileAs,
     attributes(source, gzip_compression, brottli_compression, with_utf16)
@@ -1079,14 +1039,7 @@ pub fn service(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Re-expands a descriptor macro exported by `#[service]` in
 /// another crate inside a new module.
 ///
-/// # Example
-///
-/// ```ignore
-/// use foundation_connectrpc::generate;
-/// generate!(my_api::my_api_rpc_definitions => mod my_svc {
-///     server, client
-/// });
-/// ```
+/// See the [runnable service generation scenario](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/network-and-view-macros.md).
 #[proc_macro]
 pub fn generate(input: TokenStream) -> TokenStream {
     connectrpc_service::expand_generate(input.into()).into()
