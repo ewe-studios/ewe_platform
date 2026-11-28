@@ -1,5 +1,8 @@
 //! Store each pending request under its operation identifier.
-use super::{error, ActionError, Context, Entries, ErrorTrace, Pending, PendingChange};
+use super::{Pending, PendingChange};
+use crate::shared::{error, ActionError, Context, ErrorTrace};
+
+pub(super) type Entries = BTreeMap<String, Pending>;
 #[cfg(not(all(feature = "web", target_family = "wasm")))]
 use foundation_db::{KeyValueStore, MemoryStorage};
 #[cfg(all(feature = "mobile", not(target_family = "wasm")))]
@@ -146,9 +149,12 @@ pub(super) async fn save(ctx: &Context, previous: &Entries, current: &Entries) -
                 .await
                 .map_err(storage_error);
         }
-        ctx.get::<MemoryStorage>()
-            .ok_or_else(|| error("Missing Todo memory storage"))?
-            .change_records(PREFIX, &inserts, &updates, &removals)
+        let store = ctx
+            .get::<MemoryStorage>()
+            .ok_or_else(|| error("Missing Todo memory storage"))?;
+        // The in-memory store completes the batch in one call.
+        std::future::ready(store.change_records(PREFIX, &inserts, &updates, &removals))
+            .await
             .map_err(storage_error)
     }
 }

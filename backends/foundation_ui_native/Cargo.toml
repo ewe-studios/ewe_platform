@@ -1,6 +1,6 @@
 [package]
 name = "foundation_ui_native"
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
@@ -19,7 +19,7 @@ bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
 
 [dependencies]
-foundation_db = { workspace = true, features = ["libsql"], optional = true }
+foundation_db = { workspace = true, features = ["libsql-local"], optional = true }
 futures-lite.workspace = true
 async-channel.workspace = true
 foundation_ui_gpu.workspace = true
@@ -28,7 +28,7 @@ foundation_tasks = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }
 blocking.workspace = true
 tracing.workspace = true
-foundation_resources = { path = "../foundation_resources", version = "0.1.1" }
+foundation_resources = { workspace = true, features = ["runtime"] }
 tempfile = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
@@ -57,6 +57,7 @@ foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0
 
 [target.'cfg(target_os = "android")'.dependencies]
 ash.workspace = true
+libc.workspace = true
 ndk = { version = "0.9", default-features = false, features = ["rwh_06", "nativewindow"] }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]

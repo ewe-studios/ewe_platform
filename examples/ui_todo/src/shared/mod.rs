@@ -1,29 +1,33 @@
 //! Shared todo views and actions for server and on-device stores.
 pub use foundation_compact::uuid::UuidV4 as TodoId;
-pub(crate) mod pending;
-#[cfg(not(target_family = "wasm"))]
-mod mutations;
+pub(crate) mod countdown;
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 mod durable;
+#[cfg(not(target_family = "wasm"))]
+mod mutations;
+pub(crate) mod pending;
 use pending::{retry_todo, submit_delete, submit_todo};
 pub use pending::{Pending, PendingChange};
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
+use foundation_ui_runtime::action::ViewData;
 use foundation_ui_runtime::action::{
     ActionError, ActionRegistry, ActionResult, Context, Interaction, RegistrationError,
 };
 use foundation_ui_runtime::state::{
     install_state_signer, HmacStateSigner, StateConfig, StateError,
 };
-use foundation_ui_runtime::view::{
-    full_view, place, template_types::Html, PlacementKind, Target, ViewIds,
-};
+use foundation_ui_runtime::view::{full_view, template_types::Html, ViewIds};
 use foundation_ui_runtime::{action, html};
-use foundation_ui_runtime::action::ViewData;
-use foundation_ui_wire::ErrorCode;
+use foundation_ui_wire::{ErrorCode, MountSurface};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
+
+foundation_ui_runtime::__ewe_action_host! {
+    @items
+    use foundation_ui_runtime::view::{place, PlacementKind, Target};
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Filter {
@@ -66,19 +70,61 @@ struct CommitServices {
     writer: Option<mutations::Writer>,
 }
 
+struct HostRole<const ENABLED: bool>;
+
+trait HostCache {
+    type State: Clone + Default;
+
+    fn filter(state: &Self::State) -> Filter;
+    fn install(ctx: &Ctx);
+}
+
+impl HostCache for HostRole<false> {
+    type State = ();
+
+    fn filter((): &Self::State) -> Filter {
+        Filter::All
+    }
+
+    fn install(_: &Ctx) {}
+}
+
+foundation_ui_runtime::__ewe_action_host! {
+    @items
+    #[derive(Clone, Default)]
+    struct ClientState {
+        filter: Filter,
+        query: String,
+        search_rows: Option<Vec<Todo>>,
+        correcting: Option<String>,
+        deferred: std::collections::BTreeMap<u64, RecordChange>,
+    }
+
+    impl HostCache for HostRole<true> {
+        type State = ClientState;
+
+        fn filter(state: &Self::State) -> Filter {
+            state.filter.clone()
+        }
+
+        fn install(ctx: &Ctx) {
+            pending::install(ctx);
+            countdown::install_host(ctx);
+        }
+    }
+}
+
+type ActiveRole = HostRole<{ foundation_ui_runtime::__ewe_action_host!(@enabled) }>;
+
 #[derive(Clone, Default)]
 struct StoreState {
     items: Vec<Todo>,
-    filter: Filter,
+    client: <ActiveRole as HostCache>::State,
     position: u64,
-    query: String,
     pending: std::collections::BTreeMap<String, Pending>,
-    search_rows: Option<Vec<Todo>>,
-    correcting: Option<String>,
     add_dialog: bool,
     delete_target: Option<TodoId>,
     draft: String,
-    deferred: std::collections::BTreeMap<u64, RecordChange>,
     removed: std::collections::BTreeMap<TodoId, u64>,
     retired_ids: std::collections::BTreeSet<TodoId>,
     #[cfg(not(target_family = "wasm"))]
@@ -104,7 +150,7 @@ impl StoreState {
     fn snapshot(&self) -> TodoApp {
         TodoApp {
             items: self.items.clone(),
-            filter: self.filter.clone(),
+            filter: ActiveRole::filter(&self.client),
             add_dialog: self.add_dialog,
             delete_target: self.delete_target,
             draft: self.draft.clone(),
@@ -161,7 +207,7 @@ impl TodoStore {
         (
             state.snapshot(),
             feed.last_sequence(),
-            state.retired_ids.iter().cloned().collect(),
+            state.retired_ids.iter().copied().collect(),
         )
     }
 
@@ -214,7 +260,12 @@ fn row(item: &Todo) -> Html {
 /// # Errors
 /// Returns a view or state serialization error.
 pub fn app(ctx: &Context, state: &TodoApp) -> ActionResult {
-    full_view(ctx, ctx.receiver(), &page_tree(state), None::<&()>)
+    full_view(
+        ctx,
+        ctx.receiver(),
+        &page_tree(state, ctx.surface()),
+        None::<&()>,
+    )
 }
 
 fn list(state: &TodoApp, query: &str) -> Html {
@@ -285,31 +336,53 @@ fn search_input(query: &str) -> Html {
     html! { <SearchInput id="todo-search" a11y_label="Search todos" placeholder="Search todos" value={query.to_owned()} on:change={search_todos}/> }
 }
 
-pub(crate) fn page_tree(state: &TodoApp) -> Html {
+pub(crate) fn page_tree(state: &TodoApp, surface: MountSurface) -> Html {
+    let (title, page_script) = if surface == MountSurface::Web {
+        let title = html! { <NavigationTitle>
+            <button id="todo-list-heading" type="button" aria-label="Todos, back to top"
+                on:tap="host:scroll_to_top">Todos</button>
+        </NavigationTitle> };
+        let script = html! { <script primal:script>r#"
+            function(scope) {
+                scope.action("scroll_to_top", () => {
+                    scope.parent().ownerDocument.defaultView.scrollTo(0, 0);
+                });
+            }
+        "#</script> };
+        (title, Some(script))
+    } else {
+        (html! { <NavigationTitle>Todos</NavigationTitle> }, None)
+    };
     let search = search_input("");
     let controls = filters(&state.filter);
     let rows = list(state, "");
     let footer = open_count(state.items.iter().filter(|item| !item.done).count());
     html! { <Stack>
-        <NavigationTitle>Todos</NavigationTitle>
+        {title}{page_script}
         <ToolbarButton on:tap={open_add_dialog}>Add</ToolbarButton>
         <Button on:tap={open_mathalley}>Play Mathalley</Button>
+        {countdown::button(false)}
+        <Stack id="todo-pause-control"/>
         {search}
         {controls}{rows}{footer}
         <Text id="notification"/><Stack id="dialog"/>
+        <Stack id="todo-countdown"/>
     </Stack> }
 }
 
-fn replace(ctx: &Context, name: &str, tree: Html) -> ActionResult {
-    place(
-        ctx,
-        ctx.receiver(),
-        PlacementKind::Swap,
-        Target::from(name),
-        None,
-        Some(tree),
-        None::<&()>,
-    )
+foundation_ui_runtime::__ewe_action_host! {
+    @items
+    fn replace(ctx: &Context, name: &str, tree: Html) -> ActionResult {
+        place(
+            ctx,
+            ctx.receiver(),
+            PlacementKind::Swap,
+            Target::from(name),
+            None,
+            Some(tree),
+            None::<&()>,
+        )
+    }
 }
 
 pub(crate) fn open_count(count: usize) -> Html {
@@ -350,34 +423,38 @@ async fn refresh_count(ctx: &Context, _event: Interaction<()>) -> ActionResult {
     )
 }
 
-fn dialog(ctx: &Context, state: &TodoApp) -> ActionResult {
-    let cancel = html! {<CancelButton on:tap={close_dialog}>Cancel</CancelButton>};
-    let confirmation = state.delete_target.map(|id| {
-        html! {
-            <ConfirmationDialog>
-                <SheetTitle>Delete this todo?</SheetTitle>
-                <DestructiveButton value={id.to_string()} on:tap={submit_delete}>Confirm</DestructiveButton>
-                {cancel.clone()}
-            </ConfirmationDialog>
-        }
-    });
-    let tree = html! { <Stack id="dialog">
-        <Either condition={state.add_dialog}>
-            <Left>{confirmation}</Left>
-            <Right><Modal a11y_label="New todo"><BottomSheet>
-                <SheetTitle>New todo</SheetTitle>
-                <TextInput placeholder="Todo title" a11y_label="Todo title" value={state.draft.as_str()} on:change={edit_draft} on:submit={submit_todo}/>
-                {cancel.clone()}
-                <SubmitButton>Add</SubmitButton>
-            </BottomSheet></Modal></Right>
-        </Either>
-    </Stack> };
-    replace(ctx, "#dialog", tree)
+foundation_ui_runtime::__ewe_action_host! {
+    @items
+    fn dialog(ctx: &Context, state: &TodoApp) -> ActionResult {
+        let cancel = html! {<CancelButton on:tap={close_dialog}>Cancel</CancelButton>};
+        let confirmation = state.delete_target.map(|id| {
+            html! {
+                <ConfirmationDialog>
+                    <SheetTitle>Delete this todo?</SheetTitle>
+                    <DestructiveButton value={id.to_string()} on:tap={submit_delete}>Confirm</DestructiveButton>
+                    {cancel.clone()}
+                </ConfirmationDialog>
+            }
+        });
+        let tree = html! { <Stack id="dialog">
+            <Either condition={state.add_dialog}>
+                <Left>{confirmation}</Left>
+                <Right><Modal a11y_label="New todo"><BottomSheet>
+                    <SheetTitle>New todo</SheetTitle>
+                    <TextInput placeholder="Todo title" a11y_label="Todo title" value={state.draft.as_str()} on:change={edit_draft} on:submit={submit_todo}/>
+                    {cancel.clone()}
+                    <SubmitButton>Add</SubmitButton>
+                </BottomSheet></Modal></Right>
+            </Either>
+        </Stack> };
+        replace(ctx, "#dialog", tree)
+    }
 }
 
 #[action(host)]
 async fn open_mathalley(ctx: &Context, _event: Interaction<()>) -> ActionResult {
-    let signal = crate::mathalley::route::open_command().map_err(|cause| error(&cause.to_string()))?;
+    let signal =
+        crate::mathalley::route::open_command().map_err(|cause| error(&cause.to_string()))?;
     ctx.receiver().data_in_view(signal);
     Ok(())
 }
@@ -389,7 +466,8 @@ async fn open_add_dialog(ctx: &Context, event: Interaction<()>) -> ActionResult 
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    cache.correcting = None;
+    let cache = &mut *cache;
+    cache.client.correcting = None;
     if let Some(id) = event.input_value.strip_prefix("correct-add:") {
         let key = format!("add:{id}");
         let Some(Pending {
@@ -400,8 +478,8 @@ async fn open_add_dialog(ctx: &Context, event: Interaction<()>) -> ActionResult 
         else {
             return Err(error("This submission is no longer pending"));
         };
-        cache.draft = title.clone();
-        cache.correcting = Some(key);
+        cache.draft.clone_from(title);
+        cache.client.correcting = Some(key);
     }
     cache.add_dialog = true;
     cache.delete_target = None;
@@ -415,7 +493,7 @@ async fn open_delete_dialog(ctx: &Context, event: Interaction<()>) -> ActionResu
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    cache.correcting = None;
+    cache.client.correcting = None;
     cache.add_dialog = false;
     cache.delete_target = Some(id);
     dialog(ctx, &cache.snapshot())
@@ -427,7 +505,7 @@ async fn close_dialog(ctx: &Context, _event: Interaction<()>) -> ActionResult {
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    cache.correcting = None;
+    cache.client.correcting = None;
     cache.add_dialog = false;
     cache.delete_target = None;
     cache.draft.clear();
@@ -446,8 +524,8 @@ async fn filter_todos(ctx: &Context, event: Interaction<()>) -> ActionResult {
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    guard.filter = filter;
-    replace(ctx, "#todo-filter", filters(&guard.filter))?;
+    guard.client.filter = filter;
+    replace(ctx, "#todo-filter", filters(&guard.client.filter))?;
     guard.select_search();
     guard.render_rows(ctx)
 }
@@ -470,29 +548,32 @@ async fn search_todos(ctx: &Context, event: Interaction<()>) -> ActionResult {
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    cache.query = event.input_value;
+    cache.client.query = event.input_value;
     cache.select_search();
     cache.render_rows(ctx)
 }
 
-impl StoreState {
-    fn select_search(&mut self) {
-        let query = self.query.trim().to_lowercase();
-        self.search_rows = (!query.is_empty()).then(|| {
-            self.items
-                .iter()
-                .filter(|item| item.text.to_lowercase().contains(&query))
-                .cloned()
-                .collect()
-        });
-    }
-    fn render_rows(&self, ctx: &Context) -> ActionResult {
-        let mut state = self.snapshot();
-        if let Some(rows) = &self.search_rows {
-            state.items.clone_from(rows);
+foundation_ui_runtime::__ewe_action_host! {
+    @items
+    impl StoreState {
+        fn select_search(&mut self) {
+            let query = self.client.query.trim().to_lowercase();
+            self.client.search_rows = (!query.is_empty()).then(|| {
+                self.items
+                    .iter()
+                    .filter(|item| item.text.to_lowercase().contains(&query))
+                    .cloned()
+                    .collect()
+            });
         }
-        let query = self.query.trim().to_lowercase();
-        replace(ctx, "#todo-list", list(&state, &query))
+        fn render_rows(&self, ctx: &Context) -> ActionResult {
+            let mut state = self.snapshot();
+            if let Some(rows) = &self.client.search_rows {
+                state.items.clone_from(rows);
+            }
+            let query = self.client.query.trim().to_lowercase();
+            replace(ctx, "#todo-list", list(&state, &query))
+        }
     }
 }
 
@@ -509,6 +590,7 @@ pub(crate) enum RecordChange {
 
 #[derive(Serialize, Deserialize)]
 pub(crate) enum TodoDelivery {
+    Countdown(countdown::Update),
     Snapshot {
         position: u64,
         items: Vec<Todo>,
@@ -549,46 +631,58 @@ impl StoreState {
             }
         }
     }
+}
 
-    fn ingest(&mut self, delivery: TodoDelivery) -> bool {
-        let before = self.position;
-        let snapshot = match delivery {
-            TodoDelivery::Retired { id } => return self.retired_ids.insert(id),
-            TodoDelivery::Snapshot {
-                position,
-                items,
-                retired_ids,
-            } if position >= self.position => {
-                self.retired_ids.extend(retired_ids);
-                self.items = items;
-                self.position = position;
-                self.deferred.retain(|seq, _| *seq > position);
-                true
-            }
-            TodoDelivery::Committed { position, change } if position > self.position => {
-                self.deferred.entry(position).or_insert(change);
-                false
-            }
-            _ => return false,
-        };
-        while let Some(next) = self.position.checked_add(1) {
-            let Some(change) = self.deferred.remove(&next) else {
-                break;
+foundation_ui_runtime::__ewe_action_host! {
+    @items
+    impl StoreState {
+        fn ingest(&mut self, delivery: TodoDelivery) -> bool {
+            let before = self.position;
+            let snapshot = match delivery {
+                TodoDelivery::Retired { id } => return self.retired_ids.insert(id),
+                TodoDelivery::Snapshot {
+                    position,
+                    items,
+                    retired_ids,
+                } if position >= self.position => {
+                    self.retired_ids.extend(retired_ids);
+                    self.items = items;
+                    self.position = position;
+                    self.client.deferred.retain(|seq, _| *seq > position);
+                    true
+                }
+                TodoDelivery::Committed { position, change } if position > self.position => {
+                    self.client.deferred.entry(position).or_insert(change);
+                    false
+                }
+                _ => return false,
             };
-            if let RecordChange::Remove(id) = &change {
-                self.removed.insert(*id, next);
+            while let Some(next) = self.position.checked_add(1) {
+                let Some(change) = self.client.deferred.remove(&next) else {
+                    break;
+                };
+                if let RecordChange::Remove(id) = &change {
+                    self.removed.insert(*id, next);
+                }
+                self.apply_change(&change);
+                self.position = next;
             }
-            self.apply_change(&change);
-            self.position = next;
+            snapshot || self.position != before
         }
-        snapshot || self.position != before
     }
 }
 
 #[action(host)]
-async fn apply_todo_delivery(ctx: &Context, event: Interaction<(), Option<TodoDelivery>>) -> ActionResult {
+async fn apply_todo_delivery(
+    ctx: &Context,
+    event: Interaction<(), Option<TodoDelivery>>,
+) -> ActionResult {
     let Some(delivery) = event.input_value else {
         return Ok(());
+    };
+    let delivery = match delivery {
+        TodoDelivery::Countdown(update) => return countdown::apply(ctx, update).await,
+        other => other,
     };
     let store = todo_store(ctx)?;
     let snapshot = matches!(delivery, TodoDelivery::Snapshot { .. });
@@ -597,15 +691,12 @@ async fn apply_todo_delivery(ctx: &Context, event: Interaction<(), Option<TodoDe
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match &delivery {
-            TodoDelivery::Deleted { id } => {
-                if state.delete_target == Some(*id) {
-                    state.delete_target = None;
-                    dialog(ctx, &state.snapshot())?;
-                }
-                return Ok(());
+        if let TodoDelivery::Deleted { id } = &delivery {
+            if state.delete_target == Some(*id) {
+                state.delete_target = None;
+                dialog(ctx, &state.snapshot())?;
             }
-            _ => {}
+            return Ok(());
         }
         state.ingest(delivery)
     };
@@ -622,7 +713,7 @@ async fn apply_todo_delivery(ctx: &Context, event: Interaction<(), Option<TodoDe
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if state.search_rows.is_none() || snapshot || reconciled.changed {
+        if state.client.search_rows.is_none() || snapshot || reconciled.changed {
             state.render_rows(ctx)?;
         }
         replace(
@@ -631,14 +722,17 @@ async fn apply_todo_delivery(ctx: &Context, event: Interaction<(), Option<TodoDe
             open_count(state.items.iter().filter(|r| !r.done).count()),
         )?;
         if snapshot {
-            if !state.query.is_empty() {
-                replace(ctx, "#todo-search", search_input(&state.query))?;
+            if !state.client.query.is_empty() {
+                replace(ctx, "#todo-search", search_input(&state.client.query))?;
             }
-            replace(ctx, "#todo-filter", filters(&state.filter))?;
+            replace(ctx, "#todo-filter", filters(&state.client.filter))?;
             if state.add_dialog || state.delete_target.is_some() {
                 dialog(ctx, &state.snapshot())?;
             }
         }
+    }
+    if snapshot {
+        countdown::restore_view(ctx).await?;
     }
     Ok(())
 }
@@ -650,7 +744,11 @@ async fn add_todo(ctx: &Context, event: Interaction<(), AddInput>) -> ActionResu
 
 #[action(server)]
 async fn toggle_todo(ctx: &Context, event: Interaction<()>) -> ActionResult {
-    mutations::apply(ctx, mutations::Command::Toggle(todo_id(&event.input_value)?)).await
+    mutations::apply(
+        ctx,
+        mutations::Command::Toggle(todo_id(&event.input_value)?),
+    )
+    .await
 }
 
 #[action(server)]
@@ -675,7 +773,7 @@ async fn initialize_todos(ctx: &Context, _event: Interaction<()>) -> ActionResul
 /// Install the local display cache.
 pub fn install_cache(ctx: &Ctx) {
     ctx.store(TodoStore::default());
-    pending::install(ctx);
+    ActiveRole::install(ctx);
 }
 
 fn action_registry(
@@ -695,6 +793,16 @@ fn action_registry(
     registry.register_for(owner, submit_delete)?;
     registry.register_for(owner, retry_todo)?;
     registry.register_for(owner, refresh_count)?;
+    registry.register_for(owner, countdown::pause_todo_input)?;
+    registry.register_for_with_input(owner, countdown::tick_todo_countdown, |input| {
+        input.decode::<countdown::Tick>()
+    })?;
+    registry.register_for_with_input(owner, countdown::request_countdown, |input| {
+        input.decode::<countdown::Request>()
+    })?;
+    registry.register_for_with_input(owner, countdown::current_countdown, |input| {
+        input.decode::<countdown::Current>()
+    })?;
     registry.register_for(owner, add_todo)?;
     registry.register_for(owner, toggle_todo)?;
     registry.register_for_with_input(owner, confirm_delete, |input| {

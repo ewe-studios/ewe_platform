@@ -1,6 +1,6 @@
 # Feature 37. Simplify Todo startup, packaging, and state
 
-Status: Required implementation work. This document is the acceptance contract for the Todo redesign.
+Status: The twelve acceptance checks pass. See the [acceptance ledger](../../completion-audit.md#feature-37-acceptance-ledger).
 
 ## Terms
 
@@ -50,6 +50,67 @@ The hook uses the resource manifest, builds missing browser modules, generates C
 Framework providers own tool invocation, change tracking, output directories, validation, and failure reporting.
 Use those same providers for command-line tasks. Retire `examples/ui_todo/build-module.sh` and migrate its callers.
 A clean Cargo build must prepare the browser application without a separate script or a prebuilt module.
+
+### Standard paths and project overrides
+
+The build stages assets in `public/` on disk. The server exposes them at `pkg/` relative to the application mount.
+For an application mounted at `/todo/`, the browser requests the application script at `/todo/pkg/bundle.js`.
+The project can change the relative asset directory. The application route base defaults to its mount.
+The project can configure a separate service address.
+
+```mermaid
+flowchart LR
+    Page["Browser page at /todo/"] --> Assets["Asset requests at /todo/pkg/"]
+    Page --> Service["Default service requests at /todo/"]
+    Page -. "service override" .-> Other["Configured service address"]
+    Assets --> Public["Packaged files in public/"]
+```
+
+The browser can use a different service address while it loads assets from the application mount.
+
+The project can override these locations in `build.rs`. The build records the effective locations in the existing generated project configuration.
+The browser entry already imports `moduleUrl` from `ewe-app-config.js`. Extend this configuration for the remaining locations.
+Generate the page links from the same settings. The browser needs the script location before it can load the configuration.
+Resolve package paths relative to the application mount. Keep an explicitly configured service endpoint independent of the asset location.
+Test the standard layout and a project override below a subdirectory. Check the script, style, icon, modules, game, resources, and service calls.
+Verify that the override requires no matching path edit in Todo.
+
+### Proposed packaging closure sequence
+
+The owner approves steps 1 through 4 for implementation on 2026-11-28.
+This brief uses the existing Todo screen and browser controls.
+Use the existing [pending](../32-portable-view-targets/screenshots/chrome-pending.png) and
+[retry](../32-portable-view-targets/screenshots/chrome-retry.png) captures as visual references.
+
+1. Keep the development server resource tree available during native builds. [Issue 1060](https://github.com/ewe-studios/ewe_platform/issues/1060)
+   - Separate package-local resource staging from publication beside the development server executable.
+   - Publish the server resource tree only when the packaging hook produces browser outputs. Keep native output and explicit destinations available.
+   - Build browser and native settings in both orders in one scratch profile. Verify the active server still serves the same script and module.
+   - Test a failed browser build. Verify the last successful public tree remains available.
+2. Verify reused connections before relying on browser navigation results. [Issue 784](https://github.com/ewe-studios/ewe_platform/issues/784)
+   - Start the real Todo binary with its normal server settings and a scratch store.
+   - Use six independent clients. Each reads each response fully and requests up to 100 scripts on the same connection.
+   - Record status, response-header wait, route, and request number. Check the read buffer and wake registration only if the stall recurs.
+   - Test two attached Chromium tabs separately. Match events to their session and document. Check failed navigation and same-document navigation. [Issue 1143](https://github.com/ewe-studios/ewe_platform/issues/1143)
+   - Keep a server-side fix separate from a browser-driver fix. A passing driver test alone does not clear a server header stall.
+3. Resolve asset and service addresses from one project configuration. [Issue 839](https://github.com/ewe-studios/ewe_platform/issues/839)
+   - Extend the generated browser configuration from the standard path settings above. Generate page links from the same values.
+   - Resolve relative addresses from the public application mount. Keep the exposed prefix in the browser even when the proxy strips it upstream.
+   - Route initial, action, live, Connect, and socket requests through the service base.
+   - Resolve named packaged resources from the same asset base as the script, style, icon, and modules.
+   - Use the canonical Todo service address for pending state.
+   - Preserve the existing root namespace. Import origin-wide legacy records only into that namespace.
+   - Use the existing one-script output for this brief. The two-script output amendment needs a separate approval.
+4. Check the package at the origin root and below a prefix-only proxy.
+   - Use a clean target directory. Check default paths and a project override with no matching edit in Todo JavaScript.
+   - Record the page, stylesheet, icon, one script, application module, and lazy game module requests and media types.
+   - Exercise local dialog input, remote actions, a live peer update, a named resource, and the game return.
+   - Test the default, socket, and Connect transports. Include an explicitly configured service endpoint.
+   - Move the development executable and its public tree. Run a standalone release outside the checkout.
+   - Check missing generated inputs and confirm that each failure preserves the last successful public tree.
+
+Use the existing server entry point for these checks. The proposed shared Cargo run tasks are separate.
+[Specification 90, Feature 5](../../../90-foundation-tasks/features/05-ewe-ui-application-command/feature.md#proposed-shared-application-run-tasks)
 
 ### Proposed browser output amendment
 
@@ -157,6 +218,10 @@ The browser origin identifies the scheme, host, and port of the page that writes
 
 Import these records into the Todo server namespace for that origin. Keep their operation identifiers.
 
+Set the browser legacy read limit on the storage provider. Use one mebibyte by default, as for the native file.
+Count the encoded bytes in the browser before it copies the record into WebAssembly.
+On refusal, keep the source and destination records intact. [Issue 726](https://github.com/ewe-studios/ewe_platform/issues/726)
+
 1. Read the old map during startup. Validate every entry before writing any records.
 2. Check an import receipt for each operation identifier inside one IndexedDB transaction.
 3. For an identifier without a receipt, keep its existing destination record or insert the old record.
@@ -206,3 +271,108 @@ Exchange an application message and close the independent socket. Verify Todo ca
 
 Review the production diff and the acceptance evidence before marking this feature complete.
 An earlier passing test for a predecessor feature does not establish completion of this redesign.
+
+## Compile the server without client implementation helpers
+
+The server renders controls that name client actions. It needs their names and input types.
+It does not run the client bodies.
+Use the runtime's existing host selection for the private state and implementation helpers.
+Keep the shared action declarations, reply formats, storage records, and rendering contracts.
+Use the existing [pending list](../32-portable-view-targets/screenshots/chrome-pending.png)
+and [retry list](../32-portable-view-targets/screenshots/chrome-retry.png) as visual references.
+
+1. Build the default server with warnings denied.
+2. Build the native client and browser lib with warnings denied.
+3. Run the server action tests with both runtime roles available.
+4. Verify the browser bundle still starts and runs a local action.
+
+### Strict lint for the packaged client
+
+The default server build compiles the browser client in a separate Cargo invocation.
+Check the client and server with strict Clippy.
+Keep the serialized countdown request key and the current timer and retry behavior.
+Use the countdown and pending captures referenced above to check the view.
+
+1. Run the server library and binary Clippy checks with warnings denied.
+2. Run the browser countdown check. Verify pending, retry, and resume.
+3. Run the native client tests. Verify the independent countdown sessions.
+
+## Windows storage and server completion
+
+The owner approves the Windows repairs for issues 519 and 1194.
+Use one workspace libSQL version at 0.10.0. Keep the local feature for the Todo server and the replica features for existing consumers.
+Preserve existing SQLite databases and resource files. Use portable resource file names and a file lock on Windows.
+
+1. Apply the verified dependency changes to the current source. Update the lock file for the current workspace.
+2. Preserve legacy resource reads. Check new names, updates, listing, deletion, and compare-and-set on Windows.
+3. Trace the Todo route from its normal entry point through the native HTTP server on Windows.
+4. Enable a package recipe after its build and runtime checks pass on the target system.
+5. Run the hosted Windows libSQL suites and six file-store targets. Check each reported test count.
+6. Start the normal Todo server on a free loopback port. Submit a Todo and read it through the public service.
+7. Restart the server on the same database path. Confirm the public service reads the saved Todo.
+8. Fix the pinned Git dependency checkout on Windows. Keep its current revision.
+9. Clear the Linux all-targets test lint diagnostics. Preserve the action assertions.
+10. Repeat affected Linux and macOS recipes against the updated dependency graph.
+
+Keep the current application screens and captures. This work changes storage and server support.
+[Windows file store](https://github.com/ewe-studios/ewe_platform/issues/519) · [Windows Todo server](https://github.com/ewe-studios/ewe_platform/issues/1194)
+
+[Windows Git checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+
+### Windows hosted results
+
+- The four libSQL suites pass 13 tests with zero ignores. [Storage job](https://github.com/ewe-studios/ewe_platform/actions/runs/46146043319/job/140982229052)
+- Six file-store and caller suites pass 44 tests with zero ignores. [File-store job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627441)
+- The normal Todo process passes the bind, mutation, and restart test. [Todo job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627669)
+
+### Verify the nested workspace locks
+
+The hosted plan checks every tracked nested lock file. Refresh a lock when its manifest graph changes.
+Keep the existing crate pins where the new graph permits them. Check all nested locks before the platform rerun.
+
+### Todo server request logging
+
+The native Todo server records each request when it arrives.
+The record contains the method, path, and client address when available.
+The Todo server omits query values, request headers, and request bodies.
+The terminal logger uses `RUST_LOG` when the operator sets it. The default shows request-arrival records.
+
+Verify that one scratch request produces one terminal record.
+Send synthetic query and header values. Verify that neither value appears in the log.
+The request log does not measure response time or status.
+
+### Use the configured Cargo output directory
+
+The application prepare command builds bindings and native libraries.
+It currently supplies a new Cargo target inside each generated library project.
+The framework Android build also supplies a private compiler target after it clears the child environment.
+
+1. Read Cargo's configured target for the actual manifest before the Android environment is cleared.
+2. Honor both a relative and an absolute Cargo target setting.
+3. Reuse the existing compiler artifact reader to locate the library and binding generator.
+4. Keep the Android generated module, Apple framework, and release package destinations.
+5. Build two generated projects with distinct identifiers against one Cargo target.
+6. Check both native build profiles. Verify each app gets its own library and launch resources.
+
+Use the isolated browser build directory inside Cargo's output. Its separate lock prevents a nested Cargo build from blocking its parent.
+
+[Configured Cargo target issue](https://github.com/ewe-studios/ewe_platform/issues/1277)
+
+### Run the object-store race on Windows
+
+The full database recipes time out after they seed the object-store race.
+Keep 20 contenders and the one-winner assertion.
+Run the contenders as futures on the test executor.
+Use the mock to verify that at least two conditional writes overlap before it applies either write.
+Run the affected Windows database recipes.
+
+[Object-store race issue](https://github.com/ewe-studios/ewe_platform/issues/1278)
+
+### Read the slow-client test clock from its context
+
+The Linux HTTP package gate rejects direct clock calls in the event-stream test.
+Give the writer and its slow reader the same test context clock.
+Keep the byte-by-byte wait and complete-event assertion.
+Run both strict HTTP lint recipes and the hosted test recipes.
+
+[Slow-client clock issue](https://github.com/ewe-studios/ewe_platform/issues/1279)

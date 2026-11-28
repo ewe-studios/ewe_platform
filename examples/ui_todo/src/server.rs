@@ -1,10 +1,15 @@
 //! Register the browser and mobile routes for the todo application.
+pub use crate::shared::countdown::CountdownConfig;
 use crate::TodoStore;
 use foundation_context::Ctx;
 use foundation_http::{
     get,
     native::serve::ServeFactory,
-    shared::{app::HttpApp, router::Router},
+    shared::{
+        app::HttpApp,
+        middleware::{LoggerConfig, LoggerMiddleware},
+        router::Router,
+    },
     Serve,
 };
 use foundation_ui_http::live_stream::StreamHandler;
@@ -28,7 +33,7 @@ fn initial(req: ViewRequest) -> Result<Response, Error> {
     let feed = req.require::<TodoFeed>()?;
     let (state, cursor, retired_ids) = req.require::<TodoStore>()?.published_snapshot(&feed.0);
     let ctx = req.render_context();
-    let page = screens::page(&state, feed.0.stream_id(), cursor);
+    let page = screens::page(&state, ctx.surface(), feed.0.stream_id(), cursor);
     foundation_ui_runtime::view::full_view(&ctx, ctx.receiver(), &page, None::<&()>)?;
     crate::TodoDelivery::Snapshot {
         position: cursor,
@@ -62,10 +67,31 @@ pub fn app_with_store(
     store: TodoStore,
     channel: LiveChannel,
 ) -> Result<HttpApp<Arc<dyn Serve>>, Error> {
-    let mut app = HttpApp::new_serve();
+    let ctx = Ctx::try_host()?;
+    foundation_core::env::install(&ctx, foundation_core::env::system)?;
+    app_with_context(store, channel, ctx)
+}
+
+/// Build a server with the caller's effect sources and optional countdown limits.
+///
+/// # Errors
+/// Return an error if the effect sources are absent or the server cannot start.
+pub fn app_with_context(
+    store: TodoStore,
+    channel: LiveChannel,
+    ctx: Ctx,
+) -> Result<HttpApp<Arc<dyn Serve>>, Error> {
+    if ctx.get::<foundation_context::env::Env>().is_none() {
+        return Err(foundation_context::env::EnvError::Missing.into());
+    }
+    let mut app = HttpApp::with_context(ctx);
     let ctx = app.context().clone();
     let channels = services::install(&ctx, channel, store)?;
     register(&mut app.router, &ctx, channels)?;
+    app.middleware(LoggerMiddleware::new(LoggerConfig {
+        include_query: false,
+        ..LoggerConfig::default()
+    }));
     app.router
         .mount(StaticFileHandler::from_resources(PackagedResources))?;
     Ok(app)

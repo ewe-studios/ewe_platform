@@ -19,23 +19,27 @@
     #endif
     let base: URL
     let initial: String
-    let prepare: @MainActor (URLActionTransport, NodeStore) async throws -> NativeActionCore
+    private let prepare: @MainActor (URLActionTransport, NodeStore) async throws
+      -> (NativeActionCore, SocketActionConnection?)
     private var managed: ConnectionManager?
     let session: URLSession
     @State private var connection: EventBridge?
     private let theme: EweTheme
+    private let onViewReady: @MainActor (EventBridge) -> Void
     @State private var issue: String?
     @State private var attempt = 0
 
     public init(
       base: URL, initial: String, transport: ActionTransport = .http,
       connections: ConnectionManager? = nil, session: URLSession = .shared, theme: EweTheme = EweTheme(),
+      onViewReady: @escaping @MainActor (EventBridge) -> Void = { _ in },
       create: @escaping CoreFactory
     ) {
       self.base = base
       self.initial = initial
       self.session = session
       self.theme = theme
+      self.onViewReady = onViewReady
       self.managed = connections
       self.prepare = { viewTransport, store in
         let sender: HostTransport
@@ -63,7 +67,7 @@
             throw CoreError.Transport(detail: "Missing server capabilities")
           }
           try core.applyCapsFrame(caps)
-          return core
+          return (core, socket)
         } catch { socket?.close(); throw error }
       }
     }
@@ -82,10 +86,11 @@
           EweScreen(store: connection.store, bridge: connection, theme: theme).safeAreaInset(edge: .bottom) {
             if let issue { connectionIssue(issue) }
           }
-        } else if let issue {
-          connectionIssue(issue)
         } else {
-          ProgressView("Connecting")
+          EweStartupView("Connecting", issue: issue, retryTitle: "Reconnect") {
+            issue = nil
+            attempt += 1
+          }
         }
       }
       #if os(iOS)
@@ -136,13 +141,17 @@
         let transport = URLActionTransport(maxFrameBytes: store.maxFrameBytes, session: session) {
           URLRequest(url: endpoint)
         }
-        let core = try await prepare(transport, store)
+        let (core, socket) = try await prepare(transport, store)
         let bridge = EventBridge(store: store, core: core)
         let limit = store.maxFrameBytes
         let loader = store.registerLoader {
-          try await readInitial(transport.viewRequest(base.appending(path: initial)), limit: limit)
+          try await socket?.awaitReady()
+          return try await readInitial(transport.viewRequest(base.appending(path: initial)), limit: limit)
         }
-        loader.onInstalled = { self.issue = nil }
+        loader.onInstalled = { [weak bridge] in
+          self.issue = nil
+          if let bridge { onViewReady(bridge) }
+        }
         store.onError = { code, message in self.issue = code + " " + message }
         store.onLiveTransportRecovered = { message in
           if self.issue == "Transport " + message { self.issue = nil }

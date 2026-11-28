@@ -91,6 +91,38 @@ Each host plays the same score through its sound session.
 
 The owner approves the audio extension for implementation. The existing game and its controls use the approved visual design.
 
+## Shared Android surface lifecycle
+
+The Android host supplies a window for each drawing surface. Android can replace that window while the application runs.
+The framework must prevent a frame for an old window from reaching its replacement.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Ready: Attach window
+    Ready --> Drawing: Accept frame
+    Drawing --> Ready: Finish frame
+    Ready --> Closing: Close view
+    Drawing --> Closing: Stop accepting frames
+    Closing --> Detached: Finish pending work and release surface
+    Detached --> Ready: Attach new window
+```
+
+Each window has its own drawing lifetime.
+
+- Put native frame coordination in the framework. Connect the shared Android component, `EweDrawingSurface`, to that coordination.
+- Give applications a shared way to submit a draw and close a surface. Keep game rules and navigation in the application.
+- Handle Back, view disposal, and window loss. Reject stale callbacks and handle duplicate close requests.
+- Keep the Android main thread responsive while the last draw finishes. Release the surface once.
+- Preserve existing callers. Check all drawing surface consumers and test a simple framework consumer independent of Mathalley.
+- Move emulator sound policy into the shared Android launch task. Enable sound by default and support explicit mute.
+- Keep emulator driver settings in the existing native graphics host. Read application endpoint defaults from project configuration.
+- Test two game visits in one process. On each visit, draw Train, answer a question, and return to the same Todo list.
+- Test window replacement during a draw. Check that a second surface can draw after the first closes.
+- Test both sound settings. Check playback with sound enabled. Record the device and the observation.
+
+Use the existing [Android Train](screenshots/android-game.png) and [Todo return](screenshots/android-return.png) images for both visits.
+The owner approves this extension for implementation.
+
 ## Verification record
 
 
@@ -128,3 +160,67 @@ Each host fits the scene within its available surface.
 | Chrome | [Train](screenshots/browser-game.png) | [Gumball](screenshots/browser-gumball.png) | [Todos](screenshots/browser-return.png) |
 | iPhone | [Train](screenshots/ios-game.png) | [Gumball](screenshots/ios-gumball.png) and [landscape](screenshots/ios-gumball-landscape.png) | [Todos](screenshots/ios-return.png) |
 | Android | [Train](screenshots/android-game.png) | [Gumball](screenshots/android-gumball.png) | [Todos](screenshots/android-return.png) |
+
+### iPhone Simulator Mathalley rerun on 2026-11-28
+
+On iPhone 17 Simulator, Train and Gumball pass the rotation check. Back to Todos restores the same Todo and filter.
+The Apple audio test measures the opening music and answer cue as samples. It verifies silence while inactive and after muted resume.
+It also verifies that closing one game stops its audio and leaves the other game's output available.
+The test uses offline rendering. Physical speaker output and interruptions still need a separate check.
+
+[Gumball after rotation](screenshots/iphone17-simulator-gumball-landscape-2026-11-28.png)
+
+
+### Physical phone sound observation on 2026-11-28
+
+The owner hears Mathalley game sound on both physical phones.
+
+| Device | Signed test application | Observed |
+| --- | --- | --- |
+| Samsung SM-A5560, Android application programming interface (API) level 37 | Todo On Device, arm64-v8a emulator test package reused on the phone | The Train scene accepts answers and reaches score 430. Android grants game audio focus. The owner hears game sound. |
+| iPhone 13 Pro, iOS 27.2.1 (24B156) | Apple Development-signed Todo On Device from the retained package at `aac514c9a` | The owner hears game sound. |
+
+The owner reports audible game sound during play on both phones.
+
+The Samsung sends sound to its built-in speaker. The Android track reports output device type 2.
+A separate instrumented Todo On Device application records normalized sample peaks for the game.
+The title tap produces an opening peak of 0.335. A later correct answer produces peaks of 0.312 and 0.340.
+The owner did not identify each cue by ear.
+
+The probe uses a separate Android audio focus request while the game stays visible.
+The game reports transient loss and releases its output track within 53 milliseconds.
+After focus returns, the track restarts within 33 milliseconds.
+The output stays at its earlier background level until the next answer.
+
+The Sound control changes to SOUND OFF. The sample peak stays zero during another answer and after Home and return.
+A second independent interruption gives the same loss and regain signals while muted. The resumed track still has zero peak.
+The iPhone still needs a recorded output route, individual cues, mute retention, interruption, and resume.
+[Android and iPhone run records](../../progress.md)
+
+### Physical phone sound handoff
+
+Run Todo On Device on each phone. Its local task store starts with the process and needs no server.
+Use the existing [iPhone signing and launch steps](../../../../examples/ui_todo/ios/todo_on_device/README.md).
+Use the [Android build steps](../../../../examples/ui_todo/android/README.md) for the matching library and Todo On Device application.
+Use an Android device that has no existing Todo On Device installation.
+Install and start the matching scratch application with these commands.
+
+```sh
+adb -s "$ANDROID_DEVICE" install examples/ui_todo/android/todo_on_device/app/build/outputs/apk/debug/app-debug.apk
+adb -s "$ANDROID_DEVICE" shell am start -n ewe.todo.local/.MainActivity
+```
+
+1. Select the phone speaker on the test device. Record the device, operating system, build revision and output route.
+2. Add a scratch item. Select Open, then **Play Mathalley**. Tap the title and answer one question.
+3. Listen at the speaker for the opening music and answer cue. Record which sounds play and when.
+4. Select **Sound** to mute and answer again. Verify silence at the speaker.
+5. Background the app and return. Verify the mute setting remains on and the game accepts an answer.
+6. Enable sound. Trigger an interruption with an approved test call or focus change. Record its start and end.
+7. Verify the game stops sound during interruption. On return, verify a new cue plays without a burst of expired notes.
+8. Repeat the interruption while muted. Verify the game stays silent after the return.
+9. Select **Back to Todos**. Verify the same item and Open selection. Verify the closed game stays silent.
+10. Open another game view. Unmute that view if needed. Verify it can play a new cue.
+
+Record the Apple audio session notification or the Android audio focus change for the interruption check.
+Use the Home and return result for foreground changes. Use the session or focus record for interruptions.
+Record actual speaker output separately from the audio engine samples and emulator capture.

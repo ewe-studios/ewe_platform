@@ -29,11 +29,19 @@ fn cargo(package: &Path, target: &Path, expect_success: bool) {
     );
 }
 
-#[test]
-fn cargo_tracks_directories_and_recovers_the_public_tree_after_failed_production() {
-    let temp = tempfile::tempdir().unwrap();
-    let app = temp.path().join("app");
-    let target = temp.path().join("custom-target");
+fn cargo_local(package: &Path, target: &Path) {
+    let output = command(package, target)
+        .args(["--features", "local-only"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+fn write_cargo_hook_fixture(app: &Path, manifest: &str) {
     fs::create_dir_all(app.join("src")).unwrap();
     fs::create_dir(app.join("art")).unwrap();
     let provider = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
@@ -46,6 +54,8 @@ name = "resource_fixture"
 version = "0.1.0"
 edition = "2021"
 [workspace]
+[features]
+local-only = []
 [profile.package-check]
 inherits = "dev"
 [build-dependencies]
@@ -59,25 +69,46 @@ foundation_resources = {{ path = '{provider}', default-features = false, feature
         app.join("build.rs"),
         r#"
 fn main() -> std::io::Result<()> {
-    foundation_resources::package::BrowserPackage::new(std::path::Path::new("web/app.js"))
-        .browser_enabled(false)
-        .with_generated("revision", "generated")
-        .build()
+    let package =
+        foundation_resources::package::BrowserPackage::new(std::path::Path::new("web/app.js"))
+            .browser_enabled(false);
+    if cfg!(feature = "local-only") {
+        package.with_generated("revision", "native").with_dev_preview(false).build()
+    } else {
+        package.with_generated("revision", "generated").build()
+    }
 }
 "#,
     )
     .unwrap();
-    let manifest = "[[resource]]\nname='art'\npath='art'\n[[resource]]\nname='version'\ngenerated='revision'\n[[resource]]\nname='browser.js'\npath='browser.js'\ntargets=['web']\n";
     fs::write(app.join("resources.toml"), manifest).unwrap();
     fs::write(app.join("browser.js"), "boot").unwrap();
     fs::write(app.join("art/icon"), "first").unwrap();
+}
+
+#[test]
+fn cargo_tracks_directories_and_recovers_the_public_tree_after_failed_production() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = temp.path().join("app");
+    let target = temp.path().join("custom-target");
+    let manifest = "[[resource]]\nname='art'\npath='art'\n[[resource]]\nname='version'\ngenerated='revision'\n[[resource]]\nname='browser.js'\npath='browser.js'\ntargets=['web']\n";
+    write_cargo_hook_fixture(&app, manifest);
     let public = target.join("package-check/public/resource_fixture");
+    cargo_local(&app, &target);
+    assert!(!public.exists());
     cargo(&app, &target, true);
+    // Change a tracked input so Cargo reruns the local build hook.
+    fs::write(app.join("art/icon"), "native edit").unwrap();
+    cargo_local(&app, &target);
+    assert_eq!(fs::read(public.join("version")).unwrap(), b"generated");
+    assert_eq!(fs::read(public.join("art/icon")).unwrap(), b"first");
     assert_eq!(fs::read(public.join("version")).unwrap(), b"generated");
     #[cfg(unix)]
     assert_eq!(
         fs::metadata(public.join("version")).unwrap().permissions(),
-        fs::metadata(public.join("browser.js")).unwrap().permissions()
+        fs::metadata(public.join("browser.js"))
+            .unwrap()
+            .permissions()
     );
     assert_eq!(fs::read(public.join("art/icon")).unwrap(), b"first");
     assert!(public.join("browser.js").is_file());
@@ -103,6 +134,7 @@ fn main() -> std::io::Result<()> {
 
     let stage = temp.path().join("apple");
     let output = command(&app, &target)
+        .args(["--features", "local-only"])
         .env("EWE_RESOURCE_TARGET", "apple")
         .env("EWE_RESOURCE_DEST", &stage)
         .env("EWE_RESOURCE_PAYLOAD", "EweResources")
@@ -114,7 +146,7 @@ fn main() -> std::io::Result<()> {
         String::from_utf8_lossy(&output.stderr)
     );
     let payload = stage.join("EweResources");
-    assert_eq!(fs::read(payload.join("version")).unwrap(), b"generated");
+    assert_eq!(fs::read(payload.join("version")).unwrap(), b"native");
     assert!(!payload.join("browser.js").exists());
     assert!(!payload.join(".ewe-resource-index").exists());
     assert!(stage.join(".ewe-resource-index").is_file());

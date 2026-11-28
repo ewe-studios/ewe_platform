@@ -542,11 +542,7 @@ wasm = "enforce"
 wasm-runs = ["--no-default-features --features wasm"]
 
 [packages.foundation_http]
-# Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-macos-tests = "none"
-macos-reason = "Known bug on macOS: #546: the SSE writer to a slow client never finishes (a lost wakeup). Remove this opt-out when the issue is fixed."
-windows-tests = "none"
-windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
+# Run the portable HTTP client fixtures on Windows. Server fixtures require Unix.
 # tests/integration_tests.rs (and the other server suites) are gated on
 # `multi`; without this run CI never compiled or ran them. `quic` adds the
 # HTTP/3 server suite (tests/http3_server_tests.rs).
@@ -560,9 +556,6 @@ wasm = "enforce"
 wasm-runs = ["--no-default-features --features wasm"]
 
 [packages.foundation_db]
-# Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-windows-tests = "none"
-windows-reason = "Known bug on Windows: #519: file store paths fail (os error 87 and 123). Remove this opt-out when the issue is fixed."
 # `libsql` adds the libsql KV/state/document-store and rate-limit tests.
 # `testing` adds the fault-injecting storage wrappers (spec 83 feature 04).
 runs = ["", "libsql", "testing"]
@@ -601,9 +594,6 @@ wasm = "enforce"
 wasm-runs = ["", "--no-default-features --features wasm-fetch"]
 
 [packages.foundation_browser]
-# Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-windows-tests = "none"
-windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
 # At zero clippy warnings under `--all-targets` (spec 70 feature 109): a new one
 # fails CI.
 clippy-deny-warnings = true
@@ -889,11 +879,6 @@ clippy-deny-warnings = true
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #526: the cmake configure step of the llama.cpp build fails. Remove this opt-out when the issue is fixed."
 
-
-[packages.foundation_packager]
-# Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-windows-tests = "none"
-windows-reason = "Known bug on Windows: #527: tests compare paths with '/' separators. Remove this opt-out when the issue is fixed."
 
 [packages.foundation_toolings]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.

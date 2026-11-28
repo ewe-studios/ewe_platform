@@ -131,6 +131,21 @@ The package selects one entry point for each host.
 | Android | `src/mobile.rs` | `native-task task run native:build-android --with-todo` | Each example gets `app/src/main/jniLibs/<abi>/libui_todo.so`. |
 
 The server is the default Cargo feature. The browser script selects `web`. The mobile scripts select `mobile`.
+
+The browser loads assets from `pkg/` relative to the application mount.
+For a site mounted at `/todo/`, the script address is `/todo/pkg/bundle.js`.
+The development files remain in `public/ui_todo/` beside the server.
+Set the asset directory or a separate service address on `BrowserPackage` in `build.rs`.
+The configured service address must end with a slash.
+A different origin must permit the application's browser requests.
+
+Run the package check with Node.js and a local Chromium executable.
+
+```sh
+node examples/ui_todo/tests/mounted_package.mjs ./target/uat/ui_todo /path/to/chromium
+```
+
+Pass the configured asset directory and proxy service path after the Chromium executable to check an override.
 Swift imports `EweTodoCore`. Kotlin imports the actions from `io.github.ewe_studios.ewe.todo`.
 
 ## Ordinary data and UI actions over Connect
@@ -279,3 +294,28 @@ ewe_ui task run todo:test-android-game --adb "$ANDROID_HOME/platform-tools/adb" 
 
 In Xcode, run `TodoTests.testTrainAndGumballSurviveRotation` in the on-device project.
 Both checks replay seed 13 and rotate the Gumball scene before returning to Todos.
+
+## Tauri desktop check
+
+Run the same Todo page in an optional desktop window. Follow the
+[Tauri build prerequisites](https://v2.tauri.app/start/prerequisites/) for your operating system.
+In a clean shell at the repository root, start a Todo service with a temporary database.
+
+```sh
+todo_check_dir=$(mktemp -d)
+cargo run --locked --profile uat -p ui_todo --bin ui_todo -- \
+  127.0.0.1:0 --store "$todo_check_dir/todo.sqlite3"
+```
+
+In a second shell at the repository root, run the desktop example. Replace the address
+below with the address printed by the server.
+
+```sh
+cargo run --locked --manifest-path examples/ui_todo/src-tauri/Cargo.toml -- \
+  http://127.0.0.1:57841/
+```
+
+The launch command requires the Todo service address.
+The Todo service supplies the page, browser scripts, and WebAssembly files. Keep it
+running while you use the desktop window. The shell registers no native commands
+or plugins for the page.
