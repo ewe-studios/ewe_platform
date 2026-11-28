@@ -7,8 +7,8 @@ are._
 (DO); Key Management Service (KMS); deterministic simulation testing (DST); AeroSpace and
 Defence Industries Association of Europe (ASD), the owner of the STE standard ASD-STE100.
 
-Status: **draft**, owner direction 2026-11-27. The owner approved the rename, layering and
-registrar plan (features 08 and 09) on 2026-11-28.
+Status: **draft**, owner direction 2026-11-27. Features 08 and 09 plan the rename, the layering
+and the registrar supervision (2026-11-28).
 
 ## 1. Goal
 
