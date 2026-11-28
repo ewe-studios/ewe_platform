@@ -427,6 +427,20 @@ The [progress record](../../progress.md) gives the test results and platform lim
 The macOS suite uses focused HTTP tests because of [issue 546](https://github.com/ewe-studios/ewe_platform/issues/546).
 The repository retains existing ignored fixtures and manifest warnings. The checklist below preserves the original acceptance wording.
 
+### Resolve workspace asset paths
+
+[Issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290) tracks both public asset derives.
+
+- Resolve `$ROOT_CRATE` from the workspace that Cargo selects for the package.
+- Cross intermediate directories that have no manifest.
+- Use the package root for a standalone package.
+- Keep `$CURRENT_CRATE`, `$CRATE`, and relative asset paths scoped to the package.
+- Keep the existing rule for paths that start with a manifest directory environment variable.
+- Report the path and the cause when workspace resolution fails.
+- Test file and directory contents for a workspace member and a standalone package.
+
+This change affects build-time asset paths. The existing design has no screen assets for this behavior.
+
 ## 10. Done when
 
 - [x] The package or feature README is current. Its examples and validation commands pass.
