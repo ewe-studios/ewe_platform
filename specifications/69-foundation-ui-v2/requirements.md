@@ -451,8 +451,8 @@ Number 18 is reserved for the later WebView control (D46).
 The clock check for Feature 07 passes. Feature 18 is reserved. See the [completion audit](completion-audit.md) for current evidence.
 
 Feature 17 has no dependency and runs first: it pins the tools that features 01 and 13 to 15
-use. A feature whose verify needs a tool runs `scripts/toolchain/check.sh` before its own
-commands (feature 17 invariant I8).
+use. A feature that needs a tool runs `mise run toolchain:check` before its own commands.
+See Feature 17 invariant I8.
 
 ```mermaid
 flowchart LR
@@ -514,8 +514,10 @@ A feature is complete when its README task and this verification pass. Record th
 
 ## 9. Success criteria (spec-wide)
 
-- Verify all 36 indexed features. Number 18 is reserved. Track remaining checks in the [closure checklist](completion-audit.md). Feature 17 puts every pinned tool on each
-  host: `scripts/toolchain/check.sh` exits 0 on Linux, macOS and Windows CI.
+- Verify all 36 indexed features. Number 18 is reserved.
+  Track the remaining checks in the [closure checklist](completion-audit.md).
+  The Feature 17 toolchain check exits zero on Linux, macOS, and Windows continuous integration (CI).
+  Run `mise run toolchain:check` on each pinned host.
 - Each feature or package README has concrete examples and runnable validation. The documented checks pass.
 - iOS and Android each ship two independent todo examples. Todo Server uses the remote store.
   Todo On Device renders its first frame and handles every mutation in local Rust with networking disabled.

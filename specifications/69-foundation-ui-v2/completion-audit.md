@@ -13,7 +13,7 @@ The 36 indexed features and their verified scenarios remain in the checkpoints.
 | Affected platform recipes and pinned tools | Apply the [accepted coverage ledger](#completed-baseline-and-scoped-follow-up) to the current revision. Run the outstanding Linux and macOS recipes and the pinned toolchain checks. Match the compiled inputs to each result. The baseline completes with earlier failures. [Baseline run](https://github.com/ewe-studios/ewe_platform/actions/runs/46063284113) |
 | macOS Hypertext Transfer Protocol (HTTP) | The hosted package recipes pass 248 default and 251 `multi,quic` tests. The slow event-stream case passes in both recipes. Each recipe has one existing ignored documentation test. [Hosted job](https://github.com/ewe-studios/ewe_platform/actions/runs/46122965004/job/140911712754) · [Issue 546](https://github.com/ewe-studios/ewe_platform/issues/546) |
 | Windows HTTP and browser | Windows HTTP passes both portable recipes with 82 tests each. The plan now enables those recipes. Unix serves HTTP with the existing server tests. The portable browser recipe passes on Windows. The combined plan still needs that recipe. [Issue 531](https://github.com/ewe-studios/ewe_platform/issues/531) · [Portable recipes](https://github.com/ewe-studios/ewe_platform/issues/1203) · [Browser fixture](https://github.com/ewe-studios/ewe_platform/issues/1210) |
-| Windows database and Todo server | The corrected executor passes all 14 selected libSQL tests with the 0.10 candidate. Keep the partial recipe tied to that dependency graph. The full file-store suite remains excluded. The Todo server still needs a Windows HTTP server implementation for a native Windows server run. Keep this boundary visible in the plan. [Database issue 519](https://github.com/ewe-studios/ewe_platform/issues/519) · [Todo issue 1194](https://github.com/ewe-studios/ewe_platform/issues/1194) · [Binding issue 1205](https://github.com/ewe-studios/ewe_platform/issues/1205) |
+| Windows database and Todo server | The current Windows tests pass 13 libSQL and 44 file-store checks. The production Todo binary binds, writes, restarts, and reads its saved record. Issues 519 and 1194 close. The full package recipes have a separate run. [Current coverage](#current-storage-and-todo-platform-checks) |
 | Windows differential | The run at `8829fde10` passes the HTTP and generator shards. The database repair passes its separate path shard. The packager and browser pass their separate Windows recipes. The Windows HTTP dependency build retains the NetIO warnings in issue 489. [Current run](https://github.com/ewe-studios/ewe_platform/actions/runs/46086332741) |
 | Hosted setup | The pinned Android sample passes compile, archive, and signature checks on macOS. Verify the Todo test shard prerequisites at the corrected revision. [Android sample issue 1185](https://github.com/ewe-studios/ewe_platform/issues/1185) · [Todo setup issue 1195](https://github.com/ewe-studios/ewe_platform/issues/1195) |
 
@@ -531,3 +531,39 @@ The preview commits change the workflow only after the listed source commits.
 The Windows workflow uses a short Cargo home and keeps the pinned Durable Streams Git revision.
 
 [Feature 37 plan](features/37-todo-server-build-and-state/feature.md#windows-storage-and-server-completion)
+
+## Specification-wide verification index
+
+The two evidence tables account for 33 indexed features.
+The separate acceptance records account for Features 14, 16, and 37.
+Number 18 is reserved. The combined count is 36.
+
+| Indexed features | Current evidence and gap |
+| --- | --- |
+| 01–13, 17, 20, and 27–31 | The package table identifies an example or test for each feature and its package job. Some older jobs cover earlier source. Read the exact results in the revision table before reusing them. Feature 12 keeps its documentation-case verification open. Feature 17 needs the host checks below. [Package evidence](#package-examples-and-parity-evidence) · [Revision coverage](#completed-baseline-and-scoped-follow-up) |
+| 15, 19, 21–26, and 32–36 | The mobile table identifies the native package, screen, or device proof. The approved public consumers and physical device steps have separate check records. [Mobile evidence](#mobile-release-and-graphics-evidence) · [Release prerequisites](features/19-native-package-releases/release-prerequisites.md) |
+| 14, 16, and 37 | The renderer and behavior records give the focused regression checks. The Todo acceptance record gives the shared action checks. The current platform table gives the added Windows server result. [Acceptance reconciliation](#acceptance-reconciliation-28-november-2026) · [Todo acceptance](features/37-todo-server-build-and-state/feature.md) · [Current platform evidence](#current-storage-and-todo-platform-checks) |
+
+### Exact pinned tool checks
+
+Commit `8dc5ed53b` replaces the shell checker with the Rust task.
+Run `mise run toolchain:check` on each hosted operating system.
+The current rerun uses source revision `1f499f18c` and a workflow-only preview commit.
+The Plan fixture verifies checker behavior. The host jobs verify the installed tools.
+
+| Operating system | Actual check in the current rerun |
+| --- | --- |
+| Linux | The pinned image runs `cargo run --locked --profile uat -p foundation_ci -- toolchain-check` and exits zero. Both host-only checks skip as configured. A later lint step fails. [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659/job/140997373844) |
+| macOS | `mise run toolchain:check` exits zero after Android setup. It checks Xcode 26.2, Android command-line tools 23.0, and all five package entries. [macOS job](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659/job/140992328824) |
+| Windows | `mise run toolchain:check` exits zero with the pinned tools. Both host-only checks skip as configured. [Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659/job/140992328899) |
+
+All three checks report FlatBuffers 25.9.23, Temurin 25.0.5+8, and the Java compiler 25.0.5.
+They also report Gradle 9.9.1, Kotlin 2.4.21, and `cargo-ndk` 4.1.2.
+The Linux and Windows checks follow the approved scope for those hosts.
+
+The Linux follow-up selects all six packages that failed in the baseline.
+It includes the current Todo request logger and action test fixes.
+Its source revision is `0b81fc978`. The workflow-only commit is `732efd12c`.
+The six package results remain pending.
+
+[Current package and toolchain run](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659) · [Linux baseline replay](https://github.com/ewe-studios/ewe_platform/actions/runs/46150406097)

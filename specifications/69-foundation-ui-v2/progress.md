@@ -2694,3 +2694,13 @@ The focused middleware suite passes four tests, including the enabled and disabl
 The isolated Todo terminal smoke test remains in progress.
 
 [Request logger issue 1084](https://github.com/ewe-studios/ewe_platform/issues/1084)
+
+### Native package draft recovery
+
+The protected release job signs the approved 0.1.2 candidate.
+GitHub creates the draft, but the tag-based release lookup returns 404.
+The job stops before it uploads an asset or requests a Central deployment.
+The recovery change adds a draft lookup and a guarded dispatch for the same signed candidate.
+Public publication and consumer checks remain open.
+
+[Draft recovery](features/19-native-package-releases/feature.md#resume-the-approved-012-draft)

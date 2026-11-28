@@ -340,3 +340,39 @@ The terminal logger uses `RUST_LOG` when the operator sets it. The default shows
 Verify that one scratch request produces one terminal record.
 Send synthetic query and header values. Verify that neither value appears in the log.
 The request log does not measure response time or status.
+
+### Use the configured Cargo output directory
+
+The application prepare command builds bindings and native libraries.
+It currently supplies a new Cargo target inside each generated library project.
+The framework Android build also supplies a private compiler target after it clears the child environment.
+
+1. Read Cargo's configured target for the actual manifest before the Android environment is cleared.
+2. Honor both a relative and an absolute Cargo target setting.
+3. Reuse the existing compiler artifact reader to locate the library and binding generator.
+4. Keep the Android generated module, Apple framework, and release package destinations.
+5. Build two generated projects with distinct identifiers against one Cargo target.
+6. Check both native build profiles. Verify each app gets its own library and launch resources.
+
+Use the isolated browser build directory inside Cargo's output. Its separate lock prevents a nested Cargo build from blocking its parent.
+
+[Configured Cargo target issue](https://github.com/ewe-studios/ewe_platform/issues/1277)
+
+### Run the object-store race on Windows
+
+The full database recipes time out after they seed the object-store race.
+Keep 20 contenders and the one-winner assertion.
+Run the contenders as futures on the test executor.
+Use the mock to verify that at least two conditional writes overlap before it applies either write.
+Run the affected Windows database recipes.
+
+[Object-store race issue](https://github.com/ewe-studios/ewe_platform/issues/1278)
+
+### Read the slow-client test clock from its context
+
+The Linux HTTP package gate rejects direct clock calls in the event-stream test.
+Give the writer and its slow reader the same test context clock.
+Keep the byte-by-byte wait and complete-event assertion.
+Run both strict HTTP lint recipes and the hosted test recipes.
+
+[Slow-client clock issue](https://github.com/ewe-studios/ewe_platform/issues/1279)

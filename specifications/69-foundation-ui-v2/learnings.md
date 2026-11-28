@@ -1998,3 +1998,10 @@ The request target can include a raw query even when the HTTP parser supplies se
 The shared logger now separates the path from the raw query before it formats the request line.
 It adds parsed query fields only when the caller enables them. Todo disables this option.
 The Todo binary installs its terminal tracing subscriber before it starts the server.
+
+### GitHub release drafts and retries
+
+The authenticated release list can return a draft when the tag lookup returns 404.
+Check the list for the exact tag before you attempt to create another draft.
+Check existing asset digests and the deployment receipt before you resume a transfer.
+The native package recovery uses the signed artifact from the failed tag run.

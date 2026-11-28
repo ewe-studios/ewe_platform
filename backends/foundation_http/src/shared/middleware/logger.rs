@@ -143,12 +143,13 @@ impl LoggerMiddleware {
         self.config.level
     }
 
-    /// Extract client IP from request extensions.
+    /// Read the client IP from the request or its connection.
     fn extract_client_ip(req: &SimpleIncomingRequest) -> Option<String> {
         req.extensions
             .as_ref()
             .and_then(|ext| ext.get::<ClientIp>())
             .map(|cip| cip.0.clone())
+            .or_else(|| req.connection.peer_addr.map(|peer| peer.ip().to_string()))
     }
 }
 

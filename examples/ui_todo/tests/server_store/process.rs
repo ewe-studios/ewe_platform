@@ -15,6 +15,41 @@ fn server_writes_and_reads_the_same_database_after_restart() {
     assert_server_record(address);
 }
 
+#[test]
+fn server_logs_request_arrival_without_queries_or_headers() {
+    use std::io::{BufRead, Write};
+    use std::net::TcpStream;
+    use std::time::Duration;
+
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("requests.log");
+    let (_server, address) = start_server(&dir.path().join("scratch.sqlite3"), &log);
+    let timeout = Duration::from_secs(5);
+    let mut stream = TcpStream::connect_timeout(&address, timeout).unwrap();
+    stream.set_read_timeout(Some(timeout)).unwrap();
+    stream.set_write_timeout(Some(timeout)).unwrap();
+    write!(
+        stream,
+        "GET /initial?probe=synthetic-query-marker HTTP/1.1\r\nHost: {address}\r\nX-Logger-Probe: synthetic-header-marker\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut status = String::new();
+    std::io::BufReader::new(stream)
+        .read_line(&mut status)
+        .unwrap();
+    assert!(status.starts_with("HTTP/1.1 200 "), "{status}");
+
+    let output = std::fs::read_to_string(log).unwrap();
+    let arrivals: Vec<_> = output
+        .lines()
+        .filter(|line| line.contains("GET /initial"))
+        .collect();
+    assert_eq!(arrivals.len(), 1, "{output}");
+    assert!(arrivals[0].contains("client_ip=127.0.0.1"));
+    assert!(!output.contains("synthetic-query-marker"));
+    assert!(!output.contains("synthetic-header-marker"));
+}
+
 // Stop the child on assertion failure before the temporary directory is removed.
 struct ServerProcess(std::process::Child);
 
@@ -32,6 +67,7 @@ fn start_server(path: &Path, log: &Path) -> (ServerProcess, std::net::SocketAddr
     let child = std::process::Command::new(env!("CARGO_BIN_EXE_ui_todo"))
         .args(["127.0.0.1:0", "--store"])
         .arg(path)
+        .env_remove("RUST_LOG")
         .stdout(stdout)
         .spawn()
         .unwrap();
