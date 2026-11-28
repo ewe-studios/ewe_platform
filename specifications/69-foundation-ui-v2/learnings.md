@@ -2069,3 +2069,6 @@ The typed message case is only present with the Linux and interprocess communica
 The Docker macro has a successful return path when no daemon is available.
 Check daemon events to confirm that the live tests start and remove the containers.
 The context fixture exercises an unavailable socket on purpose.
+
+The Linux test needs the pinned Rust toolchain in the container.
+Set the dynamic library path to that toolchain when you run its Cargo binary directly.

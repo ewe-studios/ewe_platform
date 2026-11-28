@@ -2773,4 +2773,4 @@ The container macro suite passes three live Redis tests. Docker records four con
 The context argument fixture passes one test with an unavailable socket.
 The WireGuard configuration fixture passes one test, and the proxy macro suite passes 13 tests.
 The code-first service returns the expected greeting from a local server.
-The typed message fixture requires a Linux host.
+The typed message fixture passes on Linux in the continuous integration (CI) image.
