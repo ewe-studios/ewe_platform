@@ -2804,5 +2804,12 @@ The development native crate moves to version `0.1.3` for the shared Rust interf
 The native integration suite passes 35 tests, including manifest-free Android dispatch with a process double.
 The Todo task suite passes two tests, including both aliases.
 One existing native documentation test remains ignored.
-The live simulator and emulator replays continue.
+The repository and application runner registry checks each pass one test.
+The built native and Todo runners each list their two starter commands once.
+A separate replay confirms that the seed fixture changes a live count frame.
+The Android starter passes with signed Maven files for version `0.1.2`.
+The emulator passes with a 600-second boot limit after the first boot times out.
+The Apple starter passes with the Swift source at `8f8a11572` and its signed binary archive.
+Both live runs start without the Todo task manifest. Both check the count after Refresh and remove their device.
+The Apple public-only replay resolves version `0.1.2` and continues to fetch source submodules.
 [Starter task issue 1303](https://github.com/ewe-studios/ewe_platform/issues/1303)

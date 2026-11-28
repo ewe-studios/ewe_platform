@@ -2086,3 +2086,7 @@ The root Cargo workspace lists the Todo task package.
 Build the native runner, the Todo server, and the action fixture before a manifest-free replay.
 Use a scratch source root with the starter files and prebuilt fixture paths.
 The native runner then exercises the device without starting the Todo task runner.
+
+The release version and the starter project pin must agree in the scratch source root.
+The Apple local package uses the exact release source and the archive that matches its recorded digest.
+The Android emulator can stay offline past the default boot deadline. Use the existing boot limit for the replay.
