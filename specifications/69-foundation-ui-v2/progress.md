@@ -30,7 +30,8 @@ The approved obsolete entry-point examples are removed.
 The native macro tests verify named WebAssembly compilation, data schemas, and delegation.
 Two additional app examples use the passing theme and mount tests.
 The current browser frame fixtures match the old document and registry results for all 19 operations.
-The current frame comparison passes 20 checks. The full JavaScript run passes 181 tests with one existing optional skip.
+The current frame comparison passes 20 checks. The full JavaScript run passes 184 tests with zero skips.
+The complete run builds the Document Object Model (DOM) return fixture from source with the UAT profile.
 Keep pending runtime cases visible while their exact scenarios lack a test result.
 
 ## Android countdown and physical Mathalley checks

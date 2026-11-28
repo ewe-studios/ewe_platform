@@ -19,6 +19,8 @@ Capture those expected results before removing the reference implementation.
 The current test must match the recorded effects and require that all 19 cases run.
 Retired encoding layout tests and size comparisons are separate from document behavior.
 Two ignored application examples are outside the historical count of 42.
+The Document Object Model (DOM) return fixture uses the public WebAssembly host function and the DOM invocation extension.
+Build that fixture before the JavaScript suite to exercise the returned handle.
 
 ## Android countdown and physical Mathalley checks
 

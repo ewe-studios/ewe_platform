@@ -7,6 +7,12 @@ cargo test --locked --profile uat -p foundation_wasm_ui --test app_tests --test 
 node --test backends/foundation_wasm_ui/integration/test/retired-operations.test.js
 ```
 
+Run the complete JavaScript suite from a clean checkout. The script builds the dynamic WebAssembly module before the tests start.
+
+```sh
+bash backends/foundation_wasm_ui/integration/test-all.sh
+```
+
 ## Install a theme before building content
 
 The [theme fixture](../../tests/theme_tests.rs) uses `theme!` and installs the result on the app.

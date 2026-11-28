@@ -14,6 +14,8 @@ members = [
   # "examples/platform_android",  # excluded: has its own workspace root in src-tauri/
   "tests",  # Workspace integration tests
   "integration/*", # Standalone integration packages that prove a feature boundary
+  # Build the DOM return fixture with the workspace lock for the JavaScript tests.
+  "integrations/nodejs/integrations/tests_js_invoke_function_and_return_dom",
   "benches", # Workspace benchmarks
 ]
 
