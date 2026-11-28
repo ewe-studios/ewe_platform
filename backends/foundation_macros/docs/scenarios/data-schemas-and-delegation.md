@@ -10,6 +10,8 @@ cargo test --locked --profile uat -p foundation_macros --test foundation_macros_
 cargo test --locked --profile uat -p foundation_core --test type_uuid_tests
 ```
 
+Run the interprocess communication fixture on Linux.
+
 ```sh
 cargo test --locked --profile uat -p foundation_nativeapis --features ipc --test ipc heterogeneous_message_types
 ```

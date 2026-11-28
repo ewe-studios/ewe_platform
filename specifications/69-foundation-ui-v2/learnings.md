@@ -2056,3 +2056,12 @@ The scratch resolution updates the local database crate and preserves the other 
 Compare examples with the current macro expansion and its public inputs.
 Remove an obsolete expansion sketch. Use an executable fixture for a supported usage example.
 [Historical example inventory](completion-audit.md#feature-12-ignored-cases)
+
+
+### Select the Feature 12 scenario host
+
+The browser smoke target compiles without the browser feature, but it runs zero tests.
+Enable `browser-tests` and check that the fixture runs.
+Select the WebAssembly environment to load its Mise task definitions.
+The typed message case is only present with the Linux and interprocess communication build settings.
+[Scenario command issue 1294](https://github.com/ewe-studios/ewe_platform/issues/1294)

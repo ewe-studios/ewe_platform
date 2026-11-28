@@ -39,3 +39,4 @@ The following fixtures give the setup and assertions.
 - [Derive theme tokens and apply them to an app](../../../foundation_wasm_ui/tests/theme_tests.rs)
 
 The live container examples need a running Docker service and its configured test images.
+The context fixture uses an unavailable socket to check how the macro skips the body.

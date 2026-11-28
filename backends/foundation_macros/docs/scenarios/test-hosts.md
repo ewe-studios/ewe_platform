@@ -15,15 +15,15 @@ cargo test --locked --profile uat -p foundation_core --features multi --test mod
 ```
 
 ```sh
-cargo test --locked --profile uat -p foundation_browser --test smoke macro_drives_a_served_page
+cargo test --locked --profile uat -p foundation_browser --features browser-tests --test smoke macro_drives_a_served_page
 ```
 
 ```sh
-mise run test:wasm-testbed:deno
+MISE_ENV=wasm mise run test:wasm-testbed:deno
 ```
 
 ```sh
-mise run test:wasm-bindgen:core
+MISE_ENV=wasm mise run test:wasm-bindgen:core
 ```
 
 ```sh

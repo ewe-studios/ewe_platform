@@ -2761,3 +2761,12 @@ The old Valtron expansion predates the root context and its environment. Remove 
 The WireGuard entry-point snippet uses an undefined peer and handle. Remove that snippet.
 Keep the remaining historical examples under review. The obsolete snippets do not become scenario files.
 [Historical example inventory](completion-audit.md#feature-12-ignored-cases)
+
+
+### Feature 12 native scenario replay on 2026-11-29
+
+The replay uses scenario source revision `e30f535f7` on macOS.
+The type identifier suite passes six tests.
+The Valtron macro suite passes 11 tests. The timeout guard suite passes two tests.
+The serial clock fixture and the Chromium served-page fixture each pass one test.
+The typed message fixture requires a Linux host.
