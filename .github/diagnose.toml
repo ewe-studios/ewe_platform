@@ -9,12 +9,13 @@
 #   repeat   how many times to run the test; the run stops at the first failure
 #   env      extra environment for the test
 
-# Issue #829: the traced-child dup2 test. Measure 100 runs on a native amd64
-# Linux kernel before and after the fix.
+# Issue #829: the traced-child dup2 test. Run the whole ptrace suite 100 times
+# on a native amd64 Linux kernel, before and after the fix. The whole suite
+# keeps the fd and thread state that one filtered test does not.
 os = "linux"
 package = "foundation_nativeapis"
 args = "--features vfs-ptrace-nix,vfs-native --test ptrace_vfs"
-filter = "the_traced_child_dup2_closes_the_real_destination"
+filter = ""
 repeat = 100
 
 [env]
