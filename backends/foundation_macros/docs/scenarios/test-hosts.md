@@ -41,8 +41,60 @@ The following fixtures give the setup and assertions.
 
 The browser scenario needs Chromium. The WebAssembly scenarios use the pinned host tools.
 
-The platform test attribute creates an in-memory session for its remote modes.
-[Issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289) tracks the missing backend connections.
+## Select a platform test host
+
+`#[platform_test]` gives the test body an in-memory `session`.
+The default case needs no Docker daemon or browser.
+The selected host also gives the test body a handle.
+
+| Attribute | Host handle | Test dependency |
+| --- | --- | --- |
+| `#[platform_test(docker = "name")]` | `docker` runs commands in the exact running container. | `foundation_testbed` with the `docker-tests` feature |
+| `#[platform_test(headless)]` | `page` drives a Chromium page. | `foundation_browser` |
+
+Each test crate uses `foundation_platform` and `foundation_core` for the session.
+Use `#[platform_test(docker)]` to select a container named `android`.
+A host error stops the test before the body and reports the cause.
+
+### Run the platform host fixtures
+
+Run the default fixture without starting a service.
+
+```sh
+cargo test --locked --profile uat -p foundation_platform --no-default-features \
+  --test session_suite platform_test_defaults_to_an_in_memory_session
+```
+
+Start the named Docker fixture. It exposes the service inside the container.
+Use a fresh container name from this example. Remove the fixture after both tests.
+
+```sh
+docker run --detach --rm --name ewe-platform-test-live-http nginx:alpine \
+  sh -c 'printf "platform test from Docker" > /usr/share/nginx/html/host-test
+  exec nginx -g "daemon off;"'
+cargo test --locked --profile uat -p foundation_platform --no-default-features \
+  --test session_suite platform_test_reads_the_named_docker_service -- --ignored --exact
+cargo test --locked --profile uat -p foundation_platform --no-default-features \
+  --test session_suite platform_test_rejects_a_container_name_prefix_before_the_body -- --ignored --exact
+docker stop ewe-platform-test-live-http
+```
+
+Run the Chromium fixture with an installed browser.
+
+```sh
+cargo test --locked --profile uat -p foundation_platform --no-default-features \
+  --test session_suite platform_test_runs_javascript_in_a_headless_page -- --ignored --exact
+```
+
+On macOS or Linux, use the `false` executable to check the browser launch error.
+
+```sh
+PRIMAL_TEST_CHROMIUM_BIN=/usr/bin/false \
+  cargo test --locked --profile uat -p foundation_platform --no-default-features \
+    --test session_suite platform_test_rejects_an_unavailable_browser_before_the_body -- --ignored --exact
+```
+
+[Platform host fixtures](../../../foundation_platform/tests/session_suite.rs)
 
 
 ## Check the logging outputs

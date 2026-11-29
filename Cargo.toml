@@ -125,6 +125,9 @@ base64 = "0.22"
 uniffi = { version = "=0.32.2", default-features = false }
 async-trait = "0.1"
 foundation_macros = { path = "backends/foundation_macros", version = "0.0.25" }
+foundation_browser = { path = "backends/foundation_browser", version = "0.0.9" }
+# Path-only so Cargo removes test-only publication edges.
+foundation_testbed = { path = "backends/foundation_testbed", default-features = false }
 trybuild = "1.0.125"
 hex = "0.4.3"
 # BoringTun uses SimpleHmac with blake2 0.10. The upstream hkdf 0.12 also needs hmac 0.12.

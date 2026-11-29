@@ -222,6 +222,18 @@ pub fn embed_file_as(item: TokenStream) -> TokenStream {
     embedders::embed_file_on_struct(item)
 }
 
+/// Create an in-memory platform session for a test.
+///
+/// Use `docker = "name"` to bind a connected container to `docker`.
+/// Use `headless` to bind a Chromium page to `page`.
+/// The test fails before the body if the selected host cannot connect.
+///
+/// See the [platform test scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md).
+#[proc_macro_attribute]
+pub fn platform_test(attr: TokenStream, item: TokenStream) -> TokenStream {
+    platform_test::platform_test(attr, item)
+}
+
 /// WHY: WASM binary entrypoints need a discoverable marker so the source
 /// scanner can find them without linker tricks (which don't work on WASM).
 ///
@@ -243,11 +255,6 @@ pub fn embed_file_as(item: TokenStream) -> TokenStream {
 /// # Panics
 ///
 /// Never panics. Returns compile errors for invalid usage.
-#[proc_macro_attribute]
-pub fn platform_test(attr: TokenStream, item: TokenStream) -> TokenStream {
-    platform_test::platform_test(&attr, item)
-}
-
 #[proc_macro_attribute]
 pub fn wasm_entrypoint(attr: TokenStream, item: TokenStream) -> TokenStream {
     wasm_entrypoint::expand(attr.into(), item.into()).into()

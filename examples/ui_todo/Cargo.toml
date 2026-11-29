@@ -45,7 +45,7 @@ foundation_ui_http = { workspace = true, optional = true }
 futures-lite = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 
-foundation_browser = { path = "../../backends/foundation_browser", optional = true }
+foundation_browser = { workspace = true, optional = true }
 
 foundation_ui_native = { path = "../../backends/foundation_ui_native", version = "0.1.3", optional = true }
 uniffi = { workspace = true, optional = true }
