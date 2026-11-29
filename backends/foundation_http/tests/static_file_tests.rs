@@ -682,13 +682,21 @@ fn mjs_file_is_served_as_javascript() {
 #[serial(http_test)]
 fn one_resource_route_serves_live_and_embedded_files() {
     use foundation_http::native::handlers::static_file::{PackagedFile, PackagedResourceSet};
-    struct Resources(PathBuf);
+
+    #[derive(Clone)]
+    struct Resources {
+        live: PathBuf,
+        added: PathBuf,
+    }
     impl PackagedResourceSet for Resources {
         fn lookup(&self, name: &str) -> std::io::Result<Option<PackagedFile>> {
             Ok(match name {
                 "index.html" | "nested/index.html" => Some(PackagedFile::Embedded(b"home")),
                 "module.wasm" => Some(PackagedFile::Embedded(b"\0asm\xff")),
-                "live.txt" => Some(PackagedFile::Live(self.0.clone())),
+                "live.txt" => Some(PackagedFile::Live(self.live.clone())),
+                "added.txt" if self.added.try_exists()? => {
+                    Some(PackagedFile::Live(self.added.clone()))
+                }
                 _ => None,
             })
         }
@@ -697,18 +705,34 @@ fn one_resource_route_serves_live_and_embedded_files() {
     let root = TempDir::new("packaged");
     let file = root.path().join("live.txt");
     std::fs::write(&file, b"first").unwrap();
+    let resources = Resources {
+        live: file.clone(),
+        added: root.path().join("added.txt"),
+    };
+    let handler = StaticFileHandler::from_resources(resources.clone());
     let harness = start_server_with(root.path(), StaticFileConfig::default(), |app| {
         app.router
             .add_route_any("/nested/action", &(Arc::new(Ping) as Arc<dyn Serve>));
-        app.router
-            .mount(StaticFileHandler::from_resources(Resources(file.clone())))
+        app.router.mount(handler).unwrap();
+        let existing = app
+            .router
+            .dispatch(&foundation_http::SimpleMethod::GET, "/live.txt")
             .unwrap();
+        let added = app
+            .router
+            .dispatch(&foundation_http::SimpleMethod::GET, "/added.txt")
+            .unwrap();
+        assert!(Arc::ptr_eq(&existing, &added));
     });
+    let (head, _) = request_head(&mut TcpStream::connect(harness.addr).unwrap(), "/added.txt");
+    assert!(head.contains("404"), "{head}");
+    std::fs::write(&resources.added, b"added").unwrap();
     for (path, expected) in [
         ("/", b"home".as_slice()),
         ("/nested/index.html", b"home"),
         ("/module.wasm?x=1", b"\0asm\xff"),
         ("/live.txt", b"first"),
+        ("/added.txt", b"added"),
         ("/ping", b"pong"),
         ("/live.txt", b"second"),
     ] {

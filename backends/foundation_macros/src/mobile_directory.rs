@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use foundation_nostd::embeddable::FsInfo;
 
-use crate::embedders::{find_root_cargo, get_file, get_target_source_path, visit_dirs};
+use crate::embedders::{get_file, get_target_source_path, visit_dirs};
 
 fn get_attr(ast: &syn::DeriveInput, attr_name: &str) -> Option<String> {
     use syn::{Expr, Lit, Meta};
@@ -53,22 +53,11 @@ fn impl_mobile_directory(struct_name: &syn::Ident, target_source: &str) -> Token
     let manifest_dir = Path::new(&cargo_manifest_dir);
     let working_dir = std::env::current_dir().expect("get current working directory");
 
-    let (root_workspace, _) = find_root_cargo(manifest_dir, None).expect("find root workspace");
-
-    let root_workspace_str = root_workspace.to_str().expect("root workspace path");
-
     let project_dir = manifest_dir
         .strip_prefix(&working_dir)
         .expect("project dir relative to cwd");
 
-    let target_directory =
-        get_target_source_path(&cargo_manifest_dir, root_workspace_str, target_source);
-
-    let embed_directory_candidate = if target_directory.starts_with('/') {
-        Path::new(&target_directory).to_owned()
-    } else {
-        manifest_dir.join(&target_directory)
-    };
+    let embed_directory_candidate = get_target_source_path(&cargo_manifest_dir, target_source);
 
     let embed_directory_path =
         std::fs::canonicalize(&embed_directory_candidate).unwrap_or_else(|e| {

@@ -146,71 +146,80 @@ fn get_attr(ast: &syn::DeriveInput, attr_name: &str) -> Option<String> {
     }
 }
 
-pub fn find_root_cargo(
-    manifest_dir: &Path,
-    previous_dir: Option<PathBuf>,
-) -> Option<(PathBuf, PathBuf)> {
-    if let Ok(true) = fs::exists(manifest_dir.join("Cargo.toml")) {
-        return find_root_cargo(
-            manifest_dir.parent().expect("path to have parent"),
-            Some(manifest_dir.to_owned()),
-        );
-    }
-
-    if let Ok(true) = fs::exists(manifest_dir.join("cargo.toml")) {
-        return find_root_cargo(
-            manifest_dir.parent().expect("path to have parent"),
-            Some(manifest_dir.to_owned()),
-        );
-    }
-
-    if let Some(prev_dir) = previous_dir {
-        let prev_cargo_file = prev_dir.join("Cargo.toml");
-        if fs::exists(&prev_cargo_file).is_ok() {
-            return Some((prev_dir.clone(), prev_cargo_file));
-        }
-
-        let prev_cargo_file2 = prev_dir.join("cargo.toml");
-        if fs::exists(&prev_cargo_file2).is_ok() {
-            return Some((prev_dir.clone(), prev_cargo_file2));
-        }
-    }
-
-    None
-}
-
 static ROOT_WORKSPACE_MATCHER: &str = "$ROOT_CRATE";
 static CURRENT_CRATE_MATCHER: &str = "$CURRENT_CRATE";
 static CURRENT_CRATE_ALT_MATCHER: &str = "$CRATE";
 
-pub fn get_target_source_path(
-    cargo_manifest_dir_env: &str,
-    root_workspace_str: &str,
-    target_source: &str,
-) -> String {
-    if target_source.contains(CURRENT_CRATE_MATCHER) {
-        return target_source.replace(CURRENT_CRATE_MATCHER, cargo_manifest_dir_env);
-    }
-    if target_source.contains(CURRENT_CRATE_ALT_MATCHER) {
-        return target_source.replace(CURRENT_CRATE_ALT_MATCHER, cargo_manifest_dir_env);
-    }
-    if target_source.contains(ROOT_WORKSPACE_MATCHER) {
-        return target_source.replace(ROOT_WORKSPACE_MATCHER, root_workspace_str);
-    }
+#[derive(serde::Deserialize)]
+struct CargoProject {
+    root: PathBuf,
+}
 
-    if target_source.starts_with('$') {
-        if let Some((variable, suffix)) = target_source.split_once('/') {
-            let directory = env::var(variable.trim_start_matches('$'))
-                .unwrap_or_else(|error| panic!("Cannot read {variable}: {error}"));
-            return Path::new(&directory)
-                .join(suffix)
-                .into_os_string()
-                .into_string()
-                .expect("The embedded path uses UTF-8");
-        }
-    }
+fn workspace_manifest(manifest_dir: &Path) -> PathBuf {
+    let manifest = manifest_dir.join("Cargo.toml");
+    let cargo = env::var_os("CARGO").unwrap_or_else(|| {
+        panic!(
+            "Cannot locate the Cargo workspace for {}: CARGO is missing",
+            manifest.display()
+        )
+    });
+    // Let Cargo apply its workspace rules, including explicit package membership.
+    let output = std::process::Command::new(cargo)
+        .args([
+            "locate-project",
+            "--workspace",
+            "--message-format",
+            "json",
+            "--manifest-path",
+        ])
+        .arg(&manifest)
+        .stderr(std::process::Stdio::inherit())
+        .output()
+        .unwrap_or_else(|error| {
+            panic!(
+                "Cannot locate the Cargo workspace for {}: {error}",
+                manifest.display()
+            )
+        });
+    assert!(
+        output.status.success(),
+        "Cannot locate the Cargo workspace for {}: Cargo exited with {}",
+        manifest.display(),
+        output.status
+    );
+    let project: CargoProject = serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
+        panic!(
+            "Invalid Cargo workspace response for {}: {error}",
+            manifest.display()
+        )
+    });
+    project.root
+}
 
-    String::from(target_source)
+pub fn get_target_source_path(manifest_dir: &str, target_source: &str) -> PathBuf {
+    let package = Path::new(manifest_dir);
+    let path = if target_source.contains(CURRENT_CRATE_MATCHER) {
+        target_source.replace(CURRENT_CRATE_MATCHER, manifest_dir)
+    } else if target_source.contains(CURRENT_CRATE_ALT_MATCHER) {
+        target_source.replace(CURRENT_CRATE_ALT_MATCHER, manifest_dir)
+    } else if target_source.contains(ROOT_WORKSPACE_MATCHER) {
+        let manifest = workspace_manifest(package);
+        let root = manifest
+            .parent()
+            .and_then(Path::to_str)
+            .unwrap_or_else(|| panic!("Invalid workspace manifest path: {}", manifest.display()));
+        target_source.replace(ROOT_WORKSPACE_MATCHER, root)
+    } else if let Some((variable, suffix)) = target_source
+        .strip_prefix('$')
+        .and_then(|source| source.split_once('/'))
+    {
+        let directory = env::var_os(variable.trim_start_matches('$'))
+            .unwrap_or_else(|| panic!("Cannot read environment variable {variable}"));
+        return package.join(directory).join(suffix);
+    } else {
+        target_source.to_owned()
+    };
+    package.join(path)
 }
 
 /// `path` relative to `base` when it lies under it, otherwise `path` itself.
@@ -238,22 +247,9 @@ fn impl_embeddable_file(
     let manifest_dir = Path::new(&cargo_manifest_dir_env);
     let working_dir = env::current_dir().expect("get current working directory");
 
-    let (root_workspace, _) = find_root_cargo(manifest_dir, None)
-        .expect("heuristically identify root workspace or crate");
-
-    let root_workspace_str = root_workspace.to_str().unwrap_or_else(|| {
-        panic!("cannot get str path for {:#}", root_workspace.display());
-    });
-
     let project_dir = relative_to_or_absolute(manifest_dir, &working_dir);
 
-    let target_file =
-        get_target_source_path(&cargo_manifest_dir_env, root_workspace_str, target_source);
-    let embed_file_candidate = if target_file.starts_with('/') {
-        Path::new(&target_file).to_owned()
-    } else {
-        manifest_dir.join(target_file.as_str())
-    };
+    let embed_file_candidate = get_target_source_path(&cargo_manifest_dir_env, target_source);
 
     let embed_file_path = match std::fs::canonicalize(&embed_file_candidate) {
         Ok(inner) => inner.clone(),
@@ -644,25 +640,11 @@ fn impl_embeddable_directory(
     let manifest_dir = Path::new(&cargo_manifest_dir_env);
     let working_dir = env::current_dir().expect("get current working directory");
 
-    let (root_workspace, _) = find_root_cargo(manifest_dir, None)
-        .expect("heuristically identify root workspace or crate");
-
-    let root_workspace_str = root_workspace.to_str().unwrap_or_else(|| {
-        panic!("cannot get str path for {:}", root_workspace.display());
-    });
-
     let project_dir = relative_to_or_absolute(manifest_dir, &working_dir);
     let project_dir_tokens =
         Literal::string(project_dir.to_str().expect("get path string for file"));
 
-    let target_directory =
-        get_target_source_path(&cargo_manifest_dir_env, root_workspace_str, target_source);
-
-    let embed_directory_candidate = if target_directory.starts_with('/') {
-        Path::new(&target_directory).to_owned()
-    } else {
-        manifest_dir.join(target_directory.as_str())
-    };
+    let embed_directory_candidate = get_target_source_path(&cargo_manifest_dir_env, target_source);
 
     let embed_directory_full_path = match std::fs::canonicalize(&embed_directory_candidate) {
         Ok(inner) => inner.clone(),

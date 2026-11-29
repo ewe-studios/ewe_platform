@@ -15,17 +15,7 @@
 //!
 //! # Examples
 //!
-//! ```ignore
-//! use foundation_macros::wasm_logs;
-//!
-//! #[wasm_logs(console)]
-//! pub async fn fetch(req: web_sys::Request) -> web_sys::Response {
-//!     // tracing::info!(…) now lands in `console.log`.
-//! }
-//!
-//! #[wasm_logs(stdout, tracing = "info", tracing_ansi = true)]
-//! fn main() { /* … */ }
-//! ```
+//! See the [runnable console and standard output probes](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md#check-the-logging-outputs).
 
 use proc_macro2::TokenStream;
 use quote::quote;

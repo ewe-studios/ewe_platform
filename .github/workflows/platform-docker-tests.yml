@@ -48,6 +48,19 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4.4.0
+      - &setup-mise
+        uses: jdx/mise-action@v5.3.0
+        with:
+          install: false
+      - &install-protoc
+        name: Install the pinned Protocol Buffers compiler
+        shell: bash
+        run: |
+          mise trust --yes mise.toml
+          mise install --locked --yes protoc
+          bin_dir="$(mise where protoc)/bin"
+          "$bin_dir/protoc" --version
+          printf '%s\n' "$bin_dir" >> "$GITHUB_PATH"
 
       - name: Smoke-test the macOS VM host
         # `docker-compose.yaml` defaults these to the developer's own
@@ -63,9 +76,9 @@ jobs:
         # The test file is an integration test, so `--test`, not `--lib`. This
         # job boots the macOS container only, so it runs that container's test.
         run: |
-          cargo test -p foundation_testbed --features docker-tests --test docker_tests -- builder_with_vnc
-          cargo test -p foundation_testbed --features docker-tests --test docker_tests -- builder_container_not_found
-          cargo test -p foundation_testbed --features docker-tests --test docker_tests -- port_is_open
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- builder_with_vnc
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- builder_container_not_found
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- port_is_open
 
       - name: Collect diagnostics
         if: always()
@@ -93,6 +106,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4.4.0
+      - *setup-mise
+      - *install-protoc
 
       - name: Smoke-test the Windows VM host
         # The Windows image publishes its web console on host port 8008.
@@ -103,9 +118,9 @@ jobs:
 
       - name: Docker connectivity tests
         run: |
-          cargo test -p foundation_testbed --features docker-tests --test docker_tests -- builder_with_rdp
-          cargo test -p foundation_testbed --features docker-tests --test docker_tests -- builder_container_not_found
-          cargo test -p foundation_testbed --features docker-tests --test docker_tests -- port_is_open
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- builder_with_rdp
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- builder_container_not_found
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- port_is_open
 
       - name: Collect diagnostics
         if: always()
@@ -133,6 +148,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4.4.0
+      - *setup-mise
+      - *install-protoc
 
       # `foundation_platform` depends on `tauri`, whose Linux build needs the
       # GTK/WebKit development packages. Without them `cargo test` stops in
@@ -148,10 +165,10 @@ jobs:
             libssl-dev patchelf
 
       - name: Run foundation_platform tests
-        run: cargo test -p foundation_platform -- --test-threads=1
+        run: cargo test --profile uat -p foundation_platform -- --test-threads=1
 
       - name: Run foundation_macros tests
-        run: cargo test -p foundation_macros
+        run: cargo test --profile uat -p foundation_macros
 
       - name: Check foundation_ui_components
-        run: cargo check -p foundation_ui_components
+        run: cargo check --profile uat -p foundation_ui_components

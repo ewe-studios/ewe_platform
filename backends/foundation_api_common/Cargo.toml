@@ -10,7 +10,7 @@ description = "The common request, error and streamed-body types of the generate
 
 [dependencies]
 # `BoxedSendExecutionAction` in the sender types.
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
 # The `JsonHash` derive of `Empty` and `Operation`.
 foundation_macros = { workspace = true }
 # The HTTP transport, the prepared request and the streamed body.

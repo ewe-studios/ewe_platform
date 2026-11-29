@@ -53,8 +53,8 @@ class OkHttpRpcClient(private val client: OkHttpClient) : HostHttpClient {
             }
             pending.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
-                override fun onFailure(call: Call, error: IOException) {
-                    pending.resumeWithException(CoreException.Transport(error.message ?: "RPC request failed"))
+                override fun onFailure(call: Call, e: IOException) {
+                    pending.resumeWithException(CoreException.Transport(e.message ?: "RPC request failed"))
                 }
                 override fun onResponse(call: Call, response: Response) {
                     synchronized(exchange) {

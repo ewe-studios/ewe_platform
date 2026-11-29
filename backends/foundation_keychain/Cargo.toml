@@ -32,8 +32,8 @@ foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 
 # Foundation deps
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_db = { workspace = true }
 # Cross-platform HTTP client (`HttpClientBuilder`) for the icon proxy etc.
 # `default-features = false`; the right backend comes from the target (multi on

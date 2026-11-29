@@ -224,7 +224,7 @@ Feature: Behaviour matrix
     Then both commands exit with status 0
 
   Scenario: A native component with an unbound behaviour fails the check
-    Given a copy of the matrix where the dialog component has native = true
+    Given a copy of the matrix where the dialog component is native and declares focus_trap
     When the developer runs "python3 scripts/ui/check_behaviours.py ios --matrix <copy>"
     Then the command exits with status 1
     And the output holds "dialog: behaviour `focus_trap` has no ios form"
@@ -490,15 +490,16 @@ temporary directories.
 
 | Law or scenario | Test | Oracle |
 |---|---|---|
-| I1; Scenario: missing from the matrix | `backends/foundation_ui_components/tests/behaviour_matrix_tests.rs::matrix_matches_code` (parses `behaviours.toml` with the workspace `toml` crate; compares with `COMPONENT_BEHAVIOURS` and `Behaviour::ALL`, ids included); `::component_lists_match_machinery_calls` (for each component source file, the set of `machinery::<name>::` module names in its text equals its `BEHAVIOURS`) | example |
-| I2; Scenarios: check passes, unbound behaviour fails | `scripts/ci/tests/test_ui_behaviours.py` (five cases) and the two commands of section 9 | expected outcome |
-| I3; Scenarios: shared behaviour, web-only behaviour, plain script | `backends/foundation_ui_runtime/tests/view_lower_tests.rs::shared_behaviour_gives_one_form`, `::web_behaviour_keeps_its_name`, `::plain_script_gives_one_form`, `::unknown_behaviour_name_fails` | example |
-| I4, I7; Scenarios: native client, web client, old native client | `backends/foundation_ui_wire/tests/writer_gate_tests.rs::behaviour_goes_to_its_group_only`, `::old_client_gets_no_behaviour` | example |
-| I5; Scenario: the web applies a shared behaviour | Feature 09: `frames-apply.test.js` "a shared behaviour goes to the registry", "an unknown behaviour is reported"; `backends/foundation_ui_components/tests/components_tests.rs` passes with the marker in place of the script | expected outcome |
-| I6; Scenarios: store records, unknown behaviour | Rust `reference_tests.rs::behaviour_rule`; Swift `ConformanceTests.testUiBehaviour`, `ApplierTests.testUnknownBehaviourIsReported`; Kotlin `ConformanceTest.uiBehaviour`, `ApplierTest.unknownBehaviourIsReported` | stateful model, example |
-| Numbers agree | `behaviour_matrix_tests.rs::shared_behaviour_numbers_equal_wire_ids` | example |
-| The web applicator reports a mobile field | `backends/foundation_wasm_ui/integration/test/frames-apply.test.js` "all forms fixture" | example |
-| The four native bindings | Swift `BehaviourTests.testDialogAndDismissAreRegistered`, `.testScrollLockIsRegistered`, `.testTransitionIsRegistered`; Kotlin `BehaviourRegistryTest.allSharedBindingsAreRegistered`, `PropMappingTest.scrollLockDisablesScroll`, `.dialogOpensOnTheRecord` | example |
+| I1; Scenario: missing from the matrix | `behaviour_matrix_tests::every_behaviour_and_component_matches_the_shipped_matrix` and `component_lists_match_machinery_calls`. | example |
+| I2; Scenarios: check passes, unbound behaviour fails | `test_bindings_and_wire_forms`, `test_ios_cli_rejects_a_native_dialog_with_an_unbound_behaviour` and the two commands of section 9. The command exits with code 1 and identifies the component and missing platform form. | expected outcome |
+| I3; Scenarios: shared behaviour, web-only behaviour, plain script | `shared_and_web_markers_lower_to_distinct_wire_forms` checks the exact `SCROLL_LOCK` and `hover` rows. `scoped_script_and_behaviours_belong_to_the_parent` checks the separate script. `unknown_behaviour_name_fails_during_lowering` rejects an unregistered source name. | example |
+| I4, I7; Scenarios: native client, web client, old native client | `both_platforms_keep_shared_behaviour_and_filter_other_platform_operations` checks the same shared row and removes the other platform fields. `version_1_client_gets_no_behaviour` checks native and web shared rows and the `UnknownVocabulary` report. | example |
+| I5; Scenario: the web applies a shared behaviour | `shared scroll lock changes scrolling without inserting a script` runs the actual shared binding. It verifies the scroll lock, no script, and restoration on removal. The dismiss and composite test also checks separate bindings and listener cleanup. | expected outcome |
+| I6; Scenarios: store records, unknown behaviour | Rust `native_packages_share_reference_snapshots`, Swift `testBehaviourAppliesToOneNodeAndReportsUnknownRows`, and Kotlin `unknownBehaviourReportsPreserveNamesAndApplyTheNextRow`. | stateful model, example |
+| I8 | The all-forms fixture uses `BehaviourArg` in the three generated tables. `roundtrip_tests::all_operation_forms_round_trip` preserves the fields. | example |
+| Numbers agree | `behaviour_matrix_tests::every_behaviour_and_component_matches_the_shipped_matrix` compares each shared identifier with the wire number. | example |
+| The web applicator reports a mobile field | The browser test `all operation fields decode using the prerequisites of each fixture row`. | example |
+| The four native bindings | Swift `BehaviourTests.testSharedBindingsAndSettings` and Kotlin `PropMappingTest.standardBehavioursReachCompose`. | example |
 
 ### Behaviour dispatch regression checks
 
@@ -514,6 +515,8 @@ Keep the existing layouts and screenshots. These tests change no visual requirem
 
 The browser frame suite passes 28 tests. Disabling binding cleanup and reversing unknown-identity reporting fails the two new tests.
 The iPhone simulator passes all three behavior tests. The Kotlin host passes both selected behavior tests.
+The recorded regression applies selected and unknown behaviors before the same later text update.
+[Renderer regression evidence](https://github.com/ewe-studios/ewe_platform/commit/829a36947)
 
 ## 8. Tasks
 
@@ -539,33 +542,53 @@ The iPhone simulator passes all three behavior tests. The Kotlin host passes bot
 ## 9. Verify
 
 ```bash
-mise run ui-wire:check && mise run ui-wire:test-ts && mise run ui-web:test
+mise run ui-wire:check
+mise run ui-wire:test-ts
+bash backends/foundation_wasm_ui/integration/test-all.sh
+mise run ui-web:test
 cargo fmt --all -- --check
 for c in foundation_ui_wire foundation_ui_runtime foundation_ui_components; do
-  cargo clippy -p "$c" --profile uat --no-deps -- -D warnings && cargo test -p "$c" --profile uat || break
+  cargo clippy -p "$c" --profile uat --no-deps -- -D warnings && cargo test -p "$c" --profile uat || exit 1
 done
 cargo test -p foundation_ui_wire --profile uat --features reference
 python3 scripts/ui/check_behaviours.py ios
 python3 scripts/ui/check_behaviours.py android
 python3 -m unittest discover -s scripts/ci/tests -p test_ui_behaviours.py
-node --test backends/foundation_ui_components/integration/test/
-node --test backends/foundation_wasm_ui/integration/test/
-swift test --package-path "$EWE_UI_SWIFT"                # macOS
-mise exec -- "$EWE_UI_KOTLIN/gradlew" -p "$EWE_UI_KOTLIN" :core:test :ui:testDebugUnitTest
+node --test backends/foundation_ui_components/integration/test/*.test.js
+node --test backends/foundation_wasm_ui/integration/test/*.test.js
+swift test                                             # macOS with a prepared archive
+mise exec -- mobile/android/gradlew -p mobile/android :core:test :ui:testDebugUnitTest
 ```
 
-Set both package paths to their sibling source checkouts.
+Select the full Xcode developer directory for the Swift tests.
+Use the Swift package at the repository root and the Android package under `mobile/android`.
+Use the [integrated Apple build](../14-native-ios-renderer/feature.md#9-verify) to prepare the Swift inputs.
+The WebAssembly application suite builds the historical Document Object Model (DOM) fixture before it runs.
 
 ## 10. Done when
 
 - [x] The README for each supported runtime is current. Its examples and validation commands pass.
-- [ ] All tasks are complete and every command of section 9 passes with no warning.
-- [ ] Each invariant and each scenario has a passing test (section 7).
+- [x] The section 9 commands pass without warnings. The documented browser commands select test files and run every case.
+- [x] Each invariant and scenario has evidence in section 7. The Rust lowering test rejects an unregistered name.
 - [x] The owner accepts the additional import, delimiter, and scope changes.
       The 14 JavaScript bodies match across `dd15675cf`. The behavior tests still apply.
 - [x] The matrix has eleven behaviour rows and one row for each component in
       `COMPONENT_BEHAVIOURS`.
-- [ ] The check list of the `story-driven-specification` skill passes.
+- [x] Record the reviewer’s check of the story checklist.
+
+### Reviewer story check
+
+| Story | Reviewed evidence |
+| --- | --- |
+| S1. Declare behaviours. | The Rust matrix test compares every component declaration and behaviour identifier with the shipped table. |
+| S2. Apply a shared web behaviour. | The browser applies scroll lock and restores scrolling when the node is removed. The test checks the script element count. |
+| S3. Bind a native behaviour. | The Swift simulator and Kotlin tests apply the known binding to the selected node. They also verify local state and cleanup. |
+| S4. Reject a missing Apple form. | The Python test gives a native dialog an unbound focus trap. The command exits with status 1 and identifies the dialog and behaviour. |
+| S5. Detect matrix drift. | The Rust tests compare component calls and declared behaviour lists with the matrix. Their assertions report the component when the lists differ. |
+| S6. Receive an unknown behaviour. | The old vocabulary test reports a filtered shared row. The native stores report unknown identities and apply the next valid operation. |
+
+Both platform matrix checks and both Python checker tests pass.
+The reviewer accepts the story checklist with the evidence scopes above.
 
 ---
 

@@ -1,0 +1,27 @@
+# Data and expected controls for the public starter checks.
+[server]
+package = "ui_todo"
+binary = "ui_todo"
+binary_override = "EWE_TODO_BIN"
+store = "EWE_TODO_STORE"
+store_file = "todo.sqlite3"
+readiness_prefix = "Open http://127.0.0.1:"
+seed = "todo_starter_seed"
+seed_override = "EWE_TODO_SEED_BIN"
+readiness_path = "/open-count"
+
+[android]
+package = "ewe.starter"
+activity = ".MainActivity"
+server_extra = "server"
+count_label = "Open todos"
+
+[ios]
+public_product = "EweUI"
+scheme = "Starter"
+default_server = "http://127.0.0.1:8080"
+
+[screen]
+initial = "0"
+after_refresh = "1"
+refresh = "Refresh"

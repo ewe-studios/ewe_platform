@@ -308,6 +308,43 @@ test("shared dismiss and web composite install listeners once and release them",
   assert.deepEqual(reports,[]);
 });
 
+test("shared scroll lock changes scrolling without inserting a script", t => {
+  const { registry, doc, reports, apply } = setup();
+  const initialOverflow = "visible";
+  doc.documentElement = doc.root;
+  doc.root.style.overflowY = initialOverflow;
+  doc.defaultView = {
+    CSS: { supports: () => true },
+    getComputedStyle: () => ({ overflowY: initialOverflow }),
+  };
+  const originalObserver = globalThis.MutationObserver;
+  let observes = 0;
+  let disconnects = 0;
+  globalThis.MutationObserver = class {
+    observe() { observes++; }
+    disconnect() { disconnects++; }
+  };
+  t.after(() => {
+    if (originalObserver === undefined) delete globalThis.MutationObserver;
+    else globalThis.MutationObserver = originalObserver;
+  });
+
+  apply(operation("CreateNode", 40, wire.NodeKind.STACK), operation("AppendChild", 1, 40));
+  const overlay = registry.get(40);
+  overlay.ownerDocument = doc;
+  overlay.hasAttribute = name => overlay.getAttribute(name) !== null;
+  overlay.setAttribute("data-open", "");
+  apply(operation("UiBehaviour", 40, wire.BehaviourId.SCROLL_LOCK, []));
+
+  assert.equal(doc.root.style.overflowY, "hidden");
+  assert.equal(observes, 1);
+  assert.equal(doc.querySelector("script"), null);
+  apply(operation("Remove", 40));
+  assert.equal(doc.root.style.overflowY, initialOverflow);
+  assert.equal(disconnects, 1);
+  assert.deepEqual(reports, []);
+});
+
 test("a shared binding stays local and remount starts a fresh binding", () => {
   const {registry,doc,reports,apply} = setup();
   const dismissed = [];

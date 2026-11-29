@@ -253,6 +253,14 @@ impl Application {
         values.insert("COMPOSED".into(), true.into());
         values.insert("MOBILE_LAUNCH".into(), mobile_launch.into());
         values.insert("RESOURCE_PACKAGE".into(), "../application".into());
+        values.insert(
+            "RESOURCE_TARGETS".into(),
+            self.targets
+                .iter()
+                .map(|target| target.directory())
+                .collect::<Vec<_>>()
+                .into(),
+        );
         let renderer = PackageGenerator::new(Directorate::<ProjectTemplates>::default());
         let render = |template: &str, folder: &str| -> Result<(), BoxedError> {
             renderer
@@ -304,7 +312,13 @@ impl Application {
                 fs::remove_file(host.join("build-rust.sh"))?;
             }
         }
-        fs::write(root.join("ewe-ui.toml"), toml::to_string_pretty(self)?)?;
+        let declaration = toml::to_string_pretty(self)?;
+        let declaration = if mobile_launch {
+            format!("native_resource_handoff = true\n{declaration}")
+        } else {
+            declaration
+        };
+        fs::write(root.join("ewe-ui.toml"), declaration)?;
         Ok(())
     }
 }

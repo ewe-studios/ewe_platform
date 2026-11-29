@@ -11,8 +11,8 @@ keywords = ["http", "server", "foundation", "sync"]
 
 [dependencies]
 foundation_macros = { workspace = true }
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The instant type the injected clock returns. On every native target this is
 # `std::time::Instant`; on JS wasm it is the host-clock instant, so a rate-limit
 # window compiles and runs on both.
@@ -78,7 +78,7 @@ foundation_db = { workspace = true, optional = true, features = ["wasm", "wasm-b
 [dev-dependencies]
 # `test-clock` provides `SimulatedClock`, so a test can prove that a server
 # timeout follows the injected clock.
-foundation_core = { path = "../foundation_core", version = "0.0.23", features = ["multi", "test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["multi", "test-clock"] }
 foundation_testing = { path = "../foundation_testing" }
 # Reactor for the RawStream→RegisteredFd seam integration test (Decision 12 §12).
 foundation_nativeapis = { path = "../foundation_nativeapis", features = ["fd"] }

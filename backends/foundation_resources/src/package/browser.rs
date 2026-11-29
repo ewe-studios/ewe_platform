@@ -1,6 +1,6 @@
 //! Produce browser artifacts before committing an application's staged resource tree.
 use super::BrowserPackage;
-use crate::build::stage_outputs;
+use crate::build::Staged;
 use serde::Deserialize;
 use std::{
     env,
@@ -11,7 +11,13 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub(super) fn build(options: &BrowserPackage<'_>) -> io::Result<()> {
+pub(super) fn build(
+    options: &BrowserPackage<'_>,
+    stage: impl FnOnce(&[(String, PathBuf)]) -> io::Result<Staged>,
+) -> io::Result<Staged> {
+    for (_, folder) in &options.companions {
+        crate::ResourceName::new(folder).map_err(io::Error::other)?;
+    }
     let package = required("CARGO_MANIFEST_DIR")?.canonicalize()?;
     let output = required("OUT_DIR")?;
     let asset_directory = validate_layout(options)?;
@@ -90,12 +96,7 @@ pub(super) fn build(options: &BrowserPackage<'_>) -> io::Result<()> {
     let script_file = private.path().join("bundle.js");
     fs::write(&script_file, script.bytes)?;
     artifacts.push(("bundle.js".to_owned(), script_file));
-    stage_artifacts(
-        artifacts,
-        &output,
-        options.publish_dev_preview,
-        asset_directory,
-    )
+    stage_artifacts(artifacts, &output, stage, asset_directory)
 }
 
 fn validate_layout<'a>(options: &BrowserPackage<'a>) -> io::Result<Option<&'a str>> {
@@ -279,9 +280,9 @@ fn npm_runtime(package: &Path, lock: &Path, private: &Path, tree: &Path) -> io::
 fn stage_artifacts(
     artifacts: Vec<(String, PathBuf)>,
     output: &Path,
-    publish_dev_preview: bool,
+    stage: impl FnOnce(&[(String, PathBuf)]) -> io::Result<Staged>,
     asset_directory: Option<&str>,
-) -> io::Result<()> {
+) -> io::Result<Staged> {
     let mut generated = Vec::new();
     for (index, (name, source)) in artifacts.into_iter().enumerate() {
         if source.extension() == Some(OsStr::new("wasm")) {
@@ -307,11 +308,11 @@ fn stage_artifacts(
         }
         generated.push((name, relative));
     }
-    stage_outputs(&generated, publish_dev_preview)?;
+    let staged = stage(&generated)?;
     if let Some(directory) = asset_directory {
         println!("cargo:rustc-env=EWE_BROWSER_ASSET_DIRECTORY={directory}");
     }
-    Ok(())
+    Ok(staged)
 }
 
 fn add_companion(
@@ -474,7 +475,12 @@ impl Tools {
         .arg(&package.manifest_path)
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .env_remove("CARGO_MAKEFLAGS")
-        .env_remove("MAKEFLAGS");
+        .env_remove("MAKEFLAGS")
+        .env_remove("EWE_RESOURCE_TARGET")
+        .env_remove("EWE_RESOURCE_DEST")
+        .env_remove("EWE_RESOURCE_PAYLOAD")
+        .env_remove("EWE_RESOURCE_RECEIPT")
+        .env_remove("EWE_LAUNCH_DEST");
         if let Some(jobs) = std::env::var_os("NUM_JOBS") {
             cmd.arg("--jobs").arg(jobs);
         }

@@ -5,9 +5,9 @@
 //!
 //! `std` crate (default allocator + panic handler); the library crates stay `no_std`.
 
-use foundation_wasm_ui::ops;
 use foundation_wasm::abi::web::register_function;
 use foundation_wasm::ExternalPointer;
+use foundation_wasm_ui::ops;
 use foundation_wasm_ui::wasm::dom::{allocate_dom_reference, drop_dom_reference, DomInvoke};
 
 /// Pre-allocate a DOM-heap slot (`dom_allocate_external_pointer`) → its handle.
@@ -46,7 +46,11 @@ pub extern "C" fn mount_scoped_button() {
     app.ctx().on_dispose(|| RELEASES.set(RELEASES.get() + 1));
     app.receiver().register_scope(&[77], app.ctx());
     let receiver = app.receiver();
-    receiver.queue(ops::create_element(77, &foundation_ui_traits::HtmlTag::from_static("button"), ""));
+    receiver.queue(ops::create_element(
+        77,
+        &foundation_ui_traits::HtmlTag::from_static("button"),
+        "",
+    ));
     receiver.queue(ops::register_node(77));
     receiver.queue(ops::append_child(1, 77));
     app.stabilize().expect("deliver local button");
@@ -65,9 +69,25 @@ fn emit_parity(app: foundation_wasm_ui::App) {
     receiver.queue(ops::create_element(88, &button, "parity"));
     receiver.queue(ops::register_node(88));
     receiver.queue(ops::set_text(88, "rendered"));
-    receiver.queue(ops::append_child(foundation_wasm_ui::BODY_NODE_ID,88));
+    receiver.queue(ops::append_child(foundation_wasm_ui::BODY_NODE_ID, 88));
     app.stabilize().expect("deliver parity button");
 }
 
 #[no_mangle]
-pub extern "C" fn emit_parity_frame() { emit_parity(foundation_wasm_ui::App::new()); }
+pub extern "C" fn emit_parity_frame() {
+    emit_parity(foundation_wasm_ui::App::new());
+}
+
+/// Send a mounted counter and its later signal update through the default app transport.
+#[no_mangle]
+pub extern "C" fn mount_default_counter() {
+    let app = foundation_wasm_ui::App::new();
+    let (ctx, receiver) = app.context();
+    let (count, set_count) = ctx.signal(1i64);
+    app.mount(
+        foundation_wasm_ui::html! { ctx, receiver, <span id="default-count">{count.get()}</span> },
+    );
+    app.stabilize().expect("mount the default counter");
+    set_count.set(5);
+    app.stabilize().expect("ship the default counter update");
+}
