@@ -11,8 +11,8 @@ keywords.workspace = true
 
 [dependencies]
 hex = { workspace = true, optional = true }
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false }
 foundation_db = { workspace = true }
 foundation_http = { path = "../foundation_http", version = "0.0.17", optional = true }
@@ -151,7 +151,7 @@ wasm-bindgen-test = { workspace = true }
 tempfile = "3"
 # `test-clock` provides `SimulatedClock`, so a test can prove that the auth
 # code reads the injected clock instead of the real wall clock.
-foundation_core = { path = "../foundation_core", version = "0.0.23", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
 foundation_testing = { path = "../foundation_testing" }
 # The in-memory file system for the key-loading tests.
 foundation_nativeapis = { workspace = true, features = ["vfs"] }

@@ -13,14 +13,14 @@ autotests = false
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
-foundation_ui_runtime = { path = "../foundation_ui_runtime" }
-foundation_ui_wire = { path = "../foundation_ui_wire" }
-foundation_errstacks = { path = "../foundation_errstacks" }
+foundation_ui_runtime.workspace = true
+foundation_ui_wire.workspace = true
+foundation_errstacks.workspace = true
 serde.workspace = true
 rand_core.workspace = true
 async-channel.workspace = true
 futures-util.workspace = true
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_context.workspace = true
 derive_more.workspace = true
 wgpu.workspace = true
 
@@ -41,7 +41,7 @@ futures-lite.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 wgpu = { workspace = true, features = ["webgpu"] }
-foundation_compact = { path = "../foundation_compact", default-features = false, features = ["std","wasm-bindgen"] }
+foundation_compact = { workspace = true, features = ["std","wasm-bindgen"] }
 js-sys.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true

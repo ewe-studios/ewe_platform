@@ -4,7 +4,11 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+default = ["package-resources"]
+package-resources = []
+
 [build-dependencies]
-foundation_resources = { {% if MOBILE_LAUNCH %}git = "https://github.com/{{ REPOSITORY }}.git", tag = "native-ui-v{{ VERSION }}"{% else %}version = "0.1.1"{% endif %}, default-features = false, features = ["build"{% if MOBILE_LAUNCH %}, "mobile-launch"{% endif %}] }
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["build"{% if MOBILE_LAUNCH %}, "mobile-launch"{% endif %}] }
 
 [workspace]

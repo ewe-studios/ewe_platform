@@ -10,8 +10,8 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
-foundation_core = { path = "../foundation_core", version = "0.0.23", features = ["multi"] }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["multi"] }
 foundation_macros = { workspace = true }
 clap = { workspace = true }
 futures-util.workspace = true

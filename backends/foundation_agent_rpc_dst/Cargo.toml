@@ -25,8 +25,8 @@ foundation_agent_rpc = { path = "../foundation_agent_rpc", version = "0.0.4", de
 # The scripted model provider behind the real `ModelHandle`, without `multi`.
 foundation_ai = { path = "../foundation_ai", version = "0.0.10", default-features = false, features = ["testing-mock"] }
 # The simulation runtime (`SimRuntime`) and the single-threaded engine.
-foundation_core = { path = "../foundation_core", version = "0.0.23", default-features = false, features = ["testing"] }
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.24", default-features = false, features = ["testing"] }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # In-memory network and transport.
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.19", default-features = false, features = ["rpc", "testing"] }

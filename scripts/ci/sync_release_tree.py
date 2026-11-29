@@ -7,7 +7,7 @@ fail:
 
 - path dependencies outside the root workspace (examples, integrations) name
   the old `version`, and a 0.0.x caret requirement excludes the next patch;
-- the `backends/foundation_ui_project/templates` pins name the old versions,
+- the shared starter version table names the old versions,
   so the template build test fails;
 - the nested lockfiles are stale, so the Plan job's `cargo metadata --locked`
   check fails.
@@ -39,7 +39,7 @@ import sys
 import tomllib
 
 SKIP_PARTS = {"target", "node_modules", ".git", ".worktrees", ".claude", "tools", "patches"}
-TEMPLATE_GLOB = "backends/foundation_ui_project/templates/*/Cargo.toml.template"
+TEMPLATE_VERSIONS = pathlib.Path("backends/foundation_ui_project/rust-versions.toml")
 INLINE_DEP = re.compile(r"^([A-Za-z0-9_-]+)[ \t]*=[ \t]*\{([^}\n]*)\}[ \t]*$", re.M)
 TABLE_DEP = re.compile(
     r"^\[((?:target\.(?:'[^']+'|\"[^\"]+\")\.)?(?:dev-|build-)?dependencies)\."
@@ -127,19 +127,18 @@ def sync_manifest(path: pathlib.Path, versions: dict[str, str]) -> str:
 
 
 def sync_templates(root: pathlib.Path, versions: dict[str, str]) -> list[pathlib.Path]:
-    changed = []
-    for template in root.glob(TEMPLATE_GLOB):
-        text = template.read_text()
-        original = text
-        for name, version in versions.items():
-            if not name.startswith("foundation_"):
-                continue
-            pattern = rf'(^{re.escape(name)}\s*=\s*\{{[^}}]*version\s*=\s*)"[^"]+"'
-            text = re.sub(pattern, rf'\g<1>"{version}"', text, flags=re.M)
-        if text != original:
-            template.write_text(text)
-            changed.append(template)
-    return changed
+    path = root / TEMPLATE_VERSIONS
+    text = path.read_text()
+    updated = re.sub(
+        r'^(foundation_\w+)( = )"[^"]+"',
+        lambda match: f'{match[1]}{match[2]}"{versions[match[1]]}"',
+        text,
+        flags=re.M,
+    )
+    if updated == text:
+        return []
+    path.write_text(updated)
+    return [path]
 
 
 def nested_lockdirs(root: pathlib.Path) -> list[pathlib.Path]:
@@ -207,6 +206,11 @@ def main() -> int:
     versions = tree_versions(root)
     if args.check:
         stale = stale_paths(root, versions)
+        starter_versions = tomllib.loads((root / TEMPLATE_VERSIONS).read_text())
+        for name, found in starter_versions.items():
+            want = versions[name]
+            if found != want:
+                stale.append(f"{TEMPLATE_VERSIONS}: {name} {found} -> {want}")
         for line in stale:
             print(line)
         if stale:

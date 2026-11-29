@@ -13,7 +13,7 @@
 //! Feature-gated behind `docker-tests`.
 
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -204,38 +204,51 @@ impl TestEnvironmentBuilder {
         self
     }
 
-    /// Check if the container is running.
+    /// Check if the exact named container is running.
     #[must_use]
     pub fn is_running(&self) -> bool {
+        self.require_running().is_ok()
+    }
+
+    fn require_running(&self) -> Result<(), TestEnvError> {
+        let failed = |stderr| TestEnvError::ExecFailed {
+            container: self.container.clone(),
+            command: "docker container inspect".into(),
+            stderr,
+        };
+        let not_running = || TestEnvError::ContainerNotFound(self.container.clone());
         let output = Command::new("docker")
             .args([
-                "ps",
-                "--filter",
-                &format!("name={}", self.container),
+                "container",
+                "inspect",
                 "--format",
-                "{{.Status}}",
+                "{{.Name}} {{.State.Running}}",
+                "--",
+                &self.container,
             ])
             .output()
-            .unwrap_or_else(|_| Output {
-                status: Default::default(),
-                stdout: vec![],
-                stderr: vec![],
+            .map_err(|error| failed(error.to_string()))?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(if stderr.contains("No such container:") {
+                not_running()
+            } else {
+                failed(stderr.trim().to_owned())
             });
-
-        let status = String::from_utf8_lossy(&output.stdout);
-        !status.trim().is_empty() && status.contains("Up")
+        }
+        if String::from_utf8_lossy(&output.stdout).trim() != format!("/{} true", self.container) {
+            return Err(not_running());
+        }
+        Ok(())
     }
 
     /// Connect to the container and return a ready `TestEnvironment`.
     ///
     /// # Errors
-    ///
-    /// Returns `TestEnvError::ContainerNotFound` if the container isn't running,
-    /// or `TestEnvError::Timeout` if it doesn't become ready within the timeout.
+    /// Fails if Docker cannot inspect the named container or the container is not running.
+    /// Returns a timeout if the container cannot accept commands before the deadline.
     pub fn connect(&self) -> Result<TestEnvironment, TestEnvError> {
-        if !self.is_running() {
-            return Err(TestEnvError::ContainerNotFound(self.container.clone()));
-        }
+        self.require_running()?;
 
         let deadline = self.deadline();
         loop {

@@ -2,13 +2,21 @@
 
 A resource is a packaged file with a stable relative name.
 The build script stages each resource before the host packages it.
-Application code opens the same name in a browser, an Apple bundle, or an Android package.
+Application code opens the same name in web, Apple mobile, Android, and desktop packages.
 
 ## Declare the files
 
 Put the declarations in the application package's `resources.toml`.
 
 ```toml
+targets = ["web", "android"]
+
+[web]
+destination = "$OUT_DIR/resources/web"
+
+[android]
+destination = "$OUT_DIR/resources/android"
+
 [[resource]]
 name = "art"
 path = "assets/art"
@@ -24,33 +32,60 @@ targets = ["web"]
 ```
 
 Use `path` for package-relative files and directories.
-Use `generated` for files under Cargo's `OUT_DIR`.
-The target names are `web`, `apple`, and `android`.
+Use `generated` for registered bytes or files under Cargo's output directory (`OUT_DIR`).
+The target names are `web`, `android`, `ios`, and `desktop`. The name `apple` also selects Apple mobile resources.
 An entry without a target list applies to each target.
 
 ## Build the package
 
 Add this library as a build dependency. Disable its default features and enable `build`.
 Enable `browser-package` for a server build that produces browser bindings and JavaScript.
-Declare generated input names in `resources.toml`. Supply their contents to the same hook.
+Register generated input bytes before you stage a target.
+Use a matching manifest declaration to set the file name and target list.
 
 ```rust
 fn main() -> std::io::Result<()> {
-    foundation_resources::package::BrowserPackage::new(std::path::Path::new("web/app.js"))
-        .browser_enabled(cfg!(feature = "server"))
-        .with_connect()
-        .with_resources()
-        .with_generated("version.txt", env!("CARGO_PKG_VERSION"))
-        .build()
+    if std::env::var("CARGO_CFG_TARGET_FAMILY").as_deref() == Ok("wasm") {
+        return Ok(());
+    }
+    let mut resources = foundation_resources::ResourceBundler::from_manifest("resources.toml")?;
+    resources.merge_resource_env()?;
+    resources.generated("version.txt", env!("CARGO_PKG_VERSION"))?;
+    let targets = resources.selected_targets()?;
+    if targets.web() {
+        resources.web()?
+            .with_browser(std::path::Path::new("web/app.js"))
+            .with_connect()
+            .with_resources()
+            .build()?;
+    }
+    if targets.android() {
+        resources.android()?.build()?;
+    }
+    if targets.ios() {
+        resources.ios()?.build()?;
+    }
+    if targets.desktop() {
+        resources.desktop()?.build()?;
+    }
+    Ok(())
 }
 ```
+
+The target destination starts in the application package when the manifest uses a relative path.
+Start a path with `$OUT_DIR` to use Cargo's output directory for the application and profile.
+An explicit `with_destination` or `with_payload` call overrides the settings for that target.
+Give each target a separate destination. A target owns the resource directory it prepares.
+Use the returned `Staged::directory` to locate the prepared files.
+A custom producer can pass its generated file paths to the target builder's `build_with_files` method.
 
 The default application binary is `module.wasm`. Set `with_module_path("assets/site.wasm")` to change its public name.
 Import `moduleUrl` from `./ewe-app-config.js` in the application entry. It resolves relative to the loaded application script.
 
 Use `with_companion(feature, directory)` for another WebAssembly target from the application crate.
 Import its generated JavaScript from that directory. A dynamic import delays binary initialization until the application needs it.
-Resource-only consumers can call `foundation_resources::build::stage_from_cargo()` after running their own producers.
+Call `resources.web()?.build()?` to stage web resources from your own producers.
+Existing build scripts can continue to use `foundation_resources::build::stage_from_cargo()` and `BrowserPackage::build()`.
 
 The helper supplies `EWE_STAGED_RESOURCES` to the compiler for release embedding.
 Web development builds also stage `public/<package-name>` beside the server executable.
@@ -58,6 +93,7 @@ A native packager sets `EWE_RESOURCE_TARGET` and `EWE_RESOURCE_DEST` in the Carg
 Use a destination specific to the application, target, and build configuration.
 An Apple packager sets `EWE_RESOURCE_PAYLOAD` to its bundle folder name.
 It copies only that folder. The staging index stays in the parent directory.
+A native packager can set `EWE_RESOURCE_RECEIPT` to receive the absolute path of the prepared folder.
 The Todo example registers its producer in both Xcode and Gradle.
 
 ## Read one resource

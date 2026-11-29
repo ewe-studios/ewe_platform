@@ -14,38 +14,7 @@
 //!
 //! # The full lifecycle, end to end
 //!
-//! Writing this in a `cdylib` test crate:
-//!
-//! ```ignore
-//! #[wasm_test]
-//! fn adds_up() { assert_eq!(2 + 2, 4); }
-//! ```
-//!
-//! expands to (simplified):
-//!
-//! ```ignore
-//! // 1. The original function, untouched — still callable by other code.
-//! fn adds_up() { assert_eq!(2 + 2, 4); }
-//!
-//! // 2. The RUNNABLE form: a C-ABI export the JS runner can call by name.
-//! //    Only exists on wasm targets — native builds of the same crate get
-//! //    neither the export nor the manifest entry.
-//! #[cfg(target_family = "wasm")]
-//! #[no_mangle]
-//! pub extern "C" fn __fwt_adds_up() -> u32 {
-//!     foundation_wasm::testing::enter_case("adds_up");  // who's running (for the hook)
-//!     /* install the crate-wide panic hook, once */
-//!     adds_up();                                        // the actual test body
-//!     foundation_wasm::testing::pass("adds_up");        // verdict over host_report
-//!     0                                                 // 0 = "already reported"
-//! }
-//!
-//! // 3. The DISCOVERABLE form: one manifest line in a custom section.
-//! #[cfg(target_family = "wasm")]
-//! #[used]
-//! #[link_section = "__fwt_manifest"]
-//! static __FWT_META_ADDS_UP: [u8; 9] = *b"adds_up|\n";
-//! ```
+//! See the [runnable test export and discovery scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md#register-and-export-test-bodies).
 //!
 //! Three artifacts per case, three consumers:
 //!

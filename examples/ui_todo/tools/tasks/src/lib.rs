@@ -1,15 +1,12 @@
 //! Application-owned build and device checks for Todo and the release starters.
 use foundation_tasks::{TaskError, TaskResult, TaskSet};
-use foundation_ui_native::tasks::{
-    device::{android_audio_enabled, with_android_audio},
-    output, stage, swift, sync, NativeBuildEnv,
-};
+use foundation_ui_native::tasks::{output, stage, sync, NativeBuildEnv};
 mod android;
 mod android_device;
-mod android_report;
 mod android_screen;
 mod device;
 mod ios_device;
+#[path = "../../../tests/fixtures/starter_seed.rs"]
 mod seed;
 mod todo;
 
@@ -72,16 +69,6 @@ pub fn compatibility(set: &mut TaskSet) -> TaskResult {
         "Test the Android Todo applications",
         android_device::todo,
     )?;
-    set.add(
-        "release:test-ios-starter",
-        "Test the Apple starter application",
-        ios_device::starter,
-    )?;
-    set.add(
-        "release:test-android-starter",
-        "Test the Android starter application",
-        android_device::starter,
-    )?;
     Ok(())
 }
 /// Return the project's standalone task set.
@@ -126,15 +113,6 @@ pub fn set() -> Result<TaskSet, TaskError> {
         "Test the Android Todo applications",
         android_device::todo,
     )?;
-    set.add(
-        "test-ios-starter",
-        "Test the Apple starter application",
-        ios_device::starter,
-    )?;
-    set.add(
-        "test-android-starter",
-        "Test the Android starter application",
-        android_device::starter,
-    )?;
+    foundation_ui_native::tasks::add_starter_aliases(&mut set)?;
     Ok(set)
 }

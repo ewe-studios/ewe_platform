@@ -1,19 +1,19 @@
-#![allow(unused_imports)]
+#![cfg(target_family = "wasm")]
 
-use foundation_wasm::{self, exposed_runtime, host_runtime, internal_api, ExternalPointer, Params};
-
-use foundation_nostd::*;
+use foundation_wasm::{abi::web::register_function, Params};
+use foundation_wasm_ui::wasm::dom::DomInvoke;
 
 #[no_mangle]
-extern "C" fn main() {
-    let console_log = host_runtime::web::register_function(
+pub extern "C" fn main() -> u64 {
+    let create_node = register_function(
         r"
-        function(message){
-            this.mock.createDom('div');
-
-            return this.asFakeNode('div');
+        function(tag) {
+            this.mock.createDom(tag);
+            return this.asFakeNode(tag);
         }",
     );
 
-    console_log.invoke_for_dom(&[Params::Text8("Hello from intro")]);
+    create_node
+        .invoke_for_dom(&[Params::Text8("div")])
+        .into_inner()
 }

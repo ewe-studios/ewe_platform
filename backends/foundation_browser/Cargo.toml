@@ -13,8 +13,8 @@ keywords = ["browser", "cdp", "testing", "foundation", "chromium"]
 # `multi` is REQUIRED: foundation_netio's native WebSocket client is
 # `#[cfg(feature = "multi")]`, and we want the valtron multi-threaded executor
 # (all CPU threads) driving the browser sockets. multi → foundation_core/multi.
-foundation_core = { path = "../foundation_core", version = "0.0.23", features = ["multi"] }
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["multi"] }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 foundation_netio = { path = "../foundation_netio", version = "0.0.19", features = ["multi"] }
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.11" }
@@ -40,7 +40,7 @@ browser-tests = []
 
 [dev-dependencies]
 # `test-clock` supplies `SimulatedClock` for the injection test.
-foundation_core = { path = "../foundation_core", version = "0.0.23", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
 
 [lints]
 workspace = true

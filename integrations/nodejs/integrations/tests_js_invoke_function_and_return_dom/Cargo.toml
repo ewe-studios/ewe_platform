@@ -9,10 +9,9 @@ authors.workspace = true
 repository.workspace = true
 keywords = ["tests", "callfunction"]
 
-[dependencies]
-foundation_nostd = { path = "../../../../backends/foundation_nostd", version = "0.0.10" }
-foundation_wasm = { path = "../../../../backends/foundation_wasm", version = "0.0.11" }
-
+[target.'cfg(target_family = "wasm")'.dependencies]
+foundation_wasm = { path = "../../../../backends/foundation_wasm", version = "0.0.11", features = ["web"] }
+foundation_wasm_ui = { path = "../../../../backends/foundation_wasm_ui" }
 
 [lib]
 crate-type = ["cdylib"]

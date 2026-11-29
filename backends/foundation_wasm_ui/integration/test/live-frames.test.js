@@ -26,13 +26,72 @@ function page(deps={}) {
 
 function mount(doc, attrs, transport) {
   const el=doc.createElement("mount-stream"); el.ownerDocument=doc;
-  el.setAttribute("protocol","frame");
   for(const [key,val] of Object.entries(attrs)) el.setAttribute(key,val);
   el._transportOverride=transport;
+  doc.body.appendChild(el);
   const component=ui.MountStreamComponent.prototype;
   component.connectedCallback.call(el);
   return {el, close:()=>component.disconnectedCallback.call(el)};
 }
+
+test("default App ships EWF1 and updates the mounted span", () => {
+  const { doc } = page();
+  const runtime = new FoundationWasm();
+  const binary = readFileSync(new URL("../fixtures/foundation_wasm_ui_e2e.wasm", import.meta.url));
+  const heap = new ui.DomHeap({ window: null, document: null });
+  const frames = [];
+  const abi = { ...runtime.web_abi, ...ui.domAbi(runtime, heap) };
+  const apply = abi.host_apply;
+  abi.host_apply = (slot, pointer, length) => {
+    const bytes = new Uint8Array(runtime.bridge.memory.buffer, Number(pointer), Number(length));
+    frames.push(new TextDecoder().decode(bytes.subarray(4, 8)));
+    apply(slot, pointer, length);
+  };
+  const instance = new WebAssembly.Instance(new WebAssembly.Module(binary), { abi });
+  runtime.init(instance);
+  ui.registerWasmApp(runtime, { document: doc });
+
+  instance.exports.mount_default_counter();
+
+  const counter = doc.querySelector("#default-count");
+  assert.equal(counter.parentNode, doc.body);
+  assert.equal(counter.tag, "span");
+  assert.equal(counter.childNodes[0].textContent, "5");
+  assert.deepEqual(frames, ["EWF1", "EWF1"]);
+});
+
+test("a mount without a protocol applies a binary frame", t => {
+  const { doc, frames } = page();
+  const socket = { binaryType: "", close() {} };
+  const create = t.mock.method(ui.Transport, "create", config =>
+    new ui.WebSocketTransport({ ...config, wsFactory: () => socket }));
+  const live = mount(doc, { api: "wss://test.invalid/live", transport: "websocket" });
+
+  assert.equal(create.mock.calls[0].arguments[0].protocol, undefined);
+  socket.onmessage({ data: frame(1n, "inferred frame") });
+  assert.equal(frames.registry.get(42).textContent, "inferred frame");
+  live.close();
+});
+
+test("a live mount rejects the retired Arrow UI protocol", t => {
+  const { doc, frames } = page();
+  const error = t.mock.method(console, "error", () => {});
+  const socket = { binaryType: "", close() {} };
+  t.mock.method(ui.Transport, "create", config =>
+    new ui.WebSocketTransport({ ...config, wsFactory: () => socket }));
+  const live = mount(doc, {
+    api: "wss://test.invalid/live", protocol: "arrow", transport: "websocket",
+  });
+
+  socket.onmessage({ data: "retired UI operation bundle" });
+
+  assert.deepEqual(error.mock.calls.map(call => call.arguments[0]), [
+    'mount: protocol "arrow" was removed; use "frame"',
+  ]);
+  assert.equal(frames.registry.get(42).textContent, "");
+  assert.equal(frames.cursor(7n), undefined);
+  live.close();
+});
 
 test("gap resumes from the last complete render and ignores the old connection",()=>{
   let timeout,disconnected=0;
@@ -40,7 +99,7 @@ test("gap resumes from the last complete render and ignores the old connection",
   const {doc,frames}=page({timer:{set:f=>{timeout=f;return 1;},clear(){}},onGap:g=>gap.push(g)});
   const connections=[];
   const transport={connect(url,data,receive){connections.push({url,receive});},disconnect(){disconnected++;}};
-  const live=mount(doc,{api:"/live?section=todo",transport:"sse"},transport);
+  const live=mount(doc,{protocol:"frame",api:"/live?section=todo",transport:"sse"},transport);
   const push=(n,section=42)=>({type:"frame",frames:[frame(BigInt(n),String(n),section)]});
   connections[0].receive(push(10)); connections[0].receive(push(12,43));
   assert.equal(frames.registry.get(43).textContent,"");
@@ -63,10 +122,10 @@ test("a local mount opens no transport and a resumed network mount preserves its
   const {doc,frames}=page();
   let urls=[];
   const transport={connect:url=>urls.push(url),disconnect(){}};
-  mount(doc,{"data-channel-id":"7","data-resume-from":"9",transport:"local"},transport).close();
+  mount(doc,{protocol:"frame","data-channel-id":"7","data-resume-from":"9",transport:"local"},transport).close();
   assert.equal(urls.length,0);
   assert.equal(frames.cursor(7n),9n);
-  const network=mount(doc,{api:"/updates","data-channel-id":"7","data-resume-from":"5",transport:"websocket"},transport);
+  const network=mount(doc,{protocol:"frame",api:"/updates","data-channel-id":"7","data-resume-from":"5",transport:"websocket"},transport);
   assert.equal(new URL(urls[0]).searchParams.get("resume_from"),"9");
   network.close();
 });
@@ -107,7 +166,7 @@ test("a reopened WebSocket requests replay and ignores the old socket", t => {
     sockets.push(socket);
     return socket;
   }});
-  const live = mount(doc, {api:"wss://test.invalid/live",transport:"websocket"}, transport);
+  const live = mount(doc, {protocol:"frame",api:"wss://test.invalid/live",transport:"websocket"}, transport);
   sockets[0].onmessage({data:frame(1n, "first")});
   assert.equal(frames.cursor(7n), 1n);
   sockets[0].onclose();
