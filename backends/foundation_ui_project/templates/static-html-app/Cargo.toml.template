@@ -11,13 +11,13 @@ keywords = ["static-html-app", "static html app"]
 [dependencies]
 
 # -- ewe platform dependencies
-foundation_http = { version = "0.0.17", features = ["multi"] }
-foundation_core = { version = "0.0.23", features = ["multi"] }
+foundation_http = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", features = ["multi"] }
+foundation_core = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", features = ["multi"] }
 
 # directory embedding
-foundation_resources = { version = "0.1.1", default-features = false, features = ["server"] }
-foundation_macros = "0.0.25"
-foundation_nostd = "0.0.10"
+foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", default-features = false, features = ["server"] }
+foundation_macros = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}" }
+foundation_nostd = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}" }
 
 # -- tracing crates
 tracing = { version = "0.1.40" }
@@ -27,4 +27,4 @@ tracing-subscriber = { version = "0.3.18" }
 default = []
 
 [build-dependencies]
-foundation_resources = { version = "0.1.1", default-features = false, features = ["build"] }
+foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", default-features = false, features = ["build"] }

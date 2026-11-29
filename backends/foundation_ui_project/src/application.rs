@@ -253,6 +253,14 @@ impl Application {
         values.insert("COMPOSED".into(), true.into());
         values.insert("MOBILE_LAUNCH".into(), mobile_launch.into());
         values.insert("RESOURCE_PACKAGE".into(), "../application".into());
+        values.insert(
+            "RESOURCE_TARGETS".into(),
+            self.targets
+                .iter()
+                .map(|target| target.directory())
+                .collect::<Vec<_>>()
+                .into(),
+        );
         let renderer = PackageGenerator::new(Directorate::<ProjectTemplates>::default());
         let render = |template: &str, folder: &str| -> Result<(), BoxedError> {
             renderer

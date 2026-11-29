@@ -8,14 +8,14 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [features]
-web = ["dep:wasm-bindgen"]
+web = ["dep:app_identity", "dep:wasm-bindgen"]
 
 [dependencies]
-app_identity = { path = "../application" }
+app_identity = { path = "../application", default-features = false, optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 
 [build-dependencies]
-foundation_resources = { {% if MOBILE_LAUNCH %}git = "https://github.com/{{ REPOSITORY }}.git", tag = "native-ui-v{{ VERSION }}"{% else %}version = "0.1.1"{% endif %}, default-features = false, features = ["browser-package"] }
-app_identity = { path = "../application" }
+foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", default-features = false, features = ["browser-package"] }
+app_identity = { path = "../application", default-features = false }
 
 [workspace]

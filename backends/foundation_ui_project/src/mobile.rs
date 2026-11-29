@@ -44,17 +44,14 @@ pub(crate) fn package_identifier(id: &str) -> bool {
             .all(|part| identifier(part) && !RESERVED.contains(&part))
 }
 
-pub(crate) fn values(
-    project: &str,
-    id: &str,
-    host: &str,
-) -> Result<serde_json::Map<String, serde_json::Value>, BoxedError> {
+pub(crate) fn release_values() -> Result<serde_json::Map<String, serde_json::Value>, BoxedError> {
     let release: toml::Table =
         include_str!(concat!(env!("OUT_DIR"), "/mobile-release.toml")).parse()?;
     let mut values = serde_json::Map::new();
     for (name, key) in [
         ("VERSION", "version"),
         ("REPOSITORY", "repository"),
+        ("RESOURCE_REVISION", "resource_revision"),
         ("MAVEN_GROUP", "maven_group"),
         ("SWIFT_PRODUCT", "swift_product"),
     ] {
@@ -67,6 +64,15 @@ pub(crate) fn values(
                 .into(),
         );
     }
+    Ok(values)
+}
+
+pub(crate) fn values(
+    project: &str,
+    id: &str,
+    host: &str,
+) -> Result<serde_json::Map<String, serde_json::Value>, BoxedError> {
+    let mut values = release_values()?;
     for (key, value) in [("PROJECT_NAME", project), ("APP_ID", id), ("HOST", host)] {
         values.insert(key.into(), value.into());
     }
@@ -99,6 +105,12 @@ pub(super) fn generate(
         "resources"
     };
     values.insert("RESOURCE_PACKAGE".into(), resources.into());
+    let resource_target = if template == "ios-app" {
+        "ios"
+    } else {
+        "android"
+    };
+    values.insert("RESOURCE_TARGETS".into(), vec![resource_target].into());
     let build = || -> Result<(), BoxedError> {
         let packager = PackageGenerator::new(Directorate::<ProjectTemplates>::default());
         for variant in ["common", host] {

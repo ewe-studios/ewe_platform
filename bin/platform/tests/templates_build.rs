@@ -1,10 +1,7 @@
 //! Every project template generates a project that compiles.
 //!
-//! The templates ship with registry-style platform dependencies (the generated
-//! project is meant to build outside this repository). This test points those
-//! dependencies at the local crates with a `[patch.crates-io]` table, then runs
-//! `cargo check` on the generated project. It proves the template produces
-//! valtron/`foundation_http` code that compiles, without publishing anything.
+//! Build each generated project with the framework crates in this checkout.
+//! Apply a registry patch for published crates. Set local paths for the pinned crates.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -26,7 +23,6 @@ const PLATFORM_CRATES: &[&str] = &[
     "foundation_http",
     "foundation_toolings",
     "foundation_config",
-    "foundation_resources",
     "foundation_macros",
     "foundation_nostd",
 ];
@@ -45,8 +41,20 @@ fn templates_generate_projects_that_build() {
     let projects_dir = work.join("projects");
     std::fs::create_dir_all(&projects_dir).expect("create projects dir");
 
+    let release: toml::Table =
+        include_str!("../../../release/native-ui.toml").parse().unwrap();
+    let repository = release["repository"].as_str().unwrap();
+    let configured_revision = release["resource_revision"].as_str().unwrap();
+    let alternate_revision = "1111111111111111111111111111111111111111";
     for (template_name, package_name) in TEMPLATES {
+        let revision = if *template_name == "static-html-app" {
+            alternate_revision
+        } else {
+            configured_revision
+        };
         let mut params = serde_json::Map::new();
+        params.insert("REPOSITORY".into(), repository.into());
+        params.insert("RESOURCE_REVISION".into(), revision.into());
         params.insert(
             "GITHUB_NAMESPACE".into(),
             "https://github.com/ewe-studios/ewe_platform".into(),
@@ -92,19 +100,24 @@ fn templates_generate_projects_that_build() {
             "template {template_name} still uses the synchronous buffer helper"
         );
 
-        // Map the registry-style platform dependencies to the local crates.
-        let mut patch = String::from("[patch.crates-io]\n");
-        for name in PLATFORM_CRATES {
-            writeln!(
-                patch,
-                "{name} = {{ path = \"{}\" }}",
-                backends.join(name).display()
-            )
-            .expect("write patch line");
+        let cargo_manifest = generated_dir.join("Cargo.toml");
+        let manifest = std::fs::read_to_string(&cargo_manifest).expect("read generated Cargo.toml");
+        if matches!(*template_name, "web-app" | "static-html-app") {
+            use_local_framework_crates(&cargo_manifest, &manifest, &backends, repository, revision);
+        } else {
+            let mut patch = String::from("[patch.crates-io]\n");
+            for name in PLATFORM_CRATES {
+                writeln!(
+                    patch,
+                    "{name} = {{ path = \"{}\" }}",
+                    backends.join(name).display()
+                )
+                .expect("write patch line");
+            }
+            std::fs::create_dir_all(generated_dir.join(".cargo")).expect("create .cargo dir");
+            std::fs::write(generated_dir.join(".cargo/config.toml"), patch)
+                .expect("write patch config");
         }
-        std::fs::create_dir_all(generated_dir.join(".cargo")).expect("create .cargo dir");
-        std::fs::write(generated_dir.join(".cargo/config.toml"), patch)
-            .expect("write patch config");
 
         let output = Command::new("cargo")
             .arg("check")
@@ -117,8 +130,6 @@ fn templates_generate_projects_that_build() {
 
         let errors = rendered_errors(&String::from_utf8_lossy(&output.stdout));
         let stderr = String::from_utf8_lossy(&output.stderr);
-        let manifest = std::fs::read_to_string(generated_dir.join("Cargo.toml"))
-            .expect("read the generated Cargo.toml");
         let stale = stale_pins(&stderr, &manifest);
         assert!(
             stale.is_empty(),
@@ -139,6 +150,32 @@ fn templates_generate_projects_that_build() {
             warnings.join("\n")
         );
     }
+}
+
+fn use_local_framework_crates(
+    manifest_path: &Path,
+    manifest: &str,
+    backends: &Path,
+    repository: &str,
+    revision: &str,
+) {
+    let mut manifest = manifest.parse::<toml::Table>().unwrap();
+    let git_url = format!("https://github.com/{repository}.git");
+    for kind in ["dependencies", "build-dependencies"] {
+        let dependencies = manifest[kind].as_table_mut().unwrap();
+        assert!(dependencies.contains_key("foundation_resources"));
+        for (name, settings) in dependencies.iter_mut() {
+            if !name.starts_with("foundation_") {
+                continue;
+            }
+            let settings = settings.as_table_mut().unwrap();
+            assert_eq!(settings.remove("git").unwrap().as_str(), Some(git_url.as_str()));
+            assert_eq!(settings.remove("rev").unwrap().as_str(), Some(revision));
+            let path = backends.join(name);
+            settings.insert("path".into(), path.to_str().unwrap().into());
+        }
+    }
+    std::fs::write(manifest_path, toml::to_string(&manifest).unwrap()).unwrap();
 }
 
 /// Every `.rs` file under the generated project's `src/`, joined.

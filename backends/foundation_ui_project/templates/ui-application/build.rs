@@ -1,13 +1,37 @@
-//! Stage shared resources for the configured native project.
+//! Stage the shared resources for native application packages.
 fn main() -> std::io::Result<()> {
+    if std::env::var("CARGO_CFG_TARGET_FAMILY").as_deref() == Ok("wasm") {
+        return Ok(());
+    }
+
+    // Dependency builds package resources only when the caller selects a resource target.
     println!("cargo:rerun-if-env-changed=EWE_RESOURCE_TARGET");
-    if matches!(std::env::var("EWE_RESOURCE_TARGET").as_deref(), Ok("apple" | "android")) {
-        let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").ok_or_else(|| std::io::Error::other("Missing OUT_DIR"))?);
-        std::fs::write(out.join("version.txt"), env!("CARGO_PKG_VERSION"))?;
-        foundation_resources::build::stage_from_cargo()?;
-{% if MOBILE_LAUNCH %}        let package = std::env::var_os("CARGO_MANIFEST_DIR").ok_or_else(|| std::io::Error::other("Missing CARGO_MANIFEST_DIR"))?;
+    if !cfg!(feature = "package-resources") && std::env::var_os("EWE_RESOURCE_TARGET").is_none() {
+        return Ok(());
+    }
+
+    let mut resources = foundation_resources::ResourceBundler::from_manifest("resources.toml")?;
+    resources.merge_resource_env()?;
+    resources.generated("version.txt", env!("CARGO_PKG_VERSION"))?;
+    let targets = resources.selected_targets()?;
+
+    if targets.android() {
+        let android = resources.android()?;
+        android.build()?;
+    }
+    if targets.ios() {
+        let ios = resources.ios()?;
+        ios.build()?;
+    }
+    if targets.desktop() {
+        let desktop = resources.desktop()?;
+        desktop.build()?;
+    }
+{% if MOBILE_LAUNCH %}    if targets.android() || targets.ios() {
+        let package = std::env::var_os("CARGO_MANIFEST_DIR")
+            .ok_or_else(|| std::io::Error::other("Missing CARGO_MANIFEST_DIR"))?;
         let public = std::path::PathBuf::from(package).join("../public");
         foundation_resources::build::launch::stage_from_cargo(&public)?;
-{% endif %}    }
-    Ok(())
+    }
+{% endif %}    Ok(())
 }

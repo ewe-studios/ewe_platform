@@ -8,7 +8,7 @@ publish = false
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
-{% if COMPOSED %}app_identity = { path = "../application" }
+{% if COMPOSED %}app_identity = { path = "../application", default-features = false }
 {% endif %}
 foundation_errstacks = { git = "https://github.com/{{ REPOSITORY }}.git", tag = "native-ui-v{{ VERSION }}" }
 foundation_ui_wire = { git = "https://github.com/{{ REPOSITORY }}.git", tag = "native-ui-v{{ VERSION }}" }
@@ -18,7 +18,9 @@ foundation_ui_runtime = { git = "https://github.com/{{ REPOSITORY }}.git", tag =
 uniffi = { version = "=0.32.2", default-features = false }
 
 [features]
-bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
+{% if COMPOSED == false %}default = ["package-resources"]
+package-resources = []
+{% endif %}bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
 
 [[bin]]
 name = "uniffi-bindgen"
@@ -26,6 +28,6 @@ path = "src/bin/uniffi-bindgen.rs"
 required-features = ["bindgen"]
 
 {% if COMPOSED == false %}[build-dependencies]
-foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", tag = "native-ui-v{{ VERSION }}", default-features = false, features = ["build"] }
+foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", default-features = false, features = ["build"] }
 
 {% endif %}[workspace]

@@ -4,7 +4,11 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+default = ["package-resources"]
+package-resources = []
+
 [build-dependencies]
-foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", tag = "native-ui-v{{ VERSION }}", default-features = false, features = ["build"] }
+foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", default-features = false, features = ["build"] }
 
 [workspace]

@@ -44,17 +44,40 @@ fn compose_every_selection_and_share_native_inputs() {
             assert_eq!(root.join(name).is_dir(), mask & (1 << i) != 0);
         }
         assert!(root.join("application/src/lib.rs").is_file());
-        assert!(root.join("application/resources.toml").is_file());
+        let resources = std::fs::read_to_string(root.join("application/resources.toml")).unwrap();
+        let targets: Vec<_> = ["web", "android", "ios"]
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| mask & (1 << i) != 0)
+            .map(|(_, name)| format!(r#""{name}""#))
+            .collect();
+        assert_eq!(
+            resources.lines().next().unwrap(),
+            format!("targets = [{}]", targets.join(", ")),
+        );
         assert_eq!(root.join("native-core/Cargo.toml").is_file(), mask & 6 != 0);
         let shared_manifest = std::fs::read_to_string(root.join("application/Cargo.toml")).unwrap();
         let shared_build = std::fs::read_to_string(root.join("application/build.rs")).unwrap();
+        assert!(shared_manifest.contains(r#"default = ["package-resources"]"#));
+        assert!(shared_build.contains("ResourceBundler::from_manifest"));
+        assert!(!shared_build.contains("resources.web()"));
         let shared_resource = shared_manifest
             .lines()
             .find(|line| line.starts_with("foundation_resources = "))
             .unwrap();
         let (resource_source, _) = shared_resource.split_once(", default-features = ").unwrap();
+        let revision = resource_source.split_once(r#"rev = ""#).unwrap().1;
+        let revision = revision.strip_suffix('"').unwrap();
+        assert!(revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
         if mask & 1 != 0 {
+            let web_build = std::fs::read_to_string(root.join("web/build.rs")).unwrap();
+            assert!(web_build.contains(".with_browser("));
+            assert!(web_build.contains("web.build()"));
             let web_manifest = std::fs::read_to_string(root.join("web/Cargo.toml")).unwrap();
+            assert!(web_manifest.contains(r#"web = ["dep:app_identity", "dep:wasm-bindgen"]"#));
+            assert!(web_manifest.contains(
+                r#"app_identity = { path = "../application", default-features = false, optional = true }"#
+            ));
             let browser_resource = web_manifest
                 .lines()
                 .find(|line| line.starts_with("foundation_resources = "))
@@ -82,23 +105,17 @@ fn compose_every_selection_and_share_native_inputs() {
                 assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
             }
             let core = std::fs::read_to_string(root.join("native-core/Cargo.toml")).unwrap();
+            assert!(core.contains(
+                r#"app_identity = { path = "../application", default-features = false }"#
+            ));
             let native_source = core
                 .lines()
                 .find_map(|line| line.strip_prefix("foundation_ui_native = "))
                 .unwrap()
                 .strip_suffix(" }")
                 .unwrap();
-            assert!(native_source.contains(r#"tag = "native-ui-v"#));
-            assert_eq!(
-                resource_source,
-                format!("foundation_resources = {native_source}")
-            );
+            assert!(native_source.contains(r#"tag = "native-ui-v0.1.2""#));
             assert!(!core.contains("foundation_resources"));
-        } else {
-            assert_eq!(
-                resource_source,
-                r#"foundation_resources = { version = "0.1.1""#
-            );
         }
         if mask & 2 != 0 {
             assert!(root.join("android/.gitignore").is_file());

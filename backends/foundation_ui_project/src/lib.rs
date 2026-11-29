@@ -57,7 +57,7 @@ impl LanguageSupport {
     ) -> std::result::Result<Box<dyn PackageConfigurator>, BoxedError> {
         match self {
             LanguageSupport::Plain | LanguageSupport::SimpleHTML => {
-                let mut params: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+                let mut params = mobile::release_values()?;
 
                 params
                     .entry(String::from("GITHUB_NAMESPACE"))
@@ -97,7 +97,7 @@ impl LanguageSupport {
                 )))
             }
             LanguageSupport::SimpleRust => {
-                let mut params: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+                let mut params = mobile::release_values()?;
 
                 params
                     .entry(String::from("PROJECT_NAME"))
