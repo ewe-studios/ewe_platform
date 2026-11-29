@@ -81,6 +81,20 @@ targets = ["web"]
         fs::read(root.join("desktop/custom.txt")).unwrap(),
         b"desktop producer"
     );
+
+    let relocated = resources
+        .desktop()
+        .unwrap()
+        .with_destination(root.join("desktop-override"))
+        .with_payload("payload")
+        .build()
+        .unwrap();
+    assert_eq!(relocated.directory, root.join("desktop-override/payload"));
+    assert_eq!(
+        fs::read(relocated.directory.join("version")).unwrap(),
+        b"1.0"
+    );
+    assert_eq!(fs::read(root.join("desktop/version")).unwrap(), b"1.0");
 }
 
 #[test]
