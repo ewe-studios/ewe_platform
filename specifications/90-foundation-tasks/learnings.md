@@ -485,3 +485,9 @@ The multi-package command with per-library locks can resolve a dependency before
 Package the libraries without embedded locks. Let the fresh consumer resolve and lock the full graph.
 Compare its selected package digests with the real archive digests. Check the registry manifest paths.
 The local registry keeps public upstream dependencies separate from the local first-party archive set.
+
+An occupied registry version can use older code than the checked-in package with the same version.
+Compare the dependency requirements and production source before reusing that version.
+The actual public Context archive lacks the clock and random number methods used by the current UI runtime.
+The actual public Core archive lacks the task and durable client interfaces used by current NetIO.
+Test the mixed graph before publishing dependent packages. [Release issue 1356](https://github.com/ewe-studios/ewe_platform/issues/1356)

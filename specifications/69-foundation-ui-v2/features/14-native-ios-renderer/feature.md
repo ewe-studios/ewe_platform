@@ -659,7 +659,8 @@ The Todo application and test targets skip extraction and preserve their bundle 
 The unsigned 0.1.5 candidate prepares both archives and verifies both starter builds.
 Its archived Swift package passes 32 tests. The archive uses the earlier starter project settings.
 The corrected TodoOnDevice suite passes five cases. The theme case requires its separate opt-in run.
-This replay uses the TodoOnDevice scheme. The earlier tag supplies independent TodoServer proof.
+The current TodoServer scheme passes its fresh-store Add test and its normal data-service test.
+The resulting server frame contains the remote task and excludes the on-device-only task.
 [Rotation issue 1339](https://github.com/ewe-studios/ewe_platform/issues/1339)
 [Xcode issue 1337](https://github.com/ewe-studios/ewe_platform/issues/1337) records the warning.
 The [acceptance audit](../../completion-audit.md#tagged-apple-cases-with-separate-fixtures) records the skipped cases and their separate fixtures.
@@ -667,7 +668,9 @@ The [acceptance audit](../../completion-audit.md#tagged-apple-cases-with-separat
 ## 10. Done when
 
 - [x] The package and starter README files are current. Its examples and validation commands pass.
-- [ ] Complete the current unsigned candidate build, starter verification, and iPhone simulator recipe without warnings.
+- [x] The current unsigned candidate builds both archives and verifies both starter builds.
+- [x] The current simulator replays prove the disjoint local and remote application behavior.
+- [ ] Complete the warning-free simulator check. [TodoServer warning issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355)
 - [x] Each invariant and scenario has current evidence in section 7 and the verification record.
 - [x] The Swift snapshots equal the reference snapshots for every conformance fixture.
 - [x] The simulator example adds, completes, and deletes a Todo. It checks filtering and the live count.

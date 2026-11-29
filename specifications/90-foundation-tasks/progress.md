@@ -701,3 +701,24 @@ A fresh standalone Cargo consumer resolves all selected first-party packages fro
 Its lock lists 28 first-party packages. Each version and digest matches the standard Cargo archive.
 The pinned Cargo `uat` check builds the native, resource and generator graph.
 The packages stay in the local proof registry.
+
+### Publish the independent Cargo prerequisites
+
+The public registry now serves the first seven verified packages from source `48999508e`.
+
+| Package | Version |
+| --- | --- |
+| `foundation_arrow` | 0.0.6 |
+| `foundation_compact` | 0.2.7 |
+| `foundation_macros` | 0.0.25 |
+| `foundation_ui_traits` | 0.0.6 |
+| `foundation_codegen` | 0.2.3 |
+| `foundation_ui_wire` | 0.0.7 |
+| `foundation_wasm` | 0.0.11 |
+
+Cargo verifies each package before upload.
+Each downloaded archive matches the public registry digest and the checked-in source revision.
+An ordinary Cargo consumer resolves all seven from crates.io. Its pinned `uat` check passes.
+The compatibility probe uses actual public archives for existing versions and local Cargo archives for pending versions.
+It fails in the new UI runtime and NetIO against the old public Context and Core packages.
+The remaining public package graph needs versions with the current APIs. [Release issue 1356](https://github.com/ewe-studios/ewe_platform/issues/1356)

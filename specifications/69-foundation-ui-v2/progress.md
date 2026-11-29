@@ -2946,3 +2946,12 @@ The direct runtime suite passes 188 tests. The additional tests cover live frame
 The strict native default and release task Clippy runs pass.
 The signed artifact selection and local release version changes land together.
 [Native release change](https://github.com/ewe-studios/ewe_platform/commit/6fbe90945)
+
+### Verify the two iPhone app stores
+
+Xcode 27.2 runs `testAddTaskToFreshServerStore` and `testOrdinaryDataService` on the iPhone 17 simulator.
+Both tests pass against fresh loopback services and the verified resource handoff.
+The final server frame includes `Server integration task` and excludes `Device-only task`.
+The separate TodoOnDevice run supplies the local application proof.
+The TodoServer build still reports two App Intents messages and an offline audio warning.
+[TodoServer warning issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355)

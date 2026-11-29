@@ -2175,3 +2175,7 @@ A mount without a protocol attribute can identify the same frame on its WebSocke
 The retired Arrow UI name emits a migration diagnostic when it receives the old payload.
 Keep that behavior separate from Arrow data in the typed wire body.
 The old App gate compares both codecs in `app_parity::Compared` at `f7cdbdb49`.
+
+Use the current server binary and data fixture with a fresh local store to verify TodoServer.
+The Xcode test selector replays the store and data cases without running the game.
+Read the final frame to distinguish a remote mutation from an on-device mutation.
