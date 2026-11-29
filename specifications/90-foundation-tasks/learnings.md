@@ -20,7 +20,8 @@ The guest workflow installs its task runner on the host.
 The guest uses its preinstalled shell for remote commands.
 A fresh local host install exposes both guest task commands outside the repository.
 The local SSH fixtures check command and runner behavior. A fresh macOS guest still needs its own check.
-The pinned local Rustdoc run finds dependency archives and separate metadata files. It still reports missing crates.
+The first combined run finds dependency archives and separate metadata files. Rustdoc still reports missing crates.
+The later isolated Rustdoc run passes for both crates.
 The integration tests pass before Rustdoc starts. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
 
 The old WebAssembly aliases select removed fixtures. The current build and test entries have different outputs.

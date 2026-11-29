@@ -17,7 +17,7 @@ The discovery and process tests pass on Linux and macOS. Specification 96 owns n
 Specification 91 owns the deferred native Windows resource staging check.
 The current migration review checks release package selection, guest prerequisites, and existing caller behavior.
 The local User Acceptance Testing (UAT) run passes 42 continuous integration tests and 20 task tests.
-The separate Rustdoc step fails on dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+The separate Rustdoc run passes. The first combined run fails in Rustdoc on dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
 The generic hosted archive install and the native macOS guest checks remain open.
 The legacy callers need owner decisions about output compatibility, publication inputs, and generator input format.
 [Windows resource staging](../91-windows-resource-staging/requirements.md) · [Remaining callers](migration.md#remaining-caller-changes)

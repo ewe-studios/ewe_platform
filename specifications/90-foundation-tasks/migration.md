@@ -141,11 +141,12 @@ Make and mise dispatch those operations to the same task set.
 Run the Foundation Tasks and continuous integration packages with the shared User Acceptance Testing (UAT) target directory.
 
 ```sh
-CARGO_TARGET_DIR=/Volumes/Outside/cargo-target cargo test --locked --profile uat -p foundation_ci -p foundation_tasks
+CARGO_TARGET_DIR=/Volumes/Outside/cargo-target cargo test --locked --profile uat -p foundation_ci -p foundation_tasks --tests
+CARGO_TARGET_DIR=/Volumes/Outside/cargo-target cargo test --locked --profile uat -p foundation_ci -p foundation_tasks --doc
 ```
 
 The macOS run passes 42 continuous integration tests and 20 task tests.
-The subsequent Foundation CI Rustdoc step fails with missing dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+The separate Rustdoc run passes. The first combined run fails in Rustdoc with missing dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
 
 - Install the host runner into an empty directory with `cargo install --locked --offline --profile uat --path backends/foundation_ci --root <directory>`.
   Run `foundation-ci --help` and both guest task help commands from that directory.
