@@ -161,7 +161,15 @@ pub(super) async fn run(ctx: TaskContext, args: Sign) -> TaskResult {
 }
 async fn sign(ctx: &TaskContext, args: Sign, keyring: Option<&Path>) -> TaskResult {
     let root = ctx.require::<NativeBuildEnv>()?.root().await?;
-    check_candidate(&root, &args.candidate, false).await?;
+    let candidate = check_candidate(&root, &args.candidate, false).await?;
+    let config = stage::candidate_config(&root)?;
+    if candidate.version != config.version
+        || candidate.repository.as_deref() != Some(config.repository.as_str())
+    {
+        return Err(TaskError::operation(
+            "Release configuration differs from the candidate",
+        ));
+    }
     let dir = root.join(args.candidate);
     let out = root.join(args.out);
     if out.exists() {
@@ -176,7 +184,6 @@ async fn sign(ctx: &TaskContext, args: Sign, keyring: Option<&Path>) -> TaskResu
     let temp = tempfile::tempdir_in(parent).map_err(TaskError::operation)?;
     let ready = temp.path().join("signed");
     fs::create_dir(&ready).map_err(TaskError::operation)?;
-    let config = stage::config(&root)?;
     stage::copy(
         &dir.join(&config.apple_archive),
         &ready.join(&config.apple_archive),
@@ -265,7 +272,7 @@ pub(super) async fn job(ctx: TaskContext, args: Job) -> TaskResult {
         TaskError::operation("Set the release key, fingerprint, repository, and tag")
     })?;
     let root = env.root().await?;
-    let cfg = stage::config(&root)?;
+    let cfg = stage::candidate_config(&root)?;
     if job.repository != cfg.repository || job.tag != format!("native-ui-v{}", cfg.version) {
         return Err(TaskError::operation(
             "The signing job requires the configured repository and release tag",

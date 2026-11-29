@@ -227,6 +227,108 @@ Verify that absence and other lookup failures retain their existing behavior.
 Verify that the recovery job rejects changed source, artifact, and candidate metadata before publication.
 [Issue 1267](https://github.com/ewe-studios/ewe_platform/issues/1267)
 
+## Register public starter checks in the native framework
+
+The native framework owns both public starter commands and their execution.
+The repository runner and the standalone native runner use the same release task set.
+This change affects command registration and execution. It has no screen design changes.
+
+- Register `native:release:test-ios-starter` and `native:release:test-android-starter` in `foundation_ui_native::tasks::release_set`.
+- Preserve command names, arguments, exit results, and existing Todo aliases.
+- Remove duplicate starter registrations and command forwarding through the Todo task executable.
+- Reuse shared device operations. Keep starter assertions and application fixtures with their respective examples.
+- Keep application-specific compatibility commands separate from framework release registration.
+- Test the framework registry directly and check both runner entry points for duplicate or missing commands.
+- Run the existing starter fixtures. Verify that the release commands can run without the Todo task manifest.
+
+### Proposed mobile library location
+
+Move the Android and Apple library source trees from `mobile/` to `backends/mobile/`.
+The generator reads its embedded starter templates from `backends/foundation_ui_project/templates/`.
+The release checks use the applications in `examples/mobile_starter/`.
+This directory change has no screen design changes.
+
+1. Assign one worker after the current release worker commits its changes to the affected files.
+2. Move the tracked library sources and tests. Exclude local build output.
+3. Update the root Swift manifest, Gradle paths, release tasks, build scripts, and active documentation.
+4. Check package archive contents, package names, version declarations, and the paths that select tests in continuous integration.
+5. Run the Apple library tests and Android library tests from the new locations.
+6. Build both starter applications through the existing native release commands.
+7. Verify that a clean checkout can build both library packages using the documented commands.
+
+### Swift distribution trial for Xcode
+
+Keep the existing Swift tag and its signed binary unchanged.
+Generate a package-only release commit in this repository for the next approved Swift release.
+Give that commit a new exact semantic version tag.
+Keep Swift development sources on the normal development branch.
+
+1. Export `Package.swift`, the required Swift and bridge sources, and their license files.
+2. Reference the versioned release binary by its URL and checksum.
+3. Keep the public Swift dependencies. Exclude development tools and all Git submodules.
+4. Let the generated Xcode project select the package URL and exact version from its Swift settings.
+5. Verify the release tree from an empty cache with default Git settings.
+6. Resolve packages in the Xcode graphical interface. Build and launch the generated application.
+7. Verify the resolved revision and binary checksum. Run the same checks with the framework command.
+
+The alternative moves development tool submodules behind an explicit bootstrap command.
+That option needs a separate review of the development and release build dependencies.
+
+```mermaid
+flowchart LR
+    Source[Swift and bridge sources] --> Tree[Package-only release commit]
+    Framework[Signed framework URL and checksum] --> Tree
+    Tree --> Tag[Exact Swift release tag]
+    Tag --> App[Generated Xcode project]
+```
+
+The release tag selects the package source. Its manifest selects the signed framework.
+The owner approves one public prerelease trial in this repository.
+The trial tag uses the published 0.1.2 sources, resources, public dependencies, and signed framework.
+The generated trial tree has no parent commit, tool submodules, or Git links.
+Measure Git object storage, checkout files, and binary download size separately.
+Record whether resolution contacts any tool or private repository.
+Use the empty `ewe-studios/ewe_ui_mobile` repository only if the same-repository distribution fails.
+Owner approval is required for a production tag or a change to the default starter pin.
+
+#### Trial result
+
+Xcode 27.2 resolves `0.1.2-ewe-swift-trial.1` from the public repository with default Git settings.
+The resolver starts with empty project directories and disables the shared repository cache.
+The exact revision is `6fb09203c52f3aa184a7de1a19ed8f447121be44`.
+The package contains 77 tracked files and 740,691 file bytes. The tree has no Git links.
+The Swift source and manifest match the published Swift 0.1.2 source revision.
+The Git mirror receives a 243,485,960-byte pack with 161,784 objects.
+The separate signed binary download is 244,597,827 bytes.
+The resolver fetches the public FlatBuffers dependency. It records no tool or private repository fetch.
+Xcode builds the starter for iPhone 17 with iOS 27.0. The simulator installs and launches the app.
+The example shows its reconnect screen because this trial has no local application server.
+The command-line run provides the empty-cache evidence. The graphical resolve check remains open.
+[Trial tag](https://github.com/ewe-studios/ewe_platform/tree/0.1.2-ewe-swift-trial.1)
+
+#### Resolve the existing Swift 0.1.2 package from the shell
+
+Run from the project directory. Use a new package directory for a clean checkout.
+Apply these settings only to commands that resolve the existing monorepo package.
+Use the same command with `build` in place of `-resolvePackageDependencies` to build.
+
+```bash
+package_dir=$(mktemp -d)
+env GIT_CONFIG_COUNT=5 \
+  GIT_CONFIG_KEY_0=submodule.tools/dawn.update GIT_CONFIG_VALUE_0=none \
+  GIT_CONFIG_KEY_1=submodule.tools/emsdk.update GIT_CONFIG_VALUE_1=none \
+  GIT_CONFIG_KEY_2=submodule.tools/llama.cpp.update GIT_CONFIG_VALUE_2=none \
+  GIT_CONFIG_KEY_3=submodule.tools/whisper.cpp.update GIT_CONFIG_VALUE_3=none \
+  GIT_CONFIG_KEY_4=submodule..agents.update GIT_CONFIG_VALUE_4=none \
+  xcodebuild -scmProvider system -resolvePackageDependencies \
+    -project App.xcodeproj -scheme App \
+    -disablePackageRepositoryCache \
+    -clonedSourcePackagesDirPath "$package_dir"
+```
+
+The Xcode graphical interface starts without these command settings.
+The trial package tree tests whether Xcode can resolve without them.
+
 ## Verify the public 0.1.2 packages again
 
 The protected recovery publishes the approved candidate and starts the public checks.

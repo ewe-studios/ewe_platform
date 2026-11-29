@@ -40,11 +40,17 @@ fn mobile_projects_select_their_host_and_preserve_existing_files() {
                 .unwrap()
                 .contains("foundation_resources"));
             let declaration = fs::read_to_string(provider.join("resources.toml")).unwrap();
+            let target = if platform == "ios-app" {
+                "ios"
+            } else {
+                "android"
+            };
+            assert!(declaration.contains(&format!(r#"targets = ["{target}"]"#)));
             assert!(declaration.contains("app/title.txt"));
             assert!(declaration.contains("generated = \"version.txt\""));
             assert!(fs::read_to_string(provider.join("build.rs"))
                 .unwrap()
-                .contains("stage_from_cargo"));
+                .contains("ResourceBundler::from_manifest"));
             assert_eq!(
                 fs::read_to_string(provider.join("assets/title.txt"))
                     .unwrap()

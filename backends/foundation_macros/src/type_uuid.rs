@@ -99,9 +99,7 @@ impl Parse for ExternalTypeUuidInput {
 
 /// Implement `TypeUuid` for an external/foreign type that you can't derive on.
 ///
-/// ```ignore
-/// foundation_macros::external_type_uuid!(std::time::Duration, "449a4224-4665-47ce-88a2-8d0310d20572");
-/// ```
+/// See the [runnable external type identifier example](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 pub fn external_type_uuid_impl(tokens: TokenStream) -> TokenStream {
     let ExternalTypeUuidInput { path, uuid_str } =
         syn::parse_macro_input!(tokens as ExternalTypeUuidInput);
@@ -130,14 +128,7 @@ pub fn external_type_uuid_impl(tokens: TokenStream) -> TokenStream {
 ///
 /// Enables heterogeneous messaging — multiple message types dispatched by UUID on one bus.
 ///
-/// ```ignore
-/// #[derive(MessageBox)]
-/// enum AppMessage {
-///     FileEvent(FileEvent),  // FileEvent must impl TypeUuid + Serialize + Deserialize
-///     Log(LogEntry),
-///     Raw(String),           // standard types with TypeUuid work too
-/// }
-/// ```
+/// See the [runnable heterogeneous message example](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 pub fn message_box_derive(input: TokenStream) -> TokenStream {
     let ast: DeriveInput = syn::parse(input).expect("MessageBox: failed to parse input");
     let name = &ast.ident;

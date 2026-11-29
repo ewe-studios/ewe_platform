@@ -37,7 +37,7 @@ optional = true
 # build.rs pattern uses (README Mode 1), driven per-service here.
 [build-dependencies.foundation_connectrpc_codegen]
 path = "../foundation_connectrpc_codegen"
-version = "0.0.6"
+version = "0.0.7"
 optional = true
 
 [build-dependencies.prost]
@@ -61,11 +61,11 @@ version = "0.0.19"
 
 [dependencies.foundation_core]
 path = "../foundation_core"
-version = "0.0.23"
+version = "0.0.24"
 
 [dependencies.foundation_context]
 path = "../foundation_context"
-version = "0.0.4"
+version = "0.0.5"
 
 [dependencies.foundation_deployment]
 path = "../foundation_deployment"

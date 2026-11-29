@@ -47,16 +47,15 @@ internal fun ChecklistRow(
     val delete = nodes.firstOrNull { it.kind == NodeKind.DESTRUCTIVE_BUTTON }
     ListItem(
         modifier = m,
-        headlineContent = {
-            Column { nodes.filter { it !== toggle && it !== delete }.forEach { child(it) } }
-        },
         leadingContent = toggle?.let { action -> {
             CheckmarkButton(action, record.flag(PropId.CHECKED)) {
                 bridge.send(EventId.TAP, action.id, action.props[PropId.VALUE]?.label.orEmpty())
             }
         } },
         trailingContent = delete?.let { action -> { child(action) } },
-    )
+    ) {
+        Column { nodes.filter { it !== toggle && it !== delete }.forEach { child(it) } }
+    }
 }
 
 @Composable

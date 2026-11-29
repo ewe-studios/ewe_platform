@@ -65,7 +65,7 @@ pub async fn find(
     let lines = Arc::new(Lines {
         state: Mutex::default(),
         matcher: Regex::new(pattern).map_err(TaskError::operation)?,
-        limit: ctx.require::<super::NativeBuildEnv>()?.query_bytes(),
+        limit: ctx.require::<crate::tasks::NativeBuildEnv>()?.query_bytes(),
         output: ctx.require::<TaskEnv>()?.output.clone(),
     });
     ctx.exec_with_output(command, lines.clone()).await?;

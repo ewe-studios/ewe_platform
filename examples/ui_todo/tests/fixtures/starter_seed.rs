@@ -40,7 +40,9 @@ pub async fn run(ctx: &TaskContext, url: &str) -> TaskResult {
         .arg(format!("x-ewe-hello: {}", URL_SAFE_NO_PAD.encode(&hello)))
         .args(["--data-binary", "@-"])
         .arg(format!("{}/action", url.trim_end_matches('/')));
-    let response = super::output::device_query(ctx, send.clone().private_input(hello)).await?;
+    let response =
+        foundation_ui_native::tasks::output::device_query(ctx, send.clone().private_input(hello))
+            .await?;
     let mut stream = None;
     inspect(&response, |frame| {
         let message = frame
@@ -85,8 +87,11 @@ pub async fn run(ctx: &TaskContext, url: &str) -> TaskResult {
     action.input = Some(Box::new(input));
     let mut req = FrameRequestT::default();
     req.action = Some(Box::new(action));
-    let response =
-        super::output::device_query(ctx, send.private_input(encode(req, stream, 1)?)).await?;
+    let response = foundation_ui_native::tasks::output::device_query(
+        ctx,
+        send.private_input(encode(req, stream, 1)?),
+    )
+    .await?;
     let mut received = false;
     inspect(&response, |frame| {
         let messages = frame

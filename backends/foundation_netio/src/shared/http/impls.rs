@@ -3428,12 +3428,7 @@ impl SimpleResponse<SendSafeBody> {
     #[must_use]
     pub fn into_parts_with_wake(
         self,
-    ) -> (
-        Status,
-        SimpleHeaders,
-        SendSafeBody,
-        Option<ReadWakeSource>,
-    ) {
+    ) -> (Status, SimpleHeaders, SendSafeBody, Option<ReadWakeSource>) {
         let Self(status, headers, body, source) = self;
         (status, headers, body, source)
     }
@@ -4674,10 +4669,7 @@ where
                 let decompression = self.bodies.decompression();
                 let decoding = super::decompression::response_decoding(&headers, &decompression);
                 let body_headers = headers.clone();
-                if matches!(
-                    &decoding,
-                    super::decompression::ResponseDecoding::Decode(_)
-                ) {
+                if matches!(&decoding, super::decompression::ResponseDecoding::Decode(_)) {
                     headers.remove(&SimpleHeader::CONTENT_ENCODING);
                     headers.remove(&SimpleHeader::CONTENT_LENGTH);
                 }
@@ -4838,16 +4830,17 @@ where
                     &decompression,
                 );
                 let cloned_stream = self.reader.clone();
-                let extracted = self.bodies.extract(body.clone(), cloned_stream).and_then(
-                    |generated| {
-                        super::decompression::decode_body(
-                            generated,
-                            decoding,
-                            &decompression,
-                            self.bodies.body_batch_size(),
-                        )
-                    },
-                );
+                let extracted =
+                    self.bodies
+                        .extract(body.clone(), cloned_stream)
+                        .and_then(|generated| {
+                            super::decompression::decode_body(
+                                generated,
+                                decoding,
+                                &decompression,
+                                self.bodies.body_batch_size(),
+                            )
+                        });
                 match extracted {
                     Ok(generated_body) => {
                         // once we've gotten a body iterator and gives it to the user
@@ -6407,13 +6400,8 @@ impl SimpleHttpBody {
                         .get(&SimpleHeader::TRANSFER_ENCODING)
                         .cloned()
                         .unwrap_or_default();
-                    let reader = ChunkedBodyReader::new(
-                        transfer_encoding,
-                        headers,
-                        stream,
-                        self.2,
-                        self.4,
-                    );
+                    let reader =
+                        ChunkedBodyReader::new(transfer_encoding, headers, stream, self.2, self.4);
                     let buffered = SharedByteBufferStream::rwrite(reader);
                     Box::new(SimpleSseIterator::new(parser_headers, buffered).with_limits(self.4))
                 } else {
@@ -6422,8 +6410,7 @@ impl SimpleHttpBody {
                             let bounded =
                                 SharedByteBufferStream::rwrite(std::io::Read::take(stream, len));
                             Box::new(
-                                SimpleSseIterator::new(parser_headers, bounded)
-                                    .with_limits(self.4),
+                                SimpleSseIterator::new(parser_headers, bounded).with_limits(self.4),
                             )
                         }
                         None => Box::new(
@@ -6451,8 +6438,7 @@ impl SimpleHttpBody {
                         None => Box::new(stream),
                     }
                 };
-                let decoded =
-                    super::decompression::decoding_stream(de_framed, &decoding, &self.5)?;
+                let decoded = super::decompression::decoding_stream(de_framed, &decoding, &self.5)?;
                 let buffered = SharedByteBufferStream::rwrite(decoded);
                 Box::new(SimpleSseIterator::new(parser_headers, buffered).with_limits(self.4))
             }
@@ -6498,27 +6484,24 @@ impl BodyExtractor for SimpleHttpBody {
                 if matches!(&decoding, super::decompression::ResponseDecoding::Decode(_)) {
                     parser_headers.remove(&SimpleHeader::CONTENT_ENCODING);
                 }
-                let line_feed_iterator: BoxedSendableIterator<LineFeed, BoxedError> =
-                    match decoding {
-                        super::decompression::ResponseDecoding::Unsupported(name) => {
-                            return Err(Box::new(HttpReaderError::UnsupportedContentEncoding(
-                                name,
-                            )));
-                        }
-                        super::decompression::ResponseDecoding::None => Box::new(
-                            SimpleLineFeedIterator::new(headers, stream).with_limits(self.4),
-                        ),
-                        decoding @ super::decompression::ResponseDecoding::Decode(_) => {
-                            let decoded = super::decompression::decoding_stream(
-                                stream, &decoding, &self.5,
-                            )?;
-                            let buffered = SharedByteBufferStream::rwrite(decoded);
-                            Box::new(
-                                SimpleLineFeedIterator::new(parser_headers, buffered)
-                                    .with_limits(self.4),
-                            )
-                        }
-                    };
+                let line_feed_iterator: BoxedSendableIterator<LineFeed, BoxedError> = match decoding
+                {
+                    super::decompression::ResponseDecoding::Unsupported(name) => {
+                        return Err(Box::new(HttpReaderError::UnsupportedContentEncoding(name)));
+                    }
+                    super::decompression::ResponseDecoding::None => {
+                        Box::new(SimpleLineFeedIterator::new(headers, stream).with_limits(self.4))
+                    }
+                    decoding @ super::decompression::ResponseDecoding::Decode(_) => {
+                        let decoded =
+                            super::decompression::decoding_stream(stream, &decoding, &self.5)?;
+                        let buffered = SharedByteBufferStream::rwrite(decoded);
+                        Box::new(
+                            SimpleLineFeedIterator::new(parser_headers, buffered)
+                                .with_limits(self.4),
+                        )
+                    }
+                };
                 Ok(SendSafeBody::LineFeedStream(Some(line_feed_iterator)))
             }
             Body::FullBody(headers, optional_max_body_size) => {

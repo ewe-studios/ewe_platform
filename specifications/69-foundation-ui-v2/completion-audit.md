@@ -1,8 +1,50 @@
 # Specification 69 completion audit
 
-## Remaining closure ledger, 28 November 2026
+## Current signoff against sections 8 and 9
 
-This review uses `resume/combined` at `67e2c59e0` and the live issue states.
+This table supersedes the earlier pending rows for the same checks.
+The historical sections retain their original source revisions and results.
+The [evidence index](#specification-wide-verification-index) covers all 36 feature documents.
+The two package tables contain 33 feature rows. Features 14, 16, and 37 have separate acceptance records.
+The feature index and directory both reserve number 18.
+
+### Section 8 feature verification
+
+| Gate | Latest evidence and remaining work |
+| --- | --- |
+| Workspace format and continuous integration plan | Pinned rustfmt passes after the mechanical correction at `e8c3b599e`. The full local package planner selects 139 packages on the follow-up branch. The earlier nested-lock failure stays in the historical ledger. [Format correction](https://github.com/ewe-studios/ewe_platform/commit/e8c3b599e) |
+| Local package checks | All 12 Feature 12 packages pass the macOS test loop without warnings after `9670a461e`. The production build and strict lint pass on the same package set. The diagnostic fixtures preserve their original snapshots. [Feature 12 verification](features/12-legacy-wire-retirement/feature.md#verification-record) · [Diagnostic workspace change](https://github.com/ewe-studios/ewe_platform/commit/9670a461e) |
+| Pinned tools and Linux test image | All three hosted tool checks exit zero at source `1f499f18c`. The scoped package revisions and counts appear below. The older two-package Linux run passes at `e76ccf1d5`. Linux at `05efba335` passes both strict HTTP lint recipes. The default recipe passes 251 tests. The `multi,quic` recipe passes 254 tests. Each has one ignored documentation example. The named route and security header tests pass. [Hosted HTTP job](https://github.com/ewe-studios/ewe_platform/actions/runs/46233967989/job/141256737147) Local macOS verifies both full HTTP recipes. [Hosted tool checks](#exact-pinned-tool-checks) · [Earlier passing package jobs](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661) |
+| Examples and behavior commands | The Feature 12 map verifies 40 historical scenarios and records two approved removals. Commit `bf37295f3` replaces 23 ignored historical fragments with runnable links. Commit `1b541d6a9` verifies default application and mount routing. Feature 16 runs 203 JavaScript checks and 12 TypeScript checks. The schema drift, Android host, and 32 macOS Swift tests pass. The reviewer signs off the Feature 12 and 16 story checklists. [Feature 12 review](features/12-legacy-wire-retirement/feature.md#reviewer-story-check) · [Feature 16 review](features/16-behaviour-matrix/feature.md#reviewer-story-check) |
+| Current Apple candidate and simulator recipe | On the follow-up branch, 42 native task tests pass. Published `0.1.2` and local candidate `0.1.5` have separate version roles. The candidate at `74d042bd` builds both archives, passes 32 Swift tests, and builds both starters. The corrected TodoOnDevice suite passes five tests with one separate theme case. TodoServer at `2f0a26288` builds without compiler warnings and passes the fresh-store Add, data-service, and offline audio tests. The server frame contains the remote task and excludes the local-only task. The reviewer signs off the Feature 14 story checklist. [TodoServer warning fix](https://github.com/ewe-studios/ewe_platform/commit/2f0a26288) · [Feature 14 review](features/14-native-ios-renderer/feature.md#reviewer-story-check) · [Rotation issue 1339](https://github.com/ewe-studios/ewe_platform/issues/1339) |
+| Native compiler and packaging checks | Kotlin host checks pass without the former callback and list item warnings at `6afbd734c`. Starter and Todo targets preserve bundle metadata after the Xcode correction at `a0f65568f`. Both default native lint and strict release task lint pass. The remaining platform recipes have separate results. [Kotlin fix](https://github.com/ewe-studios/ewe_platform/commit/6afbd734c) · [Xcode fix](https://github.com/ewe-studios/ewe_platform/commit/a0f65568f) |
+
+### Section 9 specification-wide criteria
+
+| Criterion | Latest evidence and remaining work |
+| --- | --- |
+| Feature coverage and runnable guides | The index accounts for all 36 features. Runnable guides, executable fixtures, and feature reports provide the evidence. Preserve the explicit pending gates in the section 8 table. [Feature index](requirements.md#7-feature-index) · [Evidence index](#specification-wide-verification-index) |
+| Independent iOS and Android Todo examples | The two examples in each native package pass the recorded remote-server and offline-local mutations at the native tag `b00b5e70c`. Current rotation replay remains separate from this architecture check. [Tagged Apple](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065108) · [Tagged Android](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065283) |
+| Decision D48 action scope | Feature 37 uses a remote action and shared filter across three hosts. The browser alone runs the web page script. Its twelve checks pass at `b22d81cd0`. The seven native host tests verify that the web script and its binding stay absent. [Todo acceptance](#feature-37-acceptance-ledger) |
+| Shared wire fixture | Rust, TypeScript, Swift, and Kotlin read the shared frame and validate their expected results. Feature 32 also checks named placement from the same frame inputs on four runtimes. [Shared frame checks](#features-14-16-and-32) · [Wire fixtures](features/01-wire-schema-and-codegen/feature.md) |
+| Native mount gate | The wire checks exclude both `HtmlMorph` and `ScriptNode` from native delivery. Browser-only operations remain available at the web gate. [Writer gate tests](../../backends/foundation_ui_wire/tests/writer_gate_tests.rs) |
+| Stream and data mounts | The current JavaScript run includes the live frame stream and data transport tests on the new wire. [Stream fixture](../../backends/foundation_wasm_ui/integration/test/live-frames.test.js) · [Data fixture](../../backends/foundation_wasm_ui/integration/test/components.test.js) |
+| Retired wire | The Rust compile-fail fixture rejects the retired interface. Current frames match the recorded output for all 19 prior operations. The browser tests report zero skips. [Retirement and equivalence](features/12-legacy-wire-retirement/example-scenarios.md#retired-operation-fixture-equivalence) |
+| Warning-free checks | The local format, Feature 12 package, and Feature 16 checks pass. The warning-free TodoServer simulator build closes issue 1355. The Apple test runner emits a separate console diagnostic. The exact hosted platform results remain in their own rows. [TodoServer issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355) · [Simulator diagnostic issue 1363](https://github.com/ewe-studios/ewe_platform/issues/1363) · [Reactor issue 1340](https://github.com/ewe-studios/ewe_platform/issues/1340) |
+
+### Publication and owner scope
+
+| Gate | Latest evidence and remaining work |
+| --- | --- |
+| Public native release | Native `0.1.2` is public at `b00b5e70c`. Its exact Swift tag resolves to `8f8a11572`. Both published tags match the signed record. The public verifier builds the device and simulator starters. The historical source keeps its Xcode diagnostics. The local candidate and signed workflow use separate version roles at `6fbe90945`. The native 0.1.5 candidate remains local. The published native and Swift tags keep their recorded revisions. [Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2) |
+| Clean generated public starters | The published generator `foundation_ui_project 0.1.0` creates PortNotebook outside the repository. Direct Gradle and Xcode builds resolve `foundation_resources 0.1.4` from crates.io and the public native packages at `0.1.2`. The two builds package matching title and version files. The Android emulator and iPhone 17 simulator render the reply from an independent endpoint. The generated Apple target emits an App Intents warning. [Closed starter issue 845](https://github.com/ewe-studios/ewe_platform/issues/845) · [Public build record](../90-foundation-tasks/progress.md#clean-public-applications) · [Generated target issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371) |
+| Published browser resource dependency | The integrated browser fixture passes with the matching local archive. The public npm registry dependency remains open. This proof uses the approved resource staging and preserves the separate publication gate. [Browser archive issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315) |
+| Todo resource staging and public Cargo archives | Both native packages contain the exact resource bytes during overlapping builds. The web files retain their digests. The hosted dry run at `2a018df01` packages the four previously failing manifests. [Resource verification](../90-foundation-tasks/progress.md#platform-resource-preparation) · [Hosted packaging job](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) |
+| Deferred physical accessibility | The owner defers physical iPhone VoiceOver Delete activation, countdown speech and focus. The physical launch, graphics and audio checks below remain recorded. [Deferred issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
+
+## Historical closure ledger, 28 November 2026
+
+This review records the state of `resume/combined` at `67e2c59e0`. It is superseded wherever the current tables give a newer result.
 Use the [specification-wide criteria](requirements.md#9-success-criteria-spec-wide) and the evidence below.
 The 36 indexed features and their verified scenarios remain in the checkpoints.
 
@@ -10,7 +52,7 @@ The 36 indexed features and their verified scenarios remain in the checkpoints.
 
 | Gate | Remaining proof |
 |---|---|
-| Affected platform recipes and pinned tools | Apply the [accepted coverage ledger](#completed-baseline-and-scoped-follow-up) to the current revision. Run the outstanding Linux and macOS recipes and the pinned toolchain checks. Match the compiled inputs to each result. The baseline completes with earlier failures. [Baseline run](https://github.com/ewe-studios/ewe_platform/actions/runs/46063284113) |
+| Affected platform recipes and pinned tools | The pinned tool check passes on Linux, macOS, and Windows. All nine database recipes pass. Five Linux baseline packages pass on the replay. The current Linux HTTP and Todo run stops at a stale sandbox demo lock. See the [exact source revisions and test counts](#exact-pinned-tool-checks). |
 | macOS Hypertext Transfer Protocol (HTTP) | The hosted package recipes pass 248 default and 251 `multi,quic` tests. The slow event-stream case passes in both recipes. Each recipe has one existing ignored documentation test. [Hosted job](https://github.com/ewe-studios/ewe_platform/actions/runs/46122965004/job/140911712754) · [Issue 546](https://github.com/ewe-studios/ewe_platform/issues/546) |
 | Windows HTTP and browser | Windows HTTP passes both portable recipes with 82 tests each. The plan now enables those recipes. Unix serves HTTP with the existing server tests. The portable browser recipe passes on Windows. The combined plan still needs that recipe. [Issue 531](https://github.com/ewe-studios/ewe_platform/issues/531) · [Portable recipes](https://github.com/ewe-studios/ewe_platform/issues/1203) · [Browser fixture](https://github.com/ewe-studios/ewe_platform/issues/1210) |
 | Windows database and Todo server | The current Windows tests pass 13 libSQL and 44 file-store checks. The production Todo binary binds, writes, restarts, and reads its saved record. Issues 519 and 1194 close. The full package recipes have a separate run. [Current coverage](#current-storage-and-todo-platform-checks) |
@@ -22,23 +64,36 @@ The 36 indexed features and their verified scenarios remain in the checkpoints.
 | Gate | Remaining action |
 |---|---|
 | Public native release and starters, Features 19, 21, 22, and 24 | The owner approves 0.1.2 at the exact candidate revision after credential setup. The release administrator must configure the protected environment and credentials. Name an authorized release reviewer or team. The unsigned preview passes. After publication, verify the public checksums and resolve both clean starters using public sources. [Release prerequisites](features/19-native-package-releases/release-prerequisites.md) · [Issue 845](https://github.com/ewe-studios/ewe_platform/issues/845) |
-| Physical iPhone launch and VoiceOver | Verify the first launch, Delete action activation, and countdown announcements on an authorized iPhone. The simulator evidence records splash artwork, speech, and modal focus. [Launch issue 831](https://github.com/ewe-studios/ewe_platform/issues/831) · [Speech issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
-| Physical graphics and sound, Features 34 through 36 | Verify device presentation and transfer of the host texture on physical mobile hardware. The owner hears game sound on both phones. Verify the output route, each cue, mute, and interruption. Emulator evidence includes the 2400 by 1080 play and return and about 40 decibels of attenuation. Watch the intermittent focus failure on the next applicable run. [Physical results table](#mobile-release-and-graphics-evidence) · [Issue 1146](https://github.com/ewe-studios/ewe_platform/issues/1146) |
+
+### Completed physical device checks
+
+The iPhone 13 Pro launches signed Todo On Device and Todo Server applications.
+Todo Server connects to the Mac loopback server through the wired relay and shows its live controls.
+The launch comparison records the static launch image and the live Todos screen after continuation.
+[Todo Server check](https://github.com/ewe-studios/ewe_platform/commit/d449584a6) · [Launch comparison](https://github.com/ewe-studios/ewe_platform/commit/98c4ec2b2)
+
+The iPhone Metal test passes on the original host device and checks the presented pixel.
+The Samsung test passes its Vulkan texture handoff and checks the blue pixel in the host window.
+Three Samsung replays return from the landscape game to Todos.
+The Samsung audio probe checks the speaker route, separate audio cues, mute, and an interruption.
+The owner confirms hearing Mathalley on the iPhone and Samsung.
+[iPhone Metal check](https://github.com/ewe-studios/ewe_platform/commit/823a77789) · [Samsung checks](https://github.com/ewe-studios/ewe_platform/commit/6f647a125)
 
 ### Recorded historical clauses and decisions
 
 | Clause | Evidence and decision |
 |---|---|
-| Feature 12 section 10 requires four commits and no skipped or weakened tests. | The dated record shows more than four commits and 42 ignored tests. The original HTTP verification was focused. The owner accepts the extra commits. The ignored cases and warning-free coverage still need evidence. [Feature 12 criteria](features/12-legacy-wire-retirement/feature.md#10-done-when) |
-| Feature 14 section 10 leaves the command, per-scenario, and story checklist unsigned. | Use the Swift host, integrated simulator, and scenario results below. Feature 21 supersedes the sibling Swift package path. Record the integrated command mapping after the affected verification. [Feature 14 criteria](features/14-native-ios-renderer/feature.md#10-done-when) |
-| Feature 16 section 10 requires identical behavior logic and a marker-only source diff. | All 14 JavaScript bodies match across `dd15675cf`. The change also updates imports, string delimiters, and scope. The owner accepts those additional edits. Keep the scenario and command checks. [Feature 16 criteria](features/16-behaviour-matrix/feature.md#10-done-when) |
-| D48 and the older mobile features describe a rejected second Delete. | Feature 32 makes repeat requests for the same deletion safe. The current browser and Android checks require successful repeat deletion. An unknown record still returns an error. Record the later acceptance contract against the older wording. [D48](requirements.md#2-decisions) · [Feature 32 deletion](features/32-portable-view-targets/feature.md#optimistic-deletion) |
+| Feature 12 section 10 requires four commits and no skipped or weakened tests. | The dated record shows more than four commits and 42 ignored tests. The original HTTP verification was focused. The owner accepts the extra commits. The later case map verifies 40 examples. The owner approves removal of two obsolete examples. The current command gate remains open. [Feature 12 criteria](features/12-legacy-wire-retirement/feature.md#10-done-when) |
+| Feature 14 section 10 leaves the command, per-scenario, and story checklist unsigned. | Feature 21 supersedes the sibling Swift package path. The integrated command mapping and exact simulator cases appear below. [Feature 14 criteria](features/14-native-ios-renderer/feature.md#10-done-when) |
+| Feature 16 section 10 requires identical behavior logic and a marker-only source diff. | All 14 JavaScript bodies match across `dd15675cf`. The change also updates imports, string delimiters, and scope. The owner accepts those additional edits. The scenario and command evidence appears below. [Feature 16 criteria](features/16-behaviour-matrix/feature.md#10-done-when) |
+| D48 and the older mobile features describe a rejected second Delete. | Feature 32 makes repeat requests for the same deletion safe. The current browser and Android checks require successful repeat deletion. An unknown record still returns an error. The earlier decision row stays as a historical record. [D48](requirements.md#2-decisions) · [Feature 32 deletion](features/32-portable-view-targets/feature.md#optimistic-deletion) |
 
 Use the [scenario records](#unsigned-feature-12-14-and-16-checks) with the Story-Driven Specification checklist.
 The checklist requires a test with a named observable result for each invariant and scenario.
 
 ### Open follow-ups with recorded scope
 
+- The owner defers physical iPhone VoiceOver checks from this closeout. Delete activation, countdown speech, and focus remain open in [issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168).
 - Feature 11 defers general snapshot replacement. The Todo replay window is bounded and verified. [Replay scope](#replay-backlog-scope) · [Issue 548](https://github.com/ewe-studios/ewe_platform/issues/548)
 - The approved mobile release uses the versioned Git source. Clean public checkout still needs verification. Track the large nested checkout, raw template discovery diagnostic, and composed Android output warning during that proof. [Issue 1200](https://github.com/ewe-studios/ewe_platform/issues/1200) · [Issue 1201](https://github.com/ewe-studios/ewe_platform/issues/1201) · [Issue 1178](https://github.com/ewe-studios/ewe_platform/issues/1178)
 - The platform command registry lock and workspace crate publication retain separate gates. The native starter uses the approved Git, Maven, and Swift inputs. [Issue 672](https://github.com/ewe-studios/ewe_platform/issues/672) · [Issue 883](https://github.com/ewe-studios/ewe_platform/issues/883)
@@ -48,6 +103,7 @@ The checklist requires a test with a named observable result for each invariant 
 
 ## Acceptance reconciliation, 28 November 2026
 
+This checkpoint records earlier status. Use the current signoff table for open gates.
 The owner accepts the extra Feature 12 commits and the Feature 16 import, delimiter, and scope changes.
 Both decisions retain the required behavior and passing tests.
 The records below distinguish what the tests prove from the remaining checks.
@@ -71,8 +127,11 @@ The original record has no per-test output. Matching the aggregate to these sour
 | `foundation_macros/src/wasm_test.rs` | 2 | Both examples document WebAssembly test setup. The aggregate provides no results for the two exact forms. |
 | `foundation_signals/src/context.rs` | 1 | The macro and signal fixtures exercise callback dispatch. The ignored example still needs an exact test for its HTML button and state update. |
 
-The historical run of the WebAssembly host tests does not cover two ignored examples in the separate WebAssembly UI crate.
-The no-skip and no-weaken clause remains open. The removed operation tests also require an equivalence check against their replacements.
+The [case map](features/12-legacy-wire-retirement/example-scenarios.md) resolves each historical example.
+Forty examples pass. The owner approves removal of two obsolete examples.
+Two additional WebAssembly user interface (UI) fixtures pass the theme and mount scenarios.
+The retired 19 operations match their recorded document and registry effects on current frames.
+The table above records the gaps before that verification. The current command and specification checklist remain separate.
 [Historical source](https://github.com/ewe-studios/ewe_platform/tree/04561dcddab7c78a91180378e0cc8d65fc4e02db) · [Final migration record](progress.md#feature-12-final-verification-and-feature-19-local-candidate)
 
 ### Features 14, 16, and 32
@@ -80,13 +139,30 @@ The no-skip and no-weaken clause remains open. The removed operation tests also 
 | Requirement | Verified result | Remaining proof |
 | --- | --- | --- |
 | Feature 14 integrated command path | The tag preview uses `native:bindings:sync-ios --check`, `native:release:prepare`, `native:release:verify`, and `native:todo:test-ios`. These perform the checks that the former sibling package commands described. The Swift package passes 30 tests. The iPhone Todo suites pass 11 and skip six. | Keep the original warning-free clause open for the remaining command and dependency checks. Public resolution belongs to Feature 19. |
-| Feature 14 stored frames and channel lifecycle | `ConformanceTests` checks tree, column, replacement, known behavior, and native snapshots. `RendererTests` checks malformed input, row continuation, one capabilities callback, observation, and channel resume. `MobileOperationTests` checks mount and command handling. | Map any skipped simulator tests to their fixtures. Cover the exact event scenarios that the existing tests do not assert. |
-| Feature 14 event state | `testEventUsesStateOnControlAndReportsFailure` checks the control state, the parent identity, and an unbound tap. `testCustomSignedStateSurvivesWireAndAction` checks the signed bytes in a fixed frame and request. | The fixed request does not prove a second tap uses a fresh attachment. Verify changed attachment, empty child state, and nil immediate reply with a later socket frame. |
-| Feature 16 shared dispatch | The targeted browser and component suites pass 176 tests with one legacy fixture skipped at `9b18cf155`. The two platform checks and their Python unit test pass at that revision. The earlier source comparison records all 14 matching bodies. | Retain the Rust lowering, matrix, version-gate, and native binding checks. Keep the command and story checklist open until current recipe evidence and the one legacy fixture are reconciled. |
-| Feature 32 named placement | Rust `portable_targets_use_the_same_frames_on_each_platform`, Swift `testPortableTargets`, Kotlin `portableTargets`, and the browser placement fixture use the shared inputs. They cover validation, sibling isolation, replacement, and name reuse. | Retain the independent shared endpoint and count evidence for native and web. A placement fixture alone does not check live delivery. |
-| Feature 32 Delete and countdown | The current `server_owns_mutations_and_replays_confirmed_deletions` contract accepts an already confirmed deletion and rejects an unknown identifier. The feature records separate web, iPhone simulator, and Android countdown checks. | Keep the original second-delete rejection as historical wording. Physical iPhone speech cadence and focus need the device handoff in issue 1168. |
+| Feature 14 stored frames and channel lifecycle | `ConformanceTests` checks tree, column, replacement, known behavior, and native snapshots. `RendererTests` checks malformed input, row continuation, one capabilities callback, observation, and channel resume. `MobileOperationTests` checks mount and command handling. | Use the separate fixture results below for the six tagged skips. |
+| Feature 14 event state | `testEventUsesStateOnControlAndReportsFailure` checks the control state, the parent identity, and an unbound tap. `testCustomSignedStateSurvivesWireAndAction` checks the signed bytes in a fixed frame and request. | `testTapReadsFreshAttachmentAndLaterChannelFrame` passes on the simulator. It covers changed attachment, empty sibling state, and a later frame after a nil reply. |
+| Feature 16 shared dispatch | The targeted browser and component suites pass 176 tests with one legacy fixture skipped at `9b18cf155`. The earlier source comparison records all 14 matching bodies. The current browser integration and component suites pass 199 tests with zero skips. | The dispatch tests cover cleanup, remount, unknown identities, and continuation. The Rust regression covers rejection of an unknown name during lowering. The warning-free command gate remains open. |
+| Feature 32 named placement | Rust `portable_targets_use_the_same_frames_on_each_platform`, Swift `testPortableTargets`, Kotlin `portableTargets`, and the browser placement fixture use the shared inputs. They cover validation, sibling isolation, replacement, and name reuse. | The three-platform run displays one count from one server. All full applications load the same initial route. |
+| Feature 32 Delete and countdown | The current `server_owns_mutations_and_replays_confirmed_deletions` contract accepts an already confirmed deletion and rejects an unknown identifier. The feature records separate web, iPhone simulator, and Android countdown checks. | Keep the original second-delete rejection as historical wording. The physical iPhone speech and focus checks stay in issue 1168 as a deferred follow-up. |
 
 [Tagged macOS tests](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065108) · [Tagged Android tests](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065283) · [Feature 32](features/32-portable-view-targets/feature.md) · [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168)
+
+### Tagged Apple cases with separate fixtures
+
+The [tagged macOS test job](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065108) skips six tests that need extra inputs.
+The tag still records 11 passing Todo tests. The separate runs below supply the additional evidence.
+
+| Test | Required input | Recorded result |
+| --- | --- | --- |
+| `testThemeReviewScreens` | Turn on the theme review flag. | The iPhone simulator passes all three theme reviews. [Theme record](features/31-explicit-control-tags/feature.md#verification) |
+| `testInstalledBundleReader` | Supply the installed bundle path and the expected digest. | Chrome, iPhone, and Android read the same icon bytes. [Resource record](../90-foundation-tasks/progress.md#feature-3-resource-staging-and-reads) |
+| `testBrowserPeerUpdatesRowsWithoutReplacingFilterOrDraft` | Start the isolated server and the browser peer driver. | The iPhone receives the peer update and retains the filter and draft. [Peer check](progress.md#feature-37-three-host-verification) |
+| `testCountPublishedToOpenMobileAndWebViews` | Start a browser and a second native peer. | All three platforms display the shared count update. [Count check](progress.md#feature-32-portable-view-targets) |
+| `testIndependentWebSocket` | Supply a WebSocket echo endpoint and a Todo server. | iPhone and Android exchange text and binary data. Each then receives a count on the action socket. [Socket check](progress.md#independent-native-websocket-service) |
+| `testMathalleyKeepsTheServerSubscription` | Supply an isolated server and a second Todo client. | The iPhone receives a peer update during play and restores the rows, filter, and count. [Game check](features/36-mathalley-game-view/feature.md) |
+
+The [renderer regression commit](https://github.com/ewe-studios/ewe_platform/commit/829a36947) records the fresh action state and behavior dispatch tests.
+The owner-deferred physical VoiceOver checks remain in issue 1168.
 
 ### Platform evidence scope
 
@@ -218,7 +294,9 @@ See the [asset path contract](features/37-todo-server-build-and-state/feature.md
 - The [replay backlog scope](#replay-backlog-scope) explains the deferred general snapshot requirement.
 - Keep unrelated task commands and dependency cleanup outside this queue. Record an external dependency only when a named acceptance check needs it.
 
-## Unsigned Feature 12, 14, and 16 checks
+## Earlier Feature 12, 14, and 16 checks
+
+This table records the checks before the [acceptance reconciliation](#acceptance-reconciliation-28-november-2026).
 
 | Feature and requirement | Evidence | Remaining check |
 |---|---|---|
@@ -350,17 +428,17 @@ Physical device checks require their own results.
 |---|---|---|
 | 15. Android renderer | The Kotlin conformance reader matches six shared fixtures. The Android 36 emulator verifies repeated delete, and Feature 37 verifies the live list and actions. | The native preview checks the packaged renderer. |
 | 19. Native releases | The version 0.1.2 preview builds both starters on Apple and installs both Todo applications on Android. [Hosted preview](https://github.com/ewe-studios/ewe_platform/actions/runs/46060536936) | Public registry and release artifacts were absent at the dependency check. Publication requires release approval and the public consumer replay. [Issue 845](https://github.com/ewe-studios/ewe_platform/issues/845) |
-| 21. Apple package | The Apple preview builds the staged package and independent starters. The iPhone simulator runs offline and server Todo paths. | Public resolution and the physical device checks have their own release gates. |
+| 21. Apple package | The Apple preview builds the staged package and independent starters. The iPhone simulator runs offline and server Todo paths. | Public package resolution still requires the release check. |
 | 22. Android package | The preview uses native provider outputs for both Android architectures. It assembles, installs, and checks both Todo applications. [Issue 837](https://github.com/ewe-studios/ewe_platform/issues/837) | Resolve the starter from the public Maven package after publication. |
-| 23. Themes | The feature record keeps the mobile theme captures. The Android recording checks Add, filters, Complete, Reopen, and Delete with TalkBack. The iPhone recording checks the spoken modal and resume controls. | Confirm physical VoiceOver Delete activation and countdown cadence. [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
+| 23. Themes | The feature record keeps the mobile theme captures. The Android recording checks Add, filters, Complete, Reopen, and Delete with TalkBack. The iPhone recording checks the spoken modal and resume controls. | The owner defers physical VoiceOver Delete activation and countdown cadence from this closeout. [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
 | 24. Templates | The platform generator produces four projects. Both generated on-device counters advance with networking disabled. The package-only starters run against the staged packages. | Verify a clean public install with the release packages. |
 | 25. WebSocket actions | The independent native socket check exchanges text and binary messages and closes its socket. The action socket still receives the rendered count. Both native apps recover a dropped Add. | The preview checks the packaged native hosts. |
 | 26. Connect transport | The transport tests check split exchanges and independent failures. The browser sends its remote call without a request for the local dialog. Both native Feature 37 fixtures receive the typed value and error. | The hosted native and browser UI jobs cover the consumers. The direct transport package uses its nightly job. |
-| 32. Named targets | The Todo migration uses named targets. The Android test checks countdown focus, a live peer update during the pause, persistence across restart, and resumed input. [Issue 714](https://github.com/ewe-studios/ewe_platform/issues/714) | Physical speech verification stays with issue 1168. |
+| 32. Named targets | The Todo migration uses named targets. The Android test checks countdown focus, a live peer update during the pause, persistence across restart, and resumed input. [Issue 714](https://github.com/ewe-studios/ewe_platform/issues/714) | Physical VoiceOver speech and focus stay with deferred issue 1168. |
 | 33. Replay recovery | Chrome, the iPhone simulator, and the Android emulator recover a discarded history with one replacement snapshot. All three apply the next committed update. The native apps also recover a live socket drop and confirm the pending action. | The hosted browser, native, and Todo package jobs cover their respective recovery tests. |
-| 34. Rust-owned graphics | The Android emulator and iPhone simulator present two targets. The iPhone test rejects an oversized extent before the next valid presentation. Chrome verifies rendered pixels on the Apple Metal 3 adapter. | Physical phone presentation still needs a device. |
-| 35. Host-owned graphics | The iPhone simulator and Android emulator process the host texture on its original device. Chrome delays the completion fence. The Linux graphics tests cover cancellation, lost devices, stale generations, and returned leases. | A physical mobile device grant still needs its own run. |
-| 36. Mathalley | Chrome, the iPhone simulator, and the Android emulator verify input and Todo updates during play. The Android digital output contains the game notes and measures about 40 decibels of attenuation when muted. The 2400 by 1080 replay scores and returns to Todos. | The intermittent Android focus timeout remains under issue 1146. Physical speaker playback and interruption checks still need a phone. |
+| 34. Rust-owned graphics | The Android emulator and iPhone simulator present two targets. The iPhone test rejects an oversized extent before the next valid presentation. Chrome verifies rendered pixels on the Apple Metal 3 adapter. | The physical texture and presentation results appear in the [completed checks](#completed-physical-device-checks). |
+| 35. Host-owned graphics | The iPhone simulator and Android emulator process the host texture on its original device. Chrome delays the completion fence. The Linux graphics tests cover cancellation, lost devices, stale generations, and returned leases. | The physical iPhone Metal and Samsung Vulkan tests pass. |
+| 36. Mathalley | Chrome, the iPhone simulator, and the Android emulator verify input and Todo updates during play. The Android digital output contains the game notes and measures about 40 decibels of attenuation when muted. The 2400 by 1080 replay scores and returns to Todos. | The physical Samsung speaker and interruption results pass. The intermittent emulator focus timeout stays in issue 1146. |
 
 The mobile graphics rechecks each pass three tests. The Android recheck uses the previously built isolated framework package.
 The iPhone simulator recheck uses the current Swift fixture and the staged native archive.
@@ -476,12 +554,8 @@ Feature 19 retains the public package installation gate.
 
 ### Physical device checklist for Todo
 
-The available device inventory contains five iPhone simulator entries and one Android emulator.
-No physical test device is available.
-
-- Use the [physical Todo handoff](features/23-native-design-and-themes/feature.md#physical-iphone-todo-handoff) for launch and VoiceOver Delete. It covers issues 831 and 1168.
-- Use the [physical countdown handoff](features/32-portable-view-targets/feature.md#physical-iphone-countdown-handoff) for speech and focus in issue 1168.
-- Use the [physical sound handoff](features/36-mathalley-game-view/feature.md#physical-phone-sound-handoff) for speaker playback, interruptions and close behavior.
+The [completed physical checks](#completed-physical-device-checks) record launch, server access, graphics, rotation, and audio.
+The deferred VoiceOver checks stay in the [Todo handoff](features/23-native-design-and-themes/feature.md#physical-iphone-todo-handoff) and [countdown handoff](features/32-portable-view-targets/feature.md#physical-iphone-countdown-handoff).
 
 ### Candidate and local package coverage
 
@@ -525,7 +599,7 @@ The Todo server test starts its production binary and reads a persisted Todo aft
 | File store, macOS | The six compiled targets pass 43 tests. The atomic write test passes on retry with its temporary directory on a volume with free space. |
 | Todo server, macOS | The local process test passes with the production binary. It sends a mutation over a loopback connection and checks the saved record after restart. |
 | Todo server, Windows | `30dadd7f8` passes the process test with the normal binary. It binds, writes, reads, restarts, and reads the saved record. [Job](https://github.com/ewe-studios/ewe_platform/actions/runs/46147156038/job/140985627669) |
-| Current package and toolchain jobs | The first run stops at the nested lock check. The local project lock check passes all 37 tracked locks after the repair. The exact hosted package and tool results remain pending. [Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/46147420114/job/140986436958) · [Retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659) |
+| Current package and toolchain jobs | The first run stops at the nested lock check. The local project lock check passes all 37 tracked locks after the repair. Hosted Plan passes the same 37 checks. The package and toolchain results appear below. [Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/46147420114/job/140986436958) · [Retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659) |
 
 The preview commits change the workflow only after the listed source commits.
 The Windows workflow uses a short Cargo home and keeps the pinned Durable Streams Git revision.
@@ -540,7 +614,7 @@ Number 18 is reserved. The combined count is 36.
 
 | Indexed features | Current evidence and gap |
 | --- | --- |
-| 01–13, 17, 20, and 27–31 | The package table identifies an example or test for each feature and its package job. Some older jobs cover earlier source. Read the exact results in the revision table before reusing them. Feature 12 keeps its documentation-case verification open. Feature 17 needs the host checks below. [Package evidence](#package-examples-and-parity-evidence) · [Revision coverage](#completed-baseline-and-scoped-follow-up) |
+| 01–13, 17, 20, and 27–31 | The package table identifies an example or test for each feature and its package job. Some older jobs cover earlier source. Read the exact results in the revision table before reusing them. Feature 12 records its 40 passing documentation cases and two owner-approved removals. Feature 17 uses the host checks below. [Package evidence](#package-examples-and-parity-evidence) · [Revision coverage](#completed-baseline-and-scoped-follow-up) |
 | 15, 19, 21–26, and 32–36 | The mobile table identifies the native package, screen, or device proof. The approved public consumers and physical device steps have separate check records. [Mobile evidence](#mobile-release-and-graphics-evidence) · [Release prerequisites](features/19-native-package-releases/release-prerequisites.md) |
 | 14, 16, and 37 | The renderer and behavior records give the focused regression checks. The Todo acceptance record gives the shared action checks. The current platform table gives the added Windows server result. [Acceptance reconciliation](#acceptance-reconciliation-28-november-2026) · [Todo acceptance](features/37-todo-server-build-and-state/feature.md) · [Current platform evidence](#current-storage-and-todo-platform-checks) |
 
@@ -564,6 +638,44 @@ The Linux and Windows checks follow the approved scope for those hosts.
 The Linux follow-up selects all six packages that failed in the baseline.
 It includes the current Todo request logger and action test fixes.
 Its source revision is `0b81fc978`. The workflow-only commit is `732efd12c`.
-The six package results remain pending.
+Five package jobs pass. The Todo job passes strict Clippy and fails the server restart test.
+That run precedes the bootstrap fix in `c7ab4d38f`.
+
+| Linux package | Tests passed by recipe | Ignored by recipe |
+| --- | --- | --- |
+| `foundation_ui_wire` | 96 default, 102 reference | 0, 0 |
+| `foundation_wasm_ui` | 116 default, 118 tasks and build hook | 2, 2 |
+| `foundation_ui_components` | 56 | 2 |
+| `foundation_resources` | 12 mobile launch, 10 browser package | 0, 0 |
+| `foundation_ui_runtime` | 94 | 2 |
+
+The ignored cases in these jobs are documentation tests. Keep them visible in the recipe totals.
+The current master changes the workspace lock and the runtime development dependency on `foundation_auth`.
+The five passing jobs apply to their recorded source revision.
+
+The database reruns use source revision `fb52b6178`.
+The object store race sends 20 writes and checks the saved winner.
+Its fixture waits for two conditional requests before either write can proceed.
+
+| Database host | Default | libSQL | Testing |
+| --- | --- | --- | --- |
+| Linux | 268 | 297 | 268 |
+| macOS | 268 | 297 | 268 |
+| Windows | 256 | 275 | 256 |
+
+All nine database recipes pass with zero ignored tests.
+[Linux and macOS database](https://github.com/ewe-studios/ewe_platform/actions/runs/46153479222) · [Windows database](https://github.com/ewe-studios/ewe_platform/actions/runs/46152582208)
+
+The earlier Linux HTTP rerun passes both strict lint recipes.
+Both test recipes fail while waiting for a delayed request body.
+The current run tests HTTP and Todo at master revision `2568886b0`.
+It includes the Linux descriptor registration fix and the Todo server bootstrap fix.
+The delayed request body test passes locally on macOS and Linux at this revision.
+The Linux result uses the pinned compiler in the cached continuous integration image.
+The two local macOS Todo process tests also pass.
+They check safe request logging and recovery of a saved record after a restart.
+The hosted Plan fails before the Linux package jobs.
+Its sandbox demo lock lists the local database crate at 0.0.11. The resolved version is 0.0.13.
+[Earlier Linux HTTP result](https://github.com/ewe-studios/ewe_platform/actions/runs/46152954791) · [Current Linux Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/46159917683/job/141024735362)
 
 [Current package and toolchain run](https://github.com/ewe-studios/ewe_platform/actions/runs/46149350659) · [Linux baseline replay](https://github.com/ewe-studios/ewe_platform/actions/runs/46150406097)

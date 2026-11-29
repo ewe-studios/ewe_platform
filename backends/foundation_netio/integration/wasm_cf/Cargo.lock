@@ -308,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_context"
-version = "0.0.4"
+version = "0.0.5"
 dependencies = [
  "derive_more",
  "foundation_compact",
@@ -317,7 +317,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "base64",
  "bytes",
@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "base85rs",
  "brotli",
@@ -425,7 +425,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -436,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_theme"
-version = "0.0.4"
+version = "0.0.5"
 
 [[package]]
 name = "fstr"

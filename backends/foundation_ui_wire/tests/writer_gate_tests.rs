@@ -288,6 +288,47 @@ fn older_clients_receive_the_fallback_for_new_container_kinds() {
 }
 
 #[test]
+fn both_platforms_keep_shared_behaviour_and_filter_other_platform_operations() {
+    let shared = Ui::UiBehaviour(Box::new(table!(UiBehaviourT {
+        node_id: 41,
+        behaviour: BehaviourId::SCROLL_LOCK
+    })));
+    let script = Web::ScriptNode(Box::new(table!(ScriptNodeT {
+        node_id: 42,
+        parent_id: 41,
+        body: Some("void 0".into())
+    })));
+    let web_behaviour = Web::WebBehaviour(Box::default());
+    let mobile_behaviour = Mobile::MobileBehaviour(Box::default());
+    for (caps, messages) in [
+        (
+            native(),
+            vec![
+                message(table!(OperationT { ui: shared.clone() })),
+                message(table!(OperationT { web: script })),
+                message(table!(OperationT { web: web_behaviour })),
+            ],
+        ),
+        (
+            ClientCaps::web_current(),
+            vec![
+                message(table!(OperationT { ui: shared.clone() })),
+                message(table!(OperationT {
+                    mobile: mobile_behaviour
+                })),
+            ],
+        ),
+    ] {
+        let filtered = (1..messages.len())
+            .map(|row| removed(row, FilteredPart::Message, FilterReason::OtherPlatform))
+            .collect::<Vec<_>>();
+        let (kept, report) = write(messages, &caps);
+        assert_eq!(kept, [message(table!(OperationT { ui: shared.clone() }))]);
+        assert_eq!(report.filtered, filtered);
+    }
+}
+
+#[test]
 fn version_1_client_gets_no_behaviour() {
     let web_v1 = ClientCaps {
         vocabulary_version: 1,
@@ -297,15 +338,14 @@ fn version_1_client_gets_no_behaviour() {
         vocabulary_version: 1,
         ..native()
     };
+    let shared = table!(OperationT {
+        ui: Ui::UiBehaviour(Box::new(table!(UiBehaviourT {
+            behaviour: BehaviourId::SCROLL_LOCK
+        })))
+    });
     for (operation, caps) in [
-        (
-            table!(OperationT {
-                ui: Ui::UiBehaviour(Box::new(table!(UiBehaviourT {
-                    behaviour: BehaviourId::SCROLL_LOCK
-                })))
-            }),
-            &web_v1,
-        ),
+        (shared.clone(), &web_v1),
+        (shared, &native_v1),
         (
             table!(OperationT {
                 web: Web::WebBehaviour(Box::default())
