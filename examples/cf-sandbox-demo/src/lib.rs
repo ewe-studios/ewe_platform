@@ -9,8 +9,10 @@
 mod agent;
 mod api;
 mod config;
+mod do_agent;
 mod page;
 mod sandbox;
+mod worker_local;
 
 use std::sync::OnceLock;
 

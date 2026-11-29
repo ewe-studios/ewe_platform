@@ -266,6 +266,7 @@ pub async fn openrouter_turn(
             config.openrouter_model
         ));
     }
-    let stream = futures::stream::once(async move { Ok::<Vec<u8>, worker::Error>(text.into_bytes()) });
+    let stream =
+        futures::stream::once(async move { Ok::<Vec<u8>, worker::Error>(text.into_bytes()) });
     sandbox::text_response(stream)
 }
