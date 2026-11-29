@@ -5,7 +5,7 @@ priority: "medium"
 created: 2026-11-29
 has_features: false
 has_fundamentals: false
-builds_on: "specifications/69-foundation-ui-v2"
+builds_on: "specifications/completed/69-foundation-ui-v2"
 ---
 
 # Specification 95. Foundation UI Rust audit
@@ -19,7 +19,7 @@ builds_on: "specifications/69-foundation-ui-v2"
 ## Scope
 
 The owner closes Specification 69 and transfers its unfinished warning-free Rust checks here.
-The [original criterion](../69-foundation-ui-v2/requirements.md#9-success-criteria-spec-wide) remains the audit input.
+The [original criterion](../completed/69-foundation-ui-v2/requirements.md#9-success-criteria-spec-wide) remains the audit input.
 The [tracking issue](https://github.com/ewe-studios/ewe_platform/issues/1389) records the remaining work.
 
 The inventory uses the feature metadata, Feature 12's check loop, and source changes from the UI implementation.

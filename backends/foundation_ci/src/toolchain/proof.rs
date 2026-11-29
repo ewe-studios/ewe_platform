@@ -305,7 +305,7 @@ pub(super) async fn run(ctx: TaskContext, args: Proof) -> TaskResult {
     if args.scope == Scope::Full {
         report.push(format!("Kotlin: {}", kotlin(&host, root).await?));
         record(
-            &root.join("specifications/69-foundation-ui-v2/learnings.md"),
+            &root.join("specifications/completed/69-foundation-ui-v2/learnings.md"),
             &report,
         )?;
     }

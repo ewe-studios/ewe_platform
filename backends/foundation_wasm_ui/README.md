@@ -63,8 +63,8 @@ foundation_wasm_ui = { workspace = true }
 
 ---
 
-See the [browser frame specification](../../specifications/69-foundation-ui-v2/features/09-web-frame-applicator/feature.md)
-and the [behaviour matrix](../../specifications/69-foundation-ui-v2/features/16-behaviour-matrix/feature.md).
+See the [browser frame specification](../../specifications/completed/69-foundation-ui-v2/features/09-web-frame-applicator/feature.md)
+and the [behaviour matrix](../../specifications/completed/69-foundation-ui-v2/features/16-behaviour-matrix/feature.md).
 
 ## Browser actions
 
@@ -199,7 +199,7 @@ The browser uses unpadded base64url so the attribute can carry any byte sequence
 The browser test applies the shared operations as individual rows and as one column batch.
 It compares the resulting nodes, properties and registry entries.
 The suite also checks all message forms and the receiving view.
-See the [legacy parity record](../../specifications/69-foundation-ui-v2/features/12-legacy-wire-retirement/feature.md#verification-record).
+See the [legacy parity record](../../specifications/completed/69-foundation-ui-v2/features/12-legacy-wire-retirement/feature.md#verification-record).
 
 ```sh
 mise run ui-web:test

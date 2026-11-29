@@ -5,7 +5,7 @@ approved: 2026-11-22
 created: 2026-11-22
 has_features: true
 has_fundamentals: false
-related_specs: ["69-foundation-ui-v2", "84-context-injection", "91-windows-resource-staging"]
+related_specs: ["specifications/completed/69-foundation-ui-v2", "84-context-injection", "91-windows-resource-staging"]
 tasks:
   completed: 0
   uncompleted: 5

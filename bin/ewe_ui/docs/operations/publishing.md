@@ -12,7 +12,7 @@ The `version` field sets the published starter version. The optional `candidate_
 Older configuration files use `version` for both purposes.
 Check that the candidate version matches the native Rust crate. The prepare task sets the Maven version and records the candidate Apple checksum.
 Use the exact revision approved for release. The branch that supplies the command manuals can have a different package version.
-[Release inputs](../../../../release/native-ui.toml) · [Proposed version and source](../../../../specifications/69-foundation-ui-v2/features/19-native-package-releases/release-prerequisites.md)
+[Release inputs](../../../../release/native-ui.toml) · [Proposed version and source](../../../../specifications/completed/69-foundation-ui-v2/features/19-native-package-releases/release-prerequisites.md)
 
 1. Push the proposed revision to a branch that can run the **Native UI packages** workflow.
 2. Run the workflow manually against that branch and confirm the run uses the proposed revision.

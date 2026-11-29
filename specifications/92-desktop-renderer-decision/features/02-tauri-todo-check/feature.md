@@ -23,7 +23,7 @@ The window displays the existing Todo page and sends actions to its service.
 1. Document and run the launch command from a clean shell.
 2. Open a visible desktop window. Check the initial list, text entry, Add, Complete, and the selected filter.
 3. Reopen the window and check the saved record. Check Mathalley entry, drawing, and return.
-4. Capture the rendered Todo window. Use the [browser confirmation](../../../69-foundation-ui-v2/features/32-portable-view-targets/screenshots/verified-chrome-confirmation.png) as the visual reference.
+4. Capture the rendered Todo window. Use the [browser confirmation](../../../completed/69-foundation-ui-v2/features/32-portable-view-targets/screenshots/verified-chrome-confirmation.png) as the visual reference.
 5. Record the host, build mode, working actions, failures, and reproduction steps. Distinguish served assets from embedded assets.
 6. Leave the visible example available for owner review. Report Windows and Linux coverage separately.
 

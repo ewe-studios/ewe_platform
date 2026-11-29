@@ -4,7 +4,7 @@ status: deferred
 created: 2026-11-27
 has_features: true
 has_fundamentals: false
-related_specs: ["69-foundation-ui-v2", "52-tauri-foundation-platform", "91-windows-resource-staging"]
+related_specs: ["specifications/completed/69-foundation-ui-v2", "52-tauri-foundation-platform", "91-windows-resource-staging"]
 ---
 
 # Specification 92. Select the Foundation UI desktop renderer

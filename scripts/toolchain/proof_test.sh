@@ -10,10 +10,10 @@ root="$work/repo"
 tools="$work/bin"
 export TMPDIR="$work/tmp"
 export PROOF_LOG="$work/tools.log"
-mkdir -p "$tools" "$TMPDIR" "$root/scripts/toolchain" "$root/specifications/69-foundation-ui-v2" \
+mkdir -p "$tools" "$TMPDIR" "$root/scripts/toolchain" "$root/specifications/completed/69-foundation-ui-v2" \
     "$work/gradle/gradle-9.9.1/lib/plugins"
 cp -R "$source_dir"/proof "$root/scripts/toolchain/"
-printf '# Learnings\n' >"$root/specifications/69-foundation-ui-v2/learnings.md"
+printf '# Learnings\n' >"$root/specifications/completed/69-foundation-ui-v2/learnings.md"
 touch "$work/gradle/gradle-9.9.1/lib/"{kotlinx-coroutines-core-jvm-1.10.2.jar,plugins/jna-5.17.0.jar}
 export GRADLE_FIXTURE="$work/gradle"
 
@@ -79,7 +79,7 @@ done
 
 export PATH="$tools:$PATH"
 cd "$root"
-learnings="$root/specifications/69-foundation-ui-v2/learnings.md"
+learnings="$root/specifications/completed/69-foundation-ui-v2/learnings.md"
 output="$("$proof" toolchain-proof)"
 for line in 'Rust: rustc proof-test' 'UniFFI: 0.32.2' 'Swift: Apple Swift version fake' \
     'Xcode: Xcode 27.2' 'iOS simulator SDK: 27.2' 'Kotlin: info: kotlinc-jvm proof-test'; do

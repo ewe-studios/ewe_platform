@@ -62,7 +62,7 @@ foundation_ui_components = { workspace = true }
 
 ---
 
-See the [component behaviour specification](../../specifications/69-foundation-ui-v2/features/16-behaviour-matrix/feature.md).
+See the [component behaviour specification](../../specifications/completed/69-foundation-ui-v2/features/16-behaviour-matrix/feature.md).
 
 ## Behaviour bindings
 
