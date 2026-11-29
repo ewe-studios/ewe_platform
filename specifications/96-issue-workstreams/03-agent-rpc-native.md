@@ -4,7 +4,7 @@ Owner branch: `fix/ws-agentrpc`. Related specs: 83, 77, 86.
 
 | Issue | Severity | Problem | State | Commit and evidence |
 |---|---|---|---|---|
-| #829 | high | The traced-child `dup2` test fails intermittently on Linux CI | in progress | `9191a9bd3`, `7dcffd2f0`, `1baef10ab`, `3d74a3d1d`: bash with fixed low target fds and ten stress scenarios per suite; `2c4f7371e`: sources copied to safe fds above 10 before relocation; tracer fixes `1c51ef7f1`, `c0936cebb`, `f2550cc82`. Native 100-run measurement: run `46305219990`. |
+| #829 | high | The traced-child `dup2` test fails intermittently on Linux CI | fixed | `9191a9bd3`, `7dcffd2f0`, `1baef10ab`, `2c4f7371e`: bash with fixed low target fds, sources copied to safe fds above 10 before relocation, ten stress scenarios per suite; tracer fixes `1c51ef7f1`, `c0936cebb`, `f2550cc82`. Native run `46305219990`: 100/100 attempts passed. |
 | #1051 | high | Agent RPC history archives are not sealed with the KMS envelope | fixed | `656ff2df6`: red test showed a plain gzip body; green: 7/7 `archive_tests`, including missing sealer, rotation, streaming limits and failed upload. |
 | #1277 | high | Native preparation bypasses the configured Cargo target | fixed | `c31a4ac8f`: red test saw the private target; green: same test passes and 10/10 Android UI tests pass. |
 | #1320 | medium | An agent RPC turn can end with no text and no `Failed` event | fixed | `d05af3296`: the guarded turn answers one `TurnFailed` for an empty provider stream and for a `Done` with no text; 4/4 `turn_terminal_tests`. |
@@ -147,7 +147,16 @@ The scenario now copies every source to a bash-allocated descriptor above 10
 first, then moves them to the fixed low targets; the release write reports the
 child's status, stderr and trace instead of panicking a worker.
 
-The 100-attempt re-run is `46305219990`.
+Green: run `46305219990` (commit `2c4f7371e`) ran the two dup2 tests 100 times
+on native amd64:
+
+```
+attempt 1/100: exit 0
+attempt 50/100: exit 0
+attempt 99/100: exit 0
+attempt 100/100: exit 0
+all 100 attempts passed
+```
 
 The build blocker #1385 is fixed in `b785bf46b`: the ptrace test binary now builds
 with the pinned nightly.
