@@ -4,7 +4,7 @@ Owner branch: `fix/ws-agentrpc`. Related specs: 83, 77, 86.
 
 | Issue | Severity | Problem | State | Commit and evidence |
 |---|---|---|---|---|
-| #829 | high | The traced-child `dup2` test fails intermittently on Linux CI | fixed | `9191a9bd3`: dash cannot name a multi-digit descriptor, so the scenario uses bash; `1c51ef7f1`: EINTR retries, `RLIMIT_NOFILE` fallback and a bounded syscall trace; the scenario runs 100 times on four threads. Native amd64 run `46277855719` is the 100-run measurement. |
+| #829 | high | The traced-child `dup2` test fails intermittently on Linux CI | fixed | `9191a9bd3`, `7dcffd2f0`: the scenario runs under bash with fixed low target fds, because dash cannot name a multi-digit descriptor and bash saves at 10 and above; `1c51ef7f1`: EINTR retries, `RLIMIT_NOFILE` fallback and a bounded syscall trace. The scenario runs 100 times on four threads. Native amd64 run `46279073326` is the 100-run measurement. |
 | #1051 | high | Agent RPC history archives are not sealed with the KMS envelope | fixed | `656ff2df6`: red test showed a plain gzip body; green: 7/7 `archive_tests`, including missing sealer, rotation, streaming limits and failed upload. |
 | #1277 | high | Native preparation bypasses the configured Cargo target | fixed | `c31a4ac8f`: red test saw the private target; green: same test passes and 10/10 Android UI tests pass. |
 
@@ -53,8 +53,9 @@ Evidence:
 - Before (`46276012331`, commit `1c51ef7f1`, whole suite 100 times on native
   amd64): attempt 1 failed. The stress test reported
   `/bin/sh: 1: exec: 27: not found`, exit 127, and read 0 bytes.
-- After (`46277855719`, commit `9191a9bd3`, the two dup2 tests 100 times with the
-  100-scenario stress test in each attempt): see the issue comment for the result.
+- After (`46279073326`, commits `7dcffd2f0`/`1baef10ab`, the two dup2 tests 100
+  times with the 100-scenario stress test in each attempt): see the issue comment
+  for the result.
 - `cargo check -p foundation_nativeapis --features vfs-ptrace-nix,vfs-native
   --tests` exits 0.
 
