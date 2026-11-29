@@ -80,6 +80,12 @@ deployed demo. The last `env.ai()` call moved into the `WorkerAiBinding`
 adapter, so `grep` finds `env.ai(` and `worker::Ai` only there. The demo passes
 `cargo check` for `wasm32-unknown-unknown`.
 
+## New findings
+
+- #1387 (`severity: medium`): `foundation_sandbox` still fails `-D warnings` on five pre-existing clippy lints. The package sets `clippy-deny-warnings = true`, so a pull request that changes the crate fails the job.
+- #1388 (`severity: low`): `SimDriver::attach` returns the shared substrate even when the driver uses `with_substrate_per_launch`, so a restore through a per-launch driver attaches a substrate that no launch created.
+- Upstream [cloudflare/workers-sdk#17277](https://github.com/cloudflare/workers-sdk/issues/17277): the local `wrangler dev` container runtime refuses a port that another Durable Object made (`TcpPortState`).
+
 ## Finish
 
 Commit and push each fix. Update the table with the commit and the evidence. Merge the branch
