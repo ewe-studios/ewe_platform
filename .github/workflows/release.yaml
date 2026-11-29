@@ -6,6 +6,7 @@ name: Release binaries
 #   - push a tag `v*` (or release-plz tags `ewe_platform-v*`): build, upload as workflow artifacts and attach to the
 #     GitHub release for that tag (created as a draft if it doesn't exist)
 #   - run it manually: build and upload as workflow artifacts only
+#   - set verification_image on a manual run: verify the default archive locally in the job
 #
 # Linux x86_64 binaries come from the default image. The CUDA variant (the
 # llama.cpp-backed binaries with `foundation_ai/cuda`, built in the cuda
@@ -28,6 +29,10 @@ on:
         description: Also build the CUDA variant of the llama.cpp-backed binaries
         type: boolean
         default: false
+      verification_image:
+        description: Verify the default archive without uploads. Supply a published default image by digest.
+        type: string
+        default: ""
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -46,6 +51,7 @@ env:
 
 jobs:
   image:
+    if: github.event_name != 'workflow_dispatch' || inputs.verification_image == ''
     name: CI image
     uses: ./.github/workflows/platform-images.yaml
     with:
@@ -55,7 +61,7 @@ jobs:
 
   image-cuda:
     name: CI image (cuda)
-    if: inputs.cuda == true
+    if: inputs.cuda == true && inputs.verification_image == ''
     uses: ./.github/workflows/platform-images.yaml
     with:
       config: ci/ewe-platform-image/config.toml
@@ -143,6 +149,36 @@ jobs:
           name: ${{ steps.build.outputs.name }}
           path: dist/${{ steps.build.outputs.name }}.tar.gz*
           if-no-files-found: error
+
+  verify-archive:
+    name: Verify the default Linux release archive
+    if: github.event_name == 'workflow_dispatch' && inputs.verification_image != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      IMAGE: ${{ inputs.verification_image }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+
+      - name: Build and test the archive from a published image
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$IMAGE" =~ ^ewestudios/ewe-platform-ci@sha256:[a-f0-9]{64}$ ]]; then
+            printf 'Supply the published default CI image by digest.\n' >&2
+            exit 2
+          fi
+          docker pull --platform linux/amd64 "$IMAGE"
+          docker run --rm --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
+            --env CARGO_INCREMENTAL --env CARGO_TERM_COLOR --env DEFAULT_PACKAGES \
+            --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory \
+            --env GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE" \
+            "$IMAGE" bash ci/verify_release_archive.sh
 
   publish:
     name: Attach to the GitHub release
