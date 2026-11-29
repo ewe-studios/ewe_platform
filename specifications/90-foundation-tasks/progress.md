@@ -1,5 +1,27 @@
 # Specification 90 progress
 
+## Current acceptance review
+
+| Feature | Verified result |
+| --- | --- |
+| 1. Shared JavaScript build | Independent checkouts produce identical readable and minified files. Both pass browser parity. Check mode preserves edited files, and Cargo rebuilds after a transitive input changes. |
+| 2. Build hook installation | Temporary Cargo consumers build with both providers. The installer tests check custom paths, existing code, repeated installation, file conflicts, and rollback. |
+| 3. Application resources | Browser, iPhone, and Android read the same installed Todo resource digest. The moved development server reads live edits. The moved release server reads embedded bytes. Concurrent Gradle and Xcode builds contain the expected bytes. |
+| 4. Browser runtime package | All three runtime entry forms pass independent browser tests. The public 0.1.13 archive matches the locked digest. An empty-cache installation and public starter browser build pass. |
+| 5. Application command | The installed command exercises the keyboard wizard and matches the explicit arguments. The public generator checks the on-device Rust targets. Generated applications build, launch, and reach the configured server. The earlier local on-device applications launch and increment. |
+
+The five feature plans have acceptance evidence. Keep the specification active for the shared runner and migration gates.
+The discovery and process tests pass on Linux and macOS. This record has a Windows cross-check and no confirmed native Windows process run.
+[Task runner issue 699](https://github.com/ewe-studios/ewe_platform/issues/699)
+
+Specification 91 owns the deferred native Windows resource staging check.
+The migration inventory still lists guest, release, and remaining caller checks.
+[Windows resource staging](../91-windows-resource-staging/requirements.md) · [Remaining callers](migration.md#remaining-caller-changes)
+
+The generated App Intents warning remains tracked separately.
+The local example and test dependency proposal awaits owner approval.
+[Generated warning issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371)
+
 ## Browser runtime first publication
 
 The owner approves publication of `@ewe-studios/foundation-wasm-ui@0.1.13`.

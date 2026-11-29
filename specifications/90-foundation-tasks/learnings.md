@@ -1,5 +1,15 @@
 # Specification 90 learnings
 
+## Acceptance evidence scopes
+
+The generated application checks cover three distinct paths.
+Fresh public dependency resolution covers the on-device Rust targets.
+Earlier simulator and emulator runs prove that the local on-device applications launch and increment.
+The fresh public server applications prove that both native hosts reach the configured endpoint.
+Use these results for their separate acceptance cases.
+
+The five feature plans have evidence. The shared runner still has a separate native Windows process gate.
+
 ## 2026-11-22
 
 Cargo builds the current command as `ewe_platform`. Its help text uses `platform`.
