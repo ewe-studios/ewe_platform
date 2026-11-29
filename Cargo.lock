@@ -4532,7 +4532,6 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
- "ui_todo_tasks",
 ]
 
 [[package]]
@@ -7319,7 +7318,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_ui_native"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "ash",
  "async-channel",

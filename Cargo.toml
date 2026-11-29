@@ -72,6 +72,14 @@ image = { version = "0.25.10", default-features = false }
 foundation_cloudflare_storage = { path = "backends/foundation_cloudflare_storage", version = "0.1.3" }
 foundation_netio = { path = "backends/foundation_netio", version = "0.0.19", default-features = false }
 foundation_core = { path = "backends/foundation_core", version = "0.0.23" }
+foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
+foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.19", default-features = false }
+foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.6" }
+foundation_context = { path = "backends/foundation_context", version = "0.0.4" }
+foundation_errstacks = { path = "backends/foundation_errstacks", version = "0.0.4" }
+foundation_ui_connectrpc = { path = "backends/foundation_ui_connectrpc", version = "0.1.0" }
+foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.0.8" }
+foundation_ui_wire = { path = "backends/foundation_ui_wire", version = "0.0.7" }
 foundation_api_common = { path = "backends/foundation_api_common", version = "0.0.1" }
 rustix = "1.1.4"
 foundation_ui_project = { path = "backends/foundation_ui_project", version = "0.1.0" }
@@ -166,7 +174,7 @@ time = "0.3"
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.1" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.1.4", default-features = false }
-foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.4", default-features = false }
+foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.5", default-features = false }
 
 # Virtual file system (VFS) implementations. The `vfs` feature builds on wasm
 # too; only `NativeFs` is native. `foundation_db` tests use `MemoryFs`.

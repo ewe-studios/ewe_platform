@@ -15,6 +15,8 @@ pub mod output;
 pub mod project;
 mod publish;
 mod release;
+mod repository;
+pub use repository::repository_set;
 mod sign;
 pub mod stage;
 mod staging;
