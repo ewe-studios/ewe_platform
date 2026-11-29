@@ -441,9 +441,15 @@ impl CreateGuard {
         };
         if let Some(record) = record {
             let inner = Arc::clone(&self.inner);
-            spawn_detached(async move {
+            let kill = async move {
                 let _ = kill_record(inner, record).await;
-            });
+            };
+            // The kill and its record removal are host input/output. On a host
+            // they run on its coroutine; a native host runs them on the pool.
+            match self.inner.host_spawn() {
+                Some(spawn) => spawn.spawn(Box::pin(kill)),
+                None => spawn_detached(kill),
+            }
         }
     }
 
@@ -922,6 +928,25 @@ enum Wait {
     Cancelled,
 }
 
+/// One `log_tail` call, on the host when the create task has a spawner.
+async fn host_log_tail(
+    spawn: Option<&Arc<dyn crate::shared::control::HostSpawn>>,
+    handle: &Arc<dyn SubstrateHandle>,
+    max: usize,
+) -> Vec<u8> {
+    let handle = Arc::clone(handle);
+    crate::shared::control::run_on_host(spawn, async move { handle.log_tail(max).await }).await
+}
+
+/// One `restart` call, on the host when the create task has a spawner.
+async fn host_restart(
+    spawn: Option<&Arc<dyn crate::shared::control::HostSpawn>>,
+    handle: &Arc<dyn SubstrateHandle>,
+) -> SandboxResult<bool> {
+    let handle = Arc::clone(handle);
+    crate::shared::control::run_on_host(spawn, async move { handle.restart().await }).await
+}
+
 #[allow(
     clippy::too_many_arguments,
     clippy::too_many_lines,
@@ -954,15 +979,32 @@ async fn await_slave(
     let exit_handle = Arc::clone(&substrate.handle);
     let timer_ctx = ctx.clone();
     let cancel_guard = Arc::clone(&task.guard);
+    let spawn = task.inner.host_spawn();
+    let exit_spawn = spawn.clone();
+    let timer_spawn = spawn.clone();
     let futures: Vec<Pin<Box<dyn Future<Output = Wait> + Send>>> = vec![
         Box::pin(async move { Wait::Info(info.await) }),
-        Box::pin(async move { Wait::Exit(exit_handle.exited().await) }),
+        Box::pin(async move {
+            // The container exit is a host promise. On a host it runs there and
+            // this task waits on a plain cell (#1308).
+            let exit = crate::shared::control::run_on_host(exit_spawn.as_ref(), async move {
+                exit_handle.exited().await
+            })
+            .await;
+            Wait::Exit(exit)
+        }),
         Box::pin(async move {
             cancel_guard.cancelled().await;
             Wait::Cancelled
         }),
         Box::pin(async move {
-            match wait_until(deadline, &timer_ctx).await {
+            // The boot deadline is the host timer. On a host it runs there and
+            // this task waits on a plain cell (#1310).
+            let slept = crate::shared::control::run_on_host(timer_spawn.as_ref(), async move {
+                wait_until(deadline, &timer_ctx).await
+            })
+            .await;
+            match slept {
                 Ok(()) => Wait::Deadline,
                 Err(error) => Wait::Timer(Err(error)),
             }
@@ -998,7 +1040,12 @@ async fn await_slave(
                     Duration::from_millis(5),
                     Duration::from_millis(100),
                 );
-                if let Err(error) = wait_until(ctx.clock().now() + backoff, &ctx).await {
+                let backoff_ctx = ctx.clone();
+                let slept = crate::shared::control::run_on_host(spawn.as_ref(), async move {
+                    wait_until(backoff_ctx.clock().now() + backoff, &backoff_ctx).await
+                })
+                .await;
+                if let Err(error) = slept {
                     return fail(task, error.current_context().clone()).await;
                 }
                 (
@@ -1027,11 +1074,9 @@ async fn await_slave(
             // signalled or forced exit is a real failure and is reported at
             // once.
             let early = exit.code.is_none() && exit.signal.is_none() && !exit.forced;
+            let max_log = spec.limits.max_error_message;
             if early && restarts < spec.limits.start_retry_attempts {
-                let log_tail = substrate
-                    .handle
-                    .log_tail(spec.limits.max_error_message)
-                    .await;
+                let log_tail = host_log_tail(spawn.as_ref(), &substrate.handle, max_log).await;
                 tracing::warn!(
                     restarts,
                     log_tail = %String::from_utf8_lossy(&log_tail),
@@ -1042,10 +1087,15 @@ async fn await_slave(
                     spec.limits.start_retry_backoff,
                     spec.limits.boot_timeout,
                 );
-                if let Err(error) = wait_until(ctx.clock().now() + backoff, &ctx).await {
+                let backoff_ctx = ctx.clone();
+                let slept = crate::shared::control::run_on_host(spawn.as_ref(), async move {
+                    wait_until(backoff_ctx.clock().now() + backoff, &backoff_ctx).await
+                })
+                .await;
+                if let Err(error) = slept {
                     return fail(task, error.current_context().clone()).await;
                 }
-                match substrate.handle.restart().await {
+                match host_restart(spawn.as_ref(), &substrate.handle).await {
                     Ok(true) => {
                         // The new start gets a fresh readiness window.
                         let next_deadline = ctx.clock().now() + spec.limits.boot_timeout;
@@ -1070,12 +1120,15 @@ async fn await_slave(
                     }
                 }
             }
-            let log_tail = substrate
-                .handle
-                .log_tail(spec.limits.max_error_message)
-                .await;
+            let log_tail = host_log_tail(spawn.as_ref(), &substrate.handle, max_log).await;
             let error = substrate.handle.exit_error(&exit, log_tail);
-            let _ = substrate.handle.cleanup().await;
+            // The cleanup is a host promise. On a host it runs there; this task
+            // reports the typed error without waiting for it (#1309).
+            let cleanup_handle = Arc::clone(&substrate.handle);
+            crate::shared::control::detach_or_await(spawn.as_ref(), async move {
+                let _ = cleanup_handle.cleanup().await;
+            })
+            .await;
             fail_without_kill(task, error).await
         }
         Wait::Cancelled => stopped(task),
@@ -1113,7 +1166,8 @@ async fn boot_timeout(
         .record
         .as_ref()
         .map_or_else(SandboxLimits::default, |record| record.spec.limits.clone());
-    let log_tail = substrate.log_tail(limits.max_error_message).await;
+    let spawn = task.inner.host_spawn();
+    let log_tail = host_log_tail(spawn.as_ref(), substrate, limits.max_error_message).await;
     let error = SandboxError::BootTimeout {
         stage: stage.to_string(),
         log_tail,
@@ -1215,8 +1269,14 @@ async fn fail(task: CreateTask, error: SandboxError) -> (CreateTask, Status) {
             .substrate
             .clone();
         if let Some(substrate) = substrate {
-            let _ = substrate.kill().await;
-            let _ = substrate.cleanup().await;
+            // The kill and the cleanup are host promises. On a host they run
+            // there, so the create reports its typed error at once (#1309).
+            let spawn = task.inner.host_spawn();
+            crate::shared::control::detach_or_await(spawn.as_ref(), async move {
+                let _ = substrate.kill().await;
+                let _ = substrate.cleanup().await;
+            })
+            .await;
         }
         task.inner.remove(&record.id);
         remove_record(&task.inner, task.owns_record, record.id.clone()).await;
@@ -1239,7 +1299,11 @@ async fn fail_without_kill(task: CreateTask, error: SandboxError) -> (CreateTask
             .substrate
             .clone();
         if let Some(substrate) = substrate {
-            let _ = substrate.cleanup().await;
+            let spawn = task.inner.host_spawn();
+            crate::shared::control::detach_or_await(spawn.as_ref(), async move {
+                let _ = substrate.cleanup().await;
+            })
+            .await;
         }
         task.inner.remove(&record.id);
         remove_record(&task.inner, task.owns_record, record.id.clone()).await;

@@ -218,6 +218,9 @@ pub struct CloudflareHost {
     /// The Durable Object's own async task flushes it, where a storage promise
     /// settles.
     pub record_writer: Arc<dyn RecordWriter>,
+    /// Runs the container promises that a valtron task must not await on this
+    /// host coroutine. `None` on a host with no foreign promise.
+    pub host_spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     /// The configuration of this part.
     pub config: Arc<CloudflareConfig>,
 }

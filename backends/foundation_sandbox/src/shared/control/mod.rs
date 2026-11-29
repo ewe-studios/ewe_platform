@@ -37,6 +37,8 @@ pub mod create;
 #[cfg(feature = "control")]
 pub mod handle;
 #[cfg(feature = "control")]
+pub mod host;
+#[cfg(feature = "control")]
 pub mod manager;
 #[cfg(feature = "control")]
 pub mod probe;
@@ -56,6 +58,8 @@ pub use handle::{
     exec_session, exec_session_with_id, run_capture, write_file_stream, LocalSandboxOps,
     RemoteSandboxOps, ScopedCalls,
 };
+#[cfg(feature = "control")]
+pub use host::{detach_or_await, run_on_host, HostCell, HostSpawn};
 #[cfg(feature = "control")]
 pub use manager::{DropPolicy, ManagerConfig, SandboxIdPolicy, SandboxManager};
 #[cfg(feature = "control")]

@@ -3,6 +3,7 @@
 mod container;
 mod control;
 mod driver;
+mod host_boundary;
 mod host_storage;
 mod lifetime;
 mod model_slave;
