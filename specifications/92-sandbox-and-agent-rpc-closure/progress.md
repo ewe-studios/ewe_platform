@@ -654,27 +654,40 @@ Tests:
 - `cargo check -p foundation_netio --target wasm32-unknown-unknown
   --no-default-features --features wasm-fetch` passes.
 
-### Live proof (2026-11-29, blocked)
+### The burn was the model metadata lookup (#1350)
 
-The fix above is not enough for the live turn. A preview Worker
-(`agent-sse-probe`) ran one catalog turn and one direct `Model::stream` drive
-on OpenRouter. Both hit `Exceeded CPU Limit`. The catalog answered HTTP 200
-with a zero-byte body after about 36 s. Instrumented logs show this order:
+The iterator fixes above were correct but not the whole defect. A preview
+Worker (`agent-sse-probe`) still hit `Exceeded CPU Limit` with a zero-byte body.
+Instrumented logs showed the true cause.
 
-    [sse-probe] provider / registry ready
-    [sse-probe] model ready / instance ready
-    [sse-probe] stream started / response built
-    [sse-probe] poll 0 pending
-    [sse-probe] poll 1 wait
-    Exceeded CPU Limit
+`OpenAIProvider::get_model` starts an optional model metadata lookup as its own
+valtron task (`model_info::spawn_lookup` -> `spawn_lookup_task`). That task
+reads the vendor's model object with `collect_strings_from_send_safe`, a
+synchronous collector. On wasm the body is a `WasmByteStream`, which the
+JavaScript event loop fills. `DataBytesIterator` loops at once on
+`Data::Retry`, so one poll never returns. The executor stuck inside the
+lookup's `iter.next()` and burned the CPU budget. The run never reached the
+SSE resume path, so no wake logged and no poll after the park appeared. The
+logs showed `do_work start` for
+`DoNext<FutureTask<model_info::spawn_lookup_task<...>>>` and no
+`do_work end`.
 
-The task polls its stream twice, then `park_on` returns `Depends` and it parks.
-The consumer is polled once and returns `Pending`. No later poll of the task or
-the consumer appears. The CPU burns after the park, before the fetch promise
-resumes the task. Instrumented `run_until` calls numbered only four; it broke
-at `parked_on_readiness_only`. The burn is after that break.
+Fix: `spawn_lookup` does not start the lookup on wasm, so `get_model` keeps the
+placeholder metadata. The metadata is optional. The general synchronous
+collector spin remains, and issue #1357 records the proper restoration: attach
+the `WasmByteStream` wake source to the response, read the body with
+`collect_string_async`, and then remove the wasm no-op.
 
-The model task now parks on its readiness, so the detached-task defect is gone.
-More work is needed to find why workerd does not resume the parked task
-(#1350). The demo keeps its direct OpenRouter fetch; the catalog path is not
-restored.
+### Live proof (2026-11-29, passed)
+
+The preview Worker `agent-sse-probe` ran two requests against the real
+OpenRouter service, on the paid model `google/gemma-3-27b-it`:
+
+- Direct `Model::stream` drive (`GET /?mode=sse`): HTTP 200, 12 bytes,
+  `Hello!Hello!`, 1.57 s.
+- Agent RPC catalog turn (`GET /?prompt=`): HTTP 200, 4 bytes, `Hi`, 1.14 s.
+
+The `wrangler tail` showed `poll 2 pending`, `poll 3 wait`, `resume done`,
+`handler poll 1`, `RegistryWake fire` and `WakeSignal fire`, with no
+`Exceeded CPU Limit`. The preview Worker and its container are deleted after
+the proof.

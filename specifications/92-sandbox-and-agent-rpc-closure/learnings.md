@@ -528,12 +528,26 @@ failure-path cleanup) and #1310 (the Worker timer).
   `tests/read_wake_source_tests.rs`, which use `std::net` and `RawStream`, so
   the suite never ran. A `#![cfg(not(target_arch = "wasm32"))]` gate fixes it
   (#1344).
-- **A parked wasm task can still burn CPU on workerd.** The SSE host promises
-  now park inline (`InlineHostFuture`), and `DrivenStreamIterator` no longer
-  blocks on an empty queue on wasm. A live preview still burned after the task
-  parked: two polls, then `Depends`, then `Exceeded CPU Limit` before the fetch
-  promise resumed it. The consumer was polled once and no later poll appeared.
-  The next step is a smaller workerd reproduction of the resume path (#1350).
+- **A synchronous body collector spins on wasm and hides every other bug.**
+  `collect_strings_from_send_safe` reads a wasm body with `DataBytesIterator`,
+  which loops at once on `Data::Retry`. The body is a `WasmByteStream` that the
+  JavaScript event loop fills, so one poll never returns. The first live hit was
+  the optional model metadata lookup that `get_model` spawns: the executor
+  stuck inside that task's `iter.next()` and burned the CPU budget before the
+  SSE resume path could run (#1350, #1327). Dead end: tracing the fetch
+  promise, `request_resume` and `parked_on_readiness_only` found nothing wrong
+  on the SSE path, because the run never reached it. The `do_work start` with
+  no `do_work end` in the logs named the spinning task.
+- **An optional lookup must not run a blocking collector on wasm.** The fix
+  skips `spawn_lookup` on wasm and keeps the placeholder metadata. The general
+  synchronous collector spin is still open (#1357). The restoration plan is to
+  attach the `WasmByteStream` wake source to the response, read the body with
+  `collect_string_async`, and delete the wasm no-op.
+- **`SimpleResponse::new` drops the read wake source.** `response_from_web`
+  builds every wasm response with `SimpleResponse::new`, so `into_async_parts`
+  produces an `AsyncSendSafeBody` with no source. Without a source that stream
+  self-wakes, which is another busy loop. Attach the source before any async
+  collector is used (#1357).
 - **A blocking queue wait is wrong on wasm.** `DrivenStreamIterator::next`
   fell through to `NotifyQueueStreamIterator::next`, a timed `CondVar` wait.
   The only thread then cannot turn the event loop, and workerd can keep the
