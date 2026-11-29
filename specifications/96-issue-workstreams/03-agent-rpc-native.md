@@ -4,12 +4,12 @@ Owner branch: `fix/ws-agentrpc`. Related specs: 83, 77, 86.
 
 | Issue | Severity | Problem | State | Commit and evidence |
 |---|---|---|---|---|
-| #829 | high | The traced-child `dup2` test fails intermittently on Linux CI | in progress | `9191a9bd3`, `7dcffd2f0`, `3d74a3d1d`: the scenario runs under bash with fixed low target fds; `1c51ef7f1`: EINTR retries, `RLIMIT_NOFILE` fallback and a bounded syscall trace. Ten stress scenarios per suite. Native amd64 run `46279073326` timed out (100 scenarios per attempt); the re-run is below. |
+| #829 | high | The traced-child `dup2` test fails intermittently on Linux CI | in progress | `9191a9bd3`, `7dcffd2f0`, `1baef10ab`, `3d74a3d1d`: bash with fixed low target fds and ten stress scenarios per suite; the tracer fixes `1c51ef7f1`, `c0936cebb`, `f2550cc82`. Native 100-run measurement: run `46303880066`. |
 | #1051 | high | Agent RPC history archives are not sealed with the KMS envelope | fixed | `656ff2df6`: red test showed a plain gzip body; green: 7/7 `archive_tests`, including missing sealer, rotation, streaming limits and failed upload. |
 | #1277 | high | Native preparation bypasses the configured Cargo target | fixed | `c31a4ac8f`: red test saw the private target; green: same test passes and 10/10 Android UI tests pass. |
 | #1320 | medium | An agent RPC turn can end with no text and no `Failed` event | fixed | `d05af3296`: the guarded turn answers one `TurnFailed` for an empty provider stream and for a `Done` with no text; 4/4 `turn_terminal_tests`. |
 | #1386 | medium | The Worker host does not inject the archive sealer | fixed | `202a39e3f`: the host reads the KEK secret (hex or base64) and injects `ArchiveSealer`; a missing or bad key logs and leaves the typed error; 9/9 archive tests. |
-| #1393 | medium | The ptrace VFS loses fork-child path reads on a non-root host | blocked | `f2550cc82`: virtual `statx` and `PTRACE_GET_SYSCALL_INFO` stop classification. The local CI image cannot run ptrace (emulated amd64 returns `PTRACE_GETREGS` EIO); the proof is the native `ubuntu-latest` diagnose run `46300708640`, queued. |
+| #1393 | medium | The ptrace VFS loses fork-child path reads on a non-root host | fixed | `c0936cebb`, `f2550cc82`: virtual `statx` and `PTRACE_GET_SYSCALL_INFO` stop classification. Non-root diagnose run `46300708640`: 5/5 attempts passed. |
 
 ## #1320: a turn must end with text and a terminal event
 
@@ -84,8 +84,19 @@ The fix (`d2881866f`) asks `PTRACE_GET_SYSCALL_INFO` for the stop kind (entry,
 exit or seccomp). The call names the stop explicitly on Linux 5.3 and later;
 `orig_rax == -1` stays as the fallback for older kernels.
 
-Red: runs `46295377711` and `46299397248` failed as above. Green: the next
-run repeats the test as the non-root runner.
+Red: runs `46295377711` (no `statx` handler) and `46299397248` (exit stops
+misclassified) failed as above. Green: run `46300708640` (commit `f2550cc82`)
+ran `the_traced_child_reads_the_virtual_mount` five times as the non-root
+`runner`:
+
+```
+attempt 1/5: exit 0
+attempt 2/5: exit 0
+attempt 3/5: exit 0
+attempt 4/5: exit 0
+attempt 5/5: exit 0
+all 5 attempts passed
+```
 
 The local CI image on this Mac cannot prove this: the host is arm64 and the
 image is linux/amd64, so the guest kernel is emulated and `PTRACE_GETREGS`
