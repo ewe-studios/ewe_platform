@@ -201,7 +201,7 @@ fn e2e_no_network() {
 fn e2e_host_network() {
     use std::io::{Read as _, Write as _};
     use std::net::{SocketAddr, TcpListener};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     let Some((ctx, host)) = usable_host() else {
         return;
@@ -244,9 +244,10 @@ fn e2e_host_network() {
     listener
         .set_nonblocking(true)
         .expect("the server is non-blocking");
+    let clock = ctx.clock();
     let server = std::thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(60);
-        while Instant::now() < deadline {
+        let deadline = clock.now() + Duration::from_secs(60);
+        while clock.now() < deadline {
             match listener.accept() {
                 Ok((mut stream, _)) => {
                     let mut request = [0_u8; 512];

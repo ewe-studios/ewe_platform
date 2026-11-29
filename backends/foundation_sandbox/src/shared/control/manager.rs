@@ -612,6 +612,7 @@ impl SandboxManager {
     /// It runs on the caller's async task, so a host flushes it where its
     /// store writes settle. It also queues one removal, so a later flush does
     /// not write the operation of a failed flush and its record again.
+    #[cfg(feature = "cloudflare")]
     pub(crate) async fn discard(&self, id: &SandboxId) {
         self.remove_stored(id).await;
         if let Some(writer) = self.inner.record_writer() {
