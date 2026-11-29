@@ -691,3 +691,56 @@ The `wrangler tail` showed `poll 2 pending`, `poll 3 wait`, `resume done`,
 `handler poll 1`, `RegistryWake fire` and `WakeSignal fire`, with no
 `Exceeded CPU Limit`. The preview Worker and its container are deleted after
 the proof.
+
+## The wasm SSE wake reproducers pass (2026-11-29)
+
+The coverage work filed #1358 with two held-out reproducers. Both now pass and
+run in the `foundation_netio` wasm suite: a direct `WasmSseIterator` wake from
+a host timer, a host turn consumer, a valtron turn consumer, and a valtron task
+that drives `Model::stream`.
+
+The empty-registry theory did not reproduce. `InlineHostFuture::with_wake`
+already gives the body reader the consumer registry, and `LazySseIterator::wake`
+registers on the fetch future's registry. Two other defects made the tests
+fail:
+
+- The mock `ReadableStream` called `controller.close()` from a timer after the
+  consumer dropped the reader. That throws `TypeError: The stream controller
+  cannot close or enqueue`, an uncaught JavaScript error that stops the Deno
+  host before the summary. The mock now guards `enqueue` and `close`.
+- `LazySseIterator`, `WasmSseIterator` and `OpenAIStream` forwarded `wake` but
+  not `drives_its_producer`, `can_make_progress` or `announce`. The
+  `WakeableStream` contract says a wrapper must forward them. Without the
+  flags, the parking adapter hid the inline fetch and read loop and parked
+  instead of re-driving it.
+
+`foundation_netio` wasm suite: 15 passed.
+
+## The Cloudflare host uses the typed slave client (2026-11-29)
+
+`DirectSlaveCaller` and `DirectExecFileCalls` are deleted. The Durable Object
+builds one `SlaveClient` over `ContainerPortTransport`, which wraps
+`H1Transport`. `Info`, `Prepare`, `Exec`, `FileRead`, `FileWrite` and
+`Shutdown` all use the generated client. `ContainerPortTransport` declares
+`request_streaming = false`, and the generated client's `check_compatible`
+refuses a client-streaming call with `Unimplemented` before any fetch.
+
+The direct callers existed because a wasm container fetch promise did not wake
+a parked valtron task (#1301). The inline host-future parking fixes that
+(#1327). The `foundation_sandbox` Cloudflare tests pass on the typed client.
+
+## The demo runs its OpenRouter turn through the catalog (2026-11-29)
+
+`examples/cf-sandbox-demo/src/agent.rs` holds no OpenRouter request, URL or
+header code. The turn builds `RemoteCatalog` from one `ApiModelConfig`, takes
+the model handle and runs an `AgentSession` turn. The demo model is
+`google/gemma-3-27b-it`: the free `baidu/ernie-5.5-flash-preview:free` model is
+rate-limited upstream with HTTP 429. The provider still maps a 429 to one
+terminal `Failed` event, and `a_provider_429_answers_one_terminal_failed_event`
+proves it.
+
+`foundation_agent_rpc` gains a `model` feature: the core catalog and
+`RemoteCatalog` without a host, local backend or thread pool.
+
+The Workers AI tab keeps the `AI` binding adapter, because `foundation_ai` has
+no provider for a Worker binding. Issue #1359 records the gap.

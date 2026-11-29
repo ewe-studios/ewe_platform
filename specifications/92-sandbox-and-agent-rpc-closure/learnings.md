@@ -554,3 +554,19 @@ failure-path cleanup) and #1310 (the Worker timer).
   host clock fixed for the whole microtask, so the wait never ends. The driver
   now reports `Wait` and lets the async consumer park. Test:
   `driven_stream_reports_wait_instead_of_blocking`.
+- **A test mock must survive the consumer dropping the stream.** The SSE mock
+  called `controller.close()` from a timer. The consumer drops the reader
+  first, and a close on a cancelled controller throws. The uncaught error
+  stopped Deno before the test summary, so the run looked like a hang. Guard
+  `enqueue` and `close` in every stream mock.
+- **A `WakeableStream` wrapper must forward the driving-stream flags.** A
+  wrapper that forwards `wake` but not `drives_its_producer`,
+  `can_make_progress` and `announce` hides the inline fetch and read loop. The
+  parking adapter then treats the stream as passive and parks instead of
+  re-driving it before it parks. `LazySseIterator`, `WasmSseIterator` and
+  `OpenAIStream` now forward all four.
+- **The typed client replaces the direct callers.** A container fetch promise
+  now wakes the parked valtron task, so `SlaveClient` over
+  `ContainerPortTransport` carries every slave call. The transport's
+  `request_streaming = false` makes the generated client refuse a
+  client-streaming call before the fetch.
