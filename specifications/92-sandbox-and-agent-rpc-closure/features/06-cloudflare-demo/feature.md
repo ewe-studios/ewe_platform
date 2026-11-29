@@ -5,7 +5,7 @@ priority: "high"
 model: "sonnet"
 phase: "3"
 depends_on: ["00-live-proof"]
-crates: ["foundation_sandbox", "foundation_agent_rpc", "foundation_http"]
+crates: ["foundation_sandbox", "foundation_ai_agentrpc", "foundation_http"]
 ---
 
 # Feature 06: Cloudflare demo — sandbox and agent RPC in one application
@@ -37,7 +37,7 @@ A deployed demo proves the production path, and a user can open it.
 |---|---|
 | Web page | Shows how many sandboxes run. A button asks the system to create two more, each its own Durable Object. One tab per sandbox holds a command console and one agent turn, so a user talks to each sandbox on its own |
 | Sandbox service | The existing `SandboxDo`, `SandboxIndexDo` and container binding from `infrastructure/sandbox_worker`; `List` gives the count and the tabs |
-| Agent service | The existing worker host of `foundation_agent_rpc` with one model per sandbox, one conversation per sandbox |
+| Agent service | The existing worker host of `foundation_ai_agentrpc` with one model per sandbox, one conversation per sandbox |
 | Config | `wrangler.toml` with the container image, the three DO bindings, one route, and a preview name for CI |
 
 The page is static HTML and WebAssembly (wasm) from `foundation_http::wasm`; no framework.

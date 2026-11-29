@@ -432,7 +432,7 @@ A state directory of today holds `ca-cert.pem`, `ca-key.pem`,
 1. `FsKeyStore::get("ca")` reads `keys/ca.json`. If that file is absent and both legacy CA files exist, it returns a record built from them (`revision = 1`, `Plaintext`). If only one of them exists, it returns `Corrupt` (as today).
 2. `FsKeyStore::get("secret-signing")` reads `keys/secret-signing.json`, else the legacy `bootstrap-signing-key.pem`.
 3. The environment variable `EWE_AGENT_RPC_SIGNING_KEY` (inline PEM or a path) still overrides the signing key. The native host reads it into an `EnvKeyStore` that it puts in front of the `FsKeyStore`.
-4. A KEK is required (owner decision 3). At the first start with legacy files, the host seals each key into `keys/*.json`, checks that the sealed record opens, and then removes the plain-text file. `agent-rpc keys migrate` (a sub-command of the native binary, task K3) does the same steps by hand. With no KEK, the host does not start ([key-protection.md](./key-protection.md) section 6).
+4. A KEK is required (owner decision 3). At the first start with legacy files, the host seals each key into `keys/*.json`, checks that the sealed record opens, and then removes the plain-text file. `ai_agentrpc keys migrate` (a sub-command of the native binary, task K3) does the same steps by hand. With no KEK, the host does not start ([key-protection.md](./key-protection.md) section 6).
 5. `trusted-clients.db` keeps its tables. `SqlTrustStore` adds one new table (spec 81 feature 00 [auth.md](../../../completed/81-foundation-auth/features/00-foundation-auth/auth.md) section 6.2).
 
 ## 7. Key rotation by `kid`

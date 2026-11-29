@@ -1,6 +1,6 @@
 ---
 feature: "Agent RPC Model Server"
-description: "A long-lived per-machine RPC server (foundation_agent_rpc) that loads a model once, runs threaded inference, and exposes named agent instances over Connect/gRPC/gRPC-Web with its own client-facing secret-token → mTLS auth."
+description: "A long-lived per-machine RPC server (foundation_ai_agentrpc) that loads a model once, runs threaded inference, and exposes named agent instances over Connect/gRPC/gRPC-Web with its own client-facing secret-token → mTLS auth."
 status: "completed"
 priority: "high"
 depends_on: []
@@ -33,7 +33,7 @@ Association of Europe (ASD), the owner of the STE standard ASD-STE100.
 
 | Term | Meaning |
 |---|---|
-| agent-rpc | This crate's server: one process for each machine that loads each model one time and serves many agent instances. |
+| `ai_agentrpc` | This crate's server: one process for each machine that loads each model one time and serves many agent instances. The crate was `foundation_agent_rpc` and the binary was `agent-rpc` before spec 92 feature 08 (2026-11-28). |
 | `ModelHandle` | A cheap-to-clone handle (`Arc`) to one loaded model. Every instance on that model holds a clone. |
 | Instance | A named agent: one `foundation_ai::AgentSession` with its own history and settings, on a shared model. |
 | `InstanceRegistry` | The map from instance name to instance. Create, get, list and destroy never load a model. |
@@ -47,7 +47,7 @@ Association of Europe (ASD), the owner of the STE standard ASD-STE100.
 
 ## Overview
 
-`foundation_agent_rpc` is the crate that makes "launch the binary and it starts
+`foundation_ai_agentrpc` is the crate that makes "launch the binary and it starts
 an RPC server to interact with agents" true. It is a **per-machine control
 plane**: it loads a model **once**, runs **many threaded inference sessions**
 against it, and exposes **named instances** (each a lightweight logical session
@@ -103,15 +103,15 @@ corresponding skills BEFORE implementation.
    - Unary + streaming (server-streaming for chat) must round-trip on all three
      protocols, validated over real loopback TCP.
 
-4. **Client-facing auth: secret token → mTLS, owned by agent-rpc.**
+4. **Client-facing auth: secret token → mTLS, owned by `ai_agentrpc`.**
    - A shared **secret token** (random, high-entropy) bootstraps the first
      authenticated contact; that contact provisions a client certificate so
      subsequent calls use **mTLS**.
    - The token never appears in the proxy; this channel is between the client
-     and agent-rpc only.
+     and `ai_agentrpc` only.
 
 5. **Advertise a bootstrap payload.**
-   - agent-rpc emits a base64 payload (and a QR rendering of the same bytes)
+   - `ai_agentrpc` emits a base64 payload (and a QR rendering of the same bytes)
      containing: server address, TLS fingerprint, the bootstrap secret token,
      and a capabilities list (protocols, models, auth mode).
    - A client can point at the payload and connect without manual config.
@@ -147,7 +147,7 @@ corresponding skills BEFORE implementation.
 **Feature Architecture:**
 ```mermaid
 graph TD
-    subgraph foundation_agent_rpc
+    subgraph foundation_ai_agentrpc
         SRV[AgentRpcServer]
         ROUTER[connectrpc Router]
         REG[InstanceRegistry]
@@ -169,7 +169,7 @@ _The diagram shows the parts of the server: the router, the instance registry ov
 
 **File Structure:**
 ```
-backends/foundation_agent_rpc/
+backends/foundation_ai_agentrpc/
 ├── Cargo.toml
 ├── src/
 │   ├── lib.rs             - crate root, feature-gated modules, re-exports
@@ -217,7 +217,7 @@ backends/foundation_agent_rpc/
 
 5. **`auth.rs`**
    - **Purpose**: client-facing auth. `BootstrapToken` (validate + mint cert),
-     `MtlsConfig` (verify client certs). The **only** auth agent-rpc owns.
+     `MtlsConfig` (verify client certs). The **only** auth `ai_agentrpc` owns.
 
 6. **`bootstrap.rs`**
    - **Purpose**: `BootstrapPayload { addr, tls_fingerprint, token, capabilities }`
@@ -244,12 +244,13 @@ sequenceDiagram
 _The diagram shows enrollment, then one streamed chat call through the proxy._
 
 
-1. Client authenticates to agent-rpc with the bootstrap token, receives a cert.
+1. Client authenticates to `ai_agentrpc` with the bootstrap token, receives a cert.
 2. Client calls `ChatStream` through the proxy (which forwards opaquely).
    _Correction (2026-10-26):_ a proxy that ends TLS cannot pass a client certificate to
-   agent-rpc. Through the proxy, a client uses agent-rpc's signed-secret bearer auth (spec 81 feature 00).
+   `ai_agentrpc`. Through the proxy, a client uses `ai_agentrpc`'s signed-secret bearer auth
+   (spec 81 feature 00).
    mTLS works on a direct connection, or through TLS passthrough (spec 82 feature 00, open question 3).
-3. agent-rpc runs inference on the shared `ModelHandle` (threaded/valtron).
+3. `ai_agentrpc` runs inference on the shared `ModelHandle` (threaded/valtron).
 4. Results stream back as `TurnEvent`s, unbuffered.
 
 ### Interface Definitions
@@ -327,7 +328,7 @@ service AgentService {
 | Named instances as lightweight state | Cheap create/destroy, model loaded once | Full per-instance model (rejected: above) |
 | Generated service types | Type-safe, matches `.agents/AGENTS.md` | Hand-written structs (rejected: violates rule) |
 | Async edge + valtron inference core | Composes with connectrpc, keeps hot path threaded | All-sync or all-async (rejected: no, blocks I/O) |
-| Own client-facing token→mTLS | Client auth is agent-rpc's business | Proxy-mediated auth (rejected: couples proxy) |
+| Own client-facing token→mTLS | Client auth is `ai_agentrpc`'s business | Proxy-mediated auth (rejected: couples proxy) |
 
 ---
 
@@ -335,12 +336,12 @@ service AgentService {
 
 ### Files to Create/Modify
 
-- `backends/foundation_agent_rpc/Cargo.toml` — new crate, deps on
+- `backends/foundation_ai_agentrpc/Cargo.toml` — new crate, deps on
   `foundation_connectrpc`, `foundation_ai`, `foundation_auth`, `foundation_core`,
   `foundation_errstacks`, `tracing`.
-- `backends/foundation_agent_rpc/src/{lib,server,model,instance,service,auth,bootstrap}.rs`.
-- `backends/foundation_agent_rpc/tests/{model_share_tests,instance_tests,rpc_e2e_tests}.rs`.
-- Root `Cargo.toml` — add `backends/foundation_agent_rpc` to members.
+- `backends/foundation_ai_agentrpc/src/{lib,server,model,instance,service,auth,bootstrap}.rs`.
+- `backends/foundation_ai_agentrpc/tests/{model_share_tests,instance_tests,rpc_e2e_tests}.rs`.
+- Root `Cargo.toml` — add `backends/foundation_ai_agentrpc` to members.
 
 ## Tasks
 
@@ -348,7 +349,7 @@ service AgentService {
       (llamacpp GGUF and/or Candle) is `Send + Sync` and that one loaded model
       serves two+ `AgentSession`s concurrently. Red test: two sessions on one
       model complete interleaved chats without per-session reload.
-- [x] **T2 — Crate scaffold.** `foundation_agent_rpc` crate + workspace wiring;
+- [x] **T2 — Crate scaffold.** `foundation_ai_agentrpc` crate + workspace wiring;
       `lib.rs` module map; compile-clean with zero deps beyond the allowed set.
 - [x] **T3 — `ModelHandle`.** `Arc`-backed load-once handle with the
       `Send + Sync + 'static` bound; if the backend isn't `Sync`, apply the
@@ -397,9 +398,9 @@ service AgentService {
 ### Local run commands (loopback = real TCP on 127.0.0.1)
 
 ```bash
-cargo test -p foundation_agent_rpc --test model_share_tests
-cargo test -p foundation_agent_rpc --test instance_tests
-cargo test -p foundation_agent_rpc --test rpc_e2e_tests
+cargo test -p foundation_ai_agentrpc --test model_share_tests
+cargo test -p foundation_ai_agentrpc --test instance_tests
+cargo test -p foundation_ai_agentrpc --test rpc_e2e_tests
 ```
 
 ## Success Criteria

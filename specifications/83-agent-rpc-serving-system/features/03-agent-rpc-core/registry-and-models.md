@@ -23,7 +23,7 @@ HTTP/2. D1 is the name of a Cloudflare SQL database product, not an abbreviation
 - A **turn** is one prompt from the client and the agent's full answer to it.
 - A **model catalog** knows which models a host can run and gives a model handle to the registry.
 
-Both become traits in the core of agent-rpc (`foundation_agent_rpc::core`). The native host,
+Both become traits in the core of agent-rpc (`foundation_ai_agentrpc::core`). The native host,
 the Worker host and DST give different implementations.
 
 ## 2. The model catalog
@@ -31,7 +31,7 @@ the Worker host and DST give different implementations.
 ### 2.1 Kinds and devices in Rust
 
 ```rust
-// foundation_agent_rpc/src/core/model/mod.rs
+// foundation_ai_agentrpc/src/core/model/mod.rs
 /// The family of a model. `MODEL_KIND_VIDEO` and `MODEL_KIND_AUDIO` exist on
 /// the wire, but no host runs them yet, so they have no Rust variant: the
 /// conversion from the wire gives `UNIMPLEMENTED`.
@@ -82,7 +82,7 @@ maps one-to-one onto the wire `Device`. Each backend says which variants it supp
 instance shares. It gets the kind and the device.
 
 ```rust
-// foundation_agent_rpc/src/core/model/handle.rs
+// foundation_ai_agentrpc/src/core/model/handle.rs
 use foundation_ai::types::{Model, ModelId, PreloadedProvider, ProviderRouter};
 
 /// The shared handle to one model. Clones are cheap (`Arc`) and all refer
@@ -144,7 +144,7 @@ What the code does: a `ModelHandle` is the bridge to `foundation_ai`. It holds a
 ### 2.3 The trait
 
 ```rust
-// foundation_agent_rpc/src/core/model/catalog.rs
+// foundation_ai_agentrpc/src/core/model/catalog.rs
 use core::future::Future;
 use core::pin::Pin;
 
@@ -274,7 +274,7 @@ directly (task T14).
 The supported list comes from two things: the Cargo features of the build, and a check of
 the hardware at start.
 
-| Kind | Device | Needs (Cargo feature of `foundation_agent_rpc`) | Hardware check at start | `foundation_ai` call |
+| Kind | Device | Needs (Cargo feature of `foundation_ai_agentrpc`) | Hardware check at start | `foundation_ai` call |
 |---|---|---|---|---|
 | `Candle` | `Cpu` | `candle` | none | `CandleBackend::cpu()` |
 | `Candle` | `Cuda { n }` | `candle-cuda` (turns on `foundation_ai/candle-cuda`) | `CandleBackend::try_cuda(n)` for `n` in `0..candle_cuda_probe` | `CandleBackend::try_cuda(n)` |
@@ -296,7 +296,7 @@ Today `ModelSource::Candle { name, dir }` always loads on the CPU (`model.rs` li
 Before:
 
 ```rust
-// backends/foundation_agent_rpc/src/model.rs (today)
+// backends/foundation_ai_agentrpc/src/model.rs (today)
 #[cfg(feature = "candle")]
 Candle {
     name: String,
@@ -307,7 +307,7 @@ Candle {
 After:
 
 ```rust
-// foundation_agent_rpc/src/host/native/models.rs
+// foundation_ai_agentrpc/src/host/native/models.rs
 pub enum ModelSource {
     /// A safetensors model directory on Candle.
     #[cfg(feature = "candle")]
@@ -350,7 +350,7 @@ dir, device)` is new. `ModelSource::gguf_on(name, path, GgufDevice::Gpu)` become
 ### 2.6 `LocalCatalog` (native)
 
 ```rust
-// foundation_agent_rpc/src/host/native/models.rs
+// foundation_ai_agentrpc/src/host/native/models.rs
 /// The catalog of a native host. A model loads once; every later request
 /// gets a clone of the same handle.
 pub struct LocalCatalog {
@@ -409,7 +409,7 @@ So the first `CreateInstance` does not wait for a load.
 ### 2.7 `RemoteCatalog` (Worker, and native `Api` entries)
 
 ```rust
-// foundation_agent_rpc/src/core/model/remote.rs (all targets)
+// foundation_ai_agentrpc/src/core/model/remote.rs (all targets)
 use foundation_netio::HttpClient;
 
 /// One remote model, from configuration.
@@ -483,7 +483,7 @@ Today every enrolled client sees every instance. We keep that as the default on 
 host. A Worker serves many unrelated clients, so it can separate them.
 
 ```rust
-// foundation_agent_rpc/src/core/registry/mod.rs
+// foundation_ai_agentrpc/src/core/registry/mod.rs
 /// The name space that an instance name lives in.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Scope {
@@ -536,7 +536,7 @@ the call, so the Worker can tell the DO who called.
 ### 3.2 The trait
 
 ```rust
-// foundation_agent_rpc/src/core/registry/mod.rs
+// foundation_ai_agentrpc/src/core/registry/mod.rs
 use futures::Stream;
 
 /// The events of one turn, as wire messages. Nothing is buffered: each
@@ -615,7 +615,7 @@ pub trait InstanceRegistry: Send + Sync + 'static {
 ### 3.3 Limits
 
 ```rust
-// foundation_agent_rpc/src/core/config.rs
+// foundation_ai_agentrpc/src/core/config.rs
 /// Registry limits (rule 8). Defaults and their sources:
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistryConfig {
@@ -681,7 +681,7 @@ The code of `src/instance.rs` moves here with five changes:
    of today. A Durable Object uses its SQLite storage.
 
 ```rust
-// foundation_agent_rpc/src/core/registry/local.rs
+// foundation_ai_agentrpc/src/core/registry/local.rs
 use foundation_ai::agentic::{KvMemoryStore, MemoryStore};
 use foundation_db::{DocumentStore, MemoryDocumentStore, MemoryStorage};
 
@@ -827,7 +827,7 @@ in one place, and it has its own storage. The Worker host runs one DO for each i
 ### 4.2 From instance name to DO ID
 
 ```rust
-// foundation_agent_rpc/src/host/worker/registry.rs
+// foundation_ai_agentrpc/src/host/worker/registry.rs
 /// The DO name of an instance. The same scope and name always give the
 /// same name, so `id_from_name` always gives the same DO.
 #[must_use]
@@ -924,7 +924,7 @@ If the statement changes 0 rows, a second `SELECT` tells apart "the name exists"
 ### 4.4 Inside the Durable Object
 
 ```rust
-// foundation_agent_rpc/src/host/worker/object.rs
+// foundation_ai_agentrpc/src/host/worker/object.rs
 /// The logic of the instance DO. The thin `#[durable_object]` type in
 /// `examples/cf-agent-rpc` calls into it.
 pub struct AgentInstanceObject {
@@ -990,9 +990,9 @@ flowchart LR
 
 | Test | Crate and file | What it proves |
 |---|---|---|
-| Selection rules | `foundation_agent_rpc/tests/model_selection_tests.rs` | One test per row of proto.md section 5, on `select` directly and through `CreateInstance`. |
-| Load once | `foundation_agent_rpc/tests/local_catalog_tests.rs` | Ten concurrent `resolve` calls on an unloaded model run the loader once (a counting `ModelLoader`). A failed load is reported to every waiter. |
-| Candle device | `foundation_agent_rpc/tests/candle_device_tests.rs` | `Device::Cpu` loads the tiny fixture; `Cuda` without `candle-cuda` is `FAILED_PRECONDITION`; with `candle-cuda` on the CI GPU image, `Cuda { 0 }` loads (image smoke test). |
-| Registry contract | `foundation_agent_rpc/tests/registry_contract/*.rs` | The same tests run on `LocalInstanceRegistry` and, under Miniflare, on `DurableObjectRegistry`: create, duplicate, limit, list paging, destroy during a turn, busy instance, drop mid-turn aborts. |
-| Turn limits | `foundation_agent_rpc/tests/turn_limits_tests.rs` | With `SimClock`: idle timeout ends the turn with `TurnFailed`; a unary reply over the limit is `RESOURCE_EXHAUSTED`. |
+| Selection rules | `foundation_ai_agentrpc/tests/model_selection_tests.rs` | One test per row of proto.md section 5, on `select` directly and through `CreateInstance`. |
+| Load once | `foundation_ai_agentrpc/tests/local_catalog_tests.rs` | Ten concurrent `resolve` calls on an unloaded model run the loader once (a counting `ModelLoader`). A failed load is reported to every waiter. |
+| Candle device | `foundation_ai_agentrpc/tests/candle_device_tests.rs` | `Device::Cpu` loads the tiny fixture; `Cuda` without `candle-cuda` is `FAILED_PRECONDITION`; with `candle-cuda` on the CI GPU image, `Cuda { 0 }` loads (image smoke test). |
+| Registry contract | `foundation_ai_agentrpc/tests/registry_contract/*.rs` | The same tests run on `LocalInstanceRegistry` and, under Miniflare, on `DurableObjectRegistry`: create, duplicate, limit, list paging, destroy during a turn, busy instance, drop mid-turn aborts. |
+| Turn limits | `foundation_ai_agentrpc/tests/turn_limits_tests.rs` | With `SimClock`: idle timeout ends the turn with `TurnFailed`; a unary reply over the limit is `RESOURCE_EXHAUSTED`. |
 | DO restart | `foundation_toolings/tests/cf_examples.rs` (`cf-agent-rpc` case) | Under Miniflare: create, chat, restart Miniflare, chat again; the second answer sees the first turn in its history. |
