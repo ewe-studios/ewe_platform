@@ -157,6 +157,19 @@ Proof with the final code:
   limit above. Its `wrangler dev` log holds zero "Cannot invoke closure from
   previous WASM instance" and zero "Critical error" lines.
 
+The `sandbox-cloudflare` job keeps `continue-on-error: true` while #1221 is
+open, so these tests do not block a pull request. The harness runs the whole
+suite in one Worker. The harness was not split per test: the job already allows
+a failure, and the split would add about ten Worker starts to every run.
+
+Seven tests fail in one Worker. They are the container creates after the first
+one: `e2e_cloudflare_container_route`, `e2e_cloudflare_large_stream`,
+`e2e_cloudflare_model_sandbox`, `e2e_cloudflare_no_internet`,
+`e2e_cloudflare_stale_index`, `e2e_cloudflare_stop` and
+`index_put_delete_list`. The exact set varies with the Durable Object order;
+`e2e_cloudflare_acceptance` passed in the recorded run. They fail on the local
+runtime limit, not on the closure error.
+
 ## Finish
 
 Commit and push each fix. Update the table with the commit and the evidence. Merge the branch
