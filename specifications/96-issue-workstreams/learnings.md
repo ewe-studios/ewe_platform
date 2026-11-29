@@ -37,12 +37,20 @@
   `cat: /virtual/hello.txt: No such file or directory`. The tracer reported no
   error. The `openat` of the virtual path was passed through, so `cat` read the
   real filesystem. The mount table is constant; the tracee memory read that
-  resolves the path is the only transient step.
+  resolves the path is the only transient step. On a non-root host the memory
+  read for a fork child is denied (issue #1393).
+- The dup2 scenario failed when its `slot` fd reached 10 or more. Dash, the
+  container's `/bin/sh`, parses `exec 27<file` as the command `27` and exits
+  127. The test chose `slot = max(pipe fds) + 1`, and the parallel suite pushes
+  the pipe fds above 9. The child then exits before its first redirection and
+  the notification pipe closes: the reported symptom. Bash accepts multi-digit
+  descriptors, so the scenario uses `/bin/bash`.
 - Retry `process_vm_readv` and `process_vm_writev` on `EINTR`. For a stopped,
   attached tracee every other errno is a real failure.
 - A tracer error must never leave the child running untraced. Keep a bounded
   trace of the last filesystem syscalls and the exec, fork, signal and exit
-  events, and print it from the test on failure.
+  events, and print it from the test on failure. The trace named the dash error
+  in one run.
 
 ## Cargo target directories
 
