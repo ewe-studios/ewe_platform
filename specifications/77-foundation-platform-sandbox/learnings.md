@@ -1827,3 +1827,21 @@ wasm target; a native test cannot see this difference, so the job is not optiona
 
 The diagnostic added earlier paid for itself here: the message printed `got "/workspace"`,
 which showed that the value was correct and the check was wrong.
+
+## 28. A cold container can report an exit before it is ready (2026-11-29)
+
+`ContainerApi::wait_for_exit` resolved before a cold Cloudflare container
+answered `Info`. The create read that as a final exit and reported
+`SubstrateExited { code: None }`. A manual create then passed, so the start was
+the fault and not the image.
+
+**Rule.** Retry only an exit that has no code, no signal and no forced flag.
+The retry is bounded by configuration (`start_retry_attempts`,
+`start_retry_backoff`, `boot_timeout`) and the typed error is kept after the
+bound. A coded or forced exit is a real failure and must never be retried. Log
+the log tail on each retry; the fault is invisible without it.
+
+**A second start must not race a live container.** The exit can arrive after
+the container is ready. The Cloudflare `restart` asks `running()` first and
+starts nothing when the container already runs. The create then waits for the
+slave again.
