@@ -810,3 +810,10 @@ The public release includes the generator, resource package, and native Rust pac
 [Generator 0.1.0](https://crates.io/crates/foundation_ui_project/0.1.0)
 [Resources 0.1.4](https://crates.io/crates/foundation_resources/0.1.4)
 [Native Rust 0.1.5](https://crates.io/crates/foundation_ui_native/0.1.5)
+
+### Verify the default Linux release archive
+
+The hosted verification-only job passes at `b3a463db4` on the published default image.
+It builds seven packages and checks the archive checksum before extraction into an empty directory.
+Six executables answer their help command. The protocol compiler generates source, and Keychain serves its configuration.
+The run uploads no artifacts and skips publication and release attachment. [Hosted verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46291237381/job/141435096098)

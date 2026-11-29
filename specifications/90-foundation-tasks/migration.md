@@ -126,7 +126,7 @@ Make and mise dispatch those operations to the same task set.
 
 | Gate | Current evidence | Remaining work |
 | --- | --- | --- |
-| Linux release archives | The default image built the protocol compiler archive and ran it with protoc. The older hosted release copied a missing `testbed` path after compilation. The current task selects Cargo-reported executable paths. Local metadata confirms seven configured default packages and two CUDA packages with binary targets. | Build the complete default selection on a clean hosted release runner. Verify installation from its archives. |
+| Linux release archives | The published default image builds seven packages and installs eight executables from one verified archive on a clean hosted runner. | Complete. [Hosted verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46291237381/job/141435096098) |
 | Graphics processor archive | The release workflow has an optional CUDA selection. The owner defers its hosted dispatch and uploads. | Keep hardware execution and publication deferred. |
 | Guest first stage | The workflow installs the pinned task runner on the host. A fresh local install exposes both guest command entries. Local fixtures cover guest commands and runner startup. | Verify a clean guest without Cargo or a checkout. Confirm whether the first-stage tool belongs on the host or in the guest image. |
 | Native guest execution | The last selected macOS job waits 24 hours and cancels without a runner or job steps. The repository and organization runner lists are empty. The current Windows guest reaches Boot Manager and never answers SSH. | Run the macOS guest commands and just-in-time runner on the configured Apple hardware host. [macOS guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/42348938551/job/128335944571) · [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) |
@@ -157,24 +157,25 @@ The separate Rustdoc run passes. The first combined run fails in Rustdoc with mi
 - Run `ewe_platform task run codegen:generate gcp/abusiveexperiencereport --features --dry-run`. The generator rejects the input before any output changes.
 
 Public browser package installation and both public Native UI starter jobs pass.
-These results cover those published products. The generic binary installation gate remains open.
+The generic binary installation has separate hosted evidence below.
 [Hosted starter verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46265566561)
 
 Specification 91 owns native Windows resource staging.
 
-#### Proposed closure checks
+#### Archive verification and remaining guest checks
 
 1. Add a verification-only selection to the generic release workflow. Use a pinned, published default image by digest.
 2. Build the seven default packages on a clean hosted runner. Use the same archive task as a release.
-3. Extract every archive into a fresh directory. Verify its checksum and run each executable with its documented help argument.
+3. Extract every archive into a fresh directory. Verify its checksum and run each executable through its public entry point.
 4. Disable image publication, CUDA jobs, artifact upload, and release attachment for that selection. Keep publication behavior for the existing release events.
 5. Decide where the first-stage tool runs. The current host task can run an explicit command through the guest's preinstalled shell.
 6. Check readiness and run that command in the guest's temporary directory before the host transfers a checkout. The guest needs no Cargo.
 7. If the tool must run in the guest, add a pinned executable through the existing image provisioner. Verify its provenance and checksum.
 8. On a configured macOS guest, verify command exit status and just-in-time runner startup, exit, and cleanup in separate runs.
 
-The verification-only archive job uses the owner-approved published image digest.
-It selects the default package set and skips image publication and archive upload.
+The verification job at `b3a463db4` uses the approved published image digest.
+The checksum passes. The job runs six help commands, a protocol compiler probe, and a Keychain configuration request.
+All five image, distribution, and release attachment jobs are skipped. The run lists zero uploaded artifacts.
 [Verification job](https://github.com/ewe-studios/ewe_platform/actions/runs/46291237381/job/141435096098)
 The guest tool placement remains an owner decision.
 [Current hosted guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/46263493070)

@@ -560,3 +560,9 @@ Publish the user interface (UI) runtime after Authentication to preserve the rel
 The two protected-route tests verify session binding and reject invalid sessions before page access.
 The root lock still selects a yanked executor version.
 Cargo reports that warning during archive verification. [Issue 1365](https://github.com/ewe-studios/ewe_platform/issues/1365)
+
+### Features required by release executables
+
+Cargo metadata lists executable targets even when their required features are disabled.
+Enable each selected target’s package-qualified features before building the archive.
+The hosted check extracts the archive into a clean directory and exercises all eight executables. [Issue 1403](https://github.com/ewe-studios/ewe_platform/issues/1403)
