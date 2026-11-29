@@ -41,6 +41,22 @@ The following fixtures give the setup and assertions.
 
 The browser scenario needs Chromium. The WebAssembly scenarios use the pinned host tools.
 
+## Register and export test bodies
+
+Use `#[valtron]` for a native entry point. It starts the pool and keeps it active until the function returns.
+Use only `#[valtron_test]` for a test that needs a pool. The wrapper registers the test.
+The [native tests](../../../foundation_core/tests/valtron/valtron_macro_tests.rs) show context, seed, and thread options.
+
+Use `#[wasm_test]` to register a WebAssembly case. The original function stays callable.
+The macro also writes a host entry point named `__fwt_<name>`. The manifest lists its name and flags.
+The [testbed module](../../../foundation_testbed/integration/module/src/lib.rs) has runnable passing, failing, and skipped cases.
+The testbed calls the export to run each case. Use the Deno command above to run it.
+
+Use `#[valtron_wasm_test]` when the case also needs the Valtron pool.
+The [WebAssembly runtime cases](../../../foundation_core/integration/wasm_tests/src/lib.rs) check that the pool is active.
+Use `#[valtron_bindgen]` for a test that uses the WebAssembly Bindgen harness.
+The [asynchronous cases](../../../foundation_core/tests/valtron/async_first_api.rs) run with the Bindgen command above.
+
 ## Select a platform test host
 
 `#[platform_test]` gives the test body an in-memory `session`.

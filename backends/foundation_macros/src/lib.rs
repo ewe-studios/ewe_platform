@@ -133,42 +133,7 @@ pub fn include_yaml(input: TokenStream) -> TokenStream {
 ///
 /// `$CURRENT_CRATE`: as placeholder for the file path of the current crate.
 ///
-/// Examples:
-///
-/// (`ignore`: the derive embeds the referenced files at expansion time, so the
-/// example only compiles in a crate that actually has these directories.)
-///
-/// ```ignore
-///  use foundation_macros::EmbedDirectoryAs;
-///
-///  // Use root crate directory to better ensure consistent path
-///  #[derive(EmbedDirectoryAs)]
-///  #[source = "$ROOT_CRATE/runtime/js"]
-///  pub struct JSHostRuntime;
-///
-///  // Use crate directory to better ensure consistent path
-///  #[derive(EmbedDirectoryAs)]
-///  #[source = "$CURRENT_CRATE/runtime/css"]
-///  pub struct CSSAssets;
-///
-///  // embed content with using relative paths
-///  #[derive(EmbedDirectoryAs)]
-///  #[source = "./runtime/images"]
-///  pub struct ImageAssets;
-///
-///  // compress content with gzip compression algorithm
-///  #[derive(EmbedDirectoryAs)]
-///  #[source = "./runtime/images"]
-///  #[gzip_compression]
-///  pub struct ImageAssets2;
-///
-///  // compress content with brottli compression algorithm
-///  #[derive(EmbedDirectoryAs)]
-///  #[source = "./runtime/images"]
-///  #[brottli_compression]
-///  pub struct ImageAssets3;
-///
-/// ```
+/// See the [runnable workspace and crate embed scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/embedded-assets.md).
 ///
 /// Add `#[always_embed]` to keep the file bytes in debug and release binaries.
 #[proc_macro_derive(
@@ -278,14 +243,7 @@ pub fn wasm_entrypoint(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// every request. It runs before the function's own statements and does not wrap
 /// the body, so `return`, `?`, and `async` all keep their meaning.
 ///
-/// ```ignore
-/// use foundation_macros::wasm_logs;
-///
-/// #[wasm_logs(console, tracing = "debug", tracing_targets = true)]
-/// pub async fn fetch(req: web_sys::Request) -> web_sys::Response {
-///     // tracing::debug!(…) lands in `console.log`.
-/// }
-/// ```
+/// See the [runnable console and standard output probes](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md#check-the-logging-outputs).
 #[proc_macro_attribute]
 pub fn wasm_logs(attr: TokenStream, item: TokenStream) -> TokenStream {
     wasm_logs::wasm_logs(attr.into(), item.into()).into()
@@ -336,21 +294,7 @@ pub fn json_hash_derive(item: TokenStream) -> TokenStream {
 /// Assigns a stable, unique 128-bit UUID to a Rust type at compile time.
 /// The UUID is specified as a string attribute and converted to a `[u8; 16]` byte array.
 ///
-/// # Example
-///
-/// (`ignore`: the expansion references `foundation_core::type_uuid`, which this
-/// proc-macro crate cannot depend on — see the runnable doctest on
-/// `foundation_core::type_uuid` instead.)
-///
-/// ```ignore
-/// use foundation_macros::TypeUuid;
-///
-/// #[derive(TypeUuid)]
-/// #[uuid = "d4adfc76-f5f4-40b0-8e28-8a51a12f5e46"]
-/// struct MyMessage {
-///     data: Vec<u8>,
-/// }
-/// ```
+/// See the [runnable owned type identifier example](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 ///
 /// Generate UUIDs at <https://www.uuidgenerator.net>
 #[proc_macro_derive(TypeUuid, attributes(uuid))]
@@ -361,14 +305,7 @@ pub fn type_uuid_derive(item: TokenStream) -> TokenStream {
 /// Implement [`foundation_core::type_uuid::TypeUuid`] for a foreign type
 /// that you cannot add a derive attribute to.
 ///
-/// # Example
-///
-/// (`ignore`: the expansion references `foundation_core::type_uuid`, which this
-/// proc-macro crate cannot depend on.)
-///
-/// ```ignore
-/// foundation_macros::external_type_uuid!(std::time::Duration, "449a4224-4665-47ce-88a2-8d0310d20572");
-/// ```
+/// See the [runnable external type identifier example](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro]
 pub fn external_type_uuid(tokens: TokenStream) -> TokenStream {
     type_uuid::external_type_uuid_impl(tokens)
@@ -381,24 +318,7 @@ pub fn external_type_uuid(tokens: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_macros::{TypeUuid, MessageBox};
-/// use serde::{Serialize, Deserialize};
-///
-/// #[derive(TypeUuid, Serialize, Deserialize)]
-/// #[uuid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
-/// struct FileEvent { path: String }
-///
-/// #[derive(TypeUuid, Serialize, Deserialize)]
-/// #[uuid = "11111111-2222-3333-4444-555555555555"]
-/// struct LogEntry { message: String }
-///
-/// #[derive(MessageBox)]
-/// enum AppMessage {
-///     File(FileEvent),
-///     Log(LogEntry),
-/// }
-/// ```
+/// See the [runnable heterogeneous message example](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/data-schemas-and-delegation.md).
 #[proc_macro_derive(MessageBox)]
 pub fn message_box_derive(item: TokenStream) -> TokenStream {
     type_uuid::message_box_derive(item)
@@ -575,14 +495,7 @@ pub fn wasm_test(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// in `valtron::initialize_pool()` / `drop()` so `execute()` + `spawn()` are
 /// available without manual pool setup.
 ///
-/// ```ignore
-/// use foundation_macros::valtron_wasm_test;
-///
-/// #[valtron_wasm_test]
-/// fn my_test() {
-///     let mut stream = valtron::execute(task, None).unwrap();
-/// }
-/// ```
+/// See the [runnable WebAssembly pool test](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md#register-and-export-test-bodies).
 #[proc_macro_attribute]
 pub fn valtron_wasm_test(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr: proc_macro2::TokenStream = attr.into();
@@ -597,17 +510,7 @@ pub fn valtron_wasm_test(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// 2. Valtron single-threaded pool init + teardown (like `#[valtron_test]`)
 /// 3. Delegation to `#[wasm_bindgen_test]` for test discovery (`__wbgt_` export)
 ///
-/// ```ignore
-/// use foundation_macros::valtron_bindgen;
-/// use foundation_testbed::bindgen::{js_sys, wasm_bindgen_futures, web_sys};
-///
-/// #[valtron_bindgen]
-/// fn my_browser_test() {
-///     let (task, _delivery) = client.open_websocket_task(...);
-///     let mut stream = valtron::execute(task, None).expect("execute");
-///     // pool is live here
-/// }
-/// ```
+/// See the [runnable asynchronous binding test](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md#register-and-export-test-bodies).
 #[proc_macro_attribute]
 pub fn valtron_bindgen(attr: TokenStream, item: TokenStream) -> TokenStream {
     bindgen_test::valtron_bindgen(attr, item)
@@ -686,14 +589,7 @@ pub fn task(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// `FairGate` (ticket-based FIFO mutex), so they run one at a time in
 /// arrival order without starvation.
 ///
-/// ```ignore
-/// use foundation_macros::serial_test;
-///
-/// #[serial_test]
-/// fn test_global_timer_state() {
-///     // safe to assert on process-global statics here
-/// }
-/// ```
+/// See the [runnable serial test with an injected clock](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md).
 #[proc_macro_attribute]
 pub fn serial_test(attr: TokenStream, item: TokenStream) -> TokenStream {
     serial_test::serial_test(attr.into(), item.into()).into()
@@ -707,12 +603,7 @@ pub fn serial_test(attr: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// Panics when the attribute is not an integer number of milliseconds.
 ///
-/// ```ignore
-/// #[timeout(60000)]
-/// fn test_slow_operation() {
-///     // panics if this takes more than 60 seconds
-/// }
-/// ```
+/// See the [runnable timeout guard scenario](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md).
 #[proc_macro_attribute]
 pub fn timeout(attr: TokenStream, item: TokenStream) -> TokenStream {
     use quote::quote;
@@ -760,13 +651,7 @@ pub fn timeout(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// browser, navigates a page, runs the body, and tears everything down on
 /// success/error/panic (spec-43). Re-exported by `foundation_browser`.
 ///
-/// ```ignore
-/// #[wasm_ui_server(headless = true)]
-/// fn dialog_traps_focus(server: &TestServer, page: &Page) -> foundation_browser::Result<()> {
-///     page.locator("dialog").expect().to_be_visible()?;
-///     Ok(())
-/// }
-/// ```
+/// See the [runnable browser and server scenario](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md).
 #[proc_macro_attribute]
 pub fn wasm_ui_server(attr: TokenStream, item: TokenStream) -> TokenStream {
     wasm_ui_server_entry::wasm_ui_server(attr.into(), item.into()).into()
@@ -809,50 +694,7 @@ pub fn wasm_ui_server(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// and a function returning `DockerResult<()>` returns
 /// `DockerError::MissingClock`.
 ///
-/// # Examples
-///
-/// A single container — the bare `key = value` list is shorthand:
-///
-/// ```ignore
-/// use foundation_core::valtron::valtron_test;
-/// use foundation_deployment_platform::docker::ContainerGroup;
-/// use foundation_deployment_platform::docker_container;
-///
-/// #[docker_container(image = "redis:7", as = "cache", port = 6379)]
-/// #[valtron_test]
-/// fn test_redis(containers: ContainerGroup) {
-///     let addr = containers.container("cache").unwrap().address(6379).unwrap();
-///     // Redis is serving at `addr` (127.0.0.1:<auto-assigned port>).
-/// }
-/// ```
-///
-/// An injected context, for a caller outside a pool:
-///
-/// ```ignore
-/// use std::sync::Arc;
-/// use foundation_core::valtron::{Ctx, SimulatedClock};
-///
-/// #[docker_container(image = "redis:7", as = "cache", port = 6379,
-///                    ctx = Ctx::fixed(Arc::new(SimulatedClock::new(Default::default()))))]
-/// fn test_redis(containers: ContainerGroup) {
-///     // ...
-/// }
-/// ```
-///
-/// Several containers — one block each:
-///
-/// ```ignore
-/// #[docker_container(
-///     { image = "redis:7", as = "cache", port = 6379 },
-///     { image = "postgres:16", as = "db", port = 5432,
-///       env = [("POSTGRES_PASSWORD", "test")] }
-/// )]
-/// #[valtron_test]
-/// fn test_stack(containers: ContainerGroup) {
-///     let cache = containers.container("cache").unwrap().address(6379).unwrap();
-///     let db = containers.container("db").unwrap().address(5432).unwrap();
-/// }
-/// ```
+/// See the [runnable single-container, context, and multi-container scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/network-and-view-macros.md).
 #[proc_macro_attribute]
 pub fn docker_container(attr: TokenStream, item: TokenStream) -> TokenStream {
     docker_container::docker_container(attr, item)
@@ -863,20 +705,7 @@ pub fn docker_container(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Desugars a custom block syntax into a `WgConfig` builder chain.
 /// Unknown keys and missing required fields are compile errors.
 ///
-/// ```ignore
-/// use foundation_wireguard::wireguard;
-///
-/// let config = wireguard! {
-///     seed: "base64url-seed...",
-///     network_id: "deadbeef...",
-///     udp_listen: "0.0.0.0:51820",
-///     relay: { advertise: true },
-/// };
-/// let node = foundation_wireguard::native::WgNode::from_config(
-///     config,
-///     foundation_core::valtron::Ctx::host(),
-/// );
-/// ```
+/// See the [runnable mesh configuration fixture](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/network-and-view-macros.md).
 #[proc_macro]
 pub fn wireguard(input: TokenStream) -> TokenStream {
     wireguard::wireguard_impl(input)
@@ -894,24 +723,7 @@ pub fn wireguard_main(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Desugars a custom block syntax into a `ProxyConfig` builder chain.
 /// Unknown keys and missing required fields are compile errors.
 ///
-/// ```ignore
-/// use foundation_proxy::proxy;
-///
-/// let config = proxy! {
-///     domain: "example.com",
-///     public_ip: "1.2.3.4",
-///     ssl: lets_encrypt { email: "admin@example.com" },
-///     services: {
-///         app: {
-///             host: "app.example.com",
-///             backends: ["http://localhost:3000"],
-///             health_check: { path: "/up", interval: 5, timeout: 2 },
-///         },
-///     },
-/// };
-/// // The host entry point builds the context once with the real clock.
-/// let server = config.start(::foundation_core::valtron::Ctx::host()).await?;
-/// ```
+/// See the [runnable proxy configuration fixture](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/network-and-view-macros.md).
 #[proc_macro]
 pub fn proxy(input: TokenStream) -> TokenStream {
     proxy::proxy_impl(input)
@@ -1029,15 +841,7 @@ pub fn wasm_service(attr: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// # Example
 ///
-/// ```ignore
-/// use foundation_connectrpc::{service, RpcCtx, Request, Response, ConnectResult};
-///
-/// #[service(package = "my.api.v1")]
-/// trait MyService {
-///     async fn unary(&self, ctx: RpcCtx, req: Request<MyReq>)
-///         -> ConnectResult<Response<MyRes>>;
-/// }
-/// ```
+/// See the [runnable code-first service](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/network-and-view-macros.md).
 #[proc_macro_attribute]
 pub fn service(attr: TokenStream, item: TokenStream) -> TokenStream {
     connectrpc_service::expand_service(attr.into(), item.into()).into()

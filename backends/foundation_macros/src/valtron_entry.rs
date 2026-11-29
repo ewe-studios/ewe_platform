@@ -12,12 +12,9 @@
 //!
 //! ---
 //!
-//! # What the expansion looks like
+//! # Run a function inside the pool
 //!
-//! ```ignore
-//! #[valtron]
-//! fn main() { /* spawn tasks, run_until_complete, … */ }
-//! ```
+//! See the [runnable entry point and test cases](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/test-hosts.md#register-and-export-test-bodies).
 //!
 //! The macro creates the root context, installs its environment, and keeps the pool guard
 //! for the duration of the body. The body can return a value or be asynchronous.
@@ -27,19 +24,10 @@
 //!
 //! # CONTRACT: `#[valtron_test]` REPLACES `#[test]` — do not stack them
 //!
-//! Like `#[tokio::test]`, `#[valtron_test]` emits its OWN `#[test]`. Writing
+//! The wrapper emits its own `#[test]` attribute.
 //!
-//! ```ignore
-//! #[test]                       // ← WRONG: do not add this
-//! #[serial]                     // ← WRONG: lifecycle lock already serializes
-//! #[valtron_test(threads = 2)]
-//! fn my_test() { … }
-//! ```
-//!
-//! registers the test TWICE. Both copies share the process-global pool registry
-//! (`REGISTRY`/`BG_REGISTRY` in the multi executor are singletons), so they race:
-//! one acquires the pool lifecycle lock, the other blocks forever — a hang that
-//! looks like "test running for over 60 seconds".
+//! Adding a second test attribute registers the body twice. Both copies share the process pool.
+//! One acquires the pool lifecycle lock. The other can block and leave a test running.
 //!
 //! Why you cannot rely on the macro to clean this up: attribute proc-macros
 //! expand OUTERMOST-first. A `#[serial]` (or any proc-macro attr) sitting ABOVE

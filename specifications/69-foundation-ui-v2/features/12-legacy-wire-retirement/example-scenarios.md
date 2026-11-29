@@ -53,6 +53,33 @@ This record does not replace the separate review of removed operations.
 | 41 | [`wasm_test.rs:26`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/wasm_test.rs#L26) | Keep the body and call its WebAssembly export | [passes_simple sample](../../../../backends/foundation_testbed/integration/module/src/lib.rs) | Passed through its discovered export |
 | 42 | [`context.rs:159`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_signals/src/context.rs#L159) | Toggle a signal from a button click without a value | [button_callback_toggles_signal_without_a_value](../../../../backends/foundation_wasm_ui/tests/html_macro_tests.rs) | Passed and linked from source |
 
+## Documentation fragments in the current test run
+
+The first current Rust test loop reports 32 ignored documentation fragments.
+Twenty-three are macro examples already mapped to the historical table above.
+They are cases 2, 6–9, 18–26, 28, 30, 34–36, and 38–41.
+The removed examples 27 and 37 do not appear in the current run.
+The source now links the runnable scenarios for all 23 overlapping examples in place of their ignored fences.
+The other historical cases have runnable checks in the table without a current ignored fragment.
+
+The remaining nine fragments stay outside the historical 42.
+They show parts of a complete use case. The runnable tests supply the required files, application state, or server.
+
+| Documentation fragment | Runnable scenario |
+| --- | --- |
+| Macro migration set | [`embedded_and_directory_give_the_same_plan`](../../../../backends/foundation_db/tests/migrations/embedded_tests.rs) |
+| Macro migration layout | [`an_embedded_layout_gives_the_same_runners_as_scan`](../../../../backends/foundation_db/tests/migrations/layout_tests.rs) |
+| Macro JSON input | [JSON fixture tests](../../../../backends/foundation_macros/tests/include_json.rs) |
+| Macro YAML input | [YAML fixture tests](../../../../backends/foundation_macros/tests/include_yaml.rs) |
+| Runtime branch selection | [`either_builds_only_the_selected_children_and_preserves_their_bindings`](../../../../backends/foundation_ui_runtime/tests/view_macro_tests.rs) |
+| Rust client handshake and server action | [`local_services_and_remote_capabilities_share_one_client`](../../../../backends/foundation_ui_runtime/tests/network_app_tests.rs) |
+| Field event handlers | [`field_binding_input_and_blur_drive_state`](../../../../backends/foundation_ui_components/tests/components_tests.rs) |
+| Separator markup | [`separator_is_pure_accessible_markup`](../../../../backends/foundation_ui_components/tests/components_tests.rs) |
+| Static asset route | [`static_asset_large_body_is_byte_exact`](../../../../backends/foundation_http/tests/static_file_tests.rs) |
+
+Seven scenarios pass in the current Feature 12 replay.
+The two migration scenarios pass in the database suite of the earlier macOS job. [Database suite log](https://github.com/ewe-studios/ewe_platform/actions/runs/46063284113/job/140738000167)
+
 ## Additional WebAssembly UI cases
 
 These two fences are separate from the 42 macro and signal cases.
