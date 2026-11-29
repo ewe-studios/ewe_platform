@@ -591,12 +591,10 @@ impl DoControlPlane {
                     return Err(error);
                 }
             };
-        let container_service = Arc::new(ContainerControlService::new(
-            ctx.clone(),
-            control,
-            limits.clone(),
-            calls,
-        ));
+        let container_service = Arc::new(
+            ContainerControlService::new(ctx.clone(), control, limits.clone(), calls)
+                .with_host_spawn(host.host_spawn.clone()),
+        );
         let mut router = foundation_connectrpc::Router::new();
         register_sandbox_service(&mut router, sandbox_service);
         register_container_service(&mut router, container_service);

@@ -580,6 +580,9 @@ pub struct SandboxRpcClient {
     client: Arc<SandboxServiceClient>,
     limits: crate::shared::limits::SandboxLimits,
     authority: String,
+    /// Runs the exec input and timeout futures on the host coroutine when this
+    /// client hands out a remote handle (#1404).
+    host_spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
 }
 
 impl SandboxRpcClient {
@@ -626,7 +629,18 @@ impl SandboxRpcClient {
             client: Arc::new(client),
             limits,
             authority: authority.to_string(),
+            host_spawn: None,
         }
+    }
+
+    /// The same client, with the host spawner for the handles it returns.
+    #[must_use]
+    pub fn with_host_spawn(
+        mut self,
+        spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
+    ) -> Self {
+        self.host_spawn = spawn;
+        self
     }
 
     /// The same client, with the token on every request.
@@ -655,6 +669,7 @@ impl SandboxRpcClient {
             client: Arc::new(client),
             limits: self.limits,
             authority: self.authority,
+            host_spawn: self.host_spawn,
         }
     }
 
@@ -668,6 +683,7 @@ impl SandboxRpcClient {
             client: Arc::clone(&self.client),
             limits: self.limits.clone(),
             spec,
+            host_spawn: self.host_spawn.clone(),
             state: Some(RemoteCreateState::Open),
         }
     }
@@ -689,6 +705,9 @@ pub struct CreateStreamState {
     client: Arc<SandboxServiceClient>,
     limits: crate::shared::limits::SandboxLimits,
     spec: crate::shared::spec::SandboxSpec,
+    /// Runs the exec input and timeout futures of a returned handle on the
+    /// host coroutine (#1404).
+    host_spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     state: Option<RemoteCreateState>,
 }
 
@@ -737,6 +756,7 @@ async fn remote_create(
                     Arc::clone(&task.client),
                     task.limits.clone(),
                     info,
+                    task.host_spawn.clone(),
                 );
                 Some((
                     task.next(RemoteCreateState::Done),
@@ -771,6 +791,7 @@ impl SandboxRpcClient {
         client: Arc<SandboxServiceClient>,
         limits: crate::shared::limits::SandboxLimits,
         info: SandboxInfo,
+        host_spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     ) -> SandboxResult<SandboxHandle> {
         let id = info.id.parse().map_err(|_| SandboxError::NotFound {
             what: "sandbox".to_string(),
@@ -782,7 +803,7 @@ impl SandboxRpcClient {
             limits.clone(),
         ));
         let ops: Arc<dyn crate::shared::control::SandboxOps> =
-            Arc::new(RemoteSandboxOps::new(info, calls, ctx, limits));
+            Arc::new(RemoteSandboxOps::new(info, calls, ctx, limits).with_host_spawn(host_spawn));
         Ok(SandboxHandle::new(id, ops))
     }
 }
@@ -861,6 +882,7 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
         let client = Arc::clone(&self.client);
         let ctx = self.ctx.clone();
         let limits = self.limits.clone();
+        let spawn = self.host_spawn.clone();
         let rpc_ctx = self.rpc_ctx(self.limits.rpc_timeout);
         let sandbox_id = id.to_string();
         send_box(async move {
@@ -869,7 +891,7 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
                 .await
                 .map(|response| response.msg)
                 .map_err(|error| SandboxError::from_connect(error.current_context()))?;
-            SandboxRpcClient::handle_with(ctx, client, limits, info)
+            SandboxRpcClient::handle_with(ctx, client, limits, info, spawn)
         })
     }
 

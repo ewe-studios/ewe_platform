@@ -303,6 +303,7 @@ impl ContainerOps for DoContainerOps {
         let connector = Arc::clone(&self.connector);
         let ctx = self.ctx.clone();
         let limits = self.limits.clone();
+        let spawn = self.host.host_spawn.clone();
         send_box(async move {
             live?;
             let Some(endpoint) = endpoint else {
@@ -313,7 +314,8 @@ impl ContainerOps for DoContainerOps {
             };
             let transport = connector.connect(&ctx, &endpoint, &limits)?;
             let client = SlaveClient::new(ctx.clone(), transport, limits.clone())?;
-            crate::shared::control::exec_session(ctx, limits, Arc::new(client), command).await
+            crate::shared::control::exec_session(ctx, limits, Arc::new(client), command, spawn)
+                .await
         })
     }
 

@@ -202,11 +202,10 @@ impl NestedDriver {
             reason: "the parent has no substrate".to_string(),
         })?;
         let transport = inner.connector.connect(ctx, &endpoint, &spec.limits)?;
-        let provider = Arc::new(SandboxRpcClient::new(
-            ctx.clone(),
-            transport,
-            spec.limits.clone(),
-        ));
+        let provider = Arc::new(
+            SandboxRpcClient::new(ctx.clone(), transport, spec.limits.clone())
+                .with_host_spawn(inner.host_spawn()),
+        );
         // The inner control plane runs the Firecracker driver; the child has no
         // parent of its own (feature 11, rule 4.5: one level only).
         let mut child = spec.clone();
@@ -321,11 +320,10 @@ impl SandboxDriver for NestedDriver {
             else {
                 return Ok(None);
             };
-            let provider = Arc::new(SandboxRpcClient::new(
-                ctx.clone(),
-                transport,
-                record.spec.limits.clone(),
-            ));
+            let provider = Arc::new(
+                SandboxRpcClient::new(ctx.clone(), transport, record.spec.limits.clone())
+                    .with_host_spawn(inner.host_spawn()),
+            );
             let Ok(handle) = provider.get(inner_id.clone()).await else {
                 return Ok(None);
             };

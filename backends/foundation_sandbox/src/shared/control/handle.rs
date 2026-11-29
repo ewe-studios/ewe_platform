@@ -43,6 +43,22 @@ use crate::shared::{BoxByteStream, BoxFuture, ExecEventStream};
 /// The address that the remote client uses in the request line.
 const CONTROL_AUTHORITY: &str = "http://control.local";
 
+/// Runs one background future on the host coroutine when a spawner is
+/// installed, else on the shared executor.
+///
+/// A Cloudflare container promise settles only on the host coroutine, so the
+/// stdin end, the timeout and the abort tasks must not run on a valtron task
+/// there (#1404).
+fn spawn_background(
+    spawn: Option<&Arc<dyn crate::shared::control::HostSpawn>>,
+    future: impl std::future::Future<Output = ()> + Send + 'static,
+) {
+    match spawn {
+        Some(spawn) => spawn.spawn(Box::pin(future)),
+        None => spawn_detached(future),
+    }
+}
+
 /// The state that one execution session shares between its handle and its
 /// input writer.
 struct ExecShared {
@@ -50,6 +66,9 @@ struct ExecShared {
     calls: Arc<dyn ExecFileCalls>,
     exec_id: ExecId,
     limits: SandboxLimits,
+    /// Runs the input and timeout futures on the host coroutine when the calls
+    /// are host promises (#1404).
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     next_input_seq: AtomicU64,
     eof_sent: AtomicBool,
     timed_out: AtomicBool,
@@ -167,7 +186,8 @@ impl Drop for LocalExecStdin {
             return;
         }
         let shared = Arc::clone(&self.shared);
-        spawn_detached(async move {
+        let spawn = self.shared.spawn.clone();
+        spawn_background(spawn.as_ref(), async move {
             let _ = send_eof(&shared).await;
         });
     }
@@ -321,12 +341,16 @@ pub async fn exec_session(
     limits: SandboxLimits,
     calls: Arc<dyn ExecFileCalls>,
     command: Command,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
 ) -> SandboxResult<ExecHandle> {
     let exec_id = ExecId::generate(&ctx);
-    exec_session_with_id(ctx, limits, calls, command, exec_id).await
+    exec_session_with_id(ctx, limits, calls, command, exec_id, spawn).await
 }
 
 /// Opens one execution session with the caller's execution identifier.
+///
+/// `spawn` runs the input and timeout futures on the host coroutine when the
+/// calls are host promises (#1404).
 ///
 /// # Errors
 /// The error of the `Exec` call, or [`SandboxError::StreamLost`] when the
@@ -337,6 +361,7 @@ pub async fn exec_session_with_id(
     calls: Arc<dyn ExecFileCalls>,
     command: Command,
     exec_id: ExecId,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
 ) -> SandboxResult<ExecHandle> {
     if command.timeout.is_some() && ctx.require_env().is_err() {
         return Err(SandboxError::HostNotConfigured.into());
@@ -371,6 +396,7 @@ pub async fn exec_session_with_id(
         calls,
         exec_id: exec_id.clone(),
         limits: limits.clone(),
+        spawn,
         next_input_seq: AtomicU64::new(0),
         eof_sent: AtomicBool::new(false),
         timed_out: AtomicBool::new(false),
@@ -382,7 +408,8 @@ pub async fn exec_session_with_id(
             shared: Arc::clone(&shared),
         };
         let bytes = bytes.clone();
-        spawn_detached(async move {
+        let spawn = shared.spawn.clone();
+        spawn_background(spawn.as_ref(), async move {
             if writer.write(bytes).await.is_ok() {
                 let _ = writer.close().await;
             }
@@ -392,7 +419,8 @@ pub async fn exec_session_with_id(
     if let Some(timeout) = command.timeout {
         let deadline = ctx.clock().now() + timeout;
         let timer_shared = Arc::clone(&shared);
-        spawn_detached(async move {
+        let spawn = shared.spawn.clone();
+        spawn_background(spawn.as_ref(), async move {
             if wait_until(deadline, &timer_shared.ctx).await.is_err() {
                 return;
             }
@@ -476,6 +504,7 @@ fn append_capped(target: &mut Vec<u8>, data: &[u8], max: usize, truncated: &mut 
 /// drops the future before the commit.
 struct WriteAbort {
     calls: Arc<dyn ExecFileCalls>,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     upload_id: Option<String>,
     armed: bool,
 }
@@ -505,7 +534,7 @@ impl Drop for WriteAbort {
             return;
         };
         let calls = Arc::clone(&self.calls);
-        spawn_detached(async move {
+        spawn_background(self.spawn.as_ref(), async move {
             let _ = calls
                 .file_write_abort(FileWriteAbortRequest { upload_id })
                 .await;
@@ -524,12 +553,14 @@ pub async fn write_file_stream(
     path: String,
     mode: u32,
     data: BoxByteStream,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
 ) -> SandboxResult<u64> {
     let begin = calls
         .file_write_begin(FileWriteBeginRequest { path, mode })
         .await?;
     let mut guard = WriteAbort {
         calls: Arc::clone(&calls),
+        spawn,
         upload_id: Some(begin.upload_id.clone()),
         armed: true,
     };
@@ -587,6 +618,7 @@ pub async fn write_file_stream(
 /// the future before the commit.
 struct UnpackAbort {
     calls: Arc<dyn ExecFileCalls>,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     upload_id: Option<String>,
     armed: bool,
 }
@@ -616,7 +648,7 @@ impl Drop for UnpackAbort {
             return;
         };
         let calls = Arc::clone(&self.calls);
-        spawn_detached(async move {
+        spawn_background(self.spawn.as_ref(), async move {
             let _ = calls.unpack_abort(UnpackAbortRequest { upload_id }).await;
         });
     }
@@ -637,6 +669,7 @@ pub async fn unpack_stream(
     dest: String,
     options: UnpackOptions,
     tar: BoxByteStream,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
 ) -> SandboxResult<UnpackReport> {
     let begin = calls
         .unpack_begin(UnpackBeginRequest {
@@ -648,6 +681,7 @@ pub async fn unpack_stream(
         .await?;
     let mut guard = UnpackAbort {
         calls: Arc::clone(&calls),
+        spawn,
         upload_id: Some(begin.upload_id.clone()),
         armed: true,
     };
@@ -949,9 +983,10 @@ impl SandboxOps for LocalSandboxOps {
         let calls = record_calls(&self.record);
         let ctx = self.ctx.clone();
         let limits = self.limits.clone();
+        let spawn = self.inner.host_spawn();
         send_box(async move {
             result?;
-            exec_session(ctx, limits, calls, command).await
+            exec_session(ctx, limits, calls, command, spawn).await
         })
     }
 
@@ -961,9 +996,10 @@ impl SandboxOps for LocalSandboxOps {
         let calls = record_calls(&self.record);
         let ctx = self.ctx.clone();
         let limits = self.limits.clone();
+        let spawn = self.inner.host_spawn();
         send_box(async move {
             result?;
-            let handle = exec_session(ctx, limits.clone(), calls, command).await?;
+            let handle = exec_session(ctx, limits.clone(), calls, command, spawn).await?;
             run_capture(handle, limits.max_captured_output).await
         })
     }
@@ -977,9 +1013,10 @@ impl SandboxOps for LocalSandboxOps {
         let result = ensure_ready(&self.record);
         let calls = record_calls(&self.record);
         let limits = self.limits.clone();
+        let spawn = self.inner.host_spawn();
         send_box(async move {
             result?;
-            write_file_stream(limits, calls, path, mode, data).await
+            write_file_stream(limits, calls, path, mode, data, spawn).await
         })
     }
 
@@ -1001,9 +1038,10 @@ impl SandboxOps for LocalSandboxOps {
         let result = ensure_ready(&self.record);
         let calls = record_calls(&self.record);
         let limits = self.limits.clone();
+        let spawn = self.inner.host_spawn();
         send_box(async move {
             result?;
-            unpack_stream(limits, calls, dest, options, tar).await
+            unpack_stream(limits, calls, dest, options, tar, spawn).await
         })
     }
 
@@ -1316,6 +1354,9 @@ pub struct RemoteSandboxOps {
     calls: Arc<ScopedCalls>,
     ctx: Ctx,
     limits: SandboxLimits,
+    /// Runs the exec input and timeout futures on the host coroutine when the
+    /// remote calls are host promises (#1404).
+    host_spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
 }
 
 impl RemoteSandboxOps {
@@ -1332,7 +1373,18 @@ impl RemoteSandboxOps {
             calls,
             ctx,
             limits,
+            host_spawn: None,
         }
+    }
+
+    /// The same operations with the host spawner.
+    #[must_use]
+    pub fn with_host_spawn(
+        mut self,
+        spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
+    ) -> Self {
+        self.host_spawn = spawn;
+        self
     }
 }
 
@@ -1347,11 +1399,12 @@ impl SandboxOps for RemoteSandboxOps {
         let calls = Arc::clone(&self.calls) as Arc<dyn ExecFileCalls>;
         let ctx = self.ctx.clone();
         let limits = self.limits.clone();
+        let spawn = self.host_spawn.clone();
         send_box(async move {
             if !ready {
                 return Err(SandboxError::SandboxStopped.into());
             }
-            exec_session(ctx, limits, calls, command).await
+            exec_session(ctx, limits, calls, command, spawn).await
         })
     }
 
@@ -1361,11 +1414,12 @@ impl SandboxOps for RemoteSandboxOps {
         let calls = Arc::clone(&self.calls) as Arc<dyn ExecFileCalls>;
         let ctx = self.ctx.clone();
         let limits = self.limits.clone();
+        let spawn = self.host_spawn.clone();
         send_box(async move {
             if !ready {
                 return Err(SandboxError::SandboxStopped.into());
             }
-            let handle = exec_session(ctx, limits.clone(), calls, command).await?;
+            let handle = exec_session(ctx, limits.clone(), calls, command, spawn).await?;
             run_capture(handle, limits.max_captured_output).await
         })
     }
@@ -1379,11 +1433,12 @@ impl SandboxOps for RemoteSandboxOps {
         let ready = self.info.state == SandboxState::Ready;
         let calls = Arc::clone(&self.calls) as Arc<dyn ExecFileCalls>;
         let limits = self.limits.clone();
+        let spawn = self.host_spawn.clone();
         send_box(async move {
             if !ready {
                 return Err(SandboxError::SandboxStopped.into());
             }
-            write_file_stream(limits, calls, path, mode, data).await
+            write_file_stream(limits, calls, path, mode, data, spawn).await
         })
     }
 
@@ -1407,11 +1462,12 @@ impl SandboxOps for RemoteSandboxOps {
         let ready = self.info.state == SandboxState::Ready;
         let calls = Arc::clone(&self.calls) as Arc<dyn ExecFileCalls>;
         let limits = self.limits.clone();
+        let spawn = self.host_spawn.clone();
         send_box(async move {
             if !ready {
                 return Err(SandboxError::SandboxStopped.into());
             }
-            unpack_stream(limits, calls, dest, options, tar).await
+            unpack_stream(limits, calls, dest, options, tar, spawn).await
         })
     }
 
