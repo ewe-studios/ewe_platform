@@ -106,7 +106,7 @@ where
     }
 
     fn announce(&mut self) {
-        self.inner.announce()
+        self.inner.announce();
     }
 }
 
