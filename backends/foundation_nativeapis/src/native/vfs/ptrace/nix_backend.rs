@@ -243,6 +243,52 @@ fn trace_child(
     ptrace_loop(child, mount_table, fd_table, trace, trace_entries)
 }
 
+/// The `ptrace_syscall_info.op` value of a syscall-exit stop.
+const PTRACE_SYSCALL_INFO_EXIT: u8 = 2;
+
+/// The kernel's `struct ptrace_syscall_info` (Linux 5.3 and later).
+///
+/// `op` names the stop: 1 is an entry, 2 is an exit, 3 is a seccomp stop. The
+/// union is 64 bytes, so the struct is 88 bytes.
+#[repr(C)]
+struct PtraceSyscallInfo {
+    op: u8,
+    pad: [u8; 3],
+    arch: u32,
+    instruction_pointer: u64,
+    stack_pointer: u64,
+    data: [u64; 8],
+}
+
+/// Whether this syscall stop is an exit stop.
+///
+/// `PTRACE_GET_SYSCALL_INFO` names the stop explicitly, so it does not depend
+/// on the `orig_rax` convention. Fall back to `orig_rax == -1` when the kernel
+/// cannot answer (older than 5.3).
+fn is_syscall_exit(pid: Pid, regs: &libc::user_regs_struct) -> bool {
+    let mut info = PtraceSyscallInfo {
+        op: 0,
+        pad: [0; 3],
+        arch: 0,
+        instruction_pointer: 0,
+        stack_pointer: 0,
+        data: [0; 8],
+    };
+    let ret = unsafe {
+        libc::ptrace(
+            libc::PTRACE_GET_SYSCALL_INFO,
+            pid.as_raw(),
+            std::mem::size_of::<PtraceSyscallInfo>() as *mut libc::c_void,
+            &mut info as *mut PtraceSyscallInfo as *mut libc::c_void,
+        )
+    };
+    if ret >= 0 {
+        info.op == PTRACE_SYSCALL_INFO_EXIT
+    } else {
+        (regs.orig_rax as i64) == -1
+    }
+}
+
 fn ptrace_loop(
     child: Pid,
     mount_table: &Arc<MountTable>,
@@ -312,7 +358,7 @@ fn ptrace_loop(
                     // that value, not by the pending map: a fork child can
                     // stop first at the fork's exit, which would insert a
                     // spurious pending action and swap every later pair.
-                    let is_exit = (regs.orig_rax as i64) == -1;
+                    let is_exit = is_syscall_exit(pid, &regs);
 
                     if is_exit {
                         if let Some((action, _syscall_nr)) = pending_actions.remove(&pid.as_raw()) {

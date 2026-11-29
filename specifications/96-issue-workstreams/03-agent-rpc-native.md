@@ -74,8 +74,18 @@ The fix (`c0936cebb`):
 - the trace names the pid and a path-read error; the failing test captures the
   child stderr and the full trace (`InterceptorHandle::wait_traced`).
 
-Red: run `46295377711` failed as above. Green: run `46299397248` repeats the
-test as the non-root runner.
+The second non-root run (`46299397248`) reached the new `statx` handler
+(`statx(/virtual/hello.txt) -> skip(0)`) but `cat` still got `ENOENT`, and
+every syscall appeared twice in the trace. The exit stop was still classified
+as an entry: on that runner's kernel `orig_rax` did not read -1 at the exit,
+so the `skip` return value was never written into the tracee.
+
+The fix (`d2881866f`) asks `PTRACE_GET_SYSCALL_INFO` for the stop kind (entry,
+exit or seccomp). The call names the stop explicitly on Linux 5.3 and later;
+`orig_rax == -1` stays as the fallback for older kernels.
+
+Red: runs `46295377711` and `46299397248` failed as above. Green: the next
+run repeats the test as the non-root runner.
 
 ## #829: the traced-child test
 
