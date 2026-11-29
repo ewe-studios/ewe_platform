@@ -41,8 +41,7 @@ fn manager(config: &DemoConfig) -> Arc<SandboxManager> {
     MANAGER.with(|slot| {
         let mut slot = slot.borrow_mut();
         if slot.is_none() {
-            let manager_config =
-                ManagerConfig::default().with_max_sandboxes(config.max_sandboxes);
+            let manager_config = ManagerConfig::default().with_max_sandboxes(config.max_sandboxes);
             *slot = Some(Arc::new(SandboxManager::worker_local(
                 crate::ctx(),
                 manager_config,
@@ -97,6 +96,51 @@ pub async fn get(config: &DemoConfig, id: &SandboxId) -> Result<SandboxInfo, Str
         .map_err(|error| format!("the Worker-local get: {error}"))
 }
 
+/// The proof of one Worker-local sandbox, done inside one request.
+///
+/// A Worker may answer two requests in two isolates, and the second isolate
+/// does not see the first record. One request creates the record, reads it back
+/// and runs a command, so the result is the same on every run.
+#[derive(Debug)]
+pub struct RoundTrip {
+    /// The record that the create wrote.
+    pub created: SandboxInfo,
+    /// The same record, read back by the identifier.
+    pub read_back: SandboxInfo,
+    /// The typed answer of one command. It is `Some("...")` on a substrate with
+    /// no container.
+    pub command_error: Option<String>,
+}
+
+/// Creates, reads back and runs one command in this isolate.
+///
+/// # Errors
+/// The error text of the create or the read back.
+pub async fn roundtrip(config: &DemoConfig) -> Result<RoundTrip, String> {
+    let manager = manager(config);
+    let handle = manager
+        .create(spec())
+        .await
+        .map_err(|error| format!("the Worker-local create: {error}"))?;
+    let created = handle.info();
+    let id = handle.id().clone();
+    let read_back = manager
+        .get(id)
+        .await
+        .map(|held| held.info())
+        .map_err(|error| format!("the Worker-local read back: {error}"))?;
+    let command_error = handle
+        .run(Command::new(["echo", "hi"]))
+        .await
+        .err()
+        .map(|error| error.current_context().to_string());
+    Ok(RoundTrip {
+        created,
+        read_back,
+        command_error,
+    })
+}
+
 /// Runs one command in a Worker-local sandbox. The substrate has no container,
 /// so the call answers [`SandboxError::NoContainer`].
 ///
@@ -113,9 +157,6 @@ pub async fn run_command(
         .map_err(|error| format!("the Worker-local get: {error}"))?;
     match handle.run(Command::new(argv)).await {
         Ok(_) => Ok(()),
-        Err(error) => {
-            let context = error.current_context();
-            Err(format!("{context:?}"))
-        }
+        Err(error) => Err(error.current_context().to_string()),
     }
 }

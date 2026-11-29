@@ -646,3 +646,32 @@ with a dated addendum that points here.
   service in the Worker, and the same-isolate caller needs a path into it. The
   HTTP host's auth interceptors stop a local call; a principal-injected local
   dispatch is the missing seam.
+
+## The local dispatch, the DO agent route and the Worker-local substrate (2026-11-29)
+
+- **A checked identity beats a header.** The `ClientAuthInterceptor` now keeps
+  an `AuthInfo` that the request already holds. A local caller builds the
+  `Principal` itself and puts it into the request, so no header carries an
+  identity. The HTTP bridge copies only the body and the connection facts, so
+  an external request can never reach that branch.
+- **The external providers stay strict.** `SignedSecretAuth` and `CfMtlsAuth`
+  never read `EWE-FORWARDED-PRINCIPAL`, so an external request with a forged
+  forwarded header has no credential and the call fails `Unauthenticated`. The
+  test proves both paths behind the real interceptor.
+- **The path list belongs to the core.** The Worker-only `host::worker` module
+  owned `SERVICE_PATHS`. A sandbox Durable Object that is not the Worker host
+  cannot name it, so the list and `is_agent_path` moved to `core::paths`. The
+  Worker module re-exports the list, so no caller changes.
+- **The Durable Object state is not `Clone`.** `SandboxDo` and
+  `AgentInstanceObject` need the same state. The agent object owns it and
+  exposes `state()`, and the sandbox control plane borrows it. Cloning the
+  state is not possible.
+- **The router reads the request URL as a Connect path.** A request built with
+  an absolute URL misses every route and answers 404. The test builds the
+  request with `with_plain_url`, as the Cloudflare bridge does (issue #988).
+- **The Worker-local store is per manager.** `SandboxManager::worker_local`
+  owns a `MemoryRecordStore`, so a restart or a new isolate loses every record.
+  The library says so, and the test asserts the loss instead of hiding it.
+- **The agent turn needs the isolate executor.** `SandboxDo::new` calls the
+  sandbox `ctx()` before it builds the agent object, so the single-threaded
+  valtron pool is ready when a turn runs. The call is idempotent on wasm.

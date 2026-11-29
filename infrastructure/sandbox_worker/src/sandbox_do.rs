@@ -32,13 +32,13 @@ use crate::{
 /// The Durable Object of one sandbox.
 #[worker::durable_object]
 pub struct SandboxDo {
-    state: worker::State,
     env: worker::Env,
     control: Mutex<Option<Arc<DoControlPlane>>>,
     /// The agent-rpc runtime of this sandbox, in this object.
     ///
     /// It keeps its instance history in the SQL storage of this same object,
-    /// so a restart rebuilds it from the record table (issue #1368).
+    /// so a restart rebuilds it from the record table (issue #1368). It owns
+    /// the Durable Object `State`, which the control plane borrows from it.
     agent: AgentInstanceObject,
 }
 
@@ -48,8 +48,7 @@ impl worker::DurableObject for SandboxDo {
         // executor. `ctx()` starts it once per isolate and is idempotent.
         let _ = crate::ctx();
         Self {
-            agent: AgentInstanceObject::new(state.clone(), env.clone()),
-            state,
+            agent: AgentInstanceObject::new(state, env.clone()),
             env,
             control: Mutex::new(None),
         }
@@ -59,7 +58,7 @@ impl worker::DurableObject for SandboxDo {
         // The agent service paths carry no sandbox identifier and their own
         // request body. Route them before the sandbox control path reads either
         // one.
-        if is_agent_path(request.path()) {
+        if is_agent_path(&request.path()) {
             return self.agent.fetch(request).await;
         }
         let header = request.headers().get(SANDBOX_ID_HEADER)?;
@@ -129,7 +128,7 @@ impl SandboxDo {
         let model = crate::model_client::model_config_from_env(&self.env);
         let config =
             CloudflareConfig::for_sandbox(name, model).with_idle_timeout(idle_timeout(&self.env));
-        let host = CloudflareHost::from_state(&self.state, index, config)
+        let host = CloudflareHost::from_state(self.agent.state(), index, config)
             .map_err(worker_error_from_sandbox)?
             .with_service(
                 Arc::new(WorkerServiceBinding::new(self.env.clone())) as Arc<dyn ServiceBinding>

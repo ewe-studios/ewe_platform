@@ -85,6 +85,10 @@ export EWE_DEMO_NAME="${EWE_DEMO_NAME:-ewe-sandbox-demo-test-$(date +%s)}"
 test/live.sh
 """
 
+[tasks.agent-proof]
+description = "Deploy the preview agent-host proof, run it and delete it (issues #1367, #1368 and #1370)"
+run = "test/agent-proof.sh"
+
 [tasks.destroy]
 description = "Remove the persistent Worker and its container"
 run = """

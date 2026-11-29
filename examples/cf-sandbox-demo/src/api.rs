@@ -11,7 +11,7 @@ use worker::{Env, Request, Response};
 
 use crate::agent::{self, ModelPath};
 use crate::config::DemoConfig;
-use crate::sandbox;
+use crate::{do_agent, sandbox, worker_local};
 
 /// One control API request.
 pub async fn handle(
@@ -43,6 +43,33 @@ pub async fn handle(
         }
         (worker::Method::Post, ["sandboxes", id, "chat"]) => {
             chat(&mut request, &env, config, id).await
+        }
+        // The Worker-local deployment option: no Durable Object, no container.
+        (worker::Method::Post, ["worker-local", "roundtrip"]) => {
+            worker_local_roundtrip(&env, config).await
+        }
+        (worker::Method::Post, ["worker-local", "sandboxes"]) => {
+            worker_local_create(&env, config).await
+        }
+        (worker::Method::Get, ["worker-local", "sandboxes"]) => {
+            worker_local_list(&env, config).await
+        }
+        (worker::Method::Get, ["worker-local", "sandboxes", id]) => {
+            worker_local_get(&env, config, id).await
+        }
+        (worker::Method::Post, ["worker-local", "sandboxes", id, "exec"]) => {
+            worker_local_exec(&mut request, &env, config, id).await
+        }
+        // The Durable Object deployment option: the agent runtime runs inside
+        // the sandbox Durable Object, with no container.
+        (worker::Method::Post, ["do-agent", "capabilities"]) => {
+            do_agent_capabilities(&mut request, &env, config).await
+        }
+        (worker::Method::Post, ["do-agent", "create"]) => {
+            do_agent_create(&mut request, &env, config).await
+        }
+        (worker::Method::Post, ["do-agent", "chat"]) => {
+            do_agent_chat(&mut request, &env, config).await
         }
         _ => not_found(),
     }
@@ -606,6 +633,214 @@ fn with_chat_headers(
     headers.set("x-ewe-sandbox-id", id.as_str())?;
     headers.set("x-ewe-sandbox-name", name)?;
     Ok(response)
+}
+
+/// The note that every Worker-local answer carries.
+const WORKER_LOCAL_NOTE: &str =
+    "the record lives in this Worker isolate; a restart or a new isolate loses it";
+
+/// `POST /api/worker-local/sandboxes`: creates one Worker-local sandbox.
+async fn worker_local_create(_env: &Env, config: &DemoConfig) -> worker::Result<Response> {
+    match worker_local::create(config).await {
+        Ok(info) => Response::from_json(&json!({
+            "deployment": worker_local::DEPLOYMENT_VALUE,
+            "sandbox": info,
+            "note": WORKER_LOCAL_NOTE,
+        })),
+        Err(message) => error_response(409, &message),
+    }
+}
+
+/// `POST /api/worker-local/roundtrip`: creates a Worker-local sandbox, reads it
+/// back and runs one command, all in this request. A Worker may answer two
+/// requests in two isolates, so one request proves the record.
+async fn worker_local_roundtrip(_env: &Env, config: &DemoConfig) -> worker::Result<Response> {
+    match worker_local::roundtrip(config).await {
+        Ok(result) => {
+            let same_id = result.created.id == result.read_back.id;
+            let driver = result.read_back.driver;
+            let state = result.read_back.state;
+            Response::from_json(&json!({
+                "deployment": worker_local::DEPLOYMENT_VALUE,
+                "created": result.created,
+                "read_back": result.read_back,
+                "same_id": same_id,
+                "driver": driver,
+                "state": state,
+                "command_error": result.command_error,
+                "note": WORKER_LOCAL_NOTE,
+            }))
+        }
+        Err(message) => error_response(502, &message),
+    }
+}
+
+/// `GET /api/worker-local/sandboxes`: lists the Worker-local sandboxes.
+async fn worker_local_list(_env: &Env, config: &DemoConfig) -> worker::Result<Response> {
+    match worker_local::list(config).await {
+        Ok(sandboxes) => Response::from_json(&json!({
+            "deployment": worker_local::DEPLOYMENT_VALUE,
+            "count": sandboxes.len(),
+            "sandboxes": sandboxes,
+            "note": WORKER_LOCAL_NOTE,
+        })),
+        Err(message) => error_response(502, &message),
+    }
+}
+
+/// `GET /api/worker-local/sandboxes/<id>`: reads one Worker-local sandbox back.
+async fn worker_local_get(_env: &Env, config: &DemoConfig, id: &str) -> worker::Result<Response> {
+    let id = match parse_id(id) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    match worker_local::get(config, &id).await {
+        Ok(info) => Response::from_json(&json!({
+            "deployment": worker_local::DEPLOYMENT_VALUE,
+            "sandbox": info,
+        })),
+        Err(message) => error_response(404, &message),
+    }
+}
+
+/// `POST /api/worker-local/sandboxes/<id>/exec`: runs one command. The
+/// Worker-local substrate has no container, so the call answers the typed
+/// `NoContainer` error.
+async fn worker_local_exec(
+    request: &mut Request,
+    _env: &Env,
+    config: &DemoConfig,
+    id: &str,
+) -> worker::Result<Response> {
+    let id = match parse_id(id) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let body: ExecBody = match json_body(request, config.command_max_bytes * 4).await {
+        Ok(body) => body,
+        Err(message) => return error_response(400, &message),
+    };
+    let argv = match body.argv {
+        Some(argv) => argv,
+        None => match body.command {
+            Some(command) => split_command(&command),
+            None => return error_response(400, "send `command` or `argv`"),
+        },
+    };
+    match worker_local::run_command(config, &id, argv).await {
+        Ok(()) => Response::from_json(&json!({ "deployment": worker_local::DEPLOYMENT_VALUE })),
+        Err(message) => json_status(
+            409,
+            json!({ "error": message, "typed_error": "NoContainer" }),
+        ),
+    }
+}
+
+/// The body of a `POST /api/do-agent/*` call.
+#[derive(Deserialize)]
+struct DoAgentBody {
+    /// The sandbox Durable Object name. Default `agent-proof`.
+    #[serde(default, rename = "do")]
+    do_name: Option<String>,
+    /// The instance name. Default `chat`.
+    #[serde(default)]
+    instance: Option<String>,
+    /// The catalog model name. Default `openrouter`.
+    #[serde(default)]
+    model: Option<String>,
+    /// The prompt of one turn.
+    #[serde(default)]
+    prompt: Option<String>,
+}
+
+impl DoAgentBody {
+    fn do_name(&self) -> &str {
+        self.do_name.as_deref().unwrap_or("agent-proof")
+    }
+
+    fn instance(&self) -> &str {
+        self.instance.as_deref().unwrap_or("chat")
+    }
+
+    fn model(&self) -> &str {
+        self.model.as_deref().unwrap_or("openrouter")
+    }
+}
+
+/// `POST /api/do-agent/capabilities`: `GetCapabilities` on the agent runtime
+/// inside the sandbox Durable Object.
+async fn do_agent_capabilities(
+    request: &mut Request,
+    env: &Env,
+    config: &DemoConfig,
+) -> worker::Result<Response> {
+    let body: DoAgentBody = match json_body(request, config.control_body_max_bytes).await {
+        Ok(body) => body,
+        Err(message) => return error_response(400, &message),
+    };
+    match do_agent::capabilities(env, config, body.do_name()).await {
+        Ok(answer) => Response::from_json(&json!({
+            "deployment": "do-agent",
+            "do": body.do_name(),
+            "capabilities": answer,
+        })),
+        Err(message) => error_response(502, &message),
+    }
+}
+
+/// `POST /api/do-agent/create`: `CreateInstance` on the agent runtime inside
+/// the sandbox Durable Object.
+async fn do_agent_create(
+    request: &mut Request,
+    env: &Env,
+    config: &DemoConfig,
+) -> worker::Result<Response> {
+    let body: DoAgentBody = match json_body(request, config.control_body_max_bytes).await {
+        Ok(body) => body,
+        Err(message) => return error_response(400, &message),
+    };
+    match do_agent::create(env, config, body.do_name(), body.instance(), body.model()).await {
+        Ok(answer) => Response::from_json(&json!({
+            "deployment": "do-agent",
+            "do": body.do_name(),
+            "instance": answer,
+        })),
+        Err(message) => error_response(502, &message),
+    }
+}
+
+/// `POST /api/do-agent/chat`: `ChatStream` on the agent runtime inside the
+/// sandbox Durable Object. The answer text streams.
+async fn do_agent_chat(
+    request: &mut Request,
+    env: &Env,
+    config: &DemoConfig,
+) -> worker::Result<Response> {
+    let body: DoAgentBody = match json_body(request, config.control_body_max_bytes).await {
+        Ok(body) => body,
+        Err(message) => return error_response(400, &message),
+    };
+    let Some(prompt) = body
+        .prompt
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    else {
+        return error_response(400, "send `prompt`");
+    };
+    if prompt.len() > config.prompt_max_bytes {
+        return error_response(400, "the prompt is too long");
+    }
+    match do_agent::chat(env, config, body.do_name(), body.instance(), prompt).await {
+        Ok(response) => {
+            let headers = response.headers();
+            headers.set("x-ewe-deployment", "do-agent")?;
+            headers.set("x-ewe-agent-do", body.do_name())?;
+            headers.set("x-ewe-agent-instance", body.instance())?;
+            Ok(response)
+        }
+        Err(message) => error_response(502, &message),
+    }
 }
 
 /// Reads one bounded JSON body.

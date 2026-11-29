@@ -125,6 +125,33 @@ The script exits non-zero when a step fails. A machine without the Cloudflare
 values prints which value is missing and returns 0; the live run did not
 happen.
 
+### Run the agent-host proof
+
+```bash
+cd examples/cf-sandbox-demo
+mise run agent-proof
+```
+
+`mise run agent-proof` deploys the preview Worker of
+`wrangler.agent-proof.toml`, runs `test/agent-proof.sh`, and deletes the
+preview Worker. That file has one Durable Object class, `SandboxDo`, and no
+container binding, so no container starts. The proof does these steps:
+
+1. It creates a Worker-local sandbox, reads it back, and runs one command that
+   answers the typed `NoContainer` error. The record lives in the Worker
+   isolate; no Durable Object and no container run.
+2. `GetCapabilities` on the agent runtime inside the sandbox Durable Object
+   names the configured OpenRouter model.
+3. `CreateInstance` makes one instance in the Durable Object SQL storage.
+4. `ChatStream` answers with model text, read one Connect frame at a time.
+5. It shows the last 40 lines of a `wrangler tail` run and checks that the log
+   holds no `exceededCpu`.
+6. It deletes the preview Worker and lists the containers, to prove that
+   nothing remains.
+
+It needs `OPENROUTER_API_KEY` and the Cloudflare login (or
+`CLOUDFLARE_API_TOKEN`).
+
 ### Remove the persistent demo
 
 ```bash

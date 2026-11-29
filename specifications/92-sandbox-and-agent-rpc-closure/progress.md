@@ -911,3 +911,56 @@ The rest of the matrix is blocked and recorded as issues:
 
 The demo matrix and its live proof wait for those issues. The deployed demo
 stays on the last working build; this change does not alter it.
+
+## The agent host and the Worker-local substrate (2026-11-29)
+
+Three issues closed together, because they meet at one seam: a host that runs
+the agent runtime and the sandbox control plane with no container.
+
+### #1367: same-isolate local dispatch
+
+- `WorkerHost::dispatch_local(request, Principal)` and
+  `Orchestrator::dispatch_local` serve a caller inside the isolate. The caller
+  builds the `Principal`; no request header carries an identity.
+- `core::local::local_auth_info` builds the checked `AuthInfo` from that
+  principal, and the `ClientAuthInterceptor` keeps an `AuthInfo` that the
+  request already holds. The HTTP bridge never copies one, so the external
+  `SignedSecretAuth` and `CfMtlsAuth` paths stay strict.
+- Tests in `backends/foundation_agent_rpc/tests/local_dispatch_tests.rs`:
+  a local `GetCapabilities` answers, a local `CreateInstance` and `ChatStream`
+  answer, and an external request with a forged forwarded header fails
+  `Unauthenticated`. Four tests pass.
+
+### #1368: the sandbox Durable Object routes the agent host
+
+- `SERVICE_PATHS` and `is_agent_path` moved to `core::paths`, so a host that is
+  not the Worker can route them. The Worker module re-exports the list.
+- `SandboxDo` owns an `AgentInstanceObject` and routes every agent path to it
+  before it reads the sandbox identifier or the body. The agent history lives in
+  the same Durable Object SQL storage. `AgentInstanceObject::state()` lets the
+  sandbox control plane borrow the one `worker::State`, which is not `Clone`.
+- `SandboxDo::new` starts the isolate executor. The host vars
+  (`AGENT_RPC_PUBLIC_URL`, `AGENT_RPC_MODELS`), the OpenRouter secret and the
+  forwarded principal are wired in the demo's `wrangler.toml`.
+- Test: `local_dispatch_tests::only_the_agent_paths_route_to_the_agent_host`.
+
+### #1370: the Worker-local substrate
+
+- `WorkerLocalDriver` starts no substrate, attaches to nothing and holds no
+  slave. `SandboxManager::worker_local` gives a manager over a
+  `MemoryRecordStore` and `DropPolicy::Detach`.
+- A `SubstrateKind::None` create writes a `Ready` record. A command or a file
+  call answers `SandboxError::NoContainer`. The documentation and the API note
+  say that a restart or a new isolate loses the record.
+- Tests in `backends/foundation_sandbox/tests/control/worker_local.rs`: create
+  and read back, the typed `NoContainer` error, the restart loss, and the probe.
+  Four tests pass. The control suite passes 227 tests.
+
+### The live proof
+
+`examples/cf-sandbox-demo/test/agent-proof.sh` deploys
+`wrangler.agent-proof.toml` (one `SandboxDo` class, no container binding),
+creates and reads back a Worker-local sandbox, calls `GetCapabilities`,
+`CreateInstance` and `ChatStream` on the agent runtime inside the sandbox DO,
+shows a bounded `wrangler tail`, and deletes the preview Worker. The result is
+recorded below.
