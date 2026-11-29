@@ -634,6 +634,29 @@ Workers AI turn, the OpenRouter turn, the central chat and destroy-all passed.
 The script deleted the Worker and its container and proved that nothing
 remains.
 
+## The launch retries a cold container start (2026-11-29, #1378)
+
+A matrix deploy failed once with `the substrate exited during the start (code
+None)` even though the branch had the readiness retry. The deployed demo branch
+`fix/create-storage` at `7a23386e7` does not contain the retry: a search for
+`start_retry_attempts` on that branch finds nothing. The failure is still a
+real risk, so the retry now starts in the driver launch.
+
+- The Cloudflare driver's `start` and `settle` steps retry a start error and an
+  exit inside `SandboxLimits::start_settle` (default 200 ms). The attempts and
+  backoff are `start_retry_attempts` (default 2) and `start_retry_backoff`
+  (default 250 ms, doubled and capped by `boot_timeout`).
+- The launch and the readiness wait share one budget.
+  `SubstrateHandle::start_restarts` reports the launch attempts, and the create
+  starts its readiness retry count from that value.
+- Each start attempt gets its own `boot_timeout` readiness window. An exit
+  after an earlier window still retries.
+- The typed error is kept when every attempt fails.
+
+Tests: three launch cases in `tests/cloudflare/driver.rs`: an exit twice and
+then success, an exit on every attempt, and a start error then success. The
+control create suite keeps its 96 tests.
+
 ## In progress
 
 Feature 06 is pull request #881. Feature 07 is pull request #901, after a fix round for

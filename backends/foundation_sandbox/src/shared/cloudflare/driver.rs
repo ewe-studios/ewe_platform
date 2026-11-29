@@ -104,6 +104,7 @@ impl CloudflareContainerDriver {
                 endpoint,
                 created_unix_ms,
                 enable_internet,
+                start_restarts: 0,
                 stopped: Arc::new(AtomicBool::new(false)),
             }),
             calls: None,
@@ -123,15 +124,34 @@ enum LaunchState {
     Start {
         spec: SandboxSpec,
         created_unix_ms: u64,
+        /// How many start attempts already failed.
+        attempts: u32,
+    },
+    /// Waits the settle window for an early container exit.
+    Settle {
+        spec: SandboxSpec,
+        created_unix_ms: u64,
+        /// How many start attempts already failed.
+        attempts: u32,
     },
     /// Gives the ready substrate.
     Ready {
         created_unix_ms: u64,
         /// Whether the container has the internet.
         enable_internet: bool,
+        /// How many start attempts the launch used.
+        start_restarts: u32,
     },
     /// The task is done.
     Done,
+}
+
+/// The backoff before one start retry.
+///
+/// The value doubles on each attempt and stops at `cap`.
+fn start_backoff(attempts: u32, base: Duration, cap: Duration) -> Duration {
+    let factor = 1_u32.checked_shl(attempts.min(16)).unwrap_or(u32::MAX);
+    base.saturating_mul(factor).min(cap)
 }
 
 /// One run of the container launch.
@@ -162,10 +182,6 @@ fn reject_spec(spec: &SandboxSpec, config: &CloudflareConfig) -> Option<SandboxE
 
 /// The state machine of one container launch.
 #[task]
-#[allow(
-    clippy::unused_async,
-    reason = "the task macro needs an async body; this launch has no await"
-)]
 async fn launch_container(
     ctx: Ctx,
     mut run: LaunchRun,
@@ -192,12 +208,14 @@ async fn launch_container(
             run.state = LaunchState::Start {
                 spec,
                 created_unix_ms,
+                attempts: 0,
             };
             Some((run, TaskStatus::Pending(CreateProgress::Preparing)))
         }
         LaunchState::Start {
             spec,
             created_unix_ms,
+            attempts,
         } => {
             let start = ContainerStart {
                 entrypoint: run.host.config.slave_entrypoint(),
@@ -205,6 +223,26 @@ async fn launch_container(
                 env: Vec::new(),
             };
             if let Err(error) = run.host.container.start(start) {
+                // A cold container can refuse the start. Retry it with the
+                // configured backoff before the create gives up (issue #1378).
+                if attempts < spec.limits.start_retry_attempts {
+                    let backoff = start_backoff(
+                        attempts,
+                        spec.limits.start_retry_backoff,
+                        spec.limits.boot_timeout,
+                    );
+                    tracing::warn!(
+                        attempts,
+                        error = %error,
+                        "the container start failed; starting it again"
+                    );
+                    run.state = LaunchState::Start {
+                        spec,
+                        created_unix_ms,
+                        attempts: attempts.saturating_add(1),
+                    };
+                    return Some((run, TaskStatus::Delayed(backoff)));
+                }
                 return Some((
                     run,
                     TaskStatus::Ready(Err(SandboxError::SubstrateApi {
@@ -214,15 +252,60 @@ async fn launch_container(
                     .into())),
                 ));
             }
+            // Give the container the settle window to report an immediate
+            // exit. `Delayed` yields to the executor without a timer future,
+            // so a host that answers no short wait does not stall the launch.
+            let settle = spec.limits.start_settle;
+            run.state = LaunchState::Settle {
+                spec,
+                created_unix_ms,
+                attempts,
+            };
+            Some((run, TaskStatus::Delayed(settle)))
+        }
+        LaunchState::Settle {
+            spec,
+            created_unix_ms,
+            attempts,
+        } => {
+            // A container that exits at once is not ready. Check after the
+            // settle window, then start it again within the shared retry
+            // budget (issue #1378). A later exit is the readiness wait's job.
+            if !run.host.container.running() {
+                if attempts < spec.limits.start_retry_attempts {
+                    let backoff = start_backoff(
+                        attempts,
+                        spec.limits.start_retry_backoff,
+                        spec.limits.boot_timeout,
+                    );
+                    tracing::warn!(
+                        attempts,
+                        "the container exited during the start; starting it again"
+                    );
+                    run.state = LaunchState::Start {
+                        spec,
+                        created_unix_ms,
+                        attempts: attempts.saturating_add(1),
+                    };
+                    return Some((run, TaskStatus::Delayed(backoff)));
+                }
+                let error = SandboxError::SubstrateExited {
+                    code: None,
+                    log_tail: Vec::new(),
+                };
+                return Some((run, TaskStatus::Ready(Err(error.into()))));
+            }
             run.state = LaunchState::Ready {
                 created_unix_ms,
                 enable_internet: spec.network == NetworkMode::Host,
+                start_restarts: attempts,
             };
             Some((run, TaskStatus::Pending(CreateProgress::SubstrateStarted)))
         }
         LaunchState::Ready {
             created_unix_ms,
             enable_internet,
+            start_restarts,
         } => {
             let substrate = substrate_of(
                 run.ctx.clone(),
@@ -230,6 +313,7 @@ async fn launch_container(
                 Arc::clone(&run.connector),
                 created_unix_ms,
                 enable_internet,
+                start_restarts,
             );
             Some((run, TaskStatus::Ready(Ok(substrate))))
         }
@@ -244,6 +328,7 @@ fn substrate_of(
     connector: Arc<dyn SlaveConnector>,
     created_unix_ms: u64,
     enable_internet: bool,
+    start_restarts: u32,
 ) -> Substrate {
     let endpoint = SlaveEndpoint::CloudflarePort {
         port: host.config.slave_port,
@@ -262,6 +347,7 @@ fn substrate_of(
             endpoint,
             created_unix_ms,
             enable_internet,
+            start_restarts,
             stopped: Arc::new(AtomicBool::new(false)),
         }),
         calls: None,
@@ -360,6 +446,8 @@ struct CloudflareSubstrateHandle {
     created_unix_ms: u64,
     /// Whether the container has the internet.
     enable_internet: bool,
+    /// How many start attempts the launch used.
+    start_restarts: u32,
     /// Whether this handle already destroyed the container.
     ///
     /// A stop can destroy the container and then call `cleanup`. The flag keeps
@@ -445,15 +533,16 @@ impl SubstrateHandle for CloudflareSubstrateHandle {
         };
         let container = Arc::clone(&self.host.container);
         Box::pin(async move {
-            // The exit can arrive before the container is ready. A container
-            // that already runs needs no second start; wait for the slave
-            // again instead.
-            if container.running() {
-                return Ok(true);
-            }
+            // The create calls `restart` only after it saw the exit wait
+            // finish. Start the container again; a running container answers
+            // the platform with an error, which the create reports.
             container.start(start)?;
             Ok(true)
         })
+    }
+
+    fn start_restarts(&self) -> u32 {
+        self.start_restarts
     }
 
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {

@@ -1841,7 +1841,22 @@ The retry is bounded by configuration (`start_retry_attempts`,
 bound. A coded or forced exit is a real failure and must never be retried. Log
 the log tail on each retry; the fault is invisible without it.
 
-**A second start must not race a live container.** The exit can arrive after
-the container is ready. The Cloudflare `restart` asks `running()` first and
-starts nothing when the container already runs. The create then waits for the
-slave again.
+**A restart must start the container.** The create calls `restart` only after
+the exit wait finished. The Cloudflare handle therefore calls `start` and does
+not ask `running()` first; a stale "running" answer must not turn the retry
+into a no-op.
+
+## 29. The deployed branch is part of the evidence (2026-11-29)
+
+A matrix run still failed with `SubstrateExited { code: None }` while this
+branch had the readiness retry. The cause was the deployment: the demo branch
+`fix/create-storage` at `7a23386e7` does not contain the retry. Run
+`git grep start_retry_attempts origin/fix/create-storage` before the next live
+proof; a missing symbol explains the failure faster than any log.
+
+**Rule.** Keep a real launch retry as well. A cold container can fail at
+`start` or exit inside a short settle window. The launch retries both, and the
+retry budget is shared with the readiness wait through
+`SubstrateHandle::start_restarts`, so the phases do not each spend a full
+budget. Each attempt gets its own boot window; the old single create deadline
+must not consume the retry of the next start.

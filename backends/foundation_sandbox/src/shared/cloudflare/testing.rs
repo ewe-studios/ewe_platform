@@ -52,6 +52,15 @@ impl Flag {
         }
     }
 
+    /// Arms the flag again, as a new container instance does after a start.
+    fn reset(&self) {
+        self.done.store(false, Ordering::SeqCst);
+        self.wakers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+
     fn is_done(&self) -> bool {
         self.done.load(Ordering::SeqCst)
     }
@@ -77,11 +86,15 @@ pub struct FakeContainer {
     running_panics: AtomicBool,
     start: Mutex<Option<ContainerStart>>,
     start_count: AtomicUsize,
+    /// How many `start` calls arrived, including the failed ones.
+    start_attempts: AtomicUsize,
     start_error: Mutex<Option<String>>,
     destroy_count: AtomicUsize,
     destroy_error: Mutex<Option<String>>,
     signal: Mutex<Option<i32>>,
     exit: Flag,
+    /// How many starts report an immediate exit.
+    early_exits: AtomicUsize,
     fetches: Mutex<Vec<u16>>,
     failures: Mutex<VecDeque<PortError>>,
     raw: Mutex<Option<PortResponse>>,
@@ -97,11 +110,13 @@ impl FakeContainer {
             running_panics: AtomicBool::new(false),
             start: Mutex::new(None),
             start_count: AtomicUsize::new(0),
+            start_attempts: AtomicUsize::new(0),
             start_error: Mutex::new(None),
             destroy_count: AtomicUsize::new(0),
             destroy_error: Mutex::new(None),
             signal: Mutex::new(None),
             exit: Flag::default(),
+            early_exits: AtomicUsize::new(0),
             fetches: Mutex::new(Vec::new()),
             failures: Mutex::new(VecDeque::new()),
             raw: Mutex::new(None),
@@ -155,6 +170,13 @@ impl FakeContainer {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(response);
     }
 
+    /// Makes the next `count` starts report an exit at once, then stay up.
+    ///
+    /// A test for the launch retry of issue #1378 uses this.
+    pub fn with_early_exits(&self, count: usize) {
+        self.early_exits.store(count, Ordering::SeqCst);
+    }
+
     /// Makes the next start fail with `message`.
     pub fn fail_next_start(&self, message: impl Into<String>) {
         *self
@@ -184,6 +206,12 @@ impl FakeContainer {
     #[must_use]
     pub fn start_count(&self) -> usize {
         self.start_count.load(Ordering::SeqCst)
+    }
+
+    /// How many `start` calls arrived, including the failed ones.
+    #[must_use]
+    pub fn start_attempts(&self) -> usize {
+        self.start_attempts.load(Ordering::SeqCst)
     }
 
     /// How many times the container was destroyed.
@@ -244,6 +272,7 @@ impl ContainerApi for FakeContainer {
     }
 
     fn start(&self, options: ContainerStart) -> SandboxResult<()> {
+        self.start_attempts.fetch_add(1, Ordering::SeqCst);
         if let Some(message) = self
             .start_error
             .lock()
@@ -258,6 +287,21 @@ impl ContainerApi for FakeContainer {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(options);
         self.start_count.fetch_add(1, Ordering::SeqCst);
         self.running.store(true, Ordering::SeqCst);
+        // A new instance starts with a clear exit. The first `count` starts
+        // report an exit at once, as a cold container can (issue #1378).
+        let early = self
+            .early_exits
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok();
+        if early {
+            // The container is gone before the settle window ends.
+            self.running.store(false, Ordering::SeqCst);
+            self.exit.complete();
+        } else {
+            self.exit.reset();
+        }
         Ok(())
     }
 

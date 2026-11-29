@@ -240,6 +240,16 @@ pub trait SubstrateHandle: Send + Sync + 'static {
         Box::pin(async { Ok(false) })
     }
 
+    /// How many start attempts the driver already used.
+    ///
+    /// The create subtracts this count from
+    /// [`SandboxLimits::start_retry_attempts`](crate::shared::limits::SandboxLimits::start_retry_attempts),
+    /// so the launch and the readiness wait share one budget. The default is
+    /// `0` for a driver that retries nothing before it returns the substrate.
+    fn start_restarts(&self) -> u32 {
+        0
+    }
+
     /// The container under this substrate, when the substrate is a container.
     ///
     /// The default is `None` for a microVM or a process.

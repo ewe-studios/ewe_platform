@@ -808,6 +808,9 @@ async fn launch_state(
             if task.guard.is_cancelled() {
                 return stopped(task);
             }
+            // The driver may already have restarted the start. The readiness
+            // wait shares that budget (issue #1378).
+            let start_restarts = handle.start_restarts();
             (
                 task.next(CreateState::AwaitSlave {
                     id,
@@ -821,7 +824,7 @@ async fn launch_state(
                     client,
                     deadline,
                     attempt: 0,
-                    restarts: 0,
+                    restarts: start_restarts,
                 }),
                 TaskStatus::Ignore,
             )
@@ -1017,12 +1020,13 @@ async fn await_slave(
         Wait::Exit(exit) => {
             // A cold container can report an exit before it is ready. The
             // exit has no code, no signal and is not forced. Start the
-            // substrate again within the boot deadline and the configured
-            // backoff (issue #1361). A coded, signalled or forced exit is a
-            // real failure and is reported at once.
+            // substrate again within the shared retry budget (issue #1361).
+            // Each attempt gets its own boot window, so a slow cold start does
+            // not use up the retries of the next start (issue #1378). A coded,
+            // signalled or forced exit is a real failure and is reported at
+            // once.
             let early = exit.code.is_none() && exit.signal.is_none() && !exit.forced;
-            if early && restarts < spec.limits.start_retry_attempts && ctx.clock().now() < deadline
-            {
+            if early && restarts < spec.limits.start_retry_attempts {
                 let log_tail = substrate
                     .handle
                     .log_tail(spec.limits.max_error_message)
@@ -1042,13 +1046,15 @@ async fn await_slave(
                 }
                 match substrate.handle.restart().await {
                     Ok(true) => {
+                        // The new start gets a fresh readiness window.
+                        let next_deadline = ctx.clock().now() + spec.limits.boot_timeout;
                         return (
                             task.next(CreateState::AwaitSlave {
                                 id,
                                 spec,
                                 substrate,
                                 client,
-                                deadline,
+                                deadline: next_deadline,
                                 attempt,
                                 restarts: restarts.saturating_add(1),
                             }),
