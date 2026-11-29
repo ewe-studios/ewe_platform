@@ -6928,6 +6928,7 @@ dependencies = [
  "clap",
  "derive_more",
  "flate2",
+ "foundation_ai",
  "foundation_api_common",
  "foundation_auth",
  "foundation_codegentools",

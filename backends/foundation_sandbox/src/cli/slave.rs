@@ -25,6 +25,12 @@ pub struct SlaveCli {
     #[arg(long)]
     pub control: bool,
 
+    /// Answer one model turn per `Exec` through the OpenAI-compatible provider
+    /// (spec 92). The build must have the `model` feature.
+    #[cfg(feature = "model")]
+    #[arg(long)]
+    pub model: bool,
+
     /// The directory under which file calls that name a plain root work.
     #[arg(long, default_value = "/")]
     pub plain_root: std::path::PathBuf,
@@ -53,12 +59,18 @@ fn parse_octal_mode(value: &str) -> Result<u32, String> {
 pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
     let value = if let Some(value) = cli.listen {
         value
+    } else if let Some(value) = listen_from_port() {
+        value
     } else if let Some(value) = listen_from_cmdline() {
         value
     } else {
         eprintln!("agent-slave: no listen address");
         return 64;
     };
+    #[cfg(feature = "model")]
+    if cli.model {
+        return run_model(ctx, &value);
+    }
     let address = match parse_listen(&value) {
         Ok(crate::shared::listen::ListenAddress::Unix { path }) => ListenAddr::Unix { path },
         Ok(crate::shared::listen::ListenAddress::Tcp { addr }) => ListenAddr::Tcp { addr },
@@ -92,6 +104,55 @@ fn listen_from_cmdline() -> Option<String> {
 #[cfg(not(target_os = "linux"))]
 fn listen_from_cmdline() -> Option<String> {
     None
+}
+
+/// The `PORT` variable of a container host, as a listen address.
+///
+/// Cloud Run, Cloudflare Containers and Docker give the port in `PORT`. The
+/// slave listens on every interface, because the host forwards traffic from
+/// outside its own namespace.
+fn listen_from_port() -> Option<String> {
+    let port = std::env::var("PORT").ok()?;
+    let port: u16 = port.parse().ok()?;
+    Some(format!("tcp:0.0.0.0:{port}"))
+}
+
+/// Runs the model mode: one model turn per `Exec` (spec 92 feature 07).
+#[cfg(feature = "model")]
+fn run_model(ctx: foundation_context::Ctx, value: &str) -> i32 {
+    use crate::native::model;
+    use foundation_http::ShutdownSignal;
+    use std::sync::Arc;
+
+    let address = match parse_listen(value) {
+        Ok(crate::shared::listen::ListenAddress::Tcp { addr }) => addr,
+        Ok(_) => {
+            eprintln!("agent-slave: the model mode needs a tcp: listen address");
+            return 64;
+        }
+        Err(error) => {
+            eprintln!("agent-slave: {error}");
+            return 64;
+        }
+    };
+    let config = match model::ModelConfig::from_env() {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("agent-slave: the model mode is not configured: {error}");
+            return 78;
+        }
+    };
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let listener = match model::bind(address, &shutdown) {
+        Ok(listener) => listener,
+        Err(error) => {
+            eprintln!("agent-slave: the model bind failed: {error}");
+            return 69;
+        }
+    };
+    eprintln!("agent-slave: model mode listening on {address}");
+    model::serve(ctx, config, &listener, shutdown);
+    0
 }
 
 /// Whether the kernel command line asks for the control role (`ewe.control=1`).

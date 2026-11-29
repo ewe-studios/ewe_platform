@@ -24,18 +24,17 @@ use foundation_ai::types::{
     Messages, Model, ModelId, ModelInteraction, ModelOutput, ModelProvider, ToolDeclarations,
 };
 use foundation_connectrpc::{
-    ConnectError, ConnectResult, ConnectRpcServe, ConnectRpcServeH2, Request, Response, RpcCtx,
-    Router,
+    ConnectError, ConnectResult, ConnectRpcServe, ConnectRpcServeH2, Interceptor, Request,
+    Response, RpcCtx, Router,
 };
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_http::native::app::ServerApp;
+use foundation_http::shared::app::HttpApp as NativeApp;
 use foundation_http::native::serve::{H2Serve, Serve};
 use foundation_http::native::server::{HttpServer, ServerConfig};
-use foundation_http::native::app::{HttpApp as NativeHttp1App, HttpApp as NativeHttp2App};
 use foundation_http::ShutdownSignal;
-use foundation_sandbox::native::model::ModelConfig as _;
-use futures::{pin_mut, select, FutureExt, Stream};
+use futures::{future::select, pin_mut, FutureExt, Stream};
 
 use crate::native::authz::BearerAuth;
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
@@ -514,7 +513,7 @@ pub fn serve(
         config.turn_timeout,
     ));
     let service = Arc::new(ModelSlave::new(ctx.clone(), turn, config.clone()));
-    let auth = Arc::new(BearerAuth::new(
+    let auth: Arc<dyn Interceptor> = Arc::new(BearerAuth::new(
         config.token.clone(),
         SandboxLimits::default().max_error_message,
     ));
@@ -522,8 +521,7 @@ pub fn serve(
     // Cloud Run sends h2c to the container when the service uses HTTP/2
     // end-to-end, and HTTP/1.1 otherwise. One port serves both.
     let app = routed_app(&slave_paths(), || {
-        let mut router = Router::new()
-            .with_global_interceptors(vec![Arc::clone(&auth) as Arc<dyn foundation_connectrpc::Interceptor>]);
+        let mut router = Router::new().with_global_interceptors(vec![Arc::clone(&auth)]);
         register_slave_service(&mut router, Arc::clone(&service));
         router
     });
@@ -533,7 +531,7 @@ pub fn serve(
 }
 
 /// Every procedure path of `SlaveService`.
-fn slave_paths() -> [&'static str; 18] {
+fn slave_paths() -> [&'static str; 15] {
     [
         procedure::INFO,
         procedure::PREPARE,
@@ -557,8 +555,8 @@ fn slave_paths() -> [&'static str; 18] {
 fn routed_app(paths: &[&str], router: impl Fn() -> Router) -> ServerApp {
     let h1: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router().into_handler()));
     let h2: Arc<dyn H2Serve> = Arc::new(ConnectRpcServeH2::new(router().into_handler()));
-    let mut http1 = NativeHttp1App::new_serve();
-    let mut http2 = NativeHttp2App::new_h2_serve();
+    let mut http1 = NativeApp::new_serve();
+    let mut http2 = NativeApp::new_h2_serve();
     for path in paths {
         http1.router.add_route_any(path, &h1);
         http2.route_any_h2(path, Arc::clone(&h2));
