@@ -12,7 +12,9 @@ use std::io::Read;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use foundation_agent_rpc::core::archive::{ArchiveConfig, ArchiveSealer, HistoryArchive};
+use foundation_agent_rpc::core::archive::{
+    archive_sealer_from_key, decode_archive_kek, ArchiveConfig, ArchiveSealer, HistoryArchive,
+};
 use foundation_agent_rpc::core::registry::Scope;
 use foundation_agent_rpc::AgentRpcError;
 use foundation_auth::keystore::{EnvelopeSealer, FakeKms, KeySealer};
@@ -344,6 +346,61 @@ fn the_reader_rejects_a_chunk_over_its_limit() {
     assert!(
         error.contains("header is longer than 4 bytes"),
         "the error names the header limit: {error}"
+    );
+}
+
+#[test]
+fn a_worker_kek_decodes_hex_and_base64() {
+    use base64::Engine as _;
+
+    let key = [0x11u8; 32];
+    let hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(decode_archive_kek(&hex), Some(key), "64 hex characters");
+    for engine in [
+        &base64::engine::general_purpose::STANDARD,
+        &base64::engine::general_purpose::STANDARD_NO_PAD,
+        &base64::engine::general_purpose::URL_SAFE,
+        &base64::engine::general_purpose::URL_SAFE_NO_PAD,
+    ] {
+        let encoded = engine.encode(key);
+        assert_eq!(decode_archive_kek(&encoded), Some(key), "{encoded}");
+    }
+    assert_eq!(decode_archive_kek("not a key"), None);
+    assert_eq!(decode_archive_kek(&"00".repeat(16)), None, "16 bytes");
+}
+
+#[test]
+fn a_worker_kek_sealer_writes_and_opens_an_archive() {
+    let key = [0x22u8; 32];
+    let ctx = Ctx::host();
+    let env = foundation_core::env::install(&ctx, foundation_core::env::system)
+        .expect("the host effects");
+    ctx.insert(Arc::new(archive_sealer_from_key("worker-kek", key, env)));
+
+    let documents = documents();
+    let blob = Arc::new(MemoryStorage::new());
+    let archive = HistoryArchive::new(blob.clone(), ArchiveConfig::default(), &ctx);
+    let report = block_on(archive.archive(
+        Arc::clone(&documents),
+        COLLECTION,
+        &Scope::Shared,
+        "instance-one",
+        SESSION,
+        "model-a",
+    ))
+    .unwrap();
+    assert_eq!(report.metadata.kek_id, "worker-kek");
+
+    let stored = block_on(blob.get_blob(&report.key)).unwrap().unwrap();
+    let mut decoder = flate2::read::GzDecoder::new(&stored[..]);
+    let mut plain = Vec::new();
+    assert!(
+        decoder.read_to_end(&mut plain).is_err(),
+        "the object is not a plain gzip body"
+    );
+    assert_eq!(
+        open_lines(&archive, &report.key, &stored).unwrap(),
+        lines(&documents)
     );
 }
 

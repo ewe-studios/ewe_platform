@@ -28,10 +28,13 @@ use std::io::Write;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
+use base64::Engine as _;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use foundation_auth::keystore::{KeySealer, SealedBlob};
+use foundation_auth::keystore::{KekSealer, KeySealer, SealedBlob};
 use foundation_compact::time::unix_millis;
+use foundation_context::env::Env;
 use foundation_context::Ctx;
 use foundation_db::traits::BlobStream;
 use foundation_db::{BlobStore, DocumentStore, StorageError};
@@ -98,6 +101,54 @@ impl std::fmt::Debug for ArchiveSealer {
             .field(&self.0.kek_id())
             .finish()
     }
+}
+
+/// The default Worker secret that holds the archive key encryption key (KEK).
+pub const DEFAULT_ARCHIVE_KEK_SECRET: &str = "AGENT_RPC_ARCHIVE_KEK";
+
+/// The Worker var that names the archive KEK for rotation.
+///
+/// When it is absent the secret name is the identifier, so changing the secret
+/// name also changes the identifier.
+pub const ARCHIVE_KEK_ID_VAR: &str = "AGENT_RPC_ARCHIVE_KEK_ID";
+
+/// Decode a 32-byte archive KEK from hex or base64.
+///
+/// The Worker secret can hold 64 hexadecimal characters, or base64 in the
+/// standard or URL-safe alphabet, with or without padding. `None` means the
+/// text is not a 32-byte key.
+#[must_use]
+pub fn decode_archive_kek(text: &str) -> Option<[u8; 32]> {
+    let text = text.trim();
+    if let Some(key) = decode_hex_key(text) {
+        return Some(key);
+    }
+    for engine in [&STANDARD, &STANDARD_NO_PAD, &URL_SAFE, &URL_SAFE_NO_PAD] {
+        if let Ok(bytes) = engine.decode(text) {
+            if let Ok(key) = <[u8; 32]>::try_from(bytes.as_slice()) {
+                return Some(key);
+            }
+        }
+    }
+    None
+}
+
+/// Decode 64 hexadecimal characters into a 32-byte key.
+fn decode_hex_key(text: &str) -> Option<[u8; 32]> {
+    if text.len() != 64 {
+        return None;
+    }
+    let mut key = [0u8; 32];
+    for (index, byte) in key.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[index * 2..index * 2 + 2], 16).ok()?;
+    }
+    Some(key)
+}
+
+/// Build the archive sealer for a Worker host from a key and its identifier.
+#[must_use]
+pub fn archive_sealer_from_key(kek_id: &str, key: [u8; 32], env: Env) -> ArchiveSealer {
+    ArchiveSealer::new(Arc::new(KekSealer::new(kek_id, key, env)))
 }
 
 /// The limits of the history archive.

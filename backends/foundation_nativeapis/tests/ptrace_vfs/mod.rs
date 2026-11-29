@@ -1488,11 +1488,12 @@ fn the_traced_child_dup2_closes_the_real_destination() {
 #[ntest::timeout(120_000)]
 fn the_traced_child_dup2_is_stable_under_parallel_load() {
     // Issue #829: the single test failed once in CI under load. Run the same
-    // scenario 100 times on four threads, so the fd layout and the tracer
-    // scheduling vary the way they do in the full, parallel suite.
+    // scenario ten times on four threads, so the fd layout and the tracer
+    // scheduling vary. The diagnose workflow repeats the suite 100 times, so
+    // the high-fd path runs 1,000 times there without a long CI step.
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    const RUNS: u64 = 100;
+    const RUNS: u64 = 10;
     const WORKERS: u64 = 4;
 
     let next = Arc::new(AtomicU64::new(0));

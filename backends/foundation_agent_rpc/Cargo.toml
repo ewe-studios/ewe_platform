@@ -332,6 +332,12 @@ name = "archive_tests"
 path = "tests/archive_tests.rs"
 required-features = ["multi"]
 
+# A guarded turn always ends with one terminal event (issue #1320).
+[[test]]
+name = "turn_terminal_tests"
+path = "tests/turn_terminal_tests.rs"
+required-features = ["multi"]
+
 # The CORS answer (spec 83 feature 05, section 6.5).
 [[test]]
 name = "cors_tests"

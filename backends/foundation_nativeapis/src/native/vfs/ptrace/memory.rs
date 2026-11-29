@@ -102,13 +102,20 @@ fn read_tracee_buf_raw(pid: nix::unistd::Pid, addr: u64, buf: &mut [u8]) -> VfsR
             -1 if nix::errno::Errno::last() == nix::errno::Errno::EINTR => {}
             -1 => {
                 let errno = nix::errno::Errno::last();
-                return Err(VfsError::Backend {
-                    message: format!(
-                        "process_vm_readv failed at {addr:#x}: len={}: {errno}",
-                        buf.len()
-                    ),
+                // The `process_vm_readv` permission check can deny a fork child
+                // on a non-root host (Yama and `PTRACE_MODE_ATTACH_REALCREDS`).
+                // The ptrace relationship always permits `PTRACE_PEEKDATA`.
+                if let Err(fallback) = peek_tracee(pid, addr, buf) {
+                    return Err(VfsError::Backend {
+                        message: format!(
+                            "process_vm_readv failed at {addr:#x}: len={}: {errno}; \
+                             the PTRACE_PEEKDATA fallback failed: {fallback}",
+                            buf.len()
+                        ),
+                    }
+                    .into());
                 }
-                .into());
+                return Ok(buf.len());
             }
             n if n < 0 => {
                 return Err(VfsError::Backend {
@@ -119,6 +126,87 @@ fn read_tracee_buf_raw(pid: nix::unistd::Pid, addr: u64, buf: &mut [u8]) -> VfsR
             n => return Ok(n.cast_unsigned()),
         }
     }
+}
+
+/// Read `buf` with `PTRACE_PEEKDATA`, one word at a time.
+fn peek_tracee(pid: nix::unistd::Pid, addr: u64, buf: &mut [u8]) -> VfsResult<()> {
+    let word_size = std::mem::size_of::<libc::c_long>();
+    let mut offset = 0;
+    while offset < buf.len() {
+        let word = peek_tracee_word(pid, addr + offset as u64)?;
+        let take = (buf.len() - offset).min(word_size);
+        buf[offset..offset + take].copy_from_slice(&word.to_ne_bytes()[..take]);
+        offset += take;
+    }
+    Ok(())
+}
+
+/// Read one tracee word with `PTRACE_PEEKDATA`.
+///
+/// `PTRACE_PEEKDATA` returns -1 both for a word of all ones and for an error.
+/// Clear `errno` before the call and read it only when the word is -1.
+fn peek_tracee_word(pid: nix::unistd::Pid, addr: u64) -> VfsResult<libc::c_long> {
+    nix::errno::Errno::clear();
+    let word = unsafe {
+        libc::ptrace(
+            libc::PTRACE_PEEKDATA,
+            pid.as_raw(),
+            addr as *mut libc::c_void,
+            std::ptr::null_mut::<libc::c_void>(),
+        )
+    };
+    if word == -1 {
+        let errno = nix::errno::Errno::last();
+        if errno != nix::errno::Errno::UnknownErrno {
+            return Err(VfsError::Backend {
+                message: format!("PTRACE_PEEKDATA failed at {addr:#x}: {errno}"),
+            }
+            .into());
+        }
+    }
+    Ok(word)
+}
+
+/// Write `data` with `PTRACE_POKEDATA`, one word at a time.
+fn poke_tracee(pid: nix::unistd::Pid, addr: u64, data: &[u8]) -> VfsResult<()> {
+    let word_size = std::mem::size_of::<libc::c_long>();
+    let mut offset = 0;
+    while offset < data.len() {
+        let remaining = data.len() - offset;
+        let value = if remaining >= word_size {
+            let mut bytes = [0u8; std::mem::size_of::<libc::c_long>()];
+            bytes.copy_from_slice(&data[offset..offset + word_size]);
+            libc::c_long::from_ne_bytes(bytes)
+        } else {
+            // The last partial word keeps the bytes that it already holds.
+            let mut bytes = peek_tracee_word(pid, addr + offset as u64)?.to_ne_bytes();
+            bytes[..remaining].copy_from_slice(&data[offset..]);
+            libc::c_long::from_ne_bytes(bytes)
+        };
+        poke_tracee_word(pid, addr + offset as u64, value)?;
+        offset += remaining.min(word_size);
+    }
+    Ok(())
+}
+
+/// Write one tracee word with `PTRACE_POKEDATA`.
+fn poke_tracee_word(pid: nix::unistd::Pid, addr: u64, word: libc::c_long) -> VfsResult<()> {
+    let ret = unsafe {
+        libc::ptrace(
+            libc::PTRACE_POKEDATA,
+            pid.as_raw(),
+            addr as *mut libc::c_void,
+            word as usize as *mut libc::c_void,
+        )
+    };
+    if ret == -1 {
+        let errno = nix::errno::Errno::last();
+        return Err(VfsError::Backend {
+            message: format!("PTRACE_POKEDATA failed at {addr:#x}: {errno}"),
+        }
+        .into());
+    }
+    Ok(())
 }
 
 /// Write a buffer to the tracee's memory.
@@ -158,13 +246,18 @@ pub fn write_tracee_buf(pid: nix::unistd::Pid, addr: u64, data: &[u8]) -> VfsRes
             -1 if nix::errno::Errno::last() == nix::errno::Errno::EINTR => {}
             -1 => {
                 let errno = nix::errno::Errno::last();
-                return Err(VfsError::Backend {
-                    message: format!(
-                        "process_vm_writev failed at {addr:#x}: len={}: {errno}",
-                        data.len()
-                    ),
-                }
-                .into());
+                // See `read_tracee_buf_raw`: the ptrace relationship permits
+                // POKEDATA when process_vm_writev is denied for a fork child.
+                poke_tracee(pid, addr + written as u64, &data[written..]).map_err(|fallback| {
+                    VfsError::Backend {
+                        message: format!(
+                            "process_vm_writev failed at {addr:#x}: len={}: {errno}; \
+                             the PTRACE_POKEDATA fallback failed: {fallback}",
+                            data.len()
+                        ),
+                    }
+                })?;
+                return Ok(());
             }
             n if n <= 0 => {
                 return Err(VfsError::Backend {
