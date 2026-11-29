@@ -123,11 +123,12 @@ fn android_build_installs_two_abis_for_the_binding_and_todo() {
         .filter(|call| call.program == "cargo")
         .collect::<Vec<_>>();
     assert_eq!(builds.len(), 2);
+    let ndk = Path::new("/android home").join("ndk/123");
     for call in &builds {
         assert!(call.env.iter().any(|(key, value)| key == "ANDROID_NDK_HOME"
-            && value.as_ref().is_some_and(
-                |value| value == Path::new("/android home").join("ndk/123").as_os_str()
-            )));
+            && value
+                .as_ref()
+                .is_some_and(|value| Path::new(value).components().eq(ndk.components()))));
     }
     assert!(builds[1]
         .args
