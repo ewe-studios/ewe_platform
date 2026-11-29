@@ -5898,7 +5898,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_types"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "base85rs",
  "foundation_macros",
@@ -5951,7 +5951,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_codegen"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyhow",
  "custom_debug",
@@ -6094,7 +6094,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_connectrpc_codegen"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "buffa-build",
  "prost 0.12.6",
@@ -6105,7 +6105,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_context"
-version = "0.0.4"
+version = "0.0.5"
 dependencies = [
  "derive_more",
  "foundation_compact",
@@ -6114,7 +6114,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -6654,7 +6654,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "base85rs",
  "brotli 8.0.4",
@@ -6684,7 +6684,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_nativeapis"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "async-trait",
  "bincode 2.0.1",
@@ -6822,7 +6822,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_packager"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "cargo_toml",
  "derive_more",
@@ -6912,7 +6912,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -7204,14 +7204,14 @@ dependencies = [
 
 [[package]]
 name = "foundation_theme"
-version = "0.0.4"
+version = "0.0.5"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "foundation_toolings"
-version = "0.0.11"
+version = "0.0.12"
 dependencies = [
  "base64 0.22.1",
  "concurrent-queue",
@@ -7455,7 +7455,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_vfs"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "async-trait",
  "derive_more",

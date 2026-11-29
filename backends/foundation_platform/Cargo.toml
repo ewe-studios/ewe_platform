@@ -21,8 +21,8 @@ tauri = { version = "2.11.5", features = [] }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
 
 # The injected clock every platform wall time comes from (spec 70 feature 134).
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # UNIX timestamp conversions from `Clock::wall_now`; no local epoch arithmetic.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 
@@ -65,7 +65,7 @@ foundation_browser = { workspace = true }
 foundation_testbed = { workspace = true, features = ["docker-tests"] }
 tauri = { version = "2.11.5", features = [] }
 # The clock injection test moves a `SimulatedClock`; `test-clock` exposes it.
-foundation_core = { path = "../foundation_core", version = "0.0.23", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
 # Assemble test modules from WebAssembly text (WAT) in the test files.
 wat = "1.207"
 

@@ -491,3 +491,11 @@ Compare the dependency requirements and production source before reusing that ve
 The actual public Context archive lacks the clock and random number methods used by the current UI runtime.
 The actual public Core archive lacks the task and durable client interfaces used by current NetIO.
 Test the mixed graph before publishing dependent packages. [Release issue 1356](https://github.com/ewe-studios/ewe_platform/issues/1356)
+
+### First publication of database and native packages
+
+Cargo includes versioned development dependencies when it resolves a package archive.
+The database migration tests use the native package's virtual file system.
+The native package depends on the database package for optional production storage.
+Use a path-only development dependency so Cargo omits the test edge from the database archive.
+The workspace migration tests still use the same native package and virtual file system feature.

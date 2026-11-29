@@ -722,3 +722,11 @@ An ordinary Cargo consumer resolves all seven from crates.io. Its pinned `uat` c
 The compatibility probe uses actual public archives for existing versions and local Cargo archives for pending versions.
 It fails in the new UI runtime and NetIO against the old public Context and Core packages.
 The remaining public package graph needs versions with the current APIs. [Release issue 1356](https://github.com/ewe-studios/ewe_platform/issues/1356)
+
+### Corrected registry dependency graph
+
+The release plan assigns twelve new versions to preserve the current framework APIs and theme utilities.
+The workspace manifests, generator version catalog, and 33 Cargo lockfiles use the corrected versions.
+Cargo resolves every changed lockfile with its locked versions.
+A clean registry consumer builds with the published archives and candidate package archives.
+It selects exactly one version for each of its 31 first-party crates.

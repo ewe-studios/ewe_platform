@@ -71,11 +71,11 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 image = { version = "0.25.10", default-features = false }
 foundation_cloudflare_storage = { path = "backends/foundation_cloudflare_storage", version = "0.1.3" }
 foundation_netio = { path = "backends/foundation_netio", version = "0.0.19", default-features = false }
-foundation_core = { path = "backends/foundation_core", version = "0.0.23" }
+foundation_core = { path = "backends/foundation_core", version = "0.0.24" }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.19", default-features = false }
-foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.6" }
-foundation_context = { path = "backends/foundation_context", version = "0.0.4" }
+foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.7" }
+foundation_context = { path = "backends/foundation_context", version = "0.0.5" }
 foundation_errstacks = { path = "backends/foundation_errstacks", version = "0.0.4" }
 foundation_ui_connectrpc = { path = "backends/foundation_ui_connectrpc", version = "0.1.0" }
 foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.0.8" }
@@ -132,7 +132,7 @@ blocking = "1.6"
 base64 = "0.22"
 uniffi = { version = "=0.32.2", default-features = false }
 async-trait = "0.1"
-foundation_macros = { path = "backends/foundation_macros", version = "0.0.25" }
+foundation_macros = { path = "backends/foundation_macros", version = "0.0.26" }
 foundation_browser = { path = "backends/foundation_browser", version = "0.0.9" }
 # Path-only so Cargo removes test-only publication edges.
 foundation_testbed = { path = "backends/foundation_testbed", default-features = false }
@@ -172,13 +172,13 @@ time = "0.3"
 # re-exports them and adds the implementations. The split keeps `foundation_db`
 # free of a package cycle: `foundation_nativeapis` has optional Cloudflare
 # delta stores that depend on `foundation_db`.
-foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.1" }
+foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.2" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.1.4", default-features = false }
 foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.5", default-features = false }
 
 # Virtual file system (VFS) implementations. The `vfs` feature builds on wasm
 # too; only `NativeFs` is native. `foundation_db` tests use `MemoryFs`.
-foundation_nativeapis = { path = "backends/foundation_nativeapis", version = "0.0.16", default-features = false, features = ["vfs"] }
+foundation_nativeapis = { path = "backends/foundation_nativeapis", version = "0.0.17", default-features = false, features = ["vfs"] }
 
 # core library dependencies
 serde = { version = "1.0.197", features = ["derive"] }

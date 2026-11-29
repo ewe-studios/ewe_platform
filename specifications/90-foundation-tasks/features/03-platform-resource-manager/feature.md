@@ -174,11 +174,33 @@ Keep Maven and Swift release pins separate from Rust crate versions.
 | Generated templates | Direct framework crate versions |
 |---|---|
 | Shared application, browser, and mobile resource provider | `foundation_resources 0.1.4` |
-| Mobile Rust core | `foundation_context 0.0.4`, `foundation_errstacks 0.0.4`, `foundation_ui_native 0.1.5`, `foundation_ui_runtime 0.0.8`, `foundation_ui_wire 0.0.7` |
-| Static HTML and web applications | `foundation_core 0.0.23`, `foundation_http 0.0.17`, `foundation_macros 0.0.25`, `foundation_nostd 0.0.10`, `foundation_resources 0.1.4` |
-| Additional web dependencies | `foundation_config 0.1.3`, `foundation_toolings 0.0.11` |
+| Mobile Rust core | `foundation_context 0.0.5`, `foundation_errstacks 0.0.4`, `foundation_ui_native 0.1.5`, `foundation_ui_runtime 0.0.8`, `foundation_ui_wire 0.0.7` |
+| Static HTML and web applications | `foundation_core 0.0.24`, `foundation_http 0.0.17`, `foundation_macros 0.0.26`, `foundation_nostd 0.0.10`, `foundation_resources 0.1.4` |
+| API application | `foundation_core 0.0.24`, `foundation_toolings 0.0.12` |
+| Additional web dependencies | `foundation_config 0.1.3`, `foundation_toolings 0.0.12` |
 
 These values identify the local release candidates.
+
+The public dependency graph requires new versions for packages whose current source differs from their published archives.
+Use the dependencies in this table before packaging dependent crates. [Issue 1356](https://github.com/ewe-studios/ewe_platform/issues/1356)
+
+| Package | Candidate version |
+| --- | --- |
+| `foundation_cloudflare_types` | `0.1.4` |
+| `foundation_codegen` | `0.2.4` |
+| `foundation_connectrpc_codegen` | `0.0.7` |
+| `foundation_context` | `0.0.5` |
+| `foundation_core` | `0.0.24` |
+| `foundation_macros` | `0.0.26` |
+| `foundation_nativeapis` | `0.0.17` |
+| `foundation_packager` | `0.1.8` |
+| `foundation_reactor` | `0.0.6` |
+| `foundation_theme` | `0.0.5` |
+| `foundation_toolings` | `0.0.12` |
+| `foundation_vfs` | `0.0.2` |
+
+The theme package retains the current shared styling utilities.
+The macro and code generator packages use the updated theme dependency chain.
 Verify the exact packaged manifests before selecting public versions.
 Some existing registry versions have different dependencies from the workspace.
 Publish changed source under a new version when an existing version has different contents.
