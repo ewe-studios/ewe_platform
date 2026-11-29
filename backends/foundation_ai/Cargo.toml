@@ -138,6 +138,12 @@ required-features = ["llamacpp"]
 name = "tool_tests"
 path = "tests/tools/mod.rs"
 
+# The provider and catalog SSE turn suite. It needs no local backend, so it
+# runs in both CI feature runs, including the cloud-only tree.
+[[test]]
+name = "sse_provider_tests"
+path = "tests/providers/sse_turn_coverage_tests.rs"
+
 [[test]]
 name = "candle_tests"
 path = "tests/candle/mod.rs"

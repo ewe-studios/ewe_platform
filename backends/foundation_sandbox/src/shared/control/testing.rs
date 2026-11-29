@@ -7,7 +7,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Waker;
 use std::task::{Context, Poll};
@@ -96,6 +96,10 @@ pub struct SimSubstrate {
     log_tail: Mutex<Vec<u8>>,
     container: Option<ContainerHandle>,
     exit_error: Option<SandboxError>,
+    /// How many early exits with no code the substrate still reports.
+    early_exits: Mutex<usize>,
+    /// How many times the control plane started the substrate again.
+    restarts: AtomicUsize,
 }
 
 impl SimSubstrate {
@@ -108,7 +112,30 @@ impl SimSubstrate {
             log_tail: Mutex::new(Vec::new()),
             container: None,
             exit_error: None,
+            early_exits: Mutex::new(0),
+            restarts: AtomicUsize::new(0),
         }
+    }
+
+    /// Makes the substrate report `count` early exits with no code, then stay
+    /// up (issue #1361).
+    pub fn with_early_exits(&self, count: usize) {
+        *self
+            .early_exits
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = count;
+    }
+
+    /// Starts the substrate again and counts the restart.
+    fn restart(&self) -> bool {
+        self.restarts.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+
+    /// How many times the control plane started the substrate again.
+    #[must_use]
+    pub fn restarts(&self) -> usize {
+        self.restarts.load(Ordering::SeqCst)
     }
 
     /// A substrate with a log tail.
@@ -235,6 +262,11 @@ impl SubstrateHandle for SimHandle {
         Box::pin(async { Ok(()) })
     }
 
+    fn restart(&self) -> crate::shared::BoxFuture<'_, SandboxResult<bool>> {
+        let restarted = self.0.restart();
+        Box::pin(async move { Ok(restarted) })
+    }
+
     fn container(&self) -> Option<ContainerHandle> {
         self.0.container.clone()
     }
@@ -255,6 +287,17 @@ impl SimSubstrate {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(exit) = state.exit {
             return Poll::Ready(exit);
+        }
+        // An early exit with no code: the cold-start shape of issue #1361.
+        if let Ok(mut left) = self.early_exits.lock() {
+            if *left > 0 {
+                *left -= 1;
+                return Poll::Ready(SubstrateExit {
+                    code: None,
+                    signal: None,
+                    forced: false,
+                });
+            }
         }
         state.wakers.push(context.waker().clone());
         if let Some(exit) = state.exit {
@@ -821,6 +864,8 @@ struct ScriptedInner {
     shutdown_exits: Mutex<VecDeque<Arc<SimSubstrate>>>,
     shutdown_count: Mutex<usize>,
     info_pending: AtomicBool,
+    /// How many `Info` calls stay pending before the default answer.
+    info_pending_calls: AtomicUsize,
     shutdown_error: Mutex<Option<SandboxError>>,
     unpack_error: Mutex<Option<SandboxError>>,
 }
@@ -860,6 +905,7 @@ impl ScriptedSlave {
                 shutdown_exits: Mutex::new(VecDeque::new()),
                 shutdown_count: Mutex::new(0),
                 info_pending: AtomicBool::new(false),
+                info_pending_calls: AtomicUsize::new(0),
                 shutdown_error: Mutex::new(None),
                 unpack_error: Mutex::new(None),
             }),
@@ -887,6 +933,15 @@ impl ScriptedSlave {
     /// Makes every `Info` call wait forever, as a slave that never answers.
     pub fn with_info_pending(&self) {
         self.inner.info_pending.store(true, Ordering::SeqCst);
+    }
+
+    /// Makes the next `count` `Info` calls wait forever, then answers.
+    ///
+    /// A test for the start retry of issue #1361 uses this so the early exit
+    /// wins the readiness race on the first attempts and the slave then
+    /// answers.
+    pub fn with_info_pending_calls(&self, count: usize) {
+        self.inner.info_pending_calls.store(count, Ordering::SeqCst);
     }
 
     /// Refuses the next `count` `Info` calls with an input or output error.
@@ -1163,6 +1218,16 @@ impl SlaveService for ScriptedSlave {
     ) -> ConnectResult<Response<SlaveInfo>> {
         self.record(SlaveCall::Info);
         if self.inner.info_pending.load(Ordering::SeqCst) {
+            std::future::pending::<()>().await;
+        }
+        if self
+            .inner
+            .info_pending_calls
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok()
+        {
             std::future::pending::<()>().await;
         }
         let next = self

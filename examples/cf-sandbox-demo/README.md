@@ -9,13 +9,11 @@ preview, runs the proof, and removes the preview.
 
 - How many sandboxes run. The count comes from the sandbox index.
 - A **Refresh** button that reads the index again. The page does not reload.
-- Three named create buttons: **Create a Cloudflare Workers AI sandbox**,
-  **Create a Cloudflare OpenRouter sandbox** and **Create a Cloudflare DO +
-  container sandbox**. The first two each add one sandbox with the model path
-  that their name gives. The page stores that path as a label of the sandbox
-  spec, so the tab keeps its path when the list changes. The third button is
-  disabled: its model path, an in-container model server, waits for issue
-  #1276. Each sandbox is its own Durable Object (DO) and its own container.
+- Six create buttons, one for each row of the deployment matrix. Each adds one
+  sandbox and stores its deployment option and model path as labels of the
+  sandbox spec, so a tab keeps both when the list changes. The **Local model +
+  container** button is disabled until issue #1276 adds the in-container model
+  server.
 - A **sandboxes strip** below the create buttons. One card holds each sandbox.
   Each card has its own message box, so the user writes to that sandbox
   directly. The strip reads the index again after every create and every
@@ -33,18 +31,20 @@ preview, runs the proof, and removes the preview.
 - Each tab runs the model path that its create button chose, so two tabs stream
   two answers at the same time.
 
-## The two model paths
+## The deployment matrix
 
-| Create button | Model path | What it needs |
-|---|---|---|
-<<<<<<< HEAD
-| Create a Cloudflare Workers AI sandbox | Cloudflare Workers AI through the Worker `AI` binding, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The binding is in `wrangler.toml`. |
-| Create a Cloudflare OpenRouter sandbox | OpenRouter through a direct Worker `fetch`, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
-| Create a Cloudflare DO + container sandbox (disabled) | In-container model server | Issue #1276. |
-=======
-| 1, 3 | Cloudflare Workers AI through the Worker `AI` binding, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The binding is in `wrangler.toml`. |
-| 2 | OpenRouter through the remote model catalog and an agent session, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
->>>>>>> origin/fix/wasm-sse-park
+The same agent runtime runs on three hosts: a container process, a Durable
+Object (DO) in process and a Worker in process. Every row calls
+`foundation_sandbox` for the sandbox record and `foundation_ai` for the turn.
+
+| Create button | Deployment | Model path | What it needs |
+|---|---|---|---|
+| Workers AI + DO | DO only, no container | Workers AI through the `foundation_ai` binding provider, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The `AI` binding is in `wrangler.toml`. |
+| OpenRouter + DO | DO only, no container | OpenRouter through the agent catalog, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
+| Workers AI + container | Container | The same Workers AI binding provider | Nothing. |
+| OpenRouter + container | Container | The same agent catalog | The Worker secret `OPENROUTER_API_KEY`. |
+| Worker only | Worker isolate, no DO, no container | The same Workers AI binding provider | Nothing. The record lives in this isolate and is lost on a restart or a deploy. |
+| Local model + container (disabled) | Container | In-container model server | Issue #1276. |
 
 The tab names its path and its model. A path whose secret or binding is absent
 shows the missing value in its tab. The live test prints the same value and

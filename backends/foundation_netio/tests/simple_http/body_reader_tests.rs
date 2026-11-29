@@ -9,14 +9,16 @@ use foundation_netio::shared::client::{
     collect_from_chunked_stream, collect_from_linefeed_stream, collect_from_stream,
     collect_string_strict, collect_strings_from_send_safe, parse_json_str, parse_with_fallback,
     try_collect_bytes, try_collect_string, write_from_chunked_stream, write_from_linefeed_stream,
-    write_from_stream, ProcessStreamResult, ResponseParser, SendSafeBodyBytesItem,
-    SendSafeBodyBytesIterator,
+    write_from_stream, BodyReaderError, ProcessStreamResult, ResponseParser, SendSafeBodyBytesItem,
+    SendSafeBodyBytesIterator, StringBodyError,
 };
 use foundation_netio::shared::http::{
     ChunkedData, ContentLengthEnforcingIterator, HttpReaderError, IncomingResponseParts, LineFeed,
     SendSafeBody,
 };
 use serde::Deserialize;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 /// Helper to create a `BoxedError` for testing
 fn make_error(msg: &str) -> BoxedError {
@@ -1189,4 +1191,149 @@ fn test_send_safe_body_bytes_iterator_exhaust_is_idempotent() {
     assert!(iter.next().is_none()); // exhausted
     assert!(iter.next().is_none()); // idempotent
     assert!(iter.next().is_none()); // still idempotent
+}
+
+// ============================================================================
+// Issue #1357: a retry is "no bytes yet", not the end of the body
+// ============================================================================
+
+/// A `Data` iterator that yields one retry, then one chunk. It counts polls.
+struct RetryThenChunk {
+    polls: Arc<AtomicUsize>,
+    retried: bool,
+}
+
+impl RetryThenChunk {
+    fn new(polls: Arc<AtomicUsize>) -> Self {
+        Self {
+            polls,
+            retried: false,
+        }
+    }
+
+    fn body(polls: Arc<AtomicUsize>) -> SendSafeBody {
+        SendSafeBody::Stream(Some(Box::new(Self::new(polls))))
+    }
+}
+
+impl Iterator for RetryThenChunk {
+    type Item = Result<Data, BoxedError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.polls.fetch_add(1, Ordering::SeqCst);
+        if self.retried {
+            Some(Ok(Data::Bytes(b"late".to_vec())))
+        } else {
+            self.retried = true;
+            Some(Ok(Data::Retry))
+        }
+    }
+}
+
+/// A `Data` iterator that yields one chunk, then one retry, then a chunk.
+struct ChunkRetryChunk {
+    polls: Arc<AtomicUsize>,
+    step: u8,
+}
+
+impl ChunkRetryChunk {
+    fn body(polls: Arc<AtomicUsize>) -> SendSafeBody {
+        SendSafeBody::Stream(Some(Box::new(Self { polls, step: 0 })))
+    }
+}
+
+impl Iterator for ChunkRetryChunk {
+    type Item = Result<Data, BoxedError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.polls.fetch_add(1, Ordering::SeqCst);
+        self.step += 1;
+        match self.step {
+            1 => Some(Ok(Data::Bytes(b"kept".to_vec()))),
+            2 => Some(Ok(Data::Retry)),
+            _ => Some(Ok(Data::Bytes(b"late".to_vec()))),
+        }
+    }
+}
+
+#[test]
+fn test_try_collect_bytes_reports_would_block_without_spinning() {
+    let polls = Arc::new(AtomicUsize::new(0));
+    let error = try_collect_bytes(RetryThenChunk::body(Arc::clone(&polls)))
+        .expect_err("a retry is not the end of the body");
+
+    assert!(
+        matches!(
+            error.downcast_ref::<BodyReaderError>(),
+            Some(BodyReaderError::WouldBlock)
+        ),
+        "the error must be the typed would-block reason: {error}"
+    );
+    assert_eq!(
+        polls.load(Ordering::SeqCst),
+        1,
+        "the collector must stop at the first retry, not poll again"
+    );
+}
+
+#[test]
+fn test_collect_strings_from_send_safe_reports_would_block() {
+    let polls = Arc::new(AtomicUsize::new(0));
+    let error = collect_strings_from_send_safe(RetryThenChunk::body(Arc::clone(&polls)))
+        .expect_err("a retry is not an empty string");
+
+    assert!(matches!(error, StringBodyError::WouldBlock));
+    assert_eq!(polls.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn test_collect_bytes_from_send_safe_stops_at_a_retry() {
+    let polls = Arc::new(AtomicUsize::new(0));
+    let bytes = collect_bytes_from_send_safe(RetryThenChunk::body(Arc::clone(&polls)));
+
+    assert!(bytes.is_empty(), "no chunk was ready before the retry");
+    assert_eq!(
+        polls.load(Ordering::SeqCst),
+        1,
+        "the convenience collector must not absorb the retry"
+    );
+}
+
+#[test]
+fn test_collect_bytes_from_send_safe_keeps_the_bytes_read_before_a_retry() {
+    let polls = Arc::new(AtomicUsize::new(0));
+    let bytes = collect_bytes_from_send_safe(ChunkRetryChunk::body(Arc::clone(&polls)));
+
+    assert_eq!(bytes, b"kept");
+    assert_eq!(polls.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn test_collect_bytes_strict_reports_would_block() {
+    let polls = Arc::new(AtomicUsize::new(0));
+    let stream: Box<dyn Iterator<Item = Result<IncomingResponseParts, HttpReaderError>> + Send> =
+        Box::new(std::iter::once(Ok(IncomingResponseParts::SizedBody(
+            RetryThenChunk::body(Arc::clone(&polls)),
+        ))));
+
+    let error = collect_bytes_strict(stream).expect_err("the body would block");
+    assert!(matches!(error, BodyReaderError::WouldBlock));
+    assert_eq!(polls.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn test_write_from_stream_reports_would_block() {
+    let polls = Arc::new(AtomicUsize::new(0));
+    let mut out = Vec::new();
+    let error = write_from_stream(RetryThenChunk::new(Arc::clone(&polls)), &mut out)
+        .expect_err("the stream would block");
+
+    assert!(
+        matches!(
+            error.downcast_ref::<BodyReaderError>(),
+            Some(BodyReaderError::WouldBlock)
+        ),
+        "the error must be the typed would-block reason: {error}"
+    );
+    assert_eq!(polls.load(Ordering::SeqCst), 1);
 }

@@ -531,7 +531,7 @@ impl SandboxManager {
 
     #[allow(
         clippy::too_many_lines,
-        reason = "the restore steps share one endpoint, one client and one stored record"
+        reason = "the restore of one record is one ordered transaction; splitting it hides the order"
     )]
     async fn restore_ready(&self, stored: StoredRecord, substrate: Substrate) {
         let endpoint = substrate.endpoint.clone();

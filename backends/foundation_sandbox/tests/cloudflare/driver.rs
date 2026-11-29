@@ -450,3 +450,71 @@ fn call_timeout_configuration() {
         std::time::Duration::from_secs(7)
     );
 }
+
+// ============================================================================
+// Issue #1378: a cold container start retries in the launch path
+// ============================================================================
+
+#[test]
+fn launch_restarts_a_container_that_exits_at_once() {
+    let h = Harness::new(70, true, false);
+    // Two starts report an exit at once; the third stays up.
+    h.container.with_early_exits(2);
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+
+    let (progresses, result) = launch_result(&driver, &h, spec());
+    assert!(
+        result.expect("a launch result").is_ok(),
+        "the launch starts the container again and succeeds"
+    );
+    assert_eq!(
+        h.container.start_count(),
+        3,
+        "the launch uses the two configured start retries"
+    );
+    assert_eq!(
+        progresses,
+        vec![CreateProgress::Preparing, CreateProgress::SubstrateStarted,]
+    );
+}
+
+#[test]
+fn launch_reports_the_exit_after_every_start_retry_fails() {
+    let h = Harness::new(71, true, false);
+    h.container.with_early_exits(10);
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+
+    let (_progresses, result) = launch_result(&driver, &h, spec());
+    match result.expect("a launch result") {
+        Err(error) => match error.current_context() {
+            SandboxError::SubstrateExited { code, .. } => assert_eq!(*code, None),
+            other => panic!("the error is not SubstrateExited: {other:?}"),
+        },
+        Ok(_) => panic!("the launch must not succeed"),
+    }
+    assert_eq!(
+        h.container.start_count(),
+        3,
+        "the retry stops at the configured attempt count"
+    );
+}
+
+#[test]
+fn launch_restarts_a_start_error() {
+    let h = Harness::new(72, true, false);
+    h.container
+        .fail_next_start("the platform refused the start");
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+
+    let (_progresses, result) = launch_result(&driver, &h, spec());
+    assert!(
+        result.expect("a launch result").is_ok(),
+        "the launch retries the failed start and succeeds"
+    );
+    assert_eq!(
+        h.container.start_attempts(),
+        2,
+        "the failed start and its retry both reached the platform"
+    );
+    assert_eq!(h.container.start_count(), 1);
+}

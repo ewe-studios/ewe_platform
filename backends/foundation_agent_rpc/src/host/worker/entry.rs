@@ -33,9 +33,15 @@ use foundation_http::wasm::serve_cf::CfServe;
 use foundation_netio::HttpClientBuilder;
 use wasm_bindgen::JsValue;
 
+use foundation_ai::backends::workers_ai::{AiBinding, AiBindingInput, BindingAiProvider};
+use foundation_ai::types::{ModelId, ProviderRouter, RoutableProviderBox};
+
 use crate::core::cors::CorsConfig;
 use crate::core::local::local_auth_info;
-use crate::core::model::{ModelCatalog, RemoteCatalog};
+use crate::core::model::{
+    AgentRpcFuture, Device, KindSupport, LoadState, ModelCapabilities, ModelDescriptor, ModelHandle,
+    ModelKind, ModelCatalog, ModelRequest, RemoteCatalog,
+};
 use crate::core::registry::{InMemoryStores, InstanceRegistry, LocalInstanceRegistry};
 use crate::core::service::AgentRpcService;
 use crate::error::{AgentRpcError, AgentRpcResult};
@@ -338,19 +344,97 @@ fn reject_enrollment(config: &WorkerHostConfig) -> AgentRpcResult<()> {
 ///
 /// The keys are Worker secrets or Secrets Store secrets. A missing secret
 /// stops the start with an error that names the secret, never a value.
-async fn build_catalog(
+pub(crate) async fn build_catalog(
     env: &worker::Env,
     config: &WorkerHostConfig,
     ctx: &Ctx,
 ) -> AgentRpcResult<Arc<dyn ModelCatalog>> {
     let keys = read_api_keys(env, &config.models).await?;
     let http = HttpClientBuilder::new().build();
-    Ok(Arc::new(RemoteCatalog::from_config(
+    let remote: Arc<dyn ModelCatalog> = Arc::new(RemoteCatalog::from_config(
         &config.models,
         &|name| keys.get(name).map(|key| key.as_str().to_owned()),
         &http,
         ctx,
-    )?))
+    )?);
+    let Some(model) = config.binding_model.clone() else {
+        return Ok(remote);
+    };
+    // A Worker `AI` binding is a model provider with no URL and no token. The
+    // host reads the binding here and gives the provider the small adapter.
+    let ai = env.ai(&config.ai_binding).map_err(|error| {
+        AgentRpcError::Config(format!(
+            "the Worker AI binding {} is missing: {error}",
+            config.ai_binding
+        ))
+    })?;
+    let provider = BindingAiProvider::new(Arc::new(WorkerAiBinding { ai }), ctx.clone());
+    let router = ProviderRouter::single(Box::new(RoutableProviderBox::new(provider)));
+    let handle = ModelHandle::from_router(
+        config.binding_name.clone(),
+        ModelKind::Api,
+        Device::Remote,
+        ModelId::Name(model, None),
+        router,
+    );
+    Ok(Arc::new(BindingCatalog {
+        remote,
+        name: config.binding_name.clone(),
+        handle,
+    }))
+}
+
+/// The small [`AiBinding`] adapter over one `worker::Ai`.
+struct WorkerAiBinding {
+    ai: worker::Ai,
+}
+
+#[async_trait::async_trait]
+impl AiBinding for WorkerAiBinding {
+    async fn run(&self, model: &str, input: AiBindingInput) -> Result<String, String> {
+        let output: serde_json::Value = self
+            .ai
+            .run(model, input)
+            .await
+            .map_err(|error| error.to_string())?;
+        output
+            .get("response")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| format!("the Workers AI model {model} returned no text"))
+    }
+}
+
+/// The remote catalog plus one Worker `AI` binding model.
+struct BindingCatalog {
+    remote: Arc<dyn ModelCatalog>,
+    name: String,
+    handle: ModelHandle,
+}
+
+impl ModelCatalog for BindingCatalog {
+    fn capabilities(&self) -> ModelCapabilities {
+        let mut capabilities = self.remote.capabilities();
+        capabilities.kinds.push(KindSupport {
+            kind: ModelKind::Api,
+            devices: vec![Device::Remote],
+        });
+        capabilities.models.push(ModelDescriptor {
+            name: self.name.clone(),
+            kind: ModelKind::Api,
+            device: Device::Remote,
+            state: LoadState::Loaded,
+        });
+        capabilities
+    }
+
+    fn resolve<'a>(&'a self, request: &'a ModelRequest) -> AgentRpcFuture<'a, ModelHandle> {
+        if request.name.as_deref() == Some(self.name.as_str()) {
+            let handle = self.handle.clone();
+            return Box::pin(async move { Ok(handle) });
+        }
+        self.remote.resolve(request)
+    }
 }
 
 /// Read the public keys of the bearer-secret verifier.

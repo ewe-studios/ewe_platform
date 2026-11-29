@@ -14,7 +14,7 @@ use foundation_sandbox::shared::rpc::messages::{
     FileWriteBeginRequest, FileWriteChunkRequest, FileWriteCommitRequest, ListResponse, SandboxRef,
     Scoped,
 };
-use foundation_sandbox::shared::spec::{RootFs, SandboxSpec};
+use foundation_sandbox::shared::spec::{RootFs, SandboxSpec, SubstrateKind};
 use futures::{Stream, StreamExt};
 use serde::de::DeserializeOwned;
 use worker::{Env, Request, Response};
@@ -36,6 +36,43 @@ const JSON: &str = "application/json";
 
 /// The sandbox spec label that holds the model path of the demo tab.
 pub const MODEL_PATH_LABEL: &str = "model_path";
+/// The sandbox spec label that holds the deployment option of the demo tab.
+pub const DEPLOYMENT_LABEL: &str = "deployment";
+
+/// The deployment option of one demo row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deployment {
+    /// A Durable Object (DO) with no container. The agent runtime runs in the
+    /// DO.
+    Do,
+    /// A Durable Object with a container. Commands and files run in the
+    /// container.
+    Container,
+    /// A record in the Worker isolate. No DO and no container.
+    WorkerLocal,
+}
+
+impl Deployment {
+    /// The stable name that the API and the live test read.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Do => "do",
+            Self::Container => "container",
+            Self::WorkerLocal => "worker-local",
+        }
+    }
+
+    /// The label that the page shows.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Do => "DO only",
+            Self::Container => "container",
+            Self::WorkerLocal => "Worker only",
+        }
+    }
+}
 
 /// One sandbox of the index, as the page shows it.
 #[derive(Clone, Debug)]
@@ -48,6 +85,8 @@ pub struct Sandbox {
     pub created_unix_ms: u64,
     /// The model path that the create chose.
     pub model_path: crate::agent::ModelPath,
+    /// The deployment option that the create chose.
+    pub deployment: Deployment,
 }
 
 /// The sandboxes of the index, in creation order.
@@ -81,11 +120,17 @@ pub async fn list(env: &Env, config: &DemoConfig) -> Result<Vec<Sandbox>, String
                 .get(MODEL_PATH_LABEL)
                 .and_then(|label| crate::agent::ModelPath::from_label(label))
                 .unwrap_or(crate::agent::ModelPath::WorkersAi);
+            let deployment = match info.labels.get(DEPLOYMENT_LABEL).map(String::as_str) {
+                Some("do") => Deployment::Do,
+                Some("worker-local") => Deployment::WorkerLocal,
+                _ => Deployment::Container,
+            };
             Some(Sandbox {
                 id,
                 state: state_text(&info.state),
                 created_unix_ms: info.created_unix_ms,
                 model_path,
+                deployment,
             })
         })
         .collect();
@@ -105,12 +150,23 @@ pub async fn create(
     env: &Env,
     config: &DemoConfig,
     model_path: crate::agent::ModelPath,
+    deployment: Deployment,
 ) -> Result<SandboxId, String> {
     let id = SandboxId::generate(&crate::ctx());
     let mut spec = SandboxSpec::new(RootFs::ContainerImage("sandbox".to_string()));
+    spec.substrate = match deployment {
+        Deployment::Do => SubstrateKind::None,
+        Deployment::Container | Deployment::WorkerLocal => {
+            SubstrateKind::Container
+        }
+    };
     spec.labels.insert(
         MODEL_PATH_LABEL.to_string(),
         model_path.as_str().to_string(),
+    );
+    spec.labels.insert(
+        DEPLOYMENT_LABEL.to_string(),
+        deployment.as_str().to_string(),
     );
     let body = serde_json::to_vec(&CreateRequest { spec })
         .map_err(|error| format!("the create body: {error}"))?;
