@@ -49,6 +49,9 @@ Read its toolchain environment. Pass the reported Clang path and target flag to 
 Build each Android architecture directly with Cargo.
 [Cargo NDK 4.1.2 linker launcher](https://github.com/bbqsrc/cargo-ndk/blob/v4.1.2/src/bin/cargo-ndk.rs)
 A shared lock keeps concurrent native preparation from copying another project's named output.
+Compare the Android package libraries against Cargo's output for both architectures.
+Compare the title inside each native package against the original asset.
+These checks cover the normal Gradle and Xcode package commands for the generated on-device starter.
 [Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
 
 ## 2026-11-22

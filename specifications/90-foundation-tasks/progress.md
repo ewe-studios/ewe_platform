@@ -24,10 +24,15 @@ The legacy Wasm aliases give migration help. Manual publication requires an expl
 
 The owner approves the shared Cargo target plan.
 The WebAssembly (Wasm) testbed passes the browser and WASI checks with the shared target.
-The native task suite passes 42 tests. A real Android probe stages the two expected architectures.
+The native task suite passes 42 tests.
+The generated on-device starter builds with `ewe_ui build --target android` and `ewe_ui build --target ios`.
+The Android package contains both architectures with bytes that match the shared Cargo output.
+The Android package and iPhone simulator application contain the exact source title bytes.
+Both builds use local registry archives for the new Rust release and public native packages at 0.1.2.
+The native crate creates no project-local Cargo target directory.
 A version-only generated browser project builds in both profiles using the local registry.
 Changing one setting renames the Wasm file and its address. Failed preparation preserves the prior output.
-The Todo server Cargo check consumes the prepared browser receipt.
+The Todo server Cargo check and strict Clippy check pass with the prepared browser receipt.
 The new resource release uses a separate compatibility series. The native starter keeps its published runtime and context versions.
 The public command needs a separate aligned native task release.
 [Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
