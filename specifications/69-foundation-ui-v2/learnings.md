@@ -7,6 +7,7 @@ The hosted release workflow verifies its own prerequisites and commands separate
 A clean command-line Xcode trial proves default Git resolution, build, and simulator launch.
 The owner accepts the command-line result for package integration. The graphical menu path was outside the run.
 Detailed physical iPhone audio measurements still require a separate device check.
+Check and strict lint must cover each configured feature set. A direct Reactor lint reproduces issue 1340. Nest the two alternatives inside one `Some` pattern to preserve both error cases.
 [Completion audit](completion-audit.md#delivery-review-29-november-2026)
 
 ## Samsung rotation and audio output
