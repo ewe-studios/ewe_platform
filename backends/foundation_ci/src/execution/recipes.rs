@@ -127,7 +127,26 @@ fn wasm_suite(
 ) -> Vec<CommandStep> {
     if matches!(os, "macos" | "windows") {
         return if os == "macos" && step == "test" {
-            browser_cases(profile, directory)
+            let mut out = browser_cases(profile, directory);
+            // The hosted macOS runner can run the wasm-bindgen browser suite
+            // (issue #1349). It needs the pinned wasm-bindgen CLI, which the
+            // workflow installs; the case filter is the same as the Linux run.
+            out.push(wasm_runner(
+                profile,
+                "wasm",
+                &[
+                    "test",
+                    "bindgen-web",
+                    "./backends/foundation_netio",
+                    "--features",
+                    "wasm-fetch",
+                    "--headless",
+                    "--filter",
+                    "sse_coverage_host_consumer",
+                ],
+                true,
+            ));
+            out
         } else {
             Vec::new()
         };
