@@ -536,10 +536,7 @@ impl<D: DocumentStore + 'static> ArchiveState<D> {
             if end_of_history {
                 // End of the history: finish the gzip stream and record the
                 // count and the SHA-256 of the lines.
-                let Some(encoder) = state.encoder.take() else {
-                    state.finished = true;
-                    return None;
-                };
+                let encoder = state.encoder.take()?;
                 match encoder.finish() {
                     Ok(tail) => part.extend_from_slice(&tail),
                     Err(error) => {
@@ -560,71 +557,72 @@ impl<D: DocumentStore + 'static> ArchiveState<D> {
 
             // Seal the part. One part is one authenticated envelope; the
             // plaintext never leaves the process.
-            let aad = chunk_aad(&state.key, state.chunk_index);
-            let sealed = match state.sealer.seal(&aad, &part).await {
-                Ok(sealed) => sealed,
+            let frame = match seal_part(
+                &state.sealer,
+                &state.key,
+                state.chunk_index,
+                &mut state.header_sent,
+                &part,
+            )
+            .await
+            {
+                Ok(frame) => frame,
                 Err(error) => {
                     state.finished = true;
-                    return Some((
-                        Err(StorageError::Backend(format!(
-                            "archive sealing failed: {error}"
-                        ))),
-                        state,
-                    ));
+                    return Some((Err(error), state));
                 }
             };
-            let envelope = match serde_json::to_vec(&sealed) {
-                Ok(envelope) => envelope,
-                Err(error) => {
-                    state.finished = true;
-                    return Some((
-                        Err(StorageError::Backend(format!(
-                            "archive envelope encoding failed: {error}"
-                        ))),
-                        state,
-                    ));
-                }
-            };
-            let Ok(length) = u32::try_from(envelope.len()) else {
-                state.finished = true;
-                return Some((
-                    Err(StorageError::Backend(format!(
-                        "a sealed archive chunk of {} bytes is too large",
-                        envelope.len()
-                    ))),
-                    state,
-                ));
-            };
-
-            let mut frame = Vec::with_capacity(envelope.len() + 4 + ARCHIVE_MAGIC.len() + 64);
-            if !state.header_sent {
-                let header = ArchiveHeader {
-                    v: ARCHIVE_FORMAT_VERSION,
-                    kek_id: state.sealer.kek_id().to_string(),
-                };
-                frame.extend_from_slice(ARCHIVE_MAGIC);
-                match serde_json::to_vec(&header) {
-                    Ok(json) => frame.extend_from_slice(&json),
-                    Err(error) => {
-                        state.finished = true;
-                        return Some((
-                            Err(StorageError::Backend(format!(
-                                "archive header encoding failed: {error}"
-                            ))),
-                            state,
-                        ));
-                    }
-                }
-                frame.push(b'\n');
-                state.header_sent = true;
-            }
-            frame.extend_from_slice(&length.to_be_bytes());
-            frame.extend_from_slice(&envelope);
             state.chunk_index += 1;
             Some((Ok(frame), state))
         });
         Box::pin(stream)
     }
+}
+
+/// Seal one compressed part and frame it for the object stream.
+///
+/// The first frame starts with the archive magic and the header, which names
+/// the key identifier (KEK ID). Every frame then holds the big-endian length of
+/// the sealed envelope and the envelope itself.
+async fn seal_part(
+    sealer: &Arc<dyn KeySealer>,
+    key: &str,
+    chunk_index: u64,
+    header_sent: &mut bool,
+    part: &[u8],
+) -> Result<Vec<u8>, StorageError> {
+    let aad = chunk_aad(key, chunk_index);
+    let blob = sealer
+        .seal(&aad, part)
+        .await
+        .map_err(|error| StorageError::Backend(format!("archive sealing failed: {error}")))?;
+    let envelope = serde_json::to_vec(&blob).map_err(|error| {
+        StorageError::Backend(format!("archive envelope encoding failed: {error}"))
+    })?;
+    let length = u32::try_from(envelope.len()).map_err(|_| {
+        StorageError::Backend(format!(
+            "a sealed archive chunk of {} bytes is too large",
+            envelope.len()
+        ))
+    })?;
+
+    let mut frame = Vec::with_capacity(envelope.len() + 4 + ARCHIVE_MAGIC.len() + 64);
+    if !*header_sent {
+        let header = ArchiveHeader {
+            v: ARCHIVE_FORMAT_VERSION,
+            kek_id: sealer.kek_id().to_string(),
+        };
+        let json = serde_json::to_vec(&header).map_err(|error| {
+            StorageError::Backend(format!("archive header encoding failed: {error}"))
+        })?;
+        frame.extend_from_slice(ARCHIVE_MAGIC);
+        frame.extend_from_slice(&json);
+        frame.push(b'\n');
+        *header_sent = true;
+    }
+    frame.extend_from_slice(&length.to_be_bytes());
+    frame.extend_from_slice(&envelope);
+    Ok(frame)
 }
 
 struct OpenState {
