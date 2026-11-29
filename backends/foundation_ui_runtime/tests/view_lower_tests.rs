@@ -249,6 +249,30 @@ fn scoped_script_and_behaviours_belong_to_the_parent() {
 }
 
 #[test]
+fn unknown_behaviour_name_fails_during_lowering() {
+    let mut root = element("Stack", 1);
+    let mut marker = element("div", 1);
+    marker.attributes.push((
+        AttrName::from_static("data-ewe-behaviour"),
+        "unregistered_behaviour".into(),
+    ));
+    root.children.push(marker);
+
+    let result = lower(
+        &root,
+        &LowerOptions {
+            id_base: 40,
+            tokens: &TokenTable::new(),
+        },
+    );
+    assert!(matches!(
+        result,
+        Err(LowerError::BadProp { node_id: 41, prop, value })
+            if prop == "data-ewe-behaviour" && value == "unregistered_behaviour"
+    ));
+}
+
+#[test]
 fn reserved_region_identifiers_cannot_overlap_the_allocated_nodes() {
     use foundation_ui_runtime::{
         html,
