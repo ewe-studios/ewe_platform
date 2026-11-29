@@ -301,6 +301,12 @@ name = "handler_tests"
 path = "tests/handler_tests.rs"
 required-features = ["multi"]
 
+# The wire turn stream sends the new suffix of a snapshot, not the snapshot.
+[[test]]
+name = "turn_text_delta_tests"
+path = "tests/turn_text_delta_tests.rs"
+required-features = ["multi"]
+
 [[test]]
 name = "model_catalog_tests"
 path = "tests/model_catalog_tests.rs"

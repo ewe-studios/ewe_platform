@@ -753,3 +753,23 @@ drives the future and its `wake` reaches the same consumer. A detached
   create error and the chat error now both reach the page.
 - **A container start can fail once.** `the substrate exited during the start`
   is transient. The live script retries the row once.
+
+## The text delivery of a row (2026-11-29)
+
+- **A snapshot is provider data, not a client shape.** Some HTTP providers
+  re-send the text so far; local backends send new text. The library owns the
+  rule that turns both into one shape, and the client chooses the shape.
+- **Complete needs event boundaries.** A raw byte stream cannot carry them:
+  the network may join or split events. A Complete row sends one JSON line per
+  turn event, so the page can replace on each event.
+- **Store the shape with the instance.** The create call sends it, the
+  registry keeps it, and `ChatStream` uses it for every turn. The unary `Chat`
+  reads deltas, because it collects the answer itself.
+- **Name the instance with the shape in the demo.** An existing instance keeps
+  its stored shape, so a mode change must create a new instance; the demo uses
+  `<sandbox>-<shape>`.
+- **The page reads the shape from the row.** The header and the tab metadata
+  carry it. The page never hard-codes append or replace.
+- **The DO SQL table needs a migration.** `CREATE TABLE IF NOT EXISTS` does not
+  add a column to an existing table; a best-effort `ALTER TABLE ... ADD COLUMN`
+  gives an older table the Delta default.

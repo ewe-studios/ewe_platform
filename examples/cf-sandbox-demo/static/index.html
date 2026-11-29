@@ -298,16 +298,64 @@
         return text + decoder.decode();
       }
 
-      async function readInto(response, target) {
+      // A delta row sends raw text, and an appending client adds each chunk.
+      async function readRawInto(response, target, delivery) {
+        const replace = delivery === "complete" || delivery === "final";
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         target.textContent = "";
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
-          target.textContent += decoder.decode(value, { stream: true });
+          const text = decoder.decode(value, { stream: true });
+          // A complete row needs event boundaries, so it never uses the raw
+          // path; the replace below is the single-message fallback.
+          target.textContent = replace ? text : target.textContent + text;
         }
-        target.textContent += decoder.decode();
+        const tail = decoder.decode();
+        target.textContent = replace ? tail : target.textContent + tail;
+      }
+
+      // An event row sends one JSON line per turn event, so a replacing client
+      // can replace the text on each event. A delta client appends the text.
+      async function readEventsInto(response, target, delivery) {
+        const replace = delivery === "complete" || delivery === "final";
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        target.textContent = "";
+        const line = (raw) => {
+          const text = raw.trim();
+          if (!text) return;
+          let value;
+          try {
+            value = JSON.parse(text).text;
+          } catch {
+            value = text;
+          }
+          if (typeof value !== "string") return;
+          target.textContent = replace ? value : target.textContent + value;
+        };
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let index;
+          while ((index = buffer.indexOf("\n")) >= 0) {
+            line(buffer.slice(0, index));
+            buffer = buffer.slice(index + 1);
+          }
+        }
+        buffer += decoder.decode();
+        line(buffer);
+      }
+
+      // The delivery and the framing come from the row, never from a constant
+      // in this page.
+      async function readInto(response, target, delivery = "delta") {
+        const framing = response.headers.get("x-ewe-text-framing") || "text";
+        if (framing === "json-lines") return readEventsInto(response, target, delivery);
+        return readRawInto(response, target, delivery);
       }
 
       // The metadata of one answer. The Worker sends the values in the chat
@@ -320,6 +368,7 @@
           service: value("x-ewe-model-service") || fallback.model_service || "",
           address: value("x-ewe-model-address") || fallback.model_address || "",
           protocol: value("x-ewe-model-protocol") || fallback.model_protocol || "",
+          delivery: value("x-ewe-text-delivery") || fallback.text_delivery || "delta",
         };
       }
 
@@ -330,6 +379,7 @@
           service: tab.model_service,
           address: tab.model_address,
           protocol: tab.model_protocol,
+          delivery: tab.text_delivery || "delta",
         };
       }
 
@@ -448,7 +498,7 @@
             const answerMeta = metaFromHeaders(response, tab);
             meta.textContent = metaLine(answerMeta);
             if (!response.ok) throw new Error(await errorText(response));
-            await readInto(response, output);
+            await readInto(response, output, answerMeta.delivery);
             stripLast.set(tab.id, {
               name: tab.name,
               text: output.textContent,
@@ -577,7 +627,7 @@
             const node = answerNode(entry);
             log.append(node);
             const output = node.querySelector("pre");
-            await readInto(response, output);
+            await readInto(response, output, entry.meta.delivery);
             entry.text = output.textContent;
             setStatus(`${entry.name}: the turn ended.`);
           } catch (error) {

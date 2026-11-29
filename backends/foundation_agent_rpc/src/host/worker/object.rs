@@ -19,21 +19,6 @@ use std::future::{ready, Future};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use foundation_ai::agentic::KvMemoryStore;
-use foundation_ai::types::SessionId;
-use foundation_auth::client_auth::{AuthMethod, ForwardedPrincipalAuth, Principal};
-use foundation_compact::ids::Id;
-use foundation_connectrpc::{Interceptor, Router};
-use foundation_connectrpc_auth::ClientAuthInterceptor;
-use foundation_context::Ctx;
-use foundation_db::wasm::bindgen::cf::R2Bucket;
-use foundation_db::{
-    DataValue, DoSqlStore, QueryStore, R2WasmStorage, SqlDocumentStore, WorkerDoSql,
-};
-use foundation_errstacks::ErrorTrace;
-use foundation_http::shared::app::HttpApp;
-use foundation_http::wasm::bridge::cf::CfHttpApp;
-use foundation_http::wasm::serve_cf::CfServe;
 use crate::core::archive::HistoryArchive;
 use crate::core::model::{Device, ModelKind, ModelRequest};
 use crate::core::registry::{
@@ -49,6 +34,21 @@ use crate::host::worker::serve::{
 };
 use crate::host::worker::SERVICE_PATHS;
 use crate::proto::v1::agent_service::register_agent_service;
+use foundation_ai::agentic::{KvMemoryStore, TextDelivery};
+use foundation_ai::types::SessionId;
+use foundation_auth::client_auth::{AuthMethod, ForwardedPrincipalAuth, Principal};
+use foundation_compact::ids::Id;
+use foundation_connectrpc::{Interceptor, Router};
+use foundation_connectrpc_auth::ClientAuthInterceptor;
+use foundation_context::Ctx;
+use foundation_db::wasm::bindgen::cf::R2Bucket;
+use foundation_db::{
+    DataValue, DoSqlStore, QueryStore, R2WasmStorage, SqlDocumentStore, WorkerDoSql,
+};
+use foundation_errstacks::ErrorTrace;
+use foundation_http::shared::app::HttpApp;
+use foundation_http::wasm::bridge::cf::CfHttpApp;
+use foundation_http::wasm::serve_cf::CfServe;
 
 /// The Durable Object binding of the history archive.
 pub const ARCHIVE_BINDING: &str = "AGENT_RPC_ARCHIVE";
@@ -249,12 +249,25 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
              temperature REAL, \
              created_ms INTEGER NOT NULL, \
              turns INTEGER NOT NULL, \
+             text_delivery TEXT NOT NULL DEFAULT 'delta', \
              PRIMARY KEY (scope, name))"
         ),
         &[],
     )
     .await
     .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+    // A table from an earlier build has no `text_delivery` column. The default
+    // keeps its instances on Delta. A duplicate-column error means the column
+    // is already there, so the result is ignored.
+    let _ = sql
+        .execute(
+            &format!(
+                "ALTER TABLE {INSTANCE_TABLE} \
+                 ADD COLUMN text_delivery TEXT NOT NULL DEFAULT 'delta'"
+            ),
+            &[],
+        )
+        .await;
 
     let catalog = crate::host::worker::entry::build_catalog(env, &config, &ctx).await?;
 
@@ -319,7 +332,7 @@ fn create_hook(sql: DoSqlStore) -> CreateHookFn {
             let sql_text = format!(
                 "INSERT INTO {INSTANCE_TABLE} \
                  (scope, name, model, session_id, system_prompt, max_tokens, temperature, \
-                  created_ms, turns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                  created_ms, turns, text_delivery) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             sql.execute(
                 &sql_text,
@@ -333,6 +346,7 @@ fn create_hook(sql: DoSqlStore) -> CreateHookFn {
                     optional_real(spec.temperature),
                     DataValue::Integer(i64::try_from(info.created_unix_ms).unwrap_or(0)),
                     DataValue::Integer(i64::try_from(info.turns).unwrap_or(0)),
+                    DataValue::Text(spec.text_delivery.as_str().to_string()),
                 ],
             )
             .await
@@ -413,7 +427,7 @@ async fn restore_instances(inner: &AgentInner, subject: &str) -> AgentRpcResult<
         .query(
             &format!(
                 "SELECT name, model, session_id, system_prompt, max_tokens, temperature, \
-                 created_ms, turns FROM {INSTANCE_TABLE} WHERE scope = ?"
+                 created_ms, turns, text_delivery FROM {INSTANCE_TABLE} WHERE scope = ?"
             ),
             &[DataValue::Text(caller.scope.as_key().to_string())],
         )
@@ -456,6 +470,11 @@ async fn restore_instances(inner: &AgentInner, subject: &str) -> AgentRpcResult<
                 .ok()
                 .flatten()
                 .map(temperature_to_f32),
+            text_delivery: row
+                .get_by_name::<Option<String>>("text_delivery")
+                .ok()
+                .flatten()
+                .map_or(TextDelivery::Delta, |text| text_delivery_from_text(&text)),
         };
         let info = InstanceInfo {
             name,
@@ -472,6 +491,17 @@ async fn restore_instances(inner: &AgentInner, subject: &str) -> AgentRpcResult<
             .await?;
     }
     Ok(())
+}
+
+/// The stored text delivery of one instance.
+///
+/// A value from an unknown build, or a missing value, is Delta.
+fn text_delivery_from_text(text: &str) -> TextDelivery {
+    match text {
+        "complete" => TextDelivery::Complete,
+        "final" => TextDelivery::Final,
+        _ => TextDelivery::Delta,
+    }
 }
 
 fn optional_text(value: Option<&str>) -> DataValue {

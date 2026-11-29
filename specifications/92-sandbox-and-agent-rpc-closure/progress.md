@@ -1173,3 +1173,26 @@ One transient defect: the first Workers AI container create answered
 `created` in 2 s. The live script now retries a row once on that text.
 
 The five rows are left running.
+
+## The text delivery of a row (2026-11-29)
+
+The OpenRouter + DO row showed cumulative text ("HHi ther...") because the
+wire forwarded the model snapshots and the page appended each event.
+
+- `foundation_ai`: `TextDelivery::{Delta, Complete, Final}` and
+  `TurnStream::into_text_messages(delivery)`. `into_text_stream` is the Delta
+  shortcut. `TurnDeliveryStream` applies the same rule to the raw event stream,
+  so tool calls and retracts stay visible.
+- `foundation_agent_rpc`: `CreateInstanceRequest.text_delivery`; the instance
+  stores it; `ChatStream` uses it. The unary `Chat` always reads deltas. The
+  Durable Object stores the shape in its SQL table and adds the column to an
+  older table with a default.
+- The demo: the OpenRouter + DO row requests Complete and its page tab
+  replaces. The other rows request Delta and append. The shape reaches the page
+  in `x-ewe-text-delivery`; a Complete row sends one JSON line per event, so the
+  page sees the event boundary. The instance name carries the shape, so a mode
+  change starts a new instance.
+- Tests: `turn_text_delta_tests` 5 pass (Delta, Complete, Final, delta chunks,
+  retract); `foundation_ai` `text_messages_*` 2 pass; the agent-rpc regressions
+  pass (connect_stream 4, connect_unary 4, handler 11, native_shutdown 2).
+- Live: pending.

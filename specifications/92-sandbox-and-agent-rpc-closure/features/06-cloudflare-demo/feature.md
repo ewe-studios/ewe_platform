@@ -117,6 +117,24 @@ The Worker-only row exists to show the cost of no DO. It does not have a
 durable record, an idle alarm or a serialized per-sandbox history. The proof
 must name every limit that it exposes.
 
+### The text shape of one row
+
+An HTTP model provider streams snapshots: each chunk re-sends the assistant
+text so far. The client chooses one of three shapes:
+
+| Shape | Each event | Page behavior |
+|---|---|---|
+| Delta | New text | Appends the text. |
+| Complete | The whole text so far | Replaces its text. |
+| Final | The whole message, once | Shows the message once. |
+
+The OpenRouter + DO row asks for Complete and the page replaces. Every other
+row asks for Delta and the page appends. The shape travels on
+`CreateInstanceRequest.text_delivery`, is stored with the instance, and reaches
+the page in the `x-ewe-text-delivery` header. A Complete row sends one JSON
+line per turn event, so the page sees each event boundary. The page reads the
+shape from the row; it does not hard-code one behavior.
+
 ### Status (2026-11-29)
 
 The `foundation_sandbox` no-substrate deployment option is in. `SubstrateKind`

@@ -14,6 +14,7 @@
 use std::sync::Arc;
 
 use buffa::Message;
+use foundation_ai::agentic::TextDelivery;
 use foundation_auth::client_auth::Principal;
 use foundation_connectrpc::{
     ConnectError, ConnectResult, ErrorDetail, Request, Response, Router, RpcCtx,
@@ -284,7 +285,12 @@ impl AgentService for AgentRpcService {
             let caller = caller(&ctx, policy).map_err(|error| trace_rpc_error(&error))?;
             let request = request.msg;
             let mut stream = registry
-                .start_turn(&caller, &request.instance, request.prompt)
+                .start_turn_as(
+                    &caller,
+                    &request.instance,
+                    request.prompt,
+                    TextDelivery::Delta,
+                )
                 .await
                 .map_err(|error| trace_rpc_error(&error))?;
             let mut text = String::new();

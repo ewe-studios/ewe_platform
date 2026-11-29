@@ -9,6 +9,8 @@ use serde::Deserialize;
 use serde_json::json;
 use worker::{Env, Request, Response};
 
+use foundation_ai::agentic::TextDelivery;
+
 use crate::agent::{self, ModelPath};
 use crate::config::DemoConfig;
 use crate::{do_agent, sandbox, worker_local};
@@ -94,10 +96,7 @@ fn probe() -> worker::Result<Response> {
 ///
 /// # Errors
 /// The text of a failed call.
-async fn all_sandboxes(
-    env: &Env,
-    config: &DemoConfig,
-) -> Result<Vec<sandbox::Sandbox>, String> {
+async fn all_sandboxes(env: &Env, config: &DemoConfig) -> Result<Vec<sandbox::Sandbox>, String> {
     sandbox::list(env, config).await
 }
 
@@ -138,6 +137,7 @@ async fn list(env: &Env, config: &DemoConfig) -> worker::Result<Response> {
                 "deployment": sandbox.deployment.as_str(),
                 "deployment_label": sandbox.deployment.label(),
                 "model_path": path.as_str(),
+                "text_delivery": sandbox.text_delivery.as_str(),
                 "model_label": path.label(),
                 "model": path.model_name(config),
                 "model_service": path.service(),
@@ -238,7 +238,9 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
                 }
             }
         }
-        events.push(line(json!({ "event": "done", "count": ids.len(), "ids": ids })));
+        events.push(line(
+            json!({ "event": "done", "count": ids.len(), "ids": ids }),
+        ));
         let stream = futures::stream::iter(events);
         return streamed(stream, "application/x-ndjson");
     }
@@ -713,14 +715,17 @@ async fn run_chat(
     prompt: String,
 ) -> worker::Result<Response> {
     let model = path.model_name(config);
+    let delivery = deployment.text_delivery(path);
+    // The delivery is part of the instance name, so a row that changes mode
+    // starts a new instance instead of keeping the old stored mode.
+    let instance = format!("{}-{}", id.as_str(), delivery.as_str());
     match deployment {
         sandbox::Deployment::Do => {
             // The agent runtime lives in the sandbox Durable Object. The touch
             // keeps the record alive, and the agent host answers the turn.
             if let Err(message) = sandbox::touch(env, id, config).await {
-                let response =
-                    error_response(404, &format!("the sandbox is stopped: {message}"))?;
-                return with_chat_headers(response, path, config, &model, id, name);
+                let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
+                return with_chat_headers(response, path, config, &model, id, name, delivery);
             }
             let agent_model = match path {
                 ModelPath::WorkersAi => AGENT_BINDING_MODEL,
@@ -729,16 +734,19 @@ async fn run_chat(
             // A second CreateInstance on the same instance can fail; the chat
             // then uses the instance that exists. If the chat also fails, both
             // messages reach the page, so a model selection error is visible.
-            let create = do_agent::create(env, config, id.as_str(), id.as_str(), agent_model).await;
-            return match do_agent::chat(env, config, id.as_str(), id.as_str(), &prompt).await {
-                Ok(response) => with_chat_headers(response, path, config, &model, id, name),
+            let create =
+                do_agent::create(env, config, id.as_str(), &instance, agent_model, delivery).await;
+            return match do_agent::chat(env, config, id.as_str(), &instance, &prompt).await {
+                Ok(response) => {
+                    with_chat_headers(response, path, config, &model, id, name, delivery)
+                }
                 Err(message) => {
                     let detail = match create {
                         Ok(_) => message,
                         Err(create_error) => format!("{create_error}; {message}"),
                     };
                     let response = error_response(503, &detail)?;
-                    with_chat_headers(response, path, config, &model, id, name)
+                    with_chat_headers(response, path, config, &model, id, name, delivery)
                 }
             };
         }
@@ -748,9 +756,8 @@ async fn run_chat(
         sandbox::Deployment::Container => {
             // The container turn runs in the Worker through foundation_ai.
             if let Err(message) = sandbox::touch(env, id, config).await {
-                let response =
-                    error_response(404, &format!("the sandbox is stopped: {message}"))?;
-                return with_chat_headers(response, path, config, &model, id, name);
+                let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
+                return with_chat_headers(response, path, config, &model, id, name, delivery);
             }
         }
     }
@@ -759,10 +766,10 @@ async fn run_chat(
         ModelPath::OpenRouter => agent::openrouter_turn(env, config, &prompt).await,
     };
     match result {
-        Ok(response) => with_chat_headers(response, path, config, &model, id, name),
+        Ok(response) => with_chat_headers(response, path, config, &model, id, name, delivery),
         Err(message) => {
             let response = error_response(503, &message)?;
-            with_chat_headers(response, path, config, &model, id, name)
+            with_chat_headers(response, path, config, &model, id, name, delivery)
         }
     }
 }
@@ -775,9 +782,11 @@ fn with_chat_headers(
     model: &str,
     id: &foundation_sandbox::shared::ids::SandboxId,
     name: &str,
+    delivery: TextDelivery,
 ) -> worker::Result<Response> {
     let headers = response.headers();
     headers.set("x-ewe-model-path", path.as_str())?;
+    headers.set("x-ewe-text-delivery", delivery.as_str())?;
     headers.set("x-ewe-model", model)?;
     headers.set("x-ewe-model-service", path.service())?;
     headers.set("x-ewe-model-address", &path.address(config))?;
@@ -951,7 +960,16 @@ async fn do_agent_create(
         Ok(body) => body,
         Err(message) => return error_response(400, &message),
     };
-    match do_agent::create(env, config, body.do_name(), body.instance(), body.model()).await {
+    match do_agent::create(
+        env,
+        config,
+        body.do_name(),
+        body.instance(),
+        body.model(),
+        TextDelivery::Delta,
+    )
+    .await
+    {
         Ok(answer) => Response::from_json(&json!({
             "deployment": "do-agent",
             "do": body.do_name(),
@@ -989,6 +1007,9 @@ async fn do_agent_chat(
             headers.set("x-ewe-deployment", "do-agent")?;
             headers.set("x-ewe-agent-do", body.do_name())?;
             headers.set("x-ewe-agent-instance", body.instance())?;
+            // One JSON line per turn event, so a replacing page tab sees each
+            // event boundary.
+            headers.set("x-ewe-text-framing", "json-lines")?;
             Ok(response)
         }
         Err(message) => error_response(502, &message),

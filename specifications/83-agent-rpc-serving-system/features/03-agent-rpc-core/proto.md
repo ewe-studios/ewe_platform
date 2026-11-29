@@ -415,6 +415,7 @@ message Capabilities {
 | `EnrollResponse.client_id`, `.access_secret`, `.server_proof` | 3, 4, 5 | new | An old client ignores them. |
 | `CreateInstanceRequest.kind` | 6 | new | An old server ignores it and uses `model` as today. |
 | `CreateInstanceRequest.device` | 7 | new | Same as above. |
+| `CreateInstanceRequest.text_delivery` | 8 | new | An old server sends text deltas. The value chooses the `ChatStream` text shape: delta, complete or final. `UNSPECIFIED` means delta. |
 | `InstanceInfo.kind`, `.device` | 5, 6 | new | An old client ignores them. |
 | `ModelInfo.kind`, `.device` | 2, 3 | new | An old client ignores them. |
 | `ListInstancesRequest.page_size`, `.page_token` | 1, 2 | new | An old client sends zero and empty: it gets the first page. |
