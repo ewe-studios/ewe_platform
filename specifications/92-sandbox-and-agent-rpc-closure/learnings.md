@@ -646,3 +646,15 @@ with a dated addendum that points here.
   service in the Worker, and the same-isolate caller needs a path into it. The
   HTTP host's auth interceptors stop a local call; a principal-injected local
   dispatch is the missing seam.
+## A binding input stays a typed struct (#1359, 2026-11-29)
+
+`worker::Ai::run` serializes its input with `serde_wasm_bindgen`. A
+`serde_json::Value` map becomes a JavaScript `Map`. The model schema reads a
+plain object, so it refuses the `Map` with a `oneOf` error. A typed struct
+becomes an object. The trait therefore takes `AiBindingInput`, not
+`serde_json::Value`.
+
+A model stream over a host promise must own the promise and expose a wake.
+`execute(from_future(future))` returns a `DrivenStreamIterator`. Its `next()`
+drives the future and its `wake` reaches the same consumer. A detached
+`spawn_local` task keeps the promise waker, so the parked consumer never wakes.

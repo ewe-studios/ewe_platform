@@ -911,3 +911,45 @@ The rest of the matrix is blocked and recorded as issues:
 
 The demo matrix and its live proof wait for those issues. The deployed demo
 stays on the last working build; this change does not alter it.
+## The Worker AI binding has a foundation_ai provider (2026-11-29, #1359)
+
+`foundation_ai::backends::workers_ai` now has a provider for the Cloudflare
+Worker `AI` binding. The REST provider stays unchanged.
+
+- `AiBinding` is the trait seam. It has one async method,
+  `run(model, input: AiBindingInput) -> Result<String, String>`. It names no
+  `worker` type, so a Worker host implements it over `worker::Ai` and a test
+  uses a fake.
+- `AiBindingInput` and `AiBindingMessage` are typed structs. The binding
+  serializes the input with `serde_wasm_bindgen`. A typed struct becomes a
+  JavaScript object. A `serde_json::Value` becomes a `Map`, and the model
+  schema refuses it.
+- `BindingAiProvider<B: AiBinding>` implements `ModelProvider`.
+  `BindingAiModel<B>` implements `Model`.
+- `stream` schedules the binding future on valtron
+  (`execute(from_future(future))`). The returned stream owns the future and
+  the parking adapters await it. It is not a detached task. It yields one text
+  chunk.
+- `generate_async` awaits the binding. The synchronous `generate` returns a
+  typed error, because a synchronous call cannot wait on a host promise.
+
+Tests: `foundation_ai/tests/providers/binding_ai_provider.rs` passes 3 tests
+with a fake binding: the request shape, one text chunk, and a binding error.
+
+The demo keeps its own adapter until its branch switches. The adapter
+implements `AiBinding` over `worker::Ai`, then builds
+`BindingAiProvider::new(Arc::new(adapter), ctx)`, calls
+`ModelProvider::create(Some(BindingAiConfig))` and `get_model(model_id)`.
+
+## The cold-start exit retries before it fails (2026-11-29, #1361)
+
+A create now restarts a substrate that exits with no code, no signal and no
+forced flag, within `SandboxLimits::boot_timeout`. The retry count and the
+first backoff are `start_retry_attempts` (2) and `start_retry_backoff` (250 ms,
+doubled on each retry and capped by the boot deadline). The Cloudflare
+container handle implements `SubstrateHandle::restart`; other handles keep the
+default that reports the exit. A coded, signalled or forced exit is a real
+failure and is reported at once.
+
+Three control tests pass: retry then success, never success, and no retry for
+a coded exit. The live demo proof is recorded in spec 77.

@@ -601,6 +601,39 @@ The owner rejected the Docker Sandboxes product driver (`sbx`) and closed it out
 feature file says `status: rejected`, the requirements table and the graph drop it, and
 decision D18 records the reason. The Docker Sandboxes product stays unsupported.
 
+## A cold container start retries before it reports an exit (2026-11-29, #1361)
+
+`test/live.sh` failed a create sometimes with `SubstrateExited { code: None }`.
+The Cloudflare `ContainerApi::wait_for_exit` reported an exit before the cold
+container was ready, and the create treated every exit as final.
+
+The create now restarts the substrate when all of these are true:
+
+- the exit has no code,
+- it has no signal,
+- it is not forced,
+- the restart count is below `SandboxLimits::start_retry_attempts`,
+- the boot deadline has not passed.
+
+`SandboxLimits` gains two fields with documented defaults:
+`start_retry_attempts` (2) and `start_retry_backoff` (250 ms, doubled on each
+retry and capped by `boot_timeout`). Each retry logs the substrate log tail.
+A coded, signalled or forced exit is a real failure and is reported at once.
+`SubstrateHandle::restart` is the new seam; its default returns `Ok(false)`,
+and the Cloudflare container handle implements it.
+
+Tests: `tests/control/create.rs` proves a substrate that exits twice with no
+code and then stays up, one that never stays up (the typed error after two
+restarts), and a coded exit that is not retried. The restore path has the same
+gap and is recorded in #1372.
+
+Live proof (2026-11-29): the preview Worker `fix1361-1795949495` ran
+`examples/cf-sandbox-demo/test/live.sh`. All 20 steps passed. The first create
+took 4 s, and the two-sandbox create took 3 s. Exec, file write and read, the
+Workers AI turn, the OpenRouter turn, the central chat and destroy-all passed.
+The script deleted the Worker and its container and proved that nothing
+remains.
+
 ## In progress
 
 Feature 06 is pull request #881. Feature 07 is pull request #901, after a fix round for

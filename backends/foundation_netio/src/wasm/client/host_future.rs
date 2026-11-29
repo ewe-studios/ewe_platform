@@ -118,4 +118,13 @@ impl<T> InlineHostFuture<T> {
     pub(crate) fn is_settled(&self) -> bool {
         self.ready.load(Ordering::SeqCst)
     }
+
+    /// The settled flag, for a readiness source that registers through the
+    /// shared registry instead of [`Self::register`].
+    ///
+    /// The source checks the flag after it registers, so a promise that
+    /// settled first still fires the new callback.
+    pub(crate) fn settled_flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.ready)
+    }
 }

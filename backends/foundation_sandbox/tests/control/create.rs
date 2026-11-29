@@ -206,6 +206,71 @@ fn substrate_exit_during_start() {
     }
     assert_eq!(substrate.op_count(SubstrateOp::Kill), 0);
     assert!(substrate.op_count(SubstrateOp::Cleanup) >= 1);
+    // A coded exit is a real failure: the create never starts the substrate
+    // again (issue #1361).
+    assert_eq!(substrate.restarts(), 0);
+    assert!(support::block_on(manager.list()).expect("list").is_empty());
+}
+
+#[test]
+fn substrate_early_exit_retries_then_succeeds() {
+    let _serial = support::serial();
+    let (ctx, _clock, timer) = support::recording_ctx(11);
+    let slave = Arc::new(ScriptedSlave::new());
+    // The early exit wins the readiness race on the first two attempts.
+    slave.with_info_pending_calls(2);
+    let sim = driver(support::driver_id());
+    let substrate = sim.substrate();
+    // The cold container reports two exits with no code, then stays up.
+    substrate.with_early_exits(2);
+    let (manager, _store) = support::simple_manager(ctx, sim, slave);
+
+    let handle = support::block_on(manager.create(spec()))
+        .expect("the create starts the substrate again and succeeds");
+    assert_eq!(handle.info().state, SandboxState::Ready);
+    assert_eq!(
+        substrate.restarts(),
+        2,
+        "the create starts the substrate again on each early exit"
+    );
+    let short: Vec<Duration> = timer
+        .waits()
+        .into_iter()
+        .filter(|wait| *wait <= Duration::from_secs(1))
+        .collect();
+    assert_eq!(
+        short,
+        vec![Duration::from_millis(250), Duration::from_millis(500)],
+        "the start backoff doubles from the configured first backoff"
+    );
+}
+
+#[test]
+fn substrate_early_exit_never_succeeds_reports_the_exit() {
+    let _serial = support::serial();
+    let (ctx, _clock, _timer) = support::recording_ctx(12);
+    let slave = Arc::new(ScriptedSlave::new());
+    slave.with_info_pending_calls(10);
+    let sim = driver(support::driver_id());
+    let substrate = sim.substrate();
+    substrate.with_early_exits(10);
+    let (manager, _store) = support::simple_manager(ctx, sim, slave);
+
+    let error = err(
+        support::block_on(manager.create(spec())),
+        "the substrate never stays up",
+    );
+    match error {
+        SandboxError::SubstrateExited { code, .. } => assert_eq!(code, None),
+        other => panic!("the error is not SubstrateExited: {other:?}"),
+    }
+    assert_eq!(
+        substrate.restarts(),
+        2,
+        "the retry stops at the configured attempt count"
+    );
+    assert!(substrate.op_count(SubstrateOp::Kill) == 0);
+    assert!(substrate.op_count(SubstrateOp::Cleanup) >= 1);
     assert!(support::block_on(manager.list()).expect("list").is_empty());
 }
 
