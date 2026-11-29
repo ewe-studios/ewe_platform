@@ -10,8 +10,8 @@
 #   env      extra environment for the test
 
 # Issue #1393: a fork child's path read on a non-root host. The runner user is
-# not root, so this measures the PTRACE_PEEKDATA fallback and the entry/exit
-# classification fix.
+# not root. The trace showed `cat` stats the path with `statx`; this measures
+# the virtual `statx` handler.
 os = "linux"
 package = "foundation_nativeapis"
 args = "--features vfs-ptrace-nix,vfs-native --test ptrace_vfs"

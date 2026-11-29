@@ -48,27 +48,26 @@ the tracee on a non-root host (the Yama LSM and
 virtual path" and passed the syscall through, so `cat` read the real
 filesystem (issue #1393).
 
-The first measurement (run `46291403688`, `f87241a8b`) still failed:
-`cat: /virtual/hello.txt: No such file or directory`. The error is `ENOENT`
-from the kernel, not `EFAULT` from the dispatch. The child's `openat` was
-never dispatched: the loop classified an entry against an exit by the pending
-map, and a fork child can stop first at the fork's syscall exit. That stop
-inserted a spurious pending action and swapped every later pair until the
-exec, leaving the child's `openat` on the kernel.
+The first non-root measurement (run `46291403688`) still failed. The second
+(run `46295377711`) printed the syscall trace: the tracer **sees** the child
+(pid 5264) and reads `statx(/virtual/hello.txt)` at the entry, but the dispatch
+has no `statx` handler, so the call passes through. The kernel answers `ENOENT`
+and `cat` reports the error without ever opening the file. The path read
+succeeded (no `path read failed` line), so the permission hypothesis was
+wrong; the runner's newer coreutils uses `statx`, while the older container
+uses `newfstatat`, which the dispatch already handles.
 
-Fixes (`236d93381`):
+The fix (`eae78c132`):
 
-- classify a syscall stop by `orig_rax`: the kernel sets it to -1 at an exit
-  stop and to the syscall number at an entry stop. A missed entry leaves no
-  action; a missed exit is overwritten by the next entry.
-- fall back to `PTRACE_PEEKDATA`/`POKEDATA`, which the ptrace relationship
-  permits; a path read that still fails answers `EFAULT`.
-- name the pid and the path-read error in the trace, and capture the child
-  stderr and the full trace in the failing test
-  (`InterceptorHandle::wait_traced`).
+- `handle_statx` and `write_tracee_statx` answer a virtual path from the VFS
+  with a Linux UAPI `struct statx`; a real path passes through.
+- keep the `PTRACE_PEEKDATA`/`POKEDATA` fallback and the `orig_rax` stop
+  classification; both remain correct hardening.
+- the trace names the pid and a path-read error; the failing test captures the
+  child stderr and the full trace (`InterceptorHandle::wait_traced`).
 
-Red: run `46291403688` failed as above. Green: run `46295377711` runs the test
-five times as the non-root runner.
+Red: run `46295377711` failed as above. Green: the run below repeats the test
+as the non-root runner.
 
 ## #829: the traced-child test
 

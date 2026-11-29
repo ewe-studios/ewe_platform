@@ -242,6 +242,10 @@ pub fn on_syscall_entry(
 
         // ── *at variants ──
         NEWFSTATAT => handle_newfstatat(pid, args, mount_table, fd_table),
+        // `statx(2)` is the stat that glibc and coreutils use on a new host. A
+        // kernel without the syscall would answer ENOSYS and the caller would
+        // fall back to `newfstatat`; a virtual path must not reach the kernel.
+        STATX => handle_statx(pid, args, mount_table, fd_table),
         FACCESSAT => handle_faccessat(pid, args, mount_table, fd_table),
         UNLINKAT => handle_unlinkat(pid, args, mount_table, fd_table),
         MKDIRAT => handle_mkdirat(pid, args, mount_table, fd_table),
@@ -1003,6 +1007,41 @@ fn handle_newfstatat(
 
     match fs.stat(&path) {
         Ok(meta) => match memory::write_tracee_stat(pid, buf_addr, &meta) {
+            Ok(()) => SyscallAction::skip(0),
+            Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+        },
+        Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
+    }
+}
+
+/// `statx(2)`: `dirfd`, `path`, `flags`, `mask`, and the `struct statx` buffer.
+///
+/// A virtual path is answered from the VFS. A real path is passed through, so
+/// the kernel fills the buffer as usual.
+fn handle_statx(
+    pid: nix::unistd::Pid,
+    args: &SyscallArgs,
+    mount_table: &MountTable,
+    _fd_table: &VirtualFdTable,
+) -> SyscallAction {
+    let dirfd = args.arg0 as i64;
+    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
+        Some(p) => p,
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    };
+    let requested_mask = args.arg3 as u32;
+    let buf_addr = args.arg4;
+
+    if !mount_table.is_virtual(&path) {
+        return SyscallAction::passthrough();
+    }
+    let fs = match mount_table.resolve(&path) {
+        Some(f) => f,
+        None => return SyscallAction::passthrough(),
+    };
+
+    match fs.stat(&path) {
+        Ok(meta) => match memory::write_tracee_statx(pid, buf_addr, &meta, requested_mask) {
             Ok(()) => SyscallAction::skip(0),
             Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
         },

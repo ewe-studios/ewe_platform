@@ -373,6 +373,78 @@ pub fn write_tracee_stat(
     write_tracee_buf(pid, addr, stat_bytes)
 }
 
+/// The `STATX_BASIC_STATS` mask of the Linux `statx(2)` contract.
+const STATX_BASIC_STATS: u32 = 0x07ff;
+
+/// Write a `struct statx` to the tracee's memory for `statx(2)`.
+///
+/// The layout follows the Linux UAPI `struct statx`: 256 bytes with the basic
+/// stats fields at their fixed offsets. `requested_mask` is the caller's mask;
+/// the returned `stx_mask` names the fields this call filled.
+///
+/// # Errors
+/// [`VfsError::Backend`] when the write to the tracee fails.
+pub fn write_tracee_statx(
+    pid: nix::unistd::Pid,
+    addr: u64,
+    meta: &crate::shared::vfs::types::VfsMetadata,
+    requested_mask: u32,
+) -> VfsResult<()> {
+    use crate::shared::vfs::types::VfsFileType;
+
+    let mode = match meta.file_type {
+        VfsFileType::Regular => libc::S_IFREG,
+        VfsFileType::Directory => libc::S_IFDIR,
+        VfsFileType::Symlink => libc::S_IFLNK,
+    } as u16
+        | meta.permissions as u16;
+    let requested = requested_mask & STATX_BASIC_STATS;
+    let mask = if requested == 0 {
+        STATX_BASIC_STATS
+    } else {
+        requested
+    };
+
+    let mut bytes = [0u8; 256];
+    put_u32(&mut bytes, 0, mask); // stx_mask
+    put_u32(&mut bytes, 4, 4096); // stx_blksize
+    put_u32(&mut bytes, 16, 1); // stx_nlink
+    put_u32(&mut bytes, 20, meta.owner.0); // stx_uid
+    put_u32(&mut bytes, 24, meta.owner.1); // stx_gid
+    put_u16(&mut bytes, 28, mode); // stx_mode
+    put_u64(&mut bytes, 32, meta.inode); // stx_ino
+    put_u64(&mut bytes, 40, meta.size); // stx_size
+    put_u64(&mut bytes, 48, meta.size.div_ceil(512)); // stx_blocks
+    put_timestamp(&mut bytes, 64, meta.accessed); // stx_atime
+    put_timestamp(&mut bytes, 80, meta.created); // stx_btime
+    put_timestamp(&mut bytes, 96, meta.created); // stx_ctime
+    put_timestamp(&mut bytes, 112, meta.modified); // stx_mtime
+    write_tracee_buf(pid, addr, &bytes)
+}
+
+fn put_u16(bytes: &mut [u8; 256], offset: usize, value: u16) {
+    bytes[offset..offset + 2].copy_from_slice(&value.to_ne_bytes());
+}
+
+fn put_u32(bytes: &mut [u8; 256], offset: usize, value: u32) {
+    bytes[offset..offset + 4].copy_from_slice(&value.to_ne_bytes());
+}
+
+fn put_u64(bytes: &mut [u8; 256], offset: usize, value: u64) {
+    bytes[offset..offset + 8].copy_from_slice(&value.to_ne_bytes());
+}
+
+fn put_i64(bytes: &mut [u8; 256], offset: usize, value: i64) {
+    bytes[offset..offset + 8].copy_from_slice(&value.to_ne_bytes());
+}
+
+/// Write a `struct statx_timestamp`: seconds, nanoseconds, reserved.
+fn put_timestamp(bytes: &mut [u8; 256], offset: usize, time: Option<std::time::SystemTime>) {
+    put_i64(bytes, offset, stat_seconds(time));
+    put_u32(bytes, offset + 8, stat_nanoseconds(time) as u32);
+    put_u32(bytes, offset + 12, 0);
+}
+
 /// Write a NUL-terminated string to the tracee's memory.
 pub fn write_tracee_string(pid: nix::unistd::Pid, addr: u64, s: &str) -> VfsResult<()> {
     let bytes = s.as_bytes();
