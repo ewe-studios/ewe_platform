@@ -9,7 +9,7 @@ Owner branch: `fix/ws-agentrpc`. Related specs: 83, 77, 86.
 | #1277 | high | Native preparation bypasses the configured Cargo target | fixed | `c31a4ac8f`: red test saw the private target; green: same test passes and 10/10 Android UI tests pass. |
 | #1320 | medium | An agent RPC turn can end with no text and no `Failed` event | fixed | `d05af3296`: the guarded turn answers one `TurnFailed` for an empty provider stream and for a `Done` with no text; 4/4 `turn_terminal_tests`. |
 | #1386 | medium | The Worker host does not inject the archive sealer | fixed | `202a39e3f`: the host reads the KEK secret (hex or base64) and injects `ArchiveSealer`; a missing or bad key logs and leaves the typed error; 9/9 archive tests. |
-| #1393 | medium | The ptrace VFS loses fork-child path reads on a non-root host | in progress | `f87241a8b`: `PTRACE_PEEKDATA`/`POKEDATA` fallback; a failed path read answers `EFAULT`. Non-root diagnose run `46291403688` is the green measurement. |
+| #1393 | medium | The ptrace VFS loses fork-child path reads on a non-root host | in progress | `c0936cebb`: answer `statx` for a virtual path (the runner's coreutils uses it); keep the `PTRACE_PEEKDATA` fallback and the `orig_rax` classification. Non-root run `46299397248`. |
 
 ## #1320: a turn must end with text and a terminal event
 
@@ -40,35 +40,42 @@ Red: the old host answered the typed error (the archive test
 behavior). Green: the decode and the sealer round trip pass (9/9
 `archive_tests`, `202a39e3f`).
 
-## #1393: a fork child's path read on a non-root host
+## #1393: `statx` on a virtual path
 
-`process_vm_readv` and `process_vm_writev` can be denied for a fork child of
-the tracee on a non-root host (the Yama LSM and
-`PTRACE_MODE_ATTACH_REALCREDS`). The dispatch treated the failure as "not a
-virtual path" and passed the syscall through, so `cat` read the real
-filesystem (issue #1393).
+The first hypothesis (a denied `process_vm_readv` for a fork child under
+Yama) was wrong. The trace from run `46295377711` answers the questions:
 
-The first measurement (run `46291403688`, `f87241a8b`) still failed:
-`cat: /virtual/hello.txt: No such file or directory`. The error is `ENOENT`
-from the kernel, not `EFAULT` from the dispatch. The child's `openat` was
-never dispatched: the loop classified an entry against an exit by the pending
-map, and a fork child can stop first at the fork's syscall exit. That stop
-inserted a spurious pending action and swapped every later pair until the
-exec, leaving the child's `openat` on the kernel.
+- **Which syscalls arrive.** The shell opens the output file and forks. The
+  child `execve`s `/usr/bin/cat`; its loader opens libc, libsystemd,
+  libselinux, libgcc_s, libm and the locale files, then the child calls
+  `statx(/virtual/hello.txt)`, `write(2)` and exits 1.
+- **The child's `openat` at entry.** There is no `openat(/virtual/hello.txt)`;
+  `cat` never opens the file. The `statx` on the path comes first.
+- **Whether the tracer sees it.** Yes. The trace shows `pid=5264
+  statx(/virtual/hello.txt)` and reads the path successfully (no `path read
+  failed` line). Ptrace is permitted as the non-root `runner`; the fetch is
+  not the gap.
+- **The ptrace options.** `PTRACE_TRACEME` in the child, then
+  `PTRACE_SETOPTIONS` with `TRACESYSGOOD|TRACEFORK|TRACEVFORK|
+  TRACEVFORKDONE|TRACECLONE|TRACEEXEC|TRACEEXIT`, and `PTRACE_SYSCALL` for
+  each resume. No timestamps, namespace or mount error appears.
 
-Fixes (`236d93381`):
+The dispatch had no `statx` handler, so the call passed through, the kernel
+answered `ENOENT`, and `cat` reported the error without opening. The older
+container's coreutils uses `newfstatat`, which the dispatch handles; the
+runner's newer coreutils uses `statx`.
 
-- classify a syscall stop by `orig_rax`: the kernel sets it to -1 at an exit
-  stop and to the syscall number at an entry stop. A missed entry leaves no
-  action; a missed exit is overwritten by the next entry.
-- fall back to `PTRACE_PEEKDATA`/`POKEDATA`, which the ptrace relationship
-  permits; a path read that still fails answers `EFAULT`.
-- name the pid and the path-read error in the trace, and capture the child
-  stderr and the full trace in the failing test
-  (`InterceptorHandle::wait_traced`).
+The fix (`c0936cebb`):
 
-Red: run `46291403688` failed as above. Green: run `46295377711` runs the test
-five times as the non-root runner.
+- `handle_statx` and `write_tracee_statx` answer a virtual path from the VFS
+  with a Linux UAPI `struct statx`; a real path passes through.
+- keep the `PTRACE_PEEKDATA`/`POKEDATA` fallback and the `orig_rax` stop
+  classification as hardening.
+- the trace names the pid and a path-read error; the failing test captures the
+  child stderr and the full trace (`InterceptorHandle::wait_traced`).
+
+Red: run `46295377711` failed as above. Green: run `46299397248` repeats the
+test as the non-root runner.
 
 ## #829: the traced-child test
 
