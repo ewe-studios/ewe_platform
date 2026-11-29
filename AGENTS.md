@@ -67,6 +67,13 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Confirm the commit on the remote branch and notify the owner. Other agents can continue their work.
     If the push fails, report the failure and retry after correcting the cause.
 
+20. **One cargo target directory** (owner rule 2026-11-30): every local build in every worktree uses `/Volumes/Outside/cargo-target`.
+    `.envrc`, `.claude/settings.json` and the user's `~/.cargo/config.toml` set this path.
+    Never set another target directory. Never add a per-worktree suffix.
+    When another build holds the cargo lock, wait for it.
+    A GitHub runner has no such path, so it keeps `<checkout>/target`.
+    This rule overrides the per-worktree rule in the shared `.agents/AGENTS.md`.
+
 ---
 
 ## Migration Notice

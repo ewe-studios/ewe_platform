@@ -27,18 +27,17 @@ IN_GITHUB = bool(os.environ.get("GITHUB_ACTIONS"))
 
 
 def target_dir() -> str:
-    """The cargo target directory for this worktree.
+    """The cargo target directory for this build.
 
-    Parallel worktrees must not share one ``CARGO_TARGET_DIR``. They build
-    crates with the same hashes and overwrite each other's artifacts mid-run.
-    Use ``<repo>/target`` by default. When ``CARGO_TARGET_DIR`` is set, use
-    ``<CARGO_TARGET_DIR>/<checkout-name>`` instead, where ``<checkout-name>``
-    is the basename of the repository root. Each worktree has its own checkout
-    name, so its target directory stays separate.
+    One shared directory for every local checkout (owner rule 2026-11-30).
+    Cargo's lock makes parallel builds wait for each other, so no checkout
+    makes a second target. Use ``CARGO_TARGET_DIR`` as given, with no
+    worktree suffix. A GitHub runner sets no ``CARGO_TARGET_DIR``, so it keeps
+    ``<repo>/target``.
     """
     base = os.environ.get("CARGO_TARGET_DIR")
     if base:
-        return str(Path(base) / ROOT.name)
+        return base
     return str(ROOT / "target")
 
 # Crates whose build compiles the `tools/llama.cpp` submodule.

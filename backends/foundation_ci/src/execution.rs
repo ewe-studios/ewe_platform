@@ -421,13 +421,17 @@ impl PackageRun<'_> {
             .now()
             .checked_add(duration)
             .ok_or_else(|| TaskError::operation("Invalid package deadline"))?;
+        // One shared target directory for every local checkout (owner rule
+        // 2026-11-30): use CARGO_TARGET_DIR as given, with no worktree suffix.
+        // Cargo's lock makes parallel builds wait for each other. A GitHub
+        // runner sets no CARGO_TARGET_DIR, so it keeps `<checkout>/target`.
         let target = self
             .env
             .get("CARGO_TARGET_DIR")
             .filter(|s| !s.is_empty())
             .map_or_else(
                 || self.ws.command_root.join("target"),
-                |p| Path::new(&p).join(self.ws.root.file_name().unwrap_or_default()),
+                |p| Path::new(&p).to_path_buf(),
             );
         println!("{}: target dir {}", self.name, target.display());
         let mut reports = Vec::new();
