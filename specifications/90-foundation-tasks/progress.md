@@ -1,5 +1,34 @@
 # Specification 90 progress
 
+## Browser runtime first publication
+
+The owner approves publication of `@ewe-studios/foundation-wasm-ui@0.1.13`.
+The archive from source `d7cbcb0e614d8d25268fa2038c30e7d4ba142242` matches the starter lock.
+An external browser test dispatches the callback with the module and both script files.
+The first empty-cache install returns 404. The original scoped credential returns 403.
+The owner supplies a scoped credential and approves the one staged release.
+The anonymous public archive matches the verified bytes and the starter lock.
+Its SHA-256 is `8c516139a3bc743bf316d90e8a9c262294ba7ed6f62ab1038c61a8107ce3a557`.
+An empty-cache `npm ci` passes with the unchanged ReefJournal lock.
+The public Cargo generator produces ReefJournal.
+The first build uses the repaired local Cargo archive mirror. The replay uses only public crates.io and npm dependencies.
+In both runs Chromium loads the built WebAssembly module. Increment changes the count from zero to one.
+[Public package](https://www.npmjs.com/package/@ewe-studios/foundation-wasm-ui/v/0.1.13)
+[Publication issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315)
+
+## Clean public applications
+
+The public `foundation_ui_project 0.1.0` archive generates five projects outside the repository.
+All eight emitted manifests use exact registry versions for framework dependencies.
+The API, static page, and standalone web starters pass the pinned Rust checks.
+Gradle and Xcode build PortNotebook from its normal project entry points.
+Cargo resolves `foundation_resources 0.1.4` from crates.io. Maven and Swift resolve the public 0.1.2 packages.
+The built applications contain the same title and version files.
+The Android emulator and iPhone simulator render `Port Notebook connected` after both server requests.
+The independent endpoint uses the public frame writer. It requires no example application source.
+The generated iOS project emits its own App Intents diagnostic.
+[Public starter issue 845](https://github.com/ewe-studios/ewe_platform/issues/845) · [Generated target issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371)
+
 ## 2026-11-22
 
 The owner approved the central runner, package task sets, command compatibility, and script migration plan.

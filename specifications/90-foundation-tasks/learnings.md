@@ -461,6 +461,19 @@ A generated browser project checks the runtime archive against the digest in its
 The exact archive requires the original source revision and regular file permissions on the license file.
 A local cache can verify the locked browser package before the public registry serves it.
 
+An authenticated npm account can still lack access to the organization's package data.
+Check the selected scope and publication permissions separately.
+The browser archive can pass the external browser run while public installation still returns 404.
+Staging keeps the verified archive for a maintainer's two-factor approval.
+The repaired Rust release changes browser source files after the revision that supplies the starter's locked archive.
+Record the historical browser source and the archive digest together.
+[Publication issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315)
+
+Test the generated mobile project with the public registry packages through the normal project build.
+Compare the packaged resource bytes and verify the rendered reply from a separate endpoint.
+The generated Apple project has its own target settings for App Intents extraction.
+[Generated target issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371)
+
 A filesystem provider can expose a new asset to a running server.
 The router resolves the new name through the handler that already serves other resources.
 Overlapping native builds can share Cargo output roots.
