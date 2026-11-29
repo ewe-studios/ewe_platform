@@ -160,53 +160,64 @@ Open a known resource from each packaged target. Verify direct Gradle and Xcode 
 Verify that an unchanged second build reuses its prepared outputs.
 This revision changes build behavior and has no screen changes.
 
-### Proposed public Rust source distribution
+### Registry dependencies and canonical starter templates
 
-A Git submodule links one repository to another at a specific commit.
-Cargo follows those links when it gets a Git dependency for a generated project.
-The current resource source revision has 42 nested Dawn and ANGLE revisions.
-One clean checkout uses over 20 gibibytes of expanded files in its first seven levels.
-See [the checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1316).
+The owner approves the local registry implementation and verification.
+Public publication requires separate approval.
 
-The proposal uses the existing public repository.
-Implementation and publication await owner approval.
+Generated Cargo manifests declare ordinary crates.io versions.
+Remove the framework Git revisions and tags from the generated manifests.
+Use one version table shared by the platform and mobile generators.
+Retain each manifest's features and default feature settings.
+Keep Maven and Swift release pins separate from Rust crate versions.
 
-1. Start with the exact upstream revision for each generated Rust dependency group.
-2. Create a source commit with that upstream commit as its parent.
-3. Remove the five tool and agent submodule links and their declarations.
-4. Verify that every other tracked file has its original Git object identifier.
-5. Build the generated consumers from an empty Cargo cache against the source commits.
-6. Verify the shared resource bytes in the web, Apple, and Android packages.
-7. Retain each verified commit under a dedicated source reference in the existing repository.
-8. Set the shared generator configuration to the full source commit identifiers.
-9. Generate fresh projects outside the checkout and repeat the public build and launch checks.
-10. Record the upstream commits, source commits, download sizes, and test results.
+| Generated templates | Direct framework crate versions |
+|---|---|
+| Shared application, browser, and mobile resource provider | `foundation_resources 0.1.4` |
+| Mobile Rust core | `foundation_context 0.0.4`, `foundation_errstacks 0.0.4`, `foundation_ui_native 0.1.5`, `foundation_ui_runtime 0.0.8`, `foundation_ui_wire 0.0.7` |
+| Static HTML and web applications | `foundation_core 0.0.23`, `foundation_http 0.0.17`, `foundation_macros 0.0.25`, `foundation_nostd 0.0.10`, `foundation_resources 0.1.4` |
+| Additional web dependencies | `foundation_config 0.1.3`, `foundation_toolings 0.0.11` |
 
-Existing native and Swift release tags keep their signed revisions. Maven and Swift consumers continue to use published version 0.1.2.
-The source revision supplies Rust packages during compilation. A source reference keeps that revision accessible after later merges.
+These values identify the local release candidates.
+Verify the exact packaged manifests before selecting public versions.
+Some existing registry versions have different dependencies from the workspace.
+Publish changed source under a new version when an existing version has different contents.
+
+1. Place the canonical starter tree in `artefacts/templates`.
+2. Keep the generator archive self-contained. Put its package root with the canonical starter tree.
+3. Include the canonical files in the Cargo archive. Embed them in the compiled generator from that archive.
+4. Render app names, identifiers, and app-specific text from the generation inputs.
+5. Give each mobile starter its own server endpoint settings and document the expected protocol.
+6. Verify a generated app with its own server or a configured endpoint, outside the repository.
+7. Package the exact source closure into a local Cargo registry on the external disk.
+8. Process normal and build dependencies first. Audit optional and test dependencies before packaging.
+9. Install the packaged generator from the local registry and generate fresh applications.
+10. Resolve the generated dependencies in an empty Cargo cache using the local registry.
+11. Verify the registry identities and checksums. Check that no framework dependency uses Git or a workspace path.
+12. Build and package the native and browser applications. Compare their resource bytes.
+13. Verify the app names and endpoint instructions. Exclude references to Todo, Mathalley, and repository cloning.
+
+The local registry supplies test archives through Cargo configuration.
+The generated manifests keep their standard crates.io dependency declarations.
+The fixture uses the exact browser archive locked by Feature 4.
+Public browser installation remains tracked by [the browser release issue](https://github.com/ewe-studios/ewe_platform/issues/1315).
+
+The first registry audit finds 21 absent exact versions in the 34-crate normal and build source closure.
+The package order starts with the foundational crates, including `foundation_compact` and `foundation_macros`.
+Package protocol and runtime crates before `foundation_wasm_ui`, `foundation_resources`, and `foundation_ui_native`.
+Use the workspace publishing graph to verify the full order.
+Verify the packaged generator crate `foundation_ui_project 0.1.0` independently.
 
 ```mermaid
 flowchart LR
-    U[Verified upstream commit] --> S[Rust source commit]
-    S --> R[Public source reference]
-    R --> C[Cargo in a new project]
-    C --> A[Packaged application]
+    T[Canonical starter files] --> P[Packaged generator]
+    P --> A[Generated application]
+    V[Shared crate versions] --> A
+    R[Local Cargo registry] --> B[Independent application build]
+    A --> B
 ```
 
-Cargo gets the verified source tree without fetching the tool repositories.
-
-The local feasibility check uses an empty Cargo cache and a temporary Git repository.
-The two source checkouts use 761 mebibytes combined. The shared Git object store uses 228 mebibytes.
-The source commits retain every tracked entry except the five submodule links and their declarations.
-
-- The generated mobile resource build stages the expected title and Apple launch assets.
-- The generated on-device Rust core resolves its Apple and Android dependencies. Target compilation is pending.
-- The generated browser application resolves its Rust dependencies. Browser packaging is pending.
-- Public Android and Apple packaging pass with prepared resources. The Apple application launches and renders a server response.
-- Direct public Cargo packaging reaches the recursive tool checkout and stops at the verification disk budget.
-
-The browser fixture uses the exact locked archive from Feature 4.
-Public installation of that archive remains open under [the browser release issue](https://github.com/ewe-studios/ewe_platform/issues/1315).
+The application manifest selects crate versions. Cargo supplies their archives.
 
 ### Existing staging guarantees
 

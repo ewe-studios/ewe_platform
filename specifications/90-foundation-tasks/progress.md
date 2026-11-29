@@ -680,3 +680,10 @@ The native commands overlap. Cargo serializes work protected by its shared targe
 The hosted publish dry run passes at `2a018df01`. Cargo creates archives for all four affected public packages.
 The platform command forwards the Todo aliases through the project task runner.
 [Publish dry run](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) · [Packaging issue 883](https://github.com/ewe-studios/ewe_platform/issues/883)
+
+## Generated application registry dependencies
+
+The owner selects normal crates.io dependencies for generated Rust manifests.
+The approved local work packages the required release candidates on the external disk.
+Move the canonical templates and verify generation from the packaged generator.
+Public publication awaits separate approval.

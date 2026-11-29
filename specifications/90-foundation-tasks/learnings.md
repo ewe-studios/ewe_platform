@@ -465,3 +465,11 @@ A filesystem provider can expose a new asset to a running server.
 The router resolves the new name through the handler that already serves other resources.
 Overlapping native builds can share Cargo output roots.
 The shared Cargo lock serializes its build checks. The platform receipts select separate payloads for packaging.
+
+## Generated application registry dependencies
+
+The previous compact Git trial used 228 mebibytes of Git objects and 761 mebibytes across two checkouts.
+It built the generated native core for Apple and Android and staged the generated browser module.
+The owner selects registry dependencies for normal installation.
+The registry audit finds existing published versions with different dependency manifests.
+A local registry can test coherent archives before selecting public versions.
