@@ -13,13 +13,162 @@
 //! errors the controller on the next. The test polls the iterator and yields to
 //! the JS event loop between polls so the reader task can run.
 
-use foundation_core::valtron::Stream;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use foundation_core::url::Uri;
+use foundation_core::valtron::{Stream, WakeResult};
 use foundation_netio::shared::client::http_client::SseProgress;
+use foundation_netio::shared::client::{HttpClient, PreparedRequest};
+use foundation_netio::shared::http::{Extensions, SendSafeBody, SimpleHeaders, SimpleMethod};
 use foundation_netio::wasm::client::stream::WasmSseIterator;
+use foundation_netio::wasm::client::FetchHttpClient;
 use foundation_testbed::bindgen::wasm_bindgen::closure::Closure;
 use foundation_testbed::bindgen::wasm_bindgen::{JsCast, JsValue};
 use foundation_testbed::bindgen::{js_sys, wasm_bindgen_futures, web_sys};
 use wasm_bindgen_test::wasm_bindgen_test;
+
+/// Yield to the host event loop with a zero-delay timer. It reads
+/// `globalThis.setTimeout`, so it works in a browser, a Worker and Deno.
+async fn yield_host() {
+    let promise = js_sys::Promise::new(&mut |resolve, _reject| {
+        let global = js_sys::global();
+        let set_timeout = js_sys::Reflect::get(&global, &JsValue::from_str("setTimeout"))
+            .ok()
+            .and_then(|value| value.dyn_into::<js_sys::Function>().ok());
+        if let Some(set_timeout) = set_timeout {
+            let _ = set_timeout.call2(&global, &resolve, &JsValue::from_f64(0.0));
+        } else {
+            let _ = resolve.call0(&JsValue::UNDEFINED);
+        }
+    });
+    let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
+}
+
+/// Install a `fetch` that answers one SSE message and then `[DONE]`, each after
+/// one `setTimeout` tick. The timer proves the answer comes from the host event
+/// loop, not from a synchronous mock. The previous `fetch` is saved so the test
+/// can put it back for the other suites in the same module.
+fn install_delayed_sse_fetch() {
+    js_sys::eval(
+        r#"(function () {
+            const encoder = new TextEncoder();
+            const chunks = [
+                'data: {"choices":[{"delta":{"content":"hello"}}]}\n\n',
+                'data: [DONE]\n\n',
+            ];
+            globalThis.__sse_mock_previous_fetch = globalThis.fetch;
+            globalThis.fetch = () => Promise.resolve(new Response(
+                new ReadableStream({
+                    start(controller) {
+                        let index = 0;
+                        const push = () => {
+                            if (index < chunks.length) {
+                                controller.enqueue(encoder.encode(chunks[index]));
+                                index += 1;
+                                setTimeout(push, 10);
+                            } else {
+                                controller.close();
+                            }
+                        };
+                        setTimeout(push, 10);
+                    },
+                }),
+                { status: 200, headers: { 'content-type': 'text/event-stream' } },
+            ));
+        })()"#,
+    )
+    .expect("install the delayed SSE fetch");
+}
+
+/// Put back the `fetch` that `install_delayed_sse_fetch` replaced.
+fn restore_fetch() {
+    js_sys::eval(
+        r#"(function () {
+            globalThis.fetch = globalThis.__sse_mock_previous_fetch;
+            delete globalThis.__sse_mock_previous_fetch;
+        })()"#,
+    )
+    .expect("restore the previous fetch");
+}
+
+/// The lazy `send_sse` fetch promise wakes the consumer that parked on it.
+///
+/// WHY: the sync `send_sse` path used to spawn the fetch with `spawn_local`. The
+/// JavaScript promise then woke the detached task, not the valtron consumer that
+/// parked on the iterator, so on a Worker the turn burned its central processing
+/// unit (CPU) budget (issue #1327). The iterator now polls the fetch inline with
+/// a registry-backed waker, so the promise wake reaches the consumer.
+///
+/// WHAT: a mock `fetch` answers one SSE message and `[DONE]` a host timer tick
+/// apart. The test starts the fetch, registers the wake a valtron consumer
+/// registers, and proves the wake fires after the host timer.
+///
+/// HOW: replace `globalThis.fetch` with a JS function that returns a `Response`
+/// over a `ReadableStream` fed by `setTimeout`, then yield to the host loop.
+#[wasm_bindgen_test]
+async fn lazy_sse_fetch_wakes_the_parked_consumer() {
+    install_delayed_sse_fetch();
+
+    let client = FetchHttpClient::new();
+    let request = PreparedRequest {
+        method: SimpleMethod::POST,
+        url: Uri::parse("http://sse.mock/chat/completions").expect("uri"),
+        headers: SimpleHeaders::new(),
+        body: SendSafeBody::Bytes(b"{}".to_vec()),
+        extensions: Extensions::new(),
+        body_readiness: None,
+    };
+    let mut iter = client.send_sse(request).expect("send_sse");
+
+    // The first poll starts the fetch and primes the promise waker.
+    match iter.next() {
+        Some(Stream::Pending(SseProgress::Connecting)) => {}
+        other => panic!("expected Pending(Connecting), got {other:?}"),
+    }
+    // The fetch is in flight, so the next poll parks.
+    assert!(
+        matches!(iter.next(), Some(Stream::Wait)),
+        "the fetch promise is still in flight"
+    );
+
+    // Register the wake a valtron consumer registers on `Wait`.
+    let fired = Arc::new(AtomicBool::new(false));
+    let signal = Arc::clone(&fired);
+    let registered = iter.wake(Box::new(move || signal.store(true, Ordering::SeqCst)));
+    assert_eq!(registered, WakeResult::Successful, "the fetch can wake");
+
+    // Let the host event loop run the fetch and its body timers. The promise
+    // wake must reach the registered callback; the test fails if it never does.
+    for _ in 0..2000 {
+        if fired.load(Ordering::SeqCst) {
+            break;
+        }
+        yield_host().await;
+    }
+    assert!(
+        fired.load(Ordering::SeqCst),
+        "the fetch promise must wake the parked consumer"
+    );
+
+    // Drain the body: the message and `[DONE]` arrive, then the stream ends.
+    let mut next_events = 0usize;
+    loop {
+        match iter.next() {
+            Some(Stream::Next(_)) => next_events += 1,
+            Some(Stream::Wait | Stream::Pending(_) | Stream::Init | Stream::Ignore) => {
+                yield_host().await;
+            }
+            Some(Stream::Delayed(_)) | Some(Stream::Spread(_)) => yield_host().await,
+            None => break,
+        }
+    }
+    restore_fetch();
+    assert_eq!(
+        next_events, 2,
+        "the lazy SSE stream must deliver the message and [DONE]"
+    );
+}
 
 async fn yield_now() {
     let promise = js_sys::Promise::new(&mut |resolve, _reject| {

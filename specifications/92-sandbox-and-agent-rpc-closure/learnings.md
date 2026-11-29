@@ -500,3 +500,25 @@ failure-path cleanup) and #1310 (the Worker timer).
   600 s and the container `sleepAfter` is about 10 minutes. When the container
   sleeps first, `attach` returns `None`, the restore removes a `Ready` record,
   and the index entry disappears on the next scoped call.
+
+## The wasm SSE promise belongs to the iterator (2026-11-29)
+
+- **A detached task owns the promise waker.** `spawn_local` gives the JavaScript
+  promise a waker for the spawned task. A valtron task that parks on the
+  iterator registers a different wake callback. On workerd the promise wake can
+  stop at the detached task, so the parked task never runs and the turn burns
+  its CPU budget (#1327). Poll the future in the iterator. Forward the promise
+  wake to the `WakeRegistry` that holds the valtron wake callback.
+- **One helper serves both host awaits.** The fetch head and the body read loop
+  have the same shape. `InlineHostFuture` covers both, so the fix does not
+  duplicate the read loop.
+- **Register-then-check needs a settled flag.** The promise can settle between
+  `next()` returning `Wait` and `wake` registering. The waker stores a settled
+  flag, and `register` fires the registry at once when the flag is set.
+- **The fix does not change the wait.** There is no busy loop, no fixed sleep
+  and no shorter timeout. Only the owner of the promise waker changes.
+- **A native-only test file breaks the wasm `--tests` build.** The
+  `foundation_netio` wasm suite built `tests/raw_stream_shutdown.rs` and
+  `tests/read_wake_source_tests.rs`, which use `std::net` and `RawStream`, so
+  the suite never ran. A `#![cfg(not(target_arch = "wasm32"))]` gate fixes it
+  (#1344).

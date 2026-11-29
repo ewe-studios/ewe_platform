@@ -229,6 +229,77 @@ async fn snapshot_stream_answer_is_the_last_snapshot() {
     assert_eq!(answer.text(), "The capital of France is Paris.");
 }
 
+/// A provider rate limit (HTTP 429) answers one terminal `Failed` event.
+///
+/// WHY: the lazy wasm SSE fetch reports a non-2xx status in band as
+/// `Pending(ModelState::Error)`. A turn must map it to one `TurnFailed` and end,
+/// not hang until its idle timeout (issues #1320 and #1327).
+#[valtron_test]
+async fn a_provider_429_answers_one_terminal_failed_event() {
+    let mut mock = MockModelProvider::new();
+    mock.stream_fails_after_partial(|_| true, Vec::new(), "SSE request failed with status 429");
+    let session = session_with(mock).await;
+
+    let events: Vec<TurnEvent> = session
+        .run_turn_stream("hi")
+        .expect("the turn started")
+        .events()
+        .filter(|e| !matches!(e, TurnEvent::Progress(_)))
+        .collect()
+        .await;
+
+    let failed = events
+        .iter()
+        .filter(|e| matches!(e, TurnEvent::Failed(_)))
+        .count();
+    assert_eq!(failed, 1, "exactly one TurnFailed: {events:?}");
+    assert!(
+        matches!(events.last(), Some(TurnEvent::Failed(_))),
+        "Failed is the last event: {events:?}"
+    );
+    assert!(
+        !events.iter().any(|e| matches!(e, TurnEvent::Done(_))),
+        "no Done follows a failure: {events:?}"
+    );
+}
+
+/// A normal SSE text stream delivers every chunk and ends with `Done`.
+///
+/// WHY: the wasm lazy SSE path yields text as the fetch streams. A turn must
+/// forward each chunk in order and end with one terminal `Done`.
+#[valtron_test]
+async fn an_sse_text_stream_delivers_its_chunks_and_ends_with_done() {
+    let mut mock = MockModelProvider::new();
+    // The HTTP backends stream snapshots of the text so far.
+    mock.on_any(vec![
+        mock_text("Hel"),
+        mock_text("Hello"),
+        mock_text("Hello there"),
+    ]);
+    let session = session_with(mock).await;
+
+    let events: Vec<TurnEvent> = session
+        .run_turn_stream("hi")
+        .expect("the turn started")
+        .events()
+        .filter(|e| !matches!(e, TurnEvent::Progress(_)))
+        .collect()
+        .await;
+
+    let chunks: Vec<&str> = events
+        .iter()
+        .filter_map(|e| match e {
+            TurnEvent::Text(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(chunks, vec!["Hel", "Hello", "Hello there"], "{events:?}");
+    match events.last() {
+        Some(TurnEvent::Done(summary)) => assert!(summary.message_count > 0),
+        other => panic!("expected a terminal Done, got {other:?}"),
+    }
+}
+
 #[valtron_test]
 async fn run_turn_keeps_the_partial_output_before_a_failure() {
     let session = session_with(fails_after_partial_output()).await;

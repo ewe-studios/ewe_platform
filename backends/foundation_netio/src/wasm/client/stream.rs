@@ -15,6 +15,7 @@
 //! hands out and stops at the configured body limit. Dropping the stream sets a
 //! cancel flag; the task calls `reader.cancel()` and closes the queue.
 
+use core::task::Poll;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -26,6 +27,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
+use super::host_future::InlineHostFuture;
 use crate::event_source::ParseResult;
 use crate::shared::client::http_client::SseProgress;
 use crate::shared::client::queue_reader::{QueueReader, QueueSseEvents};
@@ -203,7 +205,24 @@ fn spawn_stream_reader(
     chunks: usize,
     max: Option<usize>,
 ) {
-    wasm_bindgen_futures::spawn_local(async move {
+    wasm_bindgen_futures::spawn_local(read_stream(
+        body, queue, done, error, cancelled, wake, chunks, max,
+    ));
+}
+
+/// The read loop of one response body, shared by the detached `spawn_local`
+/// reader of [`WasmByteStream`] and the inline reader of [`WasmSseIterator`].
+async fn read_stream(
+    body: web_sys::ReadableStream,
+    queue: Arc<ConcurrentQueue<Vec<u8>>>,
+    done: Arc<AtomicBool>,
+    error: Arc<Mutex<Option<String>>>,
+    cancelled: Arc<AtomicBool>,
+    wake: Arc<WakeRegistry>,
+    chunks: usize,
+    max: Option<usize>,
+) {
+    {
         let reader = body
             .get_reader()
             .unchecked_into::<web_sys::ReadableStreamDefaultReader>();
@@ -277,7 +296,7 @@ fn spawn_stream_reader(
         done.store(true, Ordering::Release);
         queue.close();
         wake.fire();
-    });
+    }
 }
 
 fn set_error(slot: &Arc<Mutex<Option<String>>>, message: String) {
@@ -320,12 +339,16 @@ async fn yield_to_event_loop() {
 /// WHAT: Wraps a shared queue → `QueueReader` → `SseParser` pipeline.
 /// Maps parser output into valtron `Stream` variants.
 ///
-/// HOW: Shares the [`WasmByteStream`] reader task, so the SSE path has the same
-/// chunk bound, body limit and cancel behaviour as the ordinary body path.
+/// HOW: The body read loop is polled inline ([`InlineHostFuture`]), so its
+/// `reader.read()` promise wakes the consumer that parked on this iterator
+/// (issue #1327). The loop keeps the same chunk bound, body limit and cancel
+/// behaviour as the ordinary body path.
 pub struct WasmSseIterator {
     events: QueueSseEvents,
     cancelled: Arc<AtomicBool>,
     wake: Arc<WakeRegistry>,
+    /// The body read loop, polled inline. `None` once it ends.
+    reader: Option<InlineHostFuture<()>>,
     started: bool,
 }
 
@@ -345,29 +368,39 @@ impl WasmSseIterator {
         max_body_size: Option<u64>,
     ) -> Self {
         let wake = Arc::new(WakeRegistry::new());
-        let parts = start_reader(body, chunks, usize_limit(max_body_size), wake.clone());
+        let queue = Arc::new(ConcurrentQueue::unbounded());
+        let done = Arc::new(AtomicBool::new(false));
+        let error = Arc::new(Mutex::new(None));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let reader = InlineHostFuture::new(read_stream(
+            body,
+            Arc::clone(&queue),
+            Arc::clone(&done),
+            Arc::clone(&error),
+            Arc::clone(&cancelled),
+            Arc::clone(&wake),
+            chunks.max(1),
+            usize_limit(max_body_size),
+        ));
 
         Self {
-            events: QueueSseEvents::new_with_error(
-                parts.queue,
-                parts.done,
-                parts.error,
-                wake.clone(),
-            ),
-            cancelled: parts.cancelled,
+            events: QueueSseEvents::new_with_error(queue, done, error, wake.clone()),
+            cancelled,
             wake,
+            reader: Some(reader),
             started: false,
         }
     }
 }
 
-// SAFETY: wasm32 is single-threaded; the !Send JS types live inside the
-// spawned async task, not in the iterator struct. The `WakeRegistry` holds
-// non-Send one-shot callbacks by design (valtron's single-threaded wake path).
+// SAFETY: wasm32 is single-threaded; the `!Send` read future and the
+// `WakeRegistry` callbacks are only ever touched from that one thread.
 unsafe impl Send for WasmSseIterator {}
 
 impl Drop for WasmSseIterator {
     fn drop(&mut self) {
+        // Dropping the reader future releases the JS reader lock. The flag is
+        // still set so a consumer that observes a late wake stops.
         self.cancelled.store(true, Ordering::Release);
         self.wake.fire();
     }
@@ -386,6 +419,15 @@ impl Iterator for WasmSseIterator {
         if !self.started {
             self.started = true;
             return Some(Stream::Pending(SseProgress::Connecting));
+        }
+        // Advance the body reader to its next await so it can push chunks. The
+        // promise it parks on wakes the consumer through the shared registry.
+        let reader_finished = self
+            .reader
+            .as_mut()
+            .is_some_and(|reader| matches!(reader.poll(), Poll::Ready(())));
+        if reader_finished {
+            self.reader = None;
         }
         // Parsing, parking and failing (a malformed feed ends the stream with
         // `Pending(Failed)` then `None`) live in `QueueSseEvents`.

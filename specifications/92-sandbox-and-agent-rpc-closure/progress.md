@@ -613,3 +613,40 @@ navigation count before and after.
 
 The sandboxes of the proof are left running for the owner. They stop after the
 600-second idle timeout.
+
+## The wasm SSE fetch parks on its promise (2026-11-29)
+
+A turn on the OpenRouter model path of the agent RPC catalog burned the Worker
+CPU limit and answered an empty HTTP 200 (#1327). The sync wasm `send_sse`
+returned `LazySseIterator`, which started the fetch with `spawn_local`. The
+JavaScript fetch promise woke that detached task. It did not wake the valtron
+task that parked on the iterator. The same shape read the SSE body.
+
+`foundation_netio` gains `InlineHostFuture` in
+`src/wasm/client/host_future.rs`. It polls one host future inline in a
+synchronous iterator. Its waker stores a settled flag and fires the iterator's
+`WakeRegistry`, which holds the `WakeSignal` callback that `park_on` registered.
+The promise wake now reaches the parked task.
+
+- `LazySseIterator` polls `fetch_sse` through `InlineHostFuture`.
+- `WasmSseIterator` polls its body read loop through `InlineHostFuture`. The
+  read loop is shared with the ordinary body path, so the code is not copied.
+- The async `send_sse_async` path is unchanged.
+
+`WasmByteStream`, the ordinary response body, still starts its reader with
+`spawn_local` (#1342). `JsReadableStreamIterator` has a related latent defect
+(#1343). The wasm `--tests` build compiled two native-only test files and never
+ran the suite; they are now gated off wasm (#1344).
+
+Tests:
+
+- `foundation_ai`, `--features testing`: `agentic_tests` passes (339 tests).
+- `a_provider_429_answers_one_terminal_failed_event` proves a provider 429
+  answers one terminal `Failed`, not a hang.
+- `an_sse_text_stream_delivers_its_chunks_and_ends_with_done` proves a normal
+  SSE text stream forwards each chunk and ends with `Done`.
+- `foundation_netio` wasm suite on the Deno host: `sse` passes (2 tests). The
+  new `lazy_sse_fetch_wakes_the_parked_consumer` proves the fetch promise wakes
+  the consumer that parked on the iterator.
+- `cargo check -p foundation_netio --target wasm32-unknown-unknown
+  --no-default-features --features wasm-fetch` passes.
