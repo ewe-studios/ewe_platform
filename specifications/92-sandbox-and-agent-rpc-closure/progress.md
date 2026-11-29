@@ -1173,3 +1173,52 @@ One transient defect: the first Workers AI container create answered
 `created` in 2 s. The live script now retries a row once on that text.
 
 The five rows are left running.
+
+## The text delivery of a row (2026-11-29)
+
+The OpenRouter + DO row showed cumulative text ("HHi ther...") because the
+wire forwarded the model snapshots and the page appended each event.
+
+- `foundation_ai`: `TextDelivery::{Delta, Complete, Final}` and
+  `TurnStream::into_text_messages(delivery)`. `into_text_stream` is the Delta
+  shortcut. `TurnDeliveryStream` applies the same rule to the raw event stream,
+  so tool calls and retracts stay visible.
+- `foundation_agent_rpc`: `CreateInstanceRequest.text_delivery`; the instance
+  stores it; `ChatStream` uses it. The unary `Chat` always reads deltas. The
+  Durable Object stores the shape in its SQL table and adds the column to an
+  older table with a default.
+- The demo: the OpenRouter + DO row requests Complete and its page tab
+  replaces. The other rows request Delta and append. The shape reaches the page
+  in `x-ewe-text-delivery`; a Complete row sends one JSON line per event, so the
+  page sees the event boundary. The instance name carries the shape, so a mode
+  change starts a new instance.
+- Tests: `turn_text_delta_tests` 5 pass (Delta, Complete, Final, delta chunks,
+  retract); the `foundation_ai` `text_*` suite passes 34; the agent-rpc
+  regressions pass (connect_stream 4, connect_unary 4, handler 11,
+  native_shutdown 2).
+- Live (2026-11-29, `https://ewe-sandbox-demo.trinoxf.workers.dev`):
+  - OpenRouter + DO (`9b319b8ab07b`): 200, responder `sandbox-2`, model
+    `google/gemma-3-27b-it`, OpenRouter, `https://openrouter.ai/api/v1`,
+    HTTPS, delivery `complete`, framing `json-lines`, 4 events. The answer
+    reads once: `one two three four five`.
+  - Workers AI + DO (`90b4295059ca`): 200, responder `sandbox-3`, model
+    `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Workers AI, `binding AI`,
+    HTTPS, delivery `delta`, framing `json-lines`, 1 event. The answer:
+    `One two three four five`.
+  - The bounded `wrangler tail` ended with status 200 and held no
+    `exceededCpu`.
+
+### #1383: the dst build of the Worker AI binding provider
+
+- The `foundation_ai` Worker `AI` binding provider (`AiBinding`,
+  `BindingAiConfig`, `BindingAiProvider`, `BindingAiModel`,
+  `BindingAnswerStream`) and the imports only it uses are gated with
+  `#[cfg(any(feature = "multi", target_family = "wasm"))]`. The wasm host and
+  the native `multi` tests keep the provider; the native no-`multi` dst build
+  drops it.
+- `ci/packages.toml` records that the dst `""` run builds `foundation_ai` with
+  `testing-mock` and no `multi`, so the gate is checked.
+- `cargo check --manifest-path backends/foundation_agent_rpc_dst/Cargo.toml`
+  passes. `cargo check --manifest-path infrastructure/sandbox_worker/Cargo.toml
+  --target wasm32-unknown-unknown` passes, so the wasm host still has the
+  provider.

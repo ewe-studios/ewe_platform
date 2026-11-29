@@ -16,6 +16,7 @@ use std::task::{Context, Poll};
 
 use buffa::Message;
 use foundation_agent_rpc::proto::v1 as pb;
+use foundation_ai::agentic::TextDelivery;
 use futures::Stream;
 use serde_json::json;
 use worker::{Env, Request, Response};
@@ -117,10 +118,12 @@ pub async fn create(
     do_name: &str,
     instance: &str,
     model: &str,
+    delivery: TextDelivery,
 ) -> Result<serde_json::Value, String> {
     let request = pb::CreateInstanceRequest {
         name: instance.to_string(),
         model: model.to_string(),
+        text_delivery: wire_delivery(delivery),
         ..Default::default()
     };
     let answer: pb::InstanceInfo = unary_typed(
@@ -179,6 +182,15 @@ pub async fn chat(
     Response::from_stream(frames).map_err(|error| format!("the ChatStream reply stream: {error}"))
 }
 
+/// The wire value of one text delivery.
+fn wire_delivery(delivery: TextDelivery) -> buffa::EnumValue<pb::TextDelivery> {
+    buffa::EnumValue::Known(match delivery {
+        TextDelivery::Delta => pb::TextDelivery::TEXT_DELIVERY_DELTA,
+        TextDelivery::Complete => pb::TextDelivery::TEXT_DELIVERY_COMPLETE,
+        TextDelivery::Final => pb::TextDelivery::TEXT_DELIVERY_FINAL,
+    })
+}
+
 /// Sends one request to the sandbox DO of `do_name`.
 async fn send(
     env: &Env,
@@ -221,7 +233,12 @@ async fn bounded_text(mut response: Response, max: usize) -> String {
     }
 }
 
-/// The turn events of one Connect server stream, as text.
+/// The turn events of one Connect server stream, as one JSON line per event.
+///
+/// Each line is `{"text": "..."}`. A complete or final delivery needs the
+/// event boundary, because the page replaces its text with each event; a raw
+/// byte stream cannot carry that boundary. A delta row appends the decoded
+/// text, so the boundary is harmless.
 ///
 /// A frame is one flag byte, a big-endian `u32` length and the message. A flag
 /// of `0x02` is the end of the stream. A terminal `failed` event becomes an
@@ -280,7 +297,10 @@ impl Stream for TurnFrames {
                     match pb::TurnEvent::decode_from_slice(&payload) {
                         Ok(event) => match event.event {
                             Some(pb::__buffa::oneof::turn_event::Event::Text(text)) => {
-                                return Poll::Ready(Some(Ok(text.into_bytes())));
+                                let mut line = serde_json::to_vec(&json!({ "text": text }))
+                                    .unwrap_or_default();
+                                line.push(b'\n');
+                                return Poll::Ready(Some(Ok(line)));
                             }
                             Some(pb::__buffa::oneof::turn_event::Event::Failed(failed)) => {
                                 this.ended = true;

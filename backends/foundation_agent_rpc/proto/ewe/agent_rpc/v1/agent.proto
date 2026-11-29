@@ -157,6 +157,20 @@ message CreateInstanceRequest {
   ModelKind kind = 6;
   // NEW (07): not set, or DEVICE_KIND_UNSPECIFIED = any device.
   Device device = 7;
+  // How ChatStream sends assistant text. Unspecified means DELTA.
+  TextDelivery text_delivery = 8;
+}
+
+// How a streaming client receives assistant text.
+enum TextDelivery {
+  // The server uses DELTA.
+  TEXT_DELIVERY_UNSPECIFIED = 0;
+  // New text only. The client appends each event.
+  TEXT_DELIVERY_DELTA = 1;
+  // The whole text so far. The client replaces its text on each event.
+  TEXT_DELIVERY_COMPLETE = 2;
+  // One text event with the whole message, before the terminal event.
+  TEXT_DELIVERY_FINAL = 3;
 }
 
 message InstanceInfo {

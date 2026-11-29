@@ -27,17 +27,23 @@ use crate::types::base_types::{
     ModelStreamBox, ModelUsageCosting, StopReason, TextContent, ToolFormatter, UsageReport,
     UserModelContent,
 };
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 use std::future::Future;
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 use std::pin::Pin;
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 use std::sync::Arc;
 
 use foundation_auth::{AuthCredential, ConfidentialText};
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 use foundation_compact::SendWrapper;
 use foundation_context::Ctx;
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 use foundation_core::valtron::{
-    execute, from_future, DrivenStreamIterator, FutureTask, Stream, StreamSpread, WakeCallback,
-    WakeResult, WakeableStream,
+    execute, from_future, DrivenStreamIterator, FutureTask, WakeCallback, WakeResult,
+    WakeableStream,
 };
+use foundation_core::valtron::{Stream, StreamSpread};
 use foundation_netio::event_source::{Event, ParseResult};
 use foundation_netio::shared::client::{
     body_reader::{collect_bytes_bounded, collect_string_async, collect_strings_from_send_safe},
@@ -902,6 +908,7 @@ fn assistant_message(
 /// On wasm a `!Send` JavaScript future goes inside
 /// [`foundation_compact::SendWrapper`].
 #[async_trait::async_trait]
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 pub trait AiBinding: Send + Sync {
     /// Run `model` with `input` and return its answer text.
     ///
@@ -916,8 +923,10 @@ pub trait AiBinding: Send + Sync {
 /// The binding is the credential: the Worker already holds the `AI` binding, so
 /// this config carries no token, account id or base URL.
 #[derive(Clone, Copy, Debug, Default)]
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 pub struct BindingAiConfig;
 
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 impl AuthProvider for BindingAiConfig {
     fn auth(&self) -> Option<&AuthCredential> {
         None
@@ -928,11 +937,13 @@ impl AuthProvider for BindingAiConfig {
 ///
 /// The provider is generic over [`AiBinding`], so core logic never names a
 /// `worker` type and a test swaps in a fake.
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 pub struct BindingAiProvider<B: AiBinding> {
     binding: Arc<B>,
     ctx: Ctx,
 }
 
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 impl<B: AiBinding> BindingAiProvider<B> {
     /// A provider over `binding`. Every message it emits reads its clock from
     /// `ctx`.
@@ -952,6 +963,7 @@ impl<B: AiBinding> BindingAiProvider<B> {
     }
 }
 
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 impl<B: AiBinding + 'static> ModelProvider for BindingAiProvider<B> {
     type Config = BindingAiConfig;
     type Model = BindingAiModel<B>;
@@ -984,6 +996,7 @@ impl<B: AiBinding + 'static> ModelProvider for BindingAiProvider<B> {
 }
 
 /// The descriptor of the binding provider.
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 fn binding_descriptor() -> ModelProviderDescriptor {
     ModelProviderDescriptor {
         id: WORKERS_AI_PROVIDER_ID,
@@ -1000,6 +1013,7 @@ fn binding_descriptor() -> ModelProviderDescriptor {
 }
 
 /// A pass-through spec for one binding model name.
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 fn binding_spec(model_id: ModelId) -> ModelSpec {
     let name = model_id_to_string(&model_id);
     ModelSpec {
@@ -1012,6 +1026,7 @@ fn binding_spec(model_id: ModelId) -> ModelSpec {
 }
 
 /// A model handle that drives one Worker `AI` binding.
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 pub struct BindingAiModel<B: AiBinding> {
     binding: Arc<B>,
     model_id: ModelId,
@@ -1019,6 +1034,7 @@ pub struct BindingAiModel<B: AiBinding> {
     ctx: Ctx,
 }
 
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 impl<B: AiBinding> BindingAiModel<B> {
     /// Build the binding input from an interaction.
     fn request(&self, interaction: &ModelInteraction, params: &ModelParams) -> AiBindingInput {
@@ -1027,6 +1043,7 @@ impl<B: AiBinding> BindingAiModel<B> {
 }
 
 #[async_trait::async_trait]
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 impl<B: AiBinding + 'static> Model for BindingAiModel<B> {
     fn tool_formatter(&self) -> Box<dyn ToolFormatter> {
         // Workers AI tool calling is OpenAI-compatible.
@@ -1104,9 +1121,11 @@ impl<B: AiBinding + 'static> Model for BindingAiModel<B> {
 }
 
 /// The boxed future of one binding call.
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 type BindingFuture = Pin<Box<dyn Future<Output = Result<String, String>> + Send + 'static>>;
 
 /// The valtron driver of one binding call.
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 type BindingIterator = DrivenStreamIterator<FutureTask<BindingFuture>>;
 
 /// One model answer produced by a binding call.
@@ -1114,6 +1133,7 @@ type BindingIterator = DrivenStreamIterator<FutureTask<BindingFuture>>;
 /// The binding returns the whole answer, not deltas, so the stream yields one
 /// `Next` message and ends. `SendWrapper` keeps the value `Send` on wasm, where
 /// a host future may be `!Send`.
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 struct BindingAnswerStream {
     inner: SendWrapper<BindingIterator>,
     ctx: Ctx,
@@ -1121,6 +1141,7 @@ struct BindingAnswerStream {
     done: bool,
 }
 
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 impl Iterator for BindingAnswerStream {
     type Item = Stream<Messages, ModelState>;
 
@@ -1173,6 +1194,7 @@ impl Iterator for BindingAnswerStream {
     }
 }
 
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 impl WakeableStream for BindingAnswerStream {
     fn wake(&mut self, callback: WakeCallback) -> WakeResult {
         self.inner.wake(callback)

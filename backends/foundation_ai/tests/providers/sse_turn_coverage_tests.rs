@@ -39,7 +39,9 @@ const CATALOG: &[u8] = br#"{
 }"#;
 
 fn test_clock() -> Ctx {
-    let ctx = Ctx::fixed(std::sync::Arc::new(foundation_context::MonotonicClock::new()));
+    let ctx = Ctx::fixed(std::sync::Arc::new(
+        foundation_context::MonotonicClock::new(),
+    ));
     foundation_core::env::install(&ctx, |ctx| foundation_core::env::simulated(ctx, 0))
         .expect("a seeded effect environment");
     ctx
