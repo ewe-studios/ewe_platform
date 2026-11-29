@@ -744,3 +744,26 @@ proves it.
 
 The Workers AI tab keeps the `AI` binding adapter, because `foundation_ai` has
 no provider for a Worker binding. Issue #1359 records the gap.
+
+### Live proof (2026-11-29, passed)
+
+A preview Worker of the demo ran the full flow against the real services:
+
+- Two sandboxes created in one request through the typed client.
+- `exec`: `echo manual-typed-ok` answered exit 0.
+- File write and read of `iso.txt` matched; the same path in the second
+  sandbox answered `not_found`, so the filesystems are separate.
+- OpenRouter tab: HTTP 200, `Ready.`, 2.22 s, with
+  `x-ewe-model-path: openrouter`, `x-ewe-model-service: OpenRouter`,
+  `x-ewe-model: google/gemma-3-27b-it`, the address and the responder name.
+- `wrangler tail`: 15 successful requests, no error and no
+  `Exceeded CPU Limit`.
+
+`grep` finds no `DirectSlaveCaller` and no `DirectExecFileCalls` in the Rust
+sources.
+
+`test/live.sh` passed 17 of 19 steps in one run and failed a create with
+`SubstrateExited { code: None }`, a Cloudflare cold-start flake recorded in
+#1361. Issue #1360 replaced the hostname isolation check, because every
+Cloudflare microVM reports the hostname `cloudchamber`; the check now proves
+that tab 1's file is absent in tab 2.
