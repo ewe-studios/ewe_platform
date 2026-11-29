@@ -644,8 +644,9 @@ Tests:
   answers one terminal `Failed`, not a hang.
 - `an_sse_text_stream_delivers_its_chunks_and_ends_with_done` proves a normal
   SSE text stream forwards each chunk and ends with `Done`.
-- `foundation_netio` wasm suite on the Deno host: `sse` passes (2 tests). The
-  new `lazy_sse_fetch_wakes_the_parked_consumer` proves the fetch promise wakes
-  the consumer that parked on the iterator.
+- `foundation_netio` wasm suite on the Deno host: 11 tests pass. The new
+  `lazy_sse_fetch_wakes_the_parked_consumer` proves the fetch promise wakes the
+  consumer that parked on the iterator; `body_stream` and `cancel_drops_source`
+  prove the shared inline reader.
 - `cargo check -p foundation_netio --target wasm32-unknown-unknown
   --no-default-features --features wasm-fetch` passes.
