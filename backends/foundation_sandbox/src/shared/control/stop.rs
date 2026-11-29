@@ -283,6 +283,11 @@ async fn finish(inner: &Arc<Inner>, record: &Arc<SandboxRecord>, report: ExitRep
 /// The exit promise and the cleanup settle on the host coroutine. On a host
 /// that installs a spawner the watch runs there; a native host runs it on the
 /// shared executor, where its own store and substrate settle.
+///
+/// A host that reaps the exit itself (see [`HostSpawn::reaps_exits`]) starts no
+/// watch: it calls [`reap_exited`] on each request and each alarm instead.
+///
+/// [`HostSpawn::reaps_exits`]: crate::shared::control::HostSpawn::reaps_exits
 pub fn start_watcher(inner: Arc<Inner>, record: Arc<SandboxRecord>) {
     let substrate = {
         let state = record
@@ -295,10 +300,54 @@ pub fn start_watcher(inner: Arc<Inner>, record: Arc<SandboxRecord>) {
         return;
     };
     let spawn = inner.host_spawn();
+    if spawn.as_ref().is_some_and(|spawn| spawn.reaps_exits()) {
+        return;
+    }
     let watch = async move { watch_ready(inner, record, substrate).await };
     match spawn {
         Some(spawn) => spawn.spawn(Box::pin(watch)),
         None => spawn_detached(watch),
+    }
+}
+
+/// Reaps every ready sandbox whose substrate stopped on its own.
+///
+/// A host with [`reaps_exits`](crate::shared::control::HostSpawn::reaps_exits)
+/// calls this method on each request and each alarm, because it cannot keep a
+/// long-lived exit watch. A sandbox that is not ready, that has no substrate,
+/// or whose container state the host cannot read, is left alone.
+pub async fn reap_exited(inner: &Arc<Inner>) {
+    for record in inner.records() {
+        let (ready, substrate) = {
+            let state = record
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            (state.state == SandboxState::Ready, state.substrate.clone())
+        };
+        if !ready {
+            continue;
+        }
+        let Some(substrate) = substrate else {
+            continue;
+        };
+        let Some(container) = substrate.container() else {
+            continue;
+        };
+        let status = container.info().status;
+        if !matches!(
+            status,
+            crate::shared::container::ContainerStatus::Stopped
+                | crate::shared::container::ContainerStatus::Failed
+        ) {
+            continue;
+        }
+        let exit = SubstrateExit {
+            code: None,
+            signal: None,
+            forced: false,
+        };
+        fail_ready(inner, &record, &substrate, exit).await;
     }
 }
 
@@ -309,6 +358,17 @@ async fn watch_ready(
     substrate: Arc<dyn SubstrateHandle>,
 ) {
     let exit = substrate.exited().await;
+    fail_ready(&inner, &record, &substrate, exit).await;
+}
+
+/// Moves a ready sandbox that exited to `Failed`, then `Stopped`, and cleans
+/// up.
+async fn fail_ready(
+    inner: &Arc<Inner>,
+    record: &Arc<SandboxRecord>,
+    substrate: &Arc<dyn SubstrateHandle>,
+    exit: SubstrateExit,
+) {
     {
         let mut state = record
             .state
@@ -319,7 +379,7 @@ async fn watch_ready(
         }
         state.state = SandboxState::Failed;
     }
-    inner.persist(&record).await;
+    inner.persist(record).await;
     let cleanup = substrate.cleanup().await;
     let report = ExitReport {
         substrate_exit_code: exit.code,

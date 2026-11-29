@@ -237,6 +237,16 @@ impl FakeContainer {
         self.running_panics.store(true, Ordering::SeqCst);
     }
 
+    /// Stops the container on its own, as a crash does.
+    ///
+    /// The exit wait completes and the container no longer runs. The handle is
+    /// not destroyed, so a control plane that finds a stopped container can
+    /// reap it.
+    pub fn stop_running(&self) {
+        self.running.store(false, Ordering::SeqCst);
+        self.exit.complete();
+    }
+
     /// The last signal, when one arrived.
     #[must_use]
     pub fn last_signal(&self) -> Option<i32> {

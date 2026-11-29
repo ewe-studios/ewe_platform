@@ -102,9 +102,6 @@ foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-f
 # Issue #880 tracks the workspace entry; this crate names the version alone
 # until then.
 worker = { version = "0.8.7", optional = true }
-# Runs a host future on the Worker event loop, where a container promise
-# settles (#1308, #1309, #1310). The workspace pins one version.
-wasm-bindgen-futures = { workspace = true, optional = true }
 
 # The generator that keeps `src/native/firecracker/generated/` honest against
 # the vendored API file (feature 04). Optional: only the `firecracker` feature
@@ -166,7 +163,7 @@ cli = [
 ]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
 # and the `NetClient` seam of the shared container transport.
-cloudflare = ["control", "dep:foundation_netio", "dep:worker", "dep:wasm-bindgen-futures"]
+cloudflare = ["control", "dep:foundation_netio", "dep:worker"]
 # `SandboxManager` (feature 02).
 control = []
 default = ["control", "firecracker", "artifacts", "artifacts-remote"]

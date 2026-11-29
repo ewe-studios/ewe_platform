@@ -29,6 +29,16 @@ pub trait HostSpawn: Send + Sync + 'static {
     /// The future must not be awaited by a valtron task. It completes on the
     /// host coroutine.
     fn spawn(&self, future: BoxFuture<'static, ()>);
+
+    /// Whether the host finds a stopped substrate on its own each request.
+    ///
+    /// A Worker replaces the wasm module when an instance fails, so a host
+    /// future that waits on a container exit cannot live for the whole sandbox.
+    /// Such a host answers `true`, and the control plane reaps a stopped
+    /// substrate on the next request or alarm instead of watching it.
+    fn reaps_exits(&self) -> bool {
+        false
+    }
 }
 
 /// A one-shot cell that the host fills and a valtron task waits on.

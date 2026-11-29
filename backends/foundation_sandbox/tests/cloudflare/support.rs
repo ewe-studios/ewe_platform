@@ -263,6 +263,7 @@ pub struct FakeHostSpawn {
     count: std::sync::atomic::AtomicUsize,
     futures: Mutex<Vec<foundation_sandbox::shared::BoxFuture<'static, ()>>>,
     drive: bool,
+    reaps: bool,
 }
 
 impl FakeHostSpawn {
@@ -273,6 +274,7 @@ impl FakeHostSpawn {
             count: std::sync::atomic::AtomicUsize::new(0),
             futures: Mutex::new(Vec::new()),
             drive: false,
+            reaps: false,
         })
     }
 
@@ -283,6 +285,20 @@ impl FakeHostSpawn {
             count: std::sync::atomic::AtomicUsize::new(0),
             futures: Mutex::new(Vec::new()),
             drive: true,
+            reaps: false,
+        })
+    }
+
+    /// A spawner of a host that finds a stopped substrate on each request.
+    ///
+    /// The control plane then starts no exit watcher; it reaps instead.
+    #[must_use]
+    pub fn reaping() -> Arc<Self> {
+        Arc::new(Self {
+            count: std::sync::atomic::AtomicUsize::new(0),
+            futures: Mutex::new(Vec::new()),
+            drive: true,
+            reaps: true,
         })
     }
 
@@ -303,6 +319,10 @@ impl FakeHostSpawn {
 }
 
 impl foundation_sandbox::shared::control::HostSpawn for FakeHostSpawn {
+    fn reaps_exits(&self) -> bool {
+        self.reaps
+    }
+
     fn spawn(&self, future: foundation_sandbox::shared::BoxFuture<'static, ()>) {
         self.count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if self.drive {

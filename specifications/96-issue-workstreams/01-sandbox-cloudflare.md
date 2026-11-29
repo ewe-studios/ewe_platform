@@ -88,7 +88,7 @@ adapter, so `grep` finds `env.ai(` and `worker::Ai` only there. The demo passes
 
 ## The Cloudflare host boundary
 
-The Durable Object container promises and the Worker timer must run on the host coroutine, not in a valtron task. The shared layer gains the `HostSpawn` seam next to `SlaveProbe` and `RecordWriter`: the task hands the future to the host and waits on a plain in-process cell. A native host installs no spawner and awaits the future itself, so its behavior is unchanged. The Worker adapter installs a spawner over `wasm_bindgen_futures::spawn_local`.
+The Durable Object container promises and the Worker timer must run on the host coroutine, not in a valtron task. The shared layer gains the `HostSpawn` seam next to `SlaveProbe` and `RecordWriter`: the task hands the future to the host and waits on a plain in-process cell. A native host installs no spawner and awaits the future itself, so its behavior is unchanged. The Worker adapter registers each host future with the Durable Object's `waitUntil` (`worker::State::wait_until`).
 
 | Issue | Fix |
 |---|---|
@@ -104,6 +104,21 @@ The same seam covers four exec and file background calls in
 abort and the unpack abort. Issue #1404 (`severity: medium`, fixed by
 `71407d9d2`) threads the seam through `exec_session`, `exec_session_with_id`,
 `write_file_stream` and `unpack_stream`. Tests: `cloudflare::handle_boundary`.
+
+### The host futures need the runtime's owner
+
+The seam first ran each host future with `wasm_bindgen_futures::spawn_local`.
+workers-rs replaces the wasm module when an instance fails. A detached
+`spawn_local` closure from the old instance is then invoked in the new one, and
+workerd throws "Cannot invoke closure from previous WASM instance". PR #1398's
+`sandbox-cloudflare` job failed `e2e_cloudflare_container_route`,
+`e2e_cloudflare_no_internet` and `e2e_cloudflare_stop`, each with a 60 s create
+deadline, and the `wrangler dev` log repeated the closure error.
+
+The seam now registers each host future with the Durable Object's `waitUntil`.
+The runtime owns the promise: it keeps the object alive while the future is
+pending and discards it with its instance, so a spawned host future cannot run
+after its instance ends. Issue #ISSUE (`severity: high`) records the fix.
 
 ## Finish
 

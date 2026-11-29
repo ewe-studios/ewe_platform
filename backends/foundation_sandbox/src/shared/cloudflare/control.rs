@@ -557,7 +557,10 @@ impl DoControlPlane {
         // caller is needed. The restore makes the same `Info` call.
         let caller: Arc<dyn crate::shared::control::SlaveCaller> =
             Arc::new(crate::shared::control::ClientSlaveCaller);
-        let probe = Arc::new(crate::shared::control::HostSlaveProbe::new(caller));
+        let probe = Arc::new(crate::shared::control::HostSlaveProbe::new(
+            caller,
+            ctx.clone(),
+        ));
         manager.set_slave_probe(Arc::clone(&probe) as Arc<dyn crate::shared::control::SlaveProbe>);
 
         let provider: Arc<dyn SandboxProvider> = manager.clone();
@@ -656,6 +659,16 @@ impl DoControlPlane {
         touch_inner(&self.inner).await;
     }
 
+    /// Reaps a ready sandbox whose container stopped on its own.
+    ///
+    /// A wait on the container exit would live for the whole sandbox, and the
+    /// Worker replaces its wasm module when an instance fails. This object
+    /// therefore checks the container state on each request and each alarm
+    /// instead of watching the exit.
+    async fn reap(&self) {
+        crate::shared::control::reap_exited(&self.inner.manager.inner()).await;
+    }
+
     /// Handles one HTTP request to this DO.
     ///
     /// The head of the response returns before its stream ends. A streaming
@@ -665,6 +678,7 @@ impl DoControlPlane {
     /// idle alarm does not stop a sandbox that a stream still uses.
     pub async fn handle(&self, request: HttpRequestParts) -> HttpResponseParts {
         self.restore().await;
+        self.reap().await;
         self.touch().await;
         let parts = dispatch_streaming(
             self.inner.ctx.clone(),
@@ -711,6 +725,7 @@ impl DoControlPlane {
     /// the earlier future deadline.
     pub async fn on_alarm(&self) {
         self.restore().await;
+        self.reap().await;
         let now = created_unix_ms(&self.inner.ctx);
         let sandboxes = self.inner.manager.list().await.unwrap_or_default();
         let Some(info) = sandboxes.first() else {

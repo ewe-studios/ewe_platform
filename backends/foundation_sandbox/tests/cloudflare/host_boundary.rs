@@ -88,12 +88,15 @@ fn create_events(
 
 /// The exit watch and the boot deadline timer run on the host.
 ///
-/// The create always starts both; on the old code it awaits them in the task.
+/// The create task holds no container exit promise and no Worker timer. It
+/// asks the host probe for one readiness wait, and the probe runs the slave
+/// call, the exit watch and the timer together on its own coroutine.
 #[test]
 fn the_exit_watch_and_boot_timer_run_on_the_host() {
     let spawner = FakeHostSpawn::new();
     let h = Harness::new(120, true, false).with_host_spawn(spawner.clone());
     let planner = support::planner(&h, Some(h.id()));
+    let probe = planner.slave_probe();
     let service = ControlService::new(planner.sandboxes(), support::limits());
     let events = create_events(&h, &service);
 
@@ -102,8 +105,15 @@ fn the_exit_watch_and_boot_timer_run_on_the_host() {
         "the create result is created"
     );
     assert!(
-        spawner.count() >= 2,
-        "the exit watch and the boot timer ran on the host, count {}",
+        probe.dispatched() >= 2,
+        "the host probe ran the Info call and the readiness wait, count {}",
+        probe.dispatched()
+    );
+    // The only host future of a successful create is the ready watcher. The
+    // exit watch and the timer are requests to the probe, not spawned futures.
+    assert!(
+        spawner.count() <= 1,
+        "the exit watch and the boot timer were not spawned, count {}",
         spawner.count()
     );
 }
@@ -140,23 +150,44 @@ fn a_failed_create_does_not_await_the_kill() {
 /// A retryable `Info` error waits on the back-off timer on the host.
 ///
 /// The first slave fetch is not listening; the typed client maps it to a
-/// retryable error. The create waits on the back-off and retries. The exit
-/// watch, the boot timer and the back-off are three host futures.
+/// retryable error. The create asks the host probe for the back-off and the
+/// next readiness wait, and retries. The back-off is not spawned as a detached
+/// host future that could outlive the create request.
 #[test]
 fn a_retry_back_off_runs_on_the_host() {
     let spawner = FakeHostSpawn::driving();
     let h = Harness::new(123, true, false).with_host_spawn(spawner.clone());
-    h.container.set_failures(support::not_listening(1));
+    // The typed client retries one transport error, so two failures make one
+    // whole `Info` attempt fail and the create take its back-off.
+    h.container.set_failures(support::not_listening(2));
     let planner = support::planner(&h, Some(h.id()));
+    let probe = planner.slave_probe();
     let service = ControlService::new(planner.sandboxes(), support::limits());
     let events = create_events(&h, &service);
     assert!(
         matches!(events.last(), Some(Ok(CreateEvent::Created(_)))),
         "the retry reaches ready"
     );
+    // Await (failed attempt), Sleep, Await (ready), Prepare.
     assert!(
-        spawner.count() >= 3,
-        "the back-off timer ran on the host, count {}",
+        probe.dispatched() >= 4,
+        "the back-off ran on the host probe, count {}",
+        probe.dispatched()
+    );
+    let short_waits = h
+        .timer
+        .waits()
+        .iter()
+        .filter(|wait| **wait <= Duration::from_millis(100))
+        .count();
+    assert!(
+        short_waits >= 1,
+        "the back-off wait ran on the host timer, waits {}",
+        short_waits
+    );
+    assert!(
+        spawner.count() <= 1,
+        "the back-off was not spawned as a detached future, count {}",
         spawner.count()
     );
 }
@@ -164,8 +195,9 @@ fn a_retry_back_off_runs_on_the_host() {
 /// The ready watcher runs on the host, so a container exit reaches it.
 ///
 /// The driving spawner runs each host future on its own thread. The create
-/// starts the exit watch, the boot timer and the watcher: three futures. The
-/// old code starts the watcher on a valtron task, so the count is zero.
+/// makes the readiness wait a probe request and starts the watcher as the one
+/// host future. The old code runs the watcher on a valtron task, so the count
+/// is zero and the exit never reaches it.
 #[test]
 fn the_ready_watcher_runs_on_the_host() {
     let spawner = FakeHostSpawn::driving();
@@ -178,8 +210,8 @@ fn the_ready_watcher_runs_on_the_host() {
         "the create result is created"
     );
     assert!(
-        spawner.count() >= 3,
-        "the exit watch, the boot timer and the watcher ran on the host, count {}",
+        spawner.count() >= 1,
+        "the ready watcher ran on the host, count {}",
         spawner.count()
     );
 
@@ -198,4 +230,34 @@ fn the_ready_watcher_runs_on_the_host() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(removed, "the host watcher removed the exited record");
+}
+
+/// A host that reaps the container exit starts no watcher.
+///
+/// The Worker replaces its wasm module when an instance fails, so it cannot
+/// keep a wait on the container exit for the whole sandbox. It finds a stopped
+/// container on its next request or alarm instead.
+#[test]
+fn a_reaping_host_finds_a_stopped_container_on_the_next_alarm() {
+    let spawner = FakeHostSpawn::reaping();
+    let h = Harness::new(124, true, false).with_host_spawn(spawner.clone());
+    let planner = support::planner(&h, Some(h.id()));
+    let service = ControlService::new(planner.sandboxes(), support::limits());
+    let events = create_events(&h, &service);
+    assert!(
+        matches!(events.last(), Some(Ok(CreateEvent::Created(_)))),
+        "the create result is created"
+    );
+    assert_eq!(spawner.count(), 0, "a reaping host starts no exit watcher");
+
+    // The container stops on its own. The alarm reaps it, so the record leaves
+    // the control plane.
+    h.container.stop_running();
+    block_on(planner.on_alarm());
+    assert!(
+        block_on(planner.sandboxes().list())
+            .expect("the list")
+            .is_empty(),
+        "the reaping host removed the stopped sandbox"
+    );
 }

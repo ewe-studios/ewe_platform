@@ -92,6 +92,21 @@ pub trait ContainerApi: Send + Sync + 'static {
     /// Whether the container runs.
     fn running(&self) -> bool;
 
+    /// The state of the container, or `None` when the host cannot tell.
+    ///
+    /// A host that reads the state through a foreign call can fail the read.
+    /// The default answers from [`running`](Self::running), because a host
+    /// with no foreign call cannot fail it. A host that can fail the read
+    /// overrides this method, so a control plane never treats an unreadable
+    /// container as a stopped one.
+    fn status(&self) -> Option<crate::shared::container::ContainerStatus> {
+        Some(if self.running() {
+            crate::shared::container::ContainerStatus::Running
+        } else {
+            crate::shared::container::ContainerStatus::Stopped
+        })
+    }
+
     /// Starts the container with `options`.
     ///
     /// # Errors

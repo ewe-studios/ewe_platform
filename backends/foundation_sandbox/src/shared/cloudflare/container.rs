@@ -245,11 +245,12 @@ impl DoContainerOps {
         if self.destroyed.load(std::sync::atomic::Ordering::SeqCst) {
             return ContainerStatus::Stopped;
         }
-        if self.host.container.running() {
-            ContainerStatus::Running
-        } else {
-            ContainerStatus::Stopped
-        }
+        // A host that cannot read the state answers `None`. Report "starting",
+        // so no caller reaps a container from a failed read.
+        self.host
+            .container
+            .status()
+            .unwrap_or(ContainerStatus::Starting)
     }
 
     /// Refuses a call on a container that this handle already destroyed.
