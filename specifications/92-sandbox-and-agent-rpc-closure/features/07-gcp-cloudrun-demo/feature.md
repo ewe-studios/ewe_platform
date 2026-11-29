@@ -5,7 +5,7 @@ priority: "high"
 model: "sonnet"
 phase: "3"
 depends_on: ["00-live-proof"]
-crates: ["foundation_sandbox", "foundation_agent_rpc", "foundation_connectrpc"]
+crates: ["foundation_sandbox", "foundation_ai_agentrpc", "foundation_connectrpc"]
 ---
 
 # Feature 07: Google Cloud Run demo — two slaves and a local master

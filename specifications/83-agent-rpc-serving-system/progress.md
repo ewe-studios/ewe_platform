@@ -30,8 +30,8 @@ operator keys with no key generation, and the tests `native_{config,e2e,revocati
 
 Task T18 is complete: `foundation_core` `valtron::sim`, `foundation_connectrpc`
 `MemNetwork`/`MemTransport`, `foundation_db` `FaultyDocumentStore`, and the new package
-`foundation_agent_rpc_dst` with `ScriptedCatalog`, `TestWorld` and the 32-seed determinism
-test. The crate `foundation_agent_rpc` gains a `multi` feature, in `default`, so the harness
+`foundation_ai_agentrpc_dst` with `ScriptedCatalog`, `TestWorld` and the 32-seed determinism
+test. The crate `foundation_ai_agentrpc` gains a `multi` feature, in `default`, so the harness
 gets the single-threaded engine.
 
 Issues #903 to #907 are closed by the change. #908 is split: part (a), the native build
@@ -123,7 +123,7 @@ Its `depends_on` now includes spec 77.
 | Signed, expiring bootstrap secret + SQL trusted-client store | ✅ | in #126 |
 
 Tests: `PROTOC=~/.local/share/mise/installs/protoc/36.2/bin/protoc cargo test --profile uat -p
-foundation_agent_rpc` (candle default), and
+foundation_ai_agentrpc` (candle default), and
 `... --no-default-features --features gguf --test gguf_share_tests`.
 
 The signed-secret code moved to spec 81. Feature 03 uses `foundation_auth` for it. The old
@@ -207,7 +207,7 @@ The merge is resolved and landed. What it taught:
 - `foundation_http` split `ServerApp` and `Serve` into `native::{app,serve}` and takes
   `&Arc<ShutdownSignal>`.
 - `foundation_ai` is async all the way; `AgentSession` methods return `'static` futures.
-- The merge left two `[packages.foundation_agent_rpc]` tables in `ci/packages.toml`; a second
+- The merge left two `[packages.foundation_ai_agentrpc]` tables in `ci/packages.toml`; a second
   table for one key is a TOML error. It is fixed.
 - CI denies clippy warnings per package. Twelve warnings were fixed.
 - The `gguf` test entry failed twice: first on the `LlamaBackends` constructor rename, then on

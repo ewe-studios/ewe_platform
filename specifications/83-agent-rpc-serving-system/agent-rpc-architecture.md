@@ -28,7 +28,7 @@ ASD-STE100. Section 2 explains each term.
 
 ### 1.1 What this design does
 
-Feature 01 made `foundation_agent_rpc`: a server that loads a model one time and serves named
+Feature 01 made `foundation_ai_agentrpc`: a server that loads a model one time and serves named
 agent instances over RPC. It runs only as a native program with its own TLS listeners.
 
 This design changes feature 01 so that **one RPC surface runs in four places**:
@@ -156,7 +156,7 @@ flowchart TB
         WH["Worker host: fetch entry, remote models, D1, one DO per instance"]
         DH["DST host: MemNetwork, MemoryStorage, ScriptedCatalog"]
     end
-    subgraph Core["foundation_agent_rpc::core (no host code)"]
+    subgraph Core["foundation_ai_agentrpc::core (no host code)"]
         SVC["AgentService handlers on connectrpc Router"]
         REG["InstanceRegistry trait"]
         CAT["ModelCatalog trait"]
@@ -197,7 +197,7 @@ core uses the shared libraries. Arrows point from the user to the part it uses._
 | `foundation_connectrpc` | `Router`, `Transport`, `H1Transport` on native and on wasm; `MemNetwork` (test) | all |
 | `foundation_auth` | `secret`, `keystore`, `trust`, `client_auth::{ClientAuth, StaticToken}`; `pki`, `mtls`, `client_auth::mtls` (native); `client_auth::cloudflare`, `keystore::webcrypto` (wasm) | all, with native-only and wasm-only modules |
 | `foundation_ai` | `AgentSession`, model providers | all |
-| `foundation_agent_rpc` | `core` (service, registry, catalog, enrollment); `host::native`; `host::worker`; `client::{native, web}` | per module |
+| `foundation_ai_agentrpc` | `core` (service, registry, catalog, enrollment); `host::native`; `host::worker`; `client::{native, web}` | per module |
 
 ### 3.3 The trait map
 
@@ -409,7 +409,7 @@ default names the established server or API it comes from (`CLAUDE.md` rule 8).
 
 ## 7. Breaking changes
 
-For users of the current `foundation_agent_rpc` on branch `65-f01-agent-rpc`:
+For users of the current `foundation_ai_agentrpc` on branch `65-f01-agent-rpc`:
 
 - The `Auth` enum on `AgentRpcServerBuilder` is replaced by a `ClientAuth` value.
 - `MtlsConfig` and `TrustedClientStore` move to `foundation_auth` with new names
@@ -463,10 +463,10 @@ Unchanged: the version 1 `SignedSecret` wire format and the existing RPC methods
 |---|---|---|
 | Unit | One behavior of one type | each crate's `tests/` |
 | Contract | One test set that every implementation of a trait passes (`TrustStore`, `InstanceRegistry`, `ModelCatalog`, `Clock`, `EntropySource`) | each crate's `tests/*/contract.rs` |
-| DST | The full client to server to instance flow from one seed, with failure injection | `foundation_agent_rpc/tests/dst/` |
-| Native end to end | Real sockets, real TLS and mTLS | `foundation_agent_rpc/tests/native_*` |
+| DST | The full client to server to instance flow from one seed, with failure injection | `foundation_ai_agentrpc/tests/dst/` |
+| Native end to end | Real sockets, real TLS and mTLS | `foundation_ai_agentrpc/tests/native_*` |
 | Worker | Miniflare, as for the other `examples/cf-*` | `foundation_toolings/tests/cf_examples.rs` |
-| Web client | `wasm-bindgen-test` in a headless browser | `foundation_agent_rpc/tests/wasm/` |
+| Web client | `wasm-bindgen-test` in a headless browser | `foundation_ai_agentrpc/tests/wasm/` |
 
 Each topic file ends with its own test table.
 

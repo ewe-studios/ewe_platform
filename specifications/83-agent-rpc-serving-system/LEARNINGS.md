@@ -729,7 +729,7 @@ foundation_ai --profile uat` (all suites pass, provider_tests 243→245) and was
 - **Build notes:** candle's `pulp` does not link under the default cranelift dev
   backend; build and test with `--profile uat` (LLVM). `foundation_ai`'s own test
   targets cannot build without llama.cpp (unconditional dev-dependency), so the
-  spike's tests live in `foundation_agent_rpc/tests/model_share_tests.rs`.
+  spike's tests live in `foundation_ai_agentrpc/tests/model_share_tests.rs`.
 
 ## 01 T2–T3 (2026-10-20) — scaffold and `ModelHandle`
 
@@ -926,7 +926,7 @@ one_loaded_model` loads the tiny candle Llama once (`load_with` counter = 1),
 - **Protocol coverage on loopback:** Connect (h1 unary + stream, h2c stream,
   h1 mTLS), gRPC (h2c unary + stream), gRPC-Web (h1 unary + stream). Not
   covered: gRPC over TLS (no h2-over-TLS client; backlog §1).
-- **Running the suite:** `cargo test --profile uat -p foundation_agent_rpc`
+- **Running the suite:** `cargo test --profile uat -p foundation_ai_agentrpc`
   (needs `protoc`, e.g. `PROTOC=~/.local/share/mise/installs/protoc/36.2/bin/protoc`).
   56 tests, ~20 s, dominated by the candle spike.
 
@@ -1205,7 +1205,7 @@ cleanly but no longer fit together. What we learned:
   `with_ctx`; `build()` returns `AgentRpcError::Config` when it is missing. No
   `Ctx::host()` inside the crate, so tests choose their own clock and RNG.
 - **A merge can duplicate a TOML table without a conflict marker.** Both sides
-  added one `[packages.foundation_agent_rpc]` table in `ci/packages.toml`.
+  added one `[packages.foundation_ai_agentrpc]` table in `ci/packages.toml`.
   Git saw two separate hunks, and the merge kept both. Two tables with one key
   are a TOML error, so `ci.py` could not read the file. Parse every merged
   `.toml` with `tomllib`; a plain text diff does not show the problem.
@@ -1276,7 +1276,7 @@ The other specs got the same audit: spec 81 (`KeySource`), spec 80 (`MigrationSo
 
 ## Windows gguf link: the MSVC runtime must be one runtime (2026-11-24)
 
-The `gguf` test of `foundation_agent_rpc` did not link on `x86_64-pc-windows-msvc`
+The `gguf` test of `foundation_ai_agentrpc` did not link on `x86_64-pc-windows-msvc`
 (issue #772). Three fixes were tried. The first two moved the conflict.
 
 1. **`LNK2038`: `/MT` against `/MD`.** `esaxx-rs`, a dependency of `tokenizers`,
@@ -1300,7 +1300,7 @@ runtime. Never force a runtime in one dependency. Let the target decision
 
 ## Feature 03 — the core meets the tree (2026-11-25)
 
-Feature 03 adds `foundation_agent_rpc::core`. The design was complete, but four parts did
+Feature 03 adds `foundation_ai_agentrpc::core`. The design was complete, but four parts did
 not match the tree. Each one is recorded here.
 
 1. **The client-key enrollment primitives did not exist.** `auth.md` section 9.1 calls

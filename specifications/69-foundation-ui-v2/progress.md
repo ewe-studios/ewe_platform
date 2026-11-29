@@ -2704,3 +2704,12 @@ The recovery change adds a draft lookup and a guarded dispatch for the same sign
 Public publication and consumer checks remain open.
 
 [Draft recovery](features/19-native-package-releases/feature.md#resume-the-approved-012-draft)
+
+## Native release 0.1.2 publication
+
+The protected recovery publishes the approved 0.1.2 candidate.
+Public downloads match eight Maven files and three GitHub release files from the signed candidate.
+The Swift package tag points to the approved package revision.
+Both hosted starter jobs stop during tool setup.
+The public verification workflow provides a separate run for these checks.
+[Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2) · [Recovery run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159654050) · [Starter issue](https://github.com/ewe-studios/ewe_platform/issues/1297)

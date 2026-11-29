@@ -42,7 +42,7 @@ Master red for Linux after #1102: its clippy rewrite called `is_some_and` on a `
   (`DEFAULT_WAIT_REDRIVE_BUDGET`, 100 on native, 1 on wasm). It also fixed #1108 and #1109.
 - **Stage B** (#1130): the real `LocalInstanceRegistry` and `AgentSession` run under the
   simulator; `ScriptedCatalog` is the only fake. `foundation_ai` splits `testing-mock` from
-  `testing`, and `foundation_agent_rpc` gains `dst`. Closes #908.
+  `testing`, and `foundation_ai_agentrpc` gains `dst`. Closes #908.
 - **Stage C** (#1136): `run_until` no longer counts the executing task (#1128); the adapters
   also re-drive `Init` and `Pending` (#1129). The DST turn now goes through
   `AgentServiceClient::chat_stream` over the in-memory network.
@@ -239,11 +239,11 @@ The auth layer now sits above the RPC crate.
   the `auth` feature is gone from the crate and from `rpc`.
   `cargo tree -p foundation_connectrpc -e normal` prints no `foundation_auth`.
   This closes #1107 (the package cycle) and #756 (the wasm glue in `rpc`).
-- `foundation_agent_rpc` and `foundation_agent_rpc_dst` import the interceptor
+- `foundation_ai_agentrpc` and `foundation_ai_agentrpc_dst` import the interceptor
   and the caller lookup from the new crate.
 - The moved `auth_tests` pass 26 tests and `client_auth_interceptor_tests` pass
   4 tests in the new crate. The `foundation_connectrpc` suite passes 275 tests
-  across 36 targets, and the `foundation_agent_rpc` suite passes 149 tests
+  across 36 targets, and the `foundation_ai_agentrpc` suite passes 149 tests
   across 32 target results.
 - Every nested `Cargo.lock` that takes the two crates by path is regenerated,
   and `cargo run -p foundation_ci -- check-lockfiles` passes. That command also
@@ -253,7 +253,7 @@ The auth layer now sits above the RPC crate.
 - Clippy passes with `--no-deps` and `-D warnings`, the flags that `ci.py`
   uses. Without `--no-deps`, a pre-existing `unused_async` warning in
   `foundation_db` fails the run; #1226 records it.
-- `foundation_gcp_kms` and the `foundation_agent_rpc_dst` workspace build, so
+- `foundation_gcp_kms` and the `foundation_ai_agentrpc_dst` workspace build, so
   the cycle is gone for both crates that need the RPC client and `foundation_auth`.
 - The pull request is #1228.
 
@@ -261,8 +261,8 @@ The auth layer now sits above the RPC crate.
 
 - **#1239** (`high`, fixed by feature 05): the spec 71 merge left 17 nested `Cargo.lock`
   files stale, so `ci.py check-lockfiles` failed on master. Each one is regenerated.
-- **#1236** (`high`, fixed by feature 05): `foundation_agent_rpc/tests/native_shutdown_tests.rs`
-  passed a stale `env` argument to `guarded_turn`, so `cargo test -p foundation_agent_rpc`
+- **#1236** (`high`, fixed by feature 05): `foundation_ai_agentrpc/tests/native_shutdown_tests.rs`
+  passed a stale `env` argument to `guarded_turn`, so `cargo test -p foundation_ai_agentrpc`
   did not compile on master. The test now matches the six-argument signature.
 - **#1226** (`low`, open): `foundation_db` reports `unused_async` on native without
   `turso` or `libsql`. CI does not see it because clippy runs with `--no-deps`.
@@ -845,3 +845,12 @@ sources.
 #1361. Issue #1360 replaced the hostname isolation check, because every
 Cloudflare microVM reports the hostname `cloudchamber`; the check now proves
 that tab 1's file is absent in tab 2.
+## Planned: the layering correction and the registrar (2026-11-28, owner-approved)
+
+| Feature | Plan | Reason |
+|---|---|---|
+| 08 | Rename the crate to `foundation_ai_agentrpc` and the binary to `ai_agentrpc`; delete `ModelSlave` and its provider copy from `foundation_sandbox`; host the model runtime as an agent-rpc service; `ai_agentrpc serve` | The names did not say what the programs do, and model code lived in the sandbox crate |
+| 09 | The manifest gains `services` with an `endpoints` list and the three probes, TOML by default and JSON still accepted; the registrar starts, probes, keeps alive, restarts and stops them | Specs 78 and 82 already define probes; start, keep and restart were the recorded open question |
+
+Decision D16 of spec 77 is superseded: a model runtime may be a Durable Object, but it is not
+a sandbox, and a turn does not travel on `exec`.

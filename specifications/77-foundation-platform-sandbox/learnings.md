@@ -584,7 +584,7 @@ So each part has one wrapper struct that holds the `Ctx` and the handles of that
 share the `Platform` trait (`ctx`, `sandboxes`, `containers`, `kind`, `as_any`) and a
 `PlatformKind` enum, with `as_native`, `as_docker` and `as_cloudflare` helpers for the downcast.
 A function for one part takes the concrete type; a function that serves several takes
-`&dyn Platform`. A boundary builds the wrapper; `agent-rpc` and `agent-slave` take a reference
+`&dyn Platform`. A boundary builds the wrapper; `ai_agentrpc` and `agent-slave` take a reference
 to it. They do not start a sandbox, pick a driver or build a container control.
 
 The owner added a third note: "just wrap the js with a SendWrapper to make it look Send, wasm is
@@ -1577,7 +1577,10 @@ final gate is Linux, and the Linux continuous integration (CI) image is the chec
 The native side-effect tests (7 on macOS) run on both Unix systems. The real microVM tests
 are Linux with Kernel-based Virtual Machine (KVM) only.
 
-## 17. The decision-16 documents did not agree (2026-11-26)
+## 17. The decision-16 documents did not agree (2026-11-26; superseded 2026-11-28)
+
+**Historical record. Superseded by spec 92 feature 08 (2026-11-28).** A model runtime is not a
+sandbox, and a turn does not travel on `exec`.
 
 Decision D16 puts the model slave in the Cloudflare part. Requirements section 8 and
 decision D16 name "feature 07 (library) and feature 08 (Worker classes)". Feature 07 gained
