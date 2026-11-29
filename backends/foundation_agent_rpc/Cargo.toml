@@ -109,6 +109,9 @@ tracing-test = { version = "0.2.5", features = ["no-env-filter"] }
 tempfile = "3"
 # Deterministic Ed25519 client keys for the enrollment tests (spec 81 format).
 ed25519-compact = { version = "2.3", default-features = false, features = ["std", "pem"] }
+# `FakeKms` proves the archive envelope (spec 83 feature 08, K4) with no live
+# key management service. The features merge with the normal dependency.
+foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false, features = ["secret", "testing"] }
 
 [features]
 default = ["candle", "multi"]
