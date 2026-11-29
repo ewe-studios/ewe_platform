@@ -68,7 +68,10 @@ for abi in arm64-v8a x86_64; do
     library=$(cargo ndk-env --platform 26 -t "$abi" --json | python3 -c '
 import json, os, sys
 
-env = dict(os.environ, **json.load(sys.stdin))
+settings = json.load(sys.stdin)
+env = dict(os.environ, **settings)
+env["_CARGO_NDK_LINK_CLANG"] = settings["CLANG_PATH"]
+env["_CARGO_NDK_LINK_TARGET"] = settings["CFLAGS_" + sys.argv[1]]
 os.execvpe("cargo", ["cargo", "build", "--target", sys.argv[1], "--no-default-features",
     "--lib", "--release", "--message-format=json-render-diagnostics"], env)
 ' "$triple" | cargo_artifact .so)

@@ -58,7 +58,13 @@ impl TaskProcess for BuildTools {
                 output
                     .write(
                         foundation_tasks::OutputStream::Stdout,
-                        br#"{"CARGO_NDK_SYSROOT_TARGET":"fixture"}"#,
+                        br#"{
+                    "CARGO_NDK_SYSROOT_TARGET":"fixture","CLANG_PATH":"fixture-clang",
+                    "CFLAGS_armv7-linux-androideabi":"--target=fixture",
+                    "CFLAGS_aarch64-linux-android":"--target=fixture",
+                    "CFLAGS_i686-linux-android":"--target=fixture",
+                    "CFLAGS_x86_64-linux-android":"--target=fixture"
+                }"#,
                     )
                     .await
                     .map_err(TaskError::operation)?;

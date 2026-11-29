@@ -131,6 +131,7 @@ pub(super) async fn cargo_for_abi(
     abi: &str,
 ) -> Result<ProcessCommand, TaskError> {
     // Cargo NDK consumes Cargo artifact messages. Use its environment with Cargo directly.
+    let triple = target_triple(abi)?;
     let settings = query(
         ctx,
         base.clone()
@@ -139,13 +140,24 @@ pub(super) async fn cargo_for_abi(
     .await?;
     let settings: BTreeMap<String, String> =
         serde_json::from_slice(&settings).map_err(TaskError::operation)?;
-    let mut command = base.args([
-        "build",
-        "--target",
-        target_triple(abi)?,
-        "--lib",
-        "--message-format=json-render-diagnostics",
-    ]);
+    // Cargo NDK 4.1.2 exports itself as the linker but omits its private linker inputs.
+    let clang = settings
+        .get("CLANG_PATH")
+        .ok_or_else(|| TaskError::operation("Cargo NDK did not report CLANG_PATH"))?;
+    let flag_key = format!("CFLAGS_{triple}");
+    let target = settings
+        .get(&flag_key)
+        .ok_or_else(|| TaskError::operation(format!("Cargo NDK did not report {flag_key}")))?;
+    let mut command = base
+        .env("_CARGO_NDK_LINK_CLANG", clang.as_str())
+        .env("_CARGO_NDK_LINK_TARGET", target.as_str())
+        .args([
+            "build",
+            "--target",
+            triple,
+            "--lib",
+            "--message-format=json-render-diagnostics",
+        ]);
     for (name, value) in settings {
         command = command.env(name, value);
     }

@@ -8,7 +8,7 @@ Install Rust and build the application library.
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
-cargo install cargo-ndk --locked
+cargo install cargo-ndk --version 4.1.2 --locked
 {% if COMPOSED %}cd ..
 ewe_ui build --target android{% else %}./build-rust.sh{% endif %}
 ```
