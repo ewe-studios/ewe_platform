@@ -2111,3 +2111,10 @@ The Docker feature still has known Clippy warnings outside the inspection code.
 The existing display readiness check also panics when it parses a host name as an address.
 [Docker Clippy issue](https://github.com/ewe-studios/ewe_platform/issues/471) · [Display readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1311)
 [Platform test fixtures](../../backends/foundation_macros/docs/scenarios/test-hosts.md#run-the-platform-host-fixtures)
+
+### Resolve workspace asset paths with Cargo
+
+A parent manifest can describe a workspace that the package does not use.
+Cargo selects the explicit workspace and handles exclusions.
+Use its selected manifest only for workspace asset paths.
+[Workspace asset issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290)

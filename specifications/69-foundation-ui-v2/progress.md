@@ -2827,3 +2827,11 @@ The Chromium test opens a page and checks a document change made by JavaScript.
 A failed Chromium launch stops the test before its body.
 On macOS, 18 session tests pass in the default run. All four host tests pass in separate runs.
 [Case 32](features/12-legacy-wire-retirement/example-scenarios.md) · [Issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289)
+
+### Resolve workspace asset paths
+
+Both asset derives use the workspace root that Cargo selects.
+The tests check paths through directories without a manifest and preserve crate-relative paths.
+A separate fixture checks explicit membership and a package that the workspace excludes.
+The four asset tests pass on macOS with the `uat` profile.
+[Workspace asset issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290)

@@ -128,7 +128,8 @@ pub fn include_yaml(input: TokenStream) -> TokenStream {
 ///
 /// You can use:
 ///
-/// `$ROOT_CRATE`: as placeholder for the file path of the root workspace crate.
+/// `$ROOT_CRATE`: the root that Cargo selects for the package.
+/// A standalone package uses its package directory.
 ///
 /// `$CURRENT_CRATE`: as placeholder for the file path of the current crate.
 ///
@@ -207,7 +208,8 @@ pub fn mobile_directory(item: TokenStream) -> TokenStream {
 ///
 /// You can use:
 ///
-/// `$ROOT_CRATE`: as placeholder for the file path of the root workspace crate.
+/// `$ROOT_CRATE`: the root that Cargo selects for the package.
+/// A standalone package uses its package directory.
 ///
 /// `$CURRENT_CRATE`: as placeholder for the file path of the current crate.
 ///
