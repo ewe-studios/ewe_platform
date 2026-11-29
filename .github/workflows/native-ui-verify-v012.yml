@@ -23,6 +23,10 @@ jobs:
     runs-on: macos-26
     env:
       EWE_RELEASE_STARTER_PLATFORM: ios
+      # The Swift package uses the signed framework. Its checkout does not need Dawn.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: submodule.tools/dawn.update
+      GIT_CONFIG_VALUE_0: none
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           toolchain="$(cat ci/release-rust-toolchain)"
-          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          rustup toolchain install "$toolchain" --profile minimal --no-self-update --target wasm32-unknown-unknown
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
           # Every nested mise invocation must remove the nightly profile overrides.
           cat > mise.release-verify.toml <<'EOF'
@@ -49,14 +53,15 @@ jobs:
           run-id: 46121293056
           name: signed-native-packages-2
           path: candidate
-      - &install-native-protoc
-        name: Install the pinned Protocol Buffers compiler
+      - &install-native-codegen
+        name: Install the pinned code generators
         run: |
           command -v mise >/dev/null || brew install mise
           mise trust --yes mise.toml
           mise trust --yes mise.release-verify.toml
-          mise install --locked --yes protoc
+          mise install --locked --yes protoc github:wasm-bindgen/wasm-bindgen
           echo "$(mise where protoc)/bin" >> "$GITHUB_PATH"
+          mise exec -- wasm-bindgen --version
       - &build-native-task
         name: Build the native task command
         run: |
@@ -124,7 +129,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - *install-native-protoc
+      - *install-native-codegen
       - *build-native-task
       - name: Set up the Android emulator tools
         run: |
