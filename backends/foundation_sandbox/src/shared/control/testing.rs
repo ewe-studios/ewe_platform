@@ -336,6 +336,8 @@ struct DriverScript {
     launched: Vec<Arc<SimSubstrate>>,
     /// The slave of each per-launch sandbox, in launch order.
     launched_slaves: Vec<Arc<ScriptedSlave>>,
+    /// The endpoint of each per-launch sandbox, in launch order.
+    launched_endpoints: Vec<PathBuf>,
     /// The slave of each per-launch endpoint, keyed by its socket path.
     routes: HashMap<PathBuf, Arc<ScriptedSlave>>,
 }
@@ -389,6 +391,7 @@ impl SimDriver {
                 per_launch_substrate: false,
                 launched: Vec::new(),
                 launched_slaves: Vec::new(),
+                launched_endpoints: Vec::new(),
                 routes: HashMap::new(),
             }),
             container: None,
@@ -640,6 +643,7 @@ impl SandboxDriver for SimDriver {
                 script.routes.insert(path.clone(), Arc::clone(&slave));
                 script.launched_slaves.push(slave);
                 script.launched.push(Arc::clone(&substrate));
+                script.launched_endpoints.push(path.clone());
                 (substrate, SlaveEndpoint::Unix { path })
             } else {
                 if script.fresh_substrate {
@@ -682,18 +686,41 @@ impl SandboxDriver for SimDriver {
         let (attach, substrate, endpoint, root, mounts) = {
             let mut script = self.script.lock().unwrap_or_else(PoisonError::into_inner);
             script.attach_calls += 1;
+            let endpoint = record
+                .endpoint
+                .clone()
+                .unwrap_or_else(|| script.endpoint.clone());
+            let substrate = if script.per_launch_substrate {
+                // A per-launch driver has one substrate per launch. The record
+                // names the endpoint of its launch, so attach returns that
+                // launch's substrate. The shared substrate was never launched,
+                // and its exit never fires.
+                let path = match &record.endpoint {
+                    Some(SlaveEndpoint::Unix { path }) => Some(path.as_path()),
+                    _ => None,
+                };
+                path.and_then(|path| {
+                    script
+                        .launched_endpoints
+                        .iter()
+                        .position(|candidate| candidate.as_path() == path)
+                        .and_then(|index| script.launched.get(index).cloned())
+                })
+            } else {
+                Some(Arc::clone(&script.substrate))
+            };
             (
                 script.attach,
-                Arc::clone(&script.substrate),
-                record
-                    .endpoint
-                    .clone()
-                    .unwrap_or_else(|| script.endpoint.clone()),
+                substrate,
+                endpoint,
                 script.root.clone(),
                 script.mounts.clone(),
             )
         };
         Box::pin(async move {
+            let Some(substrate) = substrate else {
+                return Ok(None);
+            };
             match attach {
                 AttachMode::None => Ok(None),
                 AttachMode::Found => Ok(Some(Substrate {
