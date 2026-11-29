@@ -20,7 +20,8 @@ new feature. Each document owns one set of issues, and one worker owns each docu
 6. Tests live in the crate's `tests/` directory and run in CI. No inline tests.
 7. Limits are configuration fields with documented defaults.
 8. Write in ASD-STE100 Simplified Technical English.
-9. The workstream branch merges into master through its own pull request.
+9. All three workstream branches merge into master through one pull request. The coordinator opens
+   it after the workers report.
 
 ## Status meanings
 
