@@ -890,10 +890,11 @@ jobs:
           "$dir/bin/protoc" --version
           echo "$dir/bin" >> "$GITHUB_PATH"
 
-      - name: Set up Node 20
+      - name: Set up Node 24
+        # wrangler 4.156.2 needs Node 22 or newer. The project pins Node 24.
         uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Cache the npm downloads
         uses: actions/cache@v4
