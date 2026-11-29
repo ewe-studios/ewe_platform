@@ -468,6 +468,36 @@ impl SandboxManager {
             return;
         }
         let Some(driver) = self.inner.driver(stored.driver) else {
+            // A sandbox with no substrate has no driver and no slave. Its record
+            // is the truth: a `Ready` record is rebuilt without a launch or an
+            // attach.
+            if stored.driver == crate::shared::ids::DriverId::None {
+                let now = created_unix_ms(&self.inner.ctx);
+                let expired = stored
+                    .expires_at_unix_ms
+                    .is_some_and(|expires| now >= expires);
+                if stored.state == SandboxState::Ready && !expired {
+                    let mut rebuilt = SandboxRecord::new(
+                        stored.id.clone(),
+                        stored.driver,
+                        stored.spec.clone(),
+                        stored.created_unix_ms,
+                        stored.expires_at_unix_ms,
+                    );
+                    rebuilt.manifest.clone_from(&stored.manifest);
+                    {
+                        let mut state = rebuilt
+                            .state
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner);
+                        state.state = SandboxState::Ready;
+                    }
+                    self.inner.insert(Arc::new(rebuilt));
+                } else {
+                    self.remove_stored(&stored.id).await;
+                }
+                return;
+            }
             self.remove_stored(&stored.id).await;
             return;
         };

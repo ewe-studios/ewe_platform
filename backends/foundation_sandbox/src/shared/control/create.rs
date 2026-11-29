@@ -1223,6 +1223,9 @@ pub(crate) async fn create_ready(
     inner: Arc<Inner>,
     spec: SandboxSpec,
 ) -> SandboxResult<SandboxHandle> {
+    if spec.substrate == crate::shared::spec::SubstrateKind::None {
+        return create_none(&inner, spec).await;
+    }
     let prepared = prepare_create(&inner, spec).await?;
     let id = prepared.id.clone();
     let guard = CreateGuard::new(Arc::clone(&inner));
@@ -1294,9 +1297,111 @@ async fn discard_created(inner: &Inner, id: &SandboxId) {
 /// Dropping the stream cancels the task and kills any substrate that the task
 /// already launched.
 pub(crate) fn create_stream(inner: Arc<Inner>, spec: SandboxSpec) -> CreateStream {
+    if spec.substrate == crate::shared::spec::SubstrateKind::None {
+        return none_stream(inner, spec);
+    }
     let guard = CreateGuard::new(Arc::clone(&inner));
     let task = CreateTask::new(inner, spec, Arc::clone(&guard));
     start_stream(task, guard)
+}
+
+/// One create stream for a sandbox with no substrate.
+///
+/// The task writes the record and yields the ready handle. No driver, no slave
+/// and no timer take part.
+fn none_stream(inner: Arc<Inner>, spec: SandboxSpec) -> CreateStream {
+    match foundation_core::valtron::execute(create_none_task::new(Some((inner, spec))), None) {
+        Ok(iterator) => CreateStream::new(
+            Box::new(foundation_compact::SendWrapper::new(iterator)),
+            None,
+        ),
+        Err(error) => {
+            let item: Stream<SandboxResult<SandboxHandle>, CreateProgress> =
+                Stream::Next(Err(SandboxError::Io {
+                    op: "create".to_string(),
+                    message: error.to_string(),
+                }
+                .into()));
+            CreateStream::new(
+                Box::new(crate::shared::handles::NoWake::new(std::iter::once(item))),
+                None,
+            )
+        }
+    }
+}
+
+/// One create of a sandbox with no substrate, driven by the progress stream.
+#[task]
+async fn create_none_task(
+    ctx: Ctx,
+    state: Option<(Arc<Inner>, SandboxSpec)>,
+) -> Option<(
+    Option<(Arc<Inner>, SandboxSpec)>,
+    TaskStatus<SandboxResult<SandboxHandle>, CreateProgress>,
+)> {
+    drop(ctx);
+    let (inner, spec) = state?;
+    let result = create_none(&inner, spec).await;
+    Some((None, TaskStatus::Ready(result)))
+}
+
+/// Creates one sandbox with no substrate.
+///
+/// It starts no driver and no slave. The record is `ready`, and a command or a
+/// file call answers [`SandboxError::NoContainer`].
+pub(crate) async fn create_none(
+    inner: &Arc<Inner>,
+    spec: SandboxSpec,
+) -> SandboxResult<SandboxHandle> {
+    let spec = apply_default_limits(&spec, &inner.config.limits);
+    if inner.live_count() >= inner.config.max_sandboxes {
+        return Err(SandboxError::TooManySessions.into());
+    }
+    let ctx = inner.ctx.clone();
+    let id = match &inner.config.id_policy {
+        SandboxIdPolicy::Random => {
+            let mut chosen = SandboxId::generate(&ctx);
+            while inner.record(&chosen).is_some() {
+                chosen = SandboxId::generate(&ctx);
+            }
+            chosen
+        }
+        SandboxIdPolicy::Fixed(id) => {
+            if inner.record(id).is_some() {
+                return Err(SandboxError::TooManySessions.into());
+            }
+            id.clone()
+        }
+    };
+    let created = created_unix_ms(&ctx);
+    let expires_at_unix_ms = lifetime_deadline(created, spec.ttl);
+    let record = SandboxRecord::new(
+        id.clone(),
+        crate::shared::ids::DriverId::None,
+        spec,
+        created,
+        expires_at_unix_ms,
+    );
+    {
+        let mut state = record
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.state = SandboxState::Ready;
+    }
+    let record = Arc::new(record);
+    inner.insert(Arc::clone(&record));
+    if let Err(error) = inner.store.put(record.stored()).await {
+        inner.remove(&id);
+        return Err(error.current_context().clone().into());
+    }
+    let ops: Arc<dyn crate::shared::control::SandboxOps> = Arc::new(LocalSandboxOps::new(
+        Arc::clone(inner),
+        record,
+        ctx,
+        inner.config.limits.clone(),
+    ));
+    Ok(SandboxHandle::new(id, ops))
 }
 
 /// Creates one sandbox with its record work on the host coroutine.
@@ -1318,6 +1423,20 @@ pub(crate) async fn create_on_host(
     inner: Arc<Inner>,
     spec: SandboxSpec,
 ) -> SandboxResult<HostCreate> {
+    if spec.substrate == crate::shared::spec::SubstrateKind::None {
+        // The record is written here, on the host coroutine, where the DO
+        // storage promise settles. The stream carries the ready handle.
+        let handle = create_none(&inner, spec).await?;
+        let item: Stream<SandboxResult<SandboxHandle>, CreateProgress> = Stream::Next(Ok(handle));
+        let stream = CreateStream::new(
+            Box::new(crate::shared::handles::NoWake::new(std::iter::once(item))),
+            None,
+        );
+        return Ok(HostCreate {
+            stream,
+            probe: None,
+        });
+    }
     let probe = inner.slave_probe();
     if let Some(probe) = &probe {
         // One create starts with an empty cell. A cancelled create can leave an

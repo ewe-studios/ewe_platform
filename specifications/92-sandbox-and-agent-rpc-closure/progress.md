@@ -877,3 +877,37 @@ and the SSE wake fix. The direct OpenRouter fetch is gone.
 - The two sandboxes are left running, one per path.
 - The branch is merged to master's head and pushed. The merge changed no
   source, so the deployed build matches master.
+
+## The no-substrate deployment option (2026-11-29)
+
+This is the first platform piece of the demo matrix. It is not yet wired to the
+page or deployed.
+
+- `SandboxSpec` gains `substrate: SubstrateKind` (`Container` default, `None`).
+  A `None` spec starts no driver and no slave.
+- `SandboxError::NoContainer` ("this sandbox has no container") is the typed
+  answer for `exec`, `file` and evidence on a `None` sandbox. The `MissingCalls`
+  implementation returns it.
+- `DriverId::None` names the record of a sandbox with no substrate.
+- `create_none` writes a `Ready` record directly. `create_ready`,
+  `create_stream` and `create_on_host` take the `None` branch. The record work
+  on a DO runs on the host coroutine.
+- `restore_one` rebuilds a `Ready` `None` record without a driver attach and
+  removes it when it is expired or not ready.
+- Tests in `tests/control/none.rs`: create starts no substrate, `exec` and
+  `write_file` answer `NoContainer`, a restore keeps the record, and a stop
+  removes it. The full suite passes 278 tests, 2 ignored.
+
+The rest of the matrix is blocked and recorded as issues:
+
+- #1367 (`high`): `WorkerHost` has no same-isolate local dispatch for a
+  Worker-only row.
+- #1368 (`high`): the sandbox DO does not route the agent-rpc host for a
+  DO-only row.
+- #1369 (`high`): the demo's Workers AI path calls the `AI` binding directly;
+  the `foundation_ai` binding provider is #1359 on `fix/sse-followups`.
+- #1370 (`medium`): there is no `foundation_sandbox` deployment option for a
+  Worker-local substrate.
+
+The demo matrix and its live proof wait for those issues. The deployed demo
+stays on the last working build; this change does not alter it.

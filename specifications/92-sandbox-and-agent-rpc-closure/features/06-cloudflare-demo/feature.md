@@ -96,3 +96,35 @@ record of the proof.
 - Each tab answers through its model path.
 - The CI job is green, or says plainly why it did not run.
 - The persistent demo URL is in `progress.md` and in the report to the owner.
+
+## 7. The deployment matrix
+
+The page offers one create action for each row. The count maximum is six. The
+agent runtime is the same on three hosts: a container process, a Durable Object
+(DO) in process, and a Worker in process. The demo selects a deployment option
+and a model path, then calls `foundation_sandbox` and `foundation_ai`.
+
+| Row | Deployment option | Model path | What it proves |
+|---|---|---|---|
+| 1 | DO only | Workers AI | The agent service runs in the sandbox DO. `foundation_sandbox` gives the record. There is no container and no operating-system isolation. |
+| 2 | DO only | OpenRouter | The same DO agent runner with the OpenRouter catalog. |
+| 3 | Container | Workers AI | The container runs `agent-slave` for `exec` and files. The model turn uses the catalog. |
+| 4 | Container | OpenRouter | The same container with the OpenRouter catalog. |
+| 5 | Worker only | Workers AI | The negative control: the agent runner lives in the Worker isolate with no durable state. It shows what breaks: loss on an isolate restart or a deploy, no per-sandbox serialization, no idle stop and count drift. |
+| 6 | Container | Local model | Disabled until issue #1276 adds the in-container model server. |
+
+The Worker-only row exists to show the cost of no DO. It does not have a
+durable record, an idle alarm or a serialized per-sandbox history. The proof
+must name every limit that it exposes.
+
+### Status (2026-11-29)
+
+The `foundation_sandbox` no-substrate deployment option is in. `SubstrateKind`
+`None` creates a ready record with no driver, no slave and no container; `exec`
+and files answer `SandboxError::NoContainer`.
+
+The matrix and the page are not built yet. The blockers are issues #1367
+(`WorkerHost` has no same-isolate local dispatch), #1368 (the sandbox DO does
+not route the agent-rpc host), #1369 (the `foundation_ai` `AI`-binding provider
+is #1359, not on master) and #1370 (no Worker-local `foundation_sandbox`
+deployment option).

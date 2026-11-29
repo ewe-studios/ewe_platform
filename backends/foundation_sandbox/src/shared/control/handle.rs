@@ -837,78 +837,78 @@ struct MissingCalls;
 
 impl ExecFileCalls for MissingCalls {
     fn exec(&self, _request: ExecRequest) -> BoxFuture<'_, SandboxResult<ExecEventStream>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn exec_input(
         &self,
         _request: ExecInputRequest,
     ) -> BoxFuture<'_, SandboxResult<ExecInputResponse>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn exec_signal(&self, _request: ExecSignalRequest) -> BoxFuture<'_, SandboxResult<()>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn file_write_begin(
         &self,
         _request: FileWriteBeginRequest,
     ) -> BoxFuture<'_, SandboxResult<FileWriteBeginResponse>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn file_write_chunk(
         &self,
         _request: FileWriteChunkRequest,
     ) -> BoxFuture<'_, SandboxResult<FileWriteChunkResponse>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn file_write_commit(
         &self,
         _request: FileWriteCommitRequest,
     ) -> BoxFuture<'_, SandboxResult<FileWriteCommitResponse>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn file_write_abort(
         &self,
         _request: FileWriteAbortRequest,
     ) -> BoxFuture<'_, SandboxResult<()>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn file_read(
         &self,
         _request: FileReadRequest,
     ) -> BoxFuture<'_, SandboxResult<crate::shared::FileChunkStream>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn unpack_begin(
         &self,
         _request: UnpackBeginRequest,
     ) -> BoxFuture<'_, SandboxResult<UnpackBeginResponse>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn unpack_chunk(
         &self,
         _request: UnpackChunkRequest,
     ) -> BoxFuture<'_, SandboxResult<UnpackChunkResponse>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn unpack_commit(
         &self,
         _request: UnpackCommitRequest,
     ) -> BoxFuture<'_, SandboxResult<UnpackCommitResponse>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 
     fn unpack_abort(&self, _request: UnpackAbortRequest) -> BoxFuture<'_, SandboxResult<()>> {
-        send_box(async { Err(SandboxError::SandboxStopped.into()) })
+        send_box(async { Err(SandboxError::NoContainer.into()) })
     }
 }
 

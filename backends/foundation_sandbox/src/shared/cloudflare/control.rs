@@ -567,22 +567,23 @@ impl DoControlPlane {
         // wake to the parked task (#1327). The container port transport
         // declares that it cannot stream a request body, so the client refuses
         // a client-streaming call before it sends a fetch.
-        let transport: Arc<dyn foundation_connectrpc::shared::transport::Transport> =
-            Arc::new(crate::shared::cloudflare::ContainerPortTransport::over_container(
+        let transport: Arc<dyn foundation_connectrpc::shared::transport::Transport> = Arc::new(
+            crate::shared::cloudflare::ContainerPortTransport::over_container(
                 Arc::clone(&host.container),
                 host.config.slave_port,
-            ));
-        let calls: Arc<dyn crate::shared::handles::ExecFileCalls> = match
-            crate::shared::control::SlaveClient::new(
+            ),
+        );
+        let calls: Arc<dyn crate::shared::handles::ExecFileCalls> =
+            match crate::shared::control::SlaveClient::new(
                 ctx.clone(),
                 Arc::clone(&transport),
                 limits.clone(),
             ) {
-            Ok(client) => Arc::new(client),
-            Err(error) => {
-                return Err(error);
-            }
-        };
+                Ok(client) => Arc::new(client),
+                Err(error) => {
+                    return Err(error);
+                }
+            };
         let container_service = Arc::new(ContainerControlService::new(
             ctx.clone(),
             control,
