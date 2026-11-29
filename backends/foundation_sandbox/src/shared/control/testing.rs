@@ -334,6 +334,10 @@ struct DriverScript {
     per_launch_substrate: bool,
     /// The substrates of the launches, in launch order.
     launched: Vec<Arc<SimSubstrate>>,
+    /// The slave of each per-launch sandbox, in launch order.
+    launched_slaves: Vec<Arc<ScriptedSlave>>,
+    /// The slave of each per-launch endpoint, keyed by its socket path.
+    routes: HashMap<PathBuf, Arc<ScriptedSlave>>,
 }
 
 /// A driver that a test scripts.
@@ -384,6 +388,8 @@ impl SimDriver {
                 fresh_substrate: false,
                 per_launch_substrate: false,
                 launched: Vec::new(),
+                launched_slaves: Vec::new(),
+                routes: HashMap::new(),
             }),
             container: None,
         }
@@ -489,11 +495,14 @@ impl SimDriver {
         self
     }
 
-    /// Makes every launch get its own substrate.
+    /// Makes every launch get its own substrate and its own slave.
     ///
     /// A test that keeps several sandboxes alive on one driver needs this: a
     /// shared substrate exits for all of them as soon as one sandbox stops.
-    /// [`Self::substrates`] returns one substrate per launch, in launch order.
+    /// Each launch also gets its own [`ScriptedSlave`], its own endpoint and a
+    /// `Shutdown` that exits that launch's substrate, because a real slave is
+    /// one sandbox. [`Self::substrates`] and [`Self::launched_slaves`] return
+    /// one entry per launch, in launch order.
     #[must_use]
     pub fn with_substrate_per_launch(self) -> Self {
         self.script
@@ -513,6 +522,29 @@ impl SimDriver {
             .unwrap_or_else(PoisonError::into_inner)
             .launched
             .clone()
+    }
+
+    /// The slave of every launch made with this driver, in launch order.
+    ///
+    /// It is empty when the driver reuses one slave.
+    #[must_use]
+    pub fn launched_slaves(&self) -> Vec<Arc<ScriptedSlave>> {
+        self.script
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .launched_slaves
+            .clone()
+    }
+
+    /// The slave of a per-launch endpoint.
+    #[must_use]
+    pub fn slave_for(&self, path: &Path) -> Option<Arc<ScriptedSlave>> {
+        self.script
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .routes
+            .get(path)
+            .cloned()
     }
 
     /// Gives the driver a container control.
@@ -596,21 +628,30 @@ impl SandboxDriver for SimDriver {
             let mut script = self.script.lock().unwrap_or_else(PoisonError::into_inner);
             script.launch_calls += 1;
             script.launch_spec = Some(spec);
-            let substrate = if script.per_launch_substrate {
+            let (substrate, endpoint) = if script.per_launch_substrate {
+                // A real slave is one sandbox. Give each launch its own
+                // substrate, slave and endpoint, so a `Shutdown` on that slave
+                // exits that sandbox and no other one. A shared slave cannot
+                // tell which sandbox a `Shutdown` names.
                 let substrate = Arc::new(SimSubstrate::new());
+                let slave = Arc::new(ScriptedSlave::new());
+                slave.with_shutdown_exit(Arc::clone(&substrate));
+                let path = PathBuf::from(format!("/tmp/sim-slave-{}.sock", script.launched.len()));
+                script.routes.insert(path.clone(), Arc::clone(&slave));
+                script.launched_slaves.push(slave);
                 script.launched.push(Arc::clone(&substrate));
-                substrate
+                (substrate, SlaveEndpoint::Unix { path })
             } else {
                 if script.fresh_substrate {
                     script.substrate.reset();
                 }
-                Arc::clone(&script.substrate)
+                (Arc::clone(&script.substrate), script.endpoint.clone())
             };
             (
                 script.progress.clone(),
                 script.launch_error.clone(),
                 substrate,
-                script.endpoint.clone(),
+                endpoint,
                 script.root.clone(),
                 script.mounts.clone(),
             )
@@ -1117,25 +1158,18 @@ impl ScriptedSlave {
 
     /// Makes `Shutdown` exit this substrate.
     ///
-    /// Successive calls queue substrates: one `Shutdown` exits the next one.
-    /// A test with several sandboxes on one slave registers one substrate per
-    /// sandbox, so stopping one sandbox leaves the others running.
+    /// A shared slave cannot tell which sandbox a `Shutdown` names, so it
+    /// exits the queued substrates in call order. A test with several live
+    /// sandboxes gives each launch its own slave instead
+    /// ([`SimDriver::with_substrate_per_launch`] and
+    /// [`in_memory_routed_connector`]), and each of those slaves registers its
+    /// own substrate here.
     pub fn with_shutdown_exit(&self, substrate: Arc<SimSubstrate>) {
         self.inner
             .shutdown_exits
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push_back(substrate);
-    }
-
-    /// Makes one `Shutdown` exit one substrate for each entry, in order.
-    pub fn with_shutdown_exits(&self, substrates: impl IntoIterator<Item = Arc<SimSubstrate>>) {
-        let mut queue = self
-            .inner
-            .shutdown_exits
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        queue.extend(substrates);
     }
 
     /// Every call that the slave received.
@@ -1782,6 +1816,51 @@ pub fn in_memory_connector(slave: Arc<ScriptedSlave>) -> Arc<dyn SlaveConnector>
     Arc::new(InMemoryConnector {
         handler: Arc::new(router.into_handler()),
     })
+}
+
+/// A connector that sends each endpoint to the slave of that launch.
+///
+/// WHY: a real slave is one sandbox, so a `Shutdown` on a slave exits that
+/// sandbox's substrate. [`SimDriver::with_substrate_per_launch`] gives each
+/// launch its own endpoint and slave; this connector picks the slave by the
+/// endpoint path. A shared slave cannot tell which sandbox a `Shutdown` names,
+/// so a test with several live sandboxes needs this connector.
+struct RoutedConnector {
+    driver: Arc<SimDriver>,
+}
+
+impl SlaveConnector for RoutedConnector {
+    fn connect(
+        &self,
+        ctx: &Ctx,
+        endpoint: &SlaveEndpoint,
+        limits: &SandboxLimits,
+    ) -> SandboxResult<Arc<dyn Transport>> {
+        let SlaveEndpoint::Unix { path } = endpoint else {
+            return Err(SandboxError::Io {
+                op: "connect".to_string(),
+                message: "the routed connector needs a unix endpoint".to_string(),
+            }
+            .into());
+        };
+        let slave = self
+            .driver
+            .slave_for(path)
+            .ok_or_else(|| SandboxError::Io {
+                op: "connect".to_string(),
+                message: format!("no per-launch slave for the endpoint {}", path.display()),
+            })?;
+        in_memory_connector(slave).connect(ctx, endpoint, limits)
+    }
+}
+
+/// A connector that routes each per-launch endpoint to its own slave.
+///
+/// Pair it with [`SimDriver::with_substrate_per_launch`]. It gives each
+/// sandbox its own slave, as a real host does.
+#[must_use]
+pub fn in_memory_routed_connector(driver: Arc<SimDriver>) -> Arc<dyn SlaveConnector> {
+    Arc::new(RoutedConnector { driver })
 }
 
 /// A connector to a slave that serves both services, as a nested host does
