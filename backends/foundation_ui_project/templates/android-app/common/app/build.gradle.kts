@@ -1,10 +1,13 @@
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.process.ExecOperations
+import java.io.File
 import javax.inject.Inject
 
 plugins {
@@ -48,33 +51,63 @@ dependencies {
 {% endif %}    implementation("androidx.activity:activity-compose:1.13.0")
 }
 
-abstract class StageAppResources @Inject constructor(private val commands: ExecOperations) : DefaultTask() {
+abstract class StageAppResources @Inject constructor(
+    private val commands: ExecOperations,
+    private val files: FileSystemOperations
+) : DefaultTask() {
     @get:Internal abstract val packageDirectory: DirectoryProperty
     @get:Input abstract val cargoProfile: Property<String>
     @get:Internal abstract val producerDirectory: DirectoryProperty
+    @get:Input @get:Optional abstract val preparedResources: Property<String>
     @get:OutputDirectory abstract val assets: DirectoryProperty
-{% if COMPOSED %}    @get:OutputDirectory abstract val launchRes: DirectoryProperty
+{% if COMPOSED %}    @get:Input @get:Optional abstract val preparedLaunch: Property<String>
+    @get:OutputDirectory abstract val launchRes: DirectoryProperty
 {% endif %}
 
     @TaskAction
     fun stage() {
-        commands.exec {
-            workingDir(packageDirectory.get().asFile)
-            environment("EWE_RESOURCE_TARGET", "android")
-{% if COMPOSED %}            environment("EWE_LAUNCH_DEST", launchRes.get().asFile.parentFile)
-{% endif %}
-            environment("EWE_RESOURCE_DEST", assets.dir("EweResources").get().asFile)
-            environment("CARGO_TARGET_DIR", producerDirectory.get().asFile)
-            commandLine("cargo", "check", "--profile", cargoProfile.get(), "--manifest-path", "Cargo.toml", "--no-default-features", "--lib")
-        }.assertNormalExitValue()
-    }
+        val profile = cargoProfile.get()
+        check(profile.matches(Regex("[A-Za-z0-9_-]+"))) { "Invalid Cargo profile $profile" }
+        val inputs = producerDirectory.get().asFile.resolve(profile)
+        val payload = preparedResources.orNull?.let { File(it) } ?: run {
+            check(inputs.isDirectory || inputs.mkdirs()) { "Cannot create $inputs" }
+            val receipt = inputs.resolve("payload-path")
+            commands.exec {
+                workingDir(packageDirectory.get().asFile)
+                environment("EWE_RESOURCE_TARGET", "android")
+{% if COMPOSED %}                environment("EWE_LAUNCH_DEST", inputs.resolve("launch"))
+{% endif %}                environment("EWE_RESOURCE_DEST", System.getenv("EWE_RESOURCE_DEST") ?: inputs.resolve("stage"))
+                environment("EWE_RESOURCE_PAYLOAD", System.getenv("EWE_RESOURCE_PAYLOAD") ?: "EweResources")
+                environment("EWE_RESOURCE_RECEIPT", receipt)
+                commandLine("cargo", "check", "--profile", profile, "--manifest-path", "Cargo.toml", "--no-default-features", "--lib")
+            }.assertNormalExitValue()
+            File(receipt.readText())
+        }
+        check(payload.isAbsolute && payload.isDirectory) { "Invalid resource directory $payload" }
+        val destination = assets.dir("EweResources").get().asFile
+        val sourcePath = payload.canonicalFile.toPath()
+        val destinationPath = destination.canonicalFile.toPath()
+        if (sourcePath != destinationPath) {
+            check(!sourcePath.startsWith(destinationPath) && !destinationPath.startsWith(sourcePath)) {
+                "Resource directory $payload overlaps packaging directory $destination"
+            }
+            files.sync { from(payload); into(destination) }
+        }
+{% if COMPOSED %}        val launch = preparedLaunch.orNull?.let { File(it) } ?: inputs.resolve("launch")
+        val res = launch.resolve("res")
+        check(res.isDirectory) { "Missing launch resources at $res" }
+        files.sync { from(res); into(launchRes.get().asFile) }
+{% endif %}    }
 }
 
 extensions.getByType<ApplicationAndroidComponentsExtension>().onVariants { variant ->
     val task = tasks.register<StageAppResources>("stage${variant.name.replaceFirstChar { it.uppercaseChar() }}Resources") {
-        cargoProfile.set(providers.gradleProperty("eweResourceCargoProfile").orElse(
-            if (variant.buildType == "release") "release" else "dev"
-        ))
+        cargoProfile.set(providers.gradleProperty("eweResourceCargoProfile")
+            .orElse(providers.environmentVariable("EWE_RESOURCE_CARGO_PROFILE"))
+            .orElse(if (variant.buildType == "release") "release" else "dev"))
+        preparedResources.set(providers.environmentVariable("EWE_PREPARED_RESOURCE_DIRECTORY"))
+{% if COMPOSED %}        preparedLaunch.set(providers.environmentVariable("EWE_PREPARED_LAUNCH_DIRECTORY"))
+{% endif %}
         packageDirectory.set(layout.projectDirectory.dir("../{{ RESOURCE_PACKAGE }}"))
         producerDirectory.set(layout.buildDirectory.dir("resource-producer/${variant.name}"))
         assets.set(layout.buildDirectory.dir("generated/ewe-assets/${variant.name}"))

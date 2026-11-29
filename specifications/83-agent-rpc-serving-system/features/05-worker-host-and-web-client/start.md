@@ -20,7 +20,7 @@ created: 2026-11-14
 6. Read `../../agent-rpc-architecture.md` and `../../LEARNINGS.md`. Read `.agents/AGENTS.md` and
    the Rust skills. Generate `compacted.md` with `.agents/skills/context-compaction/skill.md`.
 7. The Worker is single-threaded. Do not add valtron threading there.
-8. Work on one task at a time, test first. Tests live in `backends/foundation_agent_rpc/tests/`
+8. Work on one task at a time, test first. Tests live in `backends/foundation_ai_agentrpc/tests/`
    and in the `cf-agent-rpc` example.
 9. Report to the Main Agent. After the commit, update `../../progress.md` and
    `../../LEARNINGS.md`.

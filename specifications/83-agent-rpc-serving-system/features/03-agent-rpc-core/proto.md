@@ -22,7 +22,7 @@ This file gives the complete change to the wire contract of agent-rpc.
 
 - The **wire contract** is the set of messages and calls that a client and a server send to each other.
 - We write the contract in Protocol Buffers (protobuf). Protobuf is a language for messages. A tool turns it into Rust types.
-- The contract file is `backends/foundation_agent_rpc/proto/ewe/agent_rpc/v1/agent.proto`.
+- The contract file is `backends/foundation_ai_agentrpc/proto/ewe/agent_rpc/v1/agent.proto`.
 - `build.rs` turns it into Rust with `buffa-build` (messages) and `foundation_connectrpc_codegen` (services). Do not write these types by hand (CLAUDE.md rule 5).
 
 The changes add four things:
@@ -514,7 +514,7 @@ and one for serverless, when a Cloudflare Worker also has an address?
 `decode` checks the wire message and returns a Rust value in which each case is a type:
 
 ```rust
-// foundation_agent_rpc/src/core/bootstrap.rs (task T13)
+// foundation_ai_agentrpc/src/core/bootstrap.rs (task T13)
 
 /// A checked bootstrap payload. Made by `decode`; read by the native client
 /// and the web client.
@@ -642,7 +642,7 @@ The Worker does not need a second service definition to talk to the DO:
 
 ## 8. Tests for this contract
 
-All tests go in `backends/foundation_agent_rpc/tests/` (CLAUDE.md rule 7).
+All tests go in `backends/foundation_ai_agentrpc/tests/` (CLAUDE.md rule 7).
 
 | Test file | What it proves |
 |---|---|

@@ -228,6 +228,28 @@ pub trait SubstrateHandle: Send + Sync + 'static {
     /// Removes every host resource. It is safe to call this method two times.
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>>;
 
+    /// Starts the substrate again after an early exit with no exit code.
+    ///
+    /// A cold container can report an exit before it is ready. The create
+    /// calls this method, then waits for the slave again (issue #1361).
+    ///
+    /// `Ok(true)` means the substrate started again. `Ok(false)` means this
+    /// handle cannot start again; the create reports the exit. A real failure
+    /// (an exit code, a signal, a forced exit) is never retried.
+    fn restart(&self) -> BoxFuture<'_, SandboxResult<bool>> {
+        Box::pin(async { Ok(false) })
+    }
+
+    /// How many start attempts the driver already used.
+    ///
+    /// The create subtracts this count from
+    /// [`SandboxLimits::start_retry_attempts`](crate::shared::limits::SandboxLimits::start_retry_attempts),
+    /// so the launch and the readiness wait share one budget. The default is
+    /// `0` for a driver that retries nothing before it returns the substrate.
+    fn start_restarts(&self) -> u32 {
+        0
+    }
+
     /// The container under this substrate, when the substrate is a container.
     ///
     /// The default is `None` for a microVM or a process.

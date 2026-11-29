@@ -162,6 +162,8 @@ fn provider_id(driver: DriverId) -> ProviderId {
         DriverId::Docker => ProviderId::DockerSandbox,
         DriverId::CloudflareContainer | DriverId::CloudflareDo => ProviderId::CloudflareContainer,
         DriverId::Firecracker | DriverId::Nested => ProviderId::Firecracker,
+        // A record without a substrate has no provider to launch.
+        DriverId::None => ProviderId::None,
     }
 }
 
@@ -174,5 +176,6 @@ fn driver_name(driver: DriverId) -> &'static str {
         DriverId::Nested => "nested",
         DriverId::CloudflareContainer => "cloudflare-container",
         DriverId::CloudflareDo => "cloudflare-do",
+        DriverId::None => "none",
     }
 }

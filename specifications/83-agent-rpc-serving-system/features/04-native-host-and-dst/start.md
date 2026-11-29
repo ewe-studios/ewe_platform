@@ -22,7 +22,7 @@ created: 2026-11-14
 7. Read `../../LEARNINGS.md`. Read `.agents/AGENTS.md` and the Rust skills. Generate
    `compacted.md` with `.agents/skills/context-compaction/skill.md`.
 8. Work on one task at a time, test first. Tests live in
-   `backends/foundation_agent_rpc/tests/`.
+   `backends/foundation_ai_agentrpc/tests/`.
 9. Run the verify commands of `feature.md` section 8. A DST test prints its seed, so a
    failure can be replayed.
 10. Report to the Main Agent. After the commit, update `../../progress.md` and

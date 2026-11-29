@@ -21,7 +21,7 @@ are._
 - **T4.** `foundation_event_stream::send_bounded` uses `Ctx::timer()`. It no longer falls
   back to an unbounded send when the context has no `Env`. GitHub issue #1090 is closed by
   this change. A `delivery_timeout_ms` of 0 still disables the engine bound on purpose.
-  `foundation_agent_rpc::turn` and the two timer call sites in
+  `foundation_ai_agentrpc::turn` and the two timer call sites in
   `foundation_ci::execution` use `Ctx::timer()` too.
 - **T5.** On wasm, `Ctx::timer()` returns the `Env` timer. `Ctx::try_timer()` returns
   `TimerError::Missing` when no `Env` is installed. The native thread module compiles only
@@ -51,6 +51,6 @@ are._
 - `cargo test --profile uat -p foundation_context`: pass.
 - `cargo test --profile uat -p foundation_core --features test-clock`: pass.
 - `cargo test --profile uat -p foundation_event_stream`: pass.
-- `cargo test --profile uat -p foundation_agent_rpc`: pass.
+- `cargo test --profile uat -p foundation_ai_agentrpc`: pass.
 - Clippy for `foundation_context` and `foundation_core`: clean with `-D warnings`.
 - `cargo check --profile uat --target wasm32-unknown-unknown -p foundation_context`: pass.

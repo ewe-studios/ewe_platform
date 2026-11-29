@@ -5,19 +5,7 @@
 //!
 //! WHAT: The `html!` proc-macro body. Two forms:
 //!
-//! ```ignore
-//! // PURE — an Html value (snapshots, SSR, tests):
-//! let tree = html! { <div class="card"><span>{count.get()}</span></div> };
-//!
-//! // REACTIVE — also queues the DOM build on `receiver` and creates one
-//! // effect per dynamic slot/attr (they run immediately, decision 008):
-//! let tree = html! { ctx, receiver,
-//!     <div class="card">
-//!         <span>{count.get()}</span>
-//!         <input primal:onchange={set_name} value={name.get()} />
-//!     </div>
-//! };
-//! ```
+//! See the [runnable HTML scenarios](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_macros/docs/scenarios/network-and-view-macros.md).
 //!
 //! `Either` selects one branch each time Rust builds the template.
 //! `Show` and `For` track changes on a live receiver.

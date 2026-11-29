@@ -1,5 +1,34 @@
 # Specification 90 progress
 
+## Browser runtime first publication
+
+The owner approves publication of `@ewe-studios/foundation-wasm-ui@0.1.13`.
+The archive from source `d7cbcb0e614d8d25268fa2038c30e7d4ba142242` matches the starter lock.
+An external browser test dispatches the callback with the module and both script files.
+The first empty-cache install returns 404. The original scoped credential returns 403.
+The owner supplies a scoped credential and approves the one staged release.
+The anonymous public archive matches the verified bytes and the starter lock.
+Its SHA-256 is `8c516139a3bc743bf316d90e8a9c262294ba7ed6f62ab1038c61a8107ce3a557`.
+An empty-cache `npm ci` passes with the unchanged ReefJournal lock.
+The public Cargo generator produces ReefJournal.
+The first build uses the repaired local Cargo archive mirror. The replay uses only public crates.io and npm dependencies.
+In both runs Chromium loads the built WebAssembly module. Increment changes the count from zero to one.
+[Public package](https://www.npmjs.com/package/@ewe-studios/foundation-wasm-ui/v/0.1.13)
+[Publication issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315)
+
+## Clean public applications
+
+The public `foundation_ui_project 0.1.0` archive generates five projects outside the repository.
+All eight emitted manifests use exact registry versions for framework dependencies.
+The API, static page, and standalone web starters pass the pinned Rust checks.
+Gradle and Xcode build PortNotebook from its normal project entry points.
+Cargo resolves `foundation_resources 0.1.4` from crates.io. Maven and Swift resolve the public 0.1.2 packages.
+The built applications contain the same title and version files.
+The Android emulator and iPhone simulator render `Port Notebook connected` after both server requests.
+The independent endpoint uses the public frame writer. It requires no example application source.
+The generated iOS project emits its own App Intents diagnostic.
+[Public starter issue 845](https://github.com/ewe-studios/ewe_platform/issues/845) · [Generated target issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371)
+
 ## 2026-11-22
 
 The owner approved the central runner, package task sets, command compatibility, and script migration plan.
@@ -462,7 +491,7 @@ CedarBoard passes the three-target check from one generated project outside the 
 | Android | The emulator displays the server count and refresh action. The installed application owns the focused window. |
 | iOS | The simulator launches the application. Its installed bundle contains the shared title. |
 
-The checks use local release candidates. The public native release tag, Maven package, browser package, and shared resource crate are unavailable.
+These CedarBoard checks use local release candidates. The later platform resource checks use public native version 0.1.2 and a pinned resource source revision.
 
 Seven Cloudflare operations now run through typed Rust tasks. All 26 continuous integration tests pass. The platform command compiles with the same tasks.
 The local database migration uses Wrangler's supported apply command. Issue #805 tracks the remaining object listing.
@@ -649,3 +678,101 @@ The archived startup and generator tests are in `work/spec90` at `81e999398`.
 Combined keeps the later startup behavior introduced in `640d1436f` and the later native host fixes.
 The Android game fixture keeps image columns in the image coordinate type.
 The staging test checks that the build does not request the cargo-ndk output copy.
+
+## Platform resource preparation
+
+The owner approves the explicit platform resource steps in Feature 03.
+
+The Todo server serves the browser files after the executable and public directory move together.
+The Android packaging check compares resource bytes in separate debug and release archives.
+The Apple starter packages the resource bytes from the supplied directory.
+All 14 resource tests pass on macOS. The native suite passes all 38 tests.
+The generated browser uses its unchanged package lock. Chromium loads the module and increments the counter.
+Direct Gradle and Xcode builds reuse the prepared files on their second run.
+Both framework commands package the bytes from a destination that the application build script selects.
+Xcode builds Todo Server after the normal Swift preparation command refreshes its local package.
+The clean public native build checks continue. The public browser runtime still needs its first package release.
+[Resource builders](https://github.com/ewe-studios/ewe_platform/commit/caa204f25) · [Application migration](https://github.com/ewe-studios/ewe_platform/commit/7d629f6cc) · [Native packaging](https://github.com/ewe-studios/ewe_platform/commit/3f10568aa) · [Browser release issue](https://github.com/ewe-studios/ewe_platform/issues/1315)
+
+The [hosted package run](https://github.com/ewe-studios/ewe_platform/actions/runs/46213606938) tests the integrated code at `3f10568aa`.
+
+The desktop build uses an explicit output directory. Both generated files retain their expected bytes in that directory.
+One mounted static handler returns 404 before the test adds an asset. The same server serves the asset after the addition.
+The router resolves both names to the same handler instance.
+[Desktop and HTTP tests](https://github.com/ewe-studios/ewe_platform/commit/1ad1b2f85)
+
+Direct Gradle and Xcode builds run at the same time in one generated application at `2a018df01`.
+Both packages contain the same title bytes and the generated version file. Each uses its own application-selected resource directory.
+Neither package contains `browser.js`, `bundle.js`, or `module.wasm`. The web file digests match before and after both builds and after another web build.
+The native commands overlap. Cargo serializes work protected by its shared target lock.
+
+The hosted publish dry run passes at `2a018df01`. Cargo creates archives for all four affected public packages.
+The platform command forwards the Todo aliases through the project task runner.
+[Publish dry run](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) · [Packaging issue 883](https://github.com/ewe-studios/ewe_platform/issues/883)
+
+## Generated application registry dependencies
+
+The owner selects normal crates.io dependencies for generated Rust manifests.
+The approved local work packages the required release candidates on the external disk.
+Keep the canonical templates in the project crate.
+The local archive of `foundation_ui_project 0.1.0` generates five fresh projects outside the workspace.
+The eight emitted Cargo manifests use the shared exact registry versions for framework crates.
+The mobile server instructions name the generated app and its configured endpoint.
+Direct Android and Apple builds package matching title and version bytes from the local registry dependency.
+The native hosts resolve their released Maven and Swift artifacts independently.
+Public publication awaits separate approval.
+
+### Verify standard Cargo archives for generated applications
+
+Cargo packages 35 first-party libraries from source `6d713a575` and the current generator changes.
+The generator archive contains its version catalog and embedded template manifests.
+A fresh standalone Cargo consumer resolves all selected first-party packages from the local sparse registry.
+Its lock lists 28 first-party packages. Each version and digest matches the standard Cargo archive.
+The pinned Cargo `uat` check builds the native, resource and generator graph.
+The packages stay in the local proof registry.
+
+### Publish the independent Cargo prerequisites
+
+The public registry now serves the first seven verified packages from source `48999508e`.
+
+| Package | Version |
+| --- | --- |
+| `foundation_arrow` | 0.0.6 |
+| `foundation_compact` | 0.2.7 |
+| `foundation_macros` | 0.0.25 |
+| `foundation_ui_traits` | 0.0.6 |
+| `foundation_codegen` | 0.2.3 |
+| `foundation_ui_wire` | 0.0.7 |
+| `foundation_wasm` | 0.0.11 |
+
+Cargo verifies each package before upload.
+Each downloaded archive matches the public registry digest and the checked-in source revision.
+An ordinary Cargo consumer resolves all seven from crates.io. Its pinned `uat` check passes.
+The compatibility probe uses actual public archives for existing versions and local Cargo archives for pending versions.
+It fails in the new UI runtime and NetIO against the old public Context and Core packages.
+The remaining public package graph needs versions with the current APIs. [Release issue 1356](https://github.com/ewe-studios/ewe_platform/issues/1356)
+
+### Corrected registry dependency graph
+
+The release plan assigns twelve new versions to preserve the current framework APIs and theme utilities.
+The workspace manifests, generator version catalog, and 33 Cargo lockfiles use the corrected versions.
+Cargo resolves every changed lockfile with its locked versions.
+A clean registry consumer builds with the published archives and candidate package archives.
+It selects exactly one version for each of its 30 first-party crates.
+
+
+### Public Cargo release verification
+
+Cargo verifies and publishes 27 additional crate versions from source revision `fc65f4dd2`.
+Each downloaded archive matches the registry digest and records that source revision.
+The fresh public consumer resolves 517 packages from crates.io with no source override.
+It selects one version for each of 30 first-party crates.
+The versions match the local package check.
+The pinned `uat` check passes without warnings.
+The database migration suite passes 42 tests.
+Both protected-route tests pass with the real authentication dependency.
+
+The public release includes the generator, resource package, and native Rust package.
+[Generator 0.1.0](https://crates.io/crates/foundation_ui_project/0.1.0)
+[Resources 0.1.4](https://crates.io/crates/foundation_resources/0.1.4)
+[Native Rust 0.1.5](https://crates.io/crates/foundation_ui_native/0.1.5)

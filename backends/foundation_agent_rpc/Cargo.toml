@@ -10,7 +10,7 @@ description = "Per-machine agent RPC model server: load a model once, serve name
 keywords = ["agent", "rpc", "connectrpc", "grpc", "foundation"]
 
 [dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 # Local model backends stay opt-in (`candle` default, `gguf` adds llama.cpp):
 # the agentic layer, providers and `PreloadedProvider` need neither.
@@ -20,7 +20,7 @@ foundation_ai = { path = "../foundation_ai", version = "0.0.10", default-feature
 foundation_db = { workspace = true, optional = true }
 # The side-effect bundle (`Ctx`) the trusted-client store needs: clocks, entropy
 # and the connection gate. The host builds it; callers pass it in.
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # RPC engine (Connect + gRPC + gRPC-Web); `rpc_multi` = threaded valtron executor.
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.19", default-features = false, features = ["rpc"] }
 # The auth layer of the RPC crate (spec 92 feature 05): the interceptor and the
@@ -89,7 +89,7 @@ web-sys = { workspace = true, features = [
 # Must match the `buffa` runtime above: the generated code calls runtime APIs
 # that changed between minor versions.
 buffa-build = "0.9.2"
-foundation_connectrpc_codegen = { path = "../foundation_connectrpc_codegen", version = "0.0.6" }
+foundation_connectrpc_codegen = { path = "../foundation_connectrpc_codegen", version = "0.0.7" }
 prost = "0.12"
 prost-types = "0.12"
 
@@ -112,6 +112,10 @@ ed25519-compact = { version = "2.3", default-features = false, features = ["std"
 
 [features]
 default = ["candle", "multi"]
+# The remote model catalog over the `foundation_ai` providers, with no host,
+# no local backend and no thread pool. A Worker demo builds the catalog in
+# process and runs an `AgentSession` turn against it.
+model = ["dep:foundation_ai", "dep:foundation_netio", "foundation_netio/std"]
 # The thread pool and the native host: the valtron multi-threaded executor,
 # the SQLite trust store, and the threaded RPC transport. A deterministic
 # simulation build leaves this off (hosts.md section 3).
@@ -307,10 +311,17 @@ name = "registry_contract_tests"
 path = "tests/registry_contract_tests.rs"
 required-features = ["multi"]
 
+# The same-isolate local dispatch and the strict external path (#1367).
+[[test]]
+name = "local_dispatch_tests"
+path = "tests/local_dispatch_tests.rs"
+required-features = ["multi"]
+
 # The history archive (spec 83 feature 05, T26).
 [[test]]
 name = "archive_tests"
 path = "tests/archive_tests.rs"
+required-features = ["multi"]
 
 # The CORS answer (spec 83 feature 05, section 6.5).
 [[test]]

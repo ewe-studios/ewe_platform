@@ -584,7 +584,7 @@ So each part has one wrapper struct that holds the `Ctx` and the handles of that
 share the `Platform` trait (`ctx`, `sandboxes`, `containers`, `kind`, `as_any`) and a
 `PlatformKind` enum, with `as_native`, `as_docker` and `as_cloudflare` helpers for the downcast.
 A function for one part takes the concrete type; a function that serves several takes
-`&dyn Platform`. A boundary builds the wrapper; `agent-rpc` and `agent-slave` take a reference
+`&dyn Platform`. A boundary builds the wrapper; `ai_agentrpc` and `agent-slave` take a reference
 to it. They do not start a sandbox, pick a driver or build a container control.
 
 The owner added a third note: "just wrap the js with a SendWrapper to make it look Send, wasm is
@@ -1577,7 +1577,10 @@ final gate is Linux, and the Linux continuous integration (CI) image is the chec
 The native side-effect tests (7 on macOS) run on both Unix systems. The real microVM tests
 are Linux with Kernel-based Virtual Machine (KVM) only.
 
-## 17. The decision-16 documents did not agree (2026-11-26)
+## 17. The decision-16 documents did not agree (2026-11-26; superseded 2026-11-28)
+
+**Historical record. Superseded by spec 92 feature 08 (2026-11-28).** A model runtime is not a
+sandbox, and a turn does not travel on `exec`.
 
 Decision D16 puts the model slave in the Cloudflare part. Requirements section 8 and
 decision D16 name "feature 07 (library) and feature 08 (Worker classes)". Feature 07 gained
@@ -1824,3 +1827,36 @@ wasm target; a native test cannot see this difference, so the job is not optiona
 
 The diagnostic added earlier paid for itself here: the message printed `got "/workspace"`,
 which showed that the value was correct and the check was wrong.
+
+## 28. A cold container can report an exit before it is ready (2026-11-29)
+
+`ContainerApi::wait_for_exit` resolved before a cold Cloudflare container
+answered `Info`. The create read that as a final exit and reported
+`SubstrateExited { code: None }`. A manual create then passed, so the start was
+the fault and not the image.
+
+**Rule.** Retry only an exit that has no code, no signal and no forced flag.
+The retry is bounded by configuration (`start_retry_attempts`,
+`start_retry_backoff`, `boot_timeout`) and the typed error is kept after the
+bound. A coded or forced exit is a real failure and must never be retried. Log
+the log tail on each retry; the fault is invisible without it.
+
+**A restart must start the container.** The create calls `restart` only after
+the exit wait finished. The Cloudflare handle therefore calls `start` and does
+not ask `running()` first; a stale "running" answer must not turn the retry
+into a no-op.
+
+## 29. The deployed branch is part of the evidence (2026-11-29)
+
+A matrix run still failed with `SubstrateExited { code: None }` while this
+branch had the readiness retry. The cause was the deployment: the demo branch
+`fix/create-storage` at `7a23386e7` does not contain the retry. Run
+`git grep start_retry_attempts origin/fix/create-storage` before the next live
+proof; a missing symbol explains the failure faster than any log.
+
+**Rule.** Keep a real launch retry as well. A cold container can fail at
+`start` or exit inside a short settle window. The launch retries both, and the
+retry budget is shared with the readiness wait through
+`SubstrateHandle::start_restarts`, so the phases do not each spend a full
+budget. Each attempt gets its own boot window; the old single create deadline
+must not consume the retry of the next start.

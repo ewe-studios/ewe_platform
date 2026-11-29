@@ -41,7 +41,7 @@ pub async fn stop_record(
     stop_children(&inner, &record).await;
     let mut wait_for_stop = false;
     let mut nested = false;
-    let (substrate, client) = {
+    let substrate = {
         let mut state = record
             .state
             .lock()
@@ -53,13 +53,13 @@ pub async fn stop_record(
             }
             SandboxState::Stopping => {
                 wait_for_stop = true;
-                (None, None)
+                None
             }
             SandboxState::Creating => return Err(SandboxError::SandboxStopped.into()),
             SandboxState::Ready => {
                 state.state = SandboxState::Stopping;
                 nested = state.calls.is_some();
-                (state.substrate.clone(), state.client.clone())
+                state.substrate.clone()
             }
         }
     };
@@ -70,11 +70,12 @@ pub async fn stop_record(
 
     let grace = record.spec.limits.shutdown_grace;
     let deadline = inner.ctx.clock().now() + grace;
-    if let Some(client) = &client {
-        let grace_ms = u32::try_from(grace.as_millis()).unwrap_or(u32::MAX);
-        // A failed `Shutdown` is not an error: the slave may already be gone.
-        let _ = client.shutdown(grace_ms).await;
-    }
+    let grace_ms = u32::try_from(grace.as_millis()).unwrap_or(u32::MAX);
+    // Use the record's calls: a Cloudflare host runs `Shutdown` directly. A
+    // failed `Shutdown` is not an error: the slave may already be gone.
+    let _ = crate::shared::control::handle::record_calls(&record)
+        .shutdown(grace_ms)
+        .await;
 
     let report = if let Some(substrate) = &substrate {
         if nested {

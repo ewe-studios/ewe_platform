@@ -14,7 +14,7 @@ use foundation_sandbox::shared::rpc::messages::{
     FileWriteBeginRequest, FileWriteChunkRequest, FileWriteCommitRequest, ListResponse, SandboxRef,
     Scoped,
 };
-use foundation_sandbox::shared::spec::{RootFs, SandboxSpec};
+use foundation_sandbox::shared::spec::{RootFs, SandboxSpec, SubstrateKind};
 use futures::{Stream, StreamExt};
 use serde::de::DeserializeOwned;
 use worker::{Env, Request, Response};
@@ -34,6 +34,46 @@ const CONNECT_JSON: &str = "application/connect+json";
 /// The Connect unary content type.
 const JSON: &str = "application/json";
 
+/// The sandbox spec label that holds the model path of the demo tab.
+pub const MODEL_PATH_LABEL: &str = "model_path";
+/// The sandbox spec label that holds the deployment option of the demo tab.
+pub const DEPLOYMENT_LABEL: &str = "deployment";
+
+/// The deployment option of one demo row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deployment {
+    /// A Durable Object (DO) with no container. The agent runtime runs in the
+    /// DO.
+    Do,
+    /// A Durable Object with a container. Commands and files run in the
+    /// container.
+    Container,
+    /// A record in the Worker isolate. No DO and no container.
+    WorkerLocal,
+}
+
+impl Deployment {
+    /// The stable name that the API and the live test read.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Do => "do",
+            Self::Container => "container",
+            Self::WorkerLocal => "worker-local",
+        }
+    }
+
+    /// The label that the page shows.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Do => "DO only",
+            Self::Container => "container",
+            Self::WorkerLocal => "Worker only",
+        }
+    }
+}
+
 /// One sandbox of the index, as the page shows it.
 #[derive(Clone, Debug)]
 pub struct Sandbox {
@@ -43,6 +83,10 @@ pub struct Sandbox {
     pub state: String,
     /// When the sandbox was created (Unix milliseconds).
     pub created_unix_ms: u64,
+    /// The model path that the create chose.
+    pub model_path: crate::agent::ModelPath,
+    /// The deployment option that the create chose.
+    pub deployment: Deployment,
 }
 
 /// The sandboxes of the index, in creation order.
@@ -58,6 +102,7 @@ pub async fn list(env: &Env, config: &DemoConfig) -> Result<Vec<Sandbox>, String
         JSON,
         b"{}",
         None,
+        false,
     )
     .await?;
     let response = unary_value(response, config.error_text_max_bytes).await?;
@@ -68,10 +113,24 @@ pub async fn list(env: &Env, config: &DemoConfig) -> Result<Vec<Sandbox>, String
         .into_iter()
         .filter_map(|info| {
             let id = info.id.parse::<SandboxId>().ok()?;
+            // The model path is a stored label, so a destroy or an out-of-order
+            // list never moves a tab to the other path.
+            let model_path = info
+                .labels
+                .get(MODEL_PATH_LABEL)
+                .and_then(|label| crate::agent::ModelPath::from_label(label))
+                .unwrap_or(crate::agent::ModelPath::WorkersAi);
+            let deployment = match info.labels.get(DEPLOYMENT_LABEL).map(String::as_str) {
+                Some("do") => Deployment::Do,
+                Some("worker-local") => Deployment::WorkerLocal,
+                _ => Deployment::Container,
+            };
             Some(Sandbox {
                 id,
                 state: state_text(&info.state),
                 created_unix_ms: info.created_unix_ms,
+                model_path,
+                deployment,
             })
         })
         .collect();
@@ -87,9 +146,28 @@ pub async fn list(env: &Env, config: &DemoConfig) -> Result<Vec<Sandbox>, String
 ///
 /// # Errors
 /// The text of a failed create.
-pub async fn create(env: &Env, config: &DemoConfig) -> Result<SandboxId, String> {
+pub async fn create(
+    env: &Env,
+    config: &DemoConfig,
+    model_path: crate::agent::ModelPath,
+    deployment: Deployment,
+) -> Result<SandboxId, String> {
     let id = SandboxId::generate(&crate::ctx());
-    let spec = SandboxSpec::new(RootFs::ContainerImage("sandbox".to_string()));
+    let mut spec = SandboxSpec::new(RootFs::ContainerImage("sandbox".to_string()));
+    spec.substrate = match deployment {
+        Deployment::Do => SubstrateKind::None,
+        Deployment::Container | Deployment::WorkerLocal => {
+            SubstrateKind::Container
+        }
+    };
+    spec.labels.insert(
+        MODEL_PATH_LABEL.to_string(),
+        model_path.as_str().to_string(),
+    );
+    spec.labels.insert(
+        DEPLOYMENT_LABEL.to_string(),
+        deployment.as_str().to_string(),
+    );
     let body = serde_json::to_vec(&CreateRequest { spec })
         .map_err(|error| format!("the create body: {error}"))?;
     let response = forward(
@@ -100,6 +178,7 @@ pub async fn create(env: &Env, config: &DemoConfig) -> Result<SandboxId, String>
         CONNECT_JSON,
         &body,
         Some(&id),
+        true,
     )
     .await?;
     if response.status_code() != 200 {
@@ -154,6 +233,7 @@ pub async fn exec(
         CONNECT_JSON,
         &body,
         Some(id),
+        true,
     )
     .await?;
     if response.status_code() != 200 {
@@ -263,6 +343,7 @@ pub async fn read_file(
         CONNECT_JSON,
         &body,
         Some(id),
+        true,
     )
     .await?;
     if response.status_code() != 200 {
@@ -302,15 +383,42 @@ pub async fn stop(env: &Env, id: &SandboxId, config: &DemoConfig) -> Result<(), 
         JSON,
         &body,
         Some(id),
+        false,
     )
     .await?;
     let status = response.status_code();
     let body = bounded_body(response, config.error_text_max_bytes).await;
     if (200..300).contains(&status) {
         Ok(())
+    } else if status == 404 {
+        // A sandbox that is already gone is stopped. The page's Destroy all
+        // then clears a stale index entry without an error.
+        Ok(())
     } else {
         Err(format!("the stop answered status {status}: {body}"))
     }
+}
+
+/// Keeps one sandbox alive with a `Get` call.
+///
+/// A model turn never reaches the sandbox Durable Object, so without this call
+/// a tab chat does not postpone the idle stop. `Get` runs the restore and moves
+/// the idle deadline; a slept container starts again there.
+///
+/// # Errors
+/// The text of a failed call, which names a stopped sandbox.
+pub async fn touch(env: &Env, id: &SandboxId, config: &DemoConfig) -> Result<(), String> {
+    let _: serde_json::Value = unary_typed(
+        env,
+        id,
+        "Get",
+        &SandboxRef {
+            sandbox_id: id.to_string(),
+        },
+        config,
+    )
+    .await?;
+    Ok(())
 }
 
 /// One streamed response with a text content type.
@@ -380,6 +488,7 @@ where
         JSON,
         &bytes,
         Some(id),
+        false,
     )
     .await?;
     let value = unary_value(response, config.error_text_max_bytes).await?;
@@ -416,6 +525,7 @@ async fn forward(
     content_type: &str,
     body: &[u8],
     sandbox_id: Option<&SandboxId>,
+    framed: bool,
 ) -> Result<Response, String> {
     let stub = env
         .durable_object(binding)
@@ -434,14 +544,20 @@ async fn forward(
     let mut init = worker::RequestInit::new();
     init.with_method(worker::Method::Post);
     init.with_headers(headers);
-    // Every call through this helper is a Connect *server-streaming* call, so
-    // the request body is enveloped like the response: flags(1) | len(4) |
-    // payload. A plain JSON body makes the server read `{"spe` as a length.
-    let mut framed = Vec::with_capacity(5 + body.len());
-    framed.push(0);
-    framed.extend_from_slice(&(u32::try_from(body.len()).unwrap_or(u32::MAX)).to_be_bytes());
-    framed.extend_from_slice(body);
-    let array = worker::js_sys::Uint8Array::from(framed.as_slice());
+    // A Connect *server-streaming* call carries an enveloped request body:
+    // flags(1) | len(4) | payload. A *unary* call carries the bare JSON body.
+    // A plain JSON body on a streaming call makes the server read `{"spe` as a
+    // length; an envelope on a unary call makes the JSON decoder fail.
+    let request_body = if framed {
+        let mut envelope = Vec::with_capacity(5 + body.len());
+        envelope.push(0);
+        envelope.extend_from_slice(&(u32::try_from(body.len()).unwrap_or(u32::MAX)).to_be_bytes());
+        envelope.extend_from_slice(body);
+        envelope
+    } else {
+        body.to_vec()
+    };
+    let array = worker::js_sys::Uint8Array::from(request_body.as_slice());
     init.with_body(Some(worker::wasm_bindgen::JsValue::from(array)));
     let url = format!("https://sandbox.rpc{path}");
     let request =

@@ -51,7 +51,7 @@ the owner of the STE standard ASD-STE100.
 | Term | Meaning |
 |---|---|
 | sandbox | An isolated Linux environment that runs commands for a caller. |
-| substrate | The technology behind one sandbox: a Firecracker microVM, a libkrun microVM, a Docker container, a Docker Sandboxes microVM, a Cloudflare container, or a Cloudflare Durable Object (DO) that serves the slave itself. The last one gives no operating-system isolation (decision D16). |
+| substrate | The technology behind one sandbox: a Firecracker microVM, a libkrun microVM, a Docker container, a Docker Sandboxes microVM, or a Cloudflare container. |
 | Docker Sandboxes | A Docker product. Its program is `sbx`. Each sandbox is a microVM that Docker manages. It is not a Docker container. |
 | Cloudflare Sandbox | A Cloudflare product: a Durable Object and the container that it starts, with a helper package (`@cloudflare/sandbox`) and a helper program in the image (`sandbox-shim`). |
 | control plane | The code that owns all sandbox set-up: it starts a substrate, waits for the slave, and passes commands to it. The program is `agent-sandbox`. |
@@ -81,7 +81,15 @@ Each substrate has a different control model:
 | libkrun | Linux with KVM, macOS on Apple silicon | A C library that takes over the calling process. | Its built-in init runs one program. |
 | Docker container | A Docker daemon | The Docker API (`foundation_deployment_docker`). | `exec` in the Docker API. |
 | Cloudflare container | Cloudflare | Only a DO can reach its container, through `fetch` to a port. | A program in the container. |
-| Cloudflare DO (model slave) | Cloudflare | The control plane calls the slave DO directly. | The slave DO: the turn runs against OpenRouter or the Cloudflare Model API. |
+
+**Decision D16 is superseded (2026-11-28).** A model runtime may be a Durable Object (DO), but
+it is not a sandbox. A turn does not travel on `exec`. Spec 92 feature 08 removes the
+model-slave substrate from this specification. The DO class hosts the `foundation_ai_agentrpc`
+service instead.
+
+The crate `foundation_agent_rpc` is now `foundation_ai_agentrpc`, and its binary `agent-rpc`
+is now `ai_agentrpc` (spec 92 feature 08, 2026-11-28). The program and the Cloudflare DO class
+are `ai_agentrpc`.
 
 This spec gives them one model.
 
@@ -92,7 +100,7 @@ This spec gives them one model.
 ```mermaid
 graph TD
   subgraph Callers
-    A[agent-rpc and other Rust code]
+    A[ai_agentrpc and other Rust code]
     P[Provider facades in foundation_deployment_platform]
     C[agent-sandbox command line]
   end
@@ -130,7 +138,7 @@ _Caption: callers talk to one control plane; the control plane starts a substrat
   it. Drivers are the only substrate-specific code in the control plane.
 - **A caller** uses the control plane as a library (`SandboxProvider` trait on
   `SandboxManager`), or over RPC (`SandboxService`, with `SandboxRpcClient` that
-  implements the same trait). agent-rpc can use either.
+  implements the same trait). ai_agentrpc can use either.
 
 ### 2.2 The same core in every place
 
@@ -142,7 +150,6 @@ it what that place has.
 | A Linux or macOS host (the general case) | the program `agent-sandbox` | Firecracker (Linux), libkrun, Docker, Docker Sandboxes | HTTP on a UDS (vsock behind it) or TCP |
 | A Docker container on that host (the operator's choice) | the program `agent-sandbox` in the control-plane image, with the host's Docker socket | Docker | TCP, or a UDS in a shared directory |
 | A Cloudflare DO | a `#[durable_object]` class | Cloudflare container | `container.get_tcp_port(port).fetch(..)` |
-| A Cloudflare DO driving a slave DO | a `#[durable_object]` class | Cloudflare DO slave (model API) | a service binding (`stub.fetch(..)`) |
 | Inside a Docker container (nested) | the program `agent-slave` with the control feature | Firecracker | HTTP on a UDS |
 
 The last row is the nested case: a slave in a container holds the same control-plane core
@@ -159,7 +166,6 @@ The owner named six systems. Two of the names are products (owner answer, 2026-1
 |---|---|---|
 | Firecracker | The control plane starts a Firecracker microVM; the slave is PID 1. | 05 |
 | Cloudflare container | The control plane, in a DO, starts its container; the slave is the container's main process. | 07, 08 |
-| Cloudflare DO slave (model API) | The control plane, in a DO, drives a second DO as the slave. That DO runs the turn against OpenRouter or the Cloudflare Model API. No container, no isolation. | 07, 08 |
 | Cloudflare Sandbox (the product) | The same primitive as the row above: a DO and its container. An image made for the product runs under our control plane, and an application of the product can call our control plane. | 17 (on 07, 08) |
 | libkrun | The control plane starts a libkrun microVM; the slave is the program of the libkrun init. | 09 |
 | Docker container | The control plane talks to the Docker Engine of the host and starts containers that hold the slave. The slave is the entry point or a sidecar process. | 10 |
@@ -180,9 +186,9 @@ Where the control plane runs is a different question from which system it drives
 |---|---|---|
 | `backends/foundation_sandbox` | library | **All logic.** |
 | `.../src/shared/` | all targets | Domain types, laws, the two RPC contracts, `SandboxManager`, `SandboxProvider`, `SlaveClient`, `ContainerControl` and `ContainerHandle`, the slave's request handling that needs no operating system, `Platform` and `PlatformKind` (`shared/platform.rs`). |
-| `.../src/shared/cloudflare/` | all targets | Everything of the Cloudflare part that needs no `worker` type: `CloudflareContainerDriver`, `CloudflareContainerControl`, `DoContainerOps`, `ContainerPortTransport`, `DoRecordStore`, `DoControlPlane`, `CloudflarePlatform`, and the model-slave part of decision D16 (`CloudflareDoDriver`, `DoSlaveConnector`, `ModelSlave`, `ModelClient`). `ContainerApi`, `DoStorage`, `DoAlarm` and the service binding are the seams. |
+| `.../src/shared/cloudflare/` | all targets | Everything of the Cloudflare part that needs no `worker` type: `CloudflareContainerDriver`, `CloudflareContainerControl`, `DoContainerOps`, `ContainerPortTransport`, `DoRecordStore`, `DoControlPlane`, `CloudflarePlatform`. `ContainerApi`, `DoStorage` and `DoAlarm` are the seams. |
 | `.../src/native/` | not wasm | The slave engine (processes, mounts, PID 1), the Firecracker, libkrun, Docker and Docker Sandboxes drivers, the Docker container control, the native side effects, the RPC servers on UDS, vsock and TCP, and the wrappers `NativePlatform` and `DockerPlatform`. |
-| `.../src/cloudflare/` | wasm32 with the `cloudflare` feature | The adapters of the traits (feature 07 sections 6.3 and 6.10): `WorkerContainer`, `WorkerStorage`, `WorkerAlarm`, `WorkerModelClient`, and `CloudflareHost::from_state`. |
+| `.../src/cloudflare/` | wasm32 with the `cloudflare` feature | The adapters of the traits (feature 07 section 6.3): `WorkerContainer`, `WorkerStorage`, `WorkerAlarm`, and `CloudflareHost::from_state`. |
 | `.../src/cli/` | not wasm | The command structures of `agent-sandbox` and `agent-slave` (arguments, sub-commands, `run(ctx, args)`). |
 | `.../src/bin/agent_sandbox.rs` | program | `main`: build the `Ctx`, call `cli::sandbox::run`. The control plane is this crate's binary (decision D4). |
 | `.../src/bin/agent_slave.rs` | program | `main`: build the `Ctx`, call `cli::slave::run`. The `slave` feature pulls no TLS library and no Docker client, so the binary builds as a static musl program (decision D11). |
@@ -236,7 +242,7 @@ How the control plane reaches a slave:
   reason, and nothing stays."
 - **S6**: "The same request works when the control plane is in a host program, in a
   Cloudflare DO, or inside a container."
-- **S7**: "agent-rpc uses the control plane through Rust calls or through RPC, with the same
+- **S7**: "ai_agentrpc uses the control plane through Rust calls or through RPC, with the same
   results."
 - **S8**: "A caller with a `Provider` starts a sandbox like any other platform resource."
 
@@ -435,7 +441,7 @@ The host entry point builds one wrapper and passes it down. A wrapper never goes
 `Ctx`: it holds the `Ctx`, and an entry lives in the `Ctx`, so the pair would make an `Arc`
 cycle.
 
-- `agent-rpc` on Cloudflare (spec 83 feature 06) takes `&CloudflarePlatform`.
+- `ai_agentrpc` on Cloudflare (spec 83 feature 06) takes `&CloudflarePlatform`.
 - The native host (feature 06) takes `&NativePlatform`.
 - A Docker host takes `&DockerPlatform`.
 - A function that serves more than one part takes `&dyn Platform`. It calls `kind()` for a
@@ -580,7 +586,7 @@ pub trait ContainerControl: Send + Sync + 'static {
   platform's text. A caller that waits for a server to listen retries until its deadline.
 - A `ContainerHandle` is the only writer of its container. `destroy` is idempotent.
 
-The agent-rpc Cloudflare host (spec 83 feature 06) is the first caller outside this spec. It
+The ai_agentrpc Cloudflare host (spec 83 feature 06) is the first caller outside this spec. It
 takes `&CloudflarePlatform` (section 6.0), reads `control` or `containers`, starts a
 container, talks to its port, runs commands through the slave, and stops it.
 
@@ -623,8 +629,8 @@ _Caption: nine features give the MVP on Firecracker and on Cloudflare; the other
 | 04 | [Firecracker API client](features/04-firecracker-api-client/feature.md) | sonnet | MVP | Generated types and the client pass against a mock and the real program. |
 | 05 | [Firecracker driver](features/05-firecracker-driver/feature.md) | sonnet | MVP | A command runs in a Firecracker microVM through `SandboxManager`. |
 | 06 | [Programs, RPC and Provider](features/06-programs-rpc-provider/feature.md) | sonnet | **MVP-A** | `agent-sandbox` and `agent-slave` exist; `SandboxService` works; the `Provider` facade works; CI runs the microVM tests. |
-| 07 | [Cloudflare control plane](features/07-cloudflare-control-plane/feature.md) | sonnet | MVP | The control plane compiles to wasm, drives a container through fakes, exposes `ContainerControl` and `ContainerHandle`, and holds the model-slave substrate of decision D16. |
-| 08 | [Cloudflare Worker and deployment](features/08-cloudflare-worker/feature.md) | sonnet | **MVP-B** | A command runs in a Cloudflare container through `SandboxService` on a Worker; both deploy paths apply one plan; the Worker hosts the model slave of decision D16. |
+| 07 | [Cloudflare control plane](features/07-cloudflare-control-plane/feature.md) | sonnet | MVP | The control plane compiles to wasm, drives a container through fakes, and exposes `ContainerControl` and `ContainerHandle`. |
+| 08 | [Cloudflare Worker and deployment](features/08-cloudflare-worker/feature.md) | sonnet | **MVP-B** | A command runs in a Cloudflare container through `SandboxService` on a Worker; both deploy paths apply one plan; the Worker hosts the `foundation_ai_agentrpc` Durable Object (spec 92 feature 08). |
 | 09 | [libkrun driver](features/09-libkrun-driver/feature.md) | sonnet | 2 | A command runs in a libkrun microVM on Linux and macOS. |
 | 10 | [Docker driver](features/10-docker-driver/feature.md) | sonnet | 2 | A command runs in a Docker container that the control plane starts through the host's Docker Engine; `agent-sandbox` can also run in a container. |
 | 11 | [Nested sandboxes](features/11-nested-sandboxes/feature.md) | sonnet | 2 | A slave in a container starts Firecracker microVMs in it. |
@@ -680,7 +686,7 @@ Each item becomes a GitHub issue when feature 06 lands.
 - Cloudflare Sandbox product functions with no call in the Rust `worker` crate: more than
   one image for each class, container snapshots, outbound interception, bucket mounts and
   directory backups (feature 17, section 6.4).
-- The agent-rpc Worker, its bindings and its model path. Spec 83 feature 06 builds them on
+- The ai_agentrpc Worker, its bindings and its model path. Spec 83 feature 06 builds them on
   this spec's container control and deployer.
 
 ## 8. Tests
@@ -750,10 +756,10 @@ out in `ci/packages.toml` with a reason (`.agents` rule 16).
 | D11 | (2026-11-12, superseded 2026-11-25) `agent-slave` first had its own package, because `foundation_deployment_platform` does not build for musl. It now lives in `foundation_sandbox/src/bin/agent_slave.rs`: the `slave` feature alone pulls no TLS library and no Docker client, so the binary builds for musl. Feature 06 section 6.10 keeps an issue open for the exact dependency set. |
 | D12 | (2026-11-12) The Docker driver talks to the Docker Engine of the host and starts containers that hold the slave. The general case is a control plane on the host. A control plane in a Docker container is the operator's choice; it uses the host's Docker socket. |
 | D13 | (2026-11-12) On Cloudflare the control plane runs `agent-slave` in Cloudflare containers. There is no nested case there. |
-| D16 | (2026-11-25) On Cloudflare the slave may also be another Durable Object (DO). That DO answers `SlaveService` with agent turns against OpenRouter or the Cloudflare Model API, so a model runtime is a sandbox with the same RPC surface. The driver id is `cloudflare-do`. It is **not** an isolation boundary; it shares feature 07 (library) and feature 08 (Worker classes) with the Cloudflare container. |
+| D16 | (2026-11-25, **superseded 2026-11-28 by [spec 92 feature 08](../92-sandbox-and-agent-rpc-closure/features/08-ai-agentrpc-rename-and-layering/feature.md)**) The earlier text made a model runtime a second DO that answers `SlaveService`, so a model runtime was a sandbox with the same RPC surface, with driver id `cloudflare-do`. The useful part stays: a model runtime may be a DO. The wrong part goes: it is not a sandbox, and a turn does not travel on `exec`. The DO class hosts the `foundation_ai_agentrpc` service. The capability channel is `GetCapabilities`, and `SlaveInfo` gains no model field. |
 | D14 | (2026-11-12) The Docker Sandboxes product is not ready. Feature 16 is a draft and not a must have. It is not scheduled, and no milestone needs it. |
 | D15 | (2026-11-14) Spec 77 owns Cloudflare container control and Cloudflare deployment. `foundation_deployment_cloudflare` is the primary deploy path; the manual `wrangler` adapter is a supported fallback. Both apply one `DeploymentPlan`. Spec 83 feature 06 consumes these surfaces and builds the agent-rpc Worker on them. |
-| D16 | (2026-11-15) The target vocabulary is two levels with the same shape: `SandboxProvider` and `SandboxHandle`, `ContainerControl` and `ContainerHandle` (section 6.0). The old control trait is `SandboxProvider`; the old handle struct is `SandboxHandle`; the old id-policy enum of feature 02 is `SandboxIdPolicy`, because `IdSource` is the spec 84 trait. Feature 06's deployment adapter is `SandboxDeploymentProvider` with the handle `SandboxDeploymentHandle`, so it does not clash with the control. Every outside caller takes a reference to the wrapper of section 6.0 (the concrete type, or `&dyn Platform` when a function serves several parts). `foundation_context` gets no change. |
+| D19 | (2026-11-15, renumbered 2026-11-28 from a duplicate D16) The target vocabulary is two levels with the same shape: `SandboxProvider` and `SandboxHandle`, `ContainerControl` and `ContainerHandle` (section 6.0). The old control trait is `SandboxProvider`; the old handle struct is `SandboxHandle`; the old id-policy enum of feature 02 is `SandboxIdPolicy`, because `IdSource` is the spec 84 trait. Feature 06's deployment adapter is `SandboxDeploymentProvider` with the handle `SandboxDeploymentHandle`, so it does not clash with the control. Every outside caller takes a reference to the wrapper of section 6.0 (the concrete type, or `&dyn Platform` when a function serves several parts). `foundation_context` gets no change. |
 | D17 | (2026-11-15) The secret and the bearer check come from spec 86 (`Secret`, `extract_bearer_token`, `Secret::ct_eq`). This spec defines neither. Mutual TLS comes from spec 87; the native listener may add it, and a Worker uses `CfMtlsAuth`. The wasm gaps (the streaming client, the streaming bridges and sink, `StubHttpClient`) come from spec 85; the transport is `H1Transport` on every host. |
 | D18 | (2026-11-27) The owner rejected feature 16 (the Docker Sandboxes product driver, `sbx`). The product is not stable, and no other feature needs it. The feature file keeps its history with `status: rejected`. |
 

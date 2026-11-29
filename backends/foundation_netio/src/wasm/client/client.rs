@@ -16,17 +16,18 @@
 //! Streaming request bodies are bridged to JS `ReadableStream` via
 //! valtron's `iterator_to_readable_stream`.
 //! Async methods are canonical. The sync `send_sse` returns a lazy stream that
-//! spawns the fetch on first poll; the sync `send` is unsupported (it would block
-//! the isolate) and returns an error pointing at `send_async`.
+//! starts and polls the fetch on demand; its promise waker reaches the valtron
+//! consumer that parks on it. The sync `send` is unsupported (it would block the
+//! isolate) and returns an error pointing at `send_async`.
 
+use core::task::Poll;
 use std::sync::Arc;
 
-use concurrent_queue::ConcurrentQueue;
 use foundation_compact::SendWrapper;
 use foundation_core::io::readers::Data;
 use foundation_core::valtron::js_stream;
 use foundation_core::valtron::{
-    Stream, StreamIteratorExt, WakeCallback, WakeRegistry, WakeResult, WakeableStream,
+    Stream, StreamIteratorExt, WakeCallback, WakeResult, WakeableStream,
 };
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -44,6 +45,7 @@ use crate::shared::http::{
 };
 
 use super::headers::{simple_headers_to_web_sys, web_sys_headers_to_simple};
+use super::host_future::InlineHostFuture;
 use super::stream::{WasmByteStream, WasmSseIterator};
 use super::tasks::WasmHttpExchangeTask;
 
@@ -170,8 +172,9 @@ impl HttpClient for FetchHttpClient {
         let max_redirects = self.config.max_redirects;
         let body_queue_chunks = self.config.body_queue_chunks;
         let max_body_size = self.config.max_body_size;
-        // Lazy: the fetch is spawned via `spawn_local` on the first poll, so the
-        // single-threaded wasm isolate is never blocked waiting on the fetch.
+        // Lazy: the fetch starts on the first poll and is polled inline with a
+        // registry-backed waker, so the single-threaded wasm isolate is never
+        // blocked waiting on the fetch and the promise wake reaches the caller.
         Ok(Box::new(LazySseIterator::new(
             req,
             max_redirects,
@@ -195,10 +198,10 @@ impl HttpClient for FetchHttpClient {
 ///
 /// Builds the web request, performs the `fetch`, checks the status, and wraps the
 /// response body in a [`WasmSseIterator`]. Extracted as a free async fn so the async
-/// `send_sse_async` seam and the lazy `send_sse` (`LazySseIterator` via
-/// `spawn_local`) drive the identical path. It holds `web_sys` types across
-/// `.await`s, so the future is `!Send` — `send_sse_async` wraps it in
-/// `SendWrapper`, while `spawn_local` needs no `Send` bound.
+/// `send_sse_async` seam and the lazy `send_sse` (`LazySseIterator` polls it
+/// inline) drive the identical path. It holds `web_sys` types across `.await`s,
+/// so the future is `!Send` — `send_sse_async` wraps it in `SendWrapper`, while
+/// the inline poll keeps it on the one wasm thread.
 async fn fetch_sse(
     req: PreparedRequest,
     max_redirects: u8,
@@ -229,25 +232,24 @@ async fn fetch_sse(
 /// Lazy SSE iterator for the wasm sync `send_sse` path.
 ///
 /// WHY: `send_sse` must not block the single-threaded wasm isolate. It returns
-/// this iterator immediately and defers the `fetch` to `spawn_local` on the first
-/// poll, so the JS event loop keeps turning while the fetch is in flight.
+/// this iterator immediately and starts the fetch on the first poll, so the JS
+/// event loop keeps turning while the fetch is in flight.
 ///
-/// WHAT: On first `next()` it spawns the fetch, then yields
-/// `Pending(Connecting)` / `Wait` until the fetch resolves, then flattens the body
-/// [`WasmSseIterator`]. A fetch failure surfaces as `Pending(Failed(msg))` then
-/// `None`.
+/// WHAT: On first `next()` it starts the fetch and yields
+/// `Pending(Connecting)`; then `Wait` until the fetch resolves, then flattens the
+/// body [`WasmSseIterator`]. A fetch failure surfaces as `Pending(Failed(msg))`
+/// then `None`.
 ///
-/// HOW: The fetch task pushes its result into a shared `ConcurrentQueue` and fires
-/// a [`WakeRegistry`]; the iterator pops that queue on each poll. Before the body
-/// iterator exists, `wake` registers on the fetch registry; after, it delegates to
-/// the body iterator's own registry.
+/// HOW: The fetch future is polled inline by [`InlineHostFuture`], whose waker
+/// fires a `WakeRegistry`. `wake` registers on that registry before the body
+/// exists, and delegates to the body iterator's registry after. The promise wake
+/// therefore reaches the valtron task that parked on this iterator.
 struct LazySseIterator {
     req: Option<PreparedRequest>,
     max_redirects: u8,
     body_queue_chunks: usize,
     max_body_size: Option<u64>,
-    outcome: Arc<ConcurrentQueue<Result<WasmSseIterator, HttpClientError>>>,
-    wake: Arc<WakeRegistry>,
+    fetch: Option<InlineHostFuture<Result<WasmSseIterator, HttpClientError>>>,
     inner: Option<WasmSseIterator>,
     started: bool,
     failed: Option<String>,
@@ -265,34 +267,49 @@ impl LazySseIterator {
             max_redirects,
             body_queue_chunks,
             max_body_size,
-            outcome: Arc::new(ConcurrentQueue::unbounded()),
-            wake: Arc::new(WakeRegistry::new()),
+            fetch: None,
             inner: None,
             started: false,
             failed: None,
         }
     }
 
-    fn spawn_fetch(&mut self) {
+    fn start_fetch(&mut self) {
         let req = self
             .req
             .take()
-            .expect("LazySseIterator fetch spawned twice");
-        let outcome = Arc::clone(&self.outcome);
-        let wake = Arc::clone(&self.wake);
-        let max_redirects = self.max_redirects;
-        let body_queue_chunks = self.body_queue_chunks;
-        let max_body_size = self.max_body_size;
-        wasm_bindgen_futures::spawn_local(async move {
-            let result = fetch_sse(req, max_redirects, body_queue_chunks, max_body_size).await;
-            let _ = outcome.push(result);
-            wake.fire();
-        });
+            .expect("LazySseIterator fetch started twice");
+        self.fetch = Some(InlineHostFuture::new(fetch_sse(
+            req,
+            self.max_redirects,
+            self.body_queue_chunks,
+            self.max_body_size,
+        )));
+    }
+
+    /// Poll the fetch. Returns the stream item when it produced one, or `None`
+    /// while the fetch is still in flight.
+    fn poll_fetch(&mut self) -> Option<Stream<ParseResult, SseProgress>> {
+        let polled = self.fetch.as_mut()?.poll();
+        match polled {
+            Poll::Ready(Ok(iter)) => {
+                self.fetch = None;
+                self.inner = Some(iter);
+                self.inner.as_mut().and_then(|inner| inner.next())
+            }
+            Poll::Ready(Err(error)) => {
+                self.fetch = None;
+                let msg = error.to_string();
+                self.failed = Some(msg.clone());
+                Some(Stream::Pending(SseProgress::Failed(msg)))
+            }
+            Poll::Pending => None,
+        }
     }
 }
 
-// SAFETY: wasm32 is single-threaded; the `!Send` `WakeRegistry` callbacks and the
-// spawned fetch task are only ever touched from that one thread.
+// SAFETY: wasm32 is single-threaded; the `!Send` fetch future and the
+// `WakeRegistry` callbacks are only ever touched from that one thread.
 unsafe impl Send for LazySseIterator {}
 
 impl Iterator for LazySseIterator {
@@ -304,46 +321,52 @@ impl Iterator for LazySseIterator {
             return None;
         }
 
-        // First poll: spawn the fetch and report "connecting".
-        if !self.started {
-            self.started = true;
-            self.spawn_fetch();
-            return Some(Stream::Pending(SseProgress::Connecting));
-        }
-
         // Fetch resolved successfully: flatten the body iterator.
         if let Some(inner) = &mut self.inner {
             return inner.next();
         }
 
-        // Fetch still pending or just resolved: check the outcome queue.
-        match self.outcome.pop() {
-            Ok(Ok(iter)) => {
-                self.inner = Some(iter);
-                self.inner.as_mut().and_then(|inner| inner.next())
-            }
-            Ok(Err(e)) => {
-                let msg = e.to_string();
-                self.failed = Some(msg.clone());
-                Some(Stream::Pending(SseProgress::Failed(msg)))
-            }
-            Err(_) => Some(Stream::Wait),
+        // First poll: start the fetch and report "connecting". The poll below
+        // primes the request and registers the promise waker.
+        if !self.started {
+            self.started = true;
+            self.start_fetch();
+            return self
+                .poll_fetch()
+                .or(Some(Stream::Pending(SseProgress::Connecting)));
         }
+
+        // Later polls: a resolved fetch yields its first body item; otherwise
+        // the iterator parks on the fetch's wake registry.
+        self.poll_fetch().or(Some(Stream::Wait))
     }
 }
 
 impl WakeableStream for LazySseIterator {
+    /// `next()` polls the fetch future, so a `Wait` means the host promise is
+    /// still in flight and the async consumer must re-drive within its budget
+    /// before it parks on the wake.
+    fn drives_its_producer(&self) -> bool {
+        true
+    }
+
+    /// A re-poll advances the fetch only when its promise settled; the budget in
+    /// the parking adapter bounds the re-polls.
+    fn can_make_progress(&self) -> bool {
+        true
+    }
+
     fn wake(&mut self, cb: WakeCallback) -> WakeResult {
         if let Some(inner) = &mut self.inner {
             inner.wake(cb)
-        } else {
-            self.wake.register(cb);
-            // Register-then-check: a fetch that already resolved will not fire
-            // the registry again, so fire it now.
-            if !self.outcome.is_empty() {
-                self.wake.fire();
-            }
+        } else if let Some(fetch) = &self.fetch {
+            fetch.register(cb);
             WakeResult::Successful
+        } else {
+            // No fetch is in flight and the stream has not failed. A wake cannot
+            // be delivered, so the caller must re-poll instead of parking.
+            let _ = cb;
+            WakeResult::NotSupported
         }
     }
 }
@@ -391,16 +414,20 @@ pub(crate) fn response_from_web(
     // Chromium against the testbed's gzip response, spec 88 feature 03 case 14).
     headers.remove(&SimpleHeader::from("content-encoding".to_string()));
 
-    let body = match resp.body() {
-        Some(stream) => SendSafeBody::Stream(Some(Box::new(WasmByteStream::new(
-            stream,
-            body_queue_chunks,
-            max_body_size,
-        )))),
-        None => SendSafeBody::None,
+    // Attach the read loop's wake registry, so an async collector parks on the
+    // host promise instead of self-waking (issue #1357).
+    let (body, read_wake) = match resp.body() {
+        Some(stream) => {
+            let bytes = WasmByteStream::new(stream, body_queue_chunks, max_body_size);
+            let source = bytes.read_wake_source();
+            (SendSafeBody::Stream(Some(Box::new(bytes))), Some(source))
+        }
+        None => (SendSafeBody::None, None),
     };
 
-    Ok(SimpleResponse::new(status, headers, body))
+    Ok(SimpleResponse::with_read_wake(
+        status, headers, body, read_wake,
+    ))
 }
 
 pub(crate) fn build_web_request(

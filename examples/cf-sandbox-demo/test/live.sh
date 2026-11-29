@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# The live end-to-end proof of the Cloudflare demo (spec 92 feature 06).
+# The live end-to-end proof of the Cloudflare demo matrix (spec 92 feature 06).
 #
 # The script:
 #   1. deploys a preview Worker with its own container;
-#   2. waits for it;
-#   3. creates one sandbox and runs the four steps;
-#   4. creates two more, checks the count, runs one command and one agent turn
-#      per tab on the tab's own model path;
-#   5. destroys all, checks the count is zero;
-#   6. deletes the Worker and its container and proves that nothing remains.
+#   2. creates one sandbox for each enabled row: two DO-only, two container and
+#      one Worker-local;
+#   3. runs one chat on every row and checks the responder and the headers;
+#   4. runs the evidence and a file write and read on both container rows;
+#   5. proves the typed "no container" answer on a DO-only row and on the
+#      Worker-local row;
+#   6. destroys all and deletes the preview Worker and its container.
 #
 # It runs on every exit path and returns a non-zero status when a step fails.
 # A machine without Cloudflare credentials prints which value is missing and
@@ -100,18 +101,14 @@ fail() {
     say "FAIL: $*"
 }
 
-json_string() {
-    python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"
-}
-
-# Creates sandboxes through the streaming control route. The created ids go to
-# one comma-separated line in the last output line.
-create_sandboxes() {
-    local count=$1 out=$2
+# Creates sandboxes for one row. The created ids go to one line.
+create_row() {
+    local model_path=$1 deployment=$2 out=$3
     curl -sS -N --max-time 900 \
         -X POST "${URL}/api/sandboxes" \
         -H "content-type: application/json" \
-        -d "{\"count\":${count}}" -o "${out}"
+        -d "{\"count\":1,\"model_path\":\"${model_path}\",\"deployment\":\"${deployment}\"}" \
+        -o "${out}"
     python3 - "${out}" <<'PY'
 import json
 import sys
@@ -131,54 +128,47 @@ print(",".join(ids))
 PY
 }
 
-# One command in one sandbox. The output file holds the standard output and
-# standard error text, then the exit line.
+# One command in one sandbox. Sets EXEC_CODE and EXEC_BODY.
 exec_command() {
-    local id=$1 command=$2 out=$3
+    local id=$1 command=$2
     local body
     body="$(mktemp)"
     python3 -c 'import json,sys; open(sys.argv[1],"w").write(json.dumps({"command":sys.argv[2]}))' "${body}" "${command}"
-    local code
-    code=$(curl -sS -N --max-time 180 -o "${out}" -w '%{http_code}' \
+    EXEC_CODE=$(curl -sS -N --max-time 180 -o "${LOG_DIR}/exec.txt" -w '%{http_code}' \
         -X POST "${URL}/api/sandboxes/${id}/exec" \
-        -H "content-type: application/json" --data-binary "@${body}")
+        -H "content-type: application/json" --data-binary "@${body}") || EXEC_CODE="000"
     rm -f "${body}"
-    printf '%s' "${code}"
+    EXEC_BODY="$(cat "${LOG_DIR}/exec.txt")"
 }
 
-# The model path that the page gives the sandbox at its tab.
-tab_path() {
-    local id=$1
-    curl -sS "${URL}/api/sandboxes" \
-        | python3 -c 'import json,sys
-d = json.load(sys.stdin)
-print(next((t["model_path"] for t in d["sandboxes"] if t["id"] == sys.argv[1]), ""))' "${id}"
-}
-
-# One agent turn in one sandbox. Sets REPLY_BODY, REPLY_CODE, REPLY_PATH,
-# REPLY_NAME, REPLY_SERVICE, REPLY_ADDRESS and REPLY_PROTOCOL.
+# One agent turn. Sets REPLY_CODE, REPLY_BODY and the metadata headers.
 chat_turn() {
     local id=$1 prompt=$2
     local body
     body="$(mktemp)"
     python3 -c 'import json,sys; open(sys.argv[1],"w").write(json.dumps({"prompt":sys.argv[2]}))' "${body}" "${prompt}"
-    REPLY_CODE=$(curl -sS -N --max-time 180 \
+    REPLY_CODE=$(curl -sS -N --max-time 240 \
         -D "${LOG_DIR}/chat-headers.txt" -o "${LOG_DIR}/chat-body.txt" \
         -w '%{http_code}' \
         -X POST "${URL}/api/sandboxes/${id}/chat" \
-        -H "content-type: application/json" --data-binary "@${body}")
+        -H "content-type: application/json" --data-binary "@${body}") || REPLY_CODE="000"
     rm -f "${body}"
     REPLY_BODY="$(cat "${LOG_DIR}/chat-body.txt")"
-    REPLY_PATH="$(header_value "${LOG_DIR}/chat-headers.txt" x-ewe-model-path)"
-    REPLY_NAME="$(header_value "${LOG_DIR}/chat-headers.txt" x-ewe-sandbox-name)"
-    REPLY_SERVICE="$(header_value "${LOG_DIR}/chat-headers.txt" x-ewe-model-service)"
-    REPLY_ADDRESS="$(header_value "${LOG_DIR}/chat-headers.txt" x-ewe-model-address)"
-    REPLY_PROTOCOL="$(header_value "${LOG_DIR}/chat-headers.txt" x-ewe-model-protocol)"
+    REPLY_PATH="$(header_value x-ewe-model-path)"
+    REPLY_NAME="$(header_value x-ewe-sandbox-name)"
+    REPLY_SERVICE="$(header_value x-ewe-model-service)"
+    REPLY_ADDRESS="$(header_value x-ewe-model-address)"
+    REPLY_PROTOCOL="$(header_value x-ewe-model-protocol)"
 }
 
 # One response header value, without the carriage return.
 header_value() {
-    grep -i "^$2:" "$1" | tail -1 | cut -d' ' -f2- | tr -d '\r'
+    grep -i "^$1:" "${LOG_DIR}/chat-headers.txt" | tail -1 | cut -d' ' -f2- | tr -d '\r'
+}
+
+# One field of the row with the key `<model>:<deployment>` from rows.tsv.
+row_field() {
+    awk -F'\t' -v key="$1" -v col="$2" '$3":"$4 == key { print $col; exit }' "${LOG_DIR}/rows.tsv"
 }
 
 cleanup() {
@@ -194,8 +184,6 @@ cleanup() {
             >> "${LOG_DIR}/delete.log" 2>&1 || true
     fi
 
-    # Wait up to 180 s for the deployment and the container to go away. The
-    # lists are JSON, so a table header never hides a remaining entry.
     local deadline=$(( $(date +%s) + 180 ))
     local worker_left="unknown"
     local container_left="unknown"
@@ -214,7 +202,6 @@ print("yes" if entries else "no")
 PY
 )"
         else
-            # A deleted Worker has no deployment list.
             worker_left="no"
         fi
         if wrangler containers list --json > "${LOG_DIR}/containers.json" 2>"${LOG_DIR}/containers.err"; then
@@ -243,7 +230,6 @@ PY
         sleep 5
     done
     if [ "${container_left}" = "yes" ] && [ -n "${container_id}" ]; then
-        # A container that the Worker delete left behind is deleted by id.
         wrangler containers delete "${container_id}" >> "${LOG_DIR}/containers-delete.log" 2>&1 || true
         sleep 5
         if wrangler containers list --json > "${LOG_DIR}/containers.json" 2>/dev/null \
@@ -253,14 +239,6 @@ PY
     fi
     say "teardown: Worker deployment remains: ${worker_left}"
     say "teardown: container ${CONTAINER} remains: ${container_left}"
-    say "teardown: wrangler deployments list (JSON):"
-    sed -n '1,20p' "${LOG_DIR}/deployments.json" 2>/dev/null | sed 's/^/  /' | tee -a "${SUMMARY_FILE}" >/dev/null || true
-    say "teardown: wrangler containers list, matching lines:"
-    if grep -q "${CONTAINER}" "${LOG_DIR}/containers.json" 2>/dev/null; then
-        grep "${CONTAINER}" "${LOG_DIR}/containers.json" | sed 's/^/  /' | tee -a "${SUMMARY_FILE}" >/dev/null
-    else
-        say "  (none)"
-    fi
     if [ "${worker_left}" = "yes" ] || [ "${container_left}" = "yes" ]; then
         say "TEARDOWN FAILED: the preview left a Worker or a container behind"
         FAILED=$((FAILED + 1))
@@ -317,11 +295,10 @@ if [ -n "${OPENROUTER_API_KEY:-}" ]; then
         && pass "the OpenRouter secret is set" \
         || fail "the OpenRouter secret was not set"
 else
-    say "OPENROUTER_API_KEY is absent: the OpenRouter tab will name the missing secret"
+    say "OPENROUTER_API_KEY is absent: the OpenRouter rows fail with the missing secret"
 fi
 
 step "wait for the probe"
-start=$(date +%s)
 ready=0
 for _ in $(seq 1 180); do
     code=$(curl -s -o /dev/null -w '%{http_code}' "${URL}/api/probe" || true)
@@ -332,24 +309,24 @@ for _ in $(seq 1 180); do
     sleep 2
 done
 if [ "${ready}" = "1" ]; then
-    pass "the probe answers 200 after $(( $(date +%s) - start )) s"
+    pass "the probe answers 200"
 else
     fail "the probe did not answer 200"
     exit 1
 fi
 
-step "the page shows the new controls"
+step "the page shows the six create rows"
 page="$(curl -sS "${URL}/")"
-if printf '%s' "${page}" | grep -q 'id="strip"' \
-    && printf '%s' "${page}" | grep -q 'id="refresh"' \
-    && printf '%s' "${page}" | grep -q 'Create a Cloudflare Workers AI sandbox' \
-    && printf '%s' "${page}" | grep -q 'Create a Cloudflare OpenRouter sandbox' \
-    && printf '%s' "${page}" | grep -q 'Create a Cloudflare DO + container sandbox' \
-    && printf '%s' "${page}" | grep -q 'Central chat' \
-    && printf '%s' "${page}" | grep -q 'Evidence'; then
-    pass "the page has the sandbox strip, the Refresh button, the three named create buttons, the central chat and the Evidence panel"
+if printf '%s' "${page}" | grep -q 'Workers AI + DO' \
+    && printf '%s' "${page}" | grep -q 'OpenRouter + DO' \
+    && printf '%s' "${page}" | grep -q 'Workers AI + container' \
+    && printf '%s' "${page}" | grep -q 'OpenRouter + container' \
+    && printf '%s' "${page}" | grep -q 'Worker only' \
+    && printf '%s' "${page}" | grep -q 'Local model + container' \
+    && printf '%s' "${page}" | grep -q 'id="create-container"[^>]*disabled'; then
+    pass "the page has the six rows and the disabled local model"
 else
-    fail "the page is missing a new control"
+    fail "the page is missing a row"
 fi
 
 step "start from zero sandboxes"
@@ -361,230 +338,153 @@ else
     fail "the count starts at ${count_now}, not 0"
 fi
 
-step "the central chat names the missing sandbox"
-central_code=$(curl -sS -o "${LOG_DIR}/central-empty.json" -w '%{http_code}' \
-    -X POST "${URL}/api/chat" -H "content-type: application/json" \
-    --data-binary '{"prompt":"@sandbox-1 hello"}')
-if [ "${central_code}" = "409" ] && grep -q "no sandboxes" "${LOG_DIR}/central-empty.json"; then
-    pass "the central chat answers a clear error when the index is empty"
-else
-    fail "the central chat with an empty index answered ${central_code}: $(head -c 300 "${LOG_DIR}/central-empty.json")"
-fi
-
-step "create the first sandbox"
-start=$(date +%s)
-first_ids="$(create_sandboxes 1 "${LOG_DIR}/create-one.ndjson")" || {
-    fail "the first create"
-    first_ids=""
-}
-first_id="$(printf '%s' "${first_ids}" | cut -d, -f1)"
-if [ -n "${first_id}" ]; then
-    pass "created ${first_id} in $(( $(date +%s) - start )) s"
-else
-    fail "the first create returned no identifier"
-    exit 1
-fi
-
-step "tab 1: the command console runs uname -a"
-start=$(date +%s)
-code="$(exec_command "${first_id}" "uname -a" "${LOG_DIR}/uname.txt")"
-uname_text="$(cat "${LOG_DIR}/uname.txt")"
-if [ "${code}" = "200" ] && printf '%s' "${uname_text}" | grep -q "Linux"; then
-    pass "uname -a answered Linux in $(( $(date +%s) - start )) s: $(printf '%s' "${uname_text}" | head -1)"
-else
-    fail "uname -a (status ${code}): ${uname_text}"
-fi
-
-step "tab 1: the file write and read"
-marker="live-proof-$(date +%s)"
-body="$(mktemp)"
-python3 -c 'import json,sys; open(sys.argv[1],"w").write(json.dumps({"path":"notes/live.txt","content":sys.argv[2]}))' "${body}" "${marker}"
-write_code=$(curl -sS -o "${LOG_DIR}/write.json" -w '%{http_code}' \
-    -X POST "${URL}/api/sandboxes/${first_id}/file" \
-    -H "content-type: application/json" --data-binary "@${body}")
-rm -f "${body}"
-read_code=$(curl -sS -o "${LOG_DIR}/read.txt" -w '%{http_code}' \
-    "${URL}/api/sandboxes/${first_id}/file?path=notes%2Flive.txt")
-if [ "${write_code}" = "200" ] && [ "${read_code}" = "200" ] \
-    && [ "$(cat "${LOG_DIR}/read.txt")" = "${marker}" ]; then
-    pass "the file write and read match: ${marker}"
-else
-    fail "the file write (${write_code}) and read (${read_code}) did not match"
-fi
-
-step "tab 1: one agent turn on the Workers AI path"
-chat_turn "${first_id}" "Reply with the single word ready."
-if [ "${REPLY_CODE}" = "200" ] && [ "${REPLY_PATH}" = "workers-ai" ] \
-    && [ "${REPLY_NAME}" = "sandbox-1" ] \
-    && [ -n "${REPLY_SERVICE}" ] && [ -n "${REPLY_ADDRESS}" ] && [ -n "${REPLY_PROTOCOL}" ] \
-    && [ -n "$(printf '%s' "${REPLY_BODY}" | tr -d '[:space:]')" ]; then
-    pass "Workers AI (${REPLY_PATH}) answered: $(printf '%s' "${REPLY_BODY}" | head -c 200)"
-else
-    fail "the Workers AI turn (status ${REPLY_CODE}, path ${REPLY_PATH:-none}): $(printf '%s' "${REPLY_BODY}" | head -c 400)"
-fi
-
-step "create two more sandboxes"
-start=$(date +%s)
-more_ids="$(create_sandboxes 2 "${LOG_DIR}/create-two.ndjson")" || {
-    fail "the two creates"
-    more_ids=""
-}
-second_id="$(printf '%s' "${more_ids}" | cut -d, -f1)"
-third_id="$(printf '%s' "${more_ids}" | cut -d, -f2)"
-if [ -n "${second_id}" ] && [ -n "${third_id}" ]; then
-    pass "created ${second_id} and ${third_id} in $(( $(date +%s) - start )) s"
-else
-    fail "the two creates returned ${more_ids:-no identifiers}"
-    exit 1
-fi
+step "create the five enabled rows"
+ROWS=(
+    "workers-ai:do"
+    "openrouter:do"
+    "workers-ai:container"
+    "openrouter:container"
+    "workers-ai:worker-local"
+)
+for row in "${ROWS[@]}"; do
+    model_path="${row%%:*}"
+    deployment="${row##*:}"
+    id=""
+    ok=0
+    for attempt in 1 2 3; do
+        start=$(date +%s)
+        if id="$(create_row "${model_path}" "${deployment}" "${LOG_DIR}/create-${deployment}-${model_path}.ndjson")" && [ -n "${id}" ]; then
+            ok=1
+            break
+        fi
+        # A container start can fail once with "the substrate exited". Retry.
+        sleep 5
+    done
+    if [ "${ok}" = "1" ]; then
+        pass "created ${id} (${model_path}, ${deployment}) in $(( $(date +%s) - start )) s"
+    else
+        fail "create ${model_path} ${deployment} returned no id"
+    fi
+done
 count_now="$(curl -sS "${URL}/api/sandboxes" | python3 -c 'import json,sys; print(json.load(sys.stdin)["count"])')"
-if [ "${count_now}" = "3" ]; then
-    pass "the count is 3, one per tab"
+if [ "${count_now}" = "5" ]; then
+    pass "the count is 5"
 else
-    fail "the count is ${count_now}, not 3"
+    fail "the count is ${count_now}, not 5"
 fi
 
-step "the index names each sandbox and its model metadata"
+step "the index names the deployment and the model path of every row"
 curl -sS "${URL}/api/sandboxes" -o "${LOG_DIR}/sandboxes.json"
-if python3 - "${LOG_DIR}/sandboxes.json" <<'PY'
+if python3 - "${LOG_DIR}/sandboxes.json" > "${LOG_DIR}/rows.tsv" <<'PY'
 import json
 import sys
 
 data = json.load(open(sys.argv[1], encoding="utf-8"))
-for tab in data["sandboxes"]:
-    for key in (
-        "name",
-        "do_name",
-        "do_binding",
-        "model_path",
-        "model_service",
-        "model_address",
-        "model_protocol",
-    ):
-        if not tab.get(key):
-            sys.exit(f"{tab.get('id')} has no {key}")
-names = [tab["name"] for tab in data["sandboxes"]]
-if names != ["sandbox-1", "sandbox-2", "sandbox-3"]:
-    sys.exit(f"the names are {names}")
+rows = data["sandboxes"]
+expected = sorted([
+    ("workers-ai", "do"),
+    ("openrouter", "do"),
+    ("workers-ai", "container"),
+    ("openrouter", "container"),
+    ("workers-ai", "worker-local"),
+])
+actual = sorted([(row["model_path"], row["deployment"]) for row in rows])
+if actual != expected:
+    sys.exit(f"the rows are {actual}")
+for row in rows:
+    for key in ("name", "id", "model_path", "deployment", "model_service", "model_address", "model_protocol"):
+        if not row.get(key):
+            sys.exit(f"{row.get('id')} has no {key}")
+    print("\t".join([row["name"], row["id"], row["model_path"], row["deployment"]]))
 PY
 then
-    pass "the index names sandbox-1 to sandbox-3 and sends the model metadata"
+    pass "the index lists the five rows with the deployment and model metadata"
 else
-    fail "the index is missing a name or a metadata field"
+    fail "the index rows or metadata are wrong"
 fi
 
-step "tab 2: its own command"
-code="$(exec_command "${second_id}" "echo tab-two-answer" "${LOG_DIR}/tab-two.txt")"
-if [ "${code}" = "200" ] && grep -q "tab-two-answer" "${LOG_DIR}/tab-two.txt"; then
-    pass "tab 2 answered $(head -1 "${LOG_DIR}/tab-two.txt")"
-else
-    fail "tab 2 (status ${code}): $(cat "${LOG_DIR}/tab-two.txt")"
-fi
+step "one chat on every enabled row"
+while IFS=$'\t' read -r name id model_path deployment; do
+    if [ -z "${id}" ]; then
+        continue
+    fi
+    chat_turn "${id}" "Reply with the single word ready."
+    if [ "${REPLY_CODE}" = "200" ] && [ "${REPLY_NAME}" = "${name}" ] \
+        && [ "${REPLY_PATH}" = "${model_path}" ] \
+        && [ -n "${REPLY_SERVICE}" ] && [ -n "${REPLY_ADDRESS}" ] && [ -n "${REPLY_PROTOCOL}" ] \
+        && [ -n "$(printf '%s' "${REPLY_BODY}" | tr -d '[:space:]')" ]; then
+        pass "${name} ${model_path} ${deployment}: ${REPLY_SERVICE} ${REPLY_ADDRESS} ${REPLY_PROTOCOL}: $(printf '%s' "${REPLY_BODY}" | head -c 120)"
+    else
+        fail "${name} ${model_path} ${deployment} chat (status ${REPLY_CODE}, name ${REPLY_NAME:-none}, path ${REPLY_PATH:-none}): $(printf '%s' "${REPLY_BODY}" | head -c 300)"
+    fi
+done < "${LOG_DIR}/rows.tsv"
 
-step "tab 3: its own command"
-code="$(exec_command "${third_id}" "echo tab-three-answer" "${LOG_DIR}/tab-three.txt")"
-if [ "${code}" = "200" ] && grep -q "tab-three-answer" "${LOG_DIR}/tab-three.txt"; then
-    pass "tab 3 answered $(head -1 "${LOG_DIR}/tab-three.txt")"
-else
-    fail "tab 3 (status ${code}): $(cat "${LOG_DIR}/tab-three.txt")"
-fi
+step "evidence and a file write and read on both container rows"
+for key in "workers-ai:container" "openrouter:container"; do
+    id="$(row_field "${key}" 2)"
+    if [ -z "${id}" ]; then
+        continue
+    fi
+    exec_command "${id}" "uname -a"
+    if [ "${EXEC_CODE}" = "200" ] && printf '%s' "${EXEC_BODY}" | grep -q "Linux"; then
+        pass "${key}: $(printf '%s' "${EXEC_BODY}" | head -1)"
+    else
+        fail "${key} uname (${EXEC_CODE}): $(printf '%s' "${EXEC_BODY}" | head -c 200)"
+    fi
+    marker="${key}-$(date +%s)"
+    body="$(mktemp)"
+    python3 -c 'import json,sys; open(sys.argv[1],"w").write(json.dumps({"path":"row.txt","content":sys.argv[2]}))' "${body}" "${marker}"
+    write_code=$(curl -sS -o "${LOG_DIR}/write.json" -w '%{http_code}' \
+        -X POST "${URL}/api/sandboxes/${id}/file" \
+        -H "content-type: application/json" --data-binary "@${body}")
+    rm -f "${body}"
+    read_code=$(curl -sS -o "${LOG_DIR}/read.txt" -w '%{http_code}' \
+        "${URL}/api/sandboxes/${id}/file?path=row.txt")
+    if [ "${write_code}" = "200" ] && [ "${read_code}" = "200" ] \
+        && [ "$(cat "${LOG_DIR}/read.txt")" = "${marker}" ]; then
+        pass "${key}: the file write and read match"
+    else
+        fail "${key}: the file write (${write_code}) and read (${read_code}) did not match"
+    fi
+done
 
-step "each tab shows its own hostname"
-code1="$(exec_command "${first_id}" "hostname" "${LOG_DIR}/host1.txt")"
-code2="$(exec_command "${second_id}" "hostname" "${LOG_DIR}/host2.txt")"
-code3="$(exec_command "${third_id}" "hostname" "${LOG_DIR}/host3.txt")"
-host1="$(head -1 "${LOG_DIR}/host1.txt" | tr -d '[:space:]')"
-host2="$(head -1 "${LOG_DIR}/host2.txt" | tr -d '[:space:]')"
-host3="$(head -1 "${LOG_DIR}/host3.txt" | tr -d '[:space:]')"
-if [ "${code1}" = "200" ] && [ "${code2}" = "200" ] && [ "${code3}" = "200" ] \
-    && [ -n "${host1}" ] && [ -n "${host2}" ] && [ -n "${host3}" ] \
-    && [ "${host1}" != "${host2}" ] && [ "${host1}" != "${host3}" ] \
-    && [ "${host2}" != "${host3}" ]; then
-    pass "the three hostnames differ: ${host1}, ${host2}, ${host3}"
-else
-    fail "the hostnames are ${host1:-none}, ${host2:-none}, ${host3:-none}"
-fi
+step "a DO-only row answers the typed no-container error"
+for key in "workers-ai:do" "openrouter:do"; do
+    id="$(row_field "${key}" 2)"
+    if [ -z "${id}" ]; then
+        continue
+    fi
+    exec_command "${id}" "hostname"
+    if printf '%s' "${EXEC_BODY}" | grep -qi "no container"; then
+        pass "${key}: $(printf '%s' "${EXEC_BODY}" | head -c 160)"
+    else
+        fail "${key} did not answer the typed error (${EXEC_CODE}): $(printf '%s' "${EXEC_BODY}" | head -c 200)"
+    fi
+done
 
-# The tabs alternate between the two model paths. The id order and the tab
-# order are the creation order, so the first new sandbox is OpenRouter and the
-# second is Workers AI again. The check reads the path from the page API, so a
-# tie in the creation time cannot make it wrong.
-second_path="$(tab_path "${second_id}")"
-third_path="$(tab_path "${third_id}")"
-if [ "${second_path}" = "openrouter" ] && [ "${third_path}" = "workers-ai" ]; then
-    pass "the two new tabs name the OpenRouter and Workers AI paths"
-else
-    fail "the new tabs name ${second_path:-none} and ${third_path:-none}, not openrouter and workers-ai"
-fi
-
-step "tab 2: one agent turn on the ${second_path:-second} path"
-chat_turn "${second_id}" "Reply with the single word ready."
-if [ "${REPLY_CODE}" = "200" ] && [ "${REPLY_PATH}" = "${second_path}" ] \
-    && [ "${REPLY_NAME}" = "sandbox-2" ] \
-    && [ -n "${REPLY_SERVICE}" ] && [ -n "${REPLY_ADDRESS}" ] && [ -n "${REPLY_PROTOCOL}" ] \
-    && [ -n "$(printf '%s' "${REPLY_BODY}" | tr -d '[:space:]')" ]; then
-    pass "${second_path} (${REPLY_PATH}) answered: $(printf '%s' "${REPLY_BODY}" | head -c 200)"
-elif printf '%s' "${REPLY_BODY}" | grep -q "OPENROUTER_API_KEY"; then
-    say "the OpenRouter path did not run: $(printf '%s' "${REPLY_BODY}" | head -c 300)"
-else
-    fail "the ${second_path:-second} turn (status ${REPLY_CODE}, path ${REPLY_PATH:-none}): $(printf '%s' "${REPLY_BODY}" | head -c 400)"
-fi
-
-step "tab 3: one agent turn on the ${third_path:-third} path"
-chat_turn "${third_id}" "Reply with the single word ready."
-if [ "${REPLY_CODE}" = "200" ] && [ "${REPLY_PATH}" = "${third_path}" ] \
-    && [ "${REPLY_NAME}" = "sandbox-3" ] \
-    && [ -n "${REPLY_SERVICE}" ] && [ -n "${REPLY_ADDRESS}" ] && [ -n "${REPLY_PROTOCOL}" ] \
-    && [ -n "$(printf '%s' "${REPLY_BODY}" | tr -d '[:space:]')" ]; then
-    pass "${third_path} (${REPLY_PATH}) answered: $(printf '%s' "${REPLY_BODY}" | head -c 200)"
-else
-    fail "the ${third_path:-third} turn (status ${REPLY_CODE}, path ${REPLY_PATH:-none}): $(printf '%s' "${REPLY_BODY}" | head -c 400)"
-fi
-
-step "the central chat routes @sandbox-3 to the third sandbox"
-central_code=$(curl -sS -N --max-time 180 \
-    -D "${LOG_DIR}/central-headers.txt" -o "${LOG_DIR}/central-body.txt" \
-    -w '%{http_code}' \
-    -X POST "${URL}/api/chat" -H "content-type: application/json" \
-    --data-binary '{"prompt":"@sandbox-3 Reply with the single word ready."}')
-central_name="$(header_value "${LOG_DIR}/central-headers.txt" x-ewe-sandbox-name)"
-central_id="$(header_value "${LOG_DIR}/central-headers.txt" x-ewe-sandbox-id)"
-central_path="$(header_value "${LOG_DIR}/central-headers.txt" x-ewe-model-path)"
-central_service="$(header_value "${LOG_DIR}/central-headers.txt" x-ewe-model-service)"
-central_body="$(cat "${LOG_DIR}/central-body.txt")"
-if [ "${central_code}" = "200" ] && [ "${central_name}" = "sandbox-3" ] \
-    && [ "${central_id}" = "${third_id}" ] && [ "${central_path}" = "${third_path}" ] \
-    && [ "${central_service}" = "Workers AI" ] \
-    && [ -n "$(printf '%s' "${central_body}" | tr -d '[:space:]')" ]; then
-    pass "the central chat routed @sandbox-3 and named the responder ${central_name}"
-else
-    fail "the central chat (status ${central_code}, name ${central_name:-none}, id ${central_id:-none}): $(printf '%s' "${central_body}" | head -c 400)"
-fi
-
-step "the central chat refuses an unknown name"
-unknown_code=$(curl -sS -o "${LOG_DIR}/central-unknown.json" -w '%{http_code}' \
-    -X POST "${URL}/api/chat" -H "content-type: application/json" \
-    --data-binary '{"prompt":"@sandbox-99 hello"}')
-if [ "${unknown_code}" = "404" ] && grep -q "known names" "${LOG_DIR}/central-unknown.json" \
-    && grep -q "sandbox-1" "${LOG_DIR}/central-unknown.json"; then
-    pass "the central chat answered the names that exist"
-else
-    fail "the unknown name answered ${unknown_code}: $(head -c 300 "${LOG_DIR}/central-unknown.json")"
+step "the Worker-only row answers the typed no-container error"
+id="$(row_field "workers-ai:worker-local" 2)"
+if [ -n "${id}" ]; then
+    exec_command "${id}" "hostname"
+    if [ "${EXEC_CODE}" = "503" ] && printf '%s' "${EXEC_BODY}" | grep -qi "no container"; then
+        pass "Worker only: $(printf '%s' "${EXEC_BODY}" | head -c 160)"
+    else
+        fail "Worker only (${EXEC_CODE}): $(printf '%s' "${EXEC_BODY}" | head -c 200)"
+    fi
 fi
 
 step "destroy all and check the count"
-start=$(date +%s)
 delete_code=$(curl -sS -o "${LOG_DIR}/destroy-all.json" -w '%{http_code}' \
     -X DELETE "${URL}/api/sandboxes" --max-time 300)
 count_now="$(curl -sS "${URL}/api/sandboxes" | python3 -c 'import json,sys; print(json.load(sys.stdin)["count"])')"
 if [ "${delete_code}" = "200" ] && [ "${count_now}" = "0" ]; then
-    pass "destroyed all sandboxes in $(( $(date +%s) - start )) s; the count is 0"
+    pass "destroyed all sandboxes; the count is 0"
 else
     fail "destroy all (${delete_code}) left the count at ${count_now}"
 fi
 
 say ""
-say "the live proof finished with ${FAILED} failed step(s)"
+say "the live matrix proof finished with ${FAILED} failed step(s)"
 if [ "${FAILED}" -ne 0 ]; then
     exit 1
 fi

@@ -11,7 +11,7 @@ use worker::{Env, Request, Response};
 
 use crate::agent::{self, ModelPath};
 use crate::config::DemoConfig;
-use crate::sandbox;
+use crate::{do_agent, sandbox, worker_local};
 
 /// One control API request.
 pub async fn handle(
@@ -44,6 +44,33 @@ pub async fn handle(
         (worker::Method::Post, ["sandboxes", id, "chat"]) => {
             chat(&mut request, &env, config, id).await
         }
+        // The Worker-local deployment option: no Durable Object, no container.
+        (worker::Method::Post, ["worker-local", "roundtrip"]) => {
+            worker_local_roundtrip(&env, config).await
+        }
+        (worker::Method::Post, ["worker-local", "sandboxes"]) => {
+            worker_local_create(&env, config).await
+        }
+        (worker::Method::Get, ["worker-local", "sandboxes"]) => {
+            worker_local_list(&env, config).await
+        }
+        (worker::Method::Get, ["worker-local", "sandboxes", id]) => {
+            worker_local_get(&env, config, id).await
+        }
+        (worker::Method::Post, ["worker-local", "sandboxes", id, "exec"]) => {
+            worker_local_exec(&mut request, &env, config, id).await
+        }
+        // The Durable Object deployment option: the agent runtime runs inside
+        // the sandbox Durable Object, with no container.
+        (worker::Method::Post, ["do-agent", "capabilities"]) => {
+            do_agent_capabilities(&mut request, &env, config).await
+        }
+        (worker::Method::Post, ["do-agent", "create"]) => {
+            do_agent_create(&mut request, &env, config).await
+        }
+        (worker::Method::Post, ["do-agent", "chat"]) => {
+            do_agent_chat(&mut request, &env, config).await
+        }
         _ => not_found(),
     }
 }
@@ -59,9 +86,38 @@ fn probe() -> worker::Result<Response> {
     }))
 }
 
+/// Every sandbox of this demo, from the shared index.
+///
+/// The Worker-local create writes its entry to the same index, so a later
+/// request in another isolate still sees the row. There is no Durable Object
+/// for that sandbox.
+///
+/// # Errors
+/// The text of a failed call.
+async fn all_sandboxes(
+    env: &Env,
+    config: &DemoConfig,
+) -> Result<Vec<sandbox::Sandbox>, String> {
+    sandbox::list(env, config).await
+}
+
+/// The deployment option of one sandbox in the shared index.
+async fn deployment_of(
+    env: &Env,
+    config: &DemoConfig,
+    id: &foundation_sandbox::shared::ids::SandboxId,
+) -> Option<sandbox::Deployment> {
+    all_sandboxes(env, config)
+        .await
+        .ok()?
+        .into_iter()
+        .find(|sandbox| &sandbox.id == id)
+        .map(|sandbox| sandbox.deployment)
+}
+
 /// `GET /api/sandboxes`: the count and one tab per sandbox.
 async fn list(env: &Env, config: &DemoConfig) -> worker::Result<Response> {
-    let sandboxes = match sandbox::list(env, config).await {
+    let sandboxes = match all_sandboxes(env, config).await {
         Ok(sandboxes) => sandboxes,
         Err(error) => return error_response(502, &error),
     };
@@ -69,7 +125,7 @@ async fn list(env: &Env, config: &DemoConfig) -> worker::Result<Response> {
         .iter()
         .enumerate()
         .map(|(index, sandbox)| {
-            let path = ModelPath::for_tab(index);
+            let path = sandbox.model_path;
             json!({
                 "index": index + 1,
                 "name": tab_name(index),
@@ -79,6 +135,8 @@ async fn list(env: &Env, config: &DemoConfig) -> worker::Result<Response> {
                 "do_binding": sandbox::SANDBOX_BINDING,
                 "state": sandbox.state,
                 "created_unix_ms": sandbox.created_unix_ms,
+                "deployment": sandbox.deployment.as_str(),
+                "deployment_label": sandbox.deployment.label(),
                 "model_path": path.as_str(),
                 "model_label": path.label(),
                 "model": path.model_name(config),
@@ -101,6 +159,14 @@ struct CreateBody {
     /// How many sandboxes to add. Default 1.
     #[serde(default)]
     count: Option<usize>,
+    /// The model path of each new sandbox: `workers-ai` or `openrouter`.
+    /// Default `workers-ai`.
+    #[serde(default)]
+    model_path: Option<String>,
+    /// The deployment option: `container`, `do` or `worker-local`.
+    /// Default `container`.
+    #[serde(default)]
+    deployment: Option<String>,
 }
 
 /// `POST /api/sandboxes`: creates sandboxes and streams one JSON line per
@@ -112,6 +178,24 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
         Err(message) => return error_response(400, &message),
     };
     let count = body.count.unwrap_or(1);
+    let model_path = match body.model_path.as_deref() {
+        None => ModelPath::WorkersAi,
+        Some(label) => match ModelPath::from_label(label) {
+            Some(path) => path,
+            None => return error_response(400, "model_path must be `workers-ai` or `openrouter`"),
+        },
+    };
+    let deployment = match body.deployment.as_deref() {
+        None | Some("container") => sandbox::Deployment::Container,
+        Some("do") => sandbox::Deployment::Do,
+        Some("worker-local") => sandbox::Deployment::WorkerLocal,
+        Some(_) => {
+            return error_response(
+                400,
+                "deployment must be `container`, `do` or `worker-local`",
+            )
+        }
+    };
     if count == 0 || count > config.max_sandboxes {
         return error_response(
             400,
@@ -121,7 +205,7 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
             ),
         );
     }
-    let current = match sandbox::list(env, config).await {
+    let current = match all_sandboxes(env, config).await {
         Ok(current) => current.len(),
         Err(error) => return error_response(502, &error),
     };
@@ -134,10 +218,36 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
             ),
         );
     }
+    if deployment == sandbox::Deployment::WorkerLocal {
+        let mut events = Vec::new();
+        events.push(line(json!({ "event": "starting", "count": count })));
+        let mut ids = Vec::new();
+        for _ in 0..count {
+            match worker_local::create(env, config).await {
+                Ok(info) => {
+                    ids.push(info.id.clone());
+                    events.push(line(json!({
+                        "event": "created",
+                        "id": info.id,
+                        "count": ids.len(),
+                    })));
+                }
+                Err(message) => {
+                    events.push(line(json!({ "event": "error", "message": message })));
+                    break;
+                }
+            }
+        }
+        events.push(line(json!({ "event": "done", "count": ids.len(), "ids": ids })));
+        let stream = futures::stream::iter(events);
+        return streamed(stream, "application/x-ndjson");
+    }
     let state = CreateState {
         env: env.clone(),
         config: config.clone(),
         remaining: count,
+        model_path,
+        deployment,
         ids: Vec::new(),
         first: true,
         done: false,
@@ -154,7 +264,14 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
             ));
         }
         if state.remaining > 0 {
-            return match sandbox::create(&state.env, &state.config).await {
+            return match sandbox::create(
+                &state.env,
+                &state.config,
+                state.model_path,
+                state.deployment,
+            )
+            .await
+            {
                 Ok(id) => {
                     state.remaining -= 1;
                     state.ids.push(id.to_string());
@@ -189,6 +306,8 @@ struct CreateState {
     env: Env,
     config: DemoConfig,
     remaining: usize,
+    model_path: ModelPath,
+    deployment: sandbox::Deployment,
     ids: Vec<String>,
     first: bool,
     done: bool,
@@ -204,18 +323,23 @@ fn line(value: serde_json::Value) -> Result<Vec<u8>, worker::Error> {
 
 /// `DELETE /api/sandboxes`: stops every sandbox.
 async fn stop_all(env: &Env, config: &DemoConfig) -> worker::Result<Response> {
-    let sandboxes = match sandbox::list(env, config).await {
+    let sandboxes = match all_sandboxes(env, config).await {
         Ok(sandboxes) => sandboxes,
         Err(error) => return error_response(502, &error),
     };
     let mut stopped = 0_usize;
     let mut failures = Vec::new();
     for sandbox in &sandboxes {
-        match sandbox::stop(env, &sandbox.id, config).await {
+        let result = match sandbox.deployment {
+            sandbox::Deployment::WorkerLocal => worker_local::stop(env, config, &sandbox.id).await,
+            sandbox::Deployment::Do | sandbox::Deployment::Container => {
+                sandbox::stop(env, &sandbox.id, config).await
+            }
+        };
+        match result {
             Ok(()) => stopped += 1,
             Err(error) => failures.push(json!({ "id": sandbox.id.as_str(), "error": error })),
         }
-        agent::close_openrouter(sandbox.id.as_str()).await;
     }
     let status = if failures.is_empty() { 200 } else { 500 };
     json_status(status, json!({ "stopped": stopped, "failed": failures }))
@@ -226,11 +350,17 @@ async fn stop(env: &Env, config: &DemoConfig, id: &str) -> worker::Result<Respon
     let Ok(id) = id.parse::<foundation_sandbox::shared::ids::SandboxId>() else {
         return error_response(400, "the sandbox identifier is not valid");
     };
+    if matches!(
+        deployment_of(env, config, &id).await,
+        Some(sandbox::Deployment::WorkerLocal)
+    ) {
+        return match worker_local::stop(env, config, &id).await {
+            Ok(()) => Response::from_json(&json!({ "stopped": id.as_str() })),
+            Err(error) => error_response(502, &error),
+        };
+    }
     match sandbox::stop(env, &id, config).await {
-        Ok(()) => {
-            agent::close_openrouter(id.as_str()).await;
-            Response::from_json(&json!({ "stopped": id.as_str() }))
-        }
+        Ok(()) => Response::from_json(&json!({ "stopped": id.as_str() })),
         Err(error) => error_response(502, &error),
     }
 }
@@ -257,6 +387,12 @@ async fn exec(
         Ok(id) => id,
         Err(response) => return response,
     };
+    if matches!(
+        deployment_of(env, config, &id).await,
+        Some(sandbox::Deployment::WorkerLocal)
+    ) {
+        return error_response(503, "this sandbox has no container");
+    }
     let body: ExecBody = match json_body(request, config.command_max_bytes * 4).await {
         Ok(body) => body,
         Err(message) => return error_response(400, &message),
@@ -317,6 +453,12 @@ async fn write_file(
         Ok(id) => id,
         Err(response) => return response,
     };
+    if matches!(
+        deployment_of(env, config, &id).await,
+        Some(sandbox::Deployment::WorkerLocal)
+    ) {
+        return error_response(503, "this sandbox has no container");
+    }
     let body: FileBody = match json_body(request, config.file_max_bytes * 2).await {
         Ok(body) => body,
         Err(message) => return error_response(400, &message),
@@ -352,6 +494,12 @@ async fn read_file(
         Ok(id) => id,
         Err(response) => return response,
     };
+    if matches!(
+        deployment_of(env, config, &id).await,
+        Some(sandbox::Deployment::WorkerLocal)
+    ) {
+        return error_response(503, "this sandbox has no container");
+    }
     let path = match request.url() {
         Ok(url) => url
             .query_pairs()
@@ -394,26 +542,28 @@ async fn chat(
         Ok(body) => body,
         Err(message) => return error_response(400, &message),
     };
-    let sandboxes = match sandbox::list(env, config).await {
+    let sandboxes = match all_sandboxes(env, config).await {
         Ok(sandboxes) => sandboxes,
         Err(error) => return error_response(502, &error),
     };
     let Some(index) = sandboxes.iter().position(|sandbox| sandbox.id == id) else {
         return error_response(404, "the sandbox is not in the index");
     };
+    let path = sandboxes[index].model_path;
+    let deployment = sandboxes[index].deployment;
     let prompt = match checked_prompt(config, &body.prompt) {
         Ok(prompt) => prompt,
         Err(message) => return error_response(400, &message),
     };
-    run_chat(env, config, index, &id, &tab_name(index), prompt).await
+    run_chat(env, config, path, deployment, &id, &tab_name(index), prompt).await
 }
 
 /// `POST /api/chat`: one agent turn routed by `@name`.
 ///
 /// The body holds the name and the message, for example
-/// `{"prompt": "@sandbox-2 hello"}`. The Worker resolves the name in the
-/// sandbox index and calls that sandbox. An unknown name answers the names
-/// that exist.
+/// `{"prompt": "@sandbox-2 hello"}` or `{"prompt": "@[sandbox-2] hello"}`. The
+/// Worker resolves the name in the sandbox index and calls that sandbox. An
+/// unknown name answers the names that exist.
 async fn central_chat(
     request: &mut Request,
     env: &Env,
@@ -423,7 +573,7 @@ async fn central_chat(
         Ok(body) => body,
         Err(message) => return error_response(400, &message),
     };
-    let sandboxes = match sandbox::list(env, config).await {
+    let sandboxes = match all_sandboxes(env, config).await {
         Ok(sandboxes) => sandboxes,
         Err(error) => return error_response(502, &error),
     };
@@ -435,7 +585,7 @@ async fn central_chat(
         Err(TargetError::MissingHandle) => {
             return error_response(
                 400,
-                "start the message with @name, for example `@sandbox-1 hello`",
+                "start the message with @name or @[name], for example `@sandbox-1 hello`",
             )
         }
         Err(TargetError::UnknownName { handle, known }) => {
@@ -456,7 +606,9 @@ async fn central_chat(
         Err(message) => return error_response(400, &message),
     };
     let id = sandboxes[index].id.clone();
-    run_chat(env, config, index, &id, &tab_name(index), prompt).await
+    let path = sandboxes[index].model_path;
+    let deployment = sandboxes[index].deployment;
+    run_chat(env, config, path, deployment, &id, &tab_name(index), prompt).await
 }
 
 /// The name of the tab and the sandbox at `index` (zero-based).
@@ -481,9 +633,10 @@ enum TargetError {
     EmptyMessage(String),
 }
 
-/// Resolves `@name message` against the sandbox index. On success it returns
-/// the zero-based index and the message. The page calls the sandboxes
-/// `sandbox-1`, `sandbox-2`, and so on. The identifier is also accepted.
+/// Resolves `@name message` or `@[name] message` against the sandbox index.
+/// On success it returns the zero-based index and the message. The page calls
+/// the sandboxes `sandbox-1`, `sandbox-2`, and so on. The identifier is also
+/// accepted.
 fn resolve_target(
     sandboxes: &[sandbox::Sandbox],
     prompt: &str,
@@ -495,9 +648,19 @@ fn resolve_target(
     let Some(rest) = prompt.strip_prefix('@') else {
         return Err(TargetError::MissingHandle);
     };
-    let (handle, message) = match rest.split_once(char::is_whitespace) {
-        Some((handle, message)) => (handle.trim(), message.trim()),
-        None => (rest.trim(), ""),
+    let rest = rest.trim_start();
+    // Two forms: `@name message` and `@[name] message`. The bracket form keeps
+    // a name that a reader would otherwise join to the message.
+    let (handle, message) = if let Some(after) = rest.strip_prefix('[') {
+        let Some((handle, message)) = after.split_once(']') else {
+            return Err(TargetError::MissingHandle);
+        };
+        (handle.trim(), message.trim())
+    } else {
+        match rest.split_once(char::is_whitespace) {
+            Some((handle, message)) => (handle.trim(), message.trim()),
+            None => (rest.trim(), ""),
+        }
     };
     if handle.is_empty() {
         return Err(TargetError::MissingHandle);
@@ -534,25 +697,66 @@ fn checked_prompt(config: &DemoConfig, prompt: &str) -> Result<String, String> {
     Ok(prompt.to_string())
 }
 
-/// One agent turn on the model path of the sandbox at `index`. The answer
+/// One agent turn on the stored model path of one sandbox. The answer
 /// streams. The metadata headers name the path, its service, its address and
 /// its protocol, so the page never guesses them.
+/// The catalog name of the Workers AI binding model in the agent host.
+const AGENT_BINDING_MODEL: &str = "workers-ai-binding";
+
 async fn run_chat(
     env: &Env,
     config: &DemoConfig,
-    index: usize,
+    path: ModelPath,
+    deployment: sandbox::Deployment,
     id: &foundation_sandbox::shared::ids::SandboxId,
     name: &str,
     prompt: String,
 ) -> worker::Result<Response> {
-    let path = ModelPath::for_tab(index);
     let model = path.model_name(config);
+    match deployment {
+        sandbox::Deployment::Do => {
+            // The agent runtime lives in the sandbox Durable Object. The touch
+            // keeps the record alive, and the agent host answers the turn.
+            if let Err(message) = sandbox::touch(env, id, config).await {
+                let response =
+                    error_response(404, &format!("the sandbox is stopped: {message}"))?;
+                return with_chat_headers(response, path, config, &model, id, name);
+            }
+            let agent_model = match path {
+                ModelPath::WorkersAi => AGENT_BINDING_MODEL,
+                ModelPath::OpenRouter => "openrouter",
+            };
+            // A second CreateInstance on the same instance can fail; the chat
+            // then uses the instance that exists. If the chat also fails, both
+            // messages reach the page, so a model selection error is visible.
+            let create = do_agent::create(env, config, id.as_str(), id.as_str(), agent_model).await;
+            return match do_agent::chat(env, config, id.as_str(), id.as_str(), &prompt).await {
+                Ok(response) => with_chat_headers(response, path, config, &model, id, name),
+                Err(message) => {
+                    let detail = match create {
+                        Ok(_) => message,
+                        Err(create_error) => format!("{create_error}; {message}"),
+                    };
+                    let response = error_response(503, &detail)?;
+                    with_chat_headers(response, path, config, &model, id, name)
+                }
+            };
+        }
+        sandbox::Deployment::WorkerLocal => {
+            // The row is in the shared index. The turn runs in this Worker.
+        }
+        sandbox::Deployment::Container => {
+            // The container turn runs in the Worker through foundation_ai.
+            if let Err(message) = sandbox::touch(env, id, config).await {
+                let response =
+                    error_response(404, &format!("the sandbox is stopped: {message}"))?;
+                return with_chat_headers(response, path, config, &model, id, name);
+            }
+        }
+    }
     let result = match path {
         ModelPath::WorkersAi => agent::workers_ai_turn(env, config, &prompt).await,
-        ModelPath::OpenRouter => {
-            let ctx = crate::ctx();
-            agent::openrouter_turn(env, config, &ctx, id.as_str(), &prompt).await
-        }
+        ModelPath::OpenRouter => agent::openrouter_turn(env, config, &prompt).await,
     };
     match result {
         Ok(response) => with_chat_headers(response, path, config, &model, id, name),
@@ -581,6 +785,214 @@ fn with_chat_headers(
     headers.set("x-ewe-sandbox-id", id.as_str())?;
     headers.set("x-ewe-sandbox-name", name)?;
     Ok(response)
+}
+
+/// The note that every Worker-local answer carries.
+const WORKER_LOCAL_NOTE: &str =
+    "the record lives in this Worker isolate; a restart or a new isolate loses it";
+
+/// `POST /api/worker-local/sandboxes`: creates one Worker-local sandbox.
+async fn worker_local_create(env: &Env, config: &DemoConfig) -> worker::Result<Response> {
+    match worker_local::create(env, config).await {
+        Ok(info) => Response::from_json(&json!({
+            "deployment": worker_local::DEPLOYMENT_VALUE,
+            "sandbox": info,
+            "note": WORKER_LOCAL_NOTE,
+        })),
+        Err(message) => error_response(409, &message),
+    }
+}
+
+/// `POST /api/worker-local/roundtrip`: creates a Worker-local sandbox, reads it
+/// back and runs one command, all in this request. A Worker may answer two
+/// requests in two isolates, so one request proves the record.
+async fn worker_local_roundtrip(_env: &Env, config: &DemoConfig) -> worker::Result<Response> {
+    match worker_local::roundtrip(config).await {
+        Ok(result) => {
+            let same_id = result.created.id == result.read_back.id;
+            let driver = result.read_back.driver;
+            let state = result.read_back.state;
+            Response::from_json(&json!({
+                "deployment": worker_local::DEPLOYMENT_VALUE,
+                "created": result.created,
+                "read_back": result.read_back,
+                "same_id": same_id,
+                "driver": driver,
+                "state": state,
+                "command_error": result.command_error,
+                "note": WORKER_LOCAL_NOTE,
+            }))
+        }
+        Err(message) => error_response(502, &message),
+    }
+}
+
+/// `GET /api/worker-local/sandboxes`: lists the Worker-local sandboxes.
+async fn worker_local_list(_env: &Env, config: &DemoConfig) -> worker::Result<Response> {
+    match worker_local::list(config).await {
+        Ok(sandboxes) => Response::from_json(&json!({
+            "deployment": worker_local::DEPLOYMENT_VALUE,
+            "count": sandboxes.len(),
+            "sandboxes": sandboxes,
+            "note": WORKER_LOCAL_NOTE,
+        })),
+        Err(message) => error_response(502, &message),
+    }
+}
+
+/// `GET /api/worker-local/sandboxes/<id>`: reads one Worker-local sandbox back.
+async fn worker_local_get(_env: &Env, config: &DemoConfig, id: &str) -> worker::Result<Response> {
+    let id = match parse_id(id) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    match worker_local::get(config, &id).await {
+        Ok(info) => Response::from_json(&json!({
+            "deployment": worker_local::DEPLOYMENT_VALUE,
+            "sandbox": info,
+        })),
+        Err(message) => error_response(404, &message),
+    }
+}
+
+/// `POST /api/worker-local/sandboxes/<id>/exec`: runs one command. The
+/// Worker-local substrate has no container, so the call answers the typed
+/// `NoContainer` error.
+async fn worker_local_exec(
+    request: &mut Request,
+    _env: &Env,
+    config: &DemoConfig,
+    id: &str,
+) -> worker::Result<Response> {
+    let id = match parse_id(id) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let body: ExecBody = match json_body(request, config.command_max_bytes * 4).await {
+        Ok(body) => body,
+        Err(message) => return error_response(400, &message),
+    };
+    let argv = match body.argv {
+        Some(argv) => argv,
+        None => match body.command {
+            Some(command) => split_command(&command),
+            None => return error_response(400, "send `command` or `argv`"),
+        },
+    };
+    match worker_local::run_command(config, &id, argv).await {
+        Ok(()) => Response::from_json(&json!({ "deployment": worker_local::DEPLOYMENT_VALUE })),
+        Err(message) => json_status(
+            409,
+            json!({ "error": message, "typed_error": "NoContainer" }),
+        ),
+    }
+}
+
+/// The body of a `POST /api/do-agent/*` call.
+#[derive(Deserialize)]
+struct DoAgentBody {
+    /// The sandbox Durable Object name. Default `agent-proof`.
+    #[serde(default, rename = "do")]
+    do_name: Option<String>,
+    /// The instance name. Default `chat`.
+    #[serde(default)]
+    instance: Option<String>,
+    /// The catalog model name. Default `openrouter`.
+    #[serde(default)]
+    model: Option<String>,
+    /// The prompt of one turn.
+    #[serde(default)]
+    prompt: Option<String>,
+}
+
+impl DoAgentBody {
+    fn do_name(&self) -> &str {
+        self.do_name.as_deref().unwrap_or("agent-proof")
+    }
+
+    fn instance(&self) -> &str {
+        self.instance.as_deref().unwrap_or("chat")
+    }
+
+    fn model(&self) -> &str {
+        self.model.as_deref().unwrap_or("openrouter")
+    }
+}
+
+/// `POST /api/do-agent/capabilities`: `GetCapabilities` on the agent runtime
+/// inside the sandbox Durable Object.
+async fn do_agent_capabilities(
+    request: &mut Request,
+    env: &Env,
+    config: &DemoConfig,
+) -> worker::Result<Response> {
+    let body: DoAgentBody = match json_body(request, config.control_body_max_bytes).await {
+        Ok(body) => body,
+        Err(message) => return error_response(400, &message),
+    };
+    match do_agent::capabilities(env, config, body.do_name()).await {
+        Ok(answer) => Response::from_json(&json!({
+            "deployment": "do-agent",
+            "do": body.do_name(),
+            "capabilities": answer,
+        })),
+        Err(message) => error_response(502, &message),
+    }
+}
+
+/// `POST /api/do-agent/create`: `CreateInstance` on the agent runtime inside
+/// the sandbox Durable Object.
+async fn do_agent_create(
+    request: &mut Request,
+    env: &Env,
+    config: &DemoConfig,
+) -> worker::Result<Response> {
+    let body: DoAgentBody = match json_body(request, config.control_body_max_bytes).await {
+        Ok(body) => body,
+        Err(message) => return error_response(400, &message),
+    };
+    match do_agent::create(env, config, body.do_name(), body.instance(), body.model()).await {
+        Ok(answer) => Response::from_json(&json!({
+            "deployment": "do-agent",
+            "do": body.do_name(),
+            "instance": answer,
+        })),
+        Err(message) => error_response(502, &message),
+    }
+}
+
+/// `POST /api/do-agent/chat`: `ChatStream` on the agent runtime inside the
+/// sandbox Durable Object. The answer text streams.
+async fn do_agent_chat(
+    request: &mut Request,
+    env: &Env,
+    config: &DemoConfig,
+) -> worker::Result<Response> {
+    let body: DoAgentBody = match json_body(request, config.control_body_max_bytes).await {
+        Ok(body) => body,
+        Err(message) => return error_response(400, &message),
+    };
+    let Some(prompt) = body
+        .prompt
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    else {
+        return error_response(400, "send `prompt`");
+    };
+    if prompt.len() > config.prompt_max_bytes {
+        return error_response(400, "the prompt is too long");
+    }
+    match do_agent::chat(env, config, body.do_name(), body.instance(), prompt).await {
+        Ok(response) => {
+            let headers = response.headers();
+            headers.set("x-ewe-deployment", "do-agent")?;
+            headers.set("x-ewe-agent-do", body.do_name())?;
+            headers.set("x-ewe-agent-instance", body.instance())?;
+            Ok(response)
+        }
+        Err(message) => error_response(502, &message),
+    }
 }
 
 /// Reads one bounded JSON body.

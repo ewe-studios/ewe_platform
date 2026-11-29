@@ -14,8 +14,8 @@ name = "foundation_event_stream"
 path = "src/lib.rs"
 
 [dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
 # The one key model and the JSON Web Key Set (JWKS) serialisation. The
 # `default-features = false` build keeps the SQLite and signed-secret trees out.

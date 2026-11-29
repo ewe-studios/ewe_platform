@@ -20,7 +20,7 @@ foundation_db = { workspace = true, optional = true }
 futures-lite = { version = "2", optional = true }
 
 [dev-dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
 foundation_db = { workspace = true, features = ["turso"] }
 tempfile = "3"
 

@@ -1,0 +1,47 @@
+# The preview Worker of the agent-host proof (issues #1367, #1368 and #1370).
+#
+# The proof has one Durable Object class, `SandboxDo`, from
+# `infrastructure/sandbox_worker`. That object hosts the agent runtime in
+# process, so the proof needs no container binding and no container starts.
+# The Worker-local deployment option runs in the Worker isolate.
+#
+# Deploy it with `wrangler deploy --config wrangler.agent-proof.toml`. Delete
+# it with `wrangler delete --config wrangler.agent-proof.toml --force`.
+name = "ewe-agent-host-proof"
+main = "build/index.js"
+compatibility_date = "2026-05-12"
+workers_dev = true
+
+# The proof script runs `worker-build --release` before it deploys, so no
+# `[build]` command runs a second time here.
+
+[vars]
+# The demo limits. They keep their defaults in the code; the values that the
+# proof uses are listed here so the deploy is complete.
+MAX_SANDBOXES = "3"
+SANDBOX_IDLE_TIMEOUT_SECONDS = "480"
+# The agent-rpc host inside the sandbox Durable Object. The value is unused by
+# the forwarded-principal path; it must be present.
+AGENT_RPC_PUBLIC_URL = "https://ewe-agent-host-proof.workers.dev"
+# The remote model. The proof sets `OPENROUTER_API_KEY` as a secret.
+AGENT_RPC_MODELS = '[{"name":"openrouter","provider":"openrouter","model_id":"google/gemma-3-27b-it","base_url":"https://openrouter.ai/api","api_key_secret":"OPENROUTER_API_KEY"}]'
+# The forwarded principal of the proof.
+AGENT_RPC_LOCAL_PRINCIPAL = "agent-proof"
+
+# The one Durable Object of the proof.
+[[durable_objects.bindings]]
+name = "SANDBOX"
+class_name = "SandboxDo"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SandboxDo"]
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+# A model turn in a Durable Object stays below 30 s of central processing unit
+# (CPU) time. The limit keeps a runaway bounded on the paid plan.
+[limits]
+cpu_ms = 60000

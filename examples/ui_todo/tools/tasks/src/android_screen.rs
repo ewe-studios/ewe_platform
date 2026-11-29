@@ -2,160 +2,19 @@
 pub(crate) mod game;
 use super::device::{cleanup, sleep};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
-use quick_xml::{events::Event, Reader};
-use std::{collections::BTreeMap, path::Path, time::Duration};
+use foundation_ui_native::tasks::device::android::Screen as NativeScreen;
+use std::{ops::Deref, path::Path, time::Duration};
 
-type Bounds = [i32; 4];
-type Nodes = BTreeMap<String, Bounds>;
-pub(super) struct Screen<'a> {
-    pub ctx: &'a TaskContext,
-    pub adb: ProcessCommand,
-    pub package: &'a str,
-    pub timeout: Duration,
-    pub interval: Duration,
-}
-fn bounds(s: &str) -> Result<Bounds, TaskError> {
-    let values = s
-        .split(|c: char| c != '-' && !c.is_ascii_digit())
-        .filter(|s| !s.is_empty())
-        .map(str::parse::<i32>)
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(TaskError::operation)?;
-    values
-        .try_into()
-        .map_err(|_| TaskError::operation("Invalid accessibility bounds"))
-}
-fn nodes(xml: &[u8], package: &str) -> Result<(Nodes, Option<String>), TaskError> {
-    let mut reader = Reader::from_reader(xml);
-    let mut out = Nodes::new();
-    let mut focused_editor = None;
-    loop {
-        match reader.read_event().map_err(TaskError::operation)? {
-            Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "node" => {
-                let mut attrs = BTreeMap::new();
-                for attr in e.attributes() {
-                    let attr = attr.map_err(TaskError::operation)?;
-                    attrs.insert(
-                        attr.key.as_ref().to_owned(),
-                        attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                            .map_err(TaskError::operation)?
-                            .into_owned(),
-                    );
-                }
-                let attr = |key: &str| attrs.get(key).map_or("", String::as_str);
-                if attr("package") == package {
-                    let rect = bounds(attr("bounds"))?;
-                    if attr("class") == "android.widget.EditText" {
-                        out.entry("<editor>".into()).or_insert(rect);
-                        if attr("focused") == "true" {
-                            out.entry("<focused-editor>".into()).or_insert(rect);
-                            focused_editor = Some(attr("text").to_owned());
-                        }
-                    }
-                    for label in [attr("text"), attr("content-desc")] {
-                        if !label.is_empty() {
-                            out.entry(label.into()).or_insert(rect);
-                        }
-                    }
-                }
-            }
-            Event::Eof => break,
-            _ => {}
-        }
+pub(super) struct Screen<'a>(pub(super) NativeScreen<'a>);
+
+impl<'a> Deref for Screen<'a> {
+    type Target = NativeScreen<'a>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
     }
-    Ok((out, focused_editor))
 }
+
 impl Screen<'_> {
-    async fn shell(&self, args: &[&str]) -> Result<String, TaskError> {
-        super::device::text(
-            self.ctx,
-            self.adb.clone().arg("shell").args(args.iter().copied()),
-        )
-        .await
-    }
-    async fn find(&self, args: &[&str], pattern: &str) -> Result<Option<String>, TaskError> {
-        super::android_report::find(
-            self.ctx,
-            self.adb.clone().arg("shell").args(args.iter().copied()),
-            pattern,
-        )
-        .await
-    }
-    async fn restore(&self, args: &[&str]) -> TaskResult {
-        super::device::cleanup_command(
-            self.ctx,
-            self.adb.clone().arg("shell").args(args.iter().copied()),
-        )
-        .await
-    }
-    async fn wait(&self, present: &[&str], absent: &[&str]) -> Result<Nodes, TaskError> {
-        self.wait_for_state(present, absent, None).await
-    }
-    async fn wait_for_state(
-        &self,
-        present: &[&str],
-        absent: &[&str],
-        editor: Option<&str>,
-    ) -> Result<Nodes, TaskError> {
-        let editor_requirement = editor
-            .map(|title| format!(" and focused editor value {title:?}"))
-            .unwrap_or_default();
-        let file = "/sdcard/ewe-screen.xml";
-        let start = self.ctx.context().clock().elapsed();
-        let mut visible = Nodes::new();
-        let poll = async {
-            loop {
-                match self.shell(&["uiautomator", "dump", file]).await {
-                    Ok(report) if report.contains(file) => {
-                        let bytes = super::output::device_query(
-                            self.ctx,
-                            self.adb.clone().args(["shell", "cat", file]),
-                        )
-                        .await?;
-                        let (labels, focused_editor) = nodes(&bytes, self.package)?;
-                        visible = labels;
-                        if present.iter().all(|name| visible.contains_key(*name))
-                            && absent.iter().all(|name| !visible.contains_key(*name))
-                            && editor.is_none_or(|title| focused_editor.as_deref() == Some(title))
-                        {
-                            return Ok(visible);
-                        }
-                    }
-                    Ok(_) | Err(TaskError::Exit { .. }) => {}
-                    Err(e) => return Err(e),
-                }
-                if self.ctx.context().clock().elapsed().saturating_sub(start) >= self.timeout {
-                    return Err(TaskError::operation(format!(
-                        "{} requires {present:?} without {absent:?}{editor_requirement}. Visible labels: {:?}",
-                        self.package,
-                        visible.keys()
-                    )));
-                }
-                sleep(self.ctx, self.interval).await?;
-            }
-        };
-        let deadline = async {
-            sleep(self.ctx, self.timeout).await?;
-            Err(TaskError::operation(format!(
-                "Timed out waiting for {present:?}{editor_requirement} in {}",
-                self.package
-            )))
-        };
-        futures_lite::future::race(poll, deadline).await
-    }
-    async fn tap(&self, label: &str, also: &[&str]) -> TaskResult {
-        let mut present = vec![label];
-        present.extend_from_slice(also);
-        let rect = self.wait(&present, &[]).await?[label];
-        self.shell(&[
-            "input",
-            "tap",
-            &i32::midpoint(rect[0], rect[2]).to_string(),
-            &i32::midpoint(rect[1], rect[3]).to_string(),
-        ])
-        .await?;
-        Ok(())
-    }
     async fn type_title(&self, title: &str) -> TaskResult {
         self.tap("Add", &["Todos"]).await?;
         self.tap("Todo title", &["New todo"]).await?;
@@ -189,13 +48,6 @@ impl Screen<'_> {
         self.tap("Confirm", &["Delete this todo?"]).await?;
         self.wait(&["0 open todos"], &[title, "Delete this todo?"])
             .await?;
-        Ok(())
-    }
-    pub async fn starter(&self, url: &str) -> TaskResult {
-        self.wait(&["Open todos", "0", "Refresh"], &[]).await?;
-        super::seed::run(self.ctx, url).await?;
-        self.tap("Refresh", &["0"]).await?;
-        self.wait(&["Open todos", "1", "Refresh"], &[]).await?;
         Ok(())
     }
     pub async fn todo(&self, mode: &str, captures: Option<&Path>) -> TaskResult {
@@ -441,13 +293,13 @@ pub(super) async fn peer(ctx: TaskContext, args: Peer) -> TaskResult {
         .transpose()
         .map_err(TaskError::operation)?
         .unwrap_or(60);
-    let screen = Screen {
+    let screen = Screen(NativeScreen {
         ctx: &ctx,
         adb: ProcessCommand::new(args.adb).args(["-s", &args.device]),
         package: "ewe.todo",
         timeout: Duration::from_secs(secs),
         interval: Duration::from_millis(500),
-    };
+    });
     let label = |index: usize| {
         args.labels
             .get(index)

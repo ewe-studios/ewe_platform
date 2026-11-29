@@ -446,3 +446,80 @@ The Android server manifest names one emulator host in both build configurations
 The earlier Android draft prepares both architecture files before it publishes either file.
 The later implementation uses isolated Cargo targets and selects the requested library.
 The older two-file preparation stays available for later review in [the Android task snapshot](https://github.com/ewe-studios/ewe_platform/blob/81e9993985b6a59f769806904e098d4c35197b13/backends/foundation_ui_native/src/tasks/android.rs).
+
+## Platform resource preparation
+
+Gradle and Xcode already supply a resource target and destination. The build script can use those settings directly.
+
+The build script can change the destination after Gradle or Xcode supplies a path.
+A receipt records the final resource directory for the packaging tool.
+Android debug and release packages can each use a different prepared directory.
+A generated application can use one package for its browser assets and another for its native assets.
+Each output needs one package that owns preparation.
+
+A generated browser project checks the runtime archive against the digest in its package lock.
+The exact archive requires the original source revision and regular file permissions on the license file.
+A local cache can verify the locked browser package before the public registry serves it.
+
+An authenticated npm account can still lack access to the organization's package data.
+Check the selected scope and publication permissions separately.
+The browser archive can pass the external browser run while public installation still returns 404.
+Staging keeps the verified archive for a maintainer's two-factor approval.
+The repaired Rust release changes browser source files after the revision that supplies the starter's locked archive.
+Record the historical browser source and the archive digest together.
+[Publication issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315)
+
+Test the generated mobile project with the public registry packages through the normal project build.
+Compare the packaged resource bytes and verify the rendered reply from a separate endpoint.
+The generated Apple project has its own target settings for App Intents extraction.
+[Generated target issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371)
+
+A filesystem provider can expose a new asset to a running server.
+The router resolves the new name through the handler that already serves other resources.
+Overlapping native builds can share Cargo output roots.
+The shared Cargo lock serializes its build checks. The platform receipts select separate payloads for packaging.
+
+## Generated application registry dependencies
+
+The previous compact Git trial used 228 mebibytes of Git objects and 761 mebibytes across two checkouts.
+It built the generated native core for Apple and Android and staged the generated browser module.
+The owner selects registry dependencies for normal installation.
+The registry audit finds existing published versions with different dependency manifests.
+A local registry can test coherent archives before selecting public versions.
+The packaged generator embeds the same canonical template files used by workspace generation.
+An external consumer resolves the generator archive through the local registry.
+Rendering the final package name avoids the inferred binary edition diagnostic.
+
+### Keep the local Cargo archive proof independent
+
+A linked checkout can report a missing path during Cargo package file discovery.
+Use an ordinary clean checkout for the source archive proof.
+The multi-package command with per-library locks can resolve a dependency before its local archive exists.
+Package the libraries without embedded locks. Let the fresh consumer resolve and lock the full graph.
+Compare its selected package digests with the real archive digests. Check the registry manifest paths.
+The local registry keeps public upstream dependencies separate from the local first-party archive set.
+
+An occupied registry version can use older code than the checked-in package with the same version.
+Compare the dependency requirements and production source before reusing that version.
+The actual public Context archive lacks the clock and random number methods used by the current UI runtime.
+The actual public Core archive lacks the task and durable client interfaces used by current NetIO.
+Test the mixed graph before publishing dependent packages. [Release issue 1356](https://github.com/ewe-studios/ewe_platform/issues/1356)
+
+### First publication of database and native packages
+
+Cargo includes versioned development dependencies when it resolves a package archive.
+The database migration tests use the native package's virtual file system.
+The native package depends on the database package for optional production storage.
+Use a path-only development dependency so Cargo omits the test edge from the database archive.
+The workspace migration tests still use the same native package and virtual file system feature.
+
+
+### Dependency order for protected-route tests
+
+Cargo resolves development dependencies when it prepares a publish archive.
+The ordinary application dependency graph omits those edges.
+Publish Authentication 0.0.17 after the Hypertext Transfer Protocol (HTTP) package.
+Publish the user interface (UI) runtime after Authentication to preserve the released test dependency.
+The two protected-route tests verify session binding and reject invalid sessions before page access.
+The root lock still selects a yanked executor version.
+Cargo reports that warning during archive verification. [Issue 1365](https://github.com/ewe-studios/ewe_platform/issues/1365)

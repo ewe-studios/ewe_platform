@@ -30,11 +30,14 @@ pub enum SseProgress {
     Connecting,
     Reading,
     Reconnecting,
-    /// A deferred transport failure surfaced in-band: wasm `send_sse` is lazy and
-    /// can no longer carry the error on its `Result`, so a fetch failure is emitted
-    /// as `Stream::Pending(Failed(msg))` before the iterator ends. Carries the error
-    /// message; the model layer maps it to `ModelState::Error`. Dropping the `Copy`
-    /// derive is inherent — `String` is not `Copy`.
+    /// A deterministic failure surfaced in-band, before the iterator ends.
+    ///
+    /// On wasm, `send_sse` is lazy and can no longer carry the error on its
+    /// `Result`, so a fetch failure is emitted as this variant. On native, a
+    /// status other than `200 OK` or an exceeded frame or body cap is emitted
+    /// here instead of ending the stream silently. Carries the message; the
+    /// model layer maps it to `ModelState::Error`. Dropping the `Copy` derive
+    /// is inherent — `String` is not `Copy`.
     Failed(String),
 }
 

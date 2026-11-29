@@ -380,4 +380,8 @@ impl ExecFileCalls for SlaveClient {
             answer.map(|_empty| ())
         })
     }
+
+    fn shutdown(&self, grace_ms: u32) -> BoxFuture<'_, SandboxResult<()>> {
+        SlaveClient::shutdown(self, grace_ms)
+    }
 }

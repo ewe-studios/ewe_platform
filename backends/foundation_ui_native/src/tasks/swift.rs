@@ -20,7 +20,7 @@ pub(super) fn local(record: &Path, package: &Path, project: &Path) -> TaskResult
     let record: LocalPackage =
         serde_json::from_reader(fs::File::open(record).map_err(TaskError::operation)?)
             .map_err(TaskError::operation)?;
-    point_project(
+    point_candidate_project(
         project,
         &record.repositories.repository,
         &record.version,
@@ -39,31 +39,117 @@ pub fn point_project(
     version: &str,
     package: Option<&Path>,
 ) -> TaskResult {
+    set_project_package(project, repository, version, package, false)
+}
+
+pub(super) fn point_candidate_project(
+    project: &Path,
+    repository: &str,
+    version: &str,
+    package: Option<&Path>,
+) -> TaskResult {
+    set_project_package(project, repository, version, package, true)
+}
+
+pub(super) async fn configure_xcode(
+    ctx: &TaskContext,
+    command: ProcessCommand,
+    project: &Path,
+) -> Result<ProcessCommand, TaskError> {
+    let file = project.join("project.pbxproj");
+    let contents = blocking::unblock(move || fs::read_to_string(file))
+        .await
+        .map_err(TaskError::operation)?;
+    let legacy = Regex::new(
+        r#"repositoryURL = "https://github\.com/ewe-studios/ewe_platform(?:\.git)?";\s*requirement = \{[^}]*kind = exactVersion;[^}]*version = "?0\.1\.2"?;[^}]*\};"#,
+    )
+    .map_err(TaskError::operation)?;
+    if !legacy.is_match(&contents) {
+        return Ok(command);
+    }
+
+    let env = ctx.require::<super::NativeBuildEnv>()?;
+    let mut index = match &env.git_config_count {
+        None => 0,
+        Some(value) => value
+            .to_str()
+            .and_then(|value| value.parse::<usize>().ok())
+            .ok_or_else(|| TaskError::operation("Invalid GIT_CONFIG_COUNT"))?,
+    };
+    // This release uses a binary framework. Its checkout needs only Swift package sources.
+    let mut command = command.args(["-scmProvider", "system"]);
+    for submodule in [
+        "tools/dawn",
+        "tools/emsdk",
+        "tools/llama.cpp",
+        "tools/whisper.cpp",
+        ".agents",
+    ] {
+        command = command
+            .env(
+                format!("GIT_CONFIG_KEY_{index}"),
+                format!("submodule.{submodule}.update"),
+            )
+            .env(format!("GIT_CONFIG_VALUE_{index}"), "none");
+        index = index
+            .checked_add(1)
+            .ok_or_else(|| TaskError::operation("Invalid GIT_CONFIG_COUNT"))?;
+    }
+    Ok(command.env("GIT_CONFIG_COUNT", index.to_string()))
+}
+
+fn set_project_package(
+    project: &Path,
+    repository: &str,
+    version: &str,
+    package: Option<&Path>,
+    candidate: bool,
+) -> TaskResult {
     let url = format!("https://github.com/{repository}.git");
-    let matcher = Regex::new(&format!(
-        r#"repositoryURL = "{}";\s*requirement = \{{[^}}]*version = {};[^}}]*\}};"#,
-        regex::escape(&url),
+    let expected = if candidate {
+        if version.is_empty()
+            || !version
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b".+-".contains(&byte))
+        {
+            return Err(TaskError::operation(
+                "The candidate has an invalid Swift version",
+            ));
+        }
+        r"[0-9A-Za-z.+-]+".to_owned()
+    } else {
         regex::escape(version)
+    };
+    let matcher = Regex::new(&format!(
+        r#"repositoryURL = "{}";\s*requirement = \{{[^}}]*version = (?P<version>{expected});[^}}]*\}};"#,
+        regex::escape(&url),
     ))
     .map_err(TaskError::operation)?;
-    let text = fs::read_to_string(project).map_err(TaskError::operation)?;
-    if matcher.find_iter(&text).count() != 1 {
-        return Err(TaskError::operation(
-            "Expected one starter package at the release version",
-        ));
+    let mut text = fs::read_to_string(project).map_err(TaskError::operation)?;
+    let mut references = matcher.captures_iter(&text);
+    let found = references
+        .next()
+        .filter(|found| !candidate || found[0].contains("kind = exactVersion;"))
+        .filter(|_| references.next().is_none())
+        .ok_or_else(|| TaskError::operation("Expected one exact starter package reference"))?;
+    if let Some(package) = package {
+        let replacement = format!(
+            "relativePath = {};",
+            serde_json::to_string(package).map_err(TaskError::operation)?
+        );
+        let local = matcher.replace(&text, NoExpand(&replacement)).replace(
+            "XCRemoteSwiftPackageReference",
+            "XCLocalSwiftPackageReference",
+        );
+        fs::write(project, local).map_err(TaskError::operation)?;
+    } else if candidate {
+        let pinned = found
+            .name("version")
+            .ok_or_else(|| TaskError::operation("The starter package has no version"))?;
+        text.replace_range(pinned.range(), version);
+        fs::write(project, text).map_err(TaskError::operation)?;
     }
-    let Some(package) = package else {
-        return Ok(());
-    };
-    let replacement = format!(
-        "relativePath = {};",
-        serde_json::to_string(package).map_err(TaskError::operation)?
-    );
-    let local = matcher.replace(&text, NoExpand(&replacement)).replace(
-        "XCRemoteSwiftPackageReference",
-        "XCLocalSwiftPackageReference",
-    );
-    fs::write(project, local).map_err(TaskError::operation)
+    Ok(())
 }
 
 use super::output::query;
@@ -152,11 +238,13 @@ pub async fn release(
     )
     .await?;
     let original = String::from_utf8(original).map_err(TaskError::operation)?;
-    let pattern = Regex::new(&format!(
-        r#"(url:\s*"{}",\s*checksum:\s*")[a-f0-9]{{64}}(")"#,
-        regex::escape(url)
-    ))
-    .map_err(TaskError::operation)?;
+    let mut pattern = archive_link(url)?;
+    if !pattern.is_match(&original)
+        && root.join("release/native-ui.toml").is_file()
+        && super::stage::candidate_config(root)?.apple_url() == url
+    {
+        pattern = archive_link(&super::stage::config(root)?.apple_url())?;
+    }
     if pattern.find_iter(&original).count() != 1 {
         return Err(TaskError::operation(
             "Expected one checksum for the release URL",
@@ -164,7 +252,7 @@ pub async fn release(
     }
     let manifest = pattern
         .replace(&original, |m: &regex::Captures<'_>| {
-            format!("{}{checksum}{}", &m[1], &m[2])
+            format!("{}{url}{}{checksum}{}", &m[1], &m[2], &m[3])
         })
         .into_owned();
     if manifest == original {
@@ -183,4 +271,12 @@ pub async fn release(
     .await?;
     let revision = commit(ctx, stage.path(), source, &manifest).await?;
     Ok((revision, manifest))
+}
+
+fn archive_link(url: &str) -> Result<Regex, TaskError> {
+    Regex::new(&format!(
+        r#"(url:\s*"){}(",\s*checksum:\s*")[a-f0-9]{{64}}(")"#,
+        regex::escape(url)
+    ))
+    .map_err(TaskError::operation)
 }

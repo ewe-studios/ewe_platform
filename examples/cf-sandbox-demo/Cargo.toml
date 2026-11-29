@@ -20,10 +20,6 @@ sandbox_worker = { path = "../../infrastructure/sandbox_worker", default-feature
 # The control-plane values, the messages, the container port types and the
 # sandbox identifiers.
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["control", "cloudflare"] }
-# The agent service: the instance registry and the remote model catalog.
-foundation_agent_rpc = { path = "../../backends/foundation_agent_rpc", default-features = false, features = ["worker"] }
-# The principal type of a checked caller.
-foundation_auth = { path = "../../backends/foundation_auth", default-features = false, features = ["secret", "wasm"] }
 # The effect bundle and the single-threaded executor of a Worker.
 foundation_context = { path = "../../backends/foundation_context" }
 foundation_core = { path = "../../backends/foundation_core", default-features = false, features = ["std", "js-wasmbindgen"] }
@@ -31,6 +27,13 @@ foundation_core = { path = "../../backends/foundation_core", default-features = 
 foundation_compact = { path = "../../backends/foundation_compact", default-features = false }
 # The HTTP client of the model providers (fetch on wasm).
 foundation_netio = { path = "../../backends/foundation_netio", default-features = false, features = ["wasm-fetch"] }
+# The agent session and the OpenAI-compatible provider of the OpenRouter turn.
+foundation_ai = { path = "../../backends/foundation_ai", default-features = false }
+# The remote model catalog (`RemoteCatalog`) over that provider, and the
+# generated `AgentService` messages that the DO agent route encodes.
+foundation_agent_rpc = { path = "../../backends/foundation_agent_rpc", default-features = false, features = ["model"] }
+# The message codec of the generated `AgentService` request and reply types.
+buffa = "0.9.2"
 # The static page of the example.
 foundation_http = { path = "../../backends/foundation_http", default-features = false, features = ["wasm-bindgen-http"] }
 worker = "0.8.7"
@@ -38,15 +41,16 @@ async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-base64 = "0.22"
 console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2"
-wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
-# `getrandom` 0.2 (through `foundation_auth`) needs the `js` backend on
+# `getrandom` 0.2 in the graph needs the `js` backend on
 # `wasm32-unknown-unknown`. This crate names it so the feature is on once for
 # the whole graph.
 getrandom = { version = "0.2", features = ["js"] }
+# `uuid` 1 on `wasm32-unknown-unknown` needs an explicit randomness source.
+# The agent host's records use it.
+uuid = { version = "1", features = ["js"] }
 
 [profile.release]
 opt-level = "s"

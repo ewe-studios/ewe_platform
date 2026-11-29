@@ -1,0 +1,18 @@
+[package]
+name = "ewe-diagnostic-fixtures"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[profile.uat]
+inherits = "dev"
+
+[dependencies]
+tempfile = "3.27"
+toml = "0.9"
+
+[[test]]
+name = "failures"
+path = "tests/mod.rs"

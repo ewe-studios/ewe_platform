@@ -1,4 +1,5 @@
 use foundation_tasks::{task, TaskResult, TaskRunner};
+use foundation_ui_native::tasks::{self as native, NativeBuildEnv};
 mod generate;
 mod local;
 mod models;
@@ -52,9 +53,7 @@ async fn main(mut runner: TaskRunner) -> TaskResult {
     runner.register(platform_tasks::wasm_bundle()?)?;
     foundation_wasm_ui::tasks::install_host(&runner);
     runner.register(foundation_wasm_ui::tasks::set()?)?;
-    runner.context().store(ui_todo_tasks::environment());
-    let mut native = foundation_ui_native::tasks::release_set()?;
-    ui_todo_tasks::compatibility(&mut native)?;
-    runner.register(native)?;
+    runner.context().store(NativeBuildEnv::from_workspace());
+    runner.register(native::repository_set()?)?;
     runner.run().await
 }

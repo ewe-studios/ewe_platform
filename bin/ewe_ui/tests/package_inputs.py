@@ -16,6 +16,6 @@ templates = {
     for path in (package / "templates").rglob("*")
     if path.is_file()
 }
-missing = templates.difference(members)
+missing = (templates | {"rust-versions.toml"}).difference(members)
 assert templates and not missing, f"Missing template files: {sorted(missing)}"
 print(f"Cargo includes all {len(templates)} template files.")

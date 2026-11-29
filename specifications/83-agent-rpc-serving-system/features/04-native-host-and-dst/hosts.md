@@ -31,12 +31,12 @@ storage and models ([env.md](../../../completed/84-context-injection/env.md)).
 
 | Host | Platform | Module | Build gate |
 |---|---|---|---|
-| Native host | Linux, macOS, Windows | `foundation_agent_rpc::host::native` | feature `native`, `not(target_family = "wasm")` |
-| Worker host | Cloudflare Workers | `foundation_agent_rpc::host::worker` | feature `worker`, `target_family = "wasm"` |
-| Instance Durable Object | Cloudflare Durable Objects | `foundation_agent_rpc::host::worker::object` | as the Worker host |
-| Web client | browsers | `foundation_agent_rpc::client::web` | feature `web-client`, `target_family = "wasm"` |
-| Native client | Linux, macOS, Windows | `foundation_agent_rpc::client::native` | feature `native` |
-| DST harness | tests only | the package `foundation_agent_rpc_dst` | feature `testing` |
+| Native host | Linux, macOS, Windows | `foundation_ai_agentrpc::host::native` | feature `native`, `not(target_family = "wasm")` |
+| Worker host | Cloudflare Workers | `foundation_ai_agentrpc::host::worker` | feature `worker`, `target_family = "wasm"` |
+| Instance Durable Object | Cloudflare Durable Objects | `foundation_ai_agentrpc::host::worker::object` | as the Worker host |
+| Web client | browsers | `foundation_ai_agentrpc::client::web` | feature `web-client`, `target_family = "wasm"` |
+| Native client | Linux, macOS, Windows | `foundation_ai_agentrpc::client::native` | feature `native` |
+| DST harness | tests only | the package `foundation_ai_agentrpc_dst` | feature `testing` |
 
 The DST harness has its own file:
 [deterministic-simulation-testing.md](../../../completed/84-context-injection/deterministic-simulation-testing.md).
@@ -66,7 +66,7 @@ The core never asks which host it runs on.
 ## 3. Cargo features and `cfg` gates
 
 ```toml
-# backends/foundation_agent_rpc/Cargo.toml (tasks T17, T21 and T22)
+# backends/foundation_ai_agentrpc/Cargo.toml (tasks T17, T21 and T22)
 [features]
 default = ["native", "candle"]
 # The native host and the native client: TCP and TLS listeners, files, the
@@ -133,7 +133,7 @@ build turns the defaults off: `--no-default-features --features worker`. The val
 `--no-default-features --features testing`, so it also has no `multi`.
 
 ```rust
-// backends/foundation_agent_rpc/src/lib.rs (after)
+// backends/foundation_ai_agentrpc/src/lib.rs (after)
 pub mod core;     // all targets: traits, the service, the registry, selection
 pub mod proto;    // all targets: generated messages and service stubs
 pub mod client;   // all targets: the transports differ per target
@@ -160,7 +160,7 @@ wrong combination stops the build with a clear message, not with a long list of 
 ### 4.1 Configuration
 
 ```rust
-// foundation_agent_rpc/src/host/native/config.rs
+// foundation_ai_agentrpc/src/host/native/config.rs
 /// Everything a native host needs. `Default` gives the behavior of today.
 #[derive(Debug, Clone)]
 pub struct NativeHostConfig {
@@ -218,7 +218,7 @@ flags and environment variables, as today.
 ### 4.2 Start-up
 
 ```rust
-// foundation_agent_rpc/src/host/native/mod.rs
+// foundation_ai_agentrpc/src/host/native/mod.rs
 pub struct NativeHost;
 
 impl NativeHost {
@@ -293,7 +293,7 @@ The native host has two listeners, as today:
 | Enrollment listener (`bootstrap_bind`) | yes | none | `bootstrap_router(enrollment)` | the same |
 
 ```rust
-// foundation_agent_rpc/src/host/native/listener.rs
+// foundation_ai_agentrpc/src/host/native/listener.rs
 pub(crate) async fn serve(
     config: &NativeHostConfig,
     core: &AgentRpcCore,
@@ -448,8 +448,8 @@ All tests go in each crate's `tests/` directory (CLAUDE.md rule 7). The Worker a
 
 | Test | Crate and file | What it proves |
 |---|---|---|
-| Native end to end | `foundation_agent_rpc/tests/native_e2e_tests.rs` | Enroll, mTLS, create, stream a turn, destroy, over real sockets (the `rpc_e2e_tests` of today, moved). |
-| Revocation on a live connection | `foundation_agent_rpc/tests/native_revocation_tests.rs` | After `revoke_client`, the next call on the same keep-alive connection fails with `UNAUTHENTICATED`. |
+| Native end to end | `foundation_ai_agentrpc/tests/native_e2e_tests.rs` | Enroll, mTLS, create, stream a turn, destroy, over real sockets (the `rpc_e2e_tests` of today, moved). |
+| Revocation on a live connection | `foundation_ai_agentrpc/tests/native_revocation_tests.rs` | After `revoke_client`, the next call on the same keep-alive connection fails with `UNAUTHENTICATED`. |
 | Peer certificate reported | `foundation_http/tests/tls_peer_info_tests.rs` | `ConnectionContext::tls` holds the client certificate after the handshake (task T4). |
-| Shutdown | `foundation_agent_rpc/tests/native_shutdown_tests.rs` | A running turn gets `TurnFailed("server shutting down")` after `shutdown_grace`; sessions end. |
-| Feature gates | `ci/packages.toml` | The `foundation_agent_rpc` runs: `""`, `"gguf"`, and a wasm run with `--no-default-features --features worker`. |
+| Shutdown | `foundation_ai_agentrpc/tests/native_shutdown_tests.rs` | A running turn gets `TurnFailed("server shutting down")` after `shutdown_grace`; sessions end. |
+| Feature gates | `ci/packages.toml` | The `foundation_ai_agentrpc` runs: `""`, `"gguf"`, and a wasm run with `--no-default-features --features worker`. |

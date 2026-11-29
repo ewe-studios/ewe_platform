@@ -32,7 +32,7 @@ foundation_signals = { path = "../foundation_signals", version = "0.0.7", defaul
 foundation_macros = { workspace = true }
 # Theme token model + shared CSS generator (the theme!{} macro, ThemeTokens
 # derive, and runtime Theme builder all route through it).
-foundation_theme = { path = "../foundation_theme", version = "0.0.4" }
+foundation_theme = { path = "../foundation_theme", version = "0.0.5" }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
 tracing = { version = "0.1", default-features = false }
 [target.'cfg(target_family = "wasm")'.dependencies]
@@ -59,7 +59,7 @@ serde_json = { workspace = true, optional = true }
 blocking = { workspace = true, optional = true }
 foundation_tasks = { workspace = true, optional = true }
 clap = { version = "4", features = ["derive"] }
-foundation_codegen = { path = "../foundation_codegen", version = "0.2.3" }
+foundation_codegen = { path = "../foundation_codegen", version = "0.2.4" }
 tracing-subscriber = { version = "0.3.18", features = ["fmt"] }
 
 [features]

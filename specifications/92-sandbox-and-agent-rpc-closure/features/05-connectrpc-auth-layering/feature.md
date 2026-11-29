@@ -5,7 +5,7 @@ priority: "high"
 model: "sonnet"
 phase: "2"
 depends_on: ["03-gcp-kms-grpc"]
-crates: ["foundation_connectrpc", "foundation_connectrpc_auth", "foundation_agent_rpc", "foundation_agent_rpc_dst"]
+crates: ["foundation_connectrpc", "foundation_connectrpc_auth", "foundation_ai_agentrpc", "foundation_ai_agentrpc_dst"]
 ---
 
 # Feature 05: Remove the foundation_auth dependency from foundation_connectrpc
@@ -44,10 +44,10 @@ any crate that needs both (#1107). It also drags wasm-bindgen glue into the `rpc
    - Keep `Interceptor`, `Request`, `RpcCtx` and the rest of the shared client surface; they
      do not use auth.
 3. Move every caller (19 uses) to the new crate:
-   - `foundation_agent_rpc/src/host/native/listener.rs`
-   - `foundation_agent_rpc/src/host/worker/object.rs`
-   - `foundation_agent_rpc/src/host/worker/entry.rs`
-   - `foundation_agent_rpc_dst/src/lib.rs`
+   - `foundation_ai_agentrpc/src/host/native/listener.rs`
+   - `foundation_ai_agentrpc/src/host/worker/object.rs`
+   - `foundation_ai_agentrpc/src/host/worker/entry.rs`
+   - `foundation_ai_agentrpc_dst/src/lib.rs`
    - `foundation_connectrpc`'s own tests, which move.
 4. Keep the crate graph acyclic and prove it.
 
@@ -66,7 +66,7 @@ any crate that needs both (#1107). It also drags wasm-bindgen glue into the `rpc
 cargo tree -p foundation_connectrpc -e normal | grep foundation_auth && echo "STILL PRESENT"
 cargo test -p foundation_connectrpc_auth --profile uat
 cargo test -p foundation_connectrpc --profile uat
-cargo test -p foundation_agent_rpc --profile uat
+cargo test -p foundation_ai_agentrpc --profile uat
 cargo check -p foundation_connectrpc --no-default-features --features rpc --target wasm32-unknown-unknown
 cargo clippy -p foundation_connectrpc -p foundation_connectrpc_auth --all-targets -- -D warnings
 cargo fmt -p foundation_connectrpc -p foundation_connectrpc_auth -- --check

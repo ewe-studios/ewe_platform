@@ -216,6 +216,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.Starter;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -296,6 +297,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.Starter;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -333,7 +335,7 @@
 			repositoryURL = "https://github.com/ewe-studios/ewe_platform.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.1.1;
+				version = 0.1.2;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

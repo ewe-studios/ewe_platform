@@ -198,6 +198,25 @@ fn wasm_suite(
             ],
             true,
         ));
+        // The provider-level SSE wake test (issue #1327). It uses a mock
+        // `fetch` and host timers, so the browser runner needs no server. The
+        // filter selects the host consumer; the valtron-task consumer and the
+        // direct iterator wake test are held out until #1358 lands.
+        out.push(wasm_runner(
+            profile,
+            "wasm",
+            &[
+                "test",
+                "bindgen-web",
+                "./backends/foundation_netio",
+                "--features",
+                "wasm-fetch",
+                "--headless",
+                "--filter",
+                "sse_coverage_host_consumer",
+            ],
+            true,
+        ));
         for name in ["bindgen-deno", "bindgen-web"] {
             let mut c = wasm_runner(
                 profile,
@@ -297,10 +316,7 @@ fn valtron_test(profile: &str, filter: &str) -> CommandStep {
     ])
 }
 
-fn valtron_commands(
-    profile: &str,
-    group: Option<&str>,
-) -> Result<Vec<CommandStep>, TaskError> {
+fn valtron_commands(profile: &str, group: Option<&str>) -> Result<Vec<CommandStep>, TaskError> {
     if let Some(name) = group {
         if !VALTRON_GROUPS.iter().any(|(known, _)| *known == name) {
             return Err(TaskError::operation(format!(

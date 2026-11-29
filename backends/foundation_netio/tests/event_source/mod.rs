@@ -12,6 +12,7 @@ mod reset_surfaces_as_error_tests;
 mod response_tests;
 mod sse_client_tests;
 mod sse_parser_tests;
+mod sse_stream_coverage_tests;
 mod task_integration_tests;
 mod task_tests;
 mod writer_tests;

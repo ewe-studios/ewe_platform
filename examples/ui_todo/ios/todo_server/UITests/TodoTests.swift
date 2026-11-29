@@ -364,6 +364,11 @@ extension TodoTests {
     let samples = try other.samples(atFrame: 12288, count: frames)
     XCTAssertTrue(samples.contains { abs($0) > 0.001 })
 
+    try assertOfflineAudioOutput(samples: samples, rate: rate, frames: frames)
+    try other.stopSound()
+  }
+
+  private func assertOfflineAudioOutput(samples: [Float], rate: UInt32, frames: UInt32) throws {
     let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 1))
     let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
     input.frameLength = frames
@@ -381,6 +386,5 @@ extension TodoTests {
     XCTAssertEqual(try engine.renderOffline(frames, to: output), .success)
     let rendered = UnsafeBufferPointer(start: output.floatChannelData![0], count: Int(output.frameLength))
     XCTAssertTrue(rendered.contains { abs($0) > 0.001 })
-    try other.stopSound()
   }
 }

@@ -520,6 +520,10 @@ impl UdpRelay {
 }
 
 /// Service the frame channel and every relay until `stop` is set.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the network thread owns the poll handles and the config; a borrow cannot cross into it"
+)]
 fn service_loop(
     mut plane: TapDataPlane<SocketFrames>,
     mut listeners: Vec<(OverlayListener, SocketAddr)>,
@@ -567,6 +571,10 @@ fn service_loop(
 }
 
 /// Start the relay threads of one guest connection.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the relay thread owns the live counter; the caller clones the arc at the call"
+)]
 fn spawn_relay(
     stream: OverlayStream,
     host: SocketAddr,
@@ -617,6 +625,10 @@ impl Drop for LiveGuard {
 }
 
 /// Copy the guest bytes to the host service.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the relay thread owns the stream handle; the caller moves it into the new thread"
+)]
 fn relay_guest_to_host(
     stream: OverlayStream,
     mut host: TcpStream,
@@ -644,6 +656,10 @@ fn relay_guest_to_host(
 }
 
 /// Copy the host bytes to the guest.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the relay thread owns the stream handle; the caller moves it into the new thread"
+)]
 fn relay_host_to_guest(
     mut host: TcpStream,
     stream: OverlayStream,
@@ -675,10 +691,7 @@ fn relay_host_to_guest(
             }
             Err(error)
                 if error.kind() == std::io::ErrorKind::WouldBlock
-                    || error.kind() == std::io::ErrorKind::TimedOut =>
-            {
-                continue;
-            }
+                    || error.kind() == std::io::ErrorKind::TimedOut => {}
             Err(_) => break,
         }
     }
@@ -1094,8 +1107,7 @@ fn pump_frames(
             };
             if len > 0 {
                 // The loopback copy of a frame this socket sent is not guest traffic.
-                let outgoing = u8::try_from(libc::PACKET_OUTGOING)
-                    .map_err(|_| invalid("the packet type does not fit"))?;
+                let outgoing = libc::PACKET_OUTGOING;
                 if source.sll_pkttype != outgoing {
                     let len = usize::try_from(len)
                         .map_err(|_| invalid("a frame has a negative length"))?;

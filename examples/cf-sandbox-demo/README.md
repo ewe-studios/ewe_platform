@@ -9,35 +9,42 @@ preview, runs the proof, and removes the preview.
 
 - How many sandboxes run. The count comes from the sandbox index.
 - A **Refresh** button that reads the index again. The page does not reload.
-- Three named create buttons: **Create a Cloudflare Workers AI sandbox**,
-  **Create a Cloudflare OpenRouter sandbox** and **Create a Cloudflare DO +
-  container sandbox**. Each adds one sandbox. The tabs alternate between the
-  Workers AI and OpenRouter paths, so the third sandbox uses the Workers AI
-  path until the container model host lands (issue #1276). Each sandbox is its
-  own Durable Object (DO) and its own container.
+- Six create buttons, one for each row of the deployment matrix. Each adds one
+  sandbox and stores its deployment option and model path as labels of the
+  sandbox spec, so a tab keeps both when the list changes. The **Local model +
+  container** button is disabled until issue #1276 adds the in-container model
+  server.
 - A **sandboxes strip** below the create buttons. One card holds each sandbox.
   Each card has its own message box, so the user writes to that sandbox
   directly. The strip reads the index again after every create and every
   destroy.
-- A **central chat** tab. Type `@name message`, for example
-  `@sandbox-2 hello`. The Worker routes the turn to the named sandbox. Each
-  answer shows the responder name, for example `[sandbox-2]`. An unknown name
-  answers a clear error that lists the names that exist. A message without a
-  name is refused.
+- A **central chat** tab. Type `@name message` or `@[name] message`, for
+  example `@sandbox-2 hello` or `@[sandbox-2] hello`. The Worker routes the
+  turn to the named sandbox. Each answer shows the responder name, for example
+  `[sandbox-2]`. An unknown name answers a clear error that lists the names
+  that exist. A message without a name is refused.
 - One tab per sandbox. A tab holds an evidence panel, a command console, a file
   write and read, and one agent conversation.
 - Above each answer, one small line names the model path, its service, its
   address and its protocol. The Worker sends these values as response headers.
   It does not leave the page to guess them.
-- Each tab runs one of the two model paths, and the paths alternate by tab, so
-  two tabs stream two answers at the same time.
+- Each tab runs the model path that its create button chose, so two tabs stream
+  two answers at the same time.
 
-## The two model paths
+## The deployment matrix
 
-| Tab | Model path | What it needs |
-|---|---|---|
-| 1, 3 | Cloudflare Workers AI through the Worker `AI` binding | Nothing. The binding is in `wrangler.toml`. |
-| 2 | OpenRouter through the agent RPC catalog, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
+The same agent runtime runs on three hosts: a container process, a Durable
+Object (DO) in process and a Worker in process. Every row calls
+`foundation_sandbox` for the sandbox record and `foundation_ai` for the turn.
+
+| Create button | Deployment | Model path | What it needs |
+|---|---|---|---|
+| Workers AI + DO | DO only, no container | Workers AI through the `foundation_ai` binding provider, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The `AI` binding is in `wrangler.toml`. |
+| OpenRouter + DO | DO only, no container | OpenRouter through the agent catalog, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
+| Workers AI + container | Container | The same Workers AI binding provider | Nothing. |
+| OpenRouter + container | Container | The same agent catalog | The Worker secret `OPENROUTER_API_KEY`. |
+| Worker only | Worker isolate, no DO, no container | The same Workers AI binding provider | Nothing. The record lives in this isolate and is lost on a restart or a deploy. |
+| Local model + container (disabled) | Container | In-container model server | Issue #1276. |
 
 The tab names its path and its model. A path whose secret or binding is absent
 shows the missing value in its tab. The live test prints the same value and
@@ -118,6 +125,33 @@ The script exits non-zero when a step fails. A machine without the Cloudflare
 values prints which value is missing and returns 0; the live run did not
 happen.
 
+### Run the agent-host proof
+
+```bash
+cd examples/cf-sandbox-demo
+mise run agent-proof
+```
+
+`mise run agent-proof` deploys the preview Worker of
+`wrangler.agent-proof.toml`, runs `test/agent-proof.sh`, and deletes the
+preview Worker. That file has one Durable Object class, `SandboxDo`, and no
+container binding, so no container starts. The proof does these steps:
+
+1. It creates a Worker-local sandbox, reads it back, and runs one command that
+   answers the typed `NoContainer` error. The record lives in the Worker
+   isolate; no Durable Object and no container run.
+2. `GetCapabilities` on the agent runtime inside the sandbox Durable Object
+   names the configured OpenRouter model.
+3. `CreateInstance` makes one instance in the Durable Object SQL storage.
+4. `ChatStream` answers with model text, read one Connect frame at a time.
+5. It shows the last 40 lines of a `wrangler tail` run and checks that the log
+   holds no `exceededCpu`.
+6. It deletes the preview Worker and lists the containers, to prove that
+   nothing remains.
+
+It needs `OPENROUTER_API_KEY` and the Cloudflare login (or
+`CLOUDFLARE_API_TOKEN`).
+
 ### Remove the persistent demo
 
 ```bash
@@ -139,6 +173,7 @@ mise run destroy
   the argument vector. A quoting character is a literal part of an argument.
 - **File write and read.** Type a path and the content, then click **Write**.
   Click **Read** to read the same path. The path is relative to `/workspace`.
+  The parent directory must exist, so use `hello.txt`, not `notes/hello.txt`.
 - **Agent turn.** Type a prompt and click **Send**. The answer streams into the
   box. The tab names the model path. An absent secret shows its name in the
   box.
@@ -149,19 +184,20 @@ mise run destroy
 
 - **From a card.** Type the message in the card of the sandbox and click
   **Send**. The turn runs in that sandbox only.
-- **From the central chat.** Type `@name message`. The names are `sandbox-1`,
-  `sandbox-2`, and so on, in creation order. The sandbox identifier is also
-  accepted. Each answer shows the responder name and its metadata line.
+- **From the central chat.** Type `@name message` or `@[name] message`. The
+  names are `sandbox-1`, `sandbox-2`, and so on, in creation order. The sandbox
+  identifier is also accepted. Each answer shows the responder name and its
+  metadata line.
 
 ## The metadata line
 
-Each answer has one line with four values from the Worker. The paths alternate
-by tab:
+Each answer has one line with four values from the Worker. The stored path of
+the sandbox gives the values:
 
-| Tab | Model path | Service | Address | Protocol |
-|---|---|---|---|---|
-| 1, 3 | `workers-ai` | Workers AI | `binding AI` | `HTTPS` |
-| 2 | `openrouter` | OpenRouter | `https://openrouter.ai/api/v1` | `HTTPS` |
+| Model path | Service | Address | Protocol |
+|---|---|---|---|
+| `workers-ai` | Workers AI | `binding AI` | `HTTPS` |
+| `openrouter` | OpenRouter | `https://openrouter.ai/api/v1` | `HTTPS` |
 
 The Worker sets these response headers: `x-ewe-model-path`, `x-ewe-model`,
 `x-ewe-model-service`, `x-ewe-model-address`, `x-ewe-model-protocol`,
@@ -172,8 +208,10 @@ values as JSON fields, with the name and the Durable Object name.
 
 - The Workers AI path uses the free daily Workers AI allocation. One short turn
   uses a small part of it.
-- The OpenRouter path uses the free model in `OPENROUTER_MODEL` (default
-  `google/gemma-4-31b-it:free`). It costs nothing while the model is free.
+- The OpenRouter path uses the paid model in `OPENROUTER_MODEL` (default
+  `google/gemma-3-27b-it`). It costs 0.08 USD per million input tokens and
+  0.16 USD per million output tokens. The earlier free model is rate-limited
+  upstream with HTTP 429.
 - Cloudflare bills the containers by the time that they run. The live proof
   keeps three `lite` containers for a few minutes. One full proof costs cents
   or less.
@@ -182,6 +220,14 @@ Change a model in `wrangler.toml` (`WORKERS_AI_MODEL`, `OPENROUTER_MODEL`) and
 deploy again to use another model.
 
 ## Limits
+
+An idle sandbox stops after `SANDBOX_IDLE_TIMEOUT_SECONDS`, which is 480
+seconds in this demo. The value stays below the container sleep of about 600
+seconds, so the clean stop removes the record and the index entry before the
+container sleeps. A tab chat calls the sandbox Durable Object, so a chat
+postpones the stop. A container can still sleep; the next scoped call starts it
+again, and the record and the index stay. The container file system is not
+persistent across a sleep.
 
 `wrangler dev --local` gives a working container TCP port to one container per
 Worker process (issue #1221). Two sandboxes cannot run locally. The real

@@ -12,6 +12,22 @@ A completed answer on a subsequent replay does not establish the cause of the hi
 A detached Android audio requester can exercise an interruption while the game remains in the foreground.
 An output track can carry zero samples after it restarts. Check both track lifecycle and sample values.
 
+## Feature 12 runnable documentation scenarios
+
+The old binary fixtures compare document details and both node registry tables.
+Capture those expected results before removing the reference implementation.
+The current test must match the recorded effects and require that all 19 cases run.
+Retired encoding layout tests and size comparisons are separate from document behavior.
+Two ignored application examples are outside the historical count of 42.
+The Document Object Model (DOM) return fixture uses the public WebAssembly host function and the DOM invocation extension.
+Build that fixture before the JavaScript suite to exercise the returned handle.
+The embedding root search stops at the first directory without a Cargo manifest.
+The file derive no longer accepts the old binary attribute. Read binary assets as bytes.
+The debug UTF-16 accessor ignores its opt-in flag. [Issue 1292](https://github.com/ewe-studios/ewe_platform/issues/1292) records the profile difference.
+[Binary example issue 1291](https://github.com/ewe-studios/ewe_platform/issues/1291)
+The platform test host record explains the Docker and Chromium connection checks.
+[Embedding root issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290) · [Platform test issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289)
+
 ## Android countdown and physical Mathalley checks
 
 The Android user interface can load Todos when its staged native library has older host actions.
@@ -2005,3 +2021,185 @@ The authenticated release list can return a draft when the tag lookup returns 40
 Check the list for the exact tag before you attempt to create another draft.
 Check existing asset digests and the deployment receipt before you resume a transfer.
 The native package recovery uses the signed artifact from the failed tag run.
+
+### Verify the object store race through the test executor
+
+The old fixture ran the 20 writers from separate blocking calls.
+Hosted macOS and Windows timed out after the seed read and before any contender reached the service.
+Polling the contenders on the test executor preserves the existing concurrency.
+The mock verifies that two conditional requests reach it before either can write.
+The service returns one winner, and the test reads the winner's stored data.
+[Race issue](https://github.com/ewe-studios/ewe_platform/issues/1278)
+
+### Validate descriptor takeover on Linux
+
+The earlier Linux run reports an empty delayed request body.
+The reactor change in `32a154445` removes the earlier descriptor registration before it adds a new one.
+This supports the HTTP connection code when the body reader takes over the socket.
+Run `connection_correctness_tests` on Linux to check this path.
+The delayed body test reads all seven bytes at `2568886b0`.
+
+### Keep the physical VoiceOver handoffs
+
+The simulator records spoken content and focus with its accessibility service.
+The physical handoffs retain the steps for activation, speech cadence, and focus.
+The owner defers those physical checks from this closeout.
+
+### Keep the standalone sandbox demo lock current
+
+A nested example lock can still name an old local crate version after a workspace merge.
+The Plan checks the sandbox demo lock even when the workflow selects only HTTP and Todo.
+The scratch resolution updates the local database crate and preserves the other dependency entries.
+
+### Obsolete example criteria
+
+Compare examples with the current macro expansion and its public inputs.
+Remove an obsolete expansion sketch. Use an executable fixture for a supported usage example.
+[Historical example inventory](completion-audit.md#feature-12-ignored-cases)
+
+
+### Select the Feature 12 scenario host
+
+The browser smoke target compiles without the browser feature, but it runs zero tests.
+Enable `browser-tests` and check that the fixture runs.
+Select the WebAssembly environment to load its Mise task definitions.
+The typed message case is only present with the Linux and interprocess communication build settings.
+[Scenario command issue 1294](https://github.com/ewe-studios/ewe_platform/issues/1294)
+
+The Docker macro has a successful return path when no daemon is available.
+Check daemon events to confirm that the live tests start and remove the containers.
+The context fixture exercises an unavailable socket on purpose.
+
+The Linux test needs the pinned Rust toolchain in the container.
+Set the dynamic library path to that toolchain when you run its Cargo binary directly.
+
+The WebAssembly tracing back ends install a subscriber for the console writer.
+The standard output writer applies to the native form of the macro.
+[Logging walkthrough issue 1298](https://github.com/ewe-studios/ewe_platform/issues/1298)
+
+A local Worker request checks console output without production bindings.
+Capture the native standard output in a separate process.
+
+### Verify release starter execution without the application task manifest
+
+The root Cargo workspace lists the Todo task package.
+Build the native runner, the Todo server, and the action fixture before a manifest-free replay.
+Use a scratch source root with the starter files and prebuilt fixture paths.
+The native runner then exercises the device without starting the Todo task runner.
+
+The release version and the starter project pin must agree in the scratch source root.
+The Apple local package uses the exact release source and the archive that matches its recorded digest.
+The Android emulator can stay offline past the default boot deadline. Use the existing boot limit for the replay.
+
+Xcode fetches the monorepo submodules when it resolves the public Swift package.
+The extra public-only check reaches the exact release revision before it fetches those submodules.
+The signed local package verifies the same release runtime without that checkout.
+
+The cancelled replay removes its simulator.
+A Git submodule process survives Xcode and needs a separate stop.
+[Xcode cancellation issue 1307](https://github.com/ewe-studios/ewe_platform/issues/1307)
+
+
+## Platform test host selection
+
+Docker name filtering can match part of a container name.
+Inspect the exact container before the readiness check.
+Use the existing browser driver to open a headless Chromium page.
+The Docker and page handles share the test session context.
+Keep the default test mode independent of these host processes.
+The Docker feature still has known Clippy warnings outside the inspection code.
+The existing display readiness check also panics when it parses a host name as an address.
+[Docker Clippy issue](https://github.com/ewe-studios/ewe_platform/issues/471) · [Display readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1311)
+[Platform test fixtures](../../backends/foundation_macros/docs/scenarios/test-hosts.md#run-the-platform-host-fixtures)
+
+### Resolve workspace asset paths with Cargo
+
+A parent manifest can describe a workspace that the package does not use.
+Cargo selects the explicit workspace and handles exclusions.
+Use its selected manifest only for workspace asset paths.
+[Workspace asset issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290)
+
+## Closeout verification
+
+Build the WebAssembly Document Object Model fixture before the browser tests.
+The full integration script supplies it and runs the case that the JavaScript-only suite skips.
+Some tagged Apple cases need a device flag, another peer, or an installed application resource.
+The completion audit names the input and points to the separate verification for each case.
+The Swift package requires the full Xcode toolchain for SwiftUI macros.
+The standalone Command Line Tools installation cannot resolve those macros.
+Trybuild copies the workspace patch table to its generated project.
+The runtime test graph uses none of the three Candle and tokenizer patches. [Issue 1329](https://github.com/ewe-studios/ewe_platform/issues/1329)
+
+### Preserve compiler diagnostic paths
+
+Trybuild reads the crate source path from `CARGO_MANIFEST_DIR`.
+It gets the workspace metadata from Cargo in the process working directory.
+A standalone fixture that treats the runtime as a dependency changes the path label in one snapshot.
+Keep the original crate source path. Run the test from a scratch directory with the shared dependency definitions and lock.
+Check the exact test name before the test runs. The raw runner returns success when its selector matches zero tests.
+
+Pass test file patterns to the pinned Node.js test runner.
+An explicit directory path causes a module resolution error.
+[Browser verification command issue 1332](https://github.com/ewe-studios/ewe_platform/issues/1332)
+
+### Native candidate and published package versions
+
+The release configuration uses `version` for the published starter inputs.
+Candidate preparation uses `candidate_version`. Older configurations use `version` for both purposes.
+Check the candidate version against the native crate before building.
+Pass that version to the local Maven build and verify the coordinates in the candidate record.
+The Swift source falls back to the published archive. The temporary release manifest uses the candidate archive URL and checksum.
+Public verification checks the signed artifact record against the native and Swift publication tags.
+[Native candidate issue 1333](https://github.com/ewe-studios/ewe_platform/issues/1333)
+
+
+The public device checks need the signed artifact that the publication job accepts.
+The preview artifact has no signatures. The checkout can still pin the previous public release.
+Pass the signed artifact ID through the publication job output. A device retry uses that ID again.
+Pass the artifact to both starter tasks so they install the version recorded for publication.
+[Public device check issue 1335](https://github.com/ewe-studios/ewe_platform/issues/1335)
+
+Xcode schedules an App Intents metadata task for starter targets that do not declare intents.
+The target setting `LM_SKIP_METADATA_EXTRACTION` prevents that task from running.
+It preserves the generated application property list. A target that adds intents enables extraction again.
+The archived 0.1.2 source keeps its original settings and diagnostic.
+[Xcode issue 1337](https://github.com/ewe-studios/ewe_platform/issues/1337)
+
+The native package Clippy recipe checks only the default feature set.
+Use a separate `--features tasks --all-targets --no-deps -- -D warnings` run for release task tests.
+The optional strict run also needs `--no-deps` to keep its flags on the selected package.
+[Task fixture warnings](https://github.com/ewe-studios/ewe_platform/issues/1336) · [Reactor dependency lint](https://github.com/ewe-studios/ewe_platform/issues/1340)
+
+The Feature 12 default browser client transmits the generated frame directly through the WebAssembly host application call.
+A mount without a protocol attribute can identify the same frame on its WebSocket.
+The retired Arrow UI name emits a migration diagnostic when it receives the old payload.
+Keep that behavior separate from Arrow data in the typed wire body.
+The old App gate compares both codecs in `app_parity::Compared` at `f7cdbdb49`.
+
+Use the current server binary and data fixture with a fresh local store to verify TodoServer.
+The Xcode test selector replays the store and data cases without running the game.
+Read the final frame to distinguish a remote mutation from an on-device mutation.
+
+The TodoServer targets have no App Intents. Skip their metadata extraction in Debug and Release.
+Schedule the offline audio buffer in a synchronous helper so Swift selects the synchronous overload.
+The iPhone 17 simulator still logs a Core Animation transaction diagnostic during the passing audio test.
+[Build warning issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355) · [Simulator diagnostic issue 1363](https://github.com/ewe-studios/ewe_platform/issues/1363)
+
+The Apple renderer review uses the integrated package and the separate Todo application checks.
+The command fixture proves that the host receives one haptic command.
+The iOS code maps it to the platform feedback generator. The simulator does not prove physical vibration.
+
+## Native release public check tools
+
+The recovery uploads the approved files and makes the release public.
+The starter jobs then fail because Mise installs unused development tools.
+Stable Cargo rejects the nightly code-generation setting during these installations.
+Set `MISE_AUTO_INSTALL=false` and install only the required pinned tools.
+Select the stable Rust version from `ci/release-rust-toolchain` and use the `uat` profile.
+A Mise environment removes the nightly backend settings in child commands.
+Run public checks in a separate workflow with read-only permissions.
+[Starter issue](https://github.com/ewe-studios/ewe_platform/issues/1297)
+
+The publisher verifies the signatures with a temporary GnuPG home.
+GnuPG warns about the directory permissions. The recovery completes.
+[GnuPG permissions issue](https://github.com/ewe-studios/ewe_platform/issues/1295)

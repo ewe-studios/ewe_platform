@@ -270,6 +270,9 @@ pub enum SandboxError {
         /// The actual part.
         actual: PlatformKind,
     },
+    /// The sandbox has no container, so a command or a file call cannot run.
+    #[display("this sandbox has no container")]
+    NoContainer,
 }
 
 impl SandboxError {
@@ -300,7 +303,8 @@ impl SandboxError {
             | Self::LibraryTooOld { .. }
             | Self::NotSigned
             | Self::UnsupportedCapability { .. }
-            | Self::PlatformMismatch { .. } => Code::FailedPrecondition,
+            | Self::PlatformMismatch { .. }
+            | Self::NoContainer => Code::FailedPrecondition,
             Self::ApiTimeout { .. } | Self::BootTimeout { .. } | Self::ExecTimeout => {
                 Code::DeadlineExceeded
             }
@@ -361,6 +365,7 @@ impl SandboxError {
             Self::Unauthorized => "Unauthorized",
             Self::Io { .. } => "Io",
             Self::PlatformMismatch { .. } => "PlatformMismatch",
+            Self::NoContainer => "NoContainer",
         }
     }
 

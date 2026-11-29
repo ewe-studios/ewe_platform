@@ -1,5 +1,6 @@
 //! `SandboxSpec`: what a caller wants, and its validation rules.
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
@@ -9,6 +10,19 @@ use crate::shared::driver::Capabilities;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::serde_helpers::duration_millis_option;
+
+/// What runs a sandbox.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SubstrateKind {
+    /// A container, a micro virtual machine (VM) or another driver substrate.
+    #[default]
+    Container,
+    /// No substrate. A model-only sandbox: no driver launch, no slave and no
+    /// container. The record is ready, and the model turn runs in its host: a
+    /// Durable Object (DO) or a Worker isolate. A Worker isolate keeps the
+    /// record in memory, so a restart loses it.
+    None,
+}
 
 /// The work directory of a spec that does not name one.
 ///
@@ -130,6 +144,14 @@ pub struct SandboxSpec {
     pub dns: Vec<String>,
     /// The base environment of each command.
     pub env: Vec<(String, String)>,
+    /// What runs the sandbox. Default [`SubstrateKind::Container`]. A `None`
+    /// sandbox starts no driver and no slave.
+    #[serde(default)]
+    pub substrate: SubstrateKind,
+    /// Free-form labels of this sandbox. A host or an application stores its
+    /// own metadata here; the control plane copies them to the index entry.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
     /// The working directory that the slave creates. Default `/workspace`.
     ///
     /// An empty value means the default. A remote caller and an older record
@@ -167,6 +189,8 @@ impl SandboxSpec {
             network: NetworkMode::None,
             dns: vec!["1.1.1.1".to_string(), "8.8.8.8".to_string()],
             env: Vec::new(),
+            substrate: SubstrateKind::Container,
+            labels: BTreeMap::new(),
             workdir: default_workdir(),
             mounts: Vec::new(),
             kernel: None,

@@ -5,7 +5,7 @@ priority: "high"
 model: "sonnet"
 phase: "3"
 depends_on: ["00-live-proof"]
-crates: ["foundation_sandbox", "foundation_agent_rpc", "foundation_http"]
+crates: ["foundation_sandbox", "foundation_ai_agentrpc", "foundation_http"]
 ---
 
 # Feature 06: Cloudflare demo — sandbox and agent RPC in one application
@@ -37,7 +37,7 @@ A deployed demo proves the production path, and a user can open it.
 |---|---|
 | Web page | Shows how many sandboxes run. A button asks the system to create two more, each its own Durable Object. One tab per sandbox holds a command console and one agent turn, so a user talks to each sandbox on its own |
 | Sandbox service | The existing `SandboxDo`, `SandboxIndexDo` and container binding from `infrastructure/sandbox_worker`; `List` gives the count and the tabs |
-| Agent service | The existing worker host of `foundation_agent_rpc` with one model per sandbox, one conversation per sandbox |
+| Agent service | The existing worker host of `foundation_ai_agentrpc` with one model per sandbox, one conversation per sandbox |
 | Config | `wrangler.toml` with the container image, the three DO bindings, one route, and a preview name for CI |
 
 The page is static HTML and WebAssembly (wasm) from `foundation_http::wasm`; no framework.
@@ -96,3 +96,58 @@ record of the proof.
 - Each tab answers through its model path.
 - The CI job is green, or says plainly why it did not run.
 - The persistent demo URL is in `progress.md` and in the report to the owner.
+
+## 7. The deployment matrix
+
+The page offers one create action for each row. The count maximum is six. The
+agent runtime is the same on three hosts: a container process, a Durable Object
+(DO) in process, and a Worker in process. The demo selects a deployment option
+and a model path, then calls `foundation_sandbox` and `foundation_ai`.
+
+| Row | Deployment option | Model path | What it proves |
+|---|---|---|---|
+| 1 | DO only | Workers AI | The agent service runs in the sandbox DO. `foundation_sandbox` gives the record. There is no container and no operating-system isolation. |
+| 2 | DO only | OpenRouter | The same DO agent runner with the OpenRouter catalog. |
+| 3 | Container | Workers AI | The container runs `agent-slave` for `exec` and files. The model turn uses the catalog. |
+| 4 | Container | OpenRouter | The same container with the OpenRouter catalog. |
+| 5 | Worker only | Workers AI | The negative control: the agent runner lives in the Worker isolate with no durable state. It shows what breaks: loss on an isolate restart or a deploy, no per-sandbox serialization, no idle stop and count drift. |
+| 6 | Container | Local model | Disabled until issue #1276 adds the in-container model server. |
+
+The Worker-only row exists to show the cost of no DO. It does not have a
+durable record, an idle alarm or a serialized per-sandbox history. The proof
+must name every limit that it exposes.
+
+### Status (2026-11-29)
+
+The `foundation_sandbox` no-substrate deployment option is in. `SubstrateKind`
+`None` creates a ready record with no driver, no slave and no container; `exec`
+and files answer `SandboxError::NoContainer`.
+
+Issues #1367, #1368 and #1370 are fixed on `fix/agent-host-dispatch`:
+
+- #1367: `WorkerHost::dispatch_local(request, Principal)` and
+  `Orchestrator::dispatch_local` serve a caller in the same isolate. The caller
+  builds the principal; the external auth providers stay strict.
+- #1368: the sandbox Durable Object (DO) owns an `AgentInstanceObject` and
+  routes every agent service path to it. The instance history is in the DO SQL
+  storage. The proof Worker had no container binding, and no container started.
+- #1370: `WorkerLocalDriver` and `SandboxManager::worker_local` give the
+  Worker-local deployment option. The records live in the isolate, and a
+  restart loses them.
+
+The live proof deployed a preview Worker, created and read back a Worker-local
+sandbox, and answered `GetCapabilities`, `CreateInstance` and `ChatStream` from
+the sandbox DO. The answer was `Hello! 👋`, and the bounded log tail held no
+`exceededCpu`. The preview Worker is deleted. The result is in `progress.md`.
+
+The `foundation_ai` `AI`-binding provider is on this branch: `BindingAiProvider`
+over the `AiBinding` adapter. The host catalog gains the binding model at
+`workers-ai-binding` (`AGENT_RPC_BINDING_MODEL`), and the DO host and the Worker
+host share `build_catalog`, so both hosts reach it. This closes #1369.
+
+The six-row matrix is built and proven on the persistent demo
+`https://ewe-sandbox-demo.trinoxf.workers.dev`. The page offers one create button
+for each row. The proof in `progress.md` holds five chats (two DO, two container
+and one Worker), the evidence on both container rows, the typed
+`this sandbox has no container` answer on the DO and Worker-only rows, and a
+bounded log tail with no `exceededCpu`. The five rows are left running.

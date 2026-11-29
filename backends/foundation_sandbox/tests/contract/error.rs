@@ -80,6 +80,7 @@ fn every_error(text: &str, number: u64, data: &[u8]) -> Vec<SandboxError> {
             what: text.to_string(),
         },
         SandboxError::SandboxStopped,
+        SandboxError::NoContainer,
         SandboxError::ExecTimeout,
         SandboxError::SlaveError {
             code: SlaveErrorCode::BadRequest,
@@ -167,7 +168,8 @@ fn error_code_table() {
             | SandboxError::LibraryTooOld { .. }
             | SandboxError::NotSigned
             | SandboxError::UnsupportedCapability { .. }
-            | SandboxError::PlatformMismatch { .. } => Code::FailedPrecondition,
+            | SandboxError::PlatformMismatch { .. }
+            | SandboxError::NoContainer => Code::FailedPrecondition,
             SandboxError::ApiTimeout { .. }
             | SandboxError::BootTimeout { .. }
             | SandboxError::ExecTimeout => Code::DeadlineExceeded,

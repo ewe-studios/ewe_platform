@@ -1,4 +1,5 @@
 mod anthropic_messages_provider;
+mod binding_ai_provider;
 mod embedding_provider_tests;
 mod huggingface_gguf_provider;
 mod llamacpp_config_tests;
