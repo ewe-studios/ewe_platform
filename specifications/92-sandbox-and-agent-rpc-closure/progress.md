@@ -1207,3 +1207,18 @@ wire forwarded the model snapshots and the page appended each event.
     `One two three four five`.
   - The bounded `wrangler tail` ended with status 200 and held no
     `exceededCpu`.
+
+### #1383: the dst build of the Worker AI binding provider
+
+- The `foundation_ai` Worker `AI` binding provider (`AiBinding`,
+  `BindingAiConfig`, `BindingAiProvider`, `BindingAiModel`,
+  `BindingAnswerStream`) and the imports only it uses are gated with
+  `#[cfg(any(feature = "multi", target_family = "wasm"))]`. The wasm host and
+  the native `multi` tests keep the provider; the native no-`multi` dst build
+  drops it.
+- `ci/packages.toml` records that the dst `""` run builds `foundation_ai` with
+  `testing-mock` and no `multi`, so the gate is checked.
+- `cargo check --manifest-path backends/foundation_agent_rpc_dst/Cargo.toml`
+  passes. `cargo check --manifest-path infrastructure/sandbox_worker/Cargo.toml
+  --target wasm32-unknown-unknown` passes, so the wasm host still has the
+  provider.

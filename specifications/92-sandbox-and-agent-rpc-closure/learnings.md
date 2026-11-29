@@ -778,3 +778,9 @@ drives the future and its `wake` reaches the same consumer. A detached
   with the delivery header. Without it, the page reads the JSON text as the
   answer. The live proof found the missing header on the row route; both the
   row route and the direct DO route set it now.
+- **A Worker-only provider must not compile in the native no-thread build.**
+  The `AI` binding provider drives a `worker::Ai` future on the valtron pool.
+  On native without `multi`, the driven iterator holds a `WakeRegistry` that
+  is not `Sync`, so a `Send` stream fails. The provider is wasm-only in
+  practice and native tests use `multi`, so the gate is
+  `any(feature = "multi", target_family = "wasm")`.
