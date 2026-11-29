@@ -2079,3 +2079,10 @@ The standard output writer applies to the native form of the macro.
 
 A local Worker request checks console output without production bindings.
 Capture the native standard output in a separate process.
+
+### Resolve workspace asset paths with Cargo
+
+A parent manifest can describe a workspace that the package does not use.
+Cargo selects the explicit workspace and handles exclusions.
+Use its selected manifest only for workspace asset paths.
+[Workspace asset issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290)

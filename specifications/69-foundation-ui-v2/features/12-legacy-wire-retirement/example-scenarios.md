@@ -11,7 +11,7 @@ This record does not replace the separate review of removed operations.
 | Case | Historical source | Scenario | Fixture | Result |
 | ---: | --- | --- | --- | --- |
 | 1 | [`html_macro/mod.rs:8`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/html_macro/mod.rs#L8) | HTML tree and signal effects | [reactive_slot_renders_and_updates](../../../../backends/foundation_wasm_ui/tests/html_macro_tests.rs) | Passed and linked from source |
-| 2 | [`lib.rs:66`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L66) | Embed a directory by workspace or crate path | [Crate-relative fixture](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Crate-relative path passes. Workspace path blocked by [issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290) |
+| 2 | [`lib.rs:66`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L66) | Embed a directory by workspace or crate path | [Workspace and package path fixtures](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Passed in a workspace member, an explicit member, and an excluded standalone package |
 | 3 | [`lib.rs:116`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L116) | Retain mobile file metadata and use an asset root | [mobile_assets_keep_metadata_and_use_the_runtime_root](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Passed and linked from source |
 | 4 | [`lib.rs:145`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L145) | Embed a file with Unicode encodings | [can_read_data_from_js_host_runtime](../../../../backends/foundation_macros/tests/test_macros_embeddeders.rs) | Passed and linked from source |
 | 5 | [`lib.rs:200`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L200) | Attach a named WebAssembly entry point | [wasm_entrypoint_compile_tests](../../../../backends/foundation_macros/tests/units/foundation_macros_wasm_entrypoint_tests.rs) | Passed and linked from source |
@@ -77,11 +77,10 @@ See the application scenario guide for the separate encoding and benchmark bound
 
 ## Remaining runtime checks
 
-Thirty-eight scenarios pass their checks. The owner approves removal of two obsolete examples. Two scenarios remain blocked.
+Thirty-nine scenarios pass their checks. The owner approves removal of two obsolete examples. The platform host scenario remains blocked.
 
 | Cases | Check |
 | --- | --- |
-| 2 | Resolve the declared workspace across an intermediate directory. Assert file and directory contents from a workspace member and a standalone package. |
 | 32 | Verify that a test uses the selected Docker or headless browser back end. A local session does not establish this result. |
 
 The [platform test plan](../../../../specifications/completed/52-tauri-foundation-platform/features/F29-platform-completeness/feature.md) records the deferred remote connections.

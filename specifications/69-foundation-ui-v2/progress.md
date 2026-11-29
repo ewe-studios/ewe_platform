@@ -2793,3 +2793,11 @@ The sandbox demo lock now selects database crate version `0.0.13`.
 The lockfile check passes on the focused fix branch.
 The hosted retry runs the HTTP and Todo packages.
 [Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661)
+
+### Resolve workspace asset paths
+
+Both asset derives use the workspace root that Cargo selects.
+The tests check paths through directories without a manifest and preserve crate-relative paths.
+A separate fixture checks explicit membership and a package that the workspace excludes.
+The four asset tests pass on macOS with the `uat` profile.
+[Workspace asset issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290)
