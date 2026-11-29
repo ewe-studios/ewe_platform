@@ -43,6 +43,10 @@ The published Native UI crate exchanges values from context 0.0.4.
 Resources from the new workspace use context 0.0.5. Cargo treats those value types as different.
 A new resource compatibility series keeps the older native runtime's dependency in its original range.
 The native starter selects the context version that matches its runtime.
+Cargo NDK 4.1.2 can build a mixed library and fail to copy the shared object.
+The wrapper also consumes Cargo's artifact messages.
+Read its toolchain environment and build the selected Android architecture directly with Cargo.
+A shared lock keeps concurrent native preparation from copying another project's named output.
 [Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
 
 ## 2026-11-22

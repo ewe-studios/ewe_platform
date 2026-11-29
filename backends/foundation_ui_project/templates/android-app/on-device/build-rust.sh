@@ -4,6 +4,21 @@ cd "$(dirname "$0")"
 root=$PWD
 cd rust
 unset EWE_RESOURCE_TARGET EWE_RESOURCE_DEST EWE_RESOURCE_PAYLOAD EWE_RESOURCE_RECEIPT
+unset CARGO_NDK_OUTPUT_PATH
+if [[ ${EWE_NATIVE_ARTIFACT_LOCK_HELD:-} != 1 ]]; then
+    cargo metadata --offline --no-deps --format-version 1 | python3 -c '
+import fcntl, json, os, pathlib, subprocess, sys
+
+target = pathlib.Path(json.load(sys.stdin)["target_directory"])
+target.mkdir(parents=True, exist_ok=True)
+with (target / ".ewe-native-artifacts.lock").open("a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    env = dict(os.environ, EWE_NATIVE_ARTIFACT_LOCK_HELD="1")
+    sys.exit(subprocess.call(["bash", *sys.argv[1:]], env=env))
+' "$root/build-rust.sh" "$@"
+    exit
+fi
+
 cargo_artifact() {
     python3 -c '
 import json, pathlib, sys
@@ -45,10 +60,20 @@ stage=$(mktemp -d "$out/libraries.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 "$generator" generate --library "$library" --crate counter_app \
     --language kotlin --no-format --out-dir "$stage/kotlin"
-cargo ndk --platform 26 -t arm64-v8a -t x86_64 -o "$stage/libraries" build --no-default-features --lib --release
 for abi in arm64-v8a x86_64; do
+    case "$abi" in
+        arm64-v8a) triple=aarch64-linux-android ;;
+        x86_64) triple=x86_64-linux-android ;;
+    esac
+    library=$(cargo ndk-env --platform 26 -t "$abi" --json | python3 -c '
+import json, os, sys
+
+env = dict(os.environ, **json.load(sys.stdin))
+os.execvpe("cargo", ["cargo", "build", "--target", sys.argv[1], "--no-default-features",
+    "--lib", "--release", "--message-format=json-render-diagnostics"], env)
+' "$triple" | cargo_artifact .so)
     mkdir -p "$stage/jniLibs/$abi"
-    cp "$stage/libraries/$abi/libcounter_app.so" "$stage/jniLibs/$abi/"
+    cp "$library" "$stage/jniLibs/$abi/libcounter_app.so"
 done
 for tree in kotlin jniLibs; do
     rm -rf "$out/$tree"

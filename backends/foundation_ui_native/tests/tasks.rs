@@ -106,7 +106,30 @@ impl TaskProcess for FakeProcess {
                     output.write(OutputStream::Stdout, br#"{"PATH":"/tools","ANDROID_HOME":"/android home","ANDROID_NDK":"123"}"#)
                         .await.map_err(TaskError::operation)?;
                 }
-                if command.program == "cargo" {
+                if command.program == "cargo"
+                    && command.args.first().is_some_and(|arg| arg == "metadata")
+                {
+                    let root = command
+                        .cwd
+                        .as_ref()
+                        .unwrap()
+                        .join("fixture-cargo-artifacts");
+                    let report = serde_json::json!({"target_directory": root});
+                    output
+                        .write(OutputStream::Stdout, report.to_string().as_bytes())
+                        .await
+                        .map_err(TaskError::operation)?;
+                } else if command.program == "cargo"
+                    && command.args.first().is_some_and(|arg| arg == "ndk-env")
+                {
+                    output
+                        .write(
+                            OutputStream::Stdout,
+                            br#"{"CARGO_NDK_SYSROOT_TARGET":"fixture"}"#,
+                        )
+                        .await
+                        .map_err(TaskError::operation)?;
+                } else if command.program == "cargo" {
                     let after = |flag| {
                         command
                             .args
@@ -115,21 +138,34 @@ impl TaskProcess for FakeProcess {
                             .nth(1)
                             .expect("Cargo argument")
                     };
-                    let directory = std::path::PathBuf::from(after("-o"));
+                    let abi = match after("--target").to_str().unwrap() {
+                        "aarch64-linux-android" => "arm64-v8a",
+                        "x86_64-linux-android" => "x86_64",
+                        _ => panic!("unexpected Android architecture"),
+                    };
+                    let directory = command
+                        .cwd
+                        .as_ref()
+                        .unwrap()
+                        .join("fixture-reported")
+                        .join(abi);
                     let package = after("-p").to_string_lossy();
+                    let library = directory.join(format!("lib{package}.so"));
                     if matches!(self.1, Fixture::Artifacts) {
-                        for abi in ["arm64-v8a", "x86_64"] {
-                            let release = directory.join(abi);
-                            std::fs::create_dir_all(&release).map_err(TaskError::operation)?;
-                            std::fs::write(
-                                release.join(format!("lib{package}.so")),
-                                package.as_bytes(),
-                            )
+                        std::fs::create_dir_all(&directory).map_err(TaskError::operation)?;
+                        std::fs::write(&library, package.as_bytes())
                             .map_err(TaskError::operation)?;
-                            std::fs::write(release.join("libdependency.so"), b"dependency")
-                                .map_err(TaskError::operation)?;
-                        }
+                        std::fs::write(directory.join("libdependency.so"), b"dependency")
+                            .map_err(TaskError::operation)?;
                     }
+                    let report = serde_json::json!({
+                        "reason": "compiler-artifact", "target": {"name": package},
+                        "filenames": [library]
+                    });
+                    output
+                        .write(OutputStream::Stdout, format!("{report}\n").as_bytes())
+                        .await
+                        .map_err(TaskError::operation)?;
                 }
             }
             self.0.lock().unwrap().push(command);
@@ -181,14 +217,14 @@ fn android_build_stages_only_the_requested_library_for_each_abi() {
     let calls = process.0.lock().unwrap();
     let build = calls
         .iter()
-        .find(|call| call.program == "cargo")
+        .find(|call| call.program == "cargo" && call.args.first().is_some_and(|arg| arg == "build"))
         .expect("Cargo invocation");
     let args = build
         .args
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
-    assert!(args.iter().any(|arg| arg == "-o"));
+    assert!(!args.iter().any(|arg| arg == "-o"));
     assert!(!args.iter().any(|arg| arg == "--target-dir"));
     assert!(build
         .env

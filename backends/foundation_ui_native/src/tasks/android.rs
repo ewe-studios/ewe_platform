@@ -49,20 +49,13 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
         "x86_64-linux-android",
     ]))
     .await?;
+    let _lock = super::output::lock_cargo_artifacts(ctx, root).await?;
     let stage = blocking::unblock(tempfile::tempdir)
         .await
         .map_err(TaskError::operation)?;
     for (index, library) in packages.iter().enumerate() {
         let source = stage.path().join(index.to_string());
-        compile(
-            ctx,
-            root,
-            &source,
-            library.package,
-            library.arguments,
-            &environment,
-        )
-        .await?;
+        compile(ctx, root, &source, library, &environment).await?;
         let destinations = library
             .destinations
             .iter()
@@ -120,35 +113,79 @@ async fn read_environment(
     Ok(environment)
 }
 
+pub(super) fn target_triple(abi: &str) -> Result<&'static str, TaskError> {
+    match abi {
+        "armeabi-v7a" => Ok("armv7-linux-androideabi"),
+        "arm64-v8a" => Ok("aarch64-linux-android"),
+        "x86" => Ok("i686-linux-android"),
+        "x86_64" => Ok("x86_64-linux-android"),
+        _ => Err(TaskError::operation(format!(
+            "Unsupported Android architecture {abi}"
+        ))),
+    }
+}
+
+pub(super) async fn cargo_for_abi(
+    ctx: &TaskContext,
+    base: ProcessCommand,
+    abi: &str,
+) -> Result<ProcessCommand, TaskError> {
+    // Cargo NDK consumes Cargo artifact messages. Use its environment with Cargo directly.
+    let settings = query(
+        ctx,
+        base.clone()
+            .args(["ndk-env", "--platform", "26", "-t", abi, "--json"]),
+    )
+    .await?;
+    let settings: BTreeMap<String, String> =
+        serde_json::from_slice(&settings).map_err(TaskError::operation)?;
+    let mut command = base.args([
+        "build",
+        "--target",
+        target_triple(abi)?,
+        "--lib",
+        "--message-format=json-render-diagnostics",
+    ]);
+    for (name, value) in settings {
+        command = command.env(name, value);
+    }
+    Ok(command)
+}
+
 async fn compile(
     ctx: &TaskContext,
     root: &Path,
-    target: &Path,
-    package: &str,
-    flags: &[&str],
+    stage: &Path,
+    library: &Library<'_>,
     environment: &[(OsString, OsString)],
 ) -> TaskResult {
-    let mut command = ProcessCommand::new("cargo")
-        .current_dir(root)
-        .env_clear()
-        .env_remove("CARGO_NDK_OUTPUT_PATH")
-        .args([
-            "ndk",
-            "--platform",
-            "26",
-            "-t",
-            "arm64-v8a",
-            "-t",
-            "x86_64",
-            "-o",
-        ])
-        .arg(target)
-        .args(["build", "--locked", "-p", package, "--release"])
-        .args(flags.iter().copied());
-    for (name, value) in environment {
-        command = command.env(name, value);
+    for abi in ["arm64-v8a", "x86_64"] {
+        let mut base = ProcessCommand::new("cargo")
+            .current_dir(root)
+            .env_clear()
+            .env_remove("CARGO_NDK_OUTPUT_PATH");
+        for (name, value) in environment {
+            base = base.env(name, value);
+        }
+        let command = cargo_for_abi(ctx, base, abi)
+            .await?
+            .args(["--locked", "-p", library.package, "--release"])
+            .args(library.arguments.iter().copied());
+        let library_file = super::output::artifact(ctx, command, library.library, &[".so"]).await?;
+        let output = stage.join(abi);
+        std::fs::create_dir_all(&output).map_err(TaskError::operation)?;
+        std::fs::copy(
+            &library_file,
+            output.join(format!("lib{}.so", library.library)),
+        )
+        .map_err(|error| {
+            TaskError::operation(format!(
+                "Missing Android library {}: {error}",
+                library_file.display()
+            ))
+        })?;
     }
-    ctx.exec(command).await
+    Ok(())
 }
 
 fn install(source: &Path, output: &Path, library: &str) -> TaskResult {

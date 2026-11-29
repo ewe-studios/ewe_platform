@@ -4,6 +4,20 @@ cd "$(dirname "$0")"
 root=$PWD
 cd rust
 unset EWE_RESOURCE_TARGET EWE_RESOURCE_DEST EWE_RESOURCE_PAYLOAD EWE_RESOURCE_RECEIPT
+if [[ ${EWE_NATIVE_ARTIFACT_LOCK_HELD:-} != 1 ]]; then
+    cargo metadata --offline --no-deps --format-version 1 | python3 -c '
+import fcntl, json, os, pathlib, subprocess, sys
+
+target = pathlib.Path(json.load(sys.stdin)["target_directory"])
+target.mkdir(parents=True, exist_ok=True)
+with (target / ".ewe-native-artifacts.lock").open("a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    env = dict(os.environ, EWE_NATIVE_ARTIFACT_LOCK_HELD="1")
+    sys.exit(subprocess.call(["bash", *sys.argv[1:]], env=env))
+' "$root/build-rust.sh" "$@"
+    exit
+fi
+
 cargo_artifact() {
     python3 -c '
 import json, pathlib, sys

@@ -84,6 +84,42 @@ async fn query_limit(
     Ok((result, std::mem::take(&mut *bytes)))
 }
 
+/// Serialize staging operations that use Cargo's shared executable aliases.
+pub(super) async fn lock_cargo_artifacts(
+    ctx: &TaskContext,
+    directory: &std::path::Path,
+) -> Result<std::fs::File, TaskError> {
+    #[derive(serde::Deserialize)]
+    struct Metadata {
+        target_directory: std::path::PathBuf,
+    }
+
+    let env = ctx.require::<super::NativeBuildEnv>()?;
+    let command = ProcessCommand::new("cargo").current_dir(directory).args([
+        "metadata",
+        "--offline",
+        "--no-deps",
+        "--format-version",
+        "1",
+    ]);
+    let (result, bytes) = query_limit(ctx, command, env.cargo_message_bytes).await?;
+    result?;
+    let metadata: Metadata = serde_json::from_slice(&bytes).map_err(TaskError::operation)?;
+    blocking::unblock(move || {
+        std::fs::create_dir_all(&metadata.target_directory)?;
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(metadata.target_directory.join(".ewe-native-artifacts.lock"))?;
+        file.lock()?;
+        Ok::<_, io::Error>(file)
+    })
+    .await
+    .map_err(TaskError::operation)
+}
+
 struct Verification {
     forward: Arc<dyn TaskOutput>,
     state: Mutex<(usize, bool)>,

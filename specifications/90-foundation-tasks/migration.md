@@ -244,8 +244,8 @@ Retain direct resource-only and WebAssembly cross-compile behavior. Check third-
 
 - Remove the forced target paths. Pass the target override explicitly through commands that clear their environment.
 - Use Cargo's reported package, target, and artifact filenames. Require the expected library or executable for each requested architecture and profile.
-- Use the existing Cargo NDK output staging option for Android. This copies shared objects without selecting a separate Cargo target.
-- Stage each reported artifact before the next build can replace the same output name. Check concurrent builds with the same library name and different inputs.
+- Read the Android Native Development Kit (NDK) environment with `cargo ndk-env`. Use Cargo directly to receive its artifact messages.
+- Lock native preparation for the shared target while it stages named Cargo outputs. Stage each Apple slice and Android library before the next build.
 - Keep Gradle, Xcode, and the generated scripts as supported entry points. Keep generated native output paths and resource receipt behavior.
 - Verify entry points launched by `cargo run` when the caller and the invoked build use the same profile.
 - Scope the WebAssembly fallback to files that the requested compilation can prove it produced. A shared dependency directory can contain stale artifacts.

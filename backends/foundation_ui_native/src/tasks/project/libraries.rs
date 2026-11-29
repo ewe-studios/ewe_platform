@@ -73,38 +73,26 @@ pub(super) async fn android(
 ) -> TaskResult {
     let targets = &app.architectures;
     for abi in targets {
-        if !matches!(abi.as_str(), "armeabi-v7a" | "arm64-v8a" | "x86" | "x86_64") {
-            return Err(TaskError::operation(format!(
-                "Unsupported Android architecture {abi}"
-            )));
-        }
+        super::super::android::target_triple(abi)?;
     }
+    let directory = root.join(&lib.directory);
+    let _lock = super::super::output::lock_cargo_artifacts(ctx, &directory).await?;
     let module = root.join(&app.directory).join(&app.module);
     let temp = tempfile::tempdir_in(&module).map_err(TaskError::operation)?;
     let output = temp.path().join("generated");
     bindings(ctx, root, lib, "kotlin", &output.join("kotlin")).await?;
-    let staged_libraries = temp.path().join("libraries");
-    let directory = root.join(&lib.directory);
-    let mut cmd = native_cargo(&directory).args(["ndk", "--platform", "26"]);
-    for abi in targets {
-        cmd = cmd.arg("-t").arg(abi);
-    }
-    cmd = cmd
-        .env_remove("CARGO_NDK_OUTPUT_PATH")
-        .arg("-o")
-        .arg(&staged_libraries)
-        .args(["build", "--lib"]);
-    if release {
-        cmd = cmd.arg("--release");
-    }
-    ctx.exec(cmd).await?;
     let profile = if release { "release" } else { "debug" };
     for abi in targets {
+        let base = native_cargo(&directory).env_remove("CARGO_NDK_OUTPUT_PATH");
+        let mut command = super::super::android::cargo_for_abi(ctx, base, abi).await?;
+        if release {
+            command = command.arg("--release");
+        }
+        let library = super::super::output::artifact(ctx, command, &lib.library, &[".so"]).await?;
         let name = format!("lib{}.so", lib.library);
         let out = output.join("jniLibs").join(abi);
         fs::create_dir_all(&out).map_err(TaskError::operation)?;
-        fs::copy(staged_libraries.join(abi).join(&name), out.join(name))
-            .map_err(TaskError::operation)?;
+        fs::copy(library, out.join(name)).map_err(TaskError::operation)?;
     }
     let env = ctx.require::<crate::tasks::NativeBuildEnv>()?;
     let destination = if env.android_build_type_staging {
@@ -122,6 +110,8 @@ pub(super) async fn apple(
     lib: &NativeLibrary,
     release: bool,
 ) -> TaskResult {
+    let directory = root.join(&lib.directory);
+    let _lock = super::super::output::lock_cargo_artifacts(ctx, &directory).await?;
     let dir = root.join(&app.directory);
     let temp = tempfile::tempdir_in(&dir).map_err(TaskError::operation)?;
     let output = temp.path().join("generated");
@@ -162,7 +152,7 @@ pub(super) async fn apple(
     };
     let mut assemble = ProcessCommand::new("xcodebuild").arg("-create-xcframework");
     for slice in ["aarch64-apple-ios", simulator] {
-        let mut cmd = native_cargo(&root.join(&lib.directory))
+        let mut cmd = native_cargo(&directory)
             .env("IPHONEOS_DEPLOYMENT_TARGET", "17.0")
             .args([
                 "build",
