@@ -28,7 +28,11 @@ The native task suite passes 42 tests. A real Android probe stages the two expec
 A version-only generated browser project builds in both profiles using the local registry.
 Changing one setting renames the Wasm file and its address. Failed preparation preserves the prior output.
 The Todo server Cargo check consumes the prepared browser receipt.
+The new resource release uses a separate compatibility series. The native starter keeps its published runtime and context versions.
+The public command needs a separate aligned native task release.
 [Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
+
+The legacy Make and mise test alias defect remains separately tracked. [Issue 1406](https://github.com/ewe-studios/ewe_platform/issues/1406)
 
 The generated App Intents warning remains tracked separately.
 The local example and test dependency proposal awaits owner approval.

@@ -237,7 +237,7 @@ The build script must do no Cargo compilation after this change. A profile chang
 Existing Todo documentation starts the server with plain `cargo run`. Fresh direct Cargo currently prepares browser code from source.
 The task can preserve the resulting server and browser outputs. A direct Cargo invocation can consume a valid receipt.
 Without a receipt, a supported direct invocation must report the exact preparation command to run first.
-This changes the fresh direct Cargo entry. The owner must approve that change or retain the browser exception until Cargo can express these build dependencies directly.
+This changes the fresh direct Cargo entry. Existing projects pinned to the earlier resource release keep their current build hook.
 Retain direct resource-only and WebAssembly cross-compile behavior. Check third-party public resource bundler callers before finalizing compatibility.
 
 #### Native and testbed artifact selection
@@ -264,6 +264,14 @@ The owner approves this design. Todo uses the prepared receipt for a direct Carg
 The browser testbed and WebAssembly System Interface (WASI) smoke test use the shared target.
 The native task suite passes on macOS. The standalone scripts stage artifact paths that contain spaces.
 The generated browser project passes debug and release builds using the local registry.
-The next public versions are `foundation_resources 0.1.5`, `foundation_ui_project 0.1.1`, and `ewe_ui 0.1.1`.
-Publish the dependencies before the command. Existing published versions remain immutable.
-Public availability requires a separate release check.
+The resource change uses the next compatibility series, `foundation_resources-v0.2.0`.
+The generated project uses `foundation_ui_project-v0.1.1`.
+Published native starters keep their Native UI 0.1.5 runtime and context 0.0.4.
+The new resource crate remains a build dependency in their shared application package.
+The older Native UI crate uses the 0.1 resource series for its runtime.
+
+The future `ewe_ui-v0.1.1` release also needs the updated native task crate.
+Its Rust packages must use one context version where they exchange typed values.
+Check the native runtime, graphics, Connect transport, and WebAssembly package graph before that release.
+Verify the complete graph in a local registry first. Existing public releases remain immutable.
+The public command release needs a separate approval.

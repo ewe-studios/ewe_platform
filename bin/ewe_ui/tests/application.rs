@@ -126,6 +126,7 @@ fn compose_every_selection_and_share_native_inputs() {
                 .unwrap();
             assert!(native_source.starts_with(r#"{ version = "="#));
             assert!(native_source.ends_with('"'));
+            assert!(core.contains(r#"foundation_context = { version = "=0.0.4" }"#));
             assert!(!core.contains("git ="));
             assert!(!core.contains("foundation_resources"));
         }

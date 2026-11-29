@@ -39,6 +39,10 @@ The application task performs browser compilation before the host Cargo invocati
 The host stages a verified receipt after preparation. It holds no browser producer lock.
 The local registry makes the renamed module available in debug and release.
 An invalid module name leaves the prior dist tree unchanged.
+The published Native UI crate exchanges values from context 0.0.4.
+Resources from the new workspace use context 0.0.5. Cargo treats those value types as different.
+A new resource compatibility series keeps the older native runtime's dependency in its original range.
+The native starter selects the context version that matches its runtime.
 [Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
 
 ## 2026-11-22

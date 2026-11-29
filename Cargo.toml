@@ -173,7 +173,7 @@ time = "0.3"
 # free of a package cycle: `foundation_nativeapis` has optional Cloudflare
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.2" }
-foundation_resources = { path = "backends/foundation_resources", version = "0.1.5", default-features = false }
+foundation_resources = { path = "backends/foundation_resources", version = "0.2.0", default-features = false }
 foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.5", default-features = false }
 
 # Virtual file system (VFS) implementations. The `vfs` feature builds on wasm
