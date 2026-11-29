@@ -97,7 +97,7 @@ Pass means the command exits zero with no warning in its transcript.
 | `foundation_resources` | `browser-package,server` | Pending | Pending |
 | `foundation_signals` | `default` | Pass | Pass |
 | `foundation_signals` | `--no-default-features --features single_threaded` | Pass | Pass |
-| `foundation_signals` | `--no-default-features --features thread_safe` | Pass | Pending |
+| `foundation_signals` | `--no-default-features --features thread_safe` | Pass | Pass |
 | `foundation_signals` | `--features thread_safe,valtron` | Pass | Pending |
 | `foundation_tasks` | `default` | Pending | Pending |
 | `foundation_tasks` | `install,scripts` | Pending | Pending |
@@ -105,7 +105,7 @@ Pass means the command exits zero with no warning in its transcript.
 | `foundation_testbed` | `vms` | Pending | Pending |
 | `foundation_theme` | `default` | Pending | Pending |
 | `foundation_theme` | `native-manifest` | Pending | Pending |
-| `foundation_ui_components` | `default` | Pass | Pending |
+| `foundation_ui_components` | `default` | Pass | Pass |
 | `foundation_ui_connectrpc` | `default` | Pass | Pass |
 | `foundation_ui_gpu` | `default` | Pass | Pass |
 | `foundation_ui_http` | `default` | Pass | Pass |
@@ -126,7 +126,7 @@ Pass means the command exits zero with no warning in its transcript.
 | `foundation_wasm_ui` | `tasks,build-hook` | Pending | Pending |
 | `ui_todo` | `default` | Pending | Pending |
 
-The table records 60 passing commands across 38 workspace packages.
+The table records 62 passing commands in the inventory of 38 workspace packages.
 
 | Separate check | Result |
 | --- | --- |
@@ -144,7 +144,7 @@ The fix nests the two alternatives inside one `Some` pattern. It preserves both 
 ## Remaining checks
 
 1. Complete the pending rows. Review diagnostics before substituting any other result.
-2. Inspect the matching [hosted audit](https://github.com/ewe-studios/ewe_platform/actions/runs/46270034058) logs.
+2. Inspect the matching [pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1384/checks) and the [targeted audit](https://github.com/ewe-studios/ewe_platform/actions/runs/46277099085) logs.
 3. Run missing standalone commands and platform-specific recipes on a suitable host.
 4. Record warning fixes, results, and remaining exceptions before closing issue 1389.
 
