@@ -954,7 +954,7 @@ the agent runtime and the sandbox control plane with no container.
   say that a restart or a new isolate loses the record.
 - Tests in `backends/foundation_sandbox/tests/control/worker_local.rs`: create
   and read back, the typed `NoContainer` error, the restart loss, and the probe.
-  Four tests pass. The control suite passes 227 tests.
+  Four tests pass. The control module passes 103 tests, 2 ignored.
 
 ### The live proof
 
