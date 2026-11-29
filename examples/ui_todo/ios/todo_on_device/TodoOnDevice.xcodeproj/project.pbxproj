@@ -322,6 +322,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				INFOPLIST_KEY_CFBundleDisplayName = "Todo On Device";
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.TodoOnDevice;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -337,6 +338,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.TodoOnDeviceUITests;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -356,6 +358,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				INFOPLIST_KEY_CFBundleDisplayName = "Todo On Device";
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.TodoOnDevice;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -372,6 +375,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.TodoOnDeviceUITests;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
