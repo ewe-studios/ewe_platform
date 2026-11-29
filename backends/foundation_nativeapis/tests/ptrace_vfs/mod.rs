@@ -1529,6 +1529,11 @@ fn the_traced_child_dup2_is_stable_under_parallel_load() {
 /// returns. The child reports the dup2 with one byte on the notification pipe,
 /// then blocks on the control pipe while the test checks its fd table.
 fn run_dup2_scenario(unique: u64) -> Result<(), String> {
+    if !std::path::Path::new("/bin/bash").is_file() {
+        return Err(
+            "/bin/bash is required: dash parses a multi-digit descriptor as a command".to_string(),
+        );
+    }
     let i = NixInterceptor::new();
     let fs = MemoryFs::new(foundation_context::Ctx::fixed(std::sync::Arc::new(
         foundation_context::MonotonicClock::new(),
@@ -1565,8 +1570,12 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
         "exec 2>{err_path}; exec {slot}</virtual/vfile.txt; exec {dest}<&{slot}; \
          printf x >&{note_write}; read _ctrl <&{ctrl_read}"
     );
+    // The scenario names `slot` and `dest` as descriptor numbers. Under the
+    // full parallel suite those numbers can pass 9, and dash (the container's
+    // `/bin/sh`) parses `exec 27<file` as the command `27` and exits 127.
+    // Bash accepts multi-digit descriptors (issue #829).
     let h = i
-        .spawn(mt, "/bin/sh", &["-c", &script])
+        .spawn(mt, "/bin/bash", &["-c", &script])
         .map_err(|error| format!("spawn failed: {error}"))?;
     let pid = h.pid();
 

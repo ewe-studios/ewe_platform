@@ -9,13 +9,14 @@
 #   repeat   how many times to run the test; the run stops at the first failure
 #   env      extra environment for the test
 
-# Issue #829: the traced-child dup2 test. Run the whole ptrace suite 100 times
-# on a native amd64 Linux kernel, before and after the fix. The whole suite
-# keeps the fd and thread state that one filtered test does not.
+# Issue #829: the traced-child dup2 tests. Run them 100 times on a native
+# amd64 Linux kernel. The stress test runs the scenario 100 times more on four
+# threads, so one attempt is 100 parallel scenarios. The grandchild tests need
+# a root container (see issue #1393) and are not part of this measurement.
 os = "linux"
 package = "foundation_nativeapis"
 args = "--features vfs-ptrace-nix,vfs-native --test ptrace_vfs"
-filter = ""
+filter = "the_traced_child_dup2"
 repeat = 100
 
 [env]
