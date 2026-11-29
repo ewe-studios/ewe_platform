@@ -376,6 +376,20 @@ impl HttpClientConnection {
             .with_inner_ref(|raw: &RawStream| raw.set_nonblocking(nonblocking))
     }
 
+    /// Shut the transport down.
+    ///
+    /// A parked reader wakes with EOF, so a task can stop without waiting for
+    /// the next server event (issue #1345). A TLS transport returns `Ok(())`
+    /// without a direct shutdown; its reader still stops on its next poll,
+    /// which the server's next write makes ready.
+    ///
+    /// # Errors
+    /// The socket's error.
+    pub fn shutdown(&self, how: std::net::Shutdown) -> std::io::Result<()> {
+        self.stream
+            .with_inner_ref(|raw: &RawStream| raw.shutdown(how))
+    }
+
     /// Whether the socket is in non-blocking mode right now.
     ///
     /// # Errors

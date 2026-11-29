@@ -20,15 +20,15 @@ use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 use foundation_context::Ctx;
-use foundation_core::valtron::{Stream, TaskIterator, TaskStatus, valtron_test};
+use foundation_core::valtron::{valtron_test, Stream, TaskIterator, TaskStatus};
 use foundation_netio::event_source::{
     Event, EventSourceCloseReason, EventSourceFailure, EventSourceProgress, EventSourceTask,
     ParseResult,
 };
-use foundation_netio::shared::client::StaticSocketAddr;
 use foundation_netio::shared::client::http_client::SseProgress;
 use foundation_netio::shared::client::request::PreparedRequest;
 use foundation_netio::shared::client::request_builder::PreparedRequestBuilder;
+use foundation_netio::shared::client::StaticSocketAddr;
 use foundation_netio::shared::http::framing::FrameLimits;
 use foundation_netio::shared::http::{SimpleHeader, SimpleMethod};
 use foundation_netio::{DynNetClient, HttpClientBuilder};
@@ -318,6 +318,67 @@ fn dropping_the_consumer_is_clean() {
 
     // Let the server finish so its thread joins.
     let _ = release.send(());
+}
+
+/// Dropping the consumer closes the server's connection (issue #1345).
+///
+/// The old consumer dropped only the handle: the spawned task kept the socket
+/// open and kept reading, so the server could write forever. The task now
+/// records its connection with a cancellation guard; the guard shuts the
+/// socket down on drop and the next server write fails.
+#[valtron_test(timeout = 20_000)]
+fn dropping_the_consumer_closes_the_server_connection() {
+    let (release, wait_for_release) = std::sync::mpsc::channel::<()>();
+    let (closed_sender, closed_receiver) = std::sync::mpsc::channel::<bool>();
+    let server = SseTestServer::with_handler(move |_req, writer, _conn| {
+        writer.event("first").expect("write the first event");
+        let _ = wait_for_release.recv_timeout(Duration::from_secs(5));
+        // The client must shut the socket down. Keep writing until one fails.
+        let mut closed = false;
+        for _ in 0..400 {
+            if writer.event("tick").is_err() {
+                closed = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let _ = closed_sender.send(closed);
+        SseConnectionResult::clean_close()
+    });
+    let client = HttpClientBuilder::new()
+        .resolve_to(addr_of(server.base_url()))
+        .build();
+
+    let mut stream = client
+        .send_sse(sse_request(server.base_url()))
+        .expect("send_sse");
+    let mut first_event = None;
+    for _ in 0..2000 {
+        match stream.next() {
+            Some(Stream::Next(result)) => {
+                first_event = event_data(&result);
+                break;
+            }
+            Some(_) => {}
+            None => break,
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(
+        first_event.as_deref(),
+        Some("first"),
+        "the consumer reads one event before it leaves"
+    );
+
+    drop(stream);
+    release.send(()).expect("release the server");
+
+    assert!(
+        closed_receiver
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap_or(false),
+        "the server write must fail after the consumer drops"
+    );
 }
 
 /// An event bigger than `max_sse_event` fails at the configured cap.
