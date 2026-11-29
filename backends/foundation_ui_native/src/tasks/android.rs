@@ -1,4 +1,4 @@
-use super::{output::query, NativeBuildEnv};
+use super::{output, NativeBuildEnv};
 use clap::Args;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use std::{
@@ -39,6 +39,19 @@ pub(super) async fn build(ctx: TaskContext, _: BuildAndroid) -> TaskResult {
 /// Returns a tool or artifact staging error.
 pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) -> TaskResult {
     let environment = read_environment(ctx, root).await?;
+    // Read the configured Cargo output directory before the child environment
+    // is cleared. One absolute value serves every library and application, so
+    // the builds share a configured target and create no project-local one.
+    let configured = ctx
+        .require::<NativeBuildEnv>()?
+        .cargo_target_dir()
+        .map(|dir| {
+            if dir.is_absolute() {
+                dir.to_owned()
+            } else {
+                root.join(dir)
+            }
+        });
     ctx.exec(ProcessCommand::new("mise").current_dir(root).args([
         "exec",
         "--",
@@ -53,11 +66,13 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
         .await
         .map_err(TaskError::operation)?;
     for (index, library) in packages.iter().enumerate() {
-        let source = stage.path().join(index.to_string());
-        compile(
+        let target = configured
+            .clone()
+            .unwrap_or_else(|| stage.path().join(index.to_string()));
+        let artifacts = compile(
             ctx,
             root,
-            &source,
+            &target,
             library.package,
             library.arguments,
             &environment,
@@ -71,7 +86,7 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
         let name = library.library.to_owned();
         blocking::unblock(move || {
             for target in destinations {
-                install(&source, &target, &name)?;
+                install(&artifacts, &target, &name)?;
             }
             Ok::<(), TaskError>(())
         })
@@ -86,7 +101,7 @@ async fn read_environment(
     ctx: &TaskContext,
     root: &Path,
 ) -> Result<Vec<(OsString, OsString)>, TaskError> {
-    let bytes = query(
+    let bytes = output::query(
         ctx,
         ProcessCommand::new("mise")
             .current_dir(root)
@@ -125,7 +140,7 @@ async fn compile(
     package: &str,
     flags: &[&str],
     environment: &[(OsString, OsString)],
-) -> TaskResult {
+) -> Result<Vec<PathBuf>, TaskError> {
     let mut command = ProcessCommand::new("cargo")
         .current_dir(root)
         .env_clear()
@@ -140,14 +155,17 @@ async fn compile(
             "--target-dir",
         ])
         .arg(target)
+        .arg("--message-format=json-render-diagnostics")
         .args(flags.iter().copied());
     for (name, value) in environment {
         command = command.env(name, value);
     }
-    ctx.exec(command).await
+    // The compiler names every artifact, so a configured target directory does
+    // not change how the library is found.
+    output::artifacts(ctx, command, package, &[".so"]).await
 }
 
-fn install(source: &Path, output: &Path, library: &str) -> TaskResult {
+fn install(artifacts: &[PathBuf], output: &Path, library: &str) -> TaskResult {
     let name = format!("lib{library}.so");
     let libraries = [
         "foundation_ui_native",
@@ -158,12 +176,20 @@ fn install(source: &Path, output: &Path, library: &str) -> TaskResult {
         ("arm64-v8a", "aarch64-linux-android"),
         ("x86_64", "x86_64-linux-android"),
     ] {
+        let artifact = artifacts
+            .iter()
+            .find(|path| {
+                path.components()
+                    .any(|component| component.as_os_str().to_str() == Some(triple))
+            })
+            .ok_or_else(|| {
+                TaskError::operation(format!("Cargo produced no {triple} library for {library}"))
+            })?;
         let destination = output.join(abi);
         std::fs::create_dir_all(&destination).map_err(TaskError::operation)?;
-        let artifact = source.join(triple).join("release").join(&name);
         let mut temporary =
             tempfile::NamedTempFile::new_in(&destination).map_err(TaskError::operation)?;
-        let mut input = std::fs::File::open(&artifact).map_err(|error| {
+        let mut input = std::fs::File::open(artifact).map_err(|error| {
             TaskError::operation(format!(
                 "Missing Android library {}: {error}",
                 artifact.display()

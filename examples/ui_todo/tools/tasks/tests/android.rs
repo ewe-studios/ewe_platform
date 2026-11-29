@@ -59,11 +59,19 @@ impl TaskProcess for FakeProcess {
                     for triple in ["aarch64-linux-android", "x86_64-linux-android"] {
                         let release = directory.join(triple).join("release");
                         std::fs::create_dir_all(&release).map_err(TaskError::operation)?;
-                        std::fs::write(
-                            release.join(format!("lib{package}.so")),
-                            package.as_bytes(),
-                        )
-                        .map_err(TaskError::operation)?;
+                        let artifact = release.join(format!("lib{package}.so"));
+                        std::fs::write(&artifact, package.as_bytes())
+                            .map_err(TaskError::operation)?;
+                        // Cargo names each artifact in its JSON messages.
+                        let event = serde_json::json!({
+                            "reason": "compiler-artifact",
+                            "target": { "name": package.as_ref() },
+                            "filenames": [artifact],
+                        });
+                        output
+                            .write(OutputStream::Stdout, format!("{event}\n").as_bytes())
+                            .await
+                            .map_err(TaskError::operation)?;
                     }
                 }
             }
