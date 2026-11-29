@@ -854,3 +854,26 @@ that tab 1's file is absent in tab 2.
 
 Decision D16 of spec 77 is superseded: a model runtime may be a Durable Object, but it is not
 a sandbox, and a turn does not travel on `exec`.
+
+## The redeploy from master (2026-11-29)
+
+The demo is deployed from `fix/create-storage` at `73b18d02b`, the same tree
+as `origin/master`. The build holds the catalog turn, the typed `SlaveClient`
+and the SSE wake fix. The direct OpenRouter fetch is gone.
+
+- Page: `https://ewe-sandbox-demo.trinoxf.workers.dev`.
+- Two sandboxes: `9f6d077019fb` (`workers-ai`) and `d8aca4d110ae`
+  (`openrouter`).
+- Workers AI tab chat: 200 in 2 s. Text `Ready`, responder `sandbox-1`, model
+  `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Workers AI, `binding AI`, HTTPS.
+- OpenRouter tab chat through the catalog: 200 in 2 s. Text `ready.`,
+  responder `sandbox-2`, model `google/gemma-3-27b-it`, OpenRouter,
+  `https://openrouter.ai/api/v1`, HTTPS.
+- A bounded `wrangler tail` during the catalog chat recorded four `ok` events
+  and no `exceededCpu`.
+- Exec through the typed client: `hostname` `cloudchamber` on both sandboxes.
+- File write and read through the typed client: `hello-1.txt` and
+  `hello-2.txt`, 20 bytes each, read back in both sandboxes.
+- The two sandboxes are left running, one per path.
+- The branch is merged to master's head and pushed. The merge changed no
+  source, so the deployed build matches master.
