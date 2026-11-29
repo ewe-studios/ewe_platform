@@ -62,6 +62,95 @@ Allow target restrictions for files such as the browser bootstrap module.
 
 ## Build contract
 
+### Explicit application build script revision (proposed)
+
+The application build script owns resource preparation. A bundler prepares one target's copy of the resources.
+`foundation_resources::ResourceBundler` reads `resources.toml` once per build script invocation.
+The application registers generated inputs before it calls any target bundler.
+The manifest declares the default target selection and each target's resource destination.
+The parent bundler overlays the resource environment settings once per invocation.
+Explicit setters in the build script override the corresponding resolved fields.
+Each child inherits its target's resolved settings and reads the same resource declarations.
+The new builder never infers a resource target from the Cargo target operating system or host operating system.
+If selection remains unspecified, report the missing selection. An unknown target produces a configuration error.
+
+Keep the existing environment names. An omitted variable preserves the corresponding manifest field.
+
+| Input | Effect for this build |
+|---|---|
+| `EWE_RESOURCE_TARGET=android` | Select only the Android bundler. |
+| `EWE_RESOURCE_TARGET=apple` | Select the Apple mobile bundler. Preserve this spelling for existing Xcode projects. |
+| `EWE_RESOURCE_DEST` | Replace the selected target's destination with the supplied path. |
+| `EWE_RESOURCE_PAYLOAD` | Set the payload folder in the selected target's staging directory. |
+
+Apply a destination or payload override only to its selected target.
+Report an ambiguous override if multiple targets are selected and the caller gives one unqualified destination or payload.
+Track the manifest and supported environment variables as Cargo build inputs.
+
+The proposed build script reads the resolved selection before it calls the application build functions.
+
+```rust
+let mut resources = ResourceBundler::from_manifest("resources.toml")?;
+resources.merge_resource_env()?;
+resources.generated("app-version.txt", env!("CARGO_PKG_VERSION"))?;
+resources.generated("theme.css", theme::todo_theme().to_css())?;
+let request = resources.selected_targets()?;
+
+if request.web() {
+    build_web(resources.web()?)?;
+}
+if request.android() {
+    build_android(resources.android()?)?;
+}
+if request.ios() {
+    build_ios(resources.ios()?)?;
+}
+if request.desktop() {
+    build_desktop(resources.desktop()?)?;
+}
+```
+
+1. Select one or more targets from the resolved configuration. Call their build steps explicitly in the script.
+2. Put JavaScript compilation, page generation, and the Mathalley web module in the web step.
+3. Write standard destination settings into generated manifests. Keep outputs separate by application, target, profile, and Android variant.
+4. Support destination overrides in the target section of the manifest. Give an explicit build script override precedence.
+5. Return the prepared output path. Use it for native packaging and runtime configuration when the location changes.
+6. Allow a custom bundler to consume the same resource set and generated inputs from the script.
+7. Let the native task prepare resources first, then start Gradle or Xcode with the prepared input.
+8. Give direct Gradle and Xcode builds one preparation command when required. Let the build script perform all staging.
+9. Keep native packaging outside that preparation command. Prevent recursive tool calls and duplicate preparation.
+10. Update Todo and the application templates. Preserve existing public builder calls for other consumers during migration.
+11. Keep live-server desktop mode explicit. Verify the desktop bundler with a packaged desktop resource fixture.
+
+```mermaid
+flowchart LR
+    Invocation[Build request] --> Script[Application build.rs]
+    Manifest[resources.toml] --> Bundler[ResourceBundler]
+    Overrides[Build invocation environment] --> Bundler
+    Script --> Bundler
+    Bundler --> Web[Web public files]
+    Bundler --> Android[Android assets]
+    Bundler --> Apple[iOS bundle resources]
+    Bundler --> Desktop[Desktop resources]
+    Android --> Gradle[Gradle packages app]
+    Apple --> Xcode[Xcode packages app]
+```
+
+The build script selects the outputs. Native packaging consumes completed directories.
+
+Verify the default and overridden destinations for all four targets.
+Run a manifest-only build and verify its declared targets on a different host operating system.
+Run Gradle and Xcode with their existing target, destination, and payload settings.
+Verify that each native invocation stages only its selected target.
+Check precedence for each field with a manifest value, an environment value, and a build script override.
+Build web before and after each mobile target. Check that web files retain their contents.
+Test separate Android variants, simultaneous target builds, failed generation, and stale managed files.
+Open a known resource from each packaged target. Verify direct Gradle and Xcode builds and the framework task entry points.
+Verify that an unchanged second build reuses its prepared outputs.
+This revision changes build behavior and has no screen changes.
+
+### Existing staging guarantees
+
 1. Resolve inputs against the declaring package or a registered generator output.
 2. Reject missing inputs, duplicate names, path escapes, and conflicting names on case-insensitive platforms.
 3. Track declared directories, files, generator outputs, and relevant environment values for Cargo rebuilds.
