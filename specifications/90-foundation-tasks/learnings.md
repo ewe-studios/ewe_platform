@@ -460,3 +460,8 @@ Each output needs one package that owns preparation.
 A generated browser project checks the runtime archive against the digest in its package lock.
 The exact archive requires the original source revision and regular file permissions on the license file.
 A local cache can verify the locked browser package before the public registry serves it.
+
+A filesystem provider can expose a new asset to a running server.
+The router resolves the new name through the handler that already serves other resources.
+Overlapping native builds can share Cargo output roots.
+The shared Cargo lock serializes its build checks. The platform receipts select separate payloads for packaging.

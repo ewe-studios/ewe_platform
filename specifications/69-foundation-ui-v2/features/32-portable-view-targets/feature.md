@@ -116,6 +116,7 @@ Check that an update after initial load reaches the correct count target on each
 8. Update the framework and mobile package README files. Show default placement, explicit view selection, and a typed element target.
 
 Use the existing [mobile designs](../23-native-design-and-themes/feature.md) for the todo regression check.
+The [three-platform count check](../../progress.md#feature-32-portable-view-targets) records the shared publication and placement results.
 
 ## Remaining Todo targets
 
@@ -218,7 +219,8 @@ Keep the open count authoritative across pending, accepted, and replayed additio
 After the user confirms deletion, save the pending deletion locally and close the confirmation dialog.
 Keep the row visible with a “Deleting…” label. Disable further changes to that row.
 Send the delete request with the same todo identifier on every attempt.
-The server makes repeated requests for the same deletion safe.
+The server accepts repeated requests for a confirmed deletion. It rejects an unknown record identifier.
+This rule supersedes the second-delete result recorded in the original decision D48.
 A confirmed removal from either delivery resolves the pending deletion, including a removal from another client.
 Remove the row once. Update the confirmed open count once if the removed todo was open.
 A temporary failure keeps the row and shows **Try again**. A late failure cannot restore a confirmed deletion.

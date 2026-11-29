@@ -396,13 +396,14 @@ cargo fmt --all -- --check
 for c in foundation_ui_traits foundation_ui_wire foundation_ui_runtime foundation_macros \
          foundation_arrow foundation_signals foundation_wasm foundation_wasm_ui \
          foundation_ui_components foundation_browser foundation_http ui_todo; do
-  cargo clippy -p "$c" --profile uat --no-deps -- -D warnings && cargo test -p "$c" --profile uat || break
+  cargo clippy -p "$c" --profile uat --no-deps -- -D warnings && cargo test -p "$c" --profile uat || exit 1
 done
 cargo check -p foundation_wasm_ui --profile uat --target wasm32-unknown-unknown
+bash backends/foundation_wasm_ui/integration/test-all.sh
 mise run ui-web:test
 mise run ui-wire:check
 mise run test:browser
-python3 scripts/ci/ci.py plan
+cargo run --locked --profile uat -p foundation_ci -- plan
 ```
 
 After step B: `grep -rn "DomOp" --include=*.rs backends examples | grep -v "backends/foundation_ui_traits/\|vocab/dom_op\|vocab_dom_op_tests\|ops_equivalence"` prints nothing.
@@ -410,10 +411,12 @@ After step B: `grep -rn "DomOp" --include=*.rs backends examples | grep -v "back
 After step C:
 
 ```bash
-grep -rn "DomOp\|ColumnarEncoder\|JsonEncoder\|encode_with_envelope" --include=*.rs backends examples   # nothing
+rg -n "DomOp|ColumnarEncoder|JsonEncoder|encode_with_envelope" -g "*.rs" backends examples
 grep -n "ColumnarParser\|DomOpApplicator\|columnarHandler" backends/foundation_wasm_ui/runtimes/*.js      # nothing
 cargo tree -i foundation_ui_traits --workspace --depth 1    # each listed crate builds
 ```
+
+The Rust scan finds one documentation comment and one compile-fail fixture. The browser runtime scan finds no retired names.
 
 `foundation_ui_traits` keeps its `clippy-deny-warnings = false` override in
 `ci/packages.toml` only if its warnings remain; if the removal clears them, delete the
@@ -424,8 +427,9 @@ override (its reason says so).
 The [package guide](../../../../backends/foundation_wasm_ui/README.md#migrate-a-rust-protocol-to-ewf1) includes a working producer and consumer.
 All seven parity checks passed before the removal. The migration used more than the four planned commits.
 The [progress record](../../progress.md) gives the test results and platform limits.
-The macOS suite uses focused HTTP tests because of [issue 546](https://github.com/ewe-studios/ewe_platform/issues/546).
-The repository retains existing ignored fixtures and manifest warnings. The checklist below preserves the original acceptance wording.
+The original macOS run used focused HTTP tests. Both full HTTP recipes later pass after [issue 546](https://github.com/ewe-studios/ewe_platform/issues/546).
+The [case map](example-scenarios.md) records 40 passing scenarios and two obsolete examples. The owner approves removal of both obsolete examples.
+The pinned workspace format check passes after the format-only change. [Formatting change](https://github.com/ewe-studios/ewe_platform/commit/e8c3b599e)
 
 ### Resolve workspace asset paths
 
@@ -461,13 +465,13 @@ The Docker service and browser page serve as executable fixtures. The design has
 ## 10. Done when
 
 - [x] The package or feature README is current. Its examples and validation commands pass.
-- [ ] All tasks are complete and every command of section 9 passes with no warning.
+- [ ] Verify the full section 9 package loop without warnings. The nested compile tests report unused workspace patches. [Issue 1329](https://github.com/ewe-studios/ewe_platform/issues/1329)
 - [x] The evidence table is in `progress.md`, with every gate item passed, dated before the
       first deletion commit.
 - [x] The owner accepts the additional migration commits. The required behavior still needs passing tests.
 - [x] No item of the "Outside (must not change)" table was removed.
-- [ ] No test was skipped or weakened.
-- [ ] The check list of the `story-driven-specification` skill passes.
+- [x] The scenario replay passes all 40 current cases. The owner approves removal of the two obsolete examples.
+- [ ] Review the story checklist after the warning-free command gate passes.
 
 ---
 

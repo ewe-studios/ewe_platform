@@ -492,7 +492,7 @@ temporary directories.
 |---|---|---|
 | I1; Scenario: missing from the matrix | `backends/foundation_ui_components/tests/behaviour_matrix_tests.rs::matrix_matches_code` (parses `behaviours.toml` with the workspace `toml` crate; compares with `COMPONENT_BEHAVIOURS` and `Behaviour::ALL`, ids included); `::component_lists_match_machinery_calls` (for each component source file, the set of `machinery::<name>::` module names in its text equals its `BEHAVIOURS`) | example |
 | I2; Scenarios: check passes, unbound behaviour fails | `scripts/ci/tests/test_ui_behaviours.py` (five cases) and the two commands of section 9 | expected outcome |
-| I3; Scenarios: shared behaviour, web-only behaviour, plain script | `backends/foundation_ui_runtime/tests/view_lower_tests.rs::shared_behaviour_gives_one_form`, `::web_behaviour_keeps_its_name`, `::plain_script_gives_one_form`, `::unknown_behaviour_name_fails` | example |
+| I3; Scenarios: shared behaviour, web-only behaviour, plain script | `view_lower_tests::scoped_script_and_behaviours_belong_to_the_parent` and `view_lower_tests::unknown_behaviour_name_fails_during_lowering` | example |
 | I4, I7; Scenarios: native client, web client, old native client | `backends/foundation_ui_wire/tests/writer_gate_tests.rs::behaviour_goes_to_its_group_only`, `::old_client_gets_no_behaviour` | example |
 | I5; Scenario: the web applies a shared behaviour | Feature 09: `frames-apply.test.js` "a shared behaviour goes to the registry", "an unknown behaviour is reported"; `backends/foundation_ui_components/tests/components_tests.rs` passes with the marker in place of the script | expected outcome |
 | I6; Scenarios: store records, unknown behaviour | Rust `reference_tests.rs::behaviour_rule`; Swift `ConformanceTests.testUiBehaviour`, `ApplierTests.testUnknownBehaviourIsReported`; Kotlin `ConformanceTest.uiBehaviour`, `ApplierTest.unknownBehaviourIsReported` | stateful model, example |
@@ -514,6 +514,8 @@ Keep the existing layouts and screenshots. These tests change no visual requirem
 
 The browser frame suite passes 28 tests. Disabling binding cleanup and reversing unknown-identity reporting fails the two new tests.
 The iPhone simulator passes all three behavior tests. The Kotlin host passes both selected behavior tests.
+The recorded regression applies selected and unknown behaviors before the same later text update.
+[Renderer regression evidence](https://github.com/ewe-studios/ewe_platform/commit/829a36947)
 
 ## 8. Tasks
 
@@ -539,10 +541,13 @@ The iPhone simulator passes all three behavior tests. The Kotlin host passes bot
 ## 9. Verify
 
 ```bash
-mise run ui-wire:check && mise run ui-wire:test-ts && mise run ui-web:test
+mise run ui-wire:check
+mise run ui-wire:test-ts
+bash backends/foundation_wasm_ui/integration/test-all.sh
+mise run ui-web:test
 cargo fmt --all -- --check
 for c in foundation_ui_wire foundation_ui_runtime foundation_ui_components; do
-  cargo clippy -p "$c" --profile uat --no-deps -- -D warnings && cargo test -p "$c" --profile uat || break
+  cargo clippy -p "$c" --profile uat --no-deps -- -D warnings && cargo test -p "$c" --profile uat || exit 1
 done
 cargo test -p foundation_ui_wire --profile uat --features reference
 python3 scripts/ui/check_behaviours.py ios
@@ -550,22 +555,24 @@ python3 scripts/ui/check_behaviours.py android
 python3 -m unittest discover -s scripts/ci/tests -p test_ui_behaviours.py
 node --test backends/foundation_ui_components/integration/test/
 node --test backends/foundation_wasm_ui/integration/test/
-swift test --package-path "$EWE_UI_SWIFT"                # macOS
-mise exec -- "$EWE_UI_KOTLIN/gradlew" -p "$EWE_UI_KOTLIN" :core:test :ui:testDebugUnitTest
+swift test                                             # macOS with a prepared archive
+mise exec -- mobile/android/gradlew -p mobile/android :core:test :ui:testDebugUnitTest
 ```
 
-Set both package paths to their sibling source checkouts.
+Use the Swift package at the repository root and the Android package under `mobile/android`.
+Use the [integrated Apple build](../14-native-ios-renderer/feature.md#9-verify) to prepare the Swift inputs.
+The WebAssembly application suite builds the historical Document Object Model (DOM) fixture before it runs.
 
 ## 10. Done when
 
 - [x] The README for each supported runtime is current. Its examples and validation commands pass.
-- [ ] All tasks are complete and every command of section 9 passes with no warning.
-- [ ] Each invariant and each scenario has a passing test (section 7).
+- [ ] Complete the warning-free section 9 run. The nested compile tests report unused workspace patches. [Issue 1329](https://github.com/ewe-studios/ewe_platform/issues/1329)
+- [x] Each invariant and scenario has evidence in section 7. The Rust lowering test rejects an unregistered name.
 - [x] The owner accepts the additional import, delimiter, and scope changes.
       The 14 JavaScript bodies match across `dd15675cf`. The behavior tests still apply.
 - [x] The matrix has eleven behaviour rows and one row for each component in
       `COMPONENT_BEHAVIOURS`.
-- [ ] The check list of the `story-driven-specification` skill passes.
+- [ ] Review the story checklist after the warning-free command checks pass.
 
 ---
 

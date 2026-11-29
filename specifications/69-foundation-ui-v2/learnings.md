@@ -2118,3 +2118,14 @@ A parent manifest can describe a workspace that the package does not use.
 Cargo selects the explicit workspace and handles exclusions.
 Use its selected manifest only for workspace asset paths.
 [Workspace asset issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290)
+
+## Closeout verification
+
+Build the WebAssembly Document Object Model fixture before the browser tests.
+The full integration script supplies it and runs the case that the JavaScript-only suite skips.
+Some tagged Apple cases need a device flag, another peer, or an installed application resource.
+The completion audit names the input and points to the separate verification for each case.
+The Swift package requires the full Xcode toolchain for SwiftUI macros.
+The standalone Command Line Tools installation cannot resolve those macros.
+Trybuild copies the workspace patch table to its generated project.
+The runtime test graph uses none of the three Candle and tokenizer patches. [Issue 1329](https://github.com/ewe-studios/ewe_platform/issues/1329)

@@ -666,3 +666,17 @@ The clean public native build checks continue. The public browser runtime still 
 [Resource builders](https://github.com/ewe-studios/ewe_platform/commit/caa204f25) · [Application migration](https://github.com/ewe-studios/ewe_platform/commit/7d629f6cc) · [Native packaging](https://github.com/ewe-studios/ewe_platform/commit/3f10568aa) · [Browser release issue](https://github.com/ewe-studios/ewe_platform/issues/1315)
 
 The [hosted package run](https://github.com/ewe-studios/ewe_platform/actions/runs/46213606938) tests the integrated code at `3f10568aa`.
+
+The desktop build uses an explicit output directory. Both generated files retain their expected bytes in that directory.
+One mounted static handler returns 404 before the test adds an asset. The same server serves the asset after the addition.
+The router resolves both names to the same handler instance.
+[Desktop and HTTP tests](https://github.com/ewe-studios/ewe_platform/commit/1ad1b2f85)
+
+Direct Gradle and Xcode builds run at the same time in one generated application at `2a018df01`.
+Both packages contain the same title bytes and the generated version file. Each uses its own application-selected resource directory.
+Neither package contains `browser.js`, `bundle.js`, or `module.wasm`. The web file digests match before and after both builds and after another web build.
+The native commands overlap. Cargo serializes work protected by its shared target lock.
+
+The hosted publish dry run passes at `2a018df01`. Cargo creates archives for all four affected public packages.
+The platform command forwards the Todo aliases through the project task runner.
+[Publish dry run](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) · [Packaging issue 883](https://github.com/ewe-studios/ewe_platform/issues/883)

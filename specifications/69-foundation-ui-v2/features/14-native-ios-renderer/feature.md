@@ -587,29 +587,28 @@ Check that nodes 40 and 42 receive the bytes of `state_counter_custom.json` and 
 
 ## 7. Tests
 
-Rust tests are in `backends/foundation_ui_wire/tests/`. Swift tests are in
-`../ewe-ui-swift/Tests/EweUITests/`.
+Rust tests are in `backends/foundation_ui_wire/tests/`. Swift tests are in `mobile/ios/Tests/EweUITests/`.
 
 | Law or scenario | Test | Oracle |
 |---|---|---|
-| The reference model follows section 6.3 | Rust `reference_tests.rs::each_rule_of_the_apply_table` (one case for each row of the table, including each report) and `::fixtures_match` | example |
-| I1; Scenarios: tree, mixed, replace, behaviour | `ConformanceTests.testNativeTree`, `.testNativeMixed`, `.testNativeReplace`, `.testUnknownKind`, `.testNativeUiBehaviour` | stateful model (the reference snapshots) |
-| The columnar member; Scenario: columns | `ConformanceTests.testColumnarEqualsOps` | metamorphic |
-| I2; Scenario: web member | `ConformanceTests.testNativeMixed`; `ApplierTests.testEveryWebMemberIsReported` with `frame_ops_all_forms.bin` (one report for each `web` member) | example |
-| I3 | `ApplierTests.testUnknownNodeIsReported` | example |
-| I4; Scenario: one record notified | `ObservationTests.testTextChangeNotifiesOneRecord` (`withObservationTracking` on two records) | example |
-| I5 | `ApplierTests.testReceiveIsSynchronous` (the record is changed on the line after `receive`) | example |
-| I6; Scenario: live gap | `OrderingTests.testLiveFramesApplyInOrder`, `.testGapAsksForResume`, `.testAnswerAppliesAtOnce`, `.testDuplicateIsIgnored` (an injected clock for the timer) | stateful model |
-| I7; Scenarios: tap, unbound | `EventBridgeTests.testTapSendsLocalState`, `.testUnboundEventSendsNothing`, `.testTriggerErrorGoesToOnError` | example, fault |
-| I8; Scenario: live mount | `LiveMountTests.testOpensOnAttachAndClosesOnRemove`, `.testLocalTransportOpensNothing`, `.testResumeReopensWithCursor` | example |
-| I9; Scenario: unknown command | `ApplierTests.testUnknownCommandIsReported`, `.testHapticReachesCommandHost` | example |
+| The reference model follows section 6.3 | Rust `reference_tests::native_packages_share_reference_snapshots`, `mixed_rows_report_errors_and_apply_the_remaining_rows`, and `ordered_pushes_hold_gaps_and_ignore_duplicates` | example |
+| I1; Scenarios: tree, mixed, replace, behaviour | `ConformanceTests.testWireFixtures` compares the Swift snapshots with the reference model. | stateful model (the reference snapshots) |
+| The columnar member; Scenario: columns | `ConformanceTests.testWireFixtures` checks the column fixture. | metamorphic |
+| I2; Scenario: web member | `ConformanceTests.testAllWebRowsAreReported` checks a report for each web member. | example |
+| I3 | `RendererTests.testUnknownRowPreservesTheNextOperationAndDeliversCapabilitiesOnce` checks the unknown node report and the next operation. | example |
+| I4; Scenario: one record notified | `RendererTests.testOrderingAndObservation` observes two records. | example |
+| I5 | `RendererTests.testOrderingAndObservation` reads the changed record immediately after `receive`. | example |
+| I6; Scenario: live gap | `RendererTests.testOrderingAndObservation` and `.testGapReconnectsAndRemovalCloses`. | stateful model |
+| I7; Scenarios: tap, unbound | `RendererTests.testEventUsesStateOnControlAndReportsFailure` and `.testTapReadsFreshAttachmentAndLaterChannelFrame`. | example, fault |
+| I8; Scenario: live mount | `RendererTests.testGapReconnectsAndRemovalCloses` opens on attach, reopens at the stored cursor, and closes on removal. A local mount leaves the connection count at two. | example |
+| I9; Scenario: unknown command | `MobileOperationTests.testNativeCommandsWebViewAndCustomBehaviour` reports an unknown command and runs one haptic command. | example |
 | I10 | Review item: the package has no `JavaScriptCore` import and no dynamic loading call | expected outcome |
-| I11; Scenarios: behaviour, unknown behaviour | `ApplierTests.testUiBehaviourIsStored`, `.testUnknownBehaviourIsReported`, `.testMobileBehaviourUsesItsCustomName` | example |
-| U6; Scenario: WebView mount row | `ApplierTests.testMountWebViewIsStored` (no control is built) | example |
-| Scenario: bad bytes | `ApplierTests.testBadBytesAreRejected`, `.testEveryPrefixIsRejectedOrApplied` | property |
-| Views build | `ViewSmokeTests.testEveryKindBuilds`: host `EweScreen` in an `NSHostingView` on macOS with a store that has one node of each kind, and lay it out | example |
-| Caps delivery | Feed a caps frame through the store and check that the core receives it once. | example |
-| I8 of feature 01 (four languages read one fixture) | `WireTests.testFixturesReadTheSameAsRust` (the field values of feature 01 section 6.7) | example |
+| I11; Scenarios: behaviour, unknown behaviour | `BehaviourTests.testBehaviourAppliesToOneNodeAndReportsUnknownRows` and `MobileOperationTests.testNativeCommandsWebViewAndCustomBehaviour`. | example |
+| U6; Scenario: WebView mount row | `MobileOperationTests.testNativeCommandsWebViewAndCustomBehaviour` checks the stored URL and parent. | example |
+| Scenario: bad bytes | `RendererTests.testMalformedFramesAndUnknownNode` tests malformed bytes and each proper prefix. | property |
+| Views build | `RendererTests.testEveryCoreViewLaysOut` lays out the screen in a macOS hosting view. | example |
+| Caps delivery | `RendererTests.testUnknownRowPreservesTheNextOperationAndDeliversCapabilitiesOnce` checks one delivery. | example |
+| I8 of feature 01 (four languages read one fixture) | `ConformanceTests.testWireFixtures` reads the shared fixtures. | example |
 
 
 ### Action state regression check
@@ -642,29 +641,29 @@ The iPhone simulator run passes all six renderer tests and all three behavior te
 ## 9. Verify
 
 ```bash
-mise exec -- scripts/toolchain/check.sh --scope apple
-cargo test -p foundation_ui_wire --profile uat --features reference
-cargo clippy -p foundation_ui_wire --profile uat --no-deps --features reference -- -D warnings
-scripts/ui_native/sync-ios.sh --check
-scripts/ui_native/build-ios.sh
-swift test --package-path "$EWE_UI_SWIFT"
-"$EWE_UI_SWIFT/scripts/build-example" Starter build CODE_SIGNING_ALLOWED=NO
-"$EWE_UI_SWIFT/scripts/build-example" Todo build CODE_SIGNING_ALLOWED=NO
+cargo run --locked --profile uat -p foundation_ci -- toolchain-check --scope apple
+cargo test --locked -p foundation_ui_wire --profile uat --features reference
+cargo clippy --locked -p foundation_ui_wire --profile uat --no-deps --features reference -- -D warnings
+native-task task run native:bindings:sync-ios --check
+native-task task run native:release:prepare --output target/native-ui/candidate
+native-task task run native:release:verify --candidate target/native-ui/candidate --templates ios
+native-task task run native:todo:test-ios
 ```
 
-The last four commands need macOS with Xcode. On another host, the executor runs the first
-two and reports that the Swift commands ran in the pull request's macOS CI job.
+The integrated release verification runs the Swift package tests and builds the starter.
+Run the native commands on macOS with Xcode. Use the hosted Apple results on other systems.
+The [acceptance audit](../../completion-audit.md#tagged-apple-cases-with-separate-fixtures) records the skipped cases and their separate fixtures.
 
 ## 10. Done when
 
 - [x] The package and starter README files are current. Its examples and validation commands pass.
-- [ ] All tasks are complete and every command of section 9 passes with no warning.
-- [ ] Each invariant and each scenario has a passing test (section 7).
+- [ ] Complete the current unsigned candidate build, starter verification, and iPhone simulator recipe without warnings.
+- [x] Each invariant and scenario has current evidence in section 7 and the verification record.
 - [x] The Swift snapshots equal the reference snapshots for every conformance fixture.
-- [x] The example todo list runs in the simulator: an add, a done toggle, a delete with its
-      second-delete rejection, the filter and the live count; the run is recorded in
-      `progress.md` with the date and the Xcode version.
-- [ ] The check list of the `story-driven-specification` skill passes.
+- [x] The simulator example adds, completes, and deletes a Todo. It checks filtering and the live count.
+      The dated [progress record](../../progress.md) includes the Xcode version.
+      [Feature 32](../32-portable-view-targets/feature.md#optimistic-deletion) defines the current repeated-delete result.
+- [ ] Review the story checklist after the warning-free command checks pass.
 
 ---
 

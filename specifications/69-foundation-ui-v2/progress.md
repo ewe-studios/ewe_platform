@@ -2842,3 +2842,36 @@ The combined branch passes four asset tests and 18 default platform session test
 Four separate runs pass the live Docker and Chromium checks and the host failure checks.
 The scenario map records 40 verified cases and two obsolete cases that the owner approves for removal.
 [Feature 12 scenario map](features/12-legacy-wire-retirement/example-scenarios.md)
+
+### Current browser, wire and Apple binding checks
+
+The WebAssembly runtime suite passes 184 tests. The component binding suite passes 15 tests.
+Both suites report zero skips after the legacy module fixture is built.
+The TypeScript wire suite passes 12 tests. The schema drift check uses FlatBuffers 25.9.23 and passes.
+Both behavior matrix platform checks pass. The matrix checker unit test passes.
+The Apple binding drift check and the Apple toolchain check pass with Xcode 27.2.
+The current continuous integration planner selects both requested packages.
+The pinned workspace format check passes after the formatter updates 33 source files.
+[Formatting change](https://github.com/ewe-studios/ewe_platform/commit/e8c3b599e)
+The Android host suites pass all 27 tests with the pinned Android software development kit (SDK).
+The Rust lowering test rejects an unregistered behavior name on the selected node.
+The browser and native tests check a different boundary. They report unknown identities after receiving a frame.
+[Rust lowering regression](https://github.com/ewe-studios/ewe_platform/commit/3536d1778)
+The WebAssembly Cargo check and the reverse dependency query pass.
+The Xcode Swift toolchain passes all 32 macOS package tests with the signed 0.1.2 binary.
+The local mount test records no additional connection.
+The reference wire suite passes all 102 tests.
+The Rust wire, runtime, and component suites pass. Clippy passes for all three and for the reference wire build.
+Cargo reports unused local patches during the nested runtime compile-fail run. [Issue 1329](https://github.com/ewe-studios/ewe_platform/issues/1329)
+The runtime and component suites retain four ignored documentation fragments. The corresponding integration tests pass.
+
+| Documentation fragment | Passing integration test |
+|---|---|
+| Select one branch | `either_builds_only_the_selected_children_and_preserves_their_bindings` |
+| Connect a Rust application to a server | `local_services_and_remote_capabilities_share_one_client` |
+| Field event bindings | `field_binding_input_and_blur_drive_state` |
+| Separator markup | `separator_is_pure_accessible_markup` |
+
+The live browser command passes 17 browser smoke tests and three Todo browser tests.
+The Todo browser suite leaves one case for the separate browser and native peer run.
+[Shared count verification](#feature-32-portable-view-targets)

@@ -7,11 +7,12 @@
 | Native release | Version 0.1.2 is public. Clean generated starter checks remain open in [issue 845](https://github.com/ewe-studios/ewe_platform/issues/845). |
 | Linux server and Todo | Both package jobs pass at `e76ccf1d5`. The full workflow reports failures in two other jobs. [Hosted results](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661) |
 | Feature 12 examples | The case map records 40 verified examples and two obsolete examples. The workspace and browser selection fixes close the final gaps. [Verification record](https://github.com/ewe-studios/ewe_platform/commit/37cc38486) |
-| Todo resource packaging | The updated Android and Apple builds package the requested files. Direct and framework builds verify the final resource location. [Native build checks](https://github.com/ewe-studios/ewe_platform/commit/3f10568aa) |
+| Todo resource packaging | Android and Apple package the exact bytes during overlapping native builds. The web tree retains its file digests. [Resource verification](../90-foundation-tasks/progress.md#platform-resource-preparation) |
+| Public Cargo packages | The hosted dry run packages the four manifests that previously failed. [Hosted job](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) |
 
-## Remaining closure ledger, 28 November 2026
+## Historical closure ledger, 28 November 2026
 
-This review uses `resume/combined` at `67e2c59e0` and the live issue states.
+This review records the state of `resume/combined` at `67e2c59e0`. Use the newer results above for current gates.
 Use the [specification-wide criteria](requirements.md#9-success-criteria-spec-wide) and the evidence below.
 The 36 indexed features and their verified scenarios remain in the checkpoints.
 
@@ -50,10 +51,10 @@ The owner confirms hearing Mathalley on the iPhone and Samsung.
 
 | Clause | Evidence and decision |
 |---|---|
-| Feature 12 section 10 requires four commits and no skipped or weakened tests. | The dated record shows more than four commits and 42 ignored tests. The original HTTP verification was focused. The owner accepts the extra commits. The ignored cases and warning-free coverage still need evidence. [Feature 12 criteria](features/12-legacy-wire-retirement/feature.md#10-done-when) |
-| Feature 14 section 10 leaves the command, per-scenario, and story checklist unsigned. | Use the Swift host, integrated simulator, and scenario results below. Feature 21 supersedes the sibling Swift package path. Record the integrated command mapping after the affected verification. [Feature 14 criteria](features/14-native-ios-renderer/feature.md#10-done-when) |
-| Feature 16 section 10 requires identical behavior logic and a marker-only source diff. | All 14 JavaScript bodies match across `dd15675cf`. The change also updates imports, string delimiters, and scope. The owner accepts those additional edits. Keep the scenario and command checks. [Feature 16 criteria](features/16-behaviour-matrix/feature.md#10-done-when) |
-| D48 and the older mobile features describe a rejected second Delete. | Feature 32 makes repeat requests for the same deletion safe. The current browser and Android checks require successful repeat deletion. An unknown record still returns an error. Record the later acceptance contract against the older wording. [D48](requirements.md#2-decisions) · [Feature 32 deletion](features/32-portable-view-targets/feature.md#optimistic-deletion) |
+| Feature 12 section 10 requires four commits and no skipped or weakened tests. | The dated record shows more than four commits and 42 ignored tests. The original HTTP verification was focused. The owner accepts the extra commits. The later case map verifies 40 examples. The owner approves removal of two obsolete examples. The current command gate remains open. [Feature 12 criteria](features/12-legacy-wire-retirement/feature.md#10-done-when) |
+| Feature 14 section 10 leaves the command, per-scenario, and story checklist unsigned. | Feature 21 supersedes the sibling Swift package path. The integrated command mapping and exact simulator cases appear below. [Feature 14 criteria](features/14-native-ios-renderer/feature.md#10-done-when) |
+| Feature 16 section 10 requires identical behavior logic and a marker-only source diff. | All 14 JavaScript bodies match across `dd15675cf`. The change also updates imports, string delimiters, and scope. The owner accepts those additional edits. The scenario and command evidence appears below. [Feature 16 criteria](features/16-behaviour-matrix/feature.md#10-done-when) |
+| D48 and the older mobile features describe a rejected second Delete. | Feature 32 makes repeat requests for the same deletion safe. The current browser and Android checks require successful repeat deletion. An unknown record still returns an error. The earlier decision row stays as a historical record. [D48](requirements.md#2-decisions) · [Feature 32 deletion](features/32-portable-view-targets/feature.md#optimistic-deletion) |
 
 Use the [scenario records](#unsigned-feature-12-14-and-16-checks) with the Story-Driven Specification checklist.
 The checklist requires a test with a named observable result for each invariant and scenario.
@@ -93,10 +94,11 @@ The original record has no per-test output. Matching the aggregate to these sour
 | `foundation_macros/src/wasm_test.rs` | 2 | Both examples document WebAssembly test setup. The aggregate provides no results for the two exact forms. |
 | `foundation_signals/src/context.rs` | 1 | The macro and signal fixtures exercise callback dispatch. The ignored example still needs an exact test for its HTML button and state update. |
 
-The [case map](features/12-legacy-wire-retirement/example-scenarios.md) records each of the 42 examples.
-Two additional WebAssembly UI fixtures pass the theme and mount scenarios.
+The [case map](features/12-legacy-wire-retirement/example-scenarios.md) resolves each historical example.
+Forty examples pass. The owner approves removal of two obsolete examples.
+Two additional WebAssembly user interface (UI) fixtures pass the theme and mount scenarios.
 The retired 19 operations match their recorded document and registry effects on current frames.
-The no-skip and no-weaken clause stays open while the pending cases remain.
+The table above records the gaps before that verification. The current command and specification checklist remain separate.
 [Historical source](https://github.com/ewe-studios/ewe_platform/tree/04561dcddab7c78a91180378e0cc8d65fc4e02db) · [Final migration record](progress.md#feature-12-final-verification-and-feature-19-local-candidate)
 
 ### Features 14, 16, and 32
@@ -104,13 +106,30 @@ The no-skip and no-weaken clause stays open while the pending cases remain.
 | Requirement | Verified result | Remaining proof |
 | --- | --- | --- |
 | Feature 14 integrated command path | The tag preview uses `native:bindings:sync-ios --check`, `native:release:prepare`, `native:release:verify`, and `native:todo:test-ios`. These perform the checks that the former sibling package commands described. The Swift package passes 30 tests. The iPhone Todo suites pass 11 and skip six. | Keep the original warning-free clause open for the remaining command and dependency checks. Public resolution belongs to Feature 19. |
-| Feature 14 stored frames and channel lifecycle | `ConformanceTests` checks tree, column, replacement, known behavior, and native snapshots. `RendererTests` checks malformed input, row continuation, one capabilities callback, observation, and channel resume. `MobileOperationTests` checks mount and command handling. | Map any skipped simulator tests to their fixtures. Cover the exact event scenarios that the existing tests do not assert. |
-| Feature 14 event state | `testEventUsesStateOnControlAndReportsFailure` checks the control state, the parent identity, and an unbound tap. `testCustomSignedStateSurvivesWireAndAction` checks the signed bytes in a fixed frame and request. | The fixed request does not prove a second tap uses a fresh attachment. Verify changed attachment, empty child state, and nil immediate reply with a later socket frame. |
-| Feature 16 shared dispatch | The targeted browser and component suites pass 176 tests with one legacy fixture skipped at `9b18cf155`. The two platform checks and their Python unit test pass at that revision. The earlier source comparison records all 14 matching bodies. | Retain the Rust lowering, matrix, version-gate, and native binding checks. Keep the command and story checklist open until current recipe evidence and the one legacy fixture are reconciled. |
-| Feature 32 named placement | Rust `portable_targets_use_the_same_frames_on_each_platform`, Swift `testPortableTargets`, Kotlin `portableTargets`, and the browser placement fixture use the shared inputs. They cover validation, sibling isolation, replacement, and name reuse. | Retain the independent shared endpoint and count evidence for native and web. A placement fixture alone does not check live delivery. |
+| Feature 14 stored frames and channel lifecycle | `ConformanceTests` checks tree, column, replacement, known behavior, and native snapshots. `RendererTests` checks malformed input, row continuation, one capabilities callback, observation, and channel resume. `MobileOperationTests` checks mount and command handling. | Use the separate fixture results below for the six tagged skips. |
+| Feature 14 event state | `testEventUsesStateOnControlAndReportsFailure` checks the control state, the parent identity, and an unbound tap. `testCustomSignedStateSurvivesWireAndAction` checks the signed bytes in a fixed frame and request. | `testTapReadsFreshAttachmentAndLaterChannelFrame` passes on the simulator. It covers changed attachment, empty sibling state, and a later frame after a nil reply. |
+| Feature 16 shared dispatch | The targeted browser and component suites pass 176 tests with one legacy fixture skipped at `9b18cf155`. The earlier source comparison records all 14 matching bodies. The current browser integration and component suites pass 199 tests with zero skips. | The dispatch tests cover cleanup, remount, unknown identities, and continuation. The Rust regression covers rejection of an unknown name during lowering. The warning-free command gate remains open. |
+| Feature 32 named placement | Rust `portable_targets_use_the_same_frames_on_each_platform`, Swift `testPortableTargets`, Kotlin `portableTargets`, and the browser placement fixture use the shared inputs. They cover validation, sibling isolation, replacement, and name reuse. | The three-platform run displays one count from one server. All full applications load the same initial route. |
 | Feature 32 Delete and countdown | The current `server_owns_mutations_and_replays_confirmed_deletions` contract accepts an already confirmed deletion and rejects an unknown identifier. The feature records separate web, iPhone simulator, and Android countdown checks. | Keep the original second-delete rejection as historical wording. The physical iPhone speech and focus checks stay in issue 1168 as a deferred follow-up. |
 
 [Tagged macOS tests](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065108) · [Tagged Android tests](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065283) · [Feature 32](features/32-portable-view-targets/feature.md) · [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168)
+
+### Tagged Apple cases with separate fixtures
+
+The [tagged macOS test job](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065108) skips six tests that need extra inputs.
+The tag still records 11 passing Todo tests. The separate runs below supply the additional evidence.
+
+| Test | Required input | Recorded result |
+| --- | --- | --- |
+| `testThemeReviewScreens` | Turn on the theme review flag. | The iPhone simulator passes all three theme reviews. [Theme record](features/31-explicit-control-tags/feature.md#verification) |
+| `testInstalledBundleReader` | Supply the installed bundle path and the expected digest. | Chrome, iPhone, and Android read the same icon bytes. [Resource record](../90-foundation-tasks/progress.md#feature-3-resource-staging-and-reads) |
+| `testBrowserPeerUpdatesRowsWithoutReplacingFilterOrDraft` | Start the isolated server and the browser peer driver. | The iPhone receives the peer update and retains the filter and draft. [Peer check](progress.md#feature-37-three-host-verification) |
+| `testCountPublishedToOpenMobileAndWebViews` | Start a browser and a second native peer. | All three platforms display the shared count update. [Count check](progress.md#feature-32-portable-view-targets) |
+| `testIndependentWebSocket` | Supply a WebSocket echo endpoint and a Todo server. | iPhone and Android exchange text and binary data. Each then receives a count on the action socket. [Socket check](progress.md#independent-native-websocket-service) |
+| `testMathalleyKeepsTheServerSubscription` | Supply an isolated server and a second Todo client. | The iPhone receives a peer update during play and restores the rows, filter, and count. [Game check](features/36-mathalley-game-view/feature.md) |
+
+The [renderer regression commit](https://github.com/ewe-studios/ewe_platform/commit/829a36947) records the fresh action state and behavior dispatch tests.
+The owner-deferred physical VoiceOver checks remain in issue 1168.
 
 ### Platform evidence scope
 
@@ -242,7 +261,9 @@ See the [asset path contract](features/37-todo-server-build-and-state/feature.md
 - The [replay backlog scope](#replay-backlog-scope) explains the deferred general snapshot requirement.
 - Keep unrelated task commands and dependency cleanup outside this queue. Record an external dependency only when a named acceptance check needs it.
 
-## Unsigned Feature 12, 14, and 16 checks
+## Earlier Feature 12, 14, and 16 checks
+
+This table records the checks before the [acceptance reconciliation](#acceptance-reconciliation-28-november-2026).
 
 | Feature and requirement | Evidence | Remaining check |
 |---|---|---|
