@@ -728,6 +728,10 @@ async fn prepare(
     clippy::unused_async,
     reason = "the #[task] transition is async; the spawn itself is a short sync call"
 )]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the spawn steps run in order and share the launch guard and API factory"
+)]
 async fn spawn(
     ctx: Ctx,
     guard: Arc<LaunchGuard>,
@@ -984,6 +988,10 @@ async fn await_api(
     }
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the launch state passes the VMM, API and network handles it already owns"
+)]
 async fn configure(
     ctx: Ctx,
     guard: Arc<LaunchGuard>,
@@ -1118,6 +1126,10 @@ async fn fail(
 }
 
 /// Resolves every file of one VM and makes its run directory.
+#[allow(
+    clippy::too_many_lines,
+    reason = "the plan resolves each artifact in order and shares the host handle"
+)]
 async fn prepare_plan(
     ctx: &Ctx,
     id: &SandboxId,
