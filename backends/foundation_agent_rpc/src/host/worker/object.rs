@@ -34,7 +34,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_http::shared::app::HttpApp;
 use foundation_http::wasm::bridge::cf::CfHttpApp;
 use foundation_http::wasm::serve_cf::CfServe;
-use crate::core::archive::HistoryArchive;
+use crate::core::archive::{archive_sealer_from_key, decode_archive_kek, HistoryArchive};
 use crate::core::model::{Device, ModelKind, ModelRequest};
 use crate::core::registry::{
     CreateHookFn, DestroyHookFn, InstanceInfo, InstanceRegistry, InstanceSpec,
@@ -230,6 +230,7 @@ impl AgentInstanceObject {
 /// Build the parts of one Durable Object.
 async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcResult<AgentInner> {
     let config = WorkerHostConfig::from_bindings(env)?;
+    install_archive_sealer(env, &ctx, &config);
     let sql = DoSqlStore::new(
         Arc::new(WorkerDoSql::new(state.storage().sql())),
         "agent_rpc",
@@ -380,6 +381,47 @@ fn destroy_hook(sql: DoSqlStore, archive: Option<Arc<HistoryArchive>>) -> Destro
             .map_err(|error| ErrorTrace::new(AgentRpcError::Storage(error.to_string())))
         })
     })
+}
+
+/// Inject the archive sealer from the Worker secret that names the key.
+///
+/// A missing or malformed secret leaves the context without a sealer. The
+/// archive then answers `AgentRpcError::ArchiveSealerMissing`; it never writes
+/// plain records. The error names the secret, never a value.
+fn install_archive_sealer(env: &worker::Env, ctx: &Ctx, config: &WorkerHostConfig) {
+    if !config.archive.enabled {
+        return;
+    }
+    let Some(bundle) = ctx.env() else {
+        worker::console_error!(
+            "the archive has no effect bundle; the host cannot seal an archive"
+        );
+        return;
+    };
+    let secret = match env.secret(&config.archive_kek_secret) {
+        Ok(secret) => secret,
+        Err(_) => {
+            worker::console_error!(
+                "the Worker secret {} is missing; the history archive has no sealer",
+                config.archive_kek_secret
+            );
+            return;
+        }
+    };
+    let Some(key) = decode_archive_kek(&secret.to_string()) else {
+        worker::console_error!(
+            "the Worker secret {} is not a 32-byte key in hex or base64; \
+             the history archive has no sealer",
+            config.archive_kek_secret
+        );
+        return;
+    };
+    let kek_id = config
+        .archive_kek_id
+        .clone()
+        .unwrap_or_else(|| config.archive_kek_secret.clone());
+    let sealer = archive_sealer_from_key(&kek_id, key, bundle.as_ref().clone());
+    ctx.insert(Arc::new(sealer));
 }
 
 /// The archive target, when the archive is on and the R2 binding exists.
