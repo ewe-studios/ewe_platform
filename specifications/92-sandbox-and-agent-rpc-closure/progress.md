@@ -648,5 +648,33 @@ Tests:
   `lazy_sse_fetch_wakes_the_parked_consumer` proves the fetch promise wakes the
   consumer that parked on the iterator; `body_stream` and `cancel_drops_source`
   prove the shared inline reader.
+- `foundation_core` wasm test `driven_stream_reports_wait_instead_of_blocking`
+  passes on the Deno host. The old driver blocks on the parked queue; the
+  fixed driver reports `Wait`.
 - `cargo check -p foundation_netio --target wasm32-unknown-unknown
   --no-default-features --features wasm-fetch` passes.
+
+### Live proof (2026-11-29, blocked)
+
+The fix above is not enough for the live turn. A preview Worker
+(`agent-sse-probe`) ran one catalog turn and one direct `Model::stream` drive
+on OpenRouter. Both hit `Exceeded CPU Limit`. The catalog answered HTTP 200
+with a zero-byte body after about 36 s. Instrumented logs show this order:
+
+    [sse-probe] provider / registry ready
+    [sse-probe] model ready / instance ready
+    [sse-probe] stream started / response built
+    [sse-probe] poll 0 pending
+    [sse-probe] poll 1 wait
+    Exceeded CPU Limit
+
+The task polls its stream twice, then `park_on` returns `Depends` and it parks.
+The consumer is polled once and returns `Pending`. No later poll of the task or
+the consumer appears. The CPU burns after the park, before the fetch promise
+resumes the task. Instrumented `run_until` calls numbered only four; it broke
+at `parked_on_readiness_only`. The burn is after that break.
+
+The model task now parks on its readiness, so the detached-task defect is gone.
+More work is needed to find why workerd does not resume the parked task
+(#1350). The demo keeps its direct OpenRouter fetch; the catalog path is not
+restored.

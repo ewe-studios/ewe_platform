@@ -528,3 +528,15 @@ failure-path cleanup) and #1310 (the Worker timer).
   `tests/read_wake_source_tests.rs`, which use `std::net` and `RawStream`, so
   the suite never ran. A `#![cfg(not(target_arch = "wasm32"))]` gate fixes it
   (#1344).
+- **A parked wasm task can still burn CPU on workerd.** The SSE host promises
+  now park inline (`InlineHostFuture`), and `DrivenStreamIterator` no longer
+  blocks on an empty queue on wasm. A live preview still burned after the task
+  parked: two polls, then `Depends`, then `Exceeded CPU Limit` before the fetch
+  promise resumed it. The consumer was polled once and no later poll appeared.
+  The next step is a smaller workerd reproduction of the resume path (#1350).
+- **A blocking queue wait is wrong on wasm.** `DrivenStreamIterator::next`
+  fell through to `NotifyQueueStreamIterator::next`, a timed `CondVar` wait.
+  The only thread then cannot turn the event loop, and workerd can keep the
+  host clock fixed for the whole microtask, so the wait never ends. The driver
+  now reports `Wait` and lets the async consumer park. Test:
+  `driven_stream_reports_wait_instead_of_blocking`.

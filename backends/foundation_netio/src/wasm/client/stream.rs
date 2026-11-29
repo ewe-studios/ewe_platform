@@ -74,7 +74,7 @@ impl BodyState {
     /// never polled.
     fn start(
         &self,
-        body: web_sys::ReadableStream,
+        body: &web_sys::ReadableStream,
         chunks: usize,
         max: Option<usize>,
     ) -> InlineHostFuture<()> {
@@ -144,7 +144,7 @@ impl WasmByteStream {
     #[must_use]
     pub fn new(stream: web_sys::ReadableStream, chunks: usize, max: Option<usize>) -> Self {
         let state = BodyState::new();
-        let reader_future = state.start(stream, chunks, max);
+        let reader_future = state.start(&stream, chunks, max);
         Self {
             state,
             reader_future: Some(reader_future),
@@ -164,12 +164,7 @@ impl WasmByteStream {
         } else {
             self.state.wake.register(callback);
         }
-        let has_error = self
-            .state
-            .error
-            .lock()
-            .map(|slot| slot.is_some())
-            .unwrap_or(false);
+        let has_error = self.state.error.lock().is_ok_and(|slot| slot.is_some());
         if has_error || !self.state.queue.is_empty() || self.state.done.load(Ordering::Acquire) {
             self.state.wake.fire();
         }
@@ -206,22 +201,20 @@ impl Iterator for WasmByteStream {
         if reader_finished {
             self.reader_future = None;
         }
-        match self.state.queue.pop() {
-            Ok(bytes) => Some(Ok(Data::Bytes(bytes))),
-            Err(_) => {
-                // A read error or an over-limit body that the reader recorded.
-                // It surfaces once the queued chunks are drained.
-                if let Ok(mut slot) = self.state.error.lock() {
-                    if let Some(message) = slot.take() {
-                        return Some(Err(Box::new(HttpClientError::Reason(message))));
-                    }
-                }
-                if self.state.done.load(Ordering::Acquire) {
-                    None
-                } else {
-                    Some(Ok(Data::Retry))
-                }
+        if let Ok(bytes) = self.state.queue.pop() {
+            return Some(Ok(Data::Bytes(bytes)));
+        }
+        // A read error or an over-limit body that the reader recorded. It
+        // surfaces once the queued chunks are drained.
+        if let Ok(mut slot) = self.state.error.lock() {
+            if let Some(message) = slot.take() {
+                return Some(Err(Box::new(HttpClientError::Reason(message))));
             }
+        }
+        if self.state.done.load(Ordering::Acquire) {
+            None
+        } else {
+            Some(Ok(Data::Retry))
         }
     }
 }
@@ -241,6 +234,10 @@ impl Drop for WasmByteStream {
 /// recorded in `error` too, so the consumer surfaces a failure instead of a
 /// clean end. Every readiness edge (a push or a transition to closed) fires
 /// `wake`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one read loop over the shared body state"
+)]
 async fn read_stream(
     reader: SharedReader,
     queue: Arc<ConcurrentQueue<Vec<u8>>>,
@@ -337,11 +334,10 @@ fn read_promise(reader: &SharedReader) -> Option<js_sys::Promise> {
 
 /// Cancel the shared reader. A missing reader resolves at once.
 async fn cancel_reader(reader: &SharedReader) {
-    let promise = reader
-        .borrow()
-        .as_ref()
-        .map(web_sys::ReadableStreamDefaultReader::cancel)
-        .unwrap_or_else(|| js_sys::Promise::resolve(&JsValue::UNDEFINED));
+    let promise = reader.borrow().as_ref().map_or_else(
+        || js_sys::Promise::resolve(&JsValue::UNDEFINED),
+        web_sys::ReadableStreamDefaultReader::cancel,
+    );
     let _ = JsFuture::from(promise).await;
 }
 
@@ -380,7 +376,7 @@ async fn yield_to_event_loop() {
 ///
 /// WHY: AI providers expect SSE events as `Iterator<Item = Stream<
 /// ParseResult, SseProgress>>`. On wasm the raw bytes come from a JS
-/// ReadableStream.
+/// `ReadableStream`.
 ///
 /// WHAT: Wraps a shared queue → `QueueReader` → `SseParser` pipeline.
 /// Maps parser output into valtron `Stream` variants.
@@ -413,7 +409,7 @@ impl WasmSseIterator {
         max_body_size: Option<u64>,
     ) -> Self {
         let state = BodyState::new();
-        let reader_future = state.start(body, chunks, usize_limit(max_body_size));
+        let reader_future = state.start(&body, chunks, usize_limit(max_body_size));
         let events = QueueSseEvents::new_with_error(
             Arc::clone(&state.queue),
             Arc::clone(&state.done),

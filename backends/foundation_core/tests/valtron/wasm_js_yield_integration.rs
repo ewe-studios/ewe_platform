@@ -25,7 +25,8 @@ use std::time::Duration;
 use foundation_core::valtron::{
     single::{initialize_pool, run_until_complete, spawn},
     wasm::{JSThreadYielder, WaitStatus},
-    FnReady, ProcessController, TaskIterator, TaskStatus,
+    DrivenStreamIterator, FnReady, NotifyQueue, NotifyQueueStreamIterator, ProcessController,
+    Stream, TaskIterator, TaskStatus,
 };
 
 use foundation_context::Ctx;
@@ -662,4 +663,52 @@ async fn stream_resumes_from_a_host_timer() {
 #[wasm_bindgen_test]
 async fn cancelled_child_does_not_wake_parent() {
     finish(wake::cancelled_child_does_not_wake_parent(host_after)).await;
+}
+
+/// A queue-backed driver reports `Wait` instead of blocking on wasm (#1327).
+///
+/// WHY: `DrivenStreamIterator::next` used to fall through to
+/// `NotifyQueueStreamIterator::next` when the queue was empty and no task was
+/// runnable. On wasm that is a timed `CondVar` wait on the only thread, and the
+/// host clock can stay fixed inside the current microtask, so the wait never
+/// ends. A parked producer (a fetch promise, a stream read) then burns the CPU
+/// budget. The driver must report `Wait` and let the async consumer park.
+///
+/// HOW: the queue's `park_duration` is one hour. A blocking driver would hold
+/// the test for that hour and fail the host timeout; the fixed driver returns
+/// `Wait` at once, and a later push is delivered.
+/// A task that never runs, to pin the driver's item types.
+struct NeverTask;
+
+impl TaskIterator for NeverTask {
+    type Ready = u32;
+    type Pending = ();
+
+    fn next_status(&mut self, _ctx: Ctx) -> Option<TaskStatus<Self::Ready, Self::Pending>> {
+        None
+    }
+}
+
+#[wasm_bindgen_test]
+fn driven_stream_reports_wait_instead_of_blocking() {
+    initialize_pool(45);
+    let queue: Arc<NotifyQueue<Stream<u32, ()>>> = Arc::new(NotifyQueue::unbounded());
+    let iter = NotifyQueueStreamIterator::new(
+        Arc::clone(&queue),
+        1,
+        Duration::from_secs(3600),
+        Ctx::host(),
+    );
+    let mut driven: DrivenStreamIterator<NeverTask> = DrivenStreamIterator::new(iter);
+
+    assert!(
+        matches!(driven.next(), Some(Stream::Wait)),
+        "an empty queue with a parked producer must report Wait, not block"
+    );
+
+    queue.push(Stream::Next(7)).expect("the queue is open");
+    assert!(
+        matches!(driven.next(), Some(Stream::Next(7))),
+        "a push after the wait is delivered"
+    );
 }
