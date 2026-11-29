@@ -250,12 +250,23 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
              temperature REAL, \
              created_ms INTEGER NOT NULL, \
              turns INTEGER NOT NULL, \
+             text_delivery TEXT NOT NULL DEFAULT 'delta', \
              PRIMARY KEY (scope, name))"
         ),
         &[],
     )
     .await
     .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+    // An older table has no delivery column. Add it; a duplicate column error
+    // means the table is already current.
+    let _ = sql
+        .execute(
+            &format!(
+                "ALTER TABLE {INSTANCE_TABLE} ADD COLUMN text_delivery TEXT NOT NULL DEFAULT 'delta'"
+            ),
+            &[],
+        )
+        .await;
 
     let catalog = crate::host::worker::entry::build_catalog(env, &config, &ctx).await?;
 
@@ -320,7 +331,7 @@ fn create_hook(sql: DoSqlStore) -> CreateHookFn {
             let sql_text = format!(
                 "INSERT INTO {INSTANCE_TABLE} \
                  (scope, name, model, session_id, system_prompt, max_tokens, temperature, \
-                  created_ms, turns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                  created_ms, turns, text_delivery) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             sql.execute(
                 &sql_text,
@@ -334,6 +345,7 @@ fn create_hook(sql: DoSqlStore) -> CreateHookFn {
                     optional_real(spec.temperature),
                     DataValue::Integer(i64::try_from(info.created_unix_ms).unwrap_or(0)),
                     DataValue::Integer(i64::try_from(info.turns).unwrap_or(0)),
+                    DataValue::Text(spec.text_delivery.as_str().to_string()),
                 ],
             )
             .await
@@ -455,7 +467,7 @@ async fn restore_instances(inner: &AgentInner, subject: &str) -> AgentRpcResult<
         .query(
             &format!(
                 "SELECT name, model, session_id, system_prompt, max_tokens, temperature, \
-                 created_ms, turns FROM {INSTANCE_TABLE} WHERE scope = ?"
+                 created_ms, turns, text_delivery FROM {INSTANCE_TABLE} WHERE scope = ?"
             ),
             &[DataValue::Text(caller.scope.as_key().to_string())],
         )
@@ -498,6 +510,15 @@ async fn restore_instances(inner: &AgentInner, subject: &str) -> AgentRpcResult<
                 .ok()
                 .flatten()
                 .map(temperature_to_f32),
+            text_delivery: match row
+                .get_by_name::<String>("text_delivery")
+                .unwrap_or_else(|_| "delta".to_string())
+                .as_str()
+            {
+                "complete" => foundation_ai::agentic::TextDelivery::Complete,
+                "final" => foundation_ai::agentic::TextDelivery::Final,
+                _ => foundation_ai::agentic::TextDelivery::Delta,
+            },
         };
         let info = InstanceInfo {
             name,
