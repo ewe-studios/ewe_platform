@@ -29,7 +29,7 @@ with no slow-poll warning (11.87 s to 13.23 s).
 | Issue | State | Commit | Evidence |
 |---|---|---|---|
 | #1345 | fixed | `ca471fd3d` | The server's next write fails after the SSE consumer drops. |
-| #1346 | recorded | — | The two runners and their exact tools are in the set-2 document; the split needs a `--test` selector in `wasm-testbed`. |
+| #1346 | fixed | `0021b8abd` | The browser target passed 11 cases in headless Chromium and the Deno target passed 6 under the Deno echo server. The filter is gone. |
 | #1349 | fixed | `92f1f0f8b` | The macOS branch runs the bindgen-web SSE case and the job installs the pinned wasm-bindgen CLI. |
 | #1373 | fixed | `65859b139` | The wasm lookup uses the async collector; the wasm32 check passes. |
 | #1375 | fixed | `9aafd0c29` | `DataBytesUntilBlock` reports a retry at once; both new tests pass. |
@@ -72,4 +72,9 @@ None. #1385, #1386 and #1393 are fixed on this branch.
 
 - #1346 (medium): add the `wasm-testbed --test` target selector, split the
   netio wasm tests, and run the Deno part in the daily CI.- The branch is pushed. No pull request was opened, as the coordinator asked
+  for a report instead.
+
+## Set 2: runner split
+
+- The branch is pushed. No pull request was opened, as the coordinator asked
   for a report instead.

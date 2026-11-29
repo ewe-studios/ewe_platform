@@ -181,10 +181,24 @@ Run a child build through the rustup proxy and drop the parent's
 `CARGO_PROFILE_*_CODEGEN_BACKEND` and `CARGO_UNSTABLE_*` variables; otherwise a
 stable `rustc` receives `-Z codegen-backend` (#1399).
 
-### One test target per wasm crate, or teach the runner to choose
+### Give the wasm runner a target selector, not a filter
 
 `wasm-testbed` collects every wasm test artifact and refuses two
 (`AmbiguousTestArtifact`). A split into a browser target and a Deno target needs
 a `--test` selector in the build and the bindgen CLI. Until then, record the
 runner and tool each part needs instead of hiding one part behind a filter
 (#1346).
+
+## Set 2: runner split
+
+`wasm-testbed` collected every wasm test artifact and refused two
+(`AmbiguousTestArtifact`). A case filter hid the second runner instead of
+splitting it. `--test <target>` makes the build pass `cargo build --test
+<target>` and pick that artifact, so a crate can keep a browser target and a
+Deno target side by side. Each target states its own
+`wasm_bindgen_test_configure!`, and the CI runs each with its own runner
+(#1346).
+
+Run the child builds through `CARGO_TARGET_DIR` when it is set: the testbed
+passed its own `--target-dir` before, which created a second target tree on a
+machine with one central build directory.

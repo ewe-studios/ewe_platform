@@ -221,10 +221,17 @@ name = "http3"
 path = "tests/http3/mod.rs"
 required-features = ["quic"]
 
-# F52: wasm32 browser tests (wasm-bindgen). Only compiled for wasm32 targets.
+# F52/issue #1346: the wasm tests split by runner. The browser target uses
+# `web_sys::window()` and runs in headless Chromium; the Deno target reads
+# `globalThis.__FWT_BASE_URL__` from the wasm-testbed Deno echo server.
 [[test]]
-name = "wasm"
-path = "tests/wasm/mod.rs"
+name = "wasm_browser"
+path = "tests/wasm/browser.rs"
+required-features = ["wasm-fetch"]
+
+[[test]]
+name = "wasm_deno"
+path = "tests/wasm/deno.rs"
 required-features = ["wasm-fetch"]
 
 # WebTransport protocol + session tests (spec-55, F06).

@@ -11,7 +11,7 @@ Owner branch: `fix/ws-wasm`. Related specs: 29, 85, 92.
 | #1391 | medium | The host signal task cancels only the first `Cancellation` | fixed — `22b37f2ef` |
 | #1392 | medium | The async request task blocks a worker on the response head | fixed — `b824f36da` |
 | #1345 | medium | The native SSE consumer drop keeps the socket open | fixed — `ca471fd3d` |
-| #1346 | medium | The `foundation_netio` wasm suite needs two runners | recorded — runners and tools below |
+| #1346 | medium | The `foundation_netio` wasm suite needs two runners | fixed — `0021b8abd` |
 | #1349 | low | The wasm `bindgen-web` SSE tests run only on Linux | fixed — `92f1f0f8b` |
 | #1373 | low | Restore the optional model metadata lookup on wasm | fixed — `65859b139` |
 | #1375 | low | `DataBytesIterator` still absorbs `Data::Retry` | fixed — `9aafd0c29` |
@@ -217,16 +217,35 @@ passes: the server's next write fails after the consumer drops. The existing
 
 ## #1346: two wasm runners
 
-Recorded, not split. `wasm-testbed` selects one test target per crate
-(`build::run_with_tests` returns `AmbiguousTestArtifact` for two). The split
-needs a `--test <target>` selector in the testbed build and bindgen CLI.
+### Cause
 
-| Part | Files | Runner and exact tool |
-|---|---|---|
-| Browser | `sse.rs` (`web_sys::window()`), `sse_wake.rs`, `sse_provider.rs`, `websocket.rs`, `exchange_client.rs`, `http_exchange_task.rs` | `wasm-testbed test bindgen-web ./backends/foundation_netio --features wasm-fetch --headless`; Chromium 157.0.8103.51 and wasm-bindgen CLI 0.2.130 |
-| Deno | `body_stream.rs` (`globalThis.__FWT_BASE_URL__`) | `wasm-testbed test bindgen-deno ./backends/foundation_netio --features wasm-fetch`; Deno 2.9.7, the Deno echo server, wasm-bindgen CLI 0.2.130 |
+One wasm test target mixed cases that need different runners. `sse.rs` and
+`sse_wake.rs` use `web_sys::window()`; `body_stream.rs` reads
+`globalThis.__FWT_BASE_URL__`, which only the Deno runner sets. The runner
+could not select one target, so the suite never ran as one unit.
 
-The browser part already runs in the daily CI on Linux (and macOS after #1349).
+### Fix
+
+`0021b8abd`:
+
+- `wasm-testbed` takes `--test <target>` on `test bindgen-web|bindgen-deno` and
+  on `bindgen`. `build::run_with_tests` passes `cargo build --test <target>`
+  and selects that target's wasm artifact.
+- `foundation_netio` has two targets: `wasm_browser` (sse, sse_wake,
+  sse_provider, websocket, exchange_client, http_exchange_task) and
+  `wasm_deno` (body_stream). `tests/wasm/mod.rs` is gone.
+- The daily CI runs both targets on Linux and macOS. The `sse_coverage` filter
+  is gone.
+- The testbed honours `CARGO_TARGET_DIR`, so a machine with one central build
+  directory does not grow a second target.
+
+### Evidence
+
+- Deno target: `test result: ok. 6 passed` under the Deno echo server.
+- Browser target: `test result: ok. 11 passed` in headless Chromium,
+  including the three provider SSE cases the old filter held out.
+- `cargo check -p foundation_testbed --features wasm`, the wasm32 check of the
+  two netio test targets, and `cargo check -p foundation_ci` pass.
 
 ## #1349: the macOS bindgen-web SSE run
 
@@ -238,8 +257,8 @@ did not install the wasm-bindgen CLI the bindgen runner needs.
 ### Fix
 
 ``92f1f0f8b`` adds the same `bindgen-web` netio SSE run to the macOS branch and
-a macOS job step that installs the pinned wasm-bindgen CLI and adds it to
-`PATH`, when the shard contains `wasm-tests`.
+a macOS job step that installs the pinned wasm-bindgen CLI and Deno and adds
+both to `PATH`, when the shard contains `wasm-tests`.
 
 ### Evidence
 

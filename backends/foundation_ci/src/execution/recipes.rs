@@ -122,9 +122,9 @@ fn wasm_build(directory: &str) -> Vec<CommandStep> {
 /// wasm-bindgen browser SSE case (issue #1349).
 fn wasm_suite_macos(profile: &str, directory: &str) -> Vec<CommandStep> {
     let mut out = browser_cases(profile, directory);
-    // The hosted macOS runner can run the wasm-bindgen browser suite
-    // (issue #1349). It needs the pinned wasm-bindgen CLI, which the
-    // workflow installs; the case filter is the same as the Linux run.
+    // The hosted macOS runner runs the same two netio targets as Linux
+    // (issues #1346 and #1349). It needs the pinned wasm-bindgen CLI, which
+    // the workflow installs.
     out.push(wasm_runner(
         profile,
         "wasm",
@@ -134,9 +134,23 @@ fn wasm_suite_macos(profile: &str, directory: &str) -> Vec<CommandStep> {
             "./backends/foundation_netio",
             "--features",
             "wasm-fetch",
+            "--test",
+            "wasm_browser",
             "--headless",
-            "--filter",
-            "sse_coverage_host_consumer",
+        ],
+        true,
+    ));
+    out.push(wasm_runner(
+        profile,
+        "wasm",
+        &[
+            "test",
+            "bindgen-deno",
+            "./backends/foundation_netio",
+            "--features",
+            "wasm-fetch",
+            "--test",
+            "wasm_deno",
         ],
         true,
     ));
@@ -227,10 +241,10 @@ fn wasm_suite(
             ],
             true,
         ));
-        // The provider-level SSE wake test (issue #1327). It uses a mock
-        // `fetch` and host timers, so the browser runner needs no server. The
-        // filter selects the host consumer; the valtron-task consumer and the
-        // direct iterator wake test are held out until #1358 lands.
+        // The netio wasm suite splits by runner (issue #1346): the browser
+        // target runs the SSE, provider, WebSocket and exchange cases in
+        // headless Chromium; the Deno target runs the body-stream cases under
+        // the testbed's Deno echo server. No case filter is needed.
         out.push(wasm_runner(
             profile,
             "wasm",
@@ -240,9 +254,23 @@ fn wasm_suite(
                 "./backends/foundation_netio",
                 "--features",
                 "wasm-fetch",
+                "--test",
+                "wasm_browser",
                 "--headless",
-                "--filter",
-                "sse_coverage_host_consumer",
+            ],
+            true,
+        ));
+        out.push(wasm_runner(
+            profile,
+            "wasm",
+            &[
+                "test",
+                "bindgen-deno",
+                "./backends/foundation_netio",
+                "--features",
+                "wasm-fetch",
+                "--test",
+                "wasm_deno",
             ],
             true,
         ));
