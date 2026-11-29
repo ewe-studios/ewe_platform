@@ -832,7 +832,7 @@ pub(crate) fn record_calls(record: &SandboxRecord) -> Arc<dyn ExecFileCalls> {
     }
 }
 
-/// The calls of a record that has no client. Every call is `SandboxStopped`.
+/// The calls of a record that has no client. Every call is `NoContainer`.
 struct MissingCalls;
 
 impl ExecFileCalls for MissingCalls {
