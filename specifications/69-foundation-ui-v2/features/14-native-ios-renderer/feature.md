@@ -652,6 +652,16 @@ native-task task run native:todo:test-ios
 
 The integrated release verification runs the Swift package tests and builds the starter.
 Run the native commands on macOS with Xcode. Use the hosted Apple results on other systems.
+The historical signed 0.1.2 starter builds on Xcode 27.2 with an App Intents extraction warning.
+Its source stays at the published revision.
+The current starter skips extraction for its own target. It builds without warnings and preserves its property list.
+The Todo application and test targets skip extraction and preserve their bundle metadata.
+The unsigned 0.1.5 candidate prepares both archives and verifies both starter builds.
+Its archived Swift package passes 32 tests. The archive uses the earlier starter project settings.
+The corrected TodoOnDevice suite passes five cases. The theme case requires its separate opt-in run.
+This replay uses the TodoOnDevice scheme. The earlier tag supplies independent TodoServer proof.
+[Rotation issue 1339](https://github.com/ewe-studios/ewe_platform/issues/1339)
+[Xcode issue 1337](https://github.com/ewe-studios/ewe_platform/issues/1337) records the warning.
 The [acceptance audit](../../completion-audit.md#tagged-apple-cases-with-separate-fixtures) records the skipped cases and their separate fixtures.
 
 ## 10. Done when

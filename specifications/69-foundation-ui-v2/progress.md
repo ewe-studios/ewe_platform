@@ -2875,3 +2875,74 @@ The runtime and component suites retain four ignored documentation fragments. Th
 The live browser command passes 17 browser smoke tests and three Todo browser tests.
 The Todo browser suite leaves one case for the separate browser and native peer run.
 [Shared count verification](#feature-32-portable-view-targets)
+
+### Verify the diagnostic workspaces
+
+Production Clippy, the normal build, and the local test loop pass for all 12 Feature 12 packages without warnings.
+The runtime integration suite passes 83 tests. The macro integration suite passes 56 tests.
+The retired application programming interface (API) fixture also passes in its published package layout.
+The diagnostic runs retain the original snapshots and report no unused workspace patches.
+The fixture driver rejects a wrong test name and reports a missing fixture. Both cases leave no scratch directory.
+Stable Cargo packages all three test owners. Each archive includes its original fixtures and launcher.
+The driver passes Clippy on macOS and compiles for the Windows GNU target.
+[Diagnostic workspace change](https://github.com/ewe-studios/ewe_platform/commit/9670a461e) · [Issue 1329](https://github.com/ewe-studios/ewe_platform/issues/1329)
+
+The updated browser commands run 199 tests together. The separate runs pass 184 runtime and 15 component tests.
+The browser checks report zero skips. The schema drift check passes, and the TypeScript wire suite passes 12 tests.
+The pinned Android host command passes. The full Xcode Swift host suite passes 32 macOS tests.
+[Verification command issue 1332](https://github.com/ewe-studios/ewe_platform/issues/1332)
+
+### Native release checks
+
+The first current candidate run builds the Apple framework and both Android libraries.
+It stops at staging because the published pin and the crate version differ.
+The developer package uses 0.1.5 for the local candidate. The normal generator keeps 0.1.2 for both starters.
+A temporary Maven repository contains all three 0.1.5 packages. Their dependencies use the same coordinates.
+The local Apple verifier reads the signed 0.1.2 artifact. It passes 30 Swift tests and builds the simulator starter.
+The public verifier checks both published tags. It resolves 0.1.2 and builds the generic device and simulator starters.
+The historical device build reports an iPad orientation diagnostic. [iPad orientation issue 1341](https://github.com/ewe-studios/ewe_platform/issues/1341)
+The historical signed-source build reports that there is no App Intents metadata to extract.
+Xcode 27.2 builds the current package-only starter without warnings after its target disables unused extraction.
+A control build with extraction enabled restores the warning and produces the same application property list.
+The full Todo checkout builds the app and its user interface test bundle without scheduling extraction for either target.
+Both bundles retain their identifiers, executables, launch screen values, and device families.
+The app retains its display name.
+[Xcode issue 1337](https://github.com/ewe-studios/ewe_platform/issues/1337)
+The current Android Release compile and host tests pass without the former Kotlin warnings.
+[Native candidate issue 1333](https://github.com/ewe-studios/ewe_platform/issues/1333) · [Kotlin warning issue 1334](https://github.com/ewe-studios/ewe_platform/issues/1334)
+
+The release tag check accepts 0.1.5 and rejects 0.1.2 with the current split configuration.
+The same check accepts 0.1.2 and rejects 0.1.5 with an older configuration.
+The published native and Swift tags for 0.1.2 match the two revisions in its signed record.
+The public check jobs use the signed artifact ID from the publication job. The workflow linter passes.
+The Android device task test uses 0.1.5 from the signed record with a 0.1.2 checkout pin.
+The local Maven task produces all three 0.1.2 modules. Its device task test keeps this version.
+[Public device check issue 1335](https://github.com/ewe-studios/ewe_platform/issues/1335)
+
+The unsigned 0.1.5 candidate at local revision `74d042bd` builds both archives.
+The candidate record matches both archive digests and the three 0.1.5 Maven coordinates.
+The separate Swift manifest uses the candidate archive address and digest.
+The package passes 32 Swift tests. Its simulator starter and Android debug application build.
+This replay archives the earlier starter settings. Its Swift build retains the extractor warning.
+The current target correction passes the control build comparison above.
+
+The focused rotation replay waits for a nonempty landscape game and checks the displayed image.
+It samples 104 red pixels for Gumball and 317 cream pixels for the tally.
+The test saves the paired captures, returns to Todo, and restores portrait.
+The earlier failure remains in the audit for its original revision. [Rotation issue 1339](https://github.com/ewe-studios/ewe_platform/issues/1339)
+
+The corrected TodoOnDevice scheme passes five simulator tests including rotation and two game returns.
+The theme capture case remains opt-in. The tagged two-application run supplies the separate TodoServer result.
+[Rotation correction](https://github.com/ewe-studios/ewe_platform/commit/915756880)
+
+The current frame and behavior probes pass 37 browser tests, 20 native writer tests, and nine lowering tests.
+The two Python checks also pass, including the command error for an unbound native dialog behavior.
+The default app probe captures two actual EWF1 frames and shows value 5 in its mounted span.
+The macro package keeps all historical executable scenarios. Its documentation replay passes one test and ignores four later fragments.
+[Current probes](https://github.com/ewe-studios/ewe_platform/commit/1b541d6a9) · [Runnable macro scenarios](https://github.com/ewe-studios/ewe_platform/commit/bf37295f3)
+
+The current browser suite passes 203 JavaScript tests without skips.
+The direct runtime suite passes 188 tests. The additional tests cover live frame routing and shared scroll lock.
+The strict native default and release task Clippy runs pass.
+The signed artifact selection and local release version changes land together.
+[Native release change](https://github.com/ewe-studios/ewe_platform/commit/6fbe90945)

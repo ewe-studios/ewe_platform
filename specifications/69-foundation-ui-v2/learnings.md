@@ -2129,3 +2129,49 @@ The Swift package requires the full Xcode toolchain for SwiftUI macros.
 The standalone Command Line Tools installation cannot resolve those macros.
 Trybuild copies the workspace patch table to its generated project.
 The runtime test graph uses none of the three Candle and tokenizer patches. [Issue 1329](https://github.com/ewe-studios/ewe_platform/issues/1329)
+
+### Preserve compiler diagnostic paths
+
+Trybuild reads the crate source path from `CARGO_MANIFEST_DIR`.
+It gets the workspace metadata from Cargo in the process working directory.
+A standalone fixture that treats the runtime as a dependency changes the path label in one snapshot.
+Keep the original crate source path. Run the test from a scratch directory with the shared dependency definitions and lock.
+Check the exact test name before the test runs. The raw runner returns success when its selector matches zero tests.
+
+Pass test file patterns to the pinned Node.js test runner.
+An explicit directory path causes a module resolution error.
+[Browser verification command issue 1332](https://github.com/ewe-studios/ewe_platform/issues/1332)
+
+### Native candidate and published package versions
+
+The release configuration uses `version` for the published starter inputs.
+Candidate preparation uses `candidate_version`. Older configurations use `version` for both purposes.
+Check the candidate version against the native crate before building.
+Pass that version to the local Maven build and verify the coordinates in the candidate record.
+The Swift source falls back to the published archive. The temporary release manifest uses the candidate archive URL and checksum.
+Public verification checks the signed artifact record against the native and Swift publication tags.
+[Native candidate issue 1333](https://github.com/ewe-studios/ewe_platform/issues/1333)
+
+
+The public device checks need the signed artifact that the publication job accepts.
+The preview artifact has no signatures. The checkout can still pin the previous public release.
+Pass the signed artifact ID through the publication job output. A device retry uses that ID again.
+Pass the artifact to both starter tasks so they install the version recorded for publication.
+[Public device check issue 1335](https://github.com/ewe-studios/ewe_platform/issues/1335)
+
+Xcode schedules an App Intents metadata task for starter targets that do not declare intents.
+The target setting `LM_SKIP_METADATA_EXTRACTION` prevents that task from running.
+It preserves the generated application property list. A target that adds intents enables extraction again.
+The archived 0.1.2 source keeps its original settings and diagnostic.
+[Xcode issue 1337](https://github.com/ewe-studios/ewe_platform/issues/1337)
+
+The native package Clippy recipe checks only the default feature set.
+Use a separate `--features tasks --all-targets --no-deps -- -D warnings` run for release task tests.
+The optional strict run also needs `--no-deps` to keep its flags on the selected package.
+[Task fixture warnings](https://github.com/ewe-studios/ewe_platform/issues/1336) · [Reactor dependency lint](https://github.com/ewe-studios/ewe_platform/issues/1340)
+
+The Feature 12 default browser client transmits the generated frame directly through the WebAssembly host application call.
+A mount without a protocol attribute can identify the same frame on its WebSocket.
+The retired Arrow UI name emits a migration diagnostic when it receives the old payload.
+Keep that behavior separate from Arrow data in the typed wire body.
+The old App gate compares both codecs in `app_parity::Compared` at `f7cdbdb49`.

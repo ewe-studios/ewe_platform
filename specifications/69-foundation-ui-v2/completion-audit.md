@@ -1,18 +1,50 @@
 # Specification 69 completion audit
 
-## Verified changes since the November 28 audit
+## Current signoff against sections 8 and 9
 
-| Check | Result |
-|---|---|
-| Native release | Version 0.1.2 is public. Clean generated starter checks remain open in [issue 845](https://github.com/ewe-studios/ewe_platform/issues/845). |
-| Linux server and Todo | Both package jobs pass at `e76ccf1d5`. The full workflow reports failures in two other jobs. [Hosted results](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661) |
-| Feature 12 examples | The case map records 40 verified examples and two obsolete examples. The workspace and browser selection fixes close the final gaps. [Verification record](https://github.com/ewe-studios/ewe_platform/commit/37cc38486) |
-| Todo resource packaging | Android and Apple package the exact bytes during overlapping native builds. The web tree retains its file digests. [Resource verification](../90-foundation-tasks/progress.md#platform-resource-preparation) |
-| Public Cargo packages | The hosted dry run packages the four manifests that previously failed. [Hosted job](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) |
+This table supersedes the earlier pending rows for the same checks.
+The historical sections retain their original source revisions and results.
+The [evidence index](#specification-wide-verification-index) covers all 36 feature documents.
+The two package tables contain 33 feature rows. Features 14, 16, and 37 have separate acceptance records.
+The feature index and directory both reserve number 18.
+
+### Section 8 feature verification
+
+| Gate | Latest evidence and remaining work |
+| --- | --- |
+| Workspace format and continuous integration plan | Pinned rustfmt passes after the mechanical correction at `e8c3b599e`. The full local package planner selects 139 packages on the follow-up branch. The earlier nested-lock failure stays in the historical ledger. [Format correction](https://github.com/ewe-studios/ewe_platform/commit/e8c3b599e) |
+| Local package checks | All 12 Feature 12 packages pass the macOS test loop without warnings after `9670a461e`. The production build and strict lint pass on the same package set. The diagnostic fixtures preserve their original snapshots. [Feature 12 verification](features/12-legacy-wire-retirement/feature.md#verification-record) · [Diagnostic workspace change](https://github.com/ewe-studios/ewe_platform/commit/9670a461e) |
+| Pinned tools and Linux test image | All three hosted tool checks exit zero at source `1f499f18c`. The scoped package revisions and counts appear below. The older two-package Linux run passes at `e76ccf1d5`. The corrected Linux HTTP job passes both lint recipes and the default security header test before cancellation. The exact route result remains open. [Partial hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/46227642004/job/141237078981) Local macOS verifies both full HTTP recipes. [Hosted tool checks](#exact-pinned-tool-checks) · [Earlier passing package jobs](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661) |
+| Examples and behavior commands | The Feature 12 map verifies 40 historical scenarios and records two approved removals. Commit `bf37295f3` replaces 23 ignored historical fragments with runnable links. Commit `1b541d6a9` verifies current default App and mount routing. Feature 16 runs 203 JavaScript checks and 12 TypeScript checks. The schema drift, Android host, and 32 macOS Swift tests pass. The remaining Feature 12 and 16 story checklists require reviewer signoff. [Example map](features/12-legacy-wire-retirement/example-scenarios.md) · [Feature 16](features/16-behaviour-matrix/feature.md#10-done-when) |
+| Current Apple candidate and simulator recipe | On the follow-up branch, 42 native task tests pass. Published `0.1.2` and local candidate `0.1.5` have separate version roles. The local candidate at `74d042bd` builds both archives, passes 32 Swift tests, and builds both starter applications. The earlier Todo simulator run at `9670a461e` fails one rotation screenshot check. The corrected TodoOnDevice suite passes five tests with one separate theme case. Its direct target run does not include TodoServer. The two-application command remains a separate check. [Feature 14](features/14-native-ios-renderer/feature.md#9-verify) · [Rotation issue 1339](https://github.com/ewe-studios/ewe_platform/issues/1339) |
+| Native compiler and packaging checks | Kotlin host checks pass without the former callback and list item warnings at `6afbd734c`. Starter and Todo targets preserve bundle metadata after the Xcode correction at `a0f65568f`. Both default native lint and strict release task lint pass. The remaining platform recipes have separate results. [Kotlin fix](https://github.com/ewe-studios/ewe_platform/commit/6afbd734c) · [Xcode fix](https://github.com/ewe-studios/ewe_platform/commit/a0f65568f) |
+
+### Section 9 specification-wide criteria
+
+| Criterion | Latest evidence and remaining work |
+| --- | --- |
+| Feature coverage and runnable guides | The index accounts for all 36 features. Runnable guides, executable fixtures, and feature reports provide the evidence. Preserve the explicit pending gates in the section 8 table. [Feature index](requirements.md#7-feature-index) · [Evidence index](#specification-wide-verification-index) |
+| Independent iOS and Android Todo examples | The two examples in each native package pass the recorded remote-server and offline-local mutations at the native tag `b00b5e70c`. Current rotation replay remains separate from this architecture check. [Tagged Apple](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065108) · [Tagged Android](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065283) |
+| Decision D48 action scope | Feature 37 uses a remote action and shared filter across three hosts. The browser alone runs the web page script. Its twelve checks pass at `b22d81cd0`. The seven native host tests verify that the web script and its binding stay absent. [Todo acceptance](#feature-37-acceptance-ledger) |
+| Shared wire fixture | Rust, TypeScript, Swift, and Kotlin read the shared frame and validate their expected results. Feature 32 also checks named placement from the same frame inputs on four runtimes. [Shared frame checks](#features-14-16-and-32) · [Wire fixtures](features/01-wire-schema-and-codegen/feature.md) |
+| Native mount gate | The wire checks exclude both `HtmlMorph` and `ScriptNode` from native delivery. Browser-only operations remain available at the web gate. [Writer gate tests](../../backends/foundation_ui_wire/tests/writer_gate_tests.rs) |
+| Stream and data mounts | The current JavaScript run includes the live frame stream and data transport tests on the new wire. [Stream fixture](../../backends/foundation_wasm_ui/integration/test/live-frames.test.js) · [Data fixture](../../backends/foundation_wasm_ui/integration/test/components.test.js) |
+| Retired wire | The Rust compile-fail fixture rejects the retired interface. Current frames match the recorded output for all 19 prior operations. The browser tests report zero skips. [Retirement and equivalence](features/12-legacy-wire-retirement/example-scenarios.md#retired-operation-fixture-equivalence) |
+| Warning-free checks | The local format, Feature 12 package, and Feature 16 checks have passing evidence. Preserve the current native candidate, remaining platform results, and reviewer gates. The optional dependency-wide Reactor lint remains separate. [Reactor issue 1340](https://github.com/ewe-studios/ewe_platform/issues/1340) |
+
+### Publication and owner scope
+
+| Gate | Latest evidence and remaining work |
+| --- | --- |
+| Public native release | Native `0.1.2` is public at `b00b5e70c`. Its exact Swift tag resolves to `8f8a11572`. Both published tags match the signed record. The public verifier builds the device and simulator starters. The historical source keeps its Xcode diagnostics. The local candidate and signed workflow use separate version roles at `6fbe90945`. This work performs no new publication. [Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2) |
+| Clean generated public starters | The generated FieldNotes iOS app builds and launches on the simulator with published `0.1.2`. It displays the remote count. Android builds with all three published Maven modules and both application binary interfaces. Android launch from this fixture and direct Cargo resource setup remain open. Both verified builds use prepared resources from `caa204f25e`. The exact public Git checkout exceeds the proof budget when it recurses into workspace tools. [Clean starters issue 845](https://github.com/ewe-studios/ewe_platform/issues/845) · [Checkout issue 1316](https://github.com/ewe-studios/ewe_platform/issues/1316) |
+| Published browser resource dependency | The integrated browser fixture passes with the matching local archive. The public npm registry dependency remains open. This proof uses the approved resource staging and preserves the separate publication gate. [Browser archive issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315) |
+| Todo resource staging and public Cargo archives | Both native packages contain the exact resource bytes during overlapping builds. The web files retain their digests. The hosted dry run at `2a018df01` packages the four previously failing manifests. [Resource verification](../90-foundation-tasks/progress.md#platform-resource-preparation) · [Hosted packaging job](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) |
+| Deferred physical accessibility | The owner defers physical iPhone VoiceOver Delete activation, countdown speech and focus. The physical launch, graphics and audio checks below remain recorded. [Deferred issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
 
 ## Historical closure ledger, 28 November 2026
 
-This review records the state of `resume/combined` at `67e2c59e0`. Use the newer results above for current gates.
+This review records the state of `resume/combined` at `67e2c59e0`. It is superseded wherever the current tables give a newer result.
 Use the [specification-wide criteria](requirements.md#9-success-criteria-spec-wide) and the evidence below.
 The 36 indexed features and their verified scenarios remain in the checkpoints.
 
@@ -71,6 +103,7 @@ The checklist requires a test with a named observable result for each invariant 
 
 ## Acceptance reconciliation, 28 November 2026
 
+This checkpoint records earlier status. Use the current signoff table for open gates.
 The owner accepts the extra Feature 12 commits and the Feature 16 import, delimiter, and scope changes.
 Both decisions retain the required behavior and passing tests.
 The records below distinguish what the tests prove from the remaining checks.
