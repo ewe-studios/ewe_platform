@@ -241,6 +241,36 @@ flowchart LR
 
 The application manifest selects crate versions. Cargo supplies their archives.
 
+### Existing examples and test dependencies
+
+The next two dependency changes require owner approval before implementation.
+They do not change the registry dependencies of a generated application.
+
+The example for Zed’s GPUI library calls `gpui_platform::application`.
+Crates.io has Zed's `gpui 0.2.2`. That release predates the separate platform crate.
+Crates.io has no `gpui_platform` package. Keep the exact upstream Zed source.
+
+1. Package the example's locked Zed revision as a small local source bundle.
+2. Include the 20 locked Zed packages and their required source assets and license files.
+3. Audit the 19 locked packages from the five other Git sources in the example lockfile.
+4. Preserve their pinned source in the bundle where a matching registry release is unavailable.
+5. Use local paths for the bundled packages and registry versions for the other packages.
+6. Verify the example against the bundle on Linux, macOS, and Windows.
+7. Compare its enabled features and package graph with the existing lockfile.
+
+The HTTP differential tests use the upstream Durable Streams client from `packages/client-rust`.
+Registry versions `0.1.2` through `0.1.5` contain the server.
+These versions lack the client types that the tests use. Keep the independent reference client.
+
+1. Copy the exact client source at the revision in the workspace lockfile.
+   Include its manifest and library source. Exclude its tracked build output.
+   The client source is 131,243 bytes. Its tracked build output exceeds 109 megabytes.
+2. Preserve the upstream license files and record the source revision with the package.
+3. Use the local package only in the HTTP development dependencies.
+4. Verify both differential test targets and the Linux Durable conformance job.
+5. Check that the normal HTTP package archive and its downstream resolution still work.
+6. Inspect the example and workspace resolution for Git dependencies in these two paths.
+
 ### Existing staging guarantees
 
 1. Resolve inputs against the declaring package or a registered generator output.
