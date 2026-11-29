@@ -23,8 +23,7 @@ fn templates_generate_projects_that_build() {
 
     // One shared target dir so shared dependencies compile once across templates.
     let target_dir = std::env::var_os("CARGO_TARGET_DIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| work.join("target"));
+        .map_or_else(|| work.join("target"), std::path::PathBuf::from);
     let projects_dir = work.join("projects");
     std::fs::create_dir_all(&projects_dir).expect("create projects dir");
 
