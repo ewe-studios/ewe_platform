@@ -8,7 +8,9 @@ use foundation_ui_runtime::view::{
     template_types::{AttrName, Html, HtmlTag, Part},
     LowerError, LowerOptions, TokenTable,
 };
-use foundation_ui_wire::{MountSurface, PlacementKind, UiOperationT, WebOperationT};
+use foundation_ui_wire::{
+    BehaviourId, MountSurface, PlacementKind, UiOperationT, WebBehaviourId, WebOperationT,
+};
 use std::sync::Arc;
 
 fn element(tag: &'static str, id: u32) -> Html {
@@ -246,6 +248,42 @@ fn scoped_script_and_behaviours_belong_to_the_parent() {
     assert!(
         matches!(&ops[3].web,WebOperationT::ScriptNode(s) if s.parent_id==41 && s.node_id==42 && s.body.as_deref()==Some("scope.action('notify', notify)"))
     );
+}
+
+#[test]
+fn shared_and_web_markers_lower_to_distinct_wire_forms() {
+    for (tag, name) in [("Overlay", "scroll_lock"), ("Stack", "hover")] {
+        let mut root = element(tag, 1);
+        let mut marker = element("div", 1);
+        marker
+            .attributes
+            .push((AttrName::from_static("data-ewe-behaviour"), name.into()));
+        root.children.push(marker);
+        let ops = lower(
+            &root,
+            &LowerOptions {
+                id_base: 40,
+                tokens: &TokenTable::new(),
+            },
+        )
+        .unwrap();
+        assert_eq!(ops.len(), 2);
+        let row = &ops[1];
+        if name == "scroll_lock" {
+            assert!(matches!(&row.ui, UiOperationT::UiBehaviour(behaviour)
+                if behaviour.node_id == 41
+                    && behaviour.behaviour == BehaviourId::SCROLL_LOCK
+                    && behaviour.args.as_ref().is_none_or(Vec::is_empty)));
+            assert!(matches!(&row.web, WebOperationT::NONE));
+        } else {
+            assert!(matches!(&row.web, WebOperationT::WebBehaviour(behaviour)
+                if behaviour.node_id == 41
+                    && behaviour.behaviour == WebBehaviourId::UNKNOWN
+                    && behaviour.custom.as_deref() == Some("hover")
+                    && behaviour.args.as_ref().is_none_or(Vec::is_empty)));
+            assert!(matches!(&row.ui, UiOperationT::NONE));
+        }
+    }
 }
 
 #[test]

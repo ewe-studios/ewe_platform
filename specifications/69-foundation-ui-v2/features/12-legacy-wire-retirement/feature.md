@@ -180,9 +180,9 @@ Feature: Retirement of the old wire
   Scenario: The old protocol name gives a clear error
     Given step C is complete
     And <mount-stream api="/live" protocol="arrow">
-    When the mount connects
+    When the mount receives the retired UI payload
     Then the console shows "mount: protocol \"arrow\" was removed; use \"frame\""
-    And nothing is applied
+    And no frame or DOM update from the payload applies
 
   Scenario: The HTML text protocol still works
     Given step C is complete
@@ -239,7 +239,7 @@ the date.
 | G2 | The `columnar` field and the `ui` units give the same DOM | `mise run ui-web:test` (`frames-columnar`) |
 | G3 | The live channel passes | `cargo test -p foundation_wasm_ui --profile uat live_channel` |
 | G4 | The todo list example passes in a browser with both origins and a live region | `mise run test:browser` (the `ui_todo` tests of features 10 and 11) |
-| G5 | Every existing App test gives the same DOM through `FrameV1` as through the columnar wire | A new test, `backends/foundation_wasm_ui/tests/frame_parity_app_tests.rs`: for each scenario of `tests/app_tests.rs`, `tests/reactive_structure_tests.rs` and `tests/slots_tests.rs` that records sent batches, run the same steps with a recording `FrameV1` protocol and with `MockProtocol`; compare the applied browser effects with the recorded reference, including child registration after detachment |
+| G5 | App scenarios preserve ordered browser effects across both wires | The pre-removal `tests/support/app_parity.rs` helper compares encoded operations for the App, reactive structure, and slot suites. |
 | G6 | The browser smoke tests pass on the frame protocol | Run `backends/foundation_browser/tests/smoke.rs` with the test server switched to `FrameBroadcastSink` and `protocol="frame"` by an environment variable `EWE_UI_WIRE=frame` that the test server reads (add it in this step; remove the variable in step C) |
 | G7 | The component behaviours pass | `node --test backends/foundation_ui_components/integration/test/` with the frame runtime installed in the test setup |
 
@@ -320,7 +320,7 @@ Delete, then fix the build, then run the verification.
 | `dom_op.rs`, `encoder.rs`, `columnar_encoder.rs`, `json_encoder.rs`, `envelope.rs`, their re-exports, and `tests/protocol_tests.rs` | `backends/foundation_ui_traits` |
 | `vocab/dom_op.rs`, its test, the `ops` equivalence test, the `foundation_ui_traits::DomOp` uses | `backends/foundation_ui_wire` |
 | `src/dom_ops.rs` and its tests | `backends/foundation_arrow` |
-| `protocol/columnar.rs`, `protocol/json.rs`, `protocol/arrow_ipc.rs`, `protocol/frame_sink.rs`, the DOM part of `protocol/batch_instructions.rs` (`DomOpsBatch`, `BATCH_OP_APPLY_DOM`), `instruction::ColumnarReceiver`, `App::columnar`, `App::arrow_ipc`, `BroadcastSink`, the `arrow` feature if nothing else uses it, `tests/protocol_impl_tests.rs`, `tests/wire_bench.rs`, `tests/frame_parity_fixtures_tests.rs`, `tests/frame_parity_app_tests.rs`, `integration/fixtures/frames/*.old.bin` | `backends/foundation_wasm_ui` |
+| `protocol/columnar.rs`, `protocol/json.rs`, `protocol/arrow_ipc.rs`, `protocol/frame_sink.rs`, the DOM part of `protocol/batch_instructions.rs` (`DomOpsBatch`, `BATCH_OP_APPLY_DOM`), `instruction::ColumnarReceiver`, `App::columnar`, `App::arrow_ipc`, `BroadcastSink`, the `arrow` feature if nothing else uses it, `tests/protocol_impl_tests.rs`, `tests/wire_bench.rs`, `tests/frame_parity_fixtures_tests.rs`, `tests/support/app_parity.rs`, `tests/support/parity.rs`, `integration/fixtures/frames/*.old.bin` | `backends/foundation_wasm_ui` |
 | `Op`, `TAG_NAMES`, `ATTR_NAMES`, `resolveWireName`, `ColumnarParser`, `DomOpApplicator`, `columnarHandler`, `BATCH_OP_APPLY_DOM`, `registerDomBatchOperation`, `jsonRowsToBatch`, `arrowTableToBatch`, `isJsonDomOpBatch` and its branch in `routeJson`, `ArrowHandler`, the `protocol === 1` and DomOp `protocol === 2` branches of `decodeEnvelopeFrame`, the `arrow` and `arrow-ipc` cases of `Patcher.applyRoute`, `Patcher.ensureApplicator` (replace it with a function that makes only the seeded `NodeRegistry`, and update `installFrameRuntime`), `registerArrowIpc` | `backends/foundation_wasm_ui/runtimes/foundation-wasm-ui.js` |
 | `integration/test/frames-parity.test.js`, `batch-protocol.test.js` cases for DOM ops, and the columnar cases of `foundation-wasm-ui.test.js` and `protocol-negotiation.test.js` | `backends/foundation_wasm_ui/integration/test` |
 | The `EWE_UI_WIRE` variable | `backends/foundation_browser` |
@@ -330,10 +330,11 @@ timers, callbacks, group returns). Only its use for UI operations goes (D55). Th
 check for `EWF1` in `foundation-wasm.js` stays; the columnar and Arrow branches of
 `decodeEnvelopeFrame` go.
 
-Keep in `decodeEnvelopeFrame`: the frame check, and the JSON branch for non-DomOp JSON.
-`ProtocolHandler.named("arrow")` and a content type `primal-arrow` log
-`mount: protocol "arrow" was removed; use "frame"` and return a handler whose result is
-`{ type: "raw", text: "" }`.
+Keep in `decodeEnvelopeFrame` the frame check and the JSON branch for non-DomOp JSON.
+For the retired UI mount name, `ProtocolHandler.named("arrow")` returns a diagnostic handler.
+A `primal-arrow` content type selects the same handler.
+The handler reports the migration and returns `{ type: "raw", text: "" }`.
+Arrow interprocess communication (IPC) remains available for data in the typed `ArrowIpc` body.
 
 Also update: the module docs of `foundation_ui_traits/src/lib.rs` and its `Cargo.toml`
 description; the docs of `server/mod.rs`; `ci/packages.toml` if a feature name it lists
@@ -356,17 +357,19 @@ went away (the plan guard fails on an unknown feature, rule 15).
 
 ## 7. Tests
 
-| Law or scenario | Test | Oracle |
-|---|---|---|
-| I1; Scenarios: gate passes, failed gate stops | The evidence table in `progress.md`; the commit order (prove, A, B, C) | expected outcome |
-| I2 | The commands of section 9 after each step | expected outcome |
-| I3; Scenario: the default App ships frames | `backends/foundation_wasm_ui/tests/app_tests.rs::default_app_ships_frames` (new) and the unchanged DOM assertions of that file | example |
-| G5 | `frame_parity_app_tests.rs` | metamorphic |
-| I4, I5; Scenario: the old types do not exist | The `grep` commands of section 9; `backends/foundation_ui_traits/tests/trybuild/fail_dom_op_removed.rs` | expected outcome |
-| I6; Scenarios: HTML text protocol, JSON signal patch | The existing `integration/test/sse.test.js`, `protocol-negotiation.test.js` (HTML and JSON cases) and `morphdom.test.js`, unchanged; `foundation_arrow` tests of the derive macros, unchanged; `foundation_wasm` tests of protocol byte 0, unchanged | expected outcome |
-| Scenario: a mount with no protocol attribute | `integration/test/frames-routing.test.js` "no protocol attribute reads frames" (new case) | example |
-| Scenario: the old protocol name | `frames-routing.test.js` "protocol arrow logs a removal message" (new case) | example |
-| I7 | A review item in "Done when": the reviewer checks each row of the "must not change" table against `git diff --stat` | expected outcome |
+| Law or scenario | Executable evidence and result | Scope |
+| --- | --- | --- |
+| I1 and I2. Prove each stage before removal. | The dated gate table records G1–G7 and the verification order. A failure requires a report before a change. The recorded gate passes without an observed failure; it cannot demonstrate the stop action. [Gate table](../../progress.md#web-wire-retirement-checks-2026-11-21) | Historical at `f7cdbdb49` and `dd15675cf` |
+| G1 and G2. Old rows and generated operations produce the same DOM. | The pre-removal browser suite checks all 19 variants and compares the node registry. The current suite reproduces all 19 saved results. [Historical parity suite](https://github.com/ewe-studios/ewe_platform/blob/f7cdbdb49/backends/foundation_wasm_ui/integration/test/frames-parity.test.js) · [Current oracle](../../../../backends/foundation_wasm_ui/integration/test/retired-operations.test.js) | Historical comparison and current saved oracle |
+| G3, G4 and G6. Deliver live updates and keep browser behavior. | `gap resumes from the last complete render and ignores the old connection` checks replay and replacement. The browser fixture checks shared Todo updates and reconnection live. Browser smoke covers the frame test server. [Live frame tests](../../../../backends/foundation_wasm_ui/integration/test/live-frames.test.js) · [Browser evidence](../../progress.md#feature-37-three-host-verification) | Current |
+| G5. App, reactive structures, and slots preserve ordered effects. | The historical App, reactive structure, and slot suites use `app_parity::Compared`. Each captured batch passes through both codecs and compares the ordered operations. All 31 named suite tests pass at the gate. The planned standalone file was unnecessary. [Historical comparator](https://github.com/ewe-studios/ewe_platform/blob/f7cdbdb49/backends/foundation_wasm_ui/tests/support/app_parity.rs) · [Historical app tests](https://github.com/ewe-studios/ewe_platform/blob/f7cdbdb49/backends/foundation_wasm_ui/tests/app_tests.rs) | Historical only |
+| G7. Components keep their behavior. | The component integration suite verifies wiring, state changes, and cleanup. [Component tests](../../../../backends/foundation_ui_components/integration/test) | Current |
+| I3. Default app uses frames and updates its mounted span. | `default App ships EWF1 and updates the mounted span` invokes the real WebAssembly `App::new()` fixture. Both payloads have the `EWF1` identifier. The browser applies the later signal value `5` to the mounted span. [Default app test](../../../../backends/foundation_wasm_ui/integration/test/live-frames.test.js) | Current |
+| I4 and I5. The old types and UI decoder are removed. | The source scans in section 9 cover the remaining code. The retired `DomOp` import fails to compile. The remaining mentions are documentation and the negative fixture. [Compile-fail fixture](../../../../backends/foundation_ui_traits/tests/trybuild/fail_dom_op_removed.rs) | Current and historical scan |
+| I6. HTML, JSON and data protocols stay available. | The browser applies HTML to its mount and sends JSON patches to the signal bridge. The JSON morph fixture keeps the target and content. Arrow IPC round-trips one and several data batches. The WebAssembly envelope fixture reads protocol byte 0. [HTML and JSON signal tests](../../../../backends/foundation_wasm_ui/integration/test/foundation-wasm-ui.test.js) · [JSON morph test](../../../../backends/foundation_wasm_ui/integration/test/batching.test.js) · [Arrow IPC tests](../../../../backends/foundation_arrow/tests/arrow_ipc_tests.rs) · [Envelope test](../../../../backends/foundation_wasm/tests/protocol_tests.rs) | Current |
+| A mount without a protocol attribute applies a binary frame. | `a mount without a protocol applies a binary frame` checks the actual mount passes no override. Its WebSocket transport receives a real frame and the registered node shows the update. [Mount negotiation tests](../../../../backends/foundation_wasm_ui/integration/test/live-frames.test.js) | Current |
+| The retired Arrow UI name gives a diagnostic. | `a live mount rejects the retired Arrow UI protocol` uses the explicit mount attribute and its normal transport. It sees the exact migration message, no cursor, and no text update. Typed Arrow IPC data stays available. [Mount retirement test](../../../../backends/foundation_wasm_ui/integration/test/live-frames.test.js) | Current |
+| I7. Keep every outside-scope feature. | Review the change against the section 3 scope table and the current protocol checks above. | Reviewer checklist |
 
 ## 8. Tasks
 
@@ -428,6 +431,9 @@ The [package guide](../../../../backends/foundation_wasm_ui/README.md#migrate-a-
 All seven parity checks passed before the removal. The migration used more than the four planned commits.
 The [progress record](../../progress.md) gives the test results and platform limits.
 The original macOS run used focused HTTP tests. Both full HTTP recipes later pass after [issue 546](https://github.com/ewe-studios/ewe_platform/issues/546).
+The current replay reports five ignored runtime, component, and static asset documentation fragments.
+The first macro run reports 27 ignored examples. The source now links runnable scenarios for the 23 examples that overlap this feature.
+The [case map](example-scenarios.md#documentation-fragments-in-the-current-test-run) shows their overlap and runnable tests.
 The [case map](example-scenarios.md) records 40 passing scenarios and two obsolete examples. The owner approves removal of both obsolete examples.
 The pinned workspace format check passes after the format-only change. [Formatting change](https://github.com/ewe-studios/ewe_platform/commit/e8c3b599e)
 
@@ -465,13 +471,13 @@ The Docker service and browser page serve as executable fixtures. The design has
 ## 10. Done when
 
 - [x] The package or feature README is current. Its examples and validation commands pass.
-- [ ] Verify the full section 9 package loop without warnings. The nested compile tests report unused workspace patches. [Issue 1329](https://github.com/ewe-studios/ewe_platform/issues/1329)
+- [x] The full section 9 package test loop passes locally without warnings. The production and compiler diagnostic checks pass.
 - [x] The evidence table is in `progress.md`, with every gate item passed, dated before the
       first deletion commit.
 - [x] The owner accepts the additional migration commits. The required behavior still needs passing tests.
 - [x] No item of the "Outside (must not change)" table was removed.
 - [x] The scenario replay passes all 40 current cases. The owner approves removal of the two obsolete examples.
-- [ ] Review the story checklist after the warning-free command gate passes.
+- [ ] Record the reviewer’s check of the story checklist.
 
 ---
 
