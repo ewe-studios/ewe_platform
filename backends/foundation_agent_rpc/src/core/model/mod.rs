@@ -14,7 +14,12 @@
 //! in the same order as its diagram.
 
 pub mod catalog;
-#[cfg(any(feature = "multi", feature = "worker", feature = "dst", feature = "model"))]
+#[cfg(any(
+    feature = "multi",
+    feature = "worker",
+    feature = "dst",
+    feature = "model"
+))]
 pub mod handle;
 #[cfg(any(feature = "multi", feature = "worker", feature = "model"))]
 pub mod remote;
@@ -23,7 +28,12 @@ pub use catalog::{
     select, AgentRpcFuture, CatalogEntry, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
     ModelDescriptor, SelectionError,
 };
-#[cfg(any(feature = "multi", feature = "worker", feature = "dst", feature = "model"))]
+#[cfg(any(
+    feature = "multi",
+    feature = "worker",
+    feature = "dst",
+    feature = "model"
+))]
 pub use handle::ModelHandle;
 #[cfg(any(feature = "multi", feature = "worker", feature = "model"))]
 pub use remote::{ApiModelConfig, RemoteCatalog};
@@ -31,7 +41,12 @@ pub use remote::{ApiModelConfig, RemoteCatalog};
 /// A loaded model handle. The real handle needs the agent loop, which the
 /// `multi` and `dst` builds own. This stub serves a build with neither, so no
 /// model can load.
-#[cfg(not(any(feature = "multi", feature = "worker", feature = "dst", feature = "model")))]
+#[cfg(not(any(
+    feature = "multi",
+    feature = "worker",
+    feature = "dst",
+    feature = "model"
+)))]
 #[derive(Debug, Clone)]
 pub struct ModelHandle;
 
