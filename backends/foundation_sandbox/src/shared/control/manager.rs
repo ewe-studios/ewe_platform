@@ -529,6 +529,10 @@ impl SandboxManager {
         self.restore_ready(stored, substrate).await;
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the restore steps share one endpoint, one client and one stored record"
+    )]
     async fn restore_ready(&self, stored: StoredRecord, substrate: Substrate) {
         let endpoint = substrate.endpoint.clone();
         let root = substrate.root.clone();
@@ -590,70 +594,67 @@ impl SandboxManager {
                 Err(error) => break Err(error),
             }
         };
-        match info {
-            Ok(mut info) => {
-                if !info.prepared {
-                    // A container that slept and started again lost the
-                    // Prepare of its create. Prepare it again before the record
-                    // is ready; without this, the restore deletes a live
-                    // sandbox (#1321).
-                    let request = PrepareRequest {
-                        root,
-                        workdir: stored.spec.effective_workdir().to_string(),
-                        env: stored.spec.env.clone(),
-                        mounts,
-                        dns: match stored.spec.network {
-                            crate::shared::spec::NetworkMode::Host => stored.spec.dns.clone(),
-                            crate::shared::spec::NetworkMode::None => Vec::new(),
-                        },
-                        limits: crate::shared::control::create::slave_limits(&stored.spec.limits),
-                    };
-                    let call = ProbeCall {
-                        client: Arc::clone(&client),
-                        endpoint: endpoint.clone(),
-                        timeout: self.inner.config.limits.rpc_timeout,
-                    };
-                    if self
-                        .inner
-                        .slave_caller()
-                        .prepare(call, request)
-                        .await
-                        .is_err()
-                    {
-                        let _ = handle.cleanup().await;
-                        self.remove_stored(&stored.id).await;
-                        return;
-                    }
-                    info.prepared = true;
-                }
-                let mut rebuilt = SandboxRecord::new(
-                    stored.id.clone(),
-                    stored.driver,
-                    stored.spec.clone(),
-                    stored.created_unix_ms,
-                    stored.expires_at_unix_ms,
-                );
-                rebuilt.manifest.clone_from(&stored.manifest);
-                let record = Arc::new(rebuilt);
+        if let Ok(mut info) = info {
+            if !info.prepared {
+                // A container that slept and started again lost the
+                // Prepare of its create. Prepare it again before the record
+                // is ready; without this, the restore deletes a live
+                // sandbox (#1321).
+                let request = PrepareRequest {
+                    root,
+                    workdir: stored.spec.effective_workdir().to_string(),
+                    env: stored.spec.env.clone(),
+                    mounts,
+                    dns: match stored.spec.network {
+                        crate::shared::spec::NetworkMode::Host => stored.spec.dns.clone(),
+                        crate::shared::spec::NetworkMode::None => Vec::new(),
+                    },
+                    limits: crate::shared::control::create::slave_limits(&stored.spec.limits),
+                };
+                let call = ProbeCall {
+                    client: Arc::clone(&client),
+                    endpoint: endpoint.clone(),
+                    timeout: self.inner.config.limits.rpc_timeout,
+                };
+                if self
+                    .inner
+                    .slave_caller()
+                    .prepare(call, request)
+                    .await
+                    .is_err()
                 {
-                    let mut state = record
-                        .state
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    state.state = SandboxState::Ready;
-                    state.endpoint = Some(endpoint);
-                    state.substrate = Some(handle);
-                    state.client = Some(client);
-                    state.host_calls = Some(calls);
-                    state.slave = Some(info);
+                    let _ = handle.cleanup().await;
+                    self.remove_stored(&stored.id).await;
+                    return;
                 }
-                self.inner.insert(Arc::clone(&record));
-                start_watcher(Arc::clone(&self.inner), record);
+                info.prepared = true;
             }
-            Err(_) => {
-                let _ = handle.cleanup().await;
-                self.remove_stored(&stored.id).await;
+            let mut rebuilt = SandboxRecord::new(
+                stored.id.clone(),
+                stored.driver,
+                stored.spec.clone(),
+                stored.created_unix_ms,
+                stored.expires_at_unix_ms,
+            );
+            rebuilt.manifest.clone_from(&stored.manifest);
+            let record = Arc::new(rebuilt);
+            {
+                let mut state = record
+                    .state
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                state.state = SandboxState::Ready;
+                state.endpoint = Some(endpoint);
+                state.substrate = Some(handle);
+                state.client = Some(client);
+                state.host_calls = Some(calls);
+                state.slave = Some(info);
             }
+            self.inner.insert(Arc::clone(&record));
+            start_watcher(Arc::clone(&self.inner), record);
+        } else {
+            let _ = handle.cleanup().await;
+            self.remove_stored(&stored.id).await;
         }
     }
 
