@@ -12,25 +12,25 @@
 //!   created.
 //! - [`fetch`] — the async lookup over [`HttpClient::send_async`] (yields on
 //!   wasm), parsing the vendor's model object and error body.
-//! - [`spawn_lookup`] (native) — run a lookup as its own valtron task and store
-//!   the result in the cache; `get_model` returns placeholder metadata
-//!   immediately. On wasm it keeps the placeholder: the synchronous body
-//!   collector spins there (#1350).
+//! - [`spawn_lookup`] — run a lookup as its own valtron task and store the
+//!   result in the cache; `get_model` returns placeholder metadata
+//!   immediately. The lookup reads the body asynchronously, so its poll parks
+//!   instead of holding a worker (issue #1199).
 //! - [`rfc3339_to_unix`] — Anthropic reports `created_at` as an RFC 3339 time.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use foundation_netio::shared::client::{
-    body_reader::collect_strings_from_send_safe, request::PreparedRequest,
-};
-use foundation_netio::DynNetClient;
-use serde::de::DeserializeOwned;
-
-use crate::backends::backend_utils::capped_error_body;
 use crate::backends::openai_provider::format_http_error;
 use crate::backends::openai_provider::OpenAIModelInfo;
 use crate::errors::{GenerationError, GenerationResult};
+use foundation_netio::shared::client::{
+    body_reader::{collect_bytes_bounded, collect_string_async},
+    request::PreparedRequest,
+    AsyncSendSafeBody,
+};
+use foundation_netio::DynNetClient;
+use serde::de::DeserializeOwned;
 
 /// Per-model metadata keyed by model name, shared between a provider and the
 /// models it created.
@@ -119,13 +119,13 @@ pub async fn fetch<T: DeserializeOwned>(
         .send_async(req)
         .await
         .map_err(|e| GenerationError::Backend(format!("Request failed: {e}")))?;
-    let (status, _headers, body) = response.into_parts();
-    parse(status.into(), body, error_detail, convert, max_error_body)
+    let (status, _headers, body) = response.into_async_parts();
+    parse(status.into(), body, error_detail, convert, max_error_body).await
 }
 
-fn parse<T: DeserializeOwned>(
+async fn parse<T: DeserializeOwned>(
     status_code: usize,
-    body: foundation_netio::shared::http::SendSafeBody,
+    body: AsyncSendSafeBody,
     error_detail: fn(&str) -> Option<String>,
     convert: fn(T) -> OpenAIModelInfo,
     max_error_body: usize,
@@ -133,14 +133,18 @@ fn parse<T: DeserializeOwned>(
     if !(200..=299).contains(&status_code) {
         // Status first: only the error message is needed, so the body read
         // stops at the configured cap instead of buffering the whole reply.
-        let body_text = capped_error_body(body, max_error_body);
-        let detail = error_detail(&body_text).unwrap_or(body_text);
+        let bytes = collect_bytes_bounded(body, max_error_body).await;
+        let body_text = String::from_utf8_lossy(&bytes);
+        let detail = error_detail(&body_text).unwrap_or_else(|| body_text.into_owned());
         return Err(GenerationError::Backend(format_http_error(
             status_code,
             &detail,
         )));
     }
-    let body_text = collect_strings_from_send_safe(body)
+    // Read the body asynchronously: this task runs on a worker, so a blocking
+    // read would hold that worker for the whole body transfer.
+    let body_text = collect_string_async(body)
+        .await
         .map_err(|e| GenerationError::Generic(format!("Parse error: {e}")))?;
     let resp: T = serde_json::from_str(&body_text)
         .map_err(|e| GenerationError::Generic(format!("Parse error: {e}")))?;
@@ -155,33 +159,7 @@ fn parse<T: DeserializeOwned>(
 /// on the network (it may run inside an agent task, or in a Worker where a
 /// blocking request cannot complete). Callers that need the metadata now
 /// await the provider's `fetch_model_info`.
-#[cfg(not(target_family = "wasm"))]
 pub fn spawn_lookup<F>(cache: ModelInfoCache, model_name: String, lookup: F)
-where
-    F: std::future::Future<Output = GenerationResult<OpenAIModelInfo>> + Send + 'static,
-{
-    spawn_lookup_task(cache, model_name, lookup);
-}
-
-/// See the native variant.
-///
-/// WHY this does not spawn on wasm: the lookup reads the response body with
-/// `collect_strings_from_send_safe`, which loops on `Data::Retry` in
-/// `DataBytesIterator`. On wasm the body arrives from a JavaScript reader that
-/// needs the event loop, so that loop spins and burns the Worker CPU budget
-/// (#1350). The metadata is optional, so this keeps the placeholder until the
-/// lookup can read the body asynchronously.
-#[cfg(target_family = "wasm")]
-pub fn spawn_lookup<F>(cache: ModelInfoCache, model_name: String, lookup: F)
-where
-    F: std::future::Future<Output = GenerationResult<OpenAIModelInfo>> + 'static,
-{
-    let _ = (cache, model_name, lookup);
-    tracing::debug!("model metadata lookup skipped on wasm; keeping the placeholder");
-}
-
-#[cfg(not(target_family = "wasm"))]
-fn spawn_lookup_task<F>(cache: ModelInfoCache, model_name: String, lookup: F)
 where
     F: std::future::Future<Output = GenerationResult<OpenAIModelInfo>> + MaybeSend + 'static,
 {

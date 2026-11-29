@@ -12,7 +12,8 @@ use std::{
     io::{self, Read, Write},
     path::PathBuf,
     process::{Child, Command, ExitCode, ExitStatus, Stdio},
-    sync::{Arc, OnceLock},
+    sync::atomic::AtomicU64,
+    sync::{Arc, Mutex, OnceLock},
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -298,11 +299,14 @@ pub struct NativeProcess {
 struct HostSignal {
     ctx: Ctx,
     registered: OnceLock<Result<(), String>>,
+    /// Every live registration. The signal task cancels each one (issue #1391).
+    cancellations: Arc<Mutex<Vec<(u64, Cancellation)>>>,
+    next_id: AtomicU64,
 }
 
 struct CancelOnSignal {
     task: SignalTask,
-    cancellation: Cancellation,
+    cancellations: Arc<Mutex<Vec<(u64, Cancellation)>>>,
 }
 
 impl TaskIterator for CancelOnSignal {
@@ -317,11 +321,35 @@ impl TaskIterator for CancelOnSignal {
                     SignalKind::Interrupt | SignalKind::Terminate | SignalKind::Quit
                 ) =>
             {
-                self.cancellation.cancel();
+                for (_, cancellation) in self
+                    .cancellations
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .iter()
+                {
+                    cancellation.cancel();
+                }
                 None
             }
             step => step,
         }
+    }
+}
+
+/// One registration in the host signal list. Its removal runs on drop, so a
+/// finished run does not leave a cancellation for a later signal to close.
+#[must_use]
+pub struct SignalRegistration {
+    cancellations: Arc<Mutex<Vec<(u64, Cancellation)>>>,
+    id: u64,
+}
+
+impl Drop for SignalRegistration {
+    fn drop(&mut self) {
+        self.cancellations
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|(id, _)| *id != self.id);
     }
 }
 
@@ -334,32 +362,56 @@ impl NativeProcess {
         }
     }
 
-    fn for_host(ctx: &Ctx, config: ProcessConfig) -> Self {
+    /// Create a process host that cancels its runs on an operating-system
+    /// signal.
+    ///
+    /// Every `run` and `service` registration is cancelled by the signal task,
+    /// not only the first one (issue #1391). The executor must drive the signal
+    /// task; [`host`] initialises it.
+    #[must_use]
+    pub fn with_host_signals(ctx: &Ctx, config: ProcessConfig) -> Self {
         Self {
             config,
             signal: Some(HostSignal {
                 ctx: ctx.with_empty_map(),
                 registered: OnceLock::new(),
+                cancellations: Arc::new(Mutex::new(Vec::new())),
+                next_id: AtomicU64::new(0),
             }),
         }
     }
 
-    fn register_signal(&self, cancellation: &Cancellation) -> TaskResult {
-        if let Some(host) = &self.signal {
-            host.registered
-                .get_or_init(|| {
-                    let (task, _) =
-                        signal_task(host.ctx.clone()).map_err(|error| error.to_string())?;
-                    valtron::send(CancelOnSignal {
-                        task,
-                        cancellation: cancellation.clone(),
-                    })
-                    .map_err(|error| error.to_string())
+    /// Register `cancellation` with the host signal task and keep it in the list
+    /// until the returned guard drops.
+    fn register_signal(
+        &self,
+        cancellation: &Cancellation,
+    ) -> Result<Option<SignalRegistration>, TaskError> {
+        let Some(host) = &self.signal else {
+            return Ok(None);
+        };
+        let id = host
+            .next_id
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        host.cancellations
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push((id, cancellation.clone()));
+        host.registered
+            .get_or_init(|| {
+                let (task, _) = signal_task(host.ctx.clone()).map_err(|error| error.to_string())?;
+                valtron::send(CancelOnSignal {
+                    task,
+                    cancellations: Arc::clone(&host.cancellations),
                 })
-                .as_ref()
-                .map_err(|error| TaskError::operation(error.clone()))?;
-        }
-        Ok(())
+                .map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .map_err(|error| TaskError::operation(error.clone()))?;
+        Ok(Some(SignalRegistration {
+            cancellations: Arc::clone(&host.cancellations),
+            id,
+        }))
     }
 }
 
@@ -370,7 +422,7 @@ impl TaskProcess for NativeProcess {
         cancellation: Cancellation,
     ) -> BoxFuture<'_, Result<Box<dyn StartedService>, TaskError>> {
         Box::pin(async move {
-            self.register_signal(&cancellation)?;
+            let registration = self.register_signal(&cancellation)?;
             background(move || {
                 if cancellation.is_cancelled() {
                     return Err(TaskError::Cancelled);
@@ -398,6 +450,7 @@ impl TaskProcess for NativeProcess {
                 Ok(Box::new(NativeService {
                     child: Some(child),
                     tree: Some(tree),
+                    _registration: registration,
                 }) as Box<dyn StartedService>)
             })
             .await
@@ -411,7 +464,7 @@ impl TaskProcess for NativeProcess {
         cancellation: Cancellation,
     ) -> BoxFuture<'_, TaskResult> {
         Box::pin(async move {
-            self.register_signal(&cancellation)?;
+            let _registration = self.register_signal(&cancellation)?;
             run_child(command, output, cancellation, self.config).await
         })
     }
@@ -420,6 +473,8 @@ impl TaskProcess for NativeProcess {
 struct NativeService {
     child: Option<Child>,
     tree: Option<tree::Tree>,
+    /// Keeps this service in the host signal list while it runs.
+    _registration: Option<SignalRegistration>,
 }
 impl StartedService for NativeService {
     fn status(&mut self) -> io::Result<Option<ExitStatus>> {
@@ -1061,7 +1116,10 @@ fn host(
     let cancellation = Cancellation::new();
     let output = Arc::new(Console);
     ctx.store(TaskEnv {
-        process: Arc::new(NativeProcess::for_host(&ctx, ProcessConfig::default())),
+        process: Arc::new(NativeProcess::with_host_signals(
+            &ctx,
+            ProcessConfig::default(),
+        )),
         output: output.clone(),
         cancellation,
     });
