@@ -373,9 +373,7 @@ pub fn collect_string_strict(
                     }
                     SendSafeBody::Stream(mut opt_iter) => {
                         let bytes = match opt_iter.take() {
-                            Some(iter) => {
-                                collect_data_strict(iter).map_err(string_error)?
-                            }
+                            Some(iter) => collect_data_strict(iter).map_err(string_error)?,
                             None => Vec::new(),
                         };
                         String::from_utf8(bytes).map_err(StringBodyError::InvalidUtf8)
@@ -1825,8 +1823,22 @@ pub fn try_collect_bytes(body: SendSafeBody) -> Result<Vec<u8>, BoxedError> {
             };
             // A retry is "no bytes yet", not the end of the body. A synchronous
             // caller cannot wait, so it gets the typed reason and parks
-            // (issue #1357). It must not absorb the retry in a loop.
-            collect_data_strict(iter).map_err(|error| Box::new(error) as BoxedError)
+            // (issue #1357). It must not absorb the retry in a loop. Every
+            // other error stays unchanged, so a content-length failure keeps
+            // its type for `downcast_ref`.
+            let mut iter = iter;
+            let mut buf = Vec::new();
+            loop {
+                match iter.next() {
+                    None => return Ok(buf),
+                    Some(Ok(Data::Bytes(bytes))) => buf.extend_from_slice(&bytes),
+                    Some(Ok(Data::Retry)) => return Err(Box::new(BodyReaderError::WouldBlock)),
+                    Some(Err(error)) if is_would_block(&*error) => {
+                        return Err(Box::new(BodyReaderError::WouldBlock))
+                    }
+                    Some(Err(error)) => return Err(error),
+                }
+            }
         }
         SendSafeBody::ChunkedStream(mut opt_iter) => {
             let Some(iter) = opt_iter.take() else {

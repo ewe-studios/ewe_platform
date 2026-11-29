@@ -414,16 +414,20 @@ pub(crate) fn response_from_web(
     // Chromium against the testbed's gzip response, spec 88 feature 03 case 14).
     headers.remove(&SimpleHeader::from("content-encoding".to_string()));
 
-    let body = match resp.body() {
-        Some(stream) => SendSafeBody::Stream(Some(Box::new(WasmByteStream::new(
-            stream,
-            body_queue_chunks,
-            max_body_size,
-        )))),
-        None => SendSafeBody::None,
+    // Attach the read loop's wake registry, so an async collector parks on the
+    // host promise instead of self-waking (issue #1357).
+    let (body, read_wake) = match resp.body() {
+        Some(stream) => {
+            let bytes = WasmByteStream::new(stream, body_queue_chunks, max_body_size);
+            let source = bytes.read_wake_source();
+            (SendSafeBody::Stream(Some(Box::new(bytes))), Some(source))
+        }
+        None => (SendSafeBody::None, None),
     };
 
-    Ok(SimpleResponse::new(status, headers, body))
+    Ok(SimpleResponse::with_read_wake(
+        status, headers, body, read_wake,
+    ))
 }
 
 pub(crate) fn build_web_request(
