@@ -512,3 +512,14 @@ The database migration tests use the native package's virtual file system.
 The native package depends on the database package for optional production storage.
 Use a path-only development dependency so Cargo omits the test edge from the database archive.
 The workspace migration tests still use the same native package and virtual file system feature.
+
+
+### Dependency order for protected-route tests
+
+Cargo resolves development dependencies when it prepares a publish archive.
+The ordinary application dependency graph omits those edges.
+Publish Authentication 0.0.17 after the Hypertext Transfer Protocol (HTTP) package.
+Publish the user interface (UI) runtime after Authentication to preserve the released test dependency.
+The two protected-route tests verify session binding and reject invalid sessions before page access.
+The root lock still selects a yanked executor version.
+Cargo reports that warning during archive verification. [Issue 1365](https://github.com/ewe-studios/ewe_platform/issues/1365)

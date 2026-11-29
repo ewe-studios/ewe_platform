@@ -758,4 +758,21 @@ The release plan assigns twelve new versions to preserve the current framework A
 The workspace manifests, generator version catalog, and 33 Cargo lockfiles use the corrected versions.
 Cargo resolves every changed lockfile with its locked versions.
 A clean registry consumer builds with the published archives and candidate package archives.
-It selects exactly one version for each of its 31 first-party crates.
+It selects exactly one version for each of its 30 first-party crates.
+
+
+### Public Cargo release verification
+
+Cargo verifies and publishes 27 additional crate versions from source revision `fc65f4dd2`.
+Each downloaded archive matches the registry digest and records that source revision.
+The fresh public consumer resolves 517 packages from crates.io with no source override.
+It selects one version for each of 30 first-party crates.
+The versions match the local package check.
+The pinned `uat` check passes without warnings.
+The database migration suite passes 42 tests.
+Both protected-route tests pass with the real authentication dependency.
+
+The public release includes the generator, resource package, and native Rust package.
+[Generator 0.1.0](https://crates.io/crates/foundation_ui_project/0.1.0)
+[Resources 0.1.4](https://crates.io/crates/foundation_resources/0.1.4)
+[Native Rust 0.1.5](https://crates.io/crates/foundation_ui_native/0.1.5)
