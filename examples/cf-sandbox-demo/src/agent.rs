@@ -3,27 +3,30 @@
 //! | Tab | Path | How |
 //! |---|---|---|
 //! | 1, 3 | Cloudflare Workers AI | The `AI` binding of the Worker; no key in the page |
-//! | 2 | OpenRouter | A direct `fetch` to `https://openrouter.ai/api` with the Worker secret |
+//! | 2 | OpenRouter | An `AgentSession` turn over a `RemoteCatalog` model |
 //!
 //! A path whose secret or binding is absent answers a message that names the
 //! missing value, so a tab and the live test show it plainly.
 //!
-//! The OpenRouter call does not use the agent-rpc catalog in this demo. The
-//! streaming path of the catalog burns the Worker central processing unit
-//! (CPU) time limit on wasm (issue #1327), so the demo calls the endpoint with
-//! the host `fetch` instead.
+//! The OpenRouter turn holds no hand-written HTTP: `RemoteCatalog` builds the
+//! OpenAI-compatible provider, and the agent session consumes its streaming
+//! turn. The Workers AI tab keeps the `AI` binding because `foundation_ai` has
+//! no provider for a Worker binding; issue #1359 records that gap.
 //!
 //! A third path, an agent-rpc container host that serves a GGUF file, waits for
 //! issue #1276.
 
+use foundation_agent_rpc::core::model::{ApiModelConfig, RemoteCatalog};
+use foundation_ai::agentic::{AgentSession, TurnTextEvent};
+use foundation_netio::HttpClientBuilder;
 use futures::StreamExt;
-use worker::{Env, Method, Request, Response};
+use worker::{Env, Response};
 
 use crate::config::DemoConfig;
 use crate::sandbox;
 
-/// The most bytes of one OpenRouter error text that the demo reads.
-const ERROR_BODY_MAX_BYTES: usize = 2 * 1024;
+/// The catalog name of the single OpenRouter model.
+const OPENROUTER_MODEL_NAME: &str = "openrouter";
 
 /// The model path of one tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,7 +62,7 @@ impl ModelPath {
     pub fn label(self) -> &'static str {
         match self {
             Self::WorkersAi => "Cloudflare Workers AI (AI binding)",
-            Self::OpenRouter => "OpenRouter (direct fetch)",
+            Self::OpenRouter => "OpenRouter (agent catalog)",
         }
     }
 
@@ -120,12 +123,6 @@ fn openrouter_address(base: &str) -> String {
     }
 }
 
-/// The endpoint of one chat completion.
-fn completions_url(base: &str) -> String {
-    let base = openrouter_address(base);
-    format!("{base}/chat/completions")
-}
-
 /// One chat message of a Workers AI request.
 #[derive(serde::Serialize)]
 struct AiMessage<'a> {
@@ -140,47 +137,6 @@ struct AiMessage<'a> {
 struct AiChat<'a> {
     /// The messages of the conversation.
     messages: [AiMessage<'a>; 1],
-}
-
-/// One message of an OpenRouter request.
-#[derive(serde::Serialize)]
-struct RequestMessage<'a> {
-    /// The role of the message.
-    role: &'a str,
-    /// The text of the message.
-    content: &'a str,
-}
-
-/// The body of one OpenRouter chat completion request.
-#[derive(serde::Serialize)]
-struct ChatCompletionRequest<'a> {
-    /// The model id.
-    model: &'a str,
-    /// The messages of the conversation.
-    messages: Vec<RequestMessage<'a>>,
-}
-
-/// The answer of one OpenRouter chat completion.
-#[derive(serde::Deserialize)]
-struct ChatCompletionAnswer {
-    /// The choices of the answer.
-    #[serde(default)]
-    choices: Vec<ChatChoice>,
-}
-
-/// One choice of an OpenRouter answer.
-#[derive(serde::Deserialize)]
-struct ChatChoice {
-    /// The assistant message of the choice.
-    message: AnswerMessage,
-}
-
-/// The assistant message of one choice.
-#[derive(serde::Deserialize)]
-struct AnswerMessage {
-    /// The text of the message.
-    #[serde(default)]
-    content: Option<String>,
 }
 
 /// One agent turn on the Workers AI binding. The binding answers one whole
@@ -230,11 +186,14 @@ pub async fn workers_ai_turn(
     sandbox::text_response(stream)
 }
 
-/// One agent turn through a direct OpenRouter `fetch`. The answer streams as
-/// one chunk, because the endpoint answers one small JSON object.
+/// One agent turn through the remote model catalog on OpenRouter.
+///
+/// The catalog builds the OpenAI-compatible provider from the Worker secret.
+/// The agent session then consumes the streamed turn, so no request JSON, URL
+/// or header is hand-written here.
 ///
 /// # Errors
-/// A message that names the missing secret, the provider status or the failed
+/// A message that names the missing secret, the catalog error or the failed
 /// turn.
 pub async fn openrouter_turn(
     env: &Env,
@@ -256,81 +215,57 @@ pub async fn openrouter_turn(
             config.openrouter_secret
         ));
     }
-    let body = serde_json::to_string(&ChatCompletionRequest {
-        model: &config.openrouter_model,
-        messages: vec![
-            RequestMessage {
-                role: "system",
-                content: &config.agent_system_prompt,
-            },
-            RequestMessage {
-                role: "user",
-                content: prompt,
-            },
-        ],
-    })
-    .map_err(|error| format!("the OpenRouter request: {error}"))?;
 
-    let headers = worker::Headers::new();
-    headers
-        .set("content-type", "application/json")
-        .map_err(|error| format!("the OpenRouter request header: {error}"))?;
-    headers
-        .set("authorization", &format!("Bearer {key}"))
-        .map_err(|error| format!("the OpenRouter authorization header: {error}"))?;
-    let mut init = worker::RequestInit::new();
-    init.with_method(Method::Post)
-        .with_headers(headers)
-        .with_body(Some(worker::wasm_bindgen::JsValue::from_str(&body)));
-    let request = Request::new_with_init(&completions_url(&config.openrouter_base_url), &init)
-        .map_err(|error| format!("the OpenRouter request: {error}"))?;
-    let mut response = worker::Fetch::Request(request)
-        .send()
-        .await
-        .map_err(|error| format!("the OpenRouter fetch: {error}"))?;
-    let status = response.status_code();
-    if !(200..300).contains(&status) {
-        let detail = bounded_error_text(&mut response, ERROR_BODY_MAX_BYTES).await;
-        return Err(format!(
-            "the OpenRouter turn answered status {status}: {detail}"
-        ));
-    }
-    let answer: ChatCompletionAnswer = response
-        .json()
-        .await
-        .map_err(|error| format!("the OpenRouter answer: {error}"))?;
-    let text = answer
-        .choices
+    let ctx = crate::ctx();
+    let http = HttpClientBuilder::new().build();
+    let model = ApiModelConfig {
+        name: OPENROUTER_MODEL_NAME.to_string(),
+        provider: "openrouter".to_string(),
+        model_id: config.openrouter_model.clone(),
+        base_url: Some(config.openrouter_base_url.clone()),
+        api_key_secret: config.openrouter_secret.clone(),
+        account_id: None,
+    };
+    let secret = config.openrouter_secret.clone();
+    let catalog = RemoteCatalog::from_config(
+        &[model],
+        &|name| (name == secret).then(|| key.clone()),
+        &http,
+        &ctx,
+    )
+    .map_err(|error| format!("the OpenRouter model catalog: {error}"))?;
+    let (_, handle) = catalog
+        .entries()
         .first()
-        .and_then(|choice| choice.message.content.clone())
-        .unwrap_or_default();
+        .ok_or_else(|| "the model catalog is empty".to_string())?;
+
+    let session = AgentSession::builder(handle.router(), ctx)
+        .with_model(handle.model_id().clone())
+        .with_system_prompt(config.agent_system_prompt.clone())
+        .build()
+        .await
+        .map_err(|error| format!("the agent session: {error}"))?;
+    let turn = session
+        .run_turn_stream(prompt)
+        .map_err(|error| format!("the OpenRouter turn: {error}"))?;
+    let mut text_stream = turn.into_text_stream();
+    let mut text = String::new();
+    while let Some(event) = text_stream.next().await {
+        match event {
+            TurnTextEvent::Text(chunk) => text.push_str(&chunk),
+            TurnTextEvent::Done(_) => break,
+            TurnTextEvent::Failed(error) => {
+                return Err(format!("the OpenRouter turn failed: {error}"));
+            }
+            _ => {}
+        }
+    }
     if text.trim().is_empty() {
         return Err(format!(
             "the OpenRouter model {} returned no text",
             config.openrouter_model
         ));
     }
-    let stream =
-        futures::stream::once(async move { Ok::<Vec<u8>, worker::Error>(text.into_bytes()) });
+    let stream = futures::stream::once(async move { Ok::<Vec<u8>, worker::Error>(text.into_bytes()) });
     sandbox::text_response(stream)
-}
-
-/// Reads at most `max` bytes of an error body.
-async fn bounded_error_text(response: &mut Response, max: usize) -> String {
-    let Ok(mut body) = response.stream() else {
-        return String::new();
-    };
-    let mut out = Vec::new();
-    while let Some(chunk) = body.next().await {
-        let Ok(chunk) = chunk else {
-            break;
-        };
-        let room = max.saturating_sub(out.len());
-        if chunk.len() >= room {
-            out.extend_from_slice(&chunk[..room]);
-            break;
-        }
-        out.extend_from_slice(&chunk);
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }

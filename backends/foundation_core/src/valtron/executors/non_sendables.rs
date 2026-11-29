@@ -1564,6 +1564,16 @@ where
             let next_value = match pulled {
                 Some(item) => item,
                 None if single::has_runnable_work() => Some(Stream::Wait),
+                // On wasm there is no other thread to push an item, and the
+                // only producer left is JavaScript async work (a fetch, a
+                // stream read). Blocking on the queue there spins without
+                // letting the event loop run; the host clock can even stay
+                // fixed inside the current microtask, so the timed wait never
+                // ends (#1327). Report `Wait` and let the async consumer park
+                // on the queue wake instead.
+                #[cfg(target_family = "wasm")]
+                None => Some(Stream::Wait),
+                #[cfg(not(target_family = "wasm"))]
                 None => task_iterator.next(),
             };
 
@@ -2806,4 +2816,3 @@ where
     S::Item: 'static,
 {
 }
-

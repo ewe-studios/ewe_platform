@@ -1,3 +1,5 @@
+#![cfg(not(target_arch = "wasm32"))]
+
 //! `RawStream::shutdown` sends a FIN at once, before the stream is dropped.
 //!
 //! Issue #1246: a response that ends the connection must not wait for every

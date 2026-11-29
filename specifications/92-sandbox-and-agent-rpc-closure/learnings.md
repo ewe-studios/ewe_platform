@@ -523,3 +523,72 @@ failure-path cleanup) and #1310 (the Worker timer).
 - **A disabled button still needs its code path.** The container model button
   stays in the page with a note that names #1276; the handler is absent until
   that path exists, so a click cannot create a sandbox with no model.
+## The wasm SSE promise belongs to the iterator (2026-11-29)
+
+- **A detached task owns the promise waker.** `spawn_local` gives the JavaScript
+  promise a waker for the spawned task. A valtron task that parks on the
+  iterator registers a different wake callback. On workerd the promise wake can
+  stop at the detached task, so the parked task never runs and the turn burns
+  its CPU budget (#1327). Poll the future in the iterator. Forward the promise
+  wake to the `WakeRegistry` that holds the valtron wake callback.
+- **One helper serves both host awaits.** The fetch head and the body read loop
+  have the same shape. `InlineHostFuture` covers both, so the fix does not
+  duplicate the read loop. `WasmByteStream` and `WasmSseIterator` share one
+  body read loop.
+- **An inline reader must stay cancelable.** The reader now lives in a shared
+  `Rc<RefCell<Option<ReadableStreamDefaultReader>>>`. The read loop borrows it
+  only to call `read()`, then releases the borrow before the await, so `Drop`
+  can take it and call `cancel()`. Without that, a dropped body would not stop
+  its source.
+- **Register-then-check needs a settled flag.** The promise can settle between
+  `next()` returning `Wait` and `wake` registering. The waker stores a settled
+  flag, and `register` fires the registry at once when the flag is set.
+- **The fix does not change the wait.** There is no busy loop, no fixed sleep
+  and no shorter timeout. Only the owner of the promise waker changes.
+- **A native-only test file breaks the wasm `--tests` build.** The
+  `foundation_netio` wasm suite built `tests/raw_stream_shutdown.rs` and
+  `tests/read_wake_source_tests.rs`, which use `std::net` and `RawStream`, so
+  the suite never ran. A `#![cfg(not(target_arch = "wasm32"))]` gate fixes it
+  (#1344).
+- **A synchronous body collector spins on wasm and hides every other bug.**
+  `collect_strings_from_send_safe` reads a wasm body with `DataBytesIterator`,
+  which loops at once on `Data::Retry`. The body is a `WasmByteStream` that the
+  JavaScript event loop fills, so one poll never returns. The first live hit was
+  the optional model metadata lookup that `get_model` spawns: the executor
+  stuck inside that task's `iter.next()` and burned the CPU budget before the
+  SSE resume path could run (#1350, #1327). Dead end: tracing the fetch
+  promise, `request_resume` and `parked_on_readiness_only` found nothing wrong
+  on the SSE path, because the run never reached it. The `do_work start` with
+  no `do_work end` in the logs named the spinning task.
+- **An optional lookup must not run a blocking collector on wasm.** The fix
+  skips `spawn_lookup` on wasm and keeps the placeholder metadata. The general
+  synchronous collector spin is still open (#1357). The restoration plan is to
+  attach the `WasmByteStream` wake source to the response, read the body with
+  `collect_string_async`, and delete the wasm no-op.
+- **`SimpleResponse::new` drops the read wake source.** `response_from_web`
+  builds every wasm response with `SimpleResponse::new`, so `into_async_parts`
+  produces an `AsyncSendSafeBody` with no source. Without a source that stream
+  self-wakes, which is another busy loop. Attach the source before any async
+  collector is used (#1357).
+- **A blocking queue wait is wrong on wasm.** `DrivenStreamIterator::next`
+  fell through to `NotifyQueueStreamIterator::next`, a timed `CondVar` wait.
+  The only thread then cannot turn the event loop, and workerd can keep the
+  host clock fixed for the whole microtask, so the wait never ends. The driver
+  now reports `Wait` and lets the async consumer park. Test:
+  `driven_stream_reports_wait_instead_of_blocking`.
+- **A test mock must survive the consumer dropping the stream.** The SSE mock
+  called `controller.close()` from a timer. The consumer drops the reader
+  first, and a close on a cancelled controller throws. The uncaught error
+  stopped Deno before the test summary, so the run looked like a hang. Guard
+  `enqueue` and `close` in every stream mock.
+- **A `WakeableStream` wrapper must forward the driving-stream flags.** A
+  wrapper that forwards `wake` but not `drives_its_producer`,
+  `can_make_progress` and `announce` hides the inline fetch and read loop. The
+  parking adapter then treats the stream as passive and parks instead of
+  re-driving it before it parks. `LazySseIterator`, `WasmSseIterator` and
+  `OpenAIStream` now forward all four.
+- **The typed client replaces the direct callers.** A container fetch promise
+  now wakes the parked valtron task, so `SlaveClient` over
+  `ContainerPortTransport` carries every slave call. The transport's
+  `request_streaming = false` makes the generated client refuse a
+  client-streaming call before the fetch.

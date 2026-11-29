@@ -8,13 +8,16 @@
 //! yields `Data::Bytes`, `Data::Retry` and errors. [`WasmSseIterator`] parses
 //! the same reader into SSE events.
 //!
-//! HOW: One spawned task owns the `ReadableStreamDefaultReader` and pushes each
-//! `Uint8Array` into a `ConcurrentQueue`. The queue is bounded by a chunk count.
-//! A `WakeRegistry` fires on each push and at the end, so a valtron stream that
-//! parks is polled again as soon as data arrives. The reader counts the bytes it
-//! hands out and stops at the configured body limit. Dropping the stream sets a
-//! cancel flag; the task calls `reader.cancel()` and closes the queue.
+//! HOW: One read loop owns the `ReadableStreamDefaultReader` and pushes each
+//! `Uint8Array` into a `ConcurrentQueue`. The loop is polled inline by the
+//! iterator, so its `read()` promise wakes the parked consumer through a
+//! `WakeRegistry` (issues #1327 and #1342). The queue is bounded by a chunk
+//! count. The loop counts the bytes it hands out and stops at the configured
+//! body limit. Dropping the stream cancels the reader and closes the queue.
 
+use core::task::Poll;
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -22,10 +25,12 @@ use concurrent_queue::ConcurrentQueue;
 use foundation_core::extensions::result_ext::BoxedError;
 use foundation_core::io::readers::Data;
 use foundation_core::valtron::{Stream, WakeCallback, WakeRegistry, WakeResult, WakeableStream};
+use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
+use super::host_future::InlineHostFuture;
 use crate::event_source::ParseResult;
 use crate::shared::client::http_client::SseProgress;
 use crate::shared::client::queue_reader::{QueueReader, QueueSseEvents};
@@ -33,21 +38,10 @@ use crate::shared::http::HttpClientError;
 
 /// The shared state of one response stream.
 ///
-/// All fields are `Arc` handles to `Send + Sync` state. The JS reader lives in
-/// the spawned task, so this type is `Send + Sync` with no `unsafe impl` and no
-/// `SendWrapper`.
-struct ReaderParts {
-    queue: Arc<ConcurrentQueue<Vec<u8>>>,
-    done: Arc<AtomicBool>,
-    error: Arc<Mutex<Option<String>>>,
-    cancelled: Arc<AtomicBool>,
-}
-
-/// The bytes of one wasm response, read one chunk at a time.
-///
-/// The JS reader lives inside the spawned task, so this type holds only `Arc`
-/// state. It is `Send + Sync` with no `unsafe impl` and no `SendWrapper`.
-pub struct WasmByteStream {
+/// The host reader lives in [`Self::reader`] so the inline read loop and
+/// `Drop` can both reach it. Every other field is a `Send + Sync` `Arc`; wasm32
+/// runs on one thread, so the `Rc` is safe.
+struct BodyState {
     queue: Arc<ConcurrentQueue<Vec<u8>>>,
     done: Arc<AtomicBool>,
     error: Arc<Mutex<Option<String>>>,
@@ -55,11 +49,87 @@ pub struct WasmByteStream {
     /// Fires on each push, on an error and at the end, so an async consumer
     /// that parks is polled again.
     wake: Arc<WakeRegistry>,
+    /// The JavaScript reader, shared with the read loop.
+    reader: SharedReader,
 }
 
-// SAFETY: wasm32 is single-threaded. The `WakeRegistry` holds non-Send
-// one-shot callbacks by design (valtron's single-threaded wake path), and the
-// JS reader lives inside the spawned task. Every field is only touched on the
+/// A host `ReadableStreamDefaultReader` shared by the read loop and its owner.
+type SharedReader = Rc<RefCell<Option<web_sys::ReadableStreamDefaultReader>>>;
+
+impl BodyState {
+    fn new() -> Self {
+        Self {
+            queue: Arc::new(ConcurrentQueue::unbounded()),
+            done: Arc::new(AtomicBool::new(false)),
+            error: Arc::new(Mutex::new(None)),
+            cancelled: Arc::new(AtomicBool::new(false)),
+            wake: Arc::new(WakeRegistry::new()),
+            reader: Rc::new(RefCell::new(None)),
+        }
+    }
+
+    /// Build the inline read loop for `body`.
+    ///
+    /// The reader is created now, so `Drop` can cancel it even when the loop is
+    /// never polled.
+    fn start(
+        &self,
+        body: &web_sys::ReadableStream,
+        chunks: usize,
+        max: Option<usize>,
+    ) -> InlineHostFuture<()> {
+        let handle = body
+            .get_reader()
+            .unchecked_into::<web_sys::ReadableStreamDefaultReader>();
+        *self.reader.borrow_mut() = Some(handle);
+        // The promise wake fires the same registry the consumer parks on, so a
+        // settled read is never lost.
+        InlineHostFuture::with_wake(
+            read_stream(
+                Rc::clone(&self.reader),
+                Arc::clone(&self.queue),
+                Arc::clone(&self.done),
+                Arc::clone(&self.error),
+                Arc::clone(&self.cancelled),
+                Arc::clone(&self.wake),
+                chunks.max(1),
+                max,
+            ),
+            Arc::clone(&self.wake),
+        )
+    }
+
+    /// Cancel the transfer: release the JavaScript reader, close the queue and
+    /// wake a parked consumer.
+    fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Release);
+        if let Some(reader) = self.reader.borrow_mut().take() {
+            // The promise is not awaited here. Handle its rejection: a stream
+            // that already errored rejects `cancel()`, and an unhandled
+            // rejection stops a Deno host. The closure is small and one per
+            // dropped body; the JS promise owns it until it settles.
+            let on_reject: Closure<dyn FnMut(JsValue)> = Closure::new(|_reason| {});
+            let _ = reader.cancel().catch(&on_reject);
+            on_reject.forget();
+        }
+        self.queue.close();
+        self.wake.fire();
+    }
+}
+
+/// The bytes of one wasm response, read one chunk at a time.
+///
+/// The read loop is polled inline, so its `reader.read()` promise wakes the
+/// consumer that parked on this iterator (issue #1342). The unsafe impls keep
+/// the old `Send + Sync` contract; wasm32 runs on one thread.
+pub struct WasmByteStream {
+    state: BodyState,
+    /// The read loop, polled inline. `None` once it ends.
+    reader_future: Option<InlineHostFuture<()>>,
+}
+
+// SAFETY: wasm32 is single-threaded. `BodyState` holds a `WakeRegistry` of
+// non-`Send` callbacks and an `Rc` reader; every field is only touched on the
 // one thread.
 unsafe impl Send for WasmByteStream {}
 unsafe impl Sync for WasmByteStream {}
@@ -73,14 +143,11 @@ impl WasmByteStream {
     /// `max` is the configured body limit; `None` means no limit.
     #[must_use]
     pub fn new(stream: web_sys::ReadableStream, chunks: usize, max: Option<usize>) -> Self {
-        let wake = Arc::new(WakeRegistry::new());
-        let parts = start_reader(stream, chunks, max, Arc::clone(&wake));
+        let state = BodyState::new();
+        let reader_future = state.start(&stream, chunks, max);
         Self {
-            queue: parts.queue,
-            done: parts.done,
-            error: parts.error,
-            cancelled: parts.cancelled,
-            wake,
+            state,
+            reader_future: Some(reader_future),
         }
     }
 
@@ -90,14 +157,16 @@ impl WasmByteStream {
     /// then checks the queue, so a chunk that arrived before the call is not
     /// missed. It always returns [`WakeResult::Successful`].
     pub fn register_wake(&self, callback: WakeCallback) -> WakeResult {
-        self.wake.register(callback);
-        let has_error = self
-            .error
-            .lock()
-            .map(|slot| slot.is_some())
-            .unwrap_or(false);
-        if has_error || !self.queue.is_empty() || self.done.load(Ordering::Acquire) {
-            self.wake.fire();
+        if let Some(future) = &self.reader_future {
+            // The future shares this state's registry, and it fires at once
+            // when the read promise already settled.
+            future.register(callback);
+        } else {
+            self.state.wake.register(callback);
+        }
+        let has_error = self.state.error.lock().is_ok_and(|slot| slot.is_some());
+        if has_error || !self.state.queue.is_empty() || self.state.done.load(Ordering::Acquire) {
+            self.state.wake.fire();
         }
         WakeResult::Successful
     }
@@ -105,7 +174,7 @@ impl WasmByteStream {
     /// The same bytes as a `std::io::Read`, for the server-sent event parser.
     #[must_use]
     pub fn reader(&self) -> QueueReader {
-        QueueReader::new(self.queue.clone(), self.done.clone())
+        QueueReader::new(self.state.queue.clone(), self.state.done.clone())
     }
 
     /// The number of chunks waiting for the consumer.
@@ -115,7 +184,7 @@ impl WasmByteStream {
     #[doc(hidden)]
     #[must_use]
     pub fn buffered_chunks(&self) -> usize {
-        self.queue.len()
+        self.state.queue.len()
     }
 }
 
@@ -123,78 +192,54 @@ impl Iterator for WasmByteStream {
     type Item = Result<Data, BoxedError>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        match self.queue.pop() {
-            Ok(bytes) => Some(Ok(Data::Bytes(bytes))),
-            Err(_) => {
-                // A read error or an over-limit body that the reader task
-                // recorded. It surfaces once the queued chunks are drained.
-                if let Ok(mut slot) = self.error.lock() {
-                    if let Some(message) = slot.take() {
-                        return Some(Err(Box::new(HttpClientError::Reason(message))));
-                    }
-                }
-                if self.done.load(Ordering::Acquire) {
-                    None
-                } else {
-                    Some(Ok(Data::Retry))
-                }
+        // Advance the read loop to its next await so it can push chunks. The
+        // promise it parks on wakes the consumer through the shared registry.
+        let reader_finished = self
+            .reader_future
+            .as_mut()
+            .is_some_and(|reader| matches!(reader.poll(), Poll::Ready(())));
+        if reader_finished {
+            self.reader_future = None;
+        }
+        if let Ok(bytes) = self.state.queue.pop() {
+            return Some(Ok(Data::Bytes(bytes)));
+        }
+        // A read error or an over-limit body that the reader recorded. It
+        // surfaces once the queued chunks are drained.
+        if let Ok(mut slot) = self.state.error.lock() {
+            if let Some(message) = slot.take() {
+                return Some(Err(Box::new(HttpClientError::Reason(message))));
             }
+        }
+        if self.state.done.load(Ordering::Acquire) {
+            None
+        } else {
+            Some(Ok(Data::Retry))
         }
     }
 }
 
 impl Drop for WasmByteStream {
     fn drop(&mut self) {
-        // A dropped response stops the transfer: the reader task calls
-        // `reader.cancel()` and closes the queue on its next turn.
-        self.cancelled.store(true, Ordering::Release);
-        self.queue.close();
-        self.wake.fire();
+        self.state.cancel();
     }
 }
 
-/// Create the shared state, spawn the reader task and return the handles.
-fn start_reader(
-    stream: web_sys::ReadableStream,
-    chunks: usize,
-    max: Option<usize>,
-    wake: Arc<WakeRegistry>,
-) -> ReaderParts {
-    let queue = Arc::new(ConcurrentQueue::unbounded());
-    let done = Arc::new(AtomicBool::new(false));
-    let error = Arc::new(Mutex::new(None));
-    let cancelled = Arc::new(AtomicBool::new(false));
-
-    spawn_stream_reader(
-        stream,
-        queue.clone(),
-        done.clone(),
-        error.clone(),
-        cancelled.clone(),
-        wake.clone(),
-        chunks.max(1),
-        max,
-    );
-
-    ReaderParts {
-        queue,
-        done,
-        error,
-        cancelled,
-    }
-}
-
-/// Spawn an async task that reads all chunks from a JS `ReadableStream` into
-/// the shared queue.
+/// The inline read loop of one response body.
 ///
-/// Each chunk is a `Uint8Array` pushed as `Vec<u8>`. The task stops after
+/// Each chunk is a `Uint8Array` pushed as `Vec<u8>`. The loop stops after
 /// `chunks` queued chunks until the consumer takes one, so a slow consumer does
 /// not grow memory. It stops at `max` bytes and records an error that names the
-/// limit. When the stream ends, `done` is set. A JS read error is recorded in
-/// `error` as well, so the consumer surfaces a failure instead of a clean end.
-/// Every readiness edge (a push or a transition to closed) fires `wake`.
-fn spawn_stream_reader(
-    body: web_sys::ReadableStream,
+/// limit. When the stream ends, `done` is set. A JavaScript read error is
+/// recorded in `error` too, so the consumer surfaces a failure instead of a
+/// clean end. Every readiness edge (a push or a transition to closed) fires
+/// `wake`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one read loop over the shared body state"
+)]
+async fn read_stream(
+    reader: SharedReader,
     queue: Arc<ConcurrentQueue<Vec<u8>>>,
     done: Arc<AtomicBool>,
     error: Arc<Mutex<Option<String>>>,
@@ -203,81 +248,97 @@ fn spawn_stream_reader(
     chunks: usize,
     max: Option<usize>,
 ) {
-    wasm_bindgen_futures::spawn_local(async move {
-        let reader = body
-            .get_reader()
-            .unchecked_into::<web_sys::ReadableStreamDefaultReader>();
-
-        let mut total = 0usize;
-        loop {
-            if cancelled.load(Ordering::Acquire) {
-                let _ = JsFuture::from(reader.cancel()).await;
-                break;
-            }
-
-            // Wait for room before reading the next chunk, so at most `chunks`
-            // chunks are held ahead of the consumer.
-            while queue.len() >= chunks && !cancelled.load(Ordering::Acquire) {
-                yield_to_event_loop().await;
-            }
-            if cancelled.load(Ordering::Acquire) {
-                let _ = JsFuture::from(reader.cancel()).await;
-                break;
-            }
-
-            let result = match JsFuture::from(reader.read()).await {
-                Ok(val) => val,
-                Err(e) => {
-                    set_error(&error, format!("ReadableStream read error: {e:?}"));
-                    break;
-                }
-            };
-
-            let done_flag = js_sys::Reflect::get(&result, &JsValue::from_str("done"))
-                .ok()
-                .and_then(|v| v.as_bool())
-                .unwrap_or(true);
-
-            if done_flag {
-                break;
-            }
-
-            if let Ok(value) = js_sys::Reflect::get(&result, &JsValue::from_str("value")) {
-                let array = js_sys::Uint8Array::new(&value);
-                let bytes = array.to_vec();
-                if bytes.is_empty() {
-                    continue;
-                }
-                if let Some(limit) = max {
-                    // The limit counts the bytes handed to the caller. A chunk
-                    // that would pass it is refused, so the caller never sees
-                    // more than `limit` bytes.
-                    if total.saturating_add(bytes.len()) > limit {
-                        set_error(
-                            &error,
-                            format!("response body exceeds max_body_size of {limit} bytes"),
-                        );
-                        // Release the connection: no more bytes are wanted.
-                        let _ = JsFuture::from(reader.cancel()).await;
-                        break;
-                    }
-                }
-                total = total.saturating_add(bytes.len());
-                tracing::trace!("response chunk: {} bytes", bytes.len());
-                if queue.push(bytes).is_err() {
-                    // The consumer dropped the stream and closed the queue.
-                    // Cancel the JS reader too, so the source stops producing.
-                    let _ = JsFuture::from(reader.cancel()).await;
-                    break;
-                }
-                wake.fire();
-            }
+    let mut total = 0usize;
+    loop {
+        if cancelled.load(Ordering::Acquire) {
+            cancel_reader(&reader).await;
+            break;
         }
 
-        done.store(true, Ordering::Release);
-        queue.close();
-        wake.fire();
-    });
+        // Wait for room before reading the next chunk, so at most `chunks`
+        // chunks are held ahead of the consumer.
+        while queue.len() >= chunks && !cancelled.load(Ordering::Acquire) {
+            yield_to_event_loop().await;
+        }
+        if cancelled.load(Ordering::Acquire) {
+            cancel_reader(&reader).await;
+            break;
+        }
+
+        let Some(promise) = read_promise(&reader) else {
+            // `Drop` took the reader: the transfer is cancelled.
+            break;
+        };
+        let result = match JsFuture::from(promise).await {
+            Ok(val) => val,
+            Err(e) => {
+                set_error(&error, format!("ReadableStream read error: {e:?}"));
+                break;
+            }
+        };
+
+        let done_flag = js_sys::Reflect::get(&result, &JsValue::from_str("done"))
+            .ok()
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+
+        if done_flag {
+            break;
+        }
+
+        if let Ok(value) = js_sys::Reflect::get(&result, &JsValue::from_str("value")) {
+            let array = js_sys::Uint8Array::new(&value);
+            let bytes = array.to_vec();
+            if bytes.is_empty() {
+                continue;
+            }
+            if let Some(limit) = max {
+                // The limit counts the bytes handed to the caller. A chunk that
+                // would pass it is refused, so the caller never sees more than
+                // `limit` bytes.
+                if total.saturating_add(bytes.len()) > limit {
+                    set_error(
+                        &error,
+                        format!("response body exceeds max_body_size of {limit} bytes"),
+                    );
+                    // Release the connection: no more bytes are wanted.
+                    cancel_reader(&reader).await;
+                    break;
+                }
+            }
+            total = total.saturating_add(bytes.len());
+            tracing::trace!("response chunk: {} bytes", bytes.len());
+            if queue.push(bytes).is_err() {
+                // The consumer dropped the stream and closed the queue. Cancel
+                // the JavaScript reader too, so the source stops producing.
+                cancel_reader(&reader).await;
+                break;
+            }
+            wake.fire();
+        }
+    }
+
+    done.store(true, Ordering::Release);
+    queue.close();
+    wake.fire();
+}
+
+/// The pending `read()` promise of the shared reader, or `None` when `Drop` has
+/// taken the reader.
+fn read_promise(reader: &SharedReader) -> Option<js_sys::Promise> {
+    reader
+        .borrow()
+        .as_ref()
+        .map(web_sys::ReadableStreamDefaultReader::read)
+}
+
+/// Cancel the shared reader. A missing reader resolves at once.
+async fn cancel_reader(reader: &SharedReader) {
+    let promise = reader.borrow().as_ref().map_or_else(
+        || js_sys::Promise::resolve(&JsValue::UNDEFINED),
+        web_sys::ReadableStreamDefaultReader::cancel,
+    );
+    let _ = JsFuture::from(promise).await;
 }
 
 fn set_error(slot: &Arc<Mutex<Option<String>>>, message: String) {
@@ -315,17 +376,20 @@ async fn yield_to_event_loop() {
 ///
 /// WHY: AI providers expect SSE events as `Iterator<Item = Stream<
 /// ParseResult, SseProgress>>`. On wasm the raw bytes come from a JS
-/// ReadableStream.
+/// `ReadableStream`.
 ///
 /// WHAT: Wraps a shared queue → `QueueReader` → `SseParser` pipeline.
 /// Maps parser output into valtron `Stream` variants.
 ///
-/// HOW: Shares the [`WasmByteStream`] reader task, so the SSE path has the same
-/// chunk bound, body limit and cancel behaviour as the ordinary body path.
+/// HOW: The body read loop is polled inline ([`InlineHostFuture`]), so its
+/// `reader.read()` promise wakes the consumer that parked on this iterator
+/// (issue #1327). The loop keeps the same chunk bound, body limit and cancel
+/// behaviour as the ordinary body path.
 pub struct WasmSseIterator {
     events: QueueSseEvents,
-    cancelled: Arc<AtomicBool>,
-    wake: Arc<WakeRegistry>,
+    state: BodyState,
+    /// The body read loop, polled inline. `None` once it ends.
+    reader_future: Option<InlineHostFuture<()>>,
     started: bool,
 }
 
@@ -344,38 +408,59 @@ impl WasmSseIterator {
         chunks: usize,
         max_body_size: Option<u64>,
     ) -> Self {
-        let wake = Arc::new(WakeRegistry::new());
-        let parts = start_reader(body, chunks, usize_limit(max_body_size), wake.clone());
-
+        let state = BodyState::new();
+        let reader_future = state.start(&body, chunks, usize_limit(max_body_size));
+        let events = QueueSseEvents::new_with_error(
+            Arc::clone(&state.queue),
+            Arc::clone(&state.done),
+            Arc::clone(&state.error),
+            Arc::clone(&state.wake),
+        );
         Self {
-            events: QueueSseEvents::new_with_error(
-                parts.queue,
-                parts.done,
-                parts.error,
-                wake.clone(),
-            ),
-            cancelled: parts.cancelled,
-            wake,
+            events,
+            state,
+            reader_future: Some(reader_future),
             started: false,
         }
     }
 }
 
-// SAFETY: wasm32 is single-threaded; the !Send JS types live inside the
-// spawned async task, not in the iterator struct. The `WakeRegistry` holds
-// non-Send one-shot callbacks by design (valtron's single-threaded wake path).
+// SAFETY: wasm32 is single-threaded; the `!Send` read future and the
+// `WakeRegistry` callbacks are only ever touched from that one thread.
 unsafe impl Send for WasmSseIterator {}
 
 impl Drop for WasmSseIterator {
     fn drop(&mut self) {
-        self.cancelled.store(true, Ordering::Release);
-        self.wake.fire();
+        self.state.cancel();
     }
 }
 
 impl WakeableStream for WasmSseIterator {
+    /// `next()` polls the body read loop, so a `Wait` means the read promise is
+    /// still in flight and the async consumer must re-drive within its budget
+    /// before it parks on the wake.
+    fn drives_its_producer(&self) -> bool {
+        true
+    }
+
+    /// A re-poll advances the read loop only when its promise settled; the
+    /// budget in the parking adapter bounds the re-polls.
+    fn can_make_progress(&self) -> bool {
+        true
+    }
+
     fn wake(&mut self, cb: WakeCallback) -> WakeResult {
-        self.events.wake(cb)
+        self.events.wake(cb);
+        // The read promise shares this state's registry. If it settled before
+        // the registration, fire the registry now so the wake is not lost.
+        if self
+            .reader_future
+            .as_ref()
+            .is_some_and(InlineHostFuture::is_settled)
+        {
+            self.state.wake.fire();
+        }
+        WakeResult::Successful
     }
 }
 
@@ -386,6 +471,15 @@ impl Iterator for WasmSseIterator {
         if !self.started {
             self.started = true;
             return Some(Stream::Pending(SseProgress::Connecting));
+        }
+        // Advance the body reader to its next await so it can push chunks. The
+        // promise it parks on wakes the consumer through the shared registry.
+        let reader_finished = self
+            .reader_future
+            .as_mut()
+            .is_some_and(|reader| matches!(reader.poll(), Poll::Ready(())));
+        if reader_finished {
+            self.reader_future = None;
         }
         // Parsing, parking and failing (a malformed feed ends the stream with
         // `Pending(Failed)` then `None`) live in `QueueSseEvents`.

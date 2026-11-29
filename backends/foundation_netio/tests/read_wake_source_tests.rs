@@ -1,3 +1,5 @@
+#![cfg(not(target_arch = "wasm32"))]
+
 //! Feature 137: a stream builds its read wake source once.
 //!
 //! WHY: `RawStream::read_wake_source` used to build a new `FdReadiness` on every

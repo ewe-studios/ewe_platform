@@ -523,20 +523,17 @@ else
     fail "tab 3 (status ${code}): $(cat "${LOG_DIR}/tab-three.txt")"
 fi
 
-step "each tab shows its own hostname"
-code1="$(exec_command "${first_id}" "hostname" "${LOG_DIR}/host1.txt")"
-code2="$(exec_command "${second_id}" "hostname" "${LOG_DIR}/host2.txt")"
-code3="$(exec_command "${third_id}" "hostname" "${LOG_DIR}/host3.txt")"
-host1="$(head -1 "${LOG_DIR}/host1.txt" | tr -d '[:space:]')"
-host2="$(head -1 "${LOG_DIR}/host2.txt" | tr -d '[:space:]')"
-host3="$(head -1 "${LOG_DIR}/host3.txt" | tr -d '[:space:]')"
-if [ "${code1}" = "200" ] && [ "${code2}" = "200" ] && [ "${code3}" = "200" ] \
-    && [ -n "${host1}" ] && [ -n "${host2}" ] && [ -n "${host3}" ] \
-    && [ "${host1}" != "${host2}" ] && [ "${host1}" != "${host3}" ] \
-    && [ "${host2}" != "${host3}" ]; then
-    pass "the three hostnames differ: ${host1}, ${host2}, ${host3}"
+step "each tab has its own filesystem"
+# Every Cloudflare container microVM reports the hostname `cloudchamber`, so the
+# hostname cannot prove isolation (issue #1360). The file written in tab 1 is
+# the signal: tab 2 must not see it.
+isolation_code=$(curl -sS -o "${LOG_DIR}/isolation.txt" -w '%{http_code}' \
+    "${URL}/api/sandboxes/${second_id}/file?path=live.txt")
+if [ "${isolation_code}" != "200" ] \
+    || ! grep -q "${marker}" "${LOG_DIR}/isolation.txt"; then
+    pass "tab 1's file is absent in tab 2 (read status ${isolation_code})"
 else
-    fail "the hostnames are ${host1:-none}, ${host2:-none}, ${host3:-none}"
+    fail "tab 2 sees tab 1's file: $(head -c 200 "${LOG_DIR}/isolation.txt")"
 fi
 
 # The tabs alternate between the two model paths. The id order and the tab

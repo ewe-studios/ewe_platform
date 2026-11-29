@@ -37,9 +37,14 @@ preview, runs the proof, and removes the preview.
 
 | Create button | Model path | What it needs |
 |---|---|---|
+<<<<<<< HEAD
 | Create a Cloudflare Workers AI sandbox | Cloudflare Workers AI through the Worker `AI` binding, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The binding is in `wrangler.toml`. |
 | Create a Cloudflare OpenRouter sandbox | OpenRouter through a direct Worker `fetch`, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
 | Create a Cloudflare DO + container sandbox (disabled) | In-container model server | Issue #1276. |
+=======
+| 1, 3 | Cloudflare Workers AI through the Worker `AI` binding, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The binding is in `wrangler.toml`. |
+| 2 | OpenRouter through the remote model catalog and an agent session, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
+>>>>>>> origin/fix/wasm-sse-park
 
 The tab names its path and its model. A path whose secret or binding is absent
 shows the missing value in its tab. The live test prints the same value and
@@ -176,10 +181,10 @@ values as JSON fields, with the name and the Durable Object name.
 
 - The Workers AI path uses the free daily Workers AI allocation. One short turn
   uses a small part of it.
-- The OpenRouter path uses the free model in `OPENROUTER_MODEL` (default
-  `baidu/ernie-5.5-flash-preview:free`). It costs nothing while the model is
-  free. A free model can be rate-limited upstream; change the model and deploy
-  again.
+- The OpenRouter path uses the paid model in `OPENROUTER_MODEL` (default
+  `google/gemma-3-27b-it`). It costs 0.08 USD per million input tokens and
+  0.16 USD per million output tokens. The earlier free model is rate-limited
+  upstream with HTTP 429.
 - Cloudflare bills the containers by the time that they run. The live proof
   keeps three `lite` containers for a few minutes. One full proof costs cents
   or less.

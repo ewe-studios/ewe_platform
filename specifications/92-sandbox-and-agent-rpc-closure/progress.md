@@ -692,3 +692,156 @@ against the fixed 10-minute sleep.
 - Two lists in a row returned the same id to path map:
   `61a65095ceec: workers-ai`, `831f256897c8: openrouter`.
 - The two sandboxes are left running for the owner.
+## The wasm SSE fetch parks on its promise (2026-11-29)
+
+A turn on the OpenRouter model path of the agent RPC catalog burned the Worker
+CPU limit and answered an empty HTTP 200 (#1327). The sync wasm `send_sse`
+returned `LazySseIterator`, which started the fetch with `spawn_local`. The
+JavaScript fetch promise woke that detached task. It did not wake the valtron
+task that parked on the iterator. The same shape read the SSE body.
+
+`foundation_netio` gains `InlineHostFuture` in
+`src/wasm/client/host_future.rs`. It polls one host future inline in a
+synchronous iterator. Its waker stores a settled flag and fires the iterator's
+`WakeRegistry`, which holds the `WakeSignal` callback that `park_on` registered.
+The promise wake now reaches the parked task.
+
+- `LazySseIterator` polls `fetch_sse` through `InlineHostFuture`.
+- `WasmByteStream` and `WasmSseIterator` poll the same body read loop through
+  it. The loop is shared, so the code is not copied.
+- The async `send_sse_async` path is unchanged.
+
+`JsReadableStreamIterator` has a related latent defect (#1343). The wasm
+`--tests` build compiled two native-only test files and never ran the suite;
+they are now gated off wasm (#1344).
+
+Tests:
+
+- `foundation_ai`, `--features testing`: `agentic_tests` passes (339 tests).
+- `a_provider_429_answers_one_terminal_failed_event` proves a provider 429
+  answers one terminal `Failed`, not a hang.
+- `an_sse_text_stream_delivers_its_chunks_and_ends_with_done` proves a normal
+  SSE text stream forwards each chunk and ends with `Done`.
+- `foundation_netio` wasm suite on the Deno host: 11 tests pass. The new
+  `lazy_sse_fetch_wakes_the_parked_consumer` proves the fetch promise wakes the
+  consumer that parked on the iterator; `body_stream` and `cancel_drops_source`
+  prove the shared inline reader.
+- `foundation_core` wasm test `driven_stream_reports_wait_instead_of_blocking`
+  passes on the Deno host. The old driver blocks on the parked queue; the
+  fixed driver reports `Wait`.
+- `cargo check -p foundation_netio --target wasm32-unknown-unknown
+  --no-default-features --features wasm-fetch` passes.
+
+### The burn was the model metadata lookup (#1350)
+
+The iterator fixes above were correct but not the whole defect. A preview
+Worker (`agent-sse-probe`) still hit `Exceeded CPU Limit` with a zero-byte body.
+Instrumented logs showed the true cause.
+
+`OpenAIProvider::get_model` starts an optional model metadata lookup as its own
+valtron task (`model_info::spawn_lookup` -> `spawn_lookup_task`). That task
+reads the vendor's model object with `collect_strings_from_send_safe`, a
+synchronous collector. On wasm the body is a `WasmByteStream`, which the
+JavaScript event loop fills. `DataBytesIterator` loops at once on
+`Data::Retry`, so one poll never returns. The executor stuck inside the
+lookup's `iter.next()` and burned the CPU budget. The run never reached the
+SSE resume path, so no wake logged and no poll after the park appeared. The
+logs showed `do_work start` for
+`DoNext<FutureTask<model_info::spawn_lookup_task<...>>>` and no
+`do_work end`.
+
+Fix: `spawn_lookup` does not start the lookup on wasm, so `get_model` keeps the
+placeholder metadata. The metadata is optional. The general synchronous
+collector spin remains, and issue #1357 records the proper restoration: attach
+the `WasmByteStream` wake source to the response, read the body with
+`collect_string_async`, and then remove the wasm no-op.
+
+### Live proof (2026-11-29, passed)
+
+The preview Worker `agent-sse-probe` ran two requests against the real
+OpenRouter service, on the paid model `google/gemma-3-27b-it`:
+
+- Direct `Model::stream` drive (`GET /?mode=sse`): HTTP 200, 12 bytes,
+  `Hello!Hello!`, 1.57 s.
+- Agent RPC catalog turn (`GET /?prompt=`): HTTP 200, 4 bytes, `Hi`, 1.14 s.
+
+The `wrangler tail` showed `poll 2 pending`, `poll 3 wait`, `resume done`,
+`handler poll 1`, `RegistryWake fire` and `WakeSignal fire`, with no
+`Exceeded CPU Limit`. The preview Worker and its container are deleted after
+the proof.
+
+## The wasm SSE wake reproducers pass (2026-11-29)
+
+The coverage work filed #1358 with two held-out reproducers. Both now pass and
+run in the `foundation_netio` wasm suite: a direct `WasmSseIterator` wake from
+a host timer, a host turn consumer, a valtron turn consumer, and a valtron task
+that drives `Model::stream`.
+
+The empty-registry theory did not reproduce. `InlineHostFuture::with_wake`
+already gives the body reader the consumer registry, and `LazySseIterator::wake`
+registers on the fetch future's registry. Two other defects made the tests
+fail:
+
+- The mock `ReadableStream` called `controller.close()` from a timer after the
+  consumer dropped the reader. That throws `TypeError: The stream controller
+  cannot close or enqueue`, an uncaught JavaScript error that stops the Deno
+  host before the summary. The mock now guards `enqueue` and `close`.
+- `LazySseIterator`, `WasmSseIterator` and `OpenAIStream` forwarded `wake` but
+  not `drives_its_producer`, `can_make_progress` or `announce`. The
+  `WakeableStream` contract says a wrapper must forward them. Without the
+  flags, the parking adapter hid the inline fetch and read loop and parked
+  instead of re-driving it.
+
+`foundation_netio` wasm suite: 15 passed.
+
+## The Cloudflare host uses the typed slave client (2026-11-29)
+
+`DirectSlaveCaller` and `DirectExecFileCalls` are deleted. The Durable Object
+builds one `SlaveClient` over `ContainerPortTransport`, which wraps
+`H1Transport`. `Info`, `Prepare`, `Exec`, `FileRead`, `FileWrite` and
+`Shutdown` all use the generated client. `ContainerPortTransport` declares
+`request_streaming = false`, and the generated client's `check_compatible`
+refuses a client-streaming call with `Unimplemented` before any fetch.
+
+The direct callers existed because a wasm container fetch promise did not wake
+a parked valtron task (#1301). The inline host-future parking fixes that
+(#1327). The `foundation_sandbox` Cloudflare tests pass on the typed client.
+
+## The demo runs its OpenRouter turn through the catalog (2026-11-29)
+
+`examples/cf-sandbox-demo/src/agent.rs` holds no OpenRouter request, URL or
+header code. The turn builds `RemoteCatalog` from one `ApiModelConfig`, takes
+the model handle and runs an `AgentSession` turn. The demo model is
+`google/gemma-3-27b-it`: the free `baidu/ernie-5.5-flash-preview:free` model is
+rate-limited upstream with HTTP 429. The provider still maps a 429 to one
+terminal `Failed` event, and `a_provider_429_answers_one_terminal_failed_event`
+proves it.
+
+`foundation_agent_rpc` gains a `model` feature: the core catalog and
+`RemoteCatalog` without a host, local backend or thread pool.
+
+The Workers AI tab keeps the `AI` binding adapter, because `foundation_ai` has
+no provider for a Worker binding. Issue #1359 records the gap.
+
+### Live proof (2026-11-29, passed)
+
+A preview Worker of the demo ran the full flow against the real services:
+
+- Two sandboxes created in one request through the typed client.
+- `exec`: `echo manual-typed-ok` answered exit 0.
+- File write and read of `iso.txt` matched; the same path in the second
+  sandbox answered `not_found`, so the filesystems are separate.
+- OpenRouter tab: HTTP 200, `Ready.`, 2.22 s, with
+  `x-ewe-model-path: openrouter`, `x-ewe-model-service: OpenRouter`,
+  `x-ewe-model: google/gemma-3-27b-it`, the address and the responder name.
+- `wrangler tail`: 15 successful requests, no error and no
+  `Exceeded CPU Limit`.
+
+`grep` finds no `DirectSlaveCaller` and no `DirectExecFileCalls` in the Rust
+sources.
+
+`test/live.sh` passed 17 of 19 steps in one run and failed a create with
+`SubstrateExited { code: None }`, a Cloudflare cold-start flake recorded in
+#1361. Issue #1360 replaced the hostname isolation check, because every
+Cloudflare microVM reports the hostname `cloudchamber`; the check now proves
+that tab 1's file is absent in tab 2.

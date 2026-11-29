@@ -45,9 +45,10 @@ ERROR_TEXT_MAX_BYTES = "2048"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # The provider appends `/v1/chat/completions`, so the base stops at `/api`.
 OPENROUTER_BASE_URL = "https://openrouter.ai/api"
-# A free model that answers now. The previous `google/gemma-4-31b-it:free`
-# answers 429 from the shared upstream pool.
-OPENROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
+# A paid, stable model: 0.08 USD per million input tokens and 0.16 USD per
+# million output tokens. The free `baidu/ernie-5.5-flash-preview:free` model is
+# rate-limited upstream with HTTP 429, so a live demo cannot rely on it.
+OPENROUTER_MODEL = "google/gemma-3-27b-it"
 OPENROUTER_SECRET = "OPENROUTER_API_KEY"
 # The system prompt of the OpenRouter conversation.
 AGENT_SYSTEM_PROMPT = "You are a concise assistant. Answer in one short sentence."
