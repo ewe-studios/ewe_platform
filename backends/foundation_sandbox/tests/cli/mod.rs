@@ -206,17 +206,13 @@ mod slave_program {
             .expect("agent-slave starts");
         let mut attempts = 0;
         loop {
-            match info(&socket) {
-                Ok(info) => {
-                    assert!(!info.is_pid1, "the test slave is not process identifier 1");
-                    break;
-                }
-                Err(_) => {
-                    attempts += 1;
-                    assert!(attempts < 500, "the slave did not answer within 10 s");
-                    std::thread::sleep(Duration::from_millis(20));
-                }
+            if let Ok(info) = info(&socket) {
+                assert!(!info.is_pid1, "the test slave is not process identifier 1");
+                break;
             }
+            attempts += 1;
+            assert!(attempts < 500, "the slave did not answer within 10 s");
+            std::thread::sleep(Duration::from_millis(20));
         }
         let _ = child.kill();
         let _ = child.wait();

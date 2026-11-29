@@ -1196,6 +1196,22 @@ impl foundation_core::valtron::WakeableStream for OpenAIStream {
     ) -> foundation_core::valtron::WakeResult {
         self.inner.wake(cb)
     }
+
+    /// The inner SSE iterator polls its fetch and body read loop inside
+    /// `next()`. A wrapper that forwards `wake` must forward this too, or the
+    /// parking adapter hides the re-drive and parks on a wake that never comes.
+    fn drives_its_producer(&self) -> bool {
+        self.inner.drives_its_producer()
+    }
+
+    /// See [`foundation_core::valtron::WakeableStream::can_make_progress`].
+    fn can_make_progress(&self) -> bool {
+        self.inner.can_make_progress()
+    }
+
+    fn announce(&mut self) {
+        self.inner.announce();
+    }
 }
 
 impl Iterator for OpenAIStream {

@@ -812,11 +812,15 @@ fn ensure_ready(record: &SandboxRecord) -> SandboxResult<()> {
     }
 }
 
-fn record_calls(record: &SandboxRecord) -> Arc<dyn ExecFileCalls> {
+pub(crate) fn record_calls(record: &SandboxRecord) -> Arc<dyn ExecFileCalls> {
     let state = record
         .state
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // A host-direct wrapper runs `Exec` and `FileRead` on the host coroutine.
+    if let Some(calls) = &state.host_calls {
+        return Arc::clone(calls);
+    }
     // A nested child carries its calls already: they go to the parent's inner
     // control plane (feature 11).
     if let Some(calls) = &state.calls {

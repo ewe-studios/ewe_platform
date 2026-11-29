@@ -5,7 +5,7 @@ priority: "high"
 model: "sonnet"
 phase: "1"
 depends_on: []
-crates: ["foundation_ai", "foundation_core", "foundation_agent_rpc_dst"]
+crates: ["foundation_ai", "foundation_core", "foundation_ai_agentrpc_dst"]
 ---
 
 # Feature 01: DST fidelity — the real registry under the simulator
@@ -80,7 +80,7 @@ The four tests ran before any production change:
 
 Two extra facts for the tasks:
 
-1. `LocalInstanceRegistry` is `cfg(any(feature = "multi", feature = "worker"))` (`foundation_agent_rpc/src/core/registry/mod.rs:14`), and `multi` pulls `foundation_core/multi`, which removes `SimRuntime`.
+1. `LocalInstanceRegistry` is `cfg(any(feature = "multi", feature = "worker"))` (`foundation_ai_agentrpc/src/core/registry/mod.rs:14`), and `multi` pulls `foundation_core/multi`, which removes `SimRuntime`.
 2. `foundation_ai`'s deterministic `testing` provider also needs `multi` (`foundation_ai/Cargo.toml:202`).
 
 So T4 also needs `core::registry::local` and a deterministic model provider to compile without `multi`; otherwise the harness keeps its scripted world.
@@ -102,7 +102,7 @@ under the simulator. Stage B needs code that does not compile today (section 5).
 
 | Task | Work | Closes |
 |---|---|---|
-| T4 | Compile `core::registry::local` without `multi`, and add a deterministic model provider without `multi`; then replace the `ScriptedRegistry` in `foundation_agent_rpc_dst` with the real registry; keep the 32-seed determinism test and the injected storage failure | #908 |
+| T4 | Compile `core::registry::local` without `multi`, and add a deterministic model provider without `multi`; then replace the `ScriptedRegistry` in `foundation_ai_agentrpc_dst` with the real registry; keep the 32-seed determinism test and the injected storage failure | #908 |
 
 ### Stage C: the nested drive and the other control states
 
@@ -171,9 +171,9 @@ cargo test -p foundation_core --profile uat --features testing valtron::
 cargo clippy -p foundation_core --profile uat --all-targets -- -D warnings
 cargo clippy -p foundation_core --profile uat --all-targets --features multi -- -D warnings
 # Stage B adds:
-cargo test -p foundation_agent_rpc_dst --profile uat dst_
+cargo test -p foundation_ai_agentrpc_dst --profile uat dst_
 cargo check -p foundation_ai --no-default-features
-cargo test -p foundation_agent_rpc --profile uat native_
+cargo test -p foundation_ai_agentrpc --profile uat native_
 ```
 
 ## 9. Done when

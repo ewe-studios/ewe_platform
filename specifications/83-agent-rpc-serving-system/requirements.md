@@ -62,7 +62,7 @@ and Defence Industries Association of Europe (ASD), the owner of the STE standar
 
 | Term | Meaning |
 |---|---|
-| agent-rpc | The model server of this specification (`foundation_agent_rpc`). It loads a model one time and serves many named agent instances. |
+| `ai_agentrpc` | The model server of this specification (crate `foundation_ai_agentrpc`). It loads a model one time and serves many named agent instances. The crate was `foundation_agent_rpc` and the binary was `agent-rpc` before spec 92 feature 08 (2026-11-28). |
 | Instance | Lightweight logical state over one loaded model: an `AgentSession`, a memory store and a provider config. |
 | Model handle | The shared, `Send + Sync` handle to a loaded model. It is loaded once and cloned to every instance. |
 | Host | The program-specific part that gives the agent RPC core its network, storage and models: native, Worker or simulation. |
@@ -73,7 +73,7 @@ and Defence Industries Association of Europe (ASD), the owner of the STE standar
 
 ## 1. Purpose
 
-A machine runs one long-lived `agent-rpc` server. It loads a model **once** and serves many
+A machine runs one long-lived `ai_agentrpc` server. It loads a model **once** and serves many
 concurrent agent sessions over Connect, gRPC and gRPC-Web. The server owns its own client-facing
 auth: a signed secret for bootstrap, then mTLS on a direct connection. It advertises that auth as
 a base64 or QR payload.
@@ -92,7 +92,7 @@ which ends TLS and forwards opaquely (completed spec 63).
 
 ```mermaid
 graph TD
-    CLI[CLI, SDK, dashboard] -->|"Connect / gRPC / gRPC-Web"| ARPC[foundation_agent_rpc]
+    CLI[CLI, SDK, dashboard] -->|"Connect / gRPC / gRPC-Web"| ARPC[foundation_ai_agentrpc]
     ARPC -->|threads share one load| MODEL[Loaded model<br/>llama.cpp or Candle]
     ARPC -->|named instances| INST[InstanceRegistry]
     INST --> S1[AgentSession 1]
@@ -290,7 +290,7 @@ specification:
 
 - `foundation_ai` and its AI dependencies compile clean to `wasm32-unknown-unknown`, and the
   miniflare and Cloudflare examples stream end to end — before the server is built.
-- `agent-rpc` loads one model and serves multiple concurrent instances over Connect, gRPC and
+- `ai_agentrpc` loads one model and serves multiple concurrent instances over Connect, gRPC and
   gRPC-Web on real loopback TCP, with unary and streaming chat.
 - A client reaches an agent directly or through the proxy. On a direct connection, mTLS gates the
   router. Through the proxy, the signed secret gates the handler.
@@ -320,7 +320,7 @@ specification:
 
 ## 11. Implementation location
 
-- `backends/foundation_agent_rpc/` — the core, the native host, the Worker host and the binaries.
+- `backends/foundation_ai_agentrpc/` — the core, the native host, the Worker host and the binaries.
 - `backends/foundation_ai/` — modified only for wasm readiness (feature 00).
 - `backends/foundation_connectrpc/` — used; the wasm fetch transport is feature 05.
 - `backends/foundation_deployment_cloudflare/` — used through spec 77 feature 08; no change

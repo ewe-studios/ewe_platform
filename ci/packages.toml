@@ -426,6 +426,10 @@ clippy-deny-warnings = true
 # tests/gguf_share_tests.rs (one GGUF model shared by concurrent sessions)
 # against the CPU build of llama.cpp.
 runs = ["", "gguf"]
+# The `model` feature is the remote catalog with no host, local backend or
+# thread pool; the Cloudflare demo builds it on wasm. Lint that tree so it
+# cannot rot.
+clippy-runs = ["", "gguf", "--no-default-features --features model"]
 
 [packages.foundation_agent_rpc_dst]
 # The deterministic simulation tests open no socket, read no real clock and

@@ -328,3 +328,11 @@ env GIT_CONFIG_COUNT=5 \
 
 The Xcode graphical interface starts without these command settings.
 The trial package tree tests whether Xcode can resolve without them.
+
+## Verify the public 0.1.2 packages again
+
+The protected recovery publishes the approved candidate and starts the public checks.
+To run just those checks, dispatch **Verify public Native UI 0.1.2** on master.
+The verification workflow reads the approved artifact and resolves the published packages.
+It uses no release credentials.
+[Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2) · [Recovery run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159654050)

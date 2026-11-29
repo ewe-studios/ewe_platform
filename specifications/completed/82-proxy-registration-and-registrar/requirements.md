@@ -249,3 +249,19 @@ sidecar does not read the client credential either.
 
 _Created: 2026-11-14_
 _Structure: Feature-based (has_features: true)_
+
+---
+
+## Addendum (2026-11-28): start, keep and restart are resolved
+
+Open question 1 of feature 01 asked whether the sidecar restarts an app whose liveness probe
+fails. Spec 92 feature 09 resolves it. Manifest version 2 declares a `services` list. The
+registrar starts each service, runs its startup probe, then liveness and readiness on their
+periods. A liveness failure restarts the service with exponential backoff between
+`backoff_min` and `backoff_max`. Readiness resets after a restart. The registrar reports each
+service's state and every endpoint. On stop, the registrar signals in reverse start order,
+waits the grace, then kills, and it reaps every child.
+`agent-slave` stays a program runner. It is not a supervisor.
+
+This spec keeps its original text as a historical record. See specification 92 features 08
+and 09.

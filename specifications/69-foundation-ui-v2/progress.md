@@ -2964,3 +2964,12 @@ The reviewer checks all nine Feature 14 stories against the renderer tests and t
 The Xcode 27.2 TodoServer build passes without compiler warnings at `2f0a26288`.
 The audit records the completed Feature 12, 14, and 16 review gates.
 [Apple renderer review](features/14-native-ios-renderer/feature.md#reviewer-story-check) · [Current audit](completion-audit.md#current-signoff-against-sections-8-and-9)
+
+## Native release 0.1.2 publication
+
+The protected recovery publishes the approved 0.1.2 candidate.
+Public downloads match eight Maven files and three GitHub release files from the signed candidate.
+The Swift package tag points to the approved package revision.
+Both hosted starter jobs stop during tool setup.
+The public verification workflow provides a separate run for these checks.
+[Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2) · [Recovery run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159654050) · [Starter issue](https://github.com/ewe-studios/ewe_platform/issues/1297)

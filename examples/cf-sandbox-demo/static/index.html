@@ -172,15 +172,17 @@
       <h1>Sandbox and agent RPC demo</h1>
       <p class="muted">
         Each sandbox is its own Durable Object with its own container. Write to a
-        sandbox from its card, or write <code>@name message</code> in the central
-        chat. Each tab shows its own commands, files and evidence.
+        sandbox from its card, or write <code>@name message</code> or
+        <code>@[name] message</code> in the central chat. Each tab shows its own
+        commands, files and evidence.
       </p>
       <div class="row">
         <span class="count" id="count">Running sandboxes: 0</span>
         <button id="refresh" type="button">Refresh</button>
         <button id="create-workers-ai" class="primary" type="button">Create a Cloudflare Workers AI sandbox</button>
         <button id="create-openrouter" class="primary" type="button">Create a Cloudflare OpenRouter sandbox</button>
-        <button id="create-container" class="primary" type="button">Create a Cloudflare DO + container sandbox</button>
+        <button id="create-container" class="primary" type="button" disabled>Create a Cloudflare DO + container sandbox</button>
+        <span class="muted">Needs the in-container model server (<a href="https://github.com/ewe-studios/ewe_platform/issues/1276">#1276</a>)</span>
         <button id="destroy-all" class="danger" type="button">Destroy all</button>
       </div>
       <p class="status" id="status"></p>
@@ -200,7 +202,7 @@
     <footer>
       <p>
         The two model paths are Cloudflare Workers AI through the Worker's
-        <code>AI</code> binding, and OpenRouter through the agent RPC catalog.
+        <code>AI</code> binding, and OpenRouter through a direct Worker fetch.
         Each answer names its model path, service, address and protocol. The
         Worker sends these values as response headers. A third path, an agent-rpc
         container host that serves a GGUF file, arrives with issue
@@ -366,7 +368,8 @@
           const full = result.count >= result.max;
           createWorkersAi.disabled = full;
           createOpenRouter.disabled = full;
-          createContainer.disabled = full;
+          // The container model path is not built (#1276).
+          createContainer.disabled = true;
           renderStrip();
           renderTabs();
           renderPanels();
@@ -444,6 +447,9 @@
             setStatus(`${tab.name}: the turn failed.`, false);
           } finally {
             send.disabled = false;
+            // A chat keeps its sandbox alive. Read the index again, so a tab
+            // whose sandbox stopped disappears instead of showing a stale row.
+            await refresh();
           }
         };
         send.addEventListener("click", submit);
@@ -509,7 +515,7 @@
         section.append(
           el("p", {
             className: "muted",
-            textContent: `Write @name and a message. The Worker routes the turn to that sandbox. Known names: ${known}.`,
+            textContent: `Write @name or @[name] and a message. The Worker routes the turn to that sandbox. Known names: ${known}.`,
           }),
         );
 
@@ -517,7 +523,7 @@
         for (const message of centralHistory) log.append(answerNode(message));
         section.append(log);
 
-        const input = el("input", { placeholder: "@sandbox-1 hello" });
+        const input = el("input", { placeholder: "@[sandbox-1] hello" });
         const send = el("button", { type: "button", className: "primary", textContent: "Send" });
         const submit = async () => {
           const prompt = input.value.trim();
@@ -570,6 +576,9 @@
             setStatus(`The turn failed: ${error.message}`, false);
           } finally {
             send.disabled = false;
+            // A chat keeps its sandbox alive. Read the index again, so a tab
+            // whose sandbox stopped disappears instead of showing a stale row.
+            await refresh();
           }
         };
         send.addEventListener("click", submit);
@@ -581,7 +590,7 @@
           el("p", {
             className: "muted",
             textContent:
-              "An unknown name answers with the names that exist. A message without @name is refused.",
+              "Both @name and @[name] are accepted. An unknown name answers with the names that exist. A message without a name is refused.",
           }),
         );
         return section;
@@ -645,7 +654,7 @@
         );
 
         // File write and read.
-        const path = el("input", { value: "notes/hello.txt" });
+        const path = el("input", { value: "hello.txt" });
         const content = el("textarea", { value: `hello from ${tab.name}` });
         const write = el("button", { type: "button", className: "primary", textContent: "Write" });
         const read = el("button", { type: "button", textContent: "Read" });
@@ -724,6 +733,9 @@
             setStatus(`${tab.name}: the agent turn failed.`, false);
           } finally {
             send.disabled = false;
+            // A chat keeps its sandbox alive. Read the index again, so a tab
+            // whose sandbox stopped disappears instead of showing a stale row.
+            await refresh();
           }
         };
         send.addEventListener("click", submit);
@@ -798,13 +810,13 @@
         }
       }
 
-      async function create(count) {
-        setStatus(`Creating ${count} sandbox${count === 1 ? "" : "es"}…`);
+      async function create(modelPath) {
+        setStatus(`Creating a ${modelPath} sandbox…`);
         try {
           const response = await api("/api/sandboxes", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ count }),
+            body: JSON.stringify({ count: 1, model_path: modelPath }),
           });
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
@@ -821,7 +833,7 @@
               const event = JSON.parse(line);
               if (event.event === "created") {
                 created += 1;
-                setStatus(`Created ${event.id} (${created} of ${count}).`);
+                setStatus(`Created ${event.id} (${created}).`);
               } else if (event.event === "error") {
                 throw new Error(event.message);
               } else if (event.event === "done") {
@@ -840,9 +852,10 @@
       refreshButton.addEventListener("click", () =>
         refresh({ note: "The sandbox list is current." }),
       );
-      createWorkersAi.addEventListener("click", () => create(1));
-      createOpenRouter.addEventListener("click", () => create(1));
-      createContainer.addEventListener("click", () => create(1));
+      createWorkersAi.addEventListener("click", () => create("workers-ai"));
+      createOpenRouter.addEventListener("click", () => create("openrouter"));
+      // The third create waits for the in-container model server (#1276). The
+      // button stays disabled until that path is built.
       destroyAll.addEventListener("click", async () => {
         destroyAll.disabled = true;
         try {

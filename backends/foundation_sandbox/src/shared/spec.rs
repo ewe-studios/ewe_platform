@@ -1,5 +1,6 @@
 //! `SandboxSpec`: what a caller wants, and its validation rules.
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
@@ -130,6 +131,10 @@ pub struct SandboxSpec {
     pub dns: Vec<String>,
     /// The base environment of each command.
     pub env: Vec<(String, String)>,
+    /// Free-form labels of this sandbox. A host or an application stores its
+    /// own metadata here; the control plane copies them to the index entry.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
     /// The working directory that the slave creates. Default `/workspace`.
     ///
     /// An empty value means the default. A remote caller and an older record
@@ -167,6 +172,7 @@ impl SandboxSpec {
             network: NetworkMode::None,
             dns: vec!["1.1.1.1".to_string(), "8.8.8.8".to_string()],
             env: Vec::new(),
+            labels: BTreeMap::new(),
             workdir: default_workdir(),
             mounts: Vec::new(),
             kernel: None,

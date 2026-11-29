@@ -15,11 +15,19 @@ use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
     port_error_from_text, CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm,
-    DoStorage, ModelBackend, ModelClient, ModelRequest, SandboxIndex, ServiceBinding,
+    DoRecordStore, DoStorage, ModelBackend, ModelClient, ModelRequest, SandboxIndex,
+    ServiceBinding,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
+use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::{BoxByteStream, BoxFuture};
+
+/// The record writer of a Worker Durable Object.
+///
+/// It queues the record writes of the create task. The Durable Object flushes it
+/// on its own async task, where a `worker::Storage` promise settles.
+pub type WorkerRecordWriter = StoreRecordWriter;
 
 /// A futures stream whose `worker` value asserts `Send` on wasm.
 struct WasmSendStream<S>(SendWrapper<S>);
@@ -313,17 +321,25 @@ impl CloudflareHost {
                 SandboxError::HostNotConfigured,
             ));
         }
-        let storage = state.storage();
+        let storage: Arc<dyn DoStorage> = Arc::new(WorkerStorage::new(state.storage()));
         let raw_storage = state.as_raw().storage().map_err(js_error)?;
+        let alarm: Arc<dyn DoAlarm> = Arc::new(WorkerAlarm::new(raw_storage));
+        let store: Arc<dyn RecordStore> = Arc::new(DoRecordStore::new(
+            Arc::clone(&storage),
+            Arc::clone(&index),
+            Arc::clone(&alarm),
+        ));
+        let record_writer: Arc<dyn RecordWriter> = Arc::new(WorkerRecordWriter::new(store));
         Ok(Self {
             container: Arc::new(WorkerContainer::new_with_max_error_message(
                 state,
                 config.max_error_message,
             )),
-            storage: Arc::new(WorkerStorage::new(storage)),
-            alarm: Arc::new(WorkerAlarm::new(raw_storage)),
+            storage,
+            alarm,
             index,
             service: None,
+            record_writer,
             config: Arc::new(config),
         })
     }

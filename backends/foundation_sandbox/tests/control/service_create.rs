@@ -68,11 +68,15 @@ impl Iterator for CountingCreate {
 impl WakeableStream for CountingCreate {
     fn wake(&mut self, _cb: WakeCallback) -> WakeResult {
         self.wakes.fetch_add(1, Ordering::SeqCst);
-        WakeResult::Successful
+        WakeResult::NotSupported
     }
 
-    fn wake_send(&mut self, _cb: SendWakeCallback) -> WakeResult {
+    fn wake_send(&mut self, cb: SendWakeCallback) -> WakeResult {
         self.wakes.fetch_add(1, Ordering::SeqCst);
+        // A real stream fires its wake from the engine thread. The source is
+        // ready now, so the callback fires at once on that thread. A callback
+        // that never fires would park the consumer for ever.
+        std::thread::spawn(cb);
         WakeResult::Successful
     }
 
@@ -85,13 +89,14 @@ impl WakeableStream for CountingCreate {
     }
 }
 
-/// A create stream with two progress points wakes twice and gives one result.
+/// A create stream with two progress points wakes once and gives one result.
 ///
 /// The redrive budget is zero, so the parking adapter parks on the engine wake
-/// at every progress point. The wake count is therefore exact, and no timer
-/// takes part.
+/// at the first progress point. The wake makes it recheck the stream, and the
+/// ready source gives the next progress point in that recheck. One wake covers
+/// the run, and no timer takes part.
 #[test]
-fn create_stream_wakes_on_each_progress_point() {
+fn create_stream_wakes_once_for_a_ready_source() {
     let progress_points = Arc::new(AtomicUsize::new(0));
     let wakes = Arc::new(AtomicUsize::new(0));
     let source = CountingCreate {
@@ -116,8 +121,8 @@ fn create_stream_wakes_on_each_progress_point() {
     );
     assert_eq!(
         wakes.load(Ordering::SeqCst),
-        2,
-        "the adapter wakes once for each progress point"
+        1,
+        "the adapter wakes once and the recheck drains the ready source"
     );
     assert_eq!(items.len(), 1, "the create finishes with one result");
     assert!(
@@ -262,7 +267,7 @@ fn service_create_keeps_every_progress_event() {
         "the second event is the second progress point"
     );
     assert!(
-        matches!(events[2], Err(_)),
+        events[2].is_err(),
         "the last event is the error of the create"
     );
 }

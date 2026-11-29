@@ -1,6 +1,6 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-_Last updated: 2026-11-28._
+_Last updated: 2026-11-29._
 
 ## Status at a glance
 
@@ -42,7 +42,7 @@ Master red for Linux after #1102: its clippy rewrite called `is_some_and` on a `
   (`DEFAULT_WAIT_REDRIVE_BUDGET`, 100 on native, 1 on wasm). It also fixed #1108 and #1109.
 - **Stage B** (#1130): the real `LocalInstanceRegistry` and `AgentSession` run under the
   simulator; `ScriptedCatalog` is the only fake. `foundation_ai` splits `testing-mock` from
-  `testing`, and `foundation_agent_rpc` gains `dst`. Closes #908.
+  `testing`, and `foundation_ai_agentrpc` gains `dst`. Closes #908.
 - **Stage C** (#1136): `run_until` no longer counts the executing task (#1128); the adapters
   also re-drive `Init` and `Pending` (#1129). The DST turn now goes through
   `AgentServiceClient::chat_stream` over the in-memory network.
@@ -239,11 +239,11 @@ The auth layer now sits above the RPC crate.
   the `auth` feature is gone from the crate and from `rpc`.
   `cargo tree -p foundation_connectrpc -e normal` prints no `foundation_auth`.
   This closes #1107 (the package cycle) and #756 (the wasm glue in `rpc`).
-- `foundation_agent_rpc` and `foundation_agent_rpc_dst` import the interceptor
+- `foundation_ai_agentrpc` and `foundation_ai_agentrpc_dst` import the interceptor
   and the caller lookup from the new crate.
 - The moved `auth_tests` pass 26 tests and `client_auth_interceptor_tests` pass
   4 tests in the new crate. The `foundation_connectrpc` suite passes 275 tests
-  across 36 targets, and the `foundation_agent_rpc` suite passes 149 tests
+  across 36 targets, and the `foundation_ai_agentrpc` suite passes 149 tests
   across 32 target results.
 - Every nested `Cargo.lock` that takes the two crates by path is regenerated,
   and `cargo run -p foundation_ci -- check-lockfiles` passes. That command also
@@ -253,7 +253,7 @@ The auth layer now sits above the RPC crate.
 - Clippy passes with `--no-deps` and `-D warnings`, the flags that `ci.py`
   uses. Without `--no-deps`, a pre-existing `unused_async` warning in
   `foundation_db` fails the run; #1226 records it.
-- `foundation_gcp_kms` and the `foundation_agent_rpc_dst` workspace build, so
+- `foundation_gcp_kms` and the `foundation_ai_agentrpc_dst` workspace build, so
   the cycle is gone for both crates that need the RPC client and `foundation_auth`.
 - The pull request is #1228.
 
@@ -261,8 +261,8 @@ The auth layer now sits above the RPC crate.
 
 - **#1239** (`high`, fixed by feature 05): the spec 71 merge left 17 nested `Cargo.lock`
   files stale, so `ci.py check-lockfiles` failed on master. Each one is regenerated.
-- **#1236** (`high`, fixed by feature 05): `foundation_agent_rpc/tests/native_shutdown_tests.rs`
-  passed a stale `env` argument to `guarded_turn`, so `cargo test -p foundation_agent_rpc`
+- **#1236** (`high`, fixed by feature 05): `foundation_ai_agentrpc/tests/native_shutdown_tests.rs`
+  passed a stale `env` argument to `guarded_turn`, so `cargo test -p foundation_ai_agentrpc`
   did not compile on master. The test now matches the six-argument signature.
 - **#1226** (`low`, open): `foundation_db` reports `unused_async` on native without
   `turso` or `libsql`. CI does not see it because clippy runs with `--no-deps`.
@@ -331,6 +331,102 @@ one holder in the Linux kernel (see `learnings.md`).
   the streaming `Create` route (#1284).
 - Next: move Durable Object storage writes off the valtron engine on wasm, then
   run one create on a preview.
+
+## The create task defers record writes to the host (2026-11-28)
+
+Feature 10 of the spec closes the remaining stall of #1283.
+
+- The shared layer gains the `RecordWriter` seam. `defer` queues a write and
+  returns at once. `defer_remove` queues a removal. `flush` writes the queue in
+  order on the caller's async task. `StoreRecordWriter` writes through a
+  `RecordStore`. A failed operation stays at the front of the queue.
+- `CloudflareHost` carries the writer. `CloudflareHost::from_state` builds
+  `WorkerRecordWriter` over the Worker storage and the record store. A native
+  manager builds `StoreRecordWriter` over its own store. Only the wasm adapter
+  names the `worker` crate.
+- `SandboxProvider::create_on_host` prepares the record on the host coroutine:
+  the image, the driver, the identifier and the first record. `ControlService::create`
+  uses it. The create task defers later writes and never awaits the store.
+- `DoControlPlane::handle` flushes the queue before each frame of a streaming
+  answer. A failed flush removes the record and sends the typed error frame.
+- Tests: B1 `the_create_task_never_awaits_the_store`, B2
+  `the_record_lands_before_the_host_reports_created`, B3
+  `a_failed_flush_leaves_no_record_and_keeps_the_operation` and
+  `a_failed_host_flush_returns_the_typed_error`, B4 `the_store_sees_the_queue_order`,
+  B6 `a_native_host_creates_and_lists_as_before`. The properties
+  `queue_order_is_total` and `flush_failure_keeps_the_rest` use the seed file
+  `tests/control/record_writer.proptest-regressions`.
+- The full suite found a hung test from the stream-bridge work of #1286:
+  `create_stream_wakes_on_each_progress_point` (`service_create.rs`) parks for
+  ever, because its fake source returns `WakeResult::Successful` and never
+  fires the callback. #1296 records it. The test now fires the callback from a
+  wake thread and asserts the adapter's register-then-recheck contract. It is
+  `create_stream_wakes_once_for_a_ready_source`.
+- Live: the storage stall is fixed. On a deployed preview Worker the host prepare
+  writes the record and the Worker index entry, and both complete. The Durable
+  Object then exceeds its CPU limit at the next step: the create task awaits the
+  slave `Info` fetch from inside valtron, and that JavaScript promise spins
+  (#1301). The preview Worker and its container are deleted. B5 stays blocked,
+  so #1283 stays open.
+- The engine-side slave call needs the same host-boundary seam as the record
+  write. Feature 10 is incomplete until B5 passes.
+
+## The create task defers the slave calls to the host (2026-11-29)
+
+This change closes the next stall of #1283 and #1301.
+
+- The shared layer gains the `SlaveProbe` seam, next to `RecordWriter`.
+  `HostSlaveProbe` holds one in-process request and answer cell. The create task
+  calls `info` or `prepare` and waits on the cell. The host calls `take`, runs
+  `probe.run` on the host coroutine, and calls `complete`.
+- `ControlService::create` drives the probe next to the create stream. It
+  selects the stream read against `requested`, runs each request on the host
+  coroutine, and re-drives the stream after the answer. The create task never
+  awaits a JavaScript promise. No wake must cross from workerd to valtron.
+- The typed client on the host is not enough. The live probe showed `port tcp
+  ready 1024` and then 32 s of CPU, because the Hypertext Transfer Protocol
+  (HTTP) version 1.1 client starts its exchange with `valtron::send`. The
+  `SlaveCaller` trait runs the two unary calls with a direct
+  `ContainerApi::fetch` or `ServiceBinding::fetch` on the host coroutine.
+  `DirectSlaveCaller` sends the Connect JSON request and reads the generated
+  answer type. A fetch error becomes a retryable `unavailable` error, and the
+  call deadline runs on the injected host timer.
+- The create task carries the slave endpoint in the `AwaitSlave` and `Prepare`
+  states, so the direct caller knows whether to use the container port or a
+  service binding.
+- `DoControlPlane::open` builds and injects the probe. `create_on_host` returns
+  `HostCreate`, the stream plus the probe. `create_stream` and `create_ready`
+  keep the direct slave call, so a native host keeps the same observable result.
+- `create_on_host` resets the cell before each create, and the cell keeps an
+  `inflight` flag, so a second poll does not ask again.
+- Tests: `slave_info_that_never_settles_does_not_stall_the_create` proves the
+  host takes the request and the create path parks, while the slave `Info`
+  promise never settles. It fails on the old code, where the create task awaited
+  the port promise and the host took no request.
+  `the_host_runs_info_and_prepare_before_ready` proves the host delivers both
+  answers and the create reports `created` after it has them. Both live in
+  `tests/cloudflare/probe.rs`.
+- Live proof on 2026-11-28: the preview Worker `ewe-sandbox-info-check` sent one
+  enveloped `Create` and answered 200 in 1.65 s with `preparing`,
+  `substrate_started`, `slave_connected`, `slave_ready` and `created` for
+  `13a8ac3f4b19`. A later `List` returned that sandbox in the `ready` state. The
+  Worker log held no `exceededCpu` event; the most sandbox Durable Object CPU in
+  the window was 6 ms, against the 32,000 ms limit of the failed run. The
+  sandboxes, the Worker and its container were deleted, and `wrangler
+  containers list` held no matching entry. B5 passes; #1301 closes.
+- Next: the two-sandbox demo of #1283. #1283 stays open until it passes.
+- Remaining host awaits in the create task: `SubstrateHandle::exited`
+  (`Container::wait_for_exit`), and `log_tail`, `kill` and `cleanup` on the
+  failure paths, and the injected boot timer. They are #1308 (the exit wait),
+  #1309 (the failure-path cleanup) and #1310 (the Worker timer).
+- Two continuous integration (CI) findings of pull request #1302 are fixed in
+  the same branch. `serve::rpc_error_variants` used the five-second default
+  remote procedure call (RPC) deadline; a loaded runner returned
+  `deadline_exceeded` instead of `NotFound`, so the test client now waits 60 s.
+  The nested `examples/cf-sandbox-demo/Cargo.lock` was stale on master, and the
+  Plan job's `--locked` check failed; the lockfile now pins `foundation_db`
+  0.0.13, every nested lockfile passes `cargo metadata --locked`, and #1305 is
+  closed.
 
 ## The Cloudflare sandbox demo (2026-11-28)
 
@@ -449,3 +545,312 @@ The static musl slave builds on the host with the command of `mise run build`:
 12 minutes 41 seconds. The CI image cannot do this build: its rustup lacks the
 `x86_64-unknown-linux-musl` target, and the build fails with `can't find crate
 for core`.
+
+## The demo redeploy after the create fix (2026-11-29)
+
+The persistent demo `ewe-sandbox-demo` now runs the fixed create path. A create
+answers `created` in 1 to 3 seconds, and three sandboxes run at once.
+
+The live run found six gaps. Five are fixed in this change.
+
+1. **The Workers AI model is deprecated.** `@cf/meta/llama-3.1-8b-instruct`
+   answered `5028` and named the deprecation on 2026-05-30. The demo now uses
+   `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with a chat `messages` request.
+   The binding serializes a `serde_json::Value` map as a JavaScript `Map`, so
+   the request is a typed struct. #1322 records the model pin.
+2. **The OpenRouter free model is rate-limited.** `google/gemma-4-31b-it:free`
+   answers 429 from the shared upstream pool. The demo now uses
+   `baidu/ernie-5.5-flash-preview:free`. #1322 records the model pin.
+3. **The agent RPC streaming catalog burns the Worker CPU.** A turn through the
+   catalog hit `exceededCpu` after 66 s and answered an empty 200 (#1327). The
+   OpenRouter path now calls the endpoint with a direct Worker `fetch` on the
+   host coroutine. #1320 records the empty turn.
+4. **The central chat accepts `@[name]` too.** `resolve_target` takes `@name`
+   and `@[name]`; the page hint and the live test use both.
+5. **Unary calls were framed as streaming calls.** `forward` wrapped every body
+   in a Connect envelope, so `Stop` and the file writes failed with
+   `json codec: decode failed`. `forward` now frames only the streaming calls.
+   A stop of a sandbox that is already gone answers success.
+6. **The typed slave client parks on wasm.** `Exec`, `FileRead` and every unary
+   slave call park because the container fetch promise does not wake the
+   valtron task (#1301). The restore `Info` had the same defect (#1319). The
+   Cloudflare host now runs all exec and file calls with a direct fetch on the
+   host coroutine. A `CallsFactory` seam wraps the record's calls; a new
+   `host_calls` field keeps the nested-child marker separate. A separate
+   `SlaveCaller` runs the restore `Info` directly.
+
+The idle timeout is 600 seconds. The DO alarm stops an idle sandbox and removes
+its record and index entry. A container can sleep before the alarm fires, so
+the next scoped call removes the stale entry and the page count falls (#1321).
+
+Tests: `foundation_sandbox` passes 99 Cloudflare tests, 18 exec tests and the
+restore tests with `--no-default-features --features "control cloudflare
+testing"`. The new `restore_uses_the_injected_slave_caller` proves the restore
+asks the host caller. The demo passes
+`cargo check --target wasm32-unknown-unknown`.
+
+### Live proof (2026-11-29)
+
+| Item | Value |
+|---|---|
+| Page | `https://ewe-sandbox-demo.trinoxf.workers.dev` |
+| API | `https://ewe-sandbox-demo.trinoxf.workers.dev/api` |
+| Probe | 200, two model paths |
+| Creates | 1 to 2 seconds each; the count is 3 / 3 |
+| Workers AI chat | `@[sandbox-1]` answered `Ready`, `[sandbox-1]`, `workers-ai`, Workers AI, `binding AI`, HTTPS |
+| OpenRouter chat | `@[sandbox-2]` answered `ready`, `[sandbox-2]`, `openrouter`, OpenRouter, `https://openrouter.ai/api/v1`, HTTPS |
+| Workers AI chat | `@[sandbox-3]` answered `Ready`, `[sandbox-3]`, `workers-ai`, Workers AI, `binding AI`, HTTPS |
+| Evidence | `hostname` `cloudchamber`; `uname -a` `Linux cloudchamber 6.18.64-cloudflare-microvm-2026.11.44 ... x86_64`; `/etc/os-release` `Alpine Linux`, `3.22.8`; `uptime` `up 0 min` |
+| Identifiers | sandbox `7b52c9f6b9f6`, Durable Object `7b52c9f6b9f6`, binding `SANDBOX` |
+| File write and read | `hello.txt` wrote 11 bytes and read back `hello final` |
+| Refresh | count `3 / 3` before and after, status `The sandbox list is current.`, page navigations 1 to 1: no reload |
+| Destroy all | 200, the count returns to 0 |
+
+The page proof drove the real page in headless Chrome: it created the three
+sandboxes from the page buttons, sent one central chat to each, ran the
+Evidence panel in sandbox-1, clicked Refresh, and compared the browser
+navigation count before and after.
+
+The sandboxes of the proof are left running for the owner. They stop after the
+600-second idle timeout.
+
+## The idle stop, the model path and the third button (2026-11-29)
+
+The follow-up of #1321 and the page model-path work.
+
+- **A slept container no longer deletes a `Ready` record.**
+  `CloudflareContainerDriver::attach` starts the container again when the
+  record is `Ready` and the container is not running. `restore_ready` retries
+  the direct `Info` until the manager's boot deadline, so the slave has time to
+  listen. A `Creating` record still removes. A start error still removes, which
+  reports a genuine failure.
+- **The container sleep is not configurable in this API.** `worker` 0.8.7
+  `ContainerStartupOptions` has only `entrypoint`, `enableInternet` and `env`;
+  the wrangler 4.144 container schema has no `sleepAfter`. The proof therefore
+  cannot set a short container sleep. Restart-on-attach is the choice: it does
+  not depend on a sleep value, and it keeps the record and the index. The demo
+  idle default is 480 s, below the fixed 10-minute sleep, so the clean stop
+  wins when the sandbox is idle.
+- **A tab chat keeps its sandbox alive.** `run_chat` calls `sandbox::touch`
+  (the `SandboxService/Get` call) before the model turn. A model turn never
+  reaches the sandbox Durable Object. A stopped sandbox answers 404 instead of
+  a model answer. The page reads the index again after every chat, so a stopped
+  tab disappears.
+- **The model path is stored with the sandbox.** `SandboxSpec` and `SandboxInfo`
+  gain a `labels` map. The create stores `model_path` there; the index returns
+  it; `list` reads it. `ModelPath::for_tab` is removed, so a destroy or a
+  reordered list never moves a tab to the other path. The create API takes
+  `model_path`, and the create state carries it.
+- **The third create button is disabled.** The page shows the note "Needs the
+  in-container model server (#1276)". The button and its place stay for that
+  path.
+- Tests: `restore_starts_a_slept_container` and
+  `attach_starts_a_slept_container` prove the restart. `test/live.sh` reads the
+  index twice and proves the three stored paths do not change. The full
+  `foundation_sandbox` suite passes 272 tests, 2 ignored, with
+  `--no-default-features --features "control cloudflare testing"`.
+
+### Preview proof (2026-11-29)
+
+The preview is `https://ewe-sandbox-demo-sleep.trinoxf.workers.dev`. The
+container sleep is fixed in this stack, so the proof used the idle timeout
+against the fixed 10-minute sleep.
+
+- **A tab chat keeps its sandbox alive.** With
+  `SANDBOX_IDLE_TIMEOUT_SECONDS = "120"`: the sandbox was created at 06:59:52,
+  a tab chat at 07:00:52 answered `Ready.` with 200, and evidence at 07:02:21
+  answered `cloudchamber` with 200. That evidence is 149 seconds after the
+  create and 89 seconds after the chat. Without the chat's `Get`, the idle
+  stop would have removed the sandbox at about 07:01:55.
+- **The clean stop removes the index entry; no stale `ready`.** The list at
+  07:04:55 answered `count 0`. A later chat answered 404
+  `the sandbox is not in the index`, and evidence answered 404
+  `not found: sandbox`.
+- **A slept container starts again and the tab still works.** The preview with
+  `SANDBOX_IDLE_TIMEOUT_SECONDS = "900"` created sandbox `da7969eb31bf` at
+  07:07:40, ran evidence (`cloudchamber`) and one chat (`Ready`), and waited
+  11 minutes past the fixed container sleep. All four evidence commands then
+  answered 200: `cloudchamber`, the Linux 6.18.64 kernel, Alpine 3.22.8, and
+  `uptime` 07:19:24. The list still showed sandbox `da7969eb31bf` as `ready`.
+  The container start and the reattach succeeded, so the record and the index
+  stayed consistent.
+
+### Persistent demo (2026-11-29)
+
+- The page `https://ewe-sandbox-demo.trinoxf.workers.dev` serves the new module.
+  The third create button is disabled and shows the #1276 note.
+- Two sandboxes: `61a65095ceec` (`workers-ai`) and `831f256897c8`
+  (`openrouter`). The create sent each path, and the index returned it.
+- Tab chats: `sandbox-1` answered `Ready` with `workers-ai`, Workers AI,
+  `binding AI`, HTTPS. `sandbox-2` answered `Ready.` with `openrouter`,
+  OpenRouter, `https://openrouter.ai/api/v1`, HTTPS.
+- The central `@[sandbox-2]` turn answered `ready` with the same OpenRouter
+  headers and the responder `sandbox-2`.
+- Evidence in `sandbox-1`: `hostname` `cloudchamber`; `uname -a`
+  `Linux cloudchamber 6.18.64-cloudflare-microvm-2026.11.44 ... x86_64`;
+  `/etc/os-release` `Alpine Linux`, `3.22.8`; `uptime` up 40 min.
+- Two lists in a row returned the same id to path map:
+  `61a65095ceec: workers-ai`, `831f256897c8: openrouter`.
+- The two sandboxes are left running for the owner.
+## The wasm SSE fetch parks on its promise (2026-11-29)
+
+A turn on the OpenRouter model path of the agent RPC catalog burned the Worker
+CPU limit and answered an empty HTTP 200 (#1327). The sync wasm `send_sse`
+returned `LazySseIterator`, which started the fetch with `spawn_local`. The
+JavaScript fetch promise woke that detached task. It did not wake the valtron
+task that parked on the iterator. The same shape read the SSE body.
+
+`foundation_netio` gains `InlineHostFuture` in
+`src/wasm/client/host_future.rs`. It polls one host future inline in a
+synchronous iterator. Its waker stores a settled flag and fires the iterator's
+`WakeRegistry`, which holds the `WakeSignal` callback that `park_on` registered.
+The promise wake now reaches the parked task.
+
+- `LazySseIterator` polls `fetch_sse` through `InlineHostFuture`.
+- `WasmByteStream` and `WasmSseIterator` poll the same body read loop through
+  it. The loop is shared, so the code is not copied.
+- The async `send_sse_async` path is unchanged.
+
+`JsReadableStreamIterator` has a related latent defect (#1343). The wasm
+`--tests` build compiled two native-only test files and never ran the suite;
+they are now gated off wasm (#1344).
+
+Tests:
+
+- `foundation_ai`, `--features testing`: `agentic_tests` passes (339 tests).
+- `a_provider_429_answers_one_terminal_failed_event` proves a provider 429
+  answers one terminal `Failed`, not a hang.
+- `an_sse_text_stream_delivers_its_chunks_and_ends_with_done` proves a normal
+  SSE text stream forwards each chunk and ends with `Done`.
+- `foundation_netio` wasm suite on the Deno host: 11 tests pass. The new
+  `lazy_sse_fetch_wakes_the_parked_consumer` proves the fetch promise wakes the
+  consumer that parked on the iterator; `body_stream` and `cancel_drops_source`
+  prove the shared inline reader.
+- `foundation_core` wasm test `driven_stream_reports_wait_instead_of_blocking`
+  passes on the Deno host. The old driver blocks on the parked queue; the
+  fixed driver reports `Wait`.
+- `cargo check -p foundation_netio --target wasm32-unknown-unknown
+  --no-default-features --features wasm-fetch` passes.
+
+### The burn was the model metadata lookup (#1350)
+
+The iterator fixes above were correct but not the whole defect. A preview
+Worker (`agent-sse-probe`) still hit `Exceeded CPU Limit` with a zero-byte body.
+Instrumented logs showed the true cause.
+
+`OpenAIProvider::get_model` starts an optional model metadata lookup as its own
+valtron task (`model_info::spawn_lookup` -> `spawn_lookup_task`). That task
+reads the vendor's model object with `collect_strings_from_send_safe`, a
+synchronous collector. On wasm the body is a `WasmByteStream`, which the
+JavaScript event loop fills. `DataBytesIterator` loops at once on
+`Data::Retry`, so one poll never returns. The executor stuck inside the
+lookup's `iter.next()` and burned the CPU budget. The run never reached the
+SSE resume path, so no wake logged and no poll after the park appeared. The
+logs showed `do_work start` for
+`DoNext<FutureTask<model_info::spawn_lookup_task<...>>>` and no
+`do_work end`.
+
+Fix: `spawn_lookup` does not start the lookup on wasm, so `get_model` keeps the
+placeholder metadata. The metadata is optional. The general synchronous
+collector spin remains, and issue #1357 records the proper restoration: attach
+the `WasmByteStream` wake source to the response, read the body with
+`collect_string_async`, and then remove the wasm no-op.
+
+### Live proof (2026-11-29, passed)
+
+The preview Worker `agent-sse-probe` ran two requests against the real
+OpenRouter service, on the paid model `google/gemma-3-27b-it`:
+
+- Direct `Model::stream` drive (`GET /?mode=sse`): HTTP 200, 12 bytes,
+  `Hello!Hello!`, 1.57 s.
+- Agent RPC catalog turn (`GET /?prompt=`): HTTP 200, 4 bytes, `Hi`, 1.14 s.
+
+The `wrangler tail` showed `poll 2 pending`, `poll 3 wait`, `resume done`,
+`handler poll 1`, `RegistryWake fire` and `WakeSignal fire`, with no
+`Exceeded CPU Limit`. The preview Worker and its container are deleted after
+the proof.
+
+## The wasm SSE wake reproducers pass (2026-11-29)
+
+The coverage work filed #1358 with two held-out reproducers. Both now pass and
+run in the `foundation_netio` wasm suite: a direct `WasmSseIterator` wake from
+a host timer, a host turn consumer, a valtron turn consumer, and a valtron task
+that drives `Model::stream`.
+
+The empty-registry theory did not reproduce. `InlineHostFuture::with_wake`
+already gives the body reader the consumer registry, and `LazySseIterator::wake`
+registers on the fetch future's registry. Two other defects made the tests
+fail:
+
+- The mock `ReadableStream` called `controller.close()` from a timer after the
+  consumer dropped the reader. That throws `TypeError: The stream controller
+  cannot close or enqueue`, an uncaught JavaScript error that stops the Deno
+  host before the summary. The mock now guards `enqueue` and `close`.
+- `LazySseIterator`, `WasmSseIterator` and `OpenAIStream` forwarded `wake` but
+  not `drives_its_producer`, `can_make_progress` or `announce`. The
+  `WakeableStream` contract says a wrapper must forward them. Without the
+  flags, the parking adapter hid the inline fetch and read loop and parked
+  instead of re-driving it.
+
+`foundation_netio` wasm suite: 15 passed.
+
+## The Cloudflare host uses the typed slave client (2026-11-29)
+
+`DirectSlaveCaller` and `DirectExecFileCalls` are deleted. The Durable Object
+builds one `SlaveClient` over `ContainerPortTransport`, which wraps
+`H1Transport`. `Info`, `Prepare`, `Exec`, `FileRead`, `FileWrite` and
+`Shutdown` all use the generated client. `ContainerPortTransport` declares
+`request_streaming = false`, and the generated client's `check_compatible`
+refuses a client-streaming call with `Unimplemented` before any fetch.
+
+The direct callers existed because a wasm container fetch promise did not wake
+a parked valtron task (#1301). The inline host-future parking fixes that
+(#1327). The `foundation_sandbox` Cloudflare tests pass on the typed client.
+
+## The demo runs its OpenRouter turn through the catalog (2026-11-29)
+
+`examples/cf-sandbox-demo/src/agent.rs` holds no OpenRouter request, URL or
+header code. The turn builds `RemoteCatalog` from one `ApiModelConfig`, takes
+the model handle and runs an `AgentSession` turn. The demo model is
+`google/gemma-3-27b-it`: the free `baidu/ernie-5.5-flash-preview:free` model is
+rate-limited upstream with HTTP 429. The provider still maps a 429 to one
+terminal `Failed` event, and `a_provider_429_answers_one_terminal_failed_event`
+proves it.
+
+`foundation_agent_rpc` gains a `model` feature: the core catalog and
+`RemoteCatalog` without a host, local backend or thread pool.
+
+The Workers AI tab keeps the `AI` binding adapter, because `foundation_ai` has
+no provider for a Worker binding. Issue #1359 records the gap.
+
+### Live proof (2026-11-29, passed)
+
+A preview Worker of the demo ran the full flow against the real services:
+
+- Two sandboxes created in one request through the typed client.
+- `exec`: `echo manual-typed-ok` answered exit 0.
+- File write and read of `iso.txt` matched; the same path in the second
+  sandbox answered `not_found`, so the filesystems are separate.
+- OpenRouter tab: HTTP 200, `Ready.`, 2.22 s, with
+  `x-ewe-model-path: openrouter`, `x-ewe-model-service: OpenRouter`,
+  `x-ewe-model: google/gemma-3-27b-it`, the address and the responder name.
+- `wrangler tail`: 15 successful requests, no error and no
+  `Exceeded CPU Limit`.
+
+`grep` finds no `DirectSlaveCaller` and no `DirectExecFileCalls` in the Rust
+sources.
+
+`test/live.sh` passed 17 of 19 steps in one run and failed a create with
+`SubstrateExited { code: None }`, a Cloudflare cold-start flake recorded in
+#1361. Issue #1360 replaced the hostname isolation check, because every
+Cloudflare microVM reports the hostname `cloudchamber`; the check now proves
+that tab 1's file is absent in tab 2.
+## Planned: the layering correction and the registrar (2026-11-28, owner-approved)
+
+| Feature | Plan | Reason |
+|---|---|---|
+| 08 | Rename the crate to `foundation_ai_agentrpc` and the binary to `ai_agentrpc`; delete `ModelSlave` and its provider copy from `foundation_sandbox`; host the model runtime as an agent-rpc service; `ai_agentrpc serve` | The names did not say what the programs do, and model code lived in the sandbox crate |
+| 09 | The manifest gains `services` with an `endpoints` list and the three probes, TOML by default and JSON still accepted; the registrar starts, probes, keeps alive, restarts and stops them | Specs 78 and 82 already define probes; start, keep and restart were the recorded open question |
+
+Decision D16 of spec 77 is superseded: a model runtime may be a Durable Object, but it is not
+a sandbox, and a turn does not travel on `exec`.

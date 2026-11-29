@@ -2188,3 +2188,18 @@ The iPhone 17 simulator still logs a Core Animation transaction diagnostic durin
 The Apple renderer review uses the integrated package and the separate Todo application checks.
 The command fixture proves that the host receives one haptic command.
 The iOS code maps it to the platform feedback generator. The simulator does not prove physical vibration.
+
+## Native release public check tools
+
+The recovery uploads the approved files and makes the release public.
+The starter jobs then fail because Mise installs unused development tools.
+Stable Cargo rejects the nightly code-generation setting during these installations.
+Set `MISE_AUTO_INSTALL=false` and install only the required pinned tools.
+Select the stable Rust version from `ci/release-rust-toolchain` and use the `uat` profile.
+A Mise environment removes the nightly backend settings in child commands.
+Run public checks in a separate workflow with read-only permissions.
+[Starter issue](https://github.com/ewe-studios/ewe_platform/issues/1297)
+
+The publisher verifies the signatures with a temporary GnuPG home.
+GnuPG warns about the directory permissions. The recovery completes.
+[GnuPG permissions issue](https://github.com/ewe-studios/ewe_platform/issues/1295)

@@ -22,12 +22,24 @@ use crate::shared::spec::SandboxSpec;
 use crate::shared::unpack::{UnpackOptions, UnpackReport};
 use crate::shared::{BoxByteStream, BoxFuture, ByteStream};
 
+/// Wraps the typed slave calls with a host-direct implementation.
+///
+/// The control plane stores the typed `SlaveClient` in a record. A host whose
+/// container fetch parks under valtron supplies a factory that wraps that
+/// client, so `Exec` and `FileRead` run on the host coroutine instead.
+pub trait CallsFactory: Send + Sync + 'static {
+    /// The calls of one ready sandbox.
+    fn calls(&self, client: Arc<dyn ExecFileCalls>) -> Arc<dyn ExecFileCalls>;
+}
+
 #[cfg(feature = "control")]
 pub mod create;
 #[cfg(feature = "control")]
 pub mod handle;
 #[cfg(feature = "control")]
 pub mod manager;
+#[cfg(feature = "control")]
+pub mod probe;
 #[cfg(feature = "control")]
 pub mod record;
 #[cfg(feature = "control")]
@@ -47,7 +59,15 @@ pub use handle::{
 #[cfg(feature = "control")]
 pub use manager::{DropPolicy, ManagerConfig, SandboxIdPolicy, SandboxManager};
 #[cfg(feature = "control")]
-pub use record::{MemoryRecordStore, RecordState, RecordStore, SandboxRecord, StopGate};
+pub use probe::{
+    ClientSlaveCaller, HostSlaveProbe, ProbeAnswer, ProbeCall, ProbeRequest, SlaveCaller,
+    SlaveProbe,
+};
+#[cfg(feature = "control")]
+pub use record::{
+    DeferredRecord, MemoryRecordStore, RecordState, RecordStore, RecordWriter, SandboxRecord,
+    StopGate, StoreRecordWriter,
+};
 #[cfg(feature = "control")]
 pub use service::{authorize, ControlService, DisabledControl, SandboxRpcClient};
 #[cfg(feature = "control")]
@@ -158,6 +178,9 @@ pub struct SandboxInfo {
     pub expires_at_unix_ms: Option<u64>,
     /// What the slave reports, when the control plane reached it.
     pub slave: Option<SlaveInfo>,
+    /// The labels of the sandbox spec.
+    #[serde(default)]
+    pub labels: std::collections::BTreeMap<String, String>,
     /// The image manifest, when the root came from a named image (feature 12).
     #[serde(default)]
     pub manifest: Option<crate::shared::images::ImageManifest>,
@@ -185,6 +208,36 @@ pub trait SandboxProvider: Send + Sync + 'static {
 
     /// Creates one sandbox and reports its progress.
     fn create_with_progress(&self, spec: SandboxSpec) -> CreateStream;
+
+    /// Creates one sandbox and reports its progress, with the record work on
+    /// this host future.
+    ///
+    /// The default keeps the record work in the create task, as
+    /// [`Self::create_with_progress`] does. A provider whose record store has
+    /// foreign input/output overrides it: a DO storage promise settles only on
+    /// the host coroutine, so the create task must not await it. Such a provider
+    /// writes the record here, and the create task only defers later writes to the
+    /// host [`RecordWriter`].
+    ///
+    /// The result also carries the slave probe, when the provider has one. The
+    /// caller must drive it while it reads the stream: the create task asks for
+    /// each `Info` and `Prepare` call, and the host runs the call on its own
+    /// async task.
+    ///
+    /// # Errors
+    /// The error of the record work. A failure writes no record.
+    #[cfg(feature = "control")]
+    fn create_on_host(
+        &self,
+        spec: SandboxSpec,
+    ) -> BoxFuture<'_, SandboxResult<create::HostCreate>> {
+        send_box(async move {
+            Ok(create::HostCreate {
+                stream: self.create_with_progress(spec),
+                probe: None,
+            })
+        })
+    }
 
     /// Finds a live sandbox.
     fn get(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>>;

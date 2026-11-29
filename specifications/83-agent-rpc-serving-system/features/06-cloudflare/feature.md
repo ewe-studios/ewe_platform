@@ -1,6 +1,6 @@
 ---
 feature: "Cloudflare Host"
-description: "The agent-rpc Cloudflare target as two artifacts: a thin wasm agent orchestrator on Workers, and the full native model-server agent-rpc in a Cloudflare container. Container control and deployment come from spec 77; this feature builds the agent-rpc Worker on top of them."
+description: "The agent-rpc Cloudflare target as two artifacts: a thin wasm agent orchestrator on Workers, and the full native model-server `ai_agentrpc` in a Cloudflare container. Container control and deployment come from spec 77; this feature builds the agent-rpc Worker on top of them."
 status: "pending"
 priority: "high"
 depends_on: ["77-foundation-platform-sandbox", "05-worker-host-and-web-client", "07-pluggable-agent-rpc", "00-foundation", "01-agent-rpc"]
@@ -10,8 +10,8 @@ last_updated: 2026-11-15
 author: "Main Agent"
 tasks:
   completed: 0
-  uncompleted: 3
-  total: 3
+  uncompleted: 4
+  total: 4
   completion_percentage: 0
 ---
 
@@ -27,8 +27,8 @@ and identifiers stay as they are._
 (RPC); Transport Layer Security (TLS); mutual TLS (mTLS); Hypertext Transfer Protocol (HTTP);
 HTTP version 2 (H2); WebSocket (WS); Representational State Transfer (REST); application
 programming interface (API); continuous integration and continuous delivery (CI/CD); foreign
-function interface (FFI); Durable Object (DO); AeroSpace and Defence Industries Association of
-Europe (ASD), the owner of the STE standard ASD-STE100.
+function interface (FFI); Durable Object (DO); Unix domain socket (UDS); AeroSpace and Defence
+Industries Association of Europe (ASD), the owner of the STE standard ASD-STE100.
 
 ## Glossary
 
@@ -37,7 +37,7 @@ Europe (ASD), the owner of the STE standard ASD-STE100.
 | Worker | A Cloudflare Worker: a wasm program that answers HTTP `fetch` events. One thread, about 128 MB of memory. |
 | Thin orchestrator | The agent layer on a Worker, with remote models only. Feature 05 calls it the Worker host. |
 | Durable Object | A Cloudflare object with an identity and its own storage. One DO instance runs one agent instance. |
-| Containers | The Cloudflare product that runs a normal Linux container. The full native agent-rpc runs there. |
+| Containers | The Cloudflare product that runs a normal Linux container. The full native `ai_agentrpc` runs there. |
 | Workers AI | Cloudflare's hosted model service. |
 | F24 wasm transport | The `foundation_connectrpc` client transport over `fetch`: `H1Transport` over a `DynNetClient`. It needs no type of its own; spec 85 makes the wasm client stream, and `H1Transport` is the same transport on every target. |
 | `dispatch_cf` | The `foundation_http` function that hands a Worker `fetch` event to a router. |
@@ -56,9 +56,9 @@ shape. The runtime substrate of each shape is a spec 77 surface.
    Worker. Feature 05 serves them through `foundation_http::wasm::dispatch_cf` and
    `foundation_connectrpc::shared::Router`.
 
-2. **Cloudflare container: the full native model-server agent-rpc.** A long-running Linux
-   container has enough memory and CPU for `foundation_agent_rpc` and llama.cpp CPU
-   inference. This is the `01-agent-rpc` binary in a container image, **not** wasm.
+2. **Cloudflare container: the full native model-server `ai_agentrpc`.** A long-running Linux
+   container has enough memory and CPU for `foundation_ai_agentrpc` and llama.cpp CPU
+   inference. This is the `ai_agentrpc` binary in a container image, **not** wasm.
 
 ### What this feature does not own
 
@@ -70,7 +70,7 @@ shape. The runtime substrate of each shape is a spec 77 surface.
   same deployer.
 - **Container control.** Spec 77 feature 07 owns `ContainerControl` and `ContainerHandle` on
   Cloudflare. Spec 77 feature 10 owns them on Docker. This feature uses the handle to start
-  the agent-rpc server and to send it commands.
+  the `ai_agentrpc` server and to send it commands.
 
 ### A Durable Object name includes the scope
 
@@ -88,18 +88,18 @@ graph LR
     S77D[77/08 deployer<br/>CloudflareDeployer, DeploymentPlan] --> DEPLOY[Deploy the agent-rpc Worker]
     S77CF --> HOST[83/06 agent-rpc Worker<br/>host, routes, model path]
     DEPLOY --> HOST
-    HOST --> RUN[Start the native agent-rpc<br/>through ContainerHandle]
+    HOST --> RUN[Start the native ai_agentrpc<br/>through ContainerHandle]
 ```
 
 _Wait for spec 77 features 07 and 08 before this feature starts._
 
 | This feature needs | From spec 77 | Use here |
 |---|---|---|
-| A live container handle | `ContainerControl::start`, `ContainerHandle` | Start the native agent-rpc container and observe it. |
+| A live container handle | `ContainerControl::start`, `ContainerHandle` | Start the native `ai_agentrpc` container and observe it. |
 | A port request | `ContainerHandle::fetch` | Send Connect requests to the native server inside the container. |
 | A command | `ContainerHandle::exec`, `signal`, `stop`, `destroy` | Control the native server lifecycle. |
 | A deploy | `CloudflareDeployer::deploy` with a `DeploymentPlan` | Deploy the agent-rpc Worker with its DO class, bindings, secrets and container. |
-| An image | `ContainerImage` in `DeploymentPlan` | Set the image tag of the native agent-rpc. |
+| An image | `ContainerImage` in `DeploymentPlan` | Set the image tag of the native `ai_agentrpc`. |
 | The controls | `CloudflarePlatform` (spec 77 requirements section 6.0, feature 07 section 6.4.1) | The Worker builds the wrapper, and the DO and the Worker take `&CloudflarePlatform`. They never build a container control or a sandbox provider of their own. |
 
 The wrapper is the rule of the owner direction of 2026-11-15: a caller gets a handle and uses
@@ -147,7 +147,7 @@ available for both Workers.
 
 ## Requirements
 
-1. **Thin wasm orchestrator build target in `foundation_agent_rpc`.**
+1. **Thin wasm orchestrator build target in `foundation_ai_agentrpc`.**
    - A `wasm` feature and a `crate-type = ["cdylib"]` target produce the Worker entry: the
      agentic layer and the Workers AI provider, served through
      `foundation_http::wasm::dispatch_cf` and `foundation_connectrpc::shared::Router`
@@ -155,13 +155,13 @@ available for both Workers.
      stays unavailable, as spec 83 records).
    - The native full model-server build does not change.
 
-2. **Worker-as-client fetch transport (the remote agent-rpc variant).**
+2. **Worker-as-client fetch transport (the remote `ai_agentrpc` variant).**
    - Implement `foundation_connectrpc::shared::transport::wasm` so the thin orchestrator can
-     act as a Connect **client** to a remote native agent-rpc. Use it when a custom model is
+     act as a Connect **client** to a remote native `ai_agentrpc`. Use it when a custom model is
      necessary instead of Workers AI.
 
-3. **The agent-rpc container through the spec 77 handle.**
-   - Build a `ContainerSpec` for the native agent-rpc image. Start it with
+3. **The `ai_agentrpc` container through the spec 77 handle.**
+   - Build a `ContainerSpec` for the native `ai_agentrpc` image. Start it with
      `ContainerControl::start`.
    - Send a Connect request to the native server with `ContainerHandle::fetch`. The response
      body is a stream.
@@ -179,6 +179,33 @@ available for both Workers.
    - A Workers AI stream is a `Stream`. No code reads a whole response into memory. The Worker
      uses generated request and response types, not hand-written JSON.
 
+6. **The `ai_agentrpc serve` command.**
+   - `ai_agentrpc serve` starts `NativeHost` with a model source (`Gguf` from a file path or
+     an API provider), an endpoint and a token policy. Every value comes from the manifest or
+     the environment.
+   - The binary also keeps its `keys` commands.
+   - The server answers `CreateInstance`, `ChatStream` and `GetCapabilities`.
+
+7. **The container service entry.**
+   - The image manifest declares one service, `ai-agentrpc`, with its command, user, current
+     directory, environment, endpoints, probes, restart policy and log cap. Spec 92 feature 09
+     defines the fields.
+   - The endpoints are a Unix domain socket (UDS), `/run/ewe/ai-agentrpc.sock`, and a TCP
+     address, `0.0.0.0:8080`.
+   - **No token and no TLS between processes inside one container.** The container is the
+     trust boundary. The token stays only on the external edge, from the Worker or the Durable
+     Object (DO) to `agent-slave`.
+   - The registrar starts the service, probes it, keeps it alive and stops it (spec 92 feature
+     09).
+
+8. **Four image layers.**
+   - `ewe-platform-ci`: the existing image.
+   - `ewe-model-base`: the llama.cpp binaries and the pinned GPT-Generated Unified Format
+     (GGUF) files. Built once on native amd64, and published by the existing Docker Hub
+     workflow.
+   - `ai_agentrpc`: a thin `FROM ewe-model-base` layer with the binary.
+   - The demo sandbox: a thin `FROM ai_agentrpc` layer.
+
 ---
 
 ## Architecture (COMPREHENSIVE)
@@ -187,7 +214,7 @@ available for both Workers.
 
 - **Two artifacts, one agentic core.** The agentic layer (`foundation_ai::agentic`) is the
   shared brain. It compiles to wasm for the Worker and to native code for the container. Only
-  the model backend differs: Workers AI or a remote agent-rpc on the Worker; llamacpp or
+  the model backend differs: Workers AI or a remote `ai_agentrpc` on the Worker; llamacpp or
   Candle in the container.
 - **Fetch-native edge.** A Worker's only I/O is `fetch` and WebSocket. `00-foundation`
   already wired `FetchHttpClient` (behind `wasm-fetch`) and
@@ -212,7 +239,7 @@ graph TD
     end
 
     subgraph Container[Cloudflare container - native]
-        ARPC[foundation_agent_rpc<br/>full model server]
+        ARPC[foundation_ai_agentrpc<br/>full model server]
         LLAMA[llamacpp / Candle]
     end
 
@@ -222,7 +249,7 @@ graph TD
     CLI[Client] -->|Connect/gRPC-Web over fetch/WS| CF
     CF --> ROUTER --> ORCH
     ORCH --> WAI -->|env.ai.run / REST| AI[Workers AI]
-    ORCH -.->|remote agent-rpc via TRANS| ARPC
+    ORCH -.->|remote ai_agentrpc via TRANS| ARPC
     ARPC --> LLAMA
     S77C -->|ContainerHandle| ARPC
     S77D -->|DeploymentPlan| Worker
@@ -235,7 +262,7 @@ _The diagram shows the two Cloudflare shapes and the two spec 77 surfaces that s
 
 | # | Crate | Change | Why (verified) | Task |
 |---|-------|--------|----------------|------|
-| 1 | `foundation_agent_rpc` | Add the `wasm` feature and the cdylib target for the thin orchestrator | New build target | 05 T21 |
+| 1 | `foundation_ai_agentrpc` | Add the `wasm` feature and the cdylib target for the thin orchestrator | New build target | 05 T21 |
 | 2 | `foundation_http` | None (use the existing code) | `wasm::{serve_cf, dispatch_cf}` already exist | 05 T21 |
 | 3 | `foundation_connectrpc` | No change: spec 85 landed the wasm transport (`H1Transport` over `DynNetClient`); the F24 items are met. | — | spec 85 T2 and T5 |
 | 4 | `foundation_netio` | None (use the existing code) | `FetchHttpClient` and `HttpClientBuilder` already exist (wired by `00-foundation`) | 05 T19 |
@@ -244,7 +271,7 @@ _The diagram shows the two Cloudflare shapes and the two spec 77 surfaces that s
 
 ### Component Details
 
-1. **Thin orchestrator** (`foundation_agent_rpc`, `wasm` feature)
+1. **Thin orchestrator** (`foundation_ai_agentrpc`, `wasm` feature)
    - **Purpose**: the Worker entry: the agentic layer and the Workers AI provider, with no
      local model, served as Connect and gRPC-Web over `dispatch_cf`.
    - **Interfaces**: a `#[cfg(target_family = "wasm")]` entry that wires the
@@ -252,15 +279,51 @@ _The diagram shows the two Cloudflare shapes and the two spec 77 surfaces that s
 
 2. **Connect fetch transport** (`foundation_connectrpc::shared::transport::wasm`)
    - **Purpose**: a `Transport` implementation over `FetchHttpClient`. It lets the thin
-     orchestrator act as a Connect client to a remote native agent-rpc.
+     orchestrator act as a Connect client to a remote native `ai_agentrpc`.
 
 3. **Agent-rpc container** (spec 77 `ContainerControl` and `ContainerHandle`)
-   - **Purpose**: start the native agent-rpc image, then send Connect requests to it.
+   - **Purpose**: start the native `ai_agentrpc` image, then send Connect requests to it.
    - **Interfaces**: `ContainerSpec`, `ContainerHandle::fetch`, `ContainerHandle::exec`,
      `ContainerHandle::stop`.
-   - **Image**: `agent-slave` is PID 1, and the slave starts the native agent-rpc server.
-     So the container has the same shape as on a Docker host (spec 77 feature 10), and
-     `exec` is available.
+   - **Image**: the registrar is the entry point. It starts the declared services,
+     `agent-slave` and `ai-agentrpc` (spec 92 feature 09). `agent-slave` is not a supervisor
+     and starts no second process. The container has the same shape as on a Docker host
+     (spec 77 feature 10), and `exec` is available.
+
+   **Four image layers.**
+
+   | Layer | Content | Build |
+   |---|---|---|
+   | `ewe-platform-ci` | The existing continuous integration (CI) image. | Exists. |
+   | `ewe-model-base` | The llama.cpp binaries and the pinned GGUF files. | Once, on native amd64. The existing Docker Hub workflow publishes it. |
+   | `ai_agentrpc` | The `ai_agentrpc` binary, in a thin `FROM ewe-model-base` layer. | Each release. |
+   | demo sandbox | The demo, in a thin `FROM ai_agentrpc` layer. | Each release. |
+
+   **The container service entry.** The image manifest declares the services that the
+   registrar starts. The entry for the model server is:
+
+   ```toml
+   [[entries.services]]
+   name = "ai-agentrpc"
+   command = ["/usr/local/bin/ai_agentrpc", "serve", "--config", "/etc/ewe/model.toml"]
+   user = "ewe"
+   cwd = "/workspace"
+   env = { EWE_MODEL_DIR = "/models" }
+   restart = "on-failure"
+   log_cap_bytes = 1048576
+
+   [[entries.services.endpoints]]
+   kind = "unix"
+   path = "/run/ewe/ai-agentrpc.sock"
+
+   [[entries.services.endpoints]]
+   kind = "tcp"
+   address = "0.0.0.0:8080"
+   ```
+
+   The `agent-slave` process is a second declared service. Its endpoint is the slave port
+   1024 in the container (spec 77 section 2.5). No service entry carries a token. The
+   container is the trust boundary.
 
 4. **Agent-rpc deployment plan** (spec 77 `DeploymentPlan` and `CloudflareDeployer`)
    - **Purpose**: declare the agent-rpc Worker and its container, then deploy it.
@@ -275,7 +338,7 @@ sequenceDiagram
     participant W as Worker (thin orchestrator)
     participant A as Workers AI
     participant S as ContainerHandle (77)
-    participant N as Native agent-rpc
+    participant N as Native ai_agentrpc
     C->>W: Connect/gRPC-Web request (fetch/WS)
     W->>A: env.ai.run(model, prompt), stream
     A-->>W: token stream
@@ -293,7 +356,7 @@ _The diagram shows one streamed answer through the Worker, from Workers AI or fr
 1. The client sends a Connect or gRPC-Web request to the Worker over fetch or WebSocket. There
    is no H2.
 2. The thin orchestrator calls Workers AI with the agentic-layer prompt. It calls the native
-   agent-rpc through the F24 transport when the request names a custom model.
+   `ai_agentrpc` through the F24 transport when the request names a custom model.
 3. Tokens stream back through the Worker to the client. No step buffers them.
 
 ### Interface Definitions
@@ -301,7 +364,7 @@ _The diagram shows one streamed answer through the Worker, from Workers AI or fr
 **Public APIs (Rust, proposed):**
 
 ```rust
-// foundation_agent_rpc: thin orchestrator entry
+// foundation_ai_agentrpc: thin orchestrator entry
 #[cfg(target_family = "wasm")]
 pub fn wasm_worker_entry(env: Env) -> CfServe; // wires Router into dispatch_cf
 
@@ -310,7 +373,7 @@ pub fn wasm_worker_entry(env: Env) -> CfServe; // wires Router into dispatch_cf
 // HttpClientBuilder::build() gives (FetchHttpClient on wasm).
 pub type WasmTransport = foundation_connectrpc::H1Transport;
 
-// foundation_agent_rpc: the agent-rpc container, through the spec 77 handle
+// foundation_ai_agentrpc: the `ai_agentrpc` container, through the spec 77 handle
 pub struct AgentContainer { pub handle: ContainerHandle }
 
 impl AgentContainer {
@@ -321,7 +384,7 @@ impl AgentContainer {
     pub async fn stop(&self, grace: Duration) -> SandboxResult<SubstrateExit>;
 }
 
-// foundation_agent_rpc: the agent-rpc deployment plan
+// foundation_ai_agentrpc: the `ai_agentrpc` deployment plan
 pub fn agent_rpc_plan(config: &AgentRpcConfig) -> DeploymentPlan;
 ```
 
@@ -337,7 +400,7 @@ pub fn agent_rpc_plan(config: &AgentRpcConfig) -> DeploymentPlan;
 ### Security Considerations
 
 - Workers AI auth uses the Worker's bound secrets. Never put a token in the bundle.
-- Cloudflare ends TLS in front of a Worker, so a Worker cannot run agent-rpc's own mTLS.
+- Cloudflare ends TLS in front of a Worker, so a Worker cannot run `ai_agentrpc`'s own mTLS.
   Client auth on a Worker is a signed secret sent as a bearer credential, or Cloudflare's own
   mTLS (`request.cf.tlsClientAuth`), through the `ClientAuth` providers of spec 81 feature 00
   ([auth.md](../../../completed/81-foundation-auth/features/00-foundation-auth/auth.md) section 8).
@@ -375,12 +438,12 @@ pub fn agent_rpc_plan(config: &AgentRpcConfig) -> DeploymentPlan;
 
 ### Files to Create/Modify
 
-- `backends/foundation_agent_rpc/Cargo.toml` and `src/host/worker/orchestrator.rs`: the thin
+- `backends/foundation_ai_agentrpc/Cargo.toml` and `src/host/worker/orchestrator.rs`: the thin
   orchestrator cdylib entry, behind the `worker` feature (the same gate as feature 05).
-- `backends/foundation_agent_rpc/src/cloudflare/container.rs`: `AgentContainer` over the spec
+- `backends/foundation_ai_agentrpc/src/cloudflare/container.rs`: `AgentContainer` over the spec
   77 handle.
-- `backends/foundation_agent_rpc/src/cloudflare/plan.rs`: `agent_rpc_plan`.
-- `backends/foundation_agent_rpc/tests/cloudflare/{orchestrator,plan,container}.rs`, modules of
+- `backends/foundation_ai_agentrpc/src/cloudflare/plan.rs`: `agent_rpc_plan`.
+- `backends/foundation_ai_agentrpc/tests/cloudflare/{orchestrator,plan,container}.rs`, modules of
   the crate's one test binary, registered in `tests/mod.rs` (root rule 7).
 
 This feature adds no file to `foundation_deployment_cloudflare`. Spec 77 owns that crate.
@@ -390,14 +453,19 @@ This feature adds no file to `foundation_deployment_cloudflare`. Spec 77 owns th
 - [ ] **T4: end to end, thin orchestrator on Workers.** Stream a Workers AI answer over
       Connect and gRPC-Web (miniflare locally, then Cloudflare). This task is built on feature
       05 T21. The red test is the whole chain.
-- [ ] **T5: end to end, remote agent-rpc over F24.** The thin orchestrator calls a remote
-      native agent-rpc as a Connect client. This task is built on spec 85's transport. The red test
+- [ ] **T5: end to end, remote `ai_agentrpc` over F24.** The thin orchestrator calls a remote
+      native `ai_agentrpc` as a Connect client. This task is built on spec 85's transport. The red test
       is the full round-trip.
-- [ ] **T6: end to end, native agent-rpc in a Cloudflare container.** Deploy the agent-rpc
+- [ ] **T6: end to end, native `ai_agentrpc` in a Cloudflare container.** Deploy the agent-rpc
       Worker with the spec 77 deployer. Start the native server with the spec 77 handle. The
       containerized model server round-trips its model path.
+- [ ] **T7: `ai_agentrpc serve` and the container service entry.** Start `NativeHost` from a
+      manifest entry, with a `Gguf` file or an API provider, and with the two endpoints. The
+      registrar starts and probes it (spec 92 feature 09). The red test asks `GetCapabilities`
+      through the container port. This task builds on spec 92 feature 08 T4.
 
-T1 and T2 were replaced by feature 05 T21 and T19. T3 moved to spec 77 feature 08.
+T1 and T2 were replaced by feature 05 T21 and T19. T3 moved to spec 77 feature 08. T7 builds
+on the rename and the `serve` command of spec 92 feature 08.
 
 ## Testing
 
@@ -408,9 +476,9 @@ T1 and T2 were replaced by feature 05 T21 and T19. T3 moved to spec 77 feature 0
    - When: a Connect unary request is dispatched
    - Then: a typed response round-trips, and gRPC-Web also works (no H2 trailers)
 
-2. **Remote agent-rpc through F24**
+2. **Remote `ai_agentrpc` through F24**
    - Given: the fetch transport is implemented
-   - When: the orchestrator calls a remote native agent-rpc
+   - When: the orchestrator calls a remote native `ai_agentrpc`
    - Then: the Connect client round-trips over `FetchHttpClient`
 
 3. **Agent-rpc plan**
@@ -430,32 +498,32 @@ T1 and T2 were replaced by feature 05 T21 and T19. T3 moved to spec 77 feature 0
    - Then: the result is `UnsupportedCapability { capability: "exec" }`, and no exec call
      reaches the container
 
-6. **End to end (Worker with Workers AI, and remote agent-rpc)**
+6. **End to end (Worker with Workers AI, and remote `ai_agentrpc`)**
    - Given: a deployed Worker and a model source
    - When: a client streams a chat
    - Then: tokens arrive unbuffered over Connect or gRPC-Web
 
 ### Test files
 
-- `backends/foundation_agent_rpc/tests/cloudflare/orchestrator.rs`
-- `backends/foundation_agent_rpc/tests/cloudflare/plan.rs`
-- `backends/foundation_agent_rpc/tests/cloudflare/container.rs`
+- `backends/foundation_ai_agentrpc/tests/cloudflare/orchestrator.rs`
+- `backends/foundation_ai_agentrpc/tests/cloudflare/plan.rs`
+- `backends/foundation_ai_agentrpc/tests/cloudflare/container.rs`
 
 ### Local run commands
 
 ```bash
 rustup target add wasm32-unknown-unknown   # one time
-cargo check -p foundation_agent_rpc --no-default-features --features worker --target wasm32-unknown-unknown
-cargo test -p foundation_agent_rpc --features testing --profile uat cloudflare::
+cargo check -p foundation_ai_agentrpc --no-default-features --features worker --target wasm32-unknown-unknown
+cargo test -p foundation_ai_agentrpc --features testing --profile uat cloudflare::
 ```
 
 ## Success Criteria
 
-- [ ] All 3 tasks completed, each with one red-to-green test
+- [ ] All 4 tasks completed, each with one red-to-green test
 - [ ] The thin orchestrator serves Connect and gRPC-Web on a Worker and streams a Workers AI
-      answer, or a remote agent-rpc answer
+      answer, or a remote `ai_agentrpc` answer
 - [ ] The F24 fetch transport lets the orchestrator act as a Connect client
-- [ ] The full model-server agent-rpc runs in a Cloudflare container, started and controlled
+- [ ] The full model-server `ai_agentrpc` runs in a Cloudflare container, started and controlled
       through the spec 77 handle
 - [ ] The agent-rpc Worker deploys through the spec 77 `CloudflareDeployer`
 - [ ] No installer involvement in Cloudflare deployment
@@ -473,8 +541,9 @@ one design, the tasks map like this:
 | T2: Connect fetch transport (was `WasmFetchTransport`) | **Replaced** | Feature 05 T19 and spec 85 T1 to T4: the wasm client streams, and the transport stays `H1Transport`. |
 | T3: Sandboxes and Containers in `foundation_deployment_cloudflare` | **Moved** | Spec 77 feature 08: `CloudflareDeployer`, `DeploymentPlan` and the two adapters. |
 | T4: end to end on Workers with Workers AI | **Stays here**, built on feature 05 T21 | The `cf-agent-rpc` example of feature 05 is its base. |
-| T5: end to end, Worker to a remote native agent-rpc | **Stays here**, built on feature 05 T19 | |
-| T6: end to end, native agent-rpc in a Cloudflare container | **Stays here**, on the spec 77 handle and deployer | |
+| T5: end to end, Worker to a remote native `ai_agentrpc` | **Stays here**, built on feature 05 T19 | |
+| T6: end to end, native `ai_agentrpc` in a Cloudflare container | **Stays here**, on the spec 77 handle and deployer | |
+| T7: `ai_agentrpc serve` and the container service entry | **Stays here**, on spec 92 features 08 and 09 | |
 
 So `depends_on` of this feature is 00, 01, 05, 07 and 77.
 
@@ -483,7 +552,7 @@ So `depends_on` of this feature is 00, 01, 05, 07 and 77.
 | Phase | What happens | Spec 77 call |
 |---|---|---|
 | Deploy | The plan names the container image and the container settings. The deployer builds or pulls the image, updates the container app and promotes the Worker version. | `CloudflareDeployer::deploy` |
-| Start | The DO starts its container. The native agent-rpc starts as on any machine (feature 04, hosts.md section 4). | `ContainerControl::start`, then `ContainerHandle::info` |
+| Start | The DO starts its container. The native `ai_agentrpc` starts as on any machine (feature 04, hosts.md section 4). | `ContainerControl::start`, then `ContainerHandle::info` |
 | Command | The DO sends a Connect request to the native server port. | `ContainerHandle::fetch` |
 | Update | Deploy a new image tag. Open question 1 covers how traffic moves. | `CloudflareDeployer::deploy` |
 | Stop | The DO stops the container with a grace period. The native host shuts down with its `shutdown_grace`. | `ContainerHandle::stop` |

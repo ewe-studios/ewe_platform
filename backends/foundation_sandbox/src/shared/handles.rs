@@ -90,6 +90,14 @@ pub trait ExecFileCalls: Send + Sync + 'static {
 
     /// Ends an unpack without applying it.
     fn unpack_abort(&self, request: UnpackAbortRequest) -> BoxFuture<'_, SandboxResult<()>>;
+
+    /// Asks the slave to stop. The substrate stop follows even when this fails.
+    ///
+    /// The default does nothing. A nested child's calls go to its parent, and a
+    /// host with no slave client needs no call.
+    fn shutdown(&self, _grace_ms: u32) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 /// The operations behind one [`ExecHandle`].
