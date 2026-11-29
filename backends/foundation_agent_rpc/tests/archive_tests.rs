@@ -398,7 +398,10 @@ fn a_worker_kek_sealer_writes_and_opens_an_archive() {
         decoder.read_to_end(&mut plain).is_err(),
         "the object is not a plain gzip body"
     );
-    assert_eq!(open_lines(&archive, &report.key, &stored).unwrap(), lines(&documents));
+    assert_eq!(
+        open_lines(&archive, &report.key, &stored).unwrap(),
+        lines(&documents)
+    );
 }
 
 /// A blob store that refuses every write.

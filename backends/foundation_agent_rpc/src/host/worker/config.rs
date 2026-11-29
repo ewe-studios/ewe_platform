@@ -191,13 +191,8 @@ impl WorkerHostConfig {
             ai_binding: optional_var(bindings, "AGENT_RPC_AI_BINDING")
                 .unwrap_or_else(|| "AI".to_string()),
             archive_kek_secret: optional_var(bindings, "AGENT_RPC_ARCHIVE_KEK_SECRET")
-                .unwrap_or_else(|| {
-                    crate::core::archive::DEFAULT_ARCHIVE_KEK_SECRET.to_string()
-                }),
-            archive_kek_id: optional_var(
-                bindings,
-                crate::core::archive::ARCHIVE_KEK_ID_VAR,
-            ),
+                .unwrap_or_else(|| crate::core::archive::DEFAULT_ARCHIVE_KEK_SECRET.to_string()),
+            archive_kek_id: optional_var(bindings, crate::core::archive::ARCHIVE_KEK_ID_VAR),
             ..Self::default()
         })
     }
