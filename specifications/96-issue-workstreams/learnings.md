@@ -31,6 +31,19 @@
   The archive returns `AgentRpcError::ArchiveSealerMissing`; it never writes
   plain records.
 
+## The traced-child race (#829)
+
+- The whole `ptrace_vfs` suite failed at attempt 1 of 100 on native amd64 with
+  `cat: /virtual/hello.txt: No such file or directory`. The tracer reported no
+  error. The `openat` of the virtual path was passed through, so `cat` read the
+  real filesystem. The mount table is constant; the tracee memory read that
+  resolves the path is the only transient step.
+- Retry `process_vm_readv` and `process_vm_writev` on `EINTR`. For a stopped,
+  attached tracee every other errno is a real failure.
+- A tracer error must never leave the child running untraced. Keep a bounded
+  trace of the last filesystem syscalls and the exec, fork, signal and exit
+  events, and print it from the test on failure.
+
 ## Cargo target directories
 
 - Cargo resolves `CARGO_TARGET_DIR` for each invocation. A task that runs Cargo
