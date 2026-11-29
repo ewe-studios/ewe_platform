@@ -854,3 +854,33 @@ that tab 1's file is absent in tab 2.
 
 Decision D16 of spec 77 is superseded: a model runtime may be a Durable Object, but it is not
 a sandbox, and a turn does not travel on `exec`.
+
+## The Worker AI binding has a foundation_ai provider (2026-11-29, #1359)
+
+`foundation_ai::backends::workers_ai` now has a provider for the Cloudflare
+Worker `AI` binding. The REST provider stays unchanged.
+
+- `AiBinding` is the trait seam. It has one async method,
+  `run(model, input: AiBindingInput) -> Result<String, String>`. It names no
+  `worker` type, so a Worker host implements it over `worker::Ai` and a test
+  uses a fake.
+- `AiBindingInput` and `AiBindingMessage` are typed structs. The binding
+  serializes the input with `serde_wasm_bindgen`. A typed struct becomes a
+  JavaScript object. A `serde_json::Value` becomes a `Map`, and the model
+  schema refuses it.
+- `BindingAiProvider<B: AiBinding>` implements `ModelProvider`.
+  `BindingAiModel<B>` implements `Model`.
+- `stream` schedules the binding future on valtron
+  (`execute(from_future(future))`). The returned stream owns the future and
+  the parking adapters await it. It is not a detached task. It yields one text
+  chunk.
+- `generate_async` awaits the binding. The synchronous `generate` returns a
+  typed error, because a synchronous call cannot wait on a host promise.
+
+Tests: `foundation_ai/tests/providers/binding_ai_provider.rs` passes 3 tests
+with a fake binding: the request shape, one text chunk, and a binding error.
+
+The demo keeps its own adapter until its branch switches. The adapter
+implements `AiBinding` over `worker::Ai`, then builds
+`BindingAiProvider::new(Arc::new(adapter), ctx)`, calls
+`ModelProvider::create(Some(BindingAiConfig))` and `get_model(model_id)`.
