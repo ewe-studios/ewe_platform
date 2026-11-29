@@ -157,11 +157,30 @@ impl InterceptorHandle {
     }
 
     pub fn wait(self) -> VfsResult<i32> {
-        self.join_handle.join().unwrap_or_else(|_| {
+        self.wait_traced().0
+    }
+
+    /// Wait for the child and return the filesystem syscalls the tracer saw.
+    ///
+    /// Use it in a test failure so the report holds the whole trace, including
+    /// the events before the child exits.
+    #[must_use]
+    pub fn wait_traced(self) -> (VfsResult<i32>, Vec<String>) {
+        let Self {
+            join_handle,
+            syscalls,
+            ..
+        } = self;
+        let status = join_handle.join().unwrap_or_else(|_| {
             Err(ErrorTrace::new(VfsError::Backend {
                 message: "interceptor thread panicked".into(),
             }))
-        })
+        });
+        let trace = syscalls
+            .lock()
+            .map(|trace| trace.iter().cloned().collect())
+            .unwrap_or_default();
+        (status, trace)
     }
 
     pub fn pid(&self) -> u32 {

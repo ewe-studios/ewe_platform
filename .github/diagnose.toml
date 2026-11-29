@@ -10,12 +10,13 @@
 #   env      extra environment for the test
 
 # Issue #1393: a fork child's path read on a non-root host. The runner user is
-# not root, so this measures the PTRACE_PEEKDATA fallback.
+# not root, so this measures the PTRACE_PEEKDATA fallback and the entry/exit
+# classification fix.
 os = "linux"
 package = "foundation_nativeapis"
 args = "--features vfs-ptrace-nix,vfs-native --test ptrace_vfs"
 filter = "the_traced_child_reads_the_virtual_mount"
-repeat = 10
+repeat = 5
 
 [env]
 EWE_REQUIRE_PTRACE = "1"

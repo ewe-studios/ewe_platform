@@ -307,7 +307,12 @@ fn ptrace_loop(
             WaitStatus::PtraceSyscall(pid) => {
                 // Syscall stop — dispatch using raw getregs.
                 if let Some(regs) = get_regs(pid) {
-                    let is_exit = pending_actions.contains_key(&pid.as_raw());
+                    // The kernel sets `orig_rax` to -1 at a syscall-exit stop
+                    // and to the syscall number at an entry stop. Classify by
+                    // that value, not by the pending map: a fork child can
+                    // stop first at the fork's exit, which would insert a
+                    // spurious pending action and swap every later pair.
+                    let is_exit = (regs.orig_rax as i64) == -1;
 
                     if is_exit {
                         if let Some((action, _syscall_nr)) = pending_actions.remove(&pid.as_raw()) {
@@ -440,17 +445,26 @@ fn record_syscall(
     let Some(name) = syscall_nr::name(args.nr) else {
         return;
     };
-    let detail = syscall_path(pid, args)
-        .unwrap_or_else(|| format!("fd={} a1={:#x} a2={}", args.arg0, args.arg1, args.arg2));
+    let detail = match syscall_path(pid, args) {
+        Some(Ok(path)) => path,
+        // Name the exact read failure: a fork child on a non-root host can
+        // deny both process_vm_readv and PTRACE_PEEKDATA (issue #1393).
+        Some(Err(error)) => format!("path read failed: {error}"),
+        None => format!("fd={} a1={:#x} a2={}", args.arg0, args.arg1, args.arg2),
+    };
     trace_event(
         trace,
         capacity,
-        &format!("{name}({detail}) -> {}", action_summary(action)),
+        &format!(
+            "pid={} {name}({detail}) -> {}",
+            pid.as_raw(),
+            action_summary(action)
+        ),
     );
 }
 
 /// The path argument of a path syscall, when the tracee's memory holds it.
-fn syscall_path(pid: Pid, args: &SyscallArgs) -> Option<String> {
+fn syscall_path(pid: Pid, args: &SyscallArgs) -> Option<VfsResult<String>> {
     let address = match args.nr {
         syscall_nr::OPEN
         | syscall_nr::STAT
@@ -480,7 +494,7 @@ fn syscall_path(pid: Pid, args: &SyscallArgs) -> Option<String> {
         | syscall_nr::STATX => args.arg1,
         _ => return None,
     };
-    memory::read_tracee_string(pid, address, 256).ok()
+    Some(memory::read_tracee_string(pid, address, 256))
 }
 
 /// A short form of the action, for the trace.
