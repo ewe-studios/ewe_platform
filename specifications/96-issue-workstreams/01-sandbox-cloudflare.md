@@ -82,8 +82,8 @@ adapter, so `grep` finds `env.ai(` and `worker::Ai` only there. The demo passes
 
 ## New findings
 
-- #1387 (`severity: medium`): `foundation_sandbox` still fails `-D warnings` on five pre-existing clippy lints. The package sets `clippy-deny-warnings = true`, so a pull request that changes the crate fails the job.
-- #1388 (`severity: low`): `SimDriver::attach` returns the shared substrate even when the driver uses `with_substrate_per_launch`, so a restore through a per-launch driver attaches a substrate that no launch created.
+- #1387 (`severity: medium`, fixed by `48c14f40e`): the crate's six clippy feature sets now pass `-D warnings`. Two test assertions were fixed in code, and the unused import in the new test was removed. `launch_container` became a sync `#[task]` because the transition never awaits; the `DockerLaunch::Prepare` spec is boxed to remove `large_enum_variant`. `await_slave` and `launch_container` keep targeted `too_many_lines`/`needless_pass_by_value` allows with reasons. No lint setting was lowered.
+- #1388 (`severity: low`, fixed by `a578e9d73`): `SimDriver::attach` now returns the substrate of the record's per-launch endpoint. The test `attach_returns_the_per_launch_substrate` proves the mapping for two launches and that an unlaunched endpoint does not attach.
 - Upstream [cloudflare/workers-sdk#17277](https://github.com/cloudflare/workers-sdk/issues/17277): the local `wrangler dev` container runtime refuses a port that another Durable Object made (`TcpPortState`).
 
 ## Finish
