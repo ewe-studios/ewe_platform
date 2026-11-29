@@ -13,8 +13,11 @@
 //!
 //! PHASE 3 SCOPE: Max reconnect duration support.
 
-use crate::event_source::{Event, EventSourceProgress, EventSourceTask, ParseResult};
+use crate::event_source::{
+    Event, EventSourceFailure, EventSourceProgress, EventSourceTask, ParseResult,
+};
 use crate::shared::client::DnsResolver;
+use crate::shared::http::framing::FrameLimits;
 use crate::shared::http::timeout::TimeoutCalculator;
 use crate::shared::http::{SendSafeBody, SimpleHeader, SimpleMethod, TryClone};
 use foundation_context::Ctx;
@@ -33,6 +36,8 @@ pub struct ReconnectingConfig {
     server_retry: Option<Duration>,
     max_reconnect_duration: Option<Duration>,
     timeout_calculator: TimeoutCalculator,
+    frame_limits: FrameLimits,
+    max_body_size: Option<u64>,
 }
 
 impl ReconnectingConfig {
@@ -46,6 +51,8 @@ impl ReconnectingConfig {
             server_retry: None,
             max_reconnect_duration: None,
             timeout_calculator: TimeoutCalculator::default(),
+            frame_limits: FrameLimits::default(),
+            max_body_size: None,
         }
     }
 }
@@ -59,6 +66,9 @@ pub enum ReconnectingProgress {
     Reading,
     /// Waiting for backoff before reconnection.
     Reconnecting,
+    /// A deterministic failure ended the stream. The task returns `None` on the
+    /// next poll.
+    Failed(EventSourceFailure),
 }
 
 enum ReconnectingState<R: DnsResolver + Send + 'static> {
@@ -189,6 +199,24 @@ where
         self
     }
 
+    /// Cap the frames and the response body on every (re)connection.
+    ///
+    /// See [`crate::shared::client::ClientConfig::frame_limits`] and
+    /// [`crate::shared::client::ClientConfig::max_body_size`].
+    #[must_use]
+    pub fn with_frame_limits(mut self, limits: FrameLimits) -> Self {
+        self.config.frame_limits = limits;
+        self
+    }
+
+    /// Cap the whole response body at `max_body_size` bytes; `None` removes the
+    /// cap.
+    #[must_use]
+    pub fn with_max_body_size(mut self, max_body_size: Option<u64>) -> Self {
+        self.config.max_body_size = max_body_size;
+        self
+    }
+
     /// Add a custom header (applied to all connections including reconnections).
     #[must_use]
     pub fn with_header(mut self, name: SimpleHeader, value: impl Into<String>) -> Self {
@@ -274,6 +302,8 @@ where
 
         // Apply timeout calculator for dynamic timeouts
         task = task.with_timeout_calculator(self.config.timeout_calculator.clone());
+        task = task.with_frame_limits(self.config.frame_limits);
+        task = task.with_max_body_size(self.config.max_body_size);
 
         Some(task)
     }
@@ -337,11 +367,21 @@ where
                         Some(TaskStatus::Ready(parse_result))
                     }
                     Some(TaskStatus::Pending(progress)) => {
-                        self.state = Some(ReconnectingState::Connected(inner));
                         let mapped = match progress {
                             EventSourceProgress::Connecting => ReconnectingProgress::Connecting,
                             EventSourceProgress::Reading => ReconnectingProgress::Reading,
+                            EventSourceProgress::Failed(failure) => {
+                                // A non-success status or an exceeded cap gives
+                                // the same answer on every attempt. Forward the
+                                // typed failure once and stop: a retry would
+                                // hide it behind the reconnect loop.
+                                self.state = Some(ReconnectingState::Exhausted);
+                                return Some(TaskStatus::Pending(ReconnectingProgress::Failed(
+                                    failure,
+                                )));
+                            }
                         };
+                        self.state = Some(ReconnectingState::Connected(inner));
                         Some(TaskStatus::Pending(mapped))
                     }
                     Some(TaskStatus::Delayed(d)) => {
@@ -379,6 +419,9 @@ where
                                         ReconnectingProgress::Connecting
                                     }
                                     EventSourceProgress::Reading => ReconnectingProgress::Reading,
+                                    EventSourceProgress::Failed(failure) => {
+                                        ReconnectingProgress::Failed(failure)
+                                    }
                                 }),
                             })
                             .collect();
@@ -394,6 +437,18 @@ where
                             // Legitimate EOF - server closed connection normally
                             // Don't retry, just exhaust
                             info!("Server closed connection (EOF), not reconnecting");
+                            self.state = Some(ReconnectingState::Exhausted);
+                            None
+                        } else if matches!(
+                            close_reason,
+                            Some(
+                                crate::event_source::EventSourceCloseReason::HttpStatus(_)
+                                    | crate::event_source::EventSourceCloseReason::FrameTooLarge
+                            )
+                        ) {
+                            // A deterministic protocol failure: the same request
+                            // gets the same answer. Do not burn the retry budget.
+                            info!("SSE stream ended with a protocol failure, not reconnecting");
                             self.state = Some(ReconnectingState::Exhausted);
                             None
                         } else {

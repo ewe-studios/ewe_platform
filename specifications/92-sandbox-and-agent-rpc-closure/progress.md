@@ -732,6 +732,64 @@ Tests:
 - `cargo check -p foundation_netio --target wasm32-unknown-unknown
   --no-default-features --features wasm-fetch` passes.
 
+## The server-sent event coverage in the core crates (2026-11-29)
+
+`foundation_netio` has a native suite in
+`tests/event_source/sse_stream_coverage_tests.rs`. It uses a local
+`SseTestServer`. It covers one chunk, several chunks, a slow chunk, a `429`, a
+clean close, a cancelled consumer, an oversized event and an oversized body.
+
+The native server-sent event (SSE) task now reports a non-200 status and an
+exceeded cap as `EventSourceProgress::Failed`. `send_sse` and `send_sse_async`
+map it to `SseProgress::Failed`, and `SseStream` maps it to
+`EventSourceError::Http`. Before this change, a `429` ended the stream silently
+and the reconnect loop hid it.
+
+`ClientConfig::frame_limits` and `ClientConfig::max_body_size` now reach the SSE
+task. `SimpleHttpBody` applies `max_body_size` to an SSE body. Only a configured
+cap adds the counting reader, so the reset path of #1252 keeps its direct
+chain.
+
+`foundation_netio` has a wasm suite in `tests/wasm/sse_provider.rs`. It drives
+an `OpenAI`-compatible model stream on the host coroutine, against a mock
+`fetch` whose body is a host `ReadableStream` fed by `setTimeout`. The wasm CI
+suite runs it in the browser, with the `sse_coverage_host_consumer` filter.
+
+The direct iterator wake test and the valtron-task consumer of the same stream
+are held out of the CI run. They fail on this branch: the promise waker fires
+`InlineHostFuture`'s private `WakeRegistry`, not the registry that holds the
+parked consumer's callback. The read loop advances only when polled, so the
+parked consumer never wakes. Issue #1358 has the root cause and both
+reproducers. A host consumer that re-polls the stream passes.
+
+`foundation_ai` has `tests/providers/sse_turn_coverage_tests.rs`. It resolves the
+`/models` catalog and streams a turn from the local fake server. It asserts a
+`429` as one `TurnFailed`. It also asserts that a server that stops mid-stream
+ends the turn without a hang.
+
+The tests run:
+
+- `cargo test -p foundation_netio --test foundation_netio_tests
+  sse_stream_coverage`: 8 passed.
+- `cargo test -p foundation_ai --no-default-features --features testing --test
+  sse_provider_tests`: 3 passed. The target needs no local backend, so both
+  CI feature runs execute it.
+- The wasm suite builds with `cargo check -p foundation_netio --tests --target
+  wasm32-unknown-unknown --no-default-features --features wasm-fetch`.
+- `wasm-testbed test bindgen-web backends/foundation_netio --features
+  wasm-fetch --headless --filter sse_coverage_host_consumer`: 1 passed.
+
+Open gaps:
+
+- #1347 (closed): a non-200 status was a silent end of stream.
+- #1348 (closed): the SSE body ignored the client caps.
+- #1358 (critical, open): the wasm promise waker fires an empty registry, so a
+  parked SSE consumer never wakes.
+- #1345: a native SSE consumer drop keeps the socket open.
+- #1346: the `foundation_netio` wasm suite mixes a browser-only test and a
+  Deno-server test, so it needs separate runners.
+- #1349: the `foundation_netio` wasm `bindgen-web` SSE tests run only on
+  Linux.
 ### The burn was the model metadata lookup (#1350)
 
 The iterator fixes above were correct but not the whole defect. A preview

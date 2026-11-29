@@ -221,6 +221,13 @@ impl<R: DnsResolver + Clone + Send + 'static> NativeHttpClient<R> {
         let mut task = ReconnectingEventSourceTask::connect(self.resolver.clone(), &url_str)
             .map_err(|e| HttpClientError::Reason(format!("SSE connection failed: {e}")))?;
 
+        // The SSE client is a normal HTTP consumer: it honours the same frame
+        // caps, body cap and timeouts as the request path.
+        task = task
+            .with_frame_limits(self.config.frame_limits)
+            .with_max_body_size(self.config.max_body_size)
+            .with_timeout_calculator(self.config.timeout_calculator.clone());
+
         for (key, values) in &req.headers {
             for value in values {
                 task = task.with_header(key.clone(), value.clone());
@@ -696,6 +703,7 @@ fn map_progress(p: ReconnectingProgress) -> SseProgress {
         ReconnectingProgress::Connecting => SseProgress::Connecting,
         ReconnectingProgress::Reading => SseProgress::Reading,
         ReconnectingProgress::Reconnecting => SseProgress::Reconnecting,
+        ReconnectingProgress::Failed(failure) => SseProgress::Failed(failure.to_string()),
     }
 }
 

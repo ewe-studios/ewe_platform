@@ -550,6 +550,39 @@ failure-path cleanup) and #1310 (the Worker timer).
   `tests/read_wake_source_tests.rs`, which use `std::net` and `RawStream`, so
   the suite never ran. A `#![cfg(not(target_arch = "wasm32"))]` gate fixes it
   (#1344).
+
+## The native SSE consumer needed the same failures as wasm (2026-11-29)
+
+- **A non-200 status was a silent end.** The native SSE task closed with
+  `ConnectionError`, and the reconnect loop retried a `429` five times. It now
+  returns `Pending(Failed)` once and stops. The provider maps it to one
+  `TurnFailed`.
+- **The SSE body ignored the client caps.** `ClientConfig::frame_limits` and
+  `ClientConfig::max_body_size` never reached the SSE task, and the SSE
+  extractor ignored `max_body_size`. Both now apply. A test that sets a cap sees
+  a typed `EventSourceFailure`.
+- **Only a configured cap adds the counting reader.** A second buffered layer
+  on the uncapped path would absorb a reset that arrives with the last data
+  bytes (#1252). The uncapped path keeps the direct transport chain.
+- **A cancelled native consumer keeps the socket.** Dropping the iterator drops
+  the handle, but the spawned task keeps the connection until the stream ends.
+  The wasm reader cancels its JS stream on drop; the native path needs the same
+  (#1345).
+- **The netio wasm suite has two runners.** `tests/wasm/sse.rs` uses
+  `web_sys::window`, which is browser only. `tests/wasm/body_stream.rs` needs
+  the Deno runner's echo server. No single runner runs both (#1346). The host
+  SSE wake case uses the browser runner and a filter.
+- **The InlineHostFuture waker fires a private registry.** A host-timer test and
+  a valtron-task consumer prove that a parked consumer never wakes: the promise
+  waker fires the registry that `InlineHostFuture::new` made, while the consumer
+  registered on the iterator's registry (#1358). The read loop runs only when
+  polled, so no chunk is pushed and nothing fires the consumer's registry.
+- **The host path hides the bug.** A host loop that re-polls on `Wait` reads
+  every frame. Only a parked consumer exposes the empty-registry wake: the
+  `wasm_bindgen_test` wait, or a valtron task that parks with `park_on`.
+- **A hanging wasm test has no stack.** `bindgen-web` reports "test did not
+  produce results within 30s". Bound every wait loop and race the parked task
+  against a host timer so the failure names the cause.
 - **A synchronous body collector spins on wasm and hides every other bug.**
   `collect_strings_from_send_safe` reads a wasm body with `DataBytesIterator`,
   which loops at once on `Data::Retry`. The body is a `WasmByteStream` that the
