@@ -32,6 +32,9 @@ pub enum ProviderId {
     /// (spec 77 feature 10). It is not [`ProviderId::Docker`], which is the
     /// virtual machine provider of this crate.
     DockerSandbox,
+    /// No substrate: a model-only sandbox with no container, no slave and no
+    /// driver launch. The model turn runs in the host.
+    None,
 }
 
 impl std::fmt::Display for ProviderId {
@@ -43,6 +46,7 @@ impl std::fmt::Display for ProviderId {
             ProviderId::Firecracker => write!(f, "firecracker"),
             ProviderId::CloudflareContainer => write!(f, "cloudflare-container"),
             ProviderId::Libkrun => write!(f, "libkrun"),
+            ProviderId::None => write!(f, "none"),
             ProviderId::DockerSandbox => write!(f, "docker-sandbox"),
         }
     }

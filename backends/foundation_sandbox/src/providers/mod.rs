@@ -161,9 +161,9 @@ fn provider_id(driver: DriverId) -> ProviderId {
         DriverId::Libkrun => ProviderId::Libkrun,
         DriverId::Docker => ProviderId::DockerSandbox,
         DriverId::CloudflareContainer | DriverId::CloudflareDo => ProviderId::CloudflareContainer,
-        // A record without a substrate has no provider. The facade never
-        // launches one, so no caller reads this value.
-        DriverId::Firecracker | DriverId::Nested | DriverId::None => ProviderId::Firecracker,
+        DriverId::Firecracker | DriverId::Nested => ProviderId::Firecracker,
+        // A record without a substrate has no provider to launch.
+        DriverId::None => ProviderId::None,
     }
 }
 
