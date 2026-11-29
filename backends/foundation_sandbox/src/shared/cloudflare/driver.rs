@@ -86,7 +86,7 @@ impl CloudflareContainerDriver {
     }
 
     /// The substrate of the running container.
-    fn substrate(&self, ctx: Ctx, created_unix_ms: u64) -> Substrate {
+    fn substrate(&self, ctx: Ctx, created_unix_ms: u64, enable_internet: bool) -> Substrate {
         let endpoint = SlaveEndpoint::CloudflarePort {
             port: self.host.config.slave_port,
         };
@@ -103,6 +103,7 @@ impl CloudflareContainerDriver {
                 connector: Arc::clone(&self.connector),
                 endpoint,
                 created_unix_ms,
+                enable_internet,
                 stopped: Arc::new(AtomicBool::new(false)),
             }),
             calls: None,
@@ -124,7 +125,11 @@ enum LaunchState {
         created_unix_ms: u64,
     },
     /// Gives the ready substrate.
-    Ready { created_unix_ms: u64 },
+    Ready {
+        created_unix_ms: u64,
+        /// Whether the container has the internet.
+        enable_internet: bool,
+    },
     /// The task is done.
     Done,
 }
@@ -209,15 +214,22 @@ async fn launch_container(
                     .into())),
                 ));
             }
-            run.state = LaunchState::Ready { created_unix_ms };
+            run.state = LaunchState::Ready {
+                created_unix_ms,
+                enable_internet: spec.network == NetworkMode::Host,
+            };
             Some((run, TaskStatus::Pending(CreateProgress::SubstrateStarted)))
         }
-        LaunchState::Ready { created_unix_ms } => {
+        LaunchState::Ready {
+            created_unix_ms,
+            enable_internet,
+        } => {
             let substrate = substrate_of(
                 run.ctx.clone(),
                 run.host.clone(),
                 Arc::clone(&run.connector),
                 created_unix_ms,
+                enable_internet,
             );
             Some((run, TaskStatus::Ready(Ok(substrate))))
         }
@@ -231,6 +243,7 @@ fn substrate_of(
     host: CloudflareHost,
     connector: Arc<dyn SlaveConnector>,
     created_unix_ms: u64,
+    enable_internet: bool,
 ) -> Substrate {
     let endpoint = SlaveEndpoint::CloudflarePort {
         port: host.config.slave_port,
@@ -248,6 +261,7 @@ fn substrate_of(
             connector,
             endpoint,
             created_unix_ms,
+            enable_internet,
             stopped: Arc::new(AtomicBool::new(false)),
         }),
         calls: None,
@@ -307,8 +321,9 @@ impl SandboxDriver for CloudflareContainerDriver {
         record: &StoredRecord,
     ) -> BoxFuture<'_, SandboxResult<Option<Substrate>>> {
         let created = record.created_unix_ms;
+        let enable_internet = record.spec.network == NetworkMode::Host;
         if self.host.container.running() {
-            let substrate = self.substrate(ctx, created);
+            let substrate = self.substrate(ctx, created, enable_internet);
             return Box::pin(async move { Ok(Some(substrate)) });
         }
         // A container can sleep while its `Ready` record lives. The record is
@@ -324,7 +339,7 @@ impl SandboxDriver for CloudflareContainerDriver {
                 tracing::warn!(error = %error, "the slept container did not start again");
                 return Box::pin(async move { Ok(None) });
             }
-            let substrate = self.substrate(ctx, created);
+            let substrate = self.substrate(ctx, created, enable_internet);
             return Box::pin(async move { Ok(Some(substrate)) });
         }
         Box::pin(async move { Ok(None) })
@@ -343,6 +358,8 @@ struct CloudflareSubstrateHandle {
     connector: Arc<dyn SlaveConnector>,
     endpoint: SlaveEndpoint,
     created_unix_ms: u64,
+    /// Whether the container has the internet.
+    enable_internet: bool,
     /// Whether this handle already destroyed the container.
     ///
     /// A stop can destroy the container and then call `cleanup`. The flag keeps
@@ -415,6 +432,28 @@ impl SubstrateHandle for CloudflareSubstrateHandle {
         // The platform gives no container log through this API. The error
         // message of a failed start says "see the Worker logs".
         Box::pin(async { Vec::new() })
+    }
+
+    fn restart(&self) -> BoxFuture<'_, SandboxResult<bool>> {
+        // A cold start can report an exit before the container is ready. Start
+        // the same container again; the create then waits for the slave again
+        // (issue #1361).
+        let start = ContainerStart {
+            entrypoint: self.host.config.slave_entrypoint(),
+            enable_internet: self.enable_internet,
+            env: Vec::new(),
+        };
+        let container = Arc::clone(&self.host.container);
+        Box::pin(async move {
+            // The exit can arrive before the container is ready. A container
+            // that already runs needs no second start; wait for the slave
+            // again instead.
+            if container.running() {
+                return Ok(true);
+            }
+            container.start(start)?;
+            Ok(true)
+        })
     }
 
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {

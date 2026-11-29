@@ -62,6 +62,8 @@ pub enum CreateState {
         deadline: Instant,
         /// How many `Info` attempts already failed.
         attempt: u32,
+        /// How many early exits already restarted the substrate.
+        restarts: u32,
     },
     /// The task calls `Prepare`.
     Prepare {
@@ -515,7 +517,13 @@ pub async fn create_sandbox(
             client,
             deadline,
             attempt,
-        } => Some(await_slave(ctx, task, id, spec, substrate, client, deadline, attempt).await),
+            restarts,
+        } => Some(
+            await_slave(
+                ctx, task, id, spec, substrate, client, deadline, attempt, restarts,
+            )
+            .await,
+        ),
         CreateState::Prepare {
             id,
             spec,
@@ -813,6 +821,7 @@ async fn launch_state(
                     client,
                     deadline,
                     attempt: 0,
+                    restarts: 0,
                 }),
                 TaskStatus::Ignore,
             )
@@ -923,6 +932,7 @@ async fn await_slave(
     client: Arc<SlaveClient>,
     deadline: Instant,
     attempt: u32,
+    restarts: u32,
 ) -> (CreateTask, Status) {
     let now = ctx.clock().now();
     if now >= deadline {
@@ -995,6 +1005,7 @@ async fn await_slave(
                         client,
                         deadline,
                         attempt: attempt.saturating_add(1),
+                        restarts,
                     }),
                     TaskStatus::Ignore,
                 )
@@ -1004,6 +1015,54 @@ async fn await_slave(
             }
         }
         Wait::Exit(exit) => {
+            // A cold container can report an exit before it is ready. The
+            // exit has no code, no signal and is not forced. Start the
+            // substrate again within the boot deadline and the configured
+            // backoff (issue #1361). A coded, signalled or forced exit is a
+            // real failure and is reported at once.
+            let early = exit.code.is_none() && exit.signal.is_none() && !exit.forced;
+            if early && restarts < spec.limits.start_retry_attempts && ctx.clock().now() < deadline
+            {
+                let log_tail = substrate
+                    .handle
+                    .log_tail(spec.limits.max_error_message)
+                    .await;
+                tracing::warn!(
+                    restarts,
+                    log_tail = %String::from_utf8_lossy(&log_tail),
+                    "the substrate exited during the start with no exit code; starting it again"
+                );
+                let backoff = retry_backoff(
+                    restarts,
+                    spec.limits.start_retry_backoff,
+                    spec.limits.boot_timeout,
+                );
+                if let Err(error) = wait_until(ctx.clock().now() + backoff, &ctx).await {
+                    return fail(task, error.current_context().clone()).await;
+                }
+                match substrate.handle.restart().await {
+                    Ok(true) => {
+                        return (
+                            task.next(CreateState::AwaitSlave {
+                                id,
+                                spec,
+                                substrate,
+                                client,
+                                deadline,
+                                attempt,
+                                restarts: restarts.saturating_add(1),
+                            }),
+                            TaskStatus::Ignore,
+                        );
+                    }
+                    Ok(false) => {
+                        tracing::warn!("the substrate cannot start again");
+                    }
+                    Err(error) => {
+                        tracing::warn!(error = %error, "the substrate did not start again");
+                    }
+                }
+            }
             let log_tail = substrate
                 .handle
                 .log_tail(spec.limits.max_error_message)

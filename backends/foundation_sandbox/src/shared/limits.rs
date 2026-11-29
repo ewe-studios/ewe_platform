@@ -22,6 +22,22 @@ pub struct SandboxLimits {
     /// Cloudflare container takes seconds. 10 s covers both and a slow CI host.
     #[serde(with = "duration_millis")]
     pub boot_timeout: Duration,
+    /// How many times a create starts a substrate again after it exits with no
+    /// exit code before it is ready.
+    ///
+    /// A cold Cloudflare container can report an exit before the image or the
+    /// microVM is ready. The create starts it again within [`Self::boot_timeout`].
+    /// Default 2: the value that issue #1361 names. A code `0` turns the retry
+    /// off.
+    #[serde(default = "default_start_retry_attempts")]
+    pub start_retry_attempts: u32,
+    /// The first backoff before a start retry.
+    ///
+    /// The backoff doubles on each retry and stops at [`Self::boot_timeout`].
+    /// Default 250 ms: short enough for several retries inside the 10 s boot
+    /// deadline.
+    #[serde(with = "duration_millis", default = "default_start_retry_backoff")]
+    pub start_retry_backoff: Duration,
     /// The time a graceful stop waits before it forces the substrate down.
     ///
     /// Default 5 s: half of the Docker stop default of 10 s.
@@ -84,10 +100,22 @@ pub struct SandboxLimits {
     pub max_unpack_path_bytes: usize,
 }
 
+/// The default number of start retries (issue #1361).
+fn default_start_retry_attempts() -> u32 {
+    2
+}
+
+/// The default first start-retry backoff (issue #1361).
+fn default_start_retry_backoff() -> Duration {
+    Duration::from_millis(250)
+}
+
 impl Default for SandboxLimits {
     fn default() -> Self {
         Self {
             boot_timeout: Duration::from_secs(10),
+            start_retry_attempts: default_start_retry_attempts(),
+            start_retry_backoff: default_start_retry_backoff(),
             shutdown_grace: Duration::from_secs(5),
             rpc_timeout: Duration::from_secs(5),
             max_message_bytes: 4 * 1024 * 1024,
@@ -498,6 +526,20 @@ impl SandboxLimits {
     #[must_use]
     pub fn with_boot_timeout(mut self, value: Duration) -> Self {
         self.boot_timeout = value;
+        self
+    }
+
+    /// Replaces [`Self::start_retry_attempts`].
+    #[must_use]
+    pub fn with_start_retry_attempts(mut self, value: u32) -> Self {
+        self.start_retry_attempts = value;
+        self
+    }
+
+    /// Replaces [`Self::start_retry_backoff`].
+    #[must_use]
+    pub fn with_start_retry_backoff(mut self, value: Duration) -> Self {
+        self.start_retry_backoff = value;
         self
     }
 
