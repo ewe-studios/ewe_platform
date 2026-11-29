@@ -10,6 +10,12 @@ Owner branch: `fix/ws-wasm`. Related specs: 29, 85, 92.
 | #1390 | medium | Request URL traces print raw query values | fixed — `0c2d44bcb` |
 | #1391 | medium | The host signal task cancels only the first `Cancellation` | fixed — `22b37f2ef` |
 | #1392 | medium | The async request task blocks a worker on the response head | fixed — `b824f36da` |
+| #1345 | medium | The native SSE consumer drop keeps the socket open | fixed — `ca471fd3d` |
+| #1346 | medium | The `foundation_netio` wasm suite needs two runners | recorded — runners and tools below |
+| #1349 | low | The wasm `bindgen-web` SSE tests run only on Linux | fixed — `92f1f0f8b` |
+| #1373 | low | Restore the optional model metadata lookup on wasm | fixed — `65859b139` |
+| #1375 | low | `DataBytesIterator` still absorbs `Data::Retry` | fixed — `9aafd0c29` |
+| #1399 | low | The discovery test fails with the ambient cargo configuration | fixed — `fd2eb35` |
 
 ## #699: the valtron task runner
 
@@ -186,6 +192,111 @@ states, so the task yields `Wait` and the executor parks.
 - Green primitive: passes in 0.00 s.
 - The new `response_head_parking_tests` serves the head after 500 ms; the longest single send poll is 1.36675 ms against the 100 ms line.
 - The 35-test provider fault-injection group passes 20 of 20 runs with no "a task poll blocked a worker".
+
+## #1345: the SSE consumer drop keeps the socket open
+
+### Cause
+
+The spawned `EventSourceTask`/`ReconnectingEventSourceTask` had no cancel state.
+Dropping the consumer dropped only the driven iterator; the task kept the
+connection and kept reading while the server wrote.
+
+### Fix
+
+``ca471fd3d`` adds `SseCancellation`, one guard that holds a cancel flag and the
+connected socket. The task records the connection, checks the flag each poll,
+and the guard's `Drop` sets the flag and shuts the socket down. `send_sse`,
+`send_sse_async`, `SseStream` and `ReconnectingSseStream` keep the guard with
+the consumer.
+
+### Evidence
+
+`dropping_the_consumer_closes_the_server_connection` (netio event_source tests)
+passes: the server's next write fails after the consumer drops. The existing
+`dropping_the_consumer_is_clean` still passes.
+
+## #1346: two wasm runners
+
+Recorded, not split. `wasm-testbed` selects one test target per crate
+(`build::run_with_tests` returns `AmbiguousTestArtifact` for two). The split
+needs a `--test <target>` selector in the testbed build and bindgen CLI.
+
+| Part | Files | Runner and exact tool |
+|---|---|---|
+| Browser | `sse.rs` (`web_sys::window()`), `sse_wake.rs`, `sse_provider.rs`, `websocket.rs`, `exchange_client.rs`, `http_exchange_task.rs` | `wasm-testbed test bindgen-web ./backends/foundation_netio --features wasm-fetch --headless`; Chromium 157.0.8103.51 and wasm-bindgen CLI 0.2.130 |
+| Deno | `body_stream.rs` (`globalThis.__FWT_BASE_URL__`) | `wasm-testbed test bindgen-deno ./backends/foundation_netio --features wasm-fetch`; Deno 2.9.7, the Deno echo server, wasm-bindgen CLI 0.2.130 |
+
+The browser part already runs in the daily CI on Linux (and macOS after #1349).
+
+## #1349: the macOS bindgen-web SSE run
+
+### Cause
+
+The `foundation_ci` macOS branch ran only `browser_cases`, and the macOS job
+did not install the wasm-bindgen CLI the bindgen runner needs.
+
+### Fix
+
+``92f1f0f8b`` adds the same `bindgen-web` netio SSE run to the macOS branch and
+a macOS job step that installs the pinned wasm-bindgen CLI and adds it to
+`PATH`, when the shard contains `wasm-tests`.
+
+### Evidence
+
+CI configuration only; it cannot run on this machine. `cargo check -p
+foundation_ci` passes and the workflow YAML parses. The Linux run of the same
+filtered command is green today.
+
+## #1373: the wasm metadata lookup
+
+Fixed in `65859b139`, as the issue prescribes: `model_info::parse` reads the
+async body (`into_async_parts`, `collect_string_async`,
+`collect_bytes_bounded`), `spawn_lookup` is one implementation for every
+target, and the wasm no-op is gone.
+
+Evidence: the wasm32 check of `foundation_ai` passes with no new warning, and
+the native `model_info_tests` proves the lookup parses a delayed body while its
+polls park.
+
+## #1375: DataBytesIterator absorbs retries
+
+### Cause
+
+`DataBytesIterator` looped on `Data::Retry`, and the `SendSafeBody` to
+`SimpleBody` conversion used it. A wasm body reports a retry until the event
+loop runs, so one poll could never return.
+
+### Fix
+
+``9aafd0c29`` adds `DataBytesUntilBlock`/`DataBytesError`, which report a retry
+at once. `DataBytesIterator` and `IntoDataBytes` are deprecated with a pointer
+to the safe type. The `SimpleBody` conversion and the testbed wasm server use
+the new type.
+
+### Evidence
+
+`data_bytes_until_block_reports_retry_without_polling_again` (foundation_core)
+and `simple_body_conversion_reports_a_retry_without_looping` (foundation_netio)
+pass; the netio wasm32 check passes.
+
+## #1399: the discovery test and the ambient cargo configuration
+
+### Cause
+
+The child ran `env!("CARGO")`, which can resolve `rustc` from `PATH`; the
+workspace `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift` then passed `-Z
+codegen-backend` to a stable `rustc`.
+
+### Fix
+
+``fd2eb35`` runs the child through the rustup proxy and removes the
+`CARGO_UNSTABLE_*` and `CARGO_PROFILE_*_CODEGEN_BACKEND` variables from it.
+
+### Evidence
+
+Red: `error: the option 'Z' is only accepted on the nightly compiler` and
+`error: 1 nightly option were parsed`. Green: the discovery test passes
+(`1 passed`).
 
 ## Finish
 
