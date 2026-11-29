@@ -476,6 +476,10 @@ impl DoControlPlane {
     ///
     /// # Errors
     /// The error of the DO storage.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the open sequence is one ordered transaction; splitting it hides the order"
+    )]
     pub async fn open(
         ctx: Ctx,
         host: CloudflareHost,
