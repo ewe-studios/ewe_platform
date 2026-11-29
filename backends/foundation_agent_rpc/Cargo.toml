@@ -112,6 +112,10 @@ ed25519-compact = { version = "2.3", default-features = false, features = ["std"
 
 [features]
 default = ["candle", "multi"]
+# The remote model catalog over the `foundation_ai` providers, with no host,
+# no local backend and no thread pool. A Worker demo builds the catalog in
+# process and runs an `AgentSession` turn against it.
+model = ["dep:foundation_ai", "dep:foundation_netio", "foundation_netio/std"]
 # The thread pool and the native host: the valtron multi-threaded executor,
 # the SQLite trust store, and the threaded RPC transport. A deterministic
 # simulation build leaves this off (hosts.md section 3).
