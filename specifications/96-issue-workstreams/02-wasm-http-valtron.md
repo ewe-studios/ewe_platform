@@ -7,6 +7,9 @@ Owner branch: `fix/ws-wasm`. Related specs: 29, 85, 92.
 | #699 | high | The valtron task runner lost compilation and child cleanup | fixed — `573db0c90`, `c94e8a25c`; verified |
 | #1084 | high | The HTTP request logger prints query values when query logging is disabled | fixed — `7ab6612aa`; test in `6cffcfc6f` |
 | #1199 | high | The provider fault-injection tests are SIGKILLed with slow-poll warnings | fixed — `9d9f70482`, `4365225c0`, `65859b139` |
+| #1390 | medium | Request URL traces print raw query values | fixed — `0c2d44bcb` |
+| #1391 | medium | The host signal task cancels only the first `Cancellation` | fixed — `22b37f2ef` |
+| #1392 | medium | The async request task blocks a worker on the response head | fixed — `b824f36da` |
 
 ## #699: the valtron task runner
 
@@ -126,11 +129,63 @@ asserts that the delayed body still parses.
   crate's existing warnings (CI sets `clippy-deny-warnings = false` for this crate) and no
   warning from `model_info.rs` or `model_info_tests.rs`. The format check passes.
 
-## New issues from this set
+## #1390: query values in the request URL trace
 
-- #1390: the request builder and the connection trace print raw query values at TRACE.
-- #1391: the host signal task cancels only the first `Cancellation`.
-- #1392: the async request task blocks a worker on the response head.
+### Cause
+
+`SimpleUrl::url_with_query` traced the whole target and the parsed query map at
+TRACE, and the native connection traced `request_url.url` whole. A token in a
+query reached the log even with the request logger's query field off.
+
+### Fix
+
+The trace names the path and the query keys only. A new `SimpleUrl::path()`
+returns the target before the first `?`; the four connection trace lines use it.
+
+### Evidence
+
+- Red: the old trace logged `request_url_str: "/example?token=synthetic-url-secret" … queries=Some({"token": "synthetic-url-secret"})`; the test failed with "a trace line printed the query value".
+- Green: `request_path: "/example" … query_keys=Some(["token"])`; `test result: ok. 2 passed` (`url_trace_tests`).
+
+## #1391: one signal cancellation
+
+### Cause
+
+The host signal task held one `Cancellation` from the first registration in a
+`OnceLock`, so a second run with its own cancellation never saw a signal.
+
+### Fix
+
+`NativeProcess` keeps every live registration in one list. The signal task
+cancels each entry, and a `SignalRegistration` guard removes its entry when the
+run or service ends. `with_host_signals` is the public host constructor.
+
+### Evidence
+
+- Red with the first-only cancel: the two-run test hit its 10 s deadline and failed with "the signal must cancel both runs without help".
+- Green: `a_signal_cancels_every_registered_run` passes in 0.11 s; both runs return `TaskError::Cancelled`.
+
+## #1392: the request task's blocking child pull
+
+### Cause
+
+`SendRequestTask` pulled its child through the blocking recv iterator. An empty
+child queue waited the whole inline cycle (10 ms) inside the poll, and the
+operating system can stretch that past the 100 ms slow-poll line under load.
+The response-head read itself already parks on socket readiness.
+
+### Fix
+
+`DrivenRecvIterator` and `NotifyRecvIterator` gain `try_next`, which answers an
+empty queue at once. `SendRequestTask` uses it for the connecting and intro
+states, so the task yields `Wait` and the executor parks.
+
+### Evidence
+
+- Red primitive (the blocking pull): "try_next waited 20.008152s; it must not wait for the wait cycle"; FAILED.
+- Green primitive: passes in 0.00 s.
+- The new `response_head_parking_tests` serves the head after 500 ms; the longest single send poll is 1.36675 ms against the 100 ms line.
+- The 35-test provider fault-injection group passes 20 of 20 runs with no "a task poll blocked a worker".
 
 ## Finish
 

@@ -132,3 +132,33 @@ filter names the second form.
   manifest, and pass the absolute path down.
 - The compiler's JSON messages name each artifact. A consumer reads the path
   from the message instead of guessing `<target>/<triple>/<profile>/<name>`.
+## Set 2: later findings
+
+### Trace lines must take the path, not the target
+
+The query is part of the request target. Two places traced the target: the URL
+builder and the native connection. A redaction at the logger alone leaves both.
+Add one `SimpleUrl::path()` and use it at every trace that names the target.
+Trace the query *keys* when the keys help; never the values (#1390).
+
+### A host signal needs every registration
+
+`OnceLock` is the wrong shape for a signal bridge that outlives one run. Keep a
+list of live cancellations and remove an entry with a guard when its run ends.
+Test with two concurrent runs: the first-only behavior is invisible with one
+(#1391).
+
+### A task poll may not wait for its child
+
+The request task pulled its child with the blocking recv iterator. A 10 ms
+inline wait looks harmless on a quiet host, but the operating system can
+stretch it past the 100 ms slow-poll line, and the worker is held for the
+whole wait. `try_next` answers an empty child queue at once and the executor
+parks the task. Measure the primitive with a 200 ms wait cycle: the old pull
+waited 20 s in the test (100 spins), the new pull answers in microseconds
+(#1392).
+
+A response-head delay test alone does not catch this, because the head read
+already parks and the blocking wait is in the parent's child pull. The
+provider group's slow-poll count is the wider check: 3 of 20 runs warned
+before, 0 of 20 after.
