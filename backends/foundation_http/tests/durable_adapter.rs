@@ -1067,40 +1067,27 @@ fn assert_baseline_security_headers(response: &DurableResponse) {
     );
 }
 
+async fn send_secure(
+    service: &DurableService<DurableStream>,
+    method: SimpleMethod,
+    body: &str,
+) -> Result<DurableResponse, StoreError> {
+    send(service, method, "secure", headers(&[]), None, body).await
+}
+
 #[test]
 fn security_headers_present() {
     smol::block_on(async {
         let service = service();
-        let created = send(
-            &service,
-            SimpleMethod::PUT,
-            "secure",
-            headers(&[]),
-            None,
-            "abc",
-        )
-        .await
-        .expect("create");
-        let appended = send(
-            &service,
-            SimpleMethod::POST,
-            "secure",
-            headers(&[]),
-            None,
-            "def",
-        )
-        .await
-        .expect("append");
-        let read = send(
-            &service,
-            SimpleMethod::GET,
-            "secure",
-            headers(&[]),
-            None,
-            "",
-        )
-        .await
-        .expect("read");
+        let created = send_secure(&service, SimpleMethod::PUT, "abc")
+            .await
+            .expect("create");
+        let appended = send_secure(&service, SimpleMethod::POST, "def")
+            .await
+            .expect("append");
+        let read = send_secure(&service, SimpleMethod::GET, "")
+            .await
+            .expect("read");
         let tag = read.header("ETag").expect("etag").to_string();
         let not_modified = send(
             &service,
@@ -1112,46 +1099,18 @@ fn security_headers_present() {
         )
         .await
         .expect("conditional read");
-        let headed = send(
-            &service,
-            SimpleMethod::HEAD,
-            "secure",
-            headers(&[]),
-            None,
-            "",
-        )
-        .await
-        .expect("head");
-        let unsupported = send(
-            &service,
-            SimpleMethod::PATCH,
-            "secure",
-            headers(&[]),
-            None,
-            "",
-        )
-        .await
-        .expect("unsupported method");
-        let preflight = send(
-            &service,
-            SimpleMethod::OPTIONS,
-            "secure",
-            headers(&[]),
-            None,
-            "",
-        )
-        .await
-        .expect("preflight");
-        let deleted = send(
-            &service,
-            SimpleMethod::DELETE,
-            "secure",
-            headers(&[]),
-            None,
-            "",
-        )
-        .await
-        .expect("delete");
+        let headed = send_secure(&service, SimpleMethod::HEAD, "")
+            .await
+            .expect("head");
+        let unsupported = send_secure(&service, SimpleMethod::PATCH, "")
+            .await
+            .expect("unsupported method");
+        let preflight = send_secure(&service, SimpleMethod::OPTIONS, "")
+            .await
+            .expect("preflight");
+        let deleted = send_secure(&service, SimpleMethod::DELETE, "")
+            .await
+            .expect("delete");
 
         // Refusals use the same baseline headers as a success.
         let not_found = error_response(&StoreError::NotFound);
