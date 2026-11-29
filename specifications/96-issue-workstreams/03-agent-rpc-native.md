@@ -87,6 +87,12 @@ exit or seccomp). The call names the stop explicitly on Linux 5.3 and later;
 Red: runs `46295377711` and `46299397248` failed as above. Green: the next
 run repeats the test as the non-root runner.
 
+The local CI image on this Mac cannot prove this: the host is arm64 and the
+image is linux/amd64, so the guest kernel is emulated and `PTRACE_GETREGS`
+returns `EIO` (the five-run local attempt failed at the first stop). A native
+amd64 Linux kernel is required; the diagnose job on `ubuntu-latest` provides
+it.
+
 ## #829: the traced-child test
 
 The test fails now and then on Linux CI.
