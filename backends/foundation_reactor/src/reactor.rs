@@ -655,7 +655,7 @@ impl Reactor {
         if let Err(error) = self.registry.deregister_fd(fd) {
             // `ENOENT` means the selector holds no entry. `EBADF` means the
             // descriptor is already closed. Both leave nothing to replace.
-            if !matches!(error.raw_os_error(), Some(libc::ENOENT) | Some(libc::EBADF)) {
+            if !matches!(error.raw_os_error(), Some(libc::ENOENT | libc::EBADF)) {
                 return Err(error);
             }
         }
