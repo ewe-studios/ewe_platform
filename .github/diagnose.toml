@@ -11,7 +11,7 @@
 
 # Issue #829: the two traced-child dup2 tests, 100 runs on native amd64. Each
 # attempt also runs the four-thread stress test (ten scenarios), so the high-fd
-# path runs 1,000 times.
+# path runs 1,000 times. Re-run after the safe-fd relocation fix.
 os = "linux"
 package = "foundation_nativeapis"
 args = "--features vfs-ptrace-nix,vfs-native --test ptrace_vfs"
