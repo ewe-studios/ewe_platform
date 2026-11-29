@@ -29,6 +29,11 @@ The publishing task rejects removed package names before it calls Cargo publish.
 The Google Cloud wrappers propagate input validation errors before they change files.
 [Current caller review](migration.md#remaining-caller-changes)
 
+A browser build script compiles WebAssembly in its own Cargo target root.
+Moving the child Cargo command into the parent target can make it wait for its parent.
+The proposed entry performs browser compilation before the host Cargo invocation.
+[Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
+
 ## 2026-11-22
 
 Cargo builds the current command as `ewe_platform`. Its help text uses `platform`.

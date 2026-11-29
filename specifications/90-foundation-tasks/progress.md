@@ -22,6 +22,9 @@ The generic hosted archive install and the native macOS guest checks remain open
 The legacy callers need owner decisions about output compatibility, publication inputs, and generator input format.
 [Windows resource staging](../91-windows-resource-staging/requirements.md) · [Remaining callers](migration.md#remaining-caller-changes)
 
+The shared Cargo target proposal awaits owner approval. It covers browser preparation, native staging, and the WebAssembly testbed.
+[Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
+
 The generated App Intents warning remains tracked separately.
 The local example and test dependency proposal awaits owner approval.
 [Generated warning issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371)

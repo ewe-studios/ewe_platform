@@ -182,3 +182,76 @@ Restoring the old outputs requires an isolated fixture manifest and the supporte
 
 The manual publication wrappers can forward an explicit selection to `workspace:publish`.
 The owner can approve default package names instead. The typed task validates the complete list before it starts publication.
+
+### Proposed shared Cargo target for application builds
+
+Reuse the caller's Cargo configuration for local builds. Keep generated files and package staging in their current output directories.
+A staging directory contains files for the final package. It is not a Cargo target directory.
+When the caller has no target override, Cargo selects its normal configured directory.
+
+| Entry | Current call and target selection |
+| --- | --- |
+| Todo server and generated browser application | Each host build script calls `ResourceBundler::web().with_browser(...).build()`. The browser producer compiles the application and its companion packages in `OUT_DIR/browser-target`. This is a separate Cargo target root even when the parent directory is in the shared target. |
+| Generated Android and Apple applications | Native project preparation calls `project::libraries::{android,apple}`. Host bindings and every cross-compile force the library crate's `target` directory. |
+| Framework Android package | `native:build-android` and native release preparation call `android::build_at`. It clears Cargo's environment and forces a new temporary target directory for each library. |
+| WebAssembly testbed | Browser, WebAssembly System Interface (WASI), and binding test commands call `wasm::build`. It guesses a workspace or crate directory and forces its `target` subdirectory. |
+
+The generated direct native scripts already accept `CARGO_TARGET_DIR`. Make their artifact lookup use Cargo's reported paths too.
+Check the Android and Apple resource preparation paths separately. Their Cargo commands already inherit the caller's target setting.
+
+#### Browser preparation
+
+```mermaid
+sequenceDiagram
+    participant Task as Application task
+    participant Cargo
+    participant Script as Host build script
+    Task->>Cargo: Build browser variants
+    Cargo-->>Task: Report current artifacts
+    Note over Task: Bundle and write receipt
+    Task->>Cargo: Build host with receipt
+    Cargo->>Script: Stage resources
+    Script-->>Cargo: Report staged output
+```
+
+The application task finishes all browser compilation before Cargo starts the host build script.
+
+1. Run browser preparation before the server Cargo command. A top-level application task owns both steps in order.
+2. Compile the application and companion variants with their current features and WebAssembly target. Use the caller's Cargo configuration.
+3. Collect each Cargo artifact before building another variant of that package. Generate bindings and collect dependency inputs.
+4. Finish the browser bundle in a temporary stage. Verify its files before publishing the receipt atomically.
+5. Give the host build script a receipt for the package and profile. Check inputs, tool versions, target, features, and output digests.
+6. Import the verified bundle through the existing resource stage. Keep the release embed and development file behavior.
+7. Keep the public resource bundler APIs. Add a preparation entry and a receipt input. Define the direct Cargo behavior before changing existing calls.
+
+An outer Cargo build waits for its build script. A child Cargo command can wait for a lock that the outer invocation owns.
+Cargo also uses different lock scopes for different invocations. A passing build with two profiles does not establish that every supported profile can share the same root.
+The build script must do no Cargo compilation after this change. A profile change or lock-file removal is unsafe as a general solution.
+
+Existing Todo documentation starts the server with plain `cargo run`. Fresh direct Cargo currently prepares browser code from source.
+The task can preserve the resulting server and browser outputs. A direct Cargo invocation can consume a valid receipt.
+Without a receipt, a supported direct invocation must report the exact preparation command to run first.
+This changes the fresh direct Cargo entry. The owner must approve that change or retain the browser exception until Cargo can express these build dependencies directly.
+Retain direct resource-only and WebAssembly cross-compile behavior. Check third-party public resource bundler callers before finalizing compatibility.
+
+#### Native and testbed artifact selection
+
+- Remove the forced target paths. Pass the target override explicitly through commands that clear their environment.
+- Use Cargo's reported package, target, and artifact filenames. Require the expected library or executable for each requested architecture and profile.
+- Use the existing Cargo NDK output staging option for Android. This copies shared objects without selecting a separate Cargo target.
+- Stage each reported artifact before the next build can replace the same output name. Check concurrent builds with the same library name and different inputs.
+- Keep Gradle, Xcode, and the generated scripts as supported entry points. Keep generated native output paths and resource receipt behavior.
+- Verify entry points launched by `cargo run` when the caller and the invoked build use the same profile.
+- Scope the WebAssembly fallback to files that the requested compilation can prove it produced. A shared dependency directory can contain stale artifacts.
+- Preserve the testbed's missing-artifact and multiple-test-target errors. Check the browser, bindings, and WASI commands with distinct build outputs.
+
+#### Acceptance checks
+
+- Run all product commands with the configured shared target. Trace each child Cargo command and its reported output directory.
+- Run Todo and a newly generated browser project from an empty preparation directory. Check fresh and repeated builds, changed inputs, and receipt rejection.
+- Compare development bundle files and release embedded bytes with the current output. Verify the application and companion modules each load.
+- Build native debug and release variants through both framework commands and the direct Gradle or Xcode commands. Compare the staged native and resource files.
+- Run WebAssembly browser and WASI tests with unrelated artifacts present in the shared directory. Test two outputs so ambiguity remains an error.
+- Verify that failed preparation leaves the last complete output usable and reports the failure to the caller.
+
+This design needs owner approval before implementation.
