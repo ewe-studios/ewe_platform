@@ -53,9 +53,10 @@ impl TaskProcess for BuildTools {
                     .iter()
                     .any(|(key, value)| key == "CARGO_NDK_OUTPUT_PATH" && value.is_none()));
                 let root = after("--target-dir").unwrap();
-                let package = after("-p")
-                    .map(|path| path.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "counter_app".to_string());
+                let package = after("-p").map_or_else(
+                    || "counter_app".to_string(),
+                    |path| path.to_string_lossy().into_owned(),
+                );
                 for triple in [
                     "armv7-linux-androideabi",
                     "aarch64-linux-android",
