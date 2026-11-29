@@ -576,14 +576,24 @@ fn the_traced_child_reads_the_virtual_mount() {
 
     let tmp = TempDir::new("read_virtual");
     let out = tmp.path().join("out.txt");
-    let script = format!("cat /virtual/hello.txt > {}", out.display());
+    // Send the child's errors to a file and keep the tracer's syscall trace,
+    // so a failure names the path read and the syscall that lost it (#1393).
+    let err_path = format!("/tmp/pe-read-mount-{}.log", std::process::id());
+    let script = format!(
+        "exec 2>{err_path}; cat /virtual/hello.txt > {}",
+        out.display()
+    );
     let h = i
         .spawn(mt, "/bin/sh", &["-c", &script])
         .expect("spawn failed");
+    let (status, syscalls) = h.wait_traced();
+    let stderr = std::fs::read_to_string(&err_path).unwrap_or_default();
+    let _ = std::fs::remove_file(&err_path);
+    let status = status.expect("wait failed");
     assert_eq!(
-        h.wait().expect("wait failed"),
-        0,
-        "the traced child must read /virtual through the mount table"
+        status, 0,
+        "the traced child must read /virtual through the mount table; \
+         child stderr: {stderr:?}; syscalls: {syscalls:#?}"
     );
     assert_eq!(
         std::fs::read(&out).unwrap(),
@@ -1591,8 +1601,7 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
         // The pipe is closed: the child is gone. Report its status, the errors
         // it wrote and the syscalls the tracer saw, so a failure names its
         // cause (issue #829).
-        let syscalls = h.syscalls();
-        let status = h.wait();
+        let (status, syscalls) = h.wait_traced();
         let stderr = std::fs::read_to_string(&err_path).unwrap_or_default();
         let _ = std::fs::remove_file(&err_path);
         return Err(format!(

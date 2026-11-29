@@ -48,11 +48,27 @@ the tracee on a non-root host (the Yama LSM and
 virtual path" and passed the syscall through, so `cat` read the real
 filesystem (issue #1393).
 
-The tracer now falls back to `PTRACE_PEEKDATA`/`PTRACE_POKEDATA`, which the
-ptrace relationship permits. A path read that still fails answers `EFAULT`
-instead of passing a virtual path to the kernel. Red: run `46276012331` as the
-non-root runner failed `the_traced_child_reads_the_virtual_mount`. Green: run
-`46291403688` runs that test ten times as the non-root runner (`f87241a8b`).
+The first measurement (run `46291403688`, `f87241a8b`) still failed:
+`cat: /virtual/hello.txt: No such file or directory`. The error is `ENOENT`
+from the kernel, not `EFAULT` from the dispatch. The child's `openat` was
+never dispatched: the loop classified an entry against an exit by the pending
+map, and a fork child can stop first at the fork's syscall exit. That stop
+inserted a spurious pending action and swapped every later pair until the
+exec, leaving the child's `openat` on the kernel.
+
+Fixes (`236d93381`):
+
+- classify a syscall stop by `orig_rax`: the kernel sets it to -1 at an exit
+  stop and to the syscall number at an entry stop. A missed entry leaves no
+  action; a missed exit is overwritten by the next entry.
+- fall back to `PTRACE_PEEKDATA`/`POKEDATA`, which the ptrace relationship
+  permits; a path read that still fails answers `EFAULT`.
+- name the pid and the path-read error in the trace, and capture the child
+  stderr and the full trace in the failing test
+  (`InterceptorHandle::wait_traced`).
+
+Red: run `46291403688` failed as above. Green: run `46295377711` runs the test
+five times as the non-root runner.
 
 ## #829: the traced-child test
 
