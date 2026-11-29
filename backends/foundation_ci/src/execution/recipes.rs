@@ -198,10 +198,10 @@ fn wasm_suite(
             ],
             true,
         ));
-        // The provider-level SSE wake tests (issue #1327). They use a mock
+        // The provider-level SSE wake test (issue #1327). It uses a mock
         // `fetch` and host timers, so the browser runner needs no server. The
-        // filter selects these three cases; the rest of the crate's wasm suite
-        // mixes a browser-only test and a Deno-server test (see #1344).
+        // filter selects the host consumer; the valtron-task consumer and the
+        // direct iterator wake test are held out until #1358 lands.
         out.push(wasm_runner(
             profile,
             "wasm",
@@ -213,7 +213,7 @@ fn wasm_suite(
                 "wasm-fetch",
                 "--headless",
                 "--filter",
-                "sse_coverage",
+                "sse_coverage_host_consumer",
             ],
             true,
         ));

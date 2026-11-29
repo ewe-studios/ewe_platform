@@ -542,5 +542,16 @@ failure-path cleanup) and #1310 (the Worker timer).
   (#1345).
 - **The netio wasm suite has two runners.** `tests/wasm/sse.rs` uses
   `web_sys::window`, which is browser only. `tests/wasm/body_stream.rs` needs
-  the Deno runner's echo server. No single runner runs both (#1346). The new
-  SSE wake cases use the browser runner and a filter.
+  the Deno runner's echo server. No single runner runs both (#1346). The host
+  SSE wake case uses the browser runner and a filter.
+- **The InlineHostFuture waker fires a private registry.** A host-timer test and
+  a valtron-task consumer prove that a parked consumer never wakes: the promise
+  waker fires the registry that `InlineHostFuture::new` made, while the consumer
+  registered on the iterator's registry (#1358). The read loop runs only when
+  polled, so no chunk is pushed and nothing fires the consumer's registry.
+- **The host path hides the bug.** A host loop that re-polls on `Wait` reads
+  every frame. Only a parked consumer exposes the empty-registry wake: the
+  `wasm_bindgen_test` wait, or a valtron task that parks with `park_on`.
+- **A hanging wasm test has no stack.** `bindgen-web` reports "test did not
+  produce results within 30s". Bound every wait loop and race the parked task
+  against a host timer so the failure names the cause.

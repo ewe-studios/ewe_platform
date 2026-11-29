@@ -669,11 +669,17 @@ task. `SimpleHttpBody` applies `max_body_size` to an SSE body. Only a configured
 cap adds the counting reader, so the reset path of #1252 keeps its direct
 chain.
 
-`foundation_netio` has two new wasm suites. `tests/wasm/sse_wake.rs` proves that
-a chunk from a host timer wakes the parked iterator. `tests/wasm/sse_provider.rs`
-drives the `OpenAI`-compatible provider through `AgentSession::run_turn_stream`
-in two contexts: a host coroutine and a valtron task. The wasm CI suite runs
-these three cases in the browser, with the `sse_coverage` filter.
+`foundation_netio` has a wasm suite in `tests/wasm/sse_provider.rs`. It drives
+an `OpenAI`-compatible model stream on the host coroutine, against a mock
+`fetch` whose body is a host `ReadableStream` fed by `setTimeout`. The wasm CI
+suite runs it in the browser, with the `sse_coverage_host_consumer` filter.
+
+The direct iterator wake test and the valtron-task consumer of the same stream
+are held out of the CI run. They fail on this branch: the promise waker fires
+`InlineHostFuture`'s private `WakeRegistry`, not the registry that holds the
+parked consumer's callback. The read loop advances only when polled, so the
+parked consumer never wakes. Issue #1358 has the root cause and both
+reproducers. A host consumer that re-polls the stream passes.
 
 `foundation_ai` has `tests/providers/sse_turn_coverage_tests.rs`. It resolves the
 `/models` catalog and streams a turn from the local fake server. It asserts a
@@ -689,11 +695,15 @@ The tests run:
   CI feature runs execute it.
 - The wasm suite builds with `cargo check -p foundation_netio --tests --target
   wasm32-unknown-unknown --no-default-features --features wasm-fetch`.
+- `wasm-testbed test bindgen-web backends/foundation_netio --features
+  wasm-fetch --headless --filter sse_coverage_host_consumer`: 1 passed.
 
 Open gaps:
 
 - #1347 (closed): a non-200 status was a silent end of stream.
 - #1348 (closed): the SSE body ignored the client caps.
+- #1358 (critical, open): the wasm promise waker fires an empty registry, so a
+  parked SSE consumer never wakes.
 - #1345: a native SSE consumer drop keeps the socket open.
 - #1346: the `foundation_netio` wasm suite mixes a browser-only test and a
   Deno-server test, so it needs separate runners.

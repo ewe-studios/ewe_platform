@@ -585,9 +585,11 @@ windows-reason = "Known bug on Windows: #521: socket timeouts and DNS block a wo
 # `quic` adds the QUIC, HTTP/3 and WebTransport suites (tests/quic, tests/http3,
 # tests/webtransport), which no run compiled before.
 # The native SSE suite is in the default `foundation_netio_tests` target. The
-# browser SSE wake cases (`tests/wasm/sse_wake.rs`, `tests/wasm/sse_provider.rs`)
-# run in the `wasm-tests` group's `bindgen-web` step, with the `sse_coverage`
-# filter; the `wasm-tests` build step compiles the whole `tests/wasm` target.
+# browser SSE host-consumer case (`tests/wasm/sse_provider.rs`) runs in the
+# `wasm-tests` group's `bindgen-web` step, with the
+# `sse_coverage_host_consumer` filter; the `wasm-tests` build step compiles the
+# whole `tests/wasm` target. The parked-consumer wake cases are held out until
+# #1358 lands.
 runs = ["", "quic"]
 # Clippy must cover the quic-gated code, not only the default features.
 clippy-runs = ["", "quic"]

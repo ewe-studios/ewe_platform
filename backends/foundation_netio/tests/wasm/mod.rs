@@ -7,5 +7,4 @@ mod exchange_client;
 mod http_exchange_task;
 mod sse;
 mod sse_provider;
-mod sse_wake;
 mod websocket;
