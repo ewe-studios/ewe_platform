@@ -964,3 +964,24 @@ creates and reads back a Worker-local sandbox, calls `GetCapabilities`,
 `CreateInstance` and `ChatStream` on the agent runtime inside the sandbox DO,
 shows a bounded `wrangler tail`, and deletes the preview Worker. The result is
 recorded below.
+
+The live proof ran on 2026-11-29 from `fix/agent-host-dispatch` at `4c35d868d`:
+
+- Preview Worker `https://ewe-agent-host-proof.trinoxf.workers.dev`, one
+  `SandboxDo` class, no container binding.
+- Worker-local roundtrip, one request: the create wrote `ed39feb370c4`
+  (driver `none`, state `ready`), the read back named the same identifier, and
+  the command answered `this sandbox has no container`.
+- `GetCapabilities`: host `worker-do`, model `openrouter`
+  (`MODEL_LOAD_STATE_REMOTE`), auth mode `forwarded-principal`.
+- `CreateInstance`: `chat` on `openrouter`, created in the DO SQL storage.
+- `ChatStream`: the answer `Hello! 👋`.
+- The bounded `wrangler tail` ended with `"status": 200` and held no
+  `exceededCpu`.
+- The preview Worker is deleted. The one container in the list belongs to the
+  persistent demo; the proof Worker started none.
+
+One finding from the first run: two Worker requests can land in two isolates,
+and the second does not see the first Worker-local record. That is the
+documented isolate limit, not a bug. The proof now creates, reads back and runs
+the command in one request.

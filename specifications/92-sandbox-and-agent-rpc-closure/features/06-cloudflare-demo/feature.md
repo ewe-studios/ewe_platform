@@ -123,8 +123,24 @@ The `foundation_sandbox` no-substrate deployment option is in. `SubstrateKind`
 `None` creates a ready record with no driver, no slave and no container; `exec`
 and files answer `SandboxError::NoContainer`.
 
-The matrix and the page are not built yet. The blockers are issues #1367
-(`WorkerHost` has no same-isolate local dispatch), #1368 (the sandbox DO does
-not route the agent-rpc host), #1369 (the `foundation_ai` `AI`-binding provider
-is #1359, not on master) and #1370 (no Worker-local `foundation_sandbox`
-deployment option).
+Issues #1367, #1368 and #1370 are fixed on `fix/agent-host-dispatch`:
+
+- #1367: `WorkerHost::dispatch_local(request, Principal)` and
+  `Orchestrator::dispatch_local` serve a caller in the same isolate. The caller
+  builds the principal; the external auth providers stay strict.
+- #1368: the sandbox Durable Object (DO) owns an `AgentInstanceObject` and
+  routes every agent service path to it. The instance history is in the DO SQL
+  storage. The proof Worker had no container binding, and no container started.
+- #1370: `WorkerLocalDriver` and `SandboxManager::worker_local` give the
+  Worker-local deployment option. The records live in the isolate, and a
+  restart loses them.
+
+The live proof deployed a preview Worker, created and read back a Worker-local
+sandbox, and answered `GetCapabilities`, `CreateInstance` and `ChatStream` from
+the sandbox DO. The answer was `Hello! 👋`, and the bounded log tail held no
+`exceededCpu`. The preview Worker is deleted. The result is in `progress.md`.
+
+The page and the full matrix are not built yet. The remaining blocker is #1369:
+the `foundation_ai` `AI`-binding provider is #1359 and is not on master, so the
+Workers AI model path cannot run inside the DO or the Worker. The OpenRouter
+path runs on both.
