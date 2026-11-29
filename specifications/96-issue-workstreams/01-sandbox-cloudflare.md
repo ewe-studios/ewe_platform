@@ -86,6 +86,19 @@ adapter, so `grep` finds `env.ai(` and `worker::Ai` only there. The demo passes
 - #1388 (`severity: low`, fixed by `a578e9d73`): `SimDriver::attach` now returns the substrate of the record's per-launch endpoint. The test `attach_returns_the_per_launch_substrate` proves the mapping for two launches and that an unlaunched endpoint does not attach.
 - Upstream [cloudflare/workers-sdk#17277](https://github.com/cloudflare/workers-sdk/issues/17277): the local `wrangler dev` container runtime refuses a port that another Durable Object made (`TcpPortState`).
 
+## The Cloudflare host boundary
+
+The Durable Object container promises and the Worker timer must run on the host coroutine, not in a valtron task. The shared layer gains the `HostSpawn` seam next to `SlaveProbe` and `RecordWriter`: the task hands the future to the host and waits on a plain in-process cell. A native host installs no spawner and awaits the future itself, so its behavior is unchanged. The Worker adapter installs a spawner over `wasm_bindgen_futures::spawn_local`.
+
+| Issue | Fix |
+|---|---|
+| #1293 | the watcher, the create cancel, the manager drop and the stream touch loop run their store input/output on the host |
+| #1308 | the create exit watch and the ready watcher run `exited()` on the host |
+| #1309 | the failure path runs log, kill, cleanup and restart on the host; the create reports its typed error without waiting |
+| #1310 | the boot deadline and the retry back-off run the timer on the host |
+
+All four are fixed by `9fae23205`. Tests: `cloudflare::host_boundary`. Without the wiring the four tests fail (0 of 4); with it they pass (4 of 4 incl. the back-off test). The existing Cloudflare and control suites stay green.
+
 ## Finish
 
 Commit and push each fix. Update the table with the commit and the evidence. Merge the branch
