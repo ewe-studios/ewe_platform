@@ -6,7 +6,7 @@ Owner branch: `fix/ws-agentrpc`. Related specs: 83, 77, 86.
 |---|---|---|---|---|
 | #829 | high | The traced-child `dup2` test fails intermittently on Linux CI | fixed | `9191a9bd3`, `7dcffd2f0`, `1baef10ab`, `2c4f7371e`: bash with fixed low target fds, sources copied to safe fds above 10 before relocation, ten stress scenarios per suite; tracer fixes `1c51ef7f1`, `c0936cebb`, `f2550cc82`. Native run `46305219990`: 100/100 attempts passed. |
 | #1051 | high | Agent RPC history archives are not sealed with the KMS envelope | fixed | `656ff2df6`: red test showed a plain gzip body; green: 7/7 `archive_tests`, including missing sealer, rotation, streaming limits and failed upload. |
-| #1277 | high | Native preparation bypasses the configured Cargo target | fixed | `c31a4ac8f`: red test saw the private target; green: same test passes and 10/10 Android UI tests pass. |
+| #1277 | high | Native preparation bypasses the configured Cargo target | fixed | `c31a4ac8f`: red test saw the private target; green: same test passes and 10/10 Android UI tests pass. Follow-up regression #1407 fixed in `1a1c7c4c0`: the Android task reads artifact messages from a direct Cargo build, and a local release build staged both libraries. |
 | #1320 | medium | An agent RPC turn can end with no text and no `Failed` event | fixed | `d05af3296`: the guarded turn answers one `TurnFailed` for an empty provider stream and for a `Done` with no text; 4/4 `turn_terminal_tests`. |
 | #1386 | medium | The Worker host does not inject the archive sealer | fixed | `202a39e3f`: the host reads the KEK secret (hex or base64) and injects `ArchiveSealer`; a missing or bad key logs and leaves the typed error; 9/9 archive tests. |
 | #1393 | medium | The ptrace VFS loses fork-child path reads on a non-root host | fixed | `c0936cebb`, `f2550cc82`: virtual `statx` and `PTRACE_GET_SYSCALL_INFO` stop classification. Non-root diagnose run `46300708640`: 5/5 attempts passed. |
@@ -197,6 +197,32 @@ Steps:
 1. Reproduce with a custom target directory; show the build writing to the wrong path.
 2. Read the target from the configuration or the environment in one place and pass it down.
 3. Prove with a test: a build with a custom target writes there and nowhere else.
+
+## #1277 follow-up: the Android artifact path (issue #1407)
+
+The fix above added an artifact-message lookup to a `cargo ndk` command.
+Cargo NDK 4.1.2 reads Cargo's artifact messages and never prints the
+`compiler-artifact` events again. The task therefore found no library and
+stopped with `Cargo did not produce foundation_ui_native` after a
+successful release compile. Pull request #1398 showed the failure in its
+`android-examples` job (run `46306692274`, job `141483637733`).
+
+The task now asks Cargo NDK for its environment with
+`cargo ndk-env --platform 26 -t <abi> --json` and calls Cargo directly for
+each architecture. The direct call passes the configured target directory
+and `--message-format=json-render-diagnostics`, so the artifact path comes
+from the compiler. Cargo NDK hides its linker inputs from the report, so
+the task passes back `_CARGO_NDK_LINK_CLANG`, `_CARGO_NDK_LINK_TARGET` and
+the 16 KiB page flag.
+
+Evidence:
+1. Red: a small cdylib through `cargo ndk --message-format=json-render-diagnostics`
+   printed zero artifact lines and wrote the `.so`.
+2. Green: `native-task task run native:build-android` staged
+   `libfoundation_ui_native.so` for arm64-v8a and x86_64 with exit 0, with
+   and without a configured Cargo target. The arm64 library has 16 KiB
+   `LOAD` alignment.
+3. Tests: 7/7 Android task tests and 2/2 Todo Android tests pass.
 
 ## Finish
 
