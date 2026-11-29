@@ -2179,3 +2179,8 @@ The old App gate compares both codecs in `app_parity::Compared` at `f7cdbdb49`.
 Use the current server binary and data fixture with a fresh local store to verify TodoServer.
 The Xcode test selector replays the store and data cases without running the game.
 Read the final frame to distinguish a remote mutation from an on-device mutation.
+
+The TodoServer targets have no App Intents. Skip their metadata extraction in Debug and Release.
+Schedule the offline audio buffer in a synchronous helper so Swift selects the synchronous overload.
+The iPhone 17 simulator still logs a Core Animation transaction diagnostic during the passing audio test.
+[Build warning issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355) · [Simulator diagnostic issue 1363](https://github.com/ewe-studios/ewe_platform/issues/1363)

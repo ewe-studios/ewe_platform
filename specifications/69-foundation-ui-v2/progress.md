@@ -2953,5 +2953,7 @@ Xcode 27.2 runs `testAddTaskToFreshServerStore` and `testOrdinaryDataService` on
 Both tests pass against fresh loopback services and the verified resource handoff.
 The final server frame includes `Server integration task` and excludes `Device-only task`.
 The separate TodoOnDevice run supplies the local application proof.
-The TodoServer build still reports two App Intents messages and an offline audio warning.
+The follow-up runs those two tests and `testIndependentGameSoundOnAppleOutput` on iOS 27.0.
+All three tests pass. The fresh build emits no compiler warnings.
+The final frame still includes the server task and excludes the local task.
 [TodoServer warning issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355)
