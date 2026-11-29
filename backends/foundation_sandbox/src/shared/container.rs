@@ -340,6 +340,14 @@ pub enum PortError {
     /// No server listens on the port.
     #[display("no server listens on the port")]
     NotListening,
+    /// The local `wrangler dev` container runtime refused a port that another
+    /// Durable Object made. The runtime applies its own rule: a Durable Object
+    /// may only perform input/output on its own state (issue #1221). The text
+    /// is the runtime message, cut to `max_error_message`.
+    #[display(
+        "the local container runtime refused a port that another Durable Object made (issue #1221): {_0}"
+    )]
+    PortOwnerMismatch(#[error(not(source))] String),
     /// Another platform error. The text is cut to `max_error_message`.
     #[display("port error: {_0}")]
     Other(#[error(not(source))] String),

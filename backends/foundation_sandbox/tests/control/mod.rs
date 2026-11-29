@@ -23,6 +23,7 @@ mod record_writer;
 mod restore;
 mod rpc;
 mod service_create;
+mod sim_driver;
 mod stop;
 mod worker_local;
 

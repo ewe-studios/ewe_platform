@@ -14,7 +14,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use futures::StreamExt;
 
-use crate::shared::cloudflare::{CloudflareHost, ContainerStart, PortError};
+use crate::shared::cloudflare::{port_fetch_error, CloudflareHost, ContainerStart};
 use crate::shared::command::{Command, ExecEvent, ExitStatus, StdinMode};
 use crate::shared::container::{
     ContainerCapabilities, ContainerControl, ContainerHandle, ContainerId, ContainerInfo,
@@ -293,7 +293,7 @@ impl ContainerOps for DoContainerOps {
             container
                 .fetch(port, request)
                 .await
-                .map_err(|error| port_error(&error))
+                .map_err(|error| port_fetch_error(&error))
         })
     }
 
@@ -383,15 +383,6 @@ impl ContainerOps for DoContainerOps {
             Ok(Vec::new())
         })
     }
-}
-
-/// A port error as a sandbox error.
-fn port_error(error: &PortError) -> ErrorTrace<SandboxError> {
-    SandboxError::Rpc {
-        code: "unavailable".to_string(),
-        message: error.to_string(),
-    }
-    .into()
 }
 
 /// The remote client of one container over the internal `ContainerService`.

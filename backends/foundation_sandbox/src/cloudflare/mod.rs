@@ -173,9 +173,9 @@ impl ContainerApi for WorkerContainer {
                     "the Durable Object has no container".to_string(),
                 ));
             };
-            let fetcher = container
-                .get_tcp_port(port)
-                .map_err(|error| PortError::Other(error.to_string()))?;
+            let fetcher = container.get_tcp_port(port).map_err(|error| {
+                port_error_from_text(&error.to_string(), self.max_error_message)
+            })?;
             let headers = worker::Headers::new();
             for (name, value) in &request.headers {
                 headers

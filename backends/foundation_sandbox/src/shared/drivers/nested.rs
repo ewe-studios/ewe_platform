@@ -475,24 +475,30 @@ impl SubstrateHandle for NestedHandle {
             // Ask the inner control plane to stop the child, and wait for it up
             // to the outer grace. A child that outlasts the outer grace is
             // killed, so it cannot hold the parent past its own deadline.
+            //
+            // Poll the deadline first. When both are ready in one poll, the
+            // grace has already gone by, so the kill is the safe answer. It
+            // also makes the result repeatable: the in-memory test transport
+            // can answer the inner stop at once, and a stop-first poll would
+            // then win a race that the deadline should win.
             let deadline = ctx.clock().now() + grace;
             let stop = provider.stop(inner.clone());
             let timer = crate::shared::control::wait_until(deadline, &ctx);
-            match select(Box::pin(stop), Box::pin(timer)).await {
-                Either::Left((report, _timer)) => {
-                    let report = report?;
-                    Ok(SubstrateExit {
-                        code: report.substrate_exit_code,
-                        signal: None,
-                        forced: report.killed,
-                    })
-                }
-                Either::Right((_timer, _stop)) => {
+            match select(Box::pin(timer), Box::pin(stop)).await {
+                Either::Left((_timer, _stop)) => {
                     let report = provider.kill(inner).await?;
                     Ok(SubstrateExit {
                         code: report.substrate_exit_code,
                         signal: None,
                         forced: true,
+                    })
+                }
+                Either::Right((report, _timer)) => {
+                    let report = report?;
+                    Ok(SubstrateExit {
+                        code: report.substrate_exit_code,
+                        signal: None,
+                        forced: report.killed,
                     })
                 }
             }

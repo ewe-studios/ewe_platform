@@ -434,20 +434,53 @@ impl CloudflareConfig {
 
 /// The text rule of a failed port fetch.
 ///
-/// The Cloudflare library says "the container is not listening"; every other
-/// error is an [`PortError::Other`]. The readiness wait treats both kinds as
-/// "try again", so a changed text costs nothing but a less exact message. This
-/// function is platform-agnostic, so its test runs on a native host.
+/// The Cloudflare library says "the container is not listening"; the local
+/// `wrangler dev` runtime says "Cannot perform I/O on behalf of a different
+/// Durable Object" when it refuses a port that another object made; every
+/// other error is an [`PortError::Other`]. The readiness wait retries
+/// `NotListening` and `Other`, but not [`PortError::PortOwnerMismatch`], which
+/// no retry can fix. This function is platform-agnostic, so its test runs on a
+/// native host.
 #[must_use]
 pub fn port_error_from_text(text: &str, max_error_message: usize) -> PortError {
     let max = max_error_message;
     if text.contains("the container is not listening") {
         PortError::NotListening
+    } else if crate::shared::error::is_local_container_port_limit(text) {
+        // The local container runtime refused the port of a container that
+        // another Durable Object made (issue #1221).
+        PortError::PortOwnerMismatch(text[..char_boundary(text, max)].to_string())
     } else {
-        let mut end = text.len().min(max);
-        while end > 0 && !text.is_char_boundary(end) {
-            end -= 1;
+        PortError::Other(text[..char_boundary(text, max)].to_string())
+    }
+}
+
+/// The largest byte index at or below `max` that is a character boundary.
+fn char_boundary(text: &str, max: usize) -> usize {
+    let mut end = text.len().min(max);
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    end
+}
+
+/// One failed port fetch as a sandbox error.
+///
+/// A port that the local runtime gave to another Durable Object is a fixed
+/// limit of `wrangler dev`, not a transient failure, so it becomes the typed
+/// `SandboxError::LocalContainerPortLimit` (issue #1221). Every other port
+/// error stays a retryable `unavailable`.
+#[must_use]
+pub fn port_fetch_error(
+    error: &PortError,
+) -> foundation_errstacks::ErrorTrace<crate::shared::error::SandboxError> {
+    use crate::shared::error::SandboxError;
+    match error {
+        PortError::PortOwnerMismatch(_) => SandboxError::LocalContainerPortLimit.into(),
+        _ => SandboxError::Rpc {
+            code: "unavailable".to_string(),
+            message: error.to_string(),
         }
-        PortError::Other(text[..end].to_string())
+        .into(),
     }
 }

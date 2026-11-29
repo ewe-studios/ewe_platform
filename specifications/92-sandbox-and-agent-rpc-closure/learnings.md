@@ -318,23 +318,35 @@ Model research for when the path lands:
 A slave `--model` mode is the wrong design. `foundation_ai` owns models and
 `foundation_ai_agentrpc` owns instances and turns.
 
-## A lost wake hangs the nested stop test (2026-11-28)
+## The nested stop hang was a fixture, not a lost wake (2026-11-29, #1281)
 
-`control::nested::stop_parent_stops_children` hangs in about 10 to 15 percent of
-runs. Seven of 60 runs hung on native macOS; every one stopped at that test
-with no result line. A `sample` stack of a hung process shows the test thread
-parked in `futures_executor` `block_on`, every `valtron-worker` idle in
-`ThreadYielder::wait_once`, and the timer thread waiting with no due deadline.
-No task is queued, so the in-memory transport lost a wake: the response push
-did not reach the client waker.
+`control::nested::stop_parent_stops_children` hung in about 10 to 15 percent of
+runs. A `sample` stack of a hung process showed the test thread parked in
+`futures_executor` `block_on`, every `valtron-worker` idle, and no task queued.
+That looked like a lost wake in the in-memory transport. A trace of the stop
+ends the guess.
 
-The stop has no second deadline. Its grace timer runs on the simulated clock,
-and this test never advances that clock, so a lost wake waits forever. This is
-why the hang does not fail with a timeout.
+The test gave the two inner sandboxes one shared `ScriptedSlave`. A `Shutdown`
+request names no sandbox, so the fixture exited the next queued substrate, in
+call order. The two child stops run in parallel, so the call order need not
+match the launch order: one sandbox's `Shutdown` exited the other sandbox's
+substrate. The watcher of the second sandbox then failed its record, its stop
+returned early and sent no `Shutdown`, and the first sandbox's substrate never
+exited. The first sandbox waited on it, and the grace timer runs on the
+simulated clock, which the test never advances. The hang needed no lost wake.
 
-Issue #1281 tracks the lost wake. `stop_parent_stops_children` and
-`nested_terminate_kills_after_the_outer_grace` carry `#[ignore]` until it is
-fixed; the nested filter then passed 60 of 60 runs.
+The fix gives each per-launch sandbox its own substrate, slave and endpoint
+(`SimDriver::with_substrate_per_launch`), and a routed connector
+(`in_memory_routed_connector`) sends each endpoint to that sandbox's slave. A
+`Shutdown` now exits the sandbox that sent it. 300 of 300 runs of the single
+test and 80 of 80 runs of the nested filter pass.
+
+`nested_terminate_kills_after_the_outer_grace` failed for a second reason. Its
+50 ms deadline is already due (the recording timer answers short waits at
+once), but `select` polled the inner stop first, so a stop that answered in the
+same poll won. `NestedHandle::terminate` now polls the deadline first: when the
+grace has gone by, the kill is the safe answer, and the result is repeatable.
+Both tests are unignored.
 
 The `dual-container` probe also showed that `wrangler` 4.144.0 starts one
 container per Durable Object and serves each over its own transmission control

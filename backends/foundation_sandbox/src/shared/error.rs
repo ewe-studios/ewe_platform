@@ -70,6 +70,13 @@ pub enum SandboxError {
     /// No host side-effect bundle is configured.
     #[display("the sandbox host is not configured")]
     HostNotConfigured,
+    /// The local Cloudflare container runtime refused a port that another
+    /// Durable Object made. The runtime applies its own rule: a Durable Object
+    /// may only perform input/output on its own state (issue #1221).
+    #[display(
+        "the local Cloudflare container runtime refused a port that another Durable Object made; the TCP port belongs to the object that made it (issue #1221)"
+    )]
+    LocalContainerPortLimit,
     /// No registered driver can run the spec.
     #[display("no usable driver: {reports:?}")]
     NoDriver {
@@ -296,6 +303,7 @@ impl SandboxError {
             } => Code::PermissionDenied,
             Self::SandboxStopped
             | Self::HostNotConfigured
+            | Self::LocalContainerPortLimit
             | Self::NoDriver { .. }
             | Self::DriverUnavailable { .. }
             | Self::BinaryNotFound { .. }
@@ -331,6 +339,7 @@ impl SandboxError {
     pub fn variant_name(&self) -> &'static str {
         match self {
             Self::HostNotConfigured => "HostNotConfigured",
+            Self::LocalContainerPortLimit => "LocalContainerPortLimit",
             Self::NoDriver { .. } => "NoDriver",
             Self::DriverUnavailable { .. } => "DriverUnavailable",
             Self::BinaryNotFound { .. } => "BinaryNotFound",
@@ -396,6 +405,9 @@ impl SandboxError {
             if let Some(error) = wire.into_error() {
                 return error;
             }
+        }
+        if error.code() == Code::Unavailable && is_local_container_port_limit(error.message()) {
+            return Self::LocalContainerPortLimit;
         }
         Self::Rpc {
             code: error.code().as_str().to_string(),
@@ -535,6 +547,19 @@ impl From<SandboxError> for ErrorTrace<ConnectError> {
     fn from(error: SandboxError) -> Self {
         ErrorTrace::new(error.to_connect(64 * 1024))
     }
+}
+
+/// Whether `text` is the local `wrangler dev` container runtime's message for
+/// a port that another Durable Object made.
+///
+/// The runtime says "Cannot perform I/O on behalf of a different Durable
+/// Object" with "I/O type: `TcpPortState`" (issue #1221). This rule lives here,
+/// in one place, so the adapter that parses the text and
+/// [`SandboxError::from_connect`] name the same limit.
+#[must_use]
+pub fn is_local_container_port_limit(text: &str) -> bool {
+    text.contains("Cannot perform I/O on behalf of a different Durable Object")
+        || text.contains("TcpPortState")
 }
 
 /// Cuts text to at most `max` bytes on a character boundary.
