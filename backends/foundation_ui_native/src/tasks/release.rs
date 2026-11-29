@@ -1,4 +1,4 @@
-use super::{android, apple, output::query, NativeBuildEnv, Templates};
+use super::{android, apple, output::query, stage, NativeBuildEnv, Templates};
 use clap::Args;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use std::{
@@ -22,6 +22,8 @@ pub(super) async fn prepare(ctx: TaskContext, args: Prepare) -> TaskResult {
         )));
     }
     let root = ctx.require::<NativeBuildEnv>()?.root().await?;
+    let candidate = stage::candidate_config(&root)?;
+    stage::check_crate_version(&root, &candidate.version)?;
     let revision = clean_revision(&ctx, &root).await?;
     for scope in ["apple", "android"] {
         ctx.exec(ProcessCommand::new("mise").current_dir(&root).args([
@@ -48,7 +50,7 @@ pub(super) async fn prepare(ctx: TaskContext, args: Prepare) -> TaskResult {
     let maven = stage.path().join("maven");
     apple::build_at(&ctx, &root, &apple).await?;
     android::build_at(&ctx, &root, &[android::Library::framework()]).await?;
-    install_maven(&ctx, &root, &maven).await?;
+    install_maven(&ctx, &root, &maven, &candidate.version).await?;
     if clean_revision(&ctx, &root).await? != revision {
         return Err(TaskError::operation(
             "The core revision changed during the build",
@@ -120,7 +122,11 @@ struct Consumers {
 pub(super) async fn verify(ctx: TaskContext, args: Verify) -> TaskResult {
     let env = ctx.require::<NativeBuildEnv>()?;
     let root = env.root().await?;
-    let revision = check_candidate(&root, &args.candidate, false).await?;
+    let record = if args.public {
+        published_candidate(&ctx, &root, &args.candidate).await?
+    } else {
+        check_candidate(&root, &args.candidate, false).await?
+    };
     let config: ConsumerConfig = toml::from_str(
         &std::fs::read_to_string(root.join("release/native-ui.toml"))
             .map_err(TaskError::operation)?,
@@ -136,7 +142,7 @@ pub(super) async fn verify(ctx: TaskContext, args: Verify) -> TaskResult {
             &root,
             &candidate,
             stage.path(),
-            &revision,
+            &record,
             args.public,
             &config.consumers,
         )
@@ -148,7 +154,7 @@ pub(super) async fn verify(ctx: TaskContext, args: Verify) -> TaskResult {
             &root,
             &candidate,
             stage.path(),
-            &revision,
+            &record,
             args.public,
             &config.consumers,
         )
@@ -197,7 +203,7 @@ async fn verify_apple(
     root: &Path,
     candidate: &Path,
     stage: &Path,
-    revision: &str,
+    record: &Candidate,
     public: bool,
     consumer: &Consumers,
 ) -> TaskResult {
@@ -213,7 +219,7 @@ async fn verify_apple(
         root,
         stage,
         stage,
-        revision,
+        &record.revision,
         &[&consumer.apple_directory],
     )
     .await?;
@@ -221,6 +227,13 @@ async fn verify_apple(
         .join(&consumer.apple_directory)
         .join(&consumer.apple_project);
     let destinations: &[&str] = if public {
+        let settings = stage::config(root)?;
+        super::swift::point_candidate_project(
+            &project.join("project.pbxproj"),
+            &settings.repository,
+            &record.version,
+            None,
+        )?;
         &["generic/platform=iOS", "generic/platform=iOS Simulator"]
     } else {
         let swift = stage.join("swift");
@@ -229,7 +242,7 @@ async fn verify_apple(
             root,
             stage,
             &swift,
-            revision,
+            &record.revision,
             &["Package.swift", "mobile/ios"],
         )
         .await?;
@@ -274,7 +287,7 @@ async fn verify_android(
     root: &Path,
     candidate: &Path,
     stage: &Path,
-    revision: &str,
+    record: &Candidate,
     public: bool,
     consumer: &Consumers,
 ) -> TaskResult {
@@ -283,7 +296,7 @@ async fn verify_android(
         root,
         stage,
         stage,
-        revision,
+        &record.revision,
         &[&consumer.android_directory],
     )
     .await?;
@@ -291,7 +304,8 @@ async fn verify_android(
         .current_dir(root)
         .env("GRADLE_USER_HOME", stage.join("gradle"))
         .args(["exec", "--", "gradle", "--no-daemon", "-p"])
-        .arg(stage.join(&consumer.android_directory));
+        .arg(stage.join(&consumer.android_directory))
+        .arg(format!("-PeweVersion={}", record.version));
     if !public {
         let packages = stage.join("maven");
         ctx.exec(
@@ -352,11 +366,74 @@ pub(super) async fn publish(ctx: TaskContext, args: Publish) -> TaskResult {
     result
 }
 
+pub(super) struct Candidate {
+    revision: String,
+    swift_revision: Option<String>,
+    pub(super) version: String,
+    pub(super) repository: Option<String>,
+}
+
+pub(super) async fn published_candidate(
+    ctx: &TaskContext,
+    root: &Path,
+    candidate: &Path,
+) -> Result<Candidate, TaskError> {
+    let record = check_candidate(root, candidate, true).await?;
+    check_published_tag(ctx, root, &record).await?;
+    Ok(record)
+}
+
+async fn check_published_tag(ctx: &TaskContext, root: &Path, record: &Candidate) -> TaskResult {
+    let repository = stage::config(root)?.repository;
+    if record.repository.as_deref() != Some(repository.as_str()) {
+        return Err(TaskError::operation(
+            "The candidate repository differs from the release configuration",
+        ));
+    }
+    let swift_revision = record
+        .swift_revision
+        .as_deref()
+        .ok_or_else(|| TaskError::operation("The candidate requires a Swift tag revision"))?;
+    let tags = [
+        (
+            format!("refs/tags/native-ui-v{}", record.version),
+            record.revision.as_str(),
+        ),
+        (format!("refs/tags/{}", record.version), swift_revision),
+    ];
+    let mut command = ProcessCommand::new("git")
+        .current_dir(root)
+        .args(["ls-remote", "--exit-code"])
+        .arg(format!("https://github.com/{repository}.git"));
+    for (tag, _) in &tags {
+        command = command.arg(tag).arg(format!("{tag}^{{}}"));
+    }
+    let output = query(ctx, command).await?;
+    let refs = std::str::from_utf8(&output)
+        .map_err(TaskError::operation)?
+        .lines()
+        .filter_map(|line| line.split_once('\t'));
+    for (tag, revision) in tags {
+        let peeled = format!("{tag}^{{}}");
+        let source = refs
+            .clone()
+            .find(|(_, name)| *name == peeled)
+            .or_else(|| refs.clone().find(|(_, name)| *name == tag))
+            .map(|(source, _)| source);
+        if source != Some(revision) {
+            return Err(TaskError::operation(format!(
+                "The published tag source differs from the signed candidate: {tag}"
+            )));
+        }
+    }
+    Ok(())
+}
+
 pub(super) async fn check_candidate(
     root: &Path,
     candidate: &Path,
-    publishing: bool,
-) -> Result<String, TaskError> {
+    require_signatures: bool,
+) -> Result<Candidate, TaskError> {
     let candidate = root.join(candidate);
     blocking::unblock(move || {
         let record: serde_json::Value = serde_json::from_reader(
@@ -374,7 +451,7 @@ pub(super) async fn check_candidate(
             .get("sha256")
             .and_then(serde_json::Value::as_object)
             .ok_or_else(|| TaskError::operation("The candidate has no artifact digests"))?;
-        if publishing
+        if require_signatures
             && record
                 .get("central_signed")
                 .and_then(serde_json::Value::as_bool)
@@ -403,7 +480,23 @@ pub(super) async fn check_candidate(
                 )));
             }
         }
-        Ok(revision.to_owned())
+        let version = record
+            .get("version")
+            .and_then(serde_json::Value::as_str)
+            .filter(|version| !version.is_empty())
+            .ok_or_else(|| TaskError::operation("The candidate requires a version"))?;
+        Ok(Candidate {
+            revision: revision.to_owned(),
+            swift_revision: record
+                .get("swift_tag_revision")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
+            version: version.to_owned(),
+            repository: record
+                .pointer("/repositories/repository")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
+        })
     })
     .await
 }
@@ -416,10 +509,11 @@ pub(super) struct Maven {
 
 pub(super) async fn maven(ctx: TaskContext, args: Maven) -> TaskResult {
     let root = ctx.require::<NativeBuildEnv>()?.root().await?;
-    install_maven(&ctx, &root, &root.join(args.repository)).await
+    let release = stage::config(&root)?;
+    install_maven(&ctx, &root, &root.join(args.repository), &release.version).await
 }
 
-async fn install_maven(ctx: &TaskContext, root: &Path, maven: &Path) -> TaskResult {
+async fn install_maven(ctx: &TaskContext, root: &Path, maven: &Path, version: &str) -> TaskResult {
     let mut setting = OsString::from("-Dmaven.repo.local=");
     setting.push(maven);
     ctx.exec(
@@ -435,6 +529,7 @@ async fn install_maven(ctx: &TaskContext, root: &Path, maven: &Path) -> TaskResu
                 ":ui:testDebugUnitTest",
                 "publishToMavenLocal",
             ])
+            .arg(format!("-PpackageVersion={version}"))
             .arg(setting),
     )
     .await

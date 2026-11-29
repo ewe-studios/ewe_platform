@@ -1,5 +1,6 @@
-# Local candidate. Publication uses exact source revisions in the release record.
+# Published starter dependencies and the version of the next local candidate.
 version = "0.1.2"
+candidate_version = "0.1.5"
 repository = "ewe-studios/ewe_platform"
 resource_revision = "caa204f25e5bb4347ec9eb75486cdb4353e4afb4"
 maven_group = "io.github.ewe-studios"

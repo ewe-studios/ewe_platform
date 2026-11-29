@@ -1,8 +1,8 @@
 //! Exercise publication with local artifacts and a registry double.
 use foundation_context::Ctx;
 use foundation_tasks::{
-    Cancellation, OutputStream, ProcessCommand, TaskEnv, TaskError, TaskOutput, TaskProcess,
-    TaskResult, TaskRunner,
+    Cancellation, NativeProcess, OutputStream, ProcessCommand, ProcessConfig, TaskEnv, TaskError,
+    TaskOutput, TaskProcess, TaskResult, TaskRunner, TaskSet,
 };
 use foundation_ui_native::tasks::{self, NativeBuildEnv};
 use futures_util::future::BoxFuture;
@@ -13,6 +13,7 @@ use std::{
     fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
+    process::Command,
     sync::{Arc, Mutex},
 };
 use zip::{write::SimpleFileOptions, ZipWriter};
@@ -20,6 +21,118 @@ use zip::{write::SimpleFileOptions, ZipWriter};
 const SIGNER: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const ID: &str = "46a8097f-a23d-4974-a0c7-c935abf36660";
 const REVISION: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+#[derive(clap::Args)]
+struct SwiftCandidateArgs {}
+
+#[foundation_core::valtron::valtron_test]
+async fn swift_candidate_replaces_the_published_archive_only_in_staged_source() {
+    const PUBLISHED_URL: &str = "https://github.com/ewe-studios/ewe_platform/releases/download/native-ui-v0.1.2/EweCoreFFI.xcframework.zip";
+    const PUBLISHED_DIGEST: &str =
+        "b67a81a5f89f6f5d35bb2a8fd10856147ad34597cec042278e0e6fd9ccd5e132";
+    const CANDIDATE_URL: &str = "https://github.com/ewe-studios/ewe_platform/releases/download/native-ui-v0.1.5/EweCoreFFI.xcframework.zip";
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().to_path_buf();
+    let manifest =
+        format!("binaryTarget(url: \"{PUBLISHED_URL}\", checksum: \"{PUBLISHED_DIGEST}\")\n");
+    fs::write(root.join("Package.swift"), &manifest).unwrap();
+    fs::create_dir(root.join("release")).unwrap();
+    fs::write(
+        root.join("release/native-ui.toml"),
+        r#"
+version = "0.1.2"
+candidate_version = "0.1.5"
+repository = "ewe-studios/ewe_platform"
+apple_archive = "EweCoreFFI.xcframework.zip"
+maven_group = "io.github.ewe-studios"
+maven_modules = []
+android_targets = []
+swift_product = "EweUI"
+"#,
+    )
+    .unwrap();
+    let git = |args: &[&str]| {
+        let output = Command::new("git")
+            .current_dir(&root)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "--quiet"]);
+    git(&["add", "Package.swift", "release/native-ui.toml"]);
+    git(&[
+        "-c",
+        "user.name=Native Fixture",
+        "-c",
+        "user.email=native-fixture@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "commit",
+        "--quiet",
+        "-m",
+        "Add the published manifest fixture",
+    ]);
+    let source = git(&["rev-parse", "HEAD"]);
+    let ctx = Ctx::host();
+    ctx.store(NativeBuildEnv::new(root.clone()));
+    ctx.store(TaskEnv {
+        process: Arc::new(NativeProcess::new(ProcessConfig::default())),
+        output: Arc::new(Quiet),
+        cancellation: Cancellation::new(),
+    });
+    let checkout = root.clone();
+    let original = manifest.clone();
+    let mut tasks = TaskSet::new("fixture").with_namespace("fixture");
+    tasks
+        .add(
+            "swift",
+            "Check candidate manifest",
+            move |task, _: SwiftCandidateArgs| {
+                let (root, source, manifest) = (checkout.clone(), source.clone(), original.clone());
+                async move {
+                    let published = tasks::swift::release(
+                        &task,
+                        &root,
+                        &source,
+                        PUBLISHED_URL,
+                        PUBLISHED_DIGEST,
+                    )
+                    .await?;
+                    assert_eq!(published, (source.clone(), manifest));
+                    let digest = "ab".repeat(32);
+                    let (revision, candidate) =
+                        tasks::swift::release(&task, &root, &source, CANDIDATE_URL, &digest)
+                            .await?;
+                    assert_ne!(revision, source);
+                    assert_eq!(
+                        candidate,
+                        format!("binaryTarget(url: \"{CANDIDATE_URL}\", checksum: \"{digest}\")\n")
+                    );
+                    Ok(())
+                }
+            },
+        )
+        .unwrap();
+    let mut runner = TaskRunner::new(
+        ctx,
+        ["fixture", "task", "run", "fixture:swift"]
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+    );
+    runner.register(tasks).unwrap();
+    runner.run().await.unwrap();
+    assert_eq!(
+        fs::read_to_string(root.join("Package.swift")).unwrap(),
+        manifest
+    );
+    assert_eq!(git(&["tag", "--list"]), "");
+    assert_eq!(git(&["status", "--porcelain"]), "");
+}
 
 #[derive(Default)]
 struct Quiet;
@@ -31,6 +144,15 @@ impl TaskOutput for Quiet {
         Box::pin(async { Ok(()) })
     }
 }
+#[derive(Default, PartialEq, Eq)]
+enum DraftLookup {
+    #[default]
+    Visible,
+    Hidden,
+    Absent,
+    Denied,
+}
+
 #[derive(Default)]
 struct Remote {
     assets: BTreeMap<String, String>,
@@ -40,9 +162,7 @@ struct Remote {
     signer: String,
     ambiguous: bool,
     changed_tag: bool,
-    hidden_draft: bool,
-    absent_draft: bool,
-    lookup_denied: bool,
+    draft: DraftLookup,
 }
 impl Remote {
     fn release(&self) -> Value {
@@ -51,6 +171,63 @@ impl Remote {
             .iter()
             .map(|(name, digest)| json!({"name": name, "digest": digest}));
         json!({"draft": true, "assets": assets.collect::<Vec<_>>()})
+    }
+
+    fn lookup(&self, route: &str) -> (String, TaskResult) {
+        let (status, object, result) = if route.contains("git/ref/tags/") {
+            let revision = if self.changed_tag {
+                "changed"
+            } else {
+                REVISION
+            };
+            ("200 OK", json!({"type": "commit", "sha": revision}), Ok(()))
+        } else if route.contains("git/commits/") {
+            ("200 OK", json!({"sha": REVISION}), Ok(()))
+        } else if route.contains("releases/tags/") {
+            let status = match self.draft {
+                DraftLookup::Visible => "200 OK",
+                DraftLookup::Hidden | DraftLookup::Absent => "404 Not Found",
+                DraftLookup::Denied => "403 Forbidden",
+            };
+            if self.draft == DraftLookup::Visible {
+                (status, self.release(), Ok(()))
+            } else {
+                (
+                    status,
+                    json!({}),
+                    Err(TaskError::Exit {
+                        program: "gh".into(),
+                        code: 1,
+                    }),
+                )
+            }
+        } else {
+            panic!("Unknown GitHub lookup {route}")
+        };
+        (
+            format!("HTTP/2.0 {status}\r\nX-Test: local\r\n\r\n{object}\n"),
+            result,
+        )
+    }
+
+    fn central(&mut self, operation: &str) -> Result<String, TaskError> {
+        self.operations.push(operation.into());
+        if operation.starts_with("status?") {
+            let state = self.states.pop_front().expect("Unexpected poll");
+            Ok(
+                json!({"deploymentName": self.receipt["name"], "deploymentState": state})
+                    .to_string(),
+            )
+        } else if operation.starts_with("upload?") {
+            if self.ambiguous {
+                return Err(TaskError::operation("Response interrupted"));
+            }
+            Ok(ID.into())
+        } else if operation == format!("deployment/{ID}") {
+            Ok(String::new())
+        } else {
+            panic!("Unexpected Central request")
+        }
     }
 }
 
@@ -81,35 +258,14 @@ impl TaskProcess for Registry {
                         format!("[GNUPG:] VALIDSIG {} signer\n", remote.signer)
                     }
                     ("gh", ["api", "--include", route, "--jq", _]) => {
-                        let mut status = "200 OK";
-                        let object = if route.contains("git/ref/tags/") {
-                            json!({"type":"commit","sha":if remote.changed_tag { "changed" } else { REVISION }})
-                        } else if route.contains("git/commits/") {
-                            json!({"sha":REVISION})
-                        } else if route.contains("releases/tags/") {
-                            if remote.hidden_draft || remote.lookup_denied || remote.absent_draft {
-                                status = if remote.lookup_denied {
-                                    "403 Forbidden"
-                                } else {
-                                    "404 Not Found"
-                                };
-                                exit = Err(TaskError::Exit {
-                                    program: "gh".into(),
-                                    code: 1,
-                                });
-                                json!({})
-                            } else {
-                                remote.release()
-                            }
-                        } else {
-                            panic!("Unknown GitHub lookup {route}")
-                        };
-                        format!("HTTP/2.0 {status}\r\nX-Test: local\r\n\r\n{object}\n")
+                        let (reply, result) = remote.lookup(route);
+                        exit = result;
+                        reply
                     }
                     ("gh", ["api", "--paginate", route, "--jq", filter]) => {
                         assert_eq!(*route, "repos/demo/project/releases?per_page=100");
                         assert!(filter.contains("select(.tag_name == \"native-ui-v1.2.3\")"));
-                        if remote.absent_draft {
+                        if remote.draft == DraftLookup::Absent {
                             String::new()
                         } else {
                             remote.release().to_string()
@@ -120,11 +276,10 @@ impl TaskProcess for Registry {
                         ["release", "create", "native-ui-v1.2.3", "--repo", "demo/project", ..],
                     ) => {
                         assert!(
-                            remote.absent_draft,
+                            remote.draft == DraftLookup::Absent,
                             "An existing draft must not be recreated"
                         );
-                        remote.absent_draft = false;
-                        remote.hidden_draft = true;
+                        remote.draft = DraftLookup::Hidden;
                         remote.operations.push("create draft".into());
                         String::new()
                     }
@@ -164,19 +319,7 @@ impl TaskProcess for Registry {
                             .unwrap()
                             .strip_prefix("https://central.sonatype.com/api/v1/publisher/")
                             .unwrap();
-                        remote.operations.push(operation.into());
-                        if operation.starts_with("status?") {
-                            json!({"deploymentName":remote.receipt["name"],"deploymentState":remote.states.pop_front().expect("Unexpected poll")}).to_string()
-                        } else if operation.starts_with("upload?") {
-                            if remote.ambiguous {
-                                return Err(TaskError::operation("Response interrupted"));
-                            }
-                            ID.into()
-                        } else if operation == format!("deployment/{ID}") {
-                            String::new()
-                        } else {
-                            panic!("Unexpected Central request")
-                        }
+                        remote.central(operation)?
                     }
                     ("sleep", _) => String::new(),
                     _ => panic!("Unexpected task tool {op}: {args:?}"),
@@ -330,7 +473,7 @@ fn published_receipt_avoids_a_second_upload() {
 #[test]
 fn a_draft_hidden_from_tag_lookup_reuses_its_published_receipt() {
     let f = Fixture::new();
-    f.remote.0.lock().unwrap().hidden_draft = true;
+    f.remote.0.lock().unwrap().draft = DraftLookup::Hidden;
     f.resume(&["PUBLISHED"]);
     f.run().unwrap();
     assert_eq!(
@@ -347,7 +490,7 @@ fn a_draft_hidden_from_tag_lookup_reuses_its_published_receipt() {
 fn a_new_draft_is_found_after_creation() {
     let f = Fixture::new();
     let mut remote = f.remote.0.lock().unwrap();
-    remote.absent_draft = true;
+    remote.draft = DraftLookup::Absent;
     remote.assets.clear();
     remote
         .states
@@ -364,9 +507,9 @@ fn a_new_draft_is_found_after_creation() {
 #[test]
 fn denied_tag_lookup_stops_before_fallback_and_writes() {
     let f = Fixture::new();
-    f.remote.0.lock().unwrap().lookup_denied = true;
+    f.remote.0.lock().unwrap().draft = DraftLookup::Denied;
     assert!(f.run().is_err());
-    assert!(f.remote.0.lock().unwrap().operations.is_empty());
+    assert_eq!(f.remote.0.lock().unwrap().operations.len(), 0);
 }
 
 #[test]
@@ -484,10 +627,31 @@ swift_product = "EweUI"
     .unwrap();
     let config = stage::config(root.path()).unwrap();
 
-    let dependency = |group: &str, artifact: &str, version: &str| {
-        format!("<dependency><groupId>{group}</groupId><artifactId>{artifact}</artifactId>{version}</dependency>")
-    };
+    write_maven_fixture(&repository);
     let ui = repository.join("io/github/ewe-studios/ewe-ui/0.1.2/ewe-ui-0.1.2.pom");
+    let inputs = || futures_lite::future::block_on(stage::maven_inputs(&repository, &config));
+    assert_eq!(inputs().unwrap().len(), 15);
+    let pom = fs::read_to_string(&ui).unwrap();
+    let explicit = dependency(
+        "io.github.ewe-studios",
+        "ewe-ui-core",
+        "<version>0.1.2</version>",
+    );
+    for wrong in ["", "<version>0.1.1</version>"] {
+        let replacement = dependency("io.github.ewe-studios", "ewe-ui-core", wrong);
+        fs::write(&ui, pom.replace(&explicit, &replacement)).unwrap();
+        let error = inputs().unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("Missing runtime dependency ewe-ui-core"));
+    }
+}
+
+fn dependency(group: &str, artifact: &str, version: &str) -> String {
+    format!("<dependency><groupId>{group}</groupId><artifactId>{artifact}</artifactId>{version}</dependency>")
+}
+
+fn write_maven_fixture(repository: &Path) {
     for (module, packaging) in [
         ("ewe-ui-core", "jar"),
         ("ewe-ui-binding", "aar"),
@@ -555,22 +719,5 @@ swift_product = "EweUI"
         for extension in ["-sources.jar", "-javadoc.jar", ".module"] {
             fs::write(folder.join(format!("{stem}{extension}")), b"fixture").unwrap();
         }
-    }
-
-    let inputs = || futures_lite::future::block_on(stage::maven_inputs(&repository, &config));
-    assert_eq!(inputs().unwrap().len(), 15);
-    let pom = fs::read_to_string(&ui).unwrap();
-    let explicit = dependency(
-        "io.github.ewe-studios",
-        "ewe-ui-core",
-        "<version>0.1.2</version>",
-    );
-    for wrong in ["", "<version>0.1.1</version>"] {
-        let replacement = dependency("io.github.ewe-studios", "ewe-ui-core", wrong);
-        fs::write(&ui, pom.replace(&explicit, &replacement)).unwrap();
-        let error = inputs().unwrap_err();
-        assert!(error
-            .to_string()
-            .contains("Missing runtime dependency ewe-ui-core"));
     }
 }

@@ -2,13 +2,26 @@
 mod android;
 mod ios;
 
-use super::{device, output::artifact, NativeBuildEnv};
+use super::{device, output::artifact, release, stage, NativeBuildEnv};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Deserialize;
 use std::{
     future::Future,
     path::{Path, PathBuf},
 };
+
+async fn version(
+    ctx: &TaskContext,
+    root: &Path,
+    candidate: Option<PathBuf>,
+) -> Result<String, TaskError> {
+    match candidate {
+        Some(path) => Ok(release::published_candidate(ctx, root, &path)
+            .await?
+            .version),
+        None => Ok(stage::config(root)?.version),
+    }
+}
 
 #[derive(Deserialize)]
 struct Fixture {

@@ -2,7 +2,7 @@
 use super::{fixture, Server};
 use crate::tasks::{
     device::android::{self, Screen},
-    stage, NativeBuildEnv,
+    NativeBuildEnv,
 };
 use clap::Args;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
@@ -13,6 +13,9 @@ use std::{ffi::OsString, fs, path::PathBuf};
 pub(super) struct Options {
     #[arg(long)]
     maven: Option<PathBuf>,
+    /// Use the exact version of a signed and published candidate.
+    #[arg(long, conflicts_with = "maven")]
+    candidate: Option<PathBuf>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +35,8 @@ pub(super) async fn run(ctx: TaskContext, args: Options) -> TaskResult {
             .ok_or_else(|| TaskError::operation("Set ANDROID_HOME to the Android SDK"))?,
     );
     let fixture = fixture(&root).await?;
+    let version = super::version(&ctx, &root, args.candidate).await?;
+
     let temporary = tempfile::tempdir().map_err(TaskError::operation)?;
     let stage = temporary.path();
     let starter = stage.join("starter");
@@ -54,11 +59,10 @@ pub(super) async fn run(ctx: TaskContext, args: Options) -> TaskResult {
             .arg(&starter),
     )
     .await?;
-    let config = stage::config(&root)?;
     let mut gradle = ProcessCommand::new(root.join("mobile/android/gradlew"))
         .current_dir(&root)
         .env("ANDROID_SDK_ROOT", &sdk)
-        .arg(format!("-PeweVersion={}", config.version));
+        .arg(format!("-PeweVersion={version}"));
     if let Some(repository) = args.maven {
         let mut option = OsString::from("-PeweRepository=");
         option.push(

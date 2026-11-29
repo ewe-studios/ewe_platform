@@ -14,13 +14,24 @@ use zip::ZipArchive;
 
 #[derive(Clone, Deserialize)]
 pub struct Config {
+    /// The version used by the published starter installers.
     pub version: String,
+    candidate_version: Option<String>,
     pub repository: String,
     pub apple_archive: String,
     maven_group: String,
     maven_modules: Vec<String>,
     android_targets: Vec<String>,
     swift_product: String,
+}
+
+impl Config {
+    pub(super) fn apple_url(&self) -> String {
+        format!(
+            "https://github.com/{}/releases/download/native-ui-v{}/{}",
+            self.repository, self.version, self.apple_archive
+        )
+    }
 }
 
 /// Read the native release settings from the workspace.
@@ -32,6 +43,27 @@ pub fn config(root: &Path) -> Result<Config, TaskError> {
         &fs::read_to_string(root.join("release/native-ui.toml")).map_err(TaskError::operation)?,
     )
     .map_err(TaskError::operation)
+}
+
+pub(super) fn candidate_config(root: &Path) -> Result<Config, TaskError> {
+    let mut release = config(root)?;
+    if let Some(version) = release.candidate_version.take() {
+        release.version = version;
+    }
+    Ok(release)
+}
+
+pub(super) fn check_crate_version(root: &Path, version: &str) -> TaskResult {
+    let manifest = tool_value(root, "backends/foundation_ui_native/Cargo.toml")?;
+    let crate_version = manifest["package"]["version"]
+        .as_str()
+        .ok_or_else(|| TaskError::operation("The native crate version is missing"))?;
+    if crate_version != version {
+        return Err(TaskError::operation(format!(
+            "The native crate and candidate versions differ ({crate_version}, {version})"
+        )));
+    }
+    Ok(())
 }
 
 pub(super) async fn copy(source: &Path, destination: &Path) -> TaskResult {
@@ -408,20 +440,11 @@ pub(super) async fn release(
     out: &Path,
     revision: &str,
 ) -> TaskResult {
-    let config = config(root)?;
-    if tool_value(root, "backends/foundation_ui_native/Cargo.toml")?["package"]["version"]
-        != config.version
-    {
-        return Err(TaskError::operation(
-            "The native crate and release versions differ",
-        ));
-    }
+    let config = candidate_config(root)?;
+    check_crate_version(root, &config.version)?;
     verify_apple(apple, &config)?;
     let apple_digest = digest(apple).await?;
-    let url = format!(
-        "https://github.com/{}/releases/download/native-ui-v{}/{}",
-        config.repository, config.version, config.apple_archive
-    );
+    let url = config.apple_url();
     let (commit, manifest) = swift::release(ctx, root, revision, &url, &apple_digest).await?;
     fs::create_dir_all(out).map_err(TaskError::operation)?;
     let stage = tempfile::tempdir_in(out).map_err(TaskError::operation)?;
@@ -537,7 +560,7 @@ pub(super) struct Tag {
 
 pub(super) async fn check_tag(ctx: TaskContext, args: Tag) -> TaskResult {
     let root = ctx.require::<NativeBuildEnv>()?.root().await?;
-    let release = config(&root)?;
+    let release = candidate_config(&root)?;
     if args
         .tag
         .as_ref()

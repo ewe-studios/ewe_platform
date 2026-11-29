@@ -19,6 +19,9 @@ use std::{
 pub(super) struct Starter {
     #[arg(long)]
     local_package: Option<PathBuf>,
+    /// Use the exact version of a signed and published candidate.
+    #[arg(long, conflicts_with = "local_package")]
+    candidate: Option<PathBuf>,
 }
 
 #[derive(Deserialize)]
@@ -153,6 +156,10 @@ pub(super) async fn run(ctx: TaskContext, args: Starter) -> TaskResult {
         ));
     }
     let fixture = fixture(&root).await?;
+    let candidate = args.candidate.is_some();
+    let version = super::version(&ctx, &root, args.candidate).await?;
+    let repository = stage::config(&root)?.repository;
+
     let temp = tempfile::tempdir().map_err(TaskError::operation)?;
     let stage = temp.path();
     let consumer = stage.join("consumer");
@@ -168,7 +175,6 @@ pub(super) async fn run(ctx: TaskContext, args: Starter) -> TaskResult {
     .await?;
     let axe = driver(&ctx, &root, stage).await?;
 
-    let config = stage::config(&root)?;
     let (ctx, root, env, axe, consumer) = (
         &ctx,
         root.as_path(),
@@ -210,12 +216,16 @@ pub(super) async fn run(ctx: TaskContext, args: Starter) -> TaskResult {
                 .map(|p| root.join(p).canonicalize())
                 .transpose()
                 .map_err(TaskError::operation)?;
-            crate::tasks::swift::point_project(
-                &file,
-                &config.repository,
-                &config.version,
-                package.as_deref(),
-            )?;
+            if candidate {
+                crate::tasks::swift::point_candidate_project(&file, &repository, &version, None)?;
+            } else {
+                crate::tasks::swift::point_project(
+                    &file,
+                    &repository,
+                    &version,
+                    package.as_deref(),
+                )?;
+            }
             let app = consumer.join("App/App.swift");
             let source = fs::read_to_string(&app).map_err(TaskError::operation)?;
             if source.matches(&fixture.ios.default_server).count() != 1 {

@@ -12,5 +12,6 @@ Set the server address in `App/App.swift`. Run the example server at port 8080 t
 The simulator uses the Mac loopback address. Use a reachable network address on an iPhone.
 
 From the repository root, run `platform task run native:release:test-ios-starter` to verify a published version.
-Pass `--local-package /path/to/candidate` to test a candidate before publication.
+Pass `--local-package /path/to/swift-package` to test with a local Swift package.
+Pass `--candidate /path/to/signed-candidate` to test a version after publication.
 The test uses a temporary copy of the project. The checked-in project keeps its public package reference.

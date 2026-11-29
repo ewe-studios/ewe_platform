@@ -318,7 +318,7 @@ pub(super) async fn run(
     interval: u64,
     public_key: Option<&Path>,
 ) -> TaskResult {
-    let cfg = stage::config(root)?;
+    let cfg = stage::candidate_config(root)?;
     let manifest = dir.join("native-ui.json");
     let rec = read(&manifest)?;
     let source = field(&rec, "source_revision")?;
