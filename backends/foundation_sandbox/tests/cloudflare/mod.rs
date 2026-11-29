@@ -3,6 +3,7 @@
 mod container;
 mod control;
 mod driver;
+mod handle_boundary;
 mod host_boundary;
 mod host_storage;
 mod lifetime;

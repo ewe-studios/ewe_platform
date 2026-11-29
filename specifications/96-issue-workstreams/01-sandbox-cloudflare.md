@@ -99,10 +99,11 @@ The Durable Object container promises and the Worker timer must run on the host 
 
 All four are fixed by `9fae23205`. Tests: `cloudflare::host_boundary`. Without the wiring the four tests fail (0 of 4); with it they pass (4 of 4 incl. the back-off test). The existing Cloudflare and control suites stay green.
 
-The same seam also covers four exec and file background calls in
+The same seam covers four exec and file background calls in
 `shared/control/handle.rs`: the stdin EOF, the exec timeout, the file-write
-abort and the unpack abort. Issue #1404 (`severity: medium`) tracks that
-follow-up.
+abort and the unpack abort. Issue #1404 (`severity: medium`, fixed by
+`71407d9d2`) threads the seam through `exec_session`, `exec_session_with_id`,
+`write_file_stream` and `unpack_stream`. Tests: `cloudflare::handle_boundary`.
 
 ## Finish
 

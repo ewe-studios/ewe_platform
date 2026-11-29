@@ -32,6 +32,8 @@ pub struct ContainerControlService {
     control: Arc<dyn ContainerControl>,
     limits: SandboxLimits,
     calls: Arc<dyn ExecFileCalls>,
+    /// Runs the exec input and timeout futures on the host coroutine (#1404).
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
 }
 
 impl ContainerControlService {
@@ -48,7 +50,18 @@ impl ContainerControlService {
             control,
             limits,
             calls,
+            spawn: None,
         }
+    }
+
+    /// The same service with the host spawner.
+    #[must_use]
+    pub fn with_host_spawn(
+        mut self,
+        spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
+    ) -> Self {
+        self.spawn = spawn;
+        self
     }
 
     fn connect_error(&self, error: &ErrorTrace<SandboxError>) -> ErrorTrace<ConnectError> {
@@ -186,6 +199,7 @@ impl ContainerService for ContainerControlService {
             Arc::clone(&self.calls),
             command,
             exec_id,
+            self.spawn.clone(),
         )
         .await
         .map_err(|error| self.connect_error(&error))?;
