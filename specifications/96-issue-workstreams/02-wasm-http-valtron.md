@@ -257,8 +257,8 @@ did not install the wasm-bindgen CLI the bindgen runner needs.
 ### Fix
 
 ``92f1f0f8b`` adds the same `bindgen-web` netio SSE run to the macOS branch and
-a macOS job step that installs the pinned wasm-bindgen CLI and adds it to
-`PATH`, when the shard contains `wasm-tests`.
+a macOS job step that installs the pinned wasm-bindgen CLI and Deno and adds
+both to `PATH`, when the shard contains `wasm-tests`.
 
 ### Evidence
 
