@@ -65,6 +65,15 @@ pub struct WorkerHostConfig {
     pub enrollment: Option<WorkerEnrollment>,
     /// The history archive limits. Default [`ArchiveConfig::default`].
     pub archive: crate::core::archive::ArchiveConfig,
+    /// The model id of a Worker `AI` binding, when this host serves one.
+    /// Var `AGENT_RPC_BINDING_MODEL`. Default `None`.
+    pub binding_model: Option<String>,
+    /// The catalog name of the binding model. Var
+    /// `AGENT_RPC_BINDING_NAME`. Default `workers-ai-binding`.
+    pub binding_name: String,
+    /// The Worker `AI` binding to read for the binding model. Var
+    /// `AGENT_RPC_AI_BINDING`. Default `AI`.
+    pub ai_binding: String,
 }
 
 impl Default for WorkerHostConfig {
@@ -83,6 +92,9 @@ impl Default for WorkerHostConfig {
             max_header_bytes: DEFAULT_MAX_HEADER_BYTES,
             enrollment: None,
             archive: crate::core::archive::ArchiveConfig::default(),
+            binding_model: None,
+            binding_name: "workers-ai-binding".to_string(),
+            ai_binding: "AI".to_string(),
         }
     }
 }
@@ -164,6 +176,11 @@ impl WorkerHostConfig {
             registry,
             cors,
             enrollment,
+            binding_model: optional_var(bindings, "AGENT_RPC_BINDING_MODEL"),
+            binding_name: optional_var(bindings, "AGENT_RPC_BINDING_NAME")
+                .unwrap_or_else(|| "workers-ai-binding".to_string()),
+            ai_binding: optional_var(bindings, "AGENT_RPC_AI_BINDING")
+                .unwrap_or_else(|| "AI".to_string()),
             ..Self::default()
         })
     }

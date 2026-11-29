@@ -1209,7 +1209,10 @@ fn local_manager(ctx: &Ctx, order: Option<Vec<DriverId>>) -> Result<Arc<SandboxM
             }
             // A nested child and the Cloudflare drivers are not part of a
             // native local host.
-            DriverId::Nested | DriverId::CloudflareContainer | DriverId::CloudflareDo => {}
+            DriverId::Nested
+            | DriverId::CloudflareContainer
+            | DriverId::CloudflareDo
+            | DriverId::None => {}
         }
     }
     let store = FileRecordStore::new(Arc::clone(&host.fs), host.config.state_dir.clone())

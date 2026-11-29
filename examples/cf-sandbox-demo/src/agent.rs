@@ -16,8 +16,12 @@
 //! A third path, an agent-rpc container host that serves a GGUF file, waits for
 //! issue #1276.
 
+use std::sync::Arc;
+
 use foundation_agent_rpc::core::model::{ApiModelConfig, RemoteCatalog};
 use foundation_ai::agentic::{AgentSession, TurnTextEvent};
+use foundation_ai::backends::workers_ai::{AiBinding, AiBindingInput, BindingAiProvider};
+use foundation_ai::types::{ModelId, ProviderRouter, RoutableProviderBox};
 use foundation_netio::HttpClientBuilder;
 use futures::StreamExt;
 use worker::{Env, Response};
@@ -123,29 +127,32 @@ fn openrouter_address(base: &str) -> String {
     }
 }
 
-/// One chat message of a Workers AI request.
-#[derive(serde::Serialize)]
-struct AiMessage<'a> {
-    /// The role of the message.
-    role: &'a str,
-    /// The text of the message.
-    content: &'a str,
+/// The small [`AiBinding`] adapter over one `worker::Ai`.
+struct WorkerAiBinding {
+    ai: worker::Ai,
 }
 
-/// The body of one Workers AI chat request.
-#[derive(serde::Serialize)]
-struct AiChat<'a> {
-    /// The messages of the conversation.
-    messages: [AiMessage<'a>; 1],
+#[async_trait::async_trait]
+impl AiBinding for WorkerAiBinding {
+    async fn run(&self, model: &str, input: AiBindingInput) -> Result<String, String> {
+        let output: serde_json::Value = self
+            .ai
+            .run(model, input)
+            .await
+            .map_err(|error| error.to_string())?;
+        output
+            .get("response")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| format!("the Workers AI model {model} returned no text"))
+    }
 }
 
-/// One agent turn on the Workers AI binding. The binding answers one whole
-/// text, so the response holds one chunk.
+/// One agent turn on the Workers AI binding, through `foundation_ai`.
 ///
-/// The input is a typed struct, not a `serde_json::Value`. The binding
-/// serializes the input with `serde_wasm_bindgen`, which turns a JSON map into
-/// a JavaScript `Map`. The model schema reads a plain object, so a `Map` fails
-/// its `oneOf` check.
+/// The `AI` binding enters only as the small [`AiBinding`] adapter. The turn
+/// then runs as an [`AgentSession`] over a [`BindingAiProvider`], exactly as
+/// the OpenRouter turn runs over the catalog.
 ///
 /// # Errors
 /// A message that names the missing binding or the failed turn.
@@ -157,24 +164,31 @@ pub async fn workers_ai_turn(
     let ai = env
         .ai(&config.ai_binding)
         .map_err(|error| format!("the {} binding is absent: {error}", config.ai_binding))?;
-    // The current Workers AI models take a chat `messages` list. The legacy
-    // `prompt` field is gone from the models that are still in the catalog.
-    let input = AiChat {
-        messages: [AiMessage {
-            role: "user",
-            content: prompt,
-        }],
-    };
-    let output: serde_json::Value = ai
-        .run(&config.workers_ai_model, input)
+    let ctx = crate::ctx();
+    let provider = BindingAiProvider::new(Arc::new(WorkerAiBinding { ai }), ctx.clone());
+    let router = ProviderRouter::single(Box::new(RoutableProviderBox::new(provider)));
+    let model_id = ModelId::Name(config.workers_ai_model.clone(), None);
+    let session = AgentSession::builder(router, ctx)
+        .with_model(model_id)
+        .with_system_prompt(config.agent_system_prompt.clone())
+        .build()
         .await
-        .map_err(|error| format!("the Workers AI turn failed: {error}"))?;
-    let text = output
-        .get("response")
-        .and_then(serde_json::Value::as_str)
-        .map_or_else(|| output.to_string(), str::to_string);
-    // A silent model must not answer an empty chat turn. The page has no other
-    // signal that the turn produced no text.
+        .map_err(|error| format!("the Workers AI session: {error}"))?;
+    let turn = session
+        .run_turn_stream(prompt)
+        .map_err(|error| format!("the Workers AI turn: {error}"))?;
+    let mut text_stream = turn.into_text_stream();
+    let mut text = String::new();
+    while let Some(event) = text_stream.next().await {
+        match event {
+            TurnTextEvent::Text(chunk) => text.push_str(&chunk),
+            TurnTextEvent::Done(_) => break,
+            TurnTextEvent::Failed(error) => {
+                return Err(format!("the Workers AI turn failed: {error}"));
+            }
+            _ => {}
+        }
+    }
     if text.trim().is_empty() {
         return Err(format!(
             "the Workers AI model {} returned no text",

@@ -48,6 +48,9 @@ js-sys = "0.3"
 # `wasm32-unknown-unknown`. This crate names it so the feature is on once for
 # the whole graph.
 getrandom = { version = "0.2", features = ["js"] }
+# `uuid` 1 on `wasm32-unknown-unknown` needs an explicit randomness source.
+# The agent host's records use it.
+uuid = { version = "1", features = ["js"] }
 
 [profile.release]
 opt-level = "s"

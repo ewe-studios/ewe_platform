@@ -34,10 +34,8 @@ use foundation_errstacks::ErrorTrace;
 use foundation_http::shared::app::HttpApp;
 use foundation_http::wasm::bridge::cf::CfHttpApp;
 use foundation_http::wasm::serve_cf::CfServe;
-use foundation_netio::HttpClientBuilder;
-
 use crate::core::archive::HistoryArchive;
-use crate::core::model::{Device, ModelCatalog, ModelKind, ModelRequest, RemoteCatalog};
+use crate::core::model::{Device, ModelKind, ModelRequest};
 use crate::core::registry::{
     CreateHookFn, DestroyHookFn, InstanceInfo, InstanceRegistry, InstanceSpec,
     LocalInstanceRegistry, ScopePolicy, SessionStores,
@@ -46,7 +44,6 @@ use crate::core::service::AgentRpcService;
 use crate::error::{AgentRpcError, AgentRpcResult};
 use crate::host::worker::config::{ServeLimits, WorkerHostConfig};
 use crate::host::worker::do_client::FORWARDED_PRINCIPAL_HEADER;
-use crate::host::worker::secrets::read_api_keys;
 use crate::host::worker::serve::{
     incoming_from_web_request, ConnectService, HealthCheck, ServedAgent,
 };
@@ -259,14 +256,7 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
     .await
     .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
 
-    let keys = read_api_keys(env, &config.models).await?;
-    let http = HttpClientBuilder::new().build();
-    let catalog: Arc<dyn ModelCatalog> = Arc::new(RemoteCatalog::from_config(
-        &config.models,
-        &|name| keys.get(name).map(|key| key.to_string()),
-        &http,
-        &ctx,
-    )?);
+    let catalog = crate::host::worker::entry::build_catalog(env, &config, &ctx).await?;
 
     let mut registry_config = config.registry.clone();
     registry_config.max_instances = 1;
