@@ -41,8 +41,9 @@ fn templates_generate_projects_that_build() {
     let projects_dir = work.join("projects");
     std::fs::create_dir_all(&projects_dir).expect("create projects dir");
 
-    let release: toml::Table =
-        include_str!("../../../release/native-ui.toml").parse().unwrap();
+    let release: toml::Table = include_str!("../../../release/native-ui.toml")
+        .parse()
+        .unwrap();
     let repository = release["repository"].as_str().unwrap();
     let configured_revision = release["resource_revision"].as_str().unwrap();
     let alternate_revision = "1111111111111111111111111111111111111111";
@@ -152,8 +153,7 @@ fn patch_registry_dependencies(generated_dir: &Path, backends: &Path) {
         .expect("write patch line");
     }
     std::fs::create_dir_all(generated_dir.join(".cargo")).expect("create .cargo dir");
-    std::fs::write(generated_dir.join(".cargo/config.toml"), patch)
-        .expect("write patch config");
+    std::fs::write(generated_dir.join(".cargo/config.toml"), patch).expect("write patch config");
 }
 
 fn use_local_framework_crates(
@@ -173,7 +173,10 @@ fn use_local_framework_crates(
                 continue;
             }
             let settings = settings.as_table_mut().unwrap();
-            assert_eq!(settings.remove("git").unwrap().as_str(), Some(git_url.as_str()));
+            assert_eq!(
+                settings.remove("git").unwrap().as_str(),
+                Some(git_url.as_str())
+            );
             assert_eq!(settings.remove("rev").unwrap().as_str(), Some(revision));
             let path = backends.join(name);
             settings.insert("path".into(), path.to_str().unwrap().into());
