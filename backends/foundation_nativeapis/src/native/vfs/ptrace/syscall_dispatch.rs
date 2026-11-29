@@ -366,7 +366,10 @@ fn handle_open(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let flags = args.arg1 as i32;
     // `open(2)` takes the mode as its third argument. The kernel reads it
@@ -394,7 +397,7 @@ fn handle_openat(
     let dirfd = args.arg0 as i64;
     let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let flags = args.arg2 as i32;
     // `openat(2)` takes the mode as its fourth argument, after `dirfd`,
@@ -421,7 +424,10 @@ fn handle_creat(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let perm = args.arg1 as u32;
 
@@ -739,7 +745,10 @@ fn handle_path_stat(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let buf_addr = args.arg1;
 
@@ -764,7 +773,10 @@ fn handle_path_access(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
 
     let fs = match mount_table.resolve(&path) {
@@ -786,7 +798,10 @@ fn handle_path_remove(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
 
     let fs = match mount_table.resolve(&path) {
@@ -807,7 +822,10 @@ fn handle_path_mkdir(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
 
     let fs = match mount_table.resolve(&path) {
@@ -878,7 +896,10 @@ fn handle_path_readlink(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let buf_addr = args.arg1;
     let buf_size = args.arg2 as usize;
@@ -909,7 +930,10 @@ fn handle_path_chmod(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let mode = args.arg1 as u32;
 
@@ -931,7 +955,10 @@ fn handle_path_truncate(
 ) -> SyscallAction {
     let path = match resolve_tracee_path(pid, args.arg0) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        // The path read failed, so the tracer cannot tell a virtual path from
+        // a real one. Fail the call instead of letting the kernel open the
+        // real path: a lost read must not change the filesystem view.
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let length = args.arg1;
 
@@ -960,7 +987,7 @@ fn handle_newfstatat(
     let dirfd = args.arg0 as i64;
     let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let buf_addr = args.arg2;
     // args.arg3 = flags (AT_SYMLINK_NOFOLLOW etc.)
@@ -992,7 +1019,7 @@ fn handle_faccessat(
     let dirfd = args.arg0 as i64;
     let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
 
     if !mount_table.is_virtual(&path) {
@@ -1020,7 +1047,7 @@ fn handle_unlinkat(
     let dirfd = args.arg0 as i64;
     let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     // args.arg2 = flags (AT_REMOVEDIR)
 
@@ -1048,7 +1075,7 @@ fn handle_mkdirat(
     let dirfd = args.arg0 as i64;
     let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
 
     if !mount_table.is_virtual(&path) {
@@ -1107,7 +1134,7 @@ fn handle_readlinkat(
     let dirfd = args.arg0 as i64;
     let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let buf_addr = args.arg2;
     let buf_size = args.arg3 as usize;
@@ -1174,7 +1201,7 @@ fn handle_fchmodat(
     let dirfd = args.arg0 as i64;
     let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
         Some(p) => p,
-        None => return SyscallAction::passthrough(),
+        None => return SyscallAction::skip_error(libc::EFAULT as i64),
     };
     let mode = args.arg2 as u32;
 
