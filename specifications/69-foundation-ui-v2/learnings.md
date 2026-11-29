@@ -2184,3 +2184,7 @@ The TodoServer targets have no App Intents. Skip their metadata extraction in De
 Schedule the offline audio buffer in a synchronous helper so Swift selects the synchronous overload.
 The iPhone 17 simulator still logs a Core Animation transaction diagnostic during the passing audio test.
 [Build warning issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355) · [Simulator diagnostic issue 1363](https://github.com/ewe-studios/ewe_platform/issues/1363)
+
+The Apple renderer review uses the integrated package and the separate Todo application checks.
+The command fixture proves that the host receives one haptic command.
+The iOS code maps it to the platform feedback generator. The simulator does not prove physical vibration.

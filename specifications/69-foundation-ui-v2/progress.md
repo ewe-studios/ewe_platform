@@ -2957,3 +2957,10 @@ The follow-up runs those two tests and `testIndependentGameSoundOnAppleOutput` o
 All three tests pass. The fresh build emits no compiler warnings.
 The final frame still includes the server task and excludes the local task.
 [TodoServer warning issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355)
+
+### Complete the Apple renderer review
+
+The reviewer checks all nine Feature 14 stories against the renderer tests and the two Todo application runs.
+The Xcode 27.2 TodoServer build passes without compiler warnings at `2f0a26288`.
+The audit records the completed Feature 12, 14, and 16 review gates.
+[Apple renderer review](features/14-native-ios-renderer/feature.md#reviewer-story-check) · [Current audit](completion-audit.md#current-signoff-against-sections-8-and-9)
