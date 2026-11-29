@@ -23,10 +23,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${DURABLE_CONFORMANCE_PORT:-4437}"
 SERVER_URL="http://127.0.0.1:${PORT}"
-# `cargo` honours CARGO_TARGET_DIR (set in this repository's `.envrc`), so the
-# examples are not always under `$ROOT/target`. Ask the environment, then fall
-# back to the worktree default.
-TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
 # The pinned wrangler version for the Durable Object driver. `mise.toml` sets
 # the same value; keep the fallback in step with it.
 WRANGLER_VERSION="${WRANGLER_VERSION:-4.156.2}"

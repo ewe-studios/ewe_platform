@@ -8,7 +8,6 @@ use foundation_tasks::{
 use futures_util::{future::BoxFuture, FutureExt};
 use std::{
     io,
-    path::Path,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -421,15 +420,11 @@ impl PackageRun<'_> {
             .now()
             .checked_add(duration)
             .ok_or_else(|| TaskError::operation("Invalid package deadline"))?;
-        let target = self
-            .env
-            .get("CARGO_TARGET_DIR")
-            .filter(|s| !s.is_empty())
-            .map_or_else(
-                || self.ws.command_root.join("target"),
-                |p| Path::new(&p).join(self.ws.root.file_name().unwrap_or_default()),
-            );
-        println!("{}: target dir {}", self.name, target.display());
+        println!(
+            "{}: target dir {}",
+            self.name,
+            self.ws.target_directory.display()
+        );
         let mut reports = Vec::new();
         for step in steps {
             let mode = match step.as_str() {
@@ -452,9 +447,7 @@ impl PackageRun<'_> {
                 self.env,
                 self.group,
             )? {
-                let (report, expired) = self
-                    .run_command(entry, step, mode, &target, deadline)
-                    .await?;
+                let (report, expired) = self.run_command(entry, step, mode, deadline).await?;
                 if let Some(report) = report {
                     reports.push(report);
                 }
@@ -469,7 +462,6 @@ impl PackageRun<'_> {
     fn prepare_command(
         &self,
         command: ProcessCommand,
-        target: &Path,
         deny: bool,
     ) -> Result<(ProcessCommand, String), TaskError> {
         let mut cmd = command.current_dir(&self.ws.command_root);
@@ -478,7 +470,6 @@ impl PackageRun<'_> {
                 cmd = cmd.env(key, value);
             }
         }
-        cmd = cmd.env("CARGO_TARGET_DIR", target);
         if deny {
             cmd = cmd.env("RUSTFLAGS", "-D warnings");
         }
@@ -499,10 +490,9 @@ impl PackageRun<'_> {
         entry: CommandStep,
         step: &str,
         mode: &str,
-        target: &Path,
         deadline: std::time::Instant,
     ) -> Result<(Option<Report>, bool), TaskError> {
-        let (cmd, label) = self.prepare_command(entry.cmd, target, entry.deny)?;
+        let (cmd, label) = self.prepare_command(entry.cmd, entry.deny)?;
         if self.github {
             println!("::group::{step}: {label}");
         } else {

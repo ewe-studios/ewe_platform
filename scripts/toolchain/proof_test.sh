@@ -10,6 +10,7 @@ root="$work/repo"
 tools="$work/bin"
 export TMPDIR="$work/tmp"
 export PROOF_LOG="$work/tools.log"
+export MOCK_TARGET="$work/fake cargo artifacts"
 mkdir -p "$tools" "$TMPDIR" "$root/scripts/toolchain" "$root/specifications/completed/69-foundation-ui-v2" \
     "$work/gradle/gradle-9.9.1/lib/plugins"
 cp -R "$source_dir"/proof "$root/scripts/toolchain/"
@@ -46,10 +47,14 @@ case "${0##*/} $*" in
         [[ "${FAIL_KOTLIN:-}" != 1 ]] || exit 1
         echo fixture >proof.jar
         ;;
+    "cargo metadata "*)
+        printf '{"target_directory":"%s"}\n' "$MOCK_TARGET"
+        ;;
     "cargo build "*)
-        mkdir -p target/debug
-        touch target/debug/libuniffi_proof.dylib
-        cat >target/debug/uniffi-bindgen <<'BINDGEN'
+        [[ "$CARGO_TARGET_DIR" == "$MOCK_TARGET" ]]
+        mkdir -p "$MOCK_TARGET"
+        touch "$MOCK_TARGET/libuniffi_proof.dylib"
+        cat >"$MOCK_TARGET/uniffi-bindgen" <<'BINDGEN'
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'bindgen %s\n' "$*" >>"$PROOF_LOG"
@@ -67,7 +72,8 @@ case "$5" in
     *) exit 1 ;;
 esac
 BINDGEN
-        chmod +x target/debug/uniffi-bindgen
+        chmod +x "$MOCK_TARGET/uniffi-bindgen"
+        printf '{"reason":"compiler-artifact","executable":"%s/uniffi-bindgen","filenames":["%s/libuniffi_proof.dylib"]}\n' "$MOCK_TARGET" "$MOCK_TARGET"
         ;;
     *) printf 'Unexpected tool invocation. %s %s\n' "$0" "$*" >&2; exit 1 ;;
 esac

@@ -21,7 +21,10 @@ fn release_binary_archive_uses_cargo_artifacts_and_verifies_the_checksum() {
     let run = |packages: &str| {
         Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
             .current_dir(root)
-            .env("CARGO_TARGET_DIR", root.join("custom target"))
+            .env(
+                "CARGO_TARGET_DIR",
+                Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap(),
+            )
             .env("GITHUB_OUTPUT", root.join("output"))
             .args([
                 "release-binaries",

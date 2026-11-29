@@ -22,9 +22,7 @@ fn templates_generate_projects_that_build() {
     std::fs::create_dir_all(&work).expect("create work dir");
 
     // One shared target dir so shared dependencies compile once across templates.
-    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| work.join("target"));
+    let target_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap();
     let projects_dir = work.join("projects");
     std::fs::create_dir_all(&projects_dir).expect("create projects dir");
 
@@ -89,7 +87,7 @@ fn templates_generate_projects_that_build() {
             .arg(registry_config)
             .args(["check", "--profile", "uat", "--message-format=json"])
             .env("CARGO_PROFILE_UAT_INHERITS", "dev")
-            .env("CARGO_TARGET_DIR", &target_dir)
+            .env("CARGO_TARGET_DIR", target_dir)
             .current_dir(&generated_dir)
             .output()
             .expect("run cargo check");

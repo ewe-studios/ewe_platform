@@ -4,14 +4,8 @@ use std::{fs, path::Path, process::Command};
 fn command(package: &Path, target: &Path) -> Command {
     let mut command = Command::new(env!("CARGO"));
     command
-        .args([
-            "build",
-            "--offline",
-            "--profile",
-            "package-check",
-            "--target-dir",
-        ])
-        .arg(target)
+        .args(["build", "--offline", "--profile", "package-check"])
+        .env("CARGO_TARGET_DIR", target)
         .current_dir(package)
         .env_remove("EWE_RESOURCE_DEST")
         .env_remove("EWE_RESOURCE_PAYLOAD")
@@ -42,7 +36,7 @@ fn cargo_local(package: &Path, target: &Path) {
     );
 }
 
-fn write_cargo_hook_fixture(app: &Path, manifest: &str) {
+fn write_cargo_hook_fixture(app: &Path, name: &str, manifest: &str) {
     fs::create_dir_all(app.join("src")).unwrap();
     fs::create_dir(app.join("art")).unwrap();
     let provider = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
@@ -51,7 +45,7 @@ fn write_cargo_hook_fixture(app: &Path, manifest: &str) {
         format!(
             r#"
 [package]
-name = "resource_fixture"
+name = "{name}"
 version = "0.1.0"
 edition = "2021"
 [workspace]
@@ -91,16 +85,18 @@ fn main() -> std::io::Result<()> {
 fn cargo_tracks_directories_and_recovers_the_public_tree_after_failed_production() {
     let temp = tempfile::tempdir().unwrap();
     let app = temp.path().join("app");
-    let target = temp.path().join("custom-target");
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap();
+    let name = temp.path().file_name().unwrap().to_string_lossy();
+    let name = format!("resource_fixture_{}", name.trim_start_matches('.'));
     let manifest = "[[resource]]\nname='art'\npath='art'\n[[resource]]\nname='version'\ngenerated='revision'\n[[resource]]\nname='browser.js'\npath='browser.js'\ntargets=['web']\n";
-    write_cargo_hook_fixture(&app, manifest);
-    let public = target.join("package-check/public/resource_fixture");
-    cargo_local(&app, &target);
+    write_cargo_hook_fixture(&app, &name, manifest);
+    let public = target.join("package-check/public").join(name);
+    cargo_local(&app, target);
     assert!(!public.exists());
-    cargo(&app, &target, true);
+    cargo(&app, target, true);
     // Change a tracked input so Cargo reruns the local build hook.
     fs::write(app.join("art/icon"), "native edit").unwrap();
-    cargo_local(&app, &target);
+    cargo_local(&app, target);
     assert_eq!(fs::read(public.join("version")).unwrap(), b"generated");
     assert_eq!(fs::read(public.join("art/icon")).unwrap(), b"first");
     assert_eq!(fs::read(public.join("version")).unwrap(), b"generated");
@@ -121,20 +117,20 @@ fn cargo_tracks_directories_and_recovers_the_public_tree_after_failed_production
         format!("{manifest}[[resource]]\nname='broken'\npath='absent'"),
     )
     .unwrap();
-    cargo(&app, &target, false);
+    cargo(&app, target, false);
     assert_eq!(fs::read(public.join("art/icon")).unwrap(), b"first");
     assert!(!public.join("art/logo").exists());
     fs::write(app.join("resources.toml"), manifest).unwrap();
-    cargo(&app, &target, true);
+    cargo(&app, target, true);
     assert_eq!(fs::read(public.join("art/logo")).unwrap(), b"second");
     assert!(!public.join("art/icon").exists());
     fs::remove_file(app.join("art/logo")).unwrap();
-    cargo(&app, &target, true);
+    cargo(&app, target, true);
     assert!(!public.join("art/logo").exists());
     assert_eq!(fs::read(public.join("user")).unwrap(), b"keep");
 
     let stage = temp.path().join("apple");
-    let output = command(&app, &target)
+    let output = command(&app, target)
         .args(["--features", "local-only"])
         .env("EWE_RESOURCE_TARGET", "apple")
         .env("EWE_RESOURCE_DEST", &stage)
@@ -242,7 +238,10 @@ fn main(){
         let result = Command::new(env!("CARGO"))
             .args(["run", "--quiet", "--offline", "--profile", profile])
             .current_dir(app)
-            .env("CARGO_TARGET_DIR", app.join("target"))
+            .env(
+                "CARGO_TARGET_DIR",
+                Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap(),
+            )
             .env_remove("EWE_RESOURCE_TARGET")
             .env_remove("EWE_RESOURCE_DEST")
             .env_remove("EWE_RESOURCE_PAYLOAD")

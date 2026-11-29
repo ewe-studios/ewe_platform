@@ -1,13 +1,15 @@
 //! Build the workspace dependency graph from Cargo metadata.
 use crate::{config::Policy, CiEnvironment, Settings};
-use foundation_tasks::{OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput};
+use foundation_tasks::{
+    OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput, TaskResult,
+};
 use futures_util::future::BoxFuture;
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     fs::File,
     io::{self, BufReader, Seek, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
@@ -28,6 +30,7 @@ pub struct Package {
 pub struct Workspace {
     pub root: PathBuf,
     pub(crate) command_root: PathBuf,
+    pub(crate) target_directory: PathBuf,
     pub packages: BTreeMap<String, Package>,
     pub settings: BTreeMap<String, Settings>,
     pub(crate) policy: Policy,
@@ -35,6 +38,7 @@ pub struct Workspace {
 #[derive(Deserialize)]
 struct Metadata {
     workspace_root: PathBuf,
+    target_directory: PathBuf,
     workspace_members: Vec<String>,
     packages: Vec<MetadataPackage>,
     resolve: Resolve,
@@ -100,6 +104,55 @@ pub(crate) async fn capture(ctx: &TaskContext, cmd: ProcessCommand) -> Result<Fi
     file.rewind().map_err(TaskError::operation)?;
     Ok(file)
 }
+pub(crate) fn local_mac_target(root: &Path) -> Option<&'static Path> {
+    let target = Path::new("/Volumes/Outside/cargo-target");
+    (cfg!(target_os = "macos") && (root.starts_with("/Volumes/Outside") || target.is_dir()))
+        .then_some(target)
+}
+
+pub(crate) fn verify_local_target(root: &Path, resolved: &Path) -> TaskResult {
+    if let Some(expected) = local_mac_target(root) {
+        if !expected.is_dir() {
+            return Err(TaskError::operation(
+                "The shared local Cargo target is unavailable",
+            ));
+        }
+        if resolved != expected {
+            return Err(TaskError::operation(format!(
+                "Local Cargo builds use {}. Cargo resolves {}. Remove target overrides.",
+                expected.display(),
+                resolved.display(),
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Read Cargo's effective target directory without resolving dependencies.
+pub(crate) async fn cargo_target_directory(
+    ctx: &TaskContext,
+    root: &Path,
+) -> Result<PathBuf, TaskError> {
+    #[derive(Deserialize)]
+    struct Target {
+        target_directory: PathBuf,
+    }
+    let output = capture(
+        ctx,
+        ProcessCommand::new("cargo").current_dir(root).args([
+            "metadata",
+            "--locked",
+            "--no-deps",
+            "--format-version",
+            "1",
+        ]),
+    )
+    .await?;
+    serde_json::from_reader::<_, Target>(BufReader::new(output))
+        .map(|metadata| metadata.target_directory)
+        .map_err(TaskError::operation)
+}
+
 /// Write child output to an open file. Send separate diagnostics to the task output.
 pub(crate) async fn capture_to(
     ctx: &TaskContext,
@@ -366,6 +419,8 @@ impl Workspace {
         .await?;
         let meta: Metadata =
             serde_json::from_reader(BufReader::new(file)).map_err(TaskError::operation)?;
+        let target_directory = meta.target_directory.clone();
+        verify_local_target(&root, &target_directory)?;
         let mut packages = meta.workspace_packages()?;
         let policy: Policy = toml::from_str(
             &std::fs::read_to_string(root.join("ci/packages.toml"))
@@ -388,6 +443,7 @@ impl Workspace {
         Ok(Self {
             root,
             command_root,
+            target_directory,
             packages,
             settings,
             policy,
