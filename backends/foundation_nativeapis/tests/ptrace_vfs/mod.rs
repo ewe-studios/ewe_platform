@@ -1444,14 +1444,16 @@ fn read_one_byte(fd: i32) -> usize {
 
 /// Release a child blocked in the shell `read` builtin. The builtin reads a
 /// whole line, so the byte must be a newline.
-fn write_newline(fd: i32) {
+fn write_newline(fd: i32) -> Result<(), String> {
     let rc = unsafe { libc::write(fd, b"\n".as_ptr().cast(), 1) };
-    assert_eq!(
-        rc,
-        1,
-        "write({fd}) failed: {}",
-        std::io::Error::last_os_error()
-    );
+    if rc == 1 {
+        Ok(())
+    } else {
+        Err(format!(
+            "write({fd}) failed: {}",
+            std::io::Error::last_os_error()
+        ))
+    }
 }
 
 #[test]
@@ -1576,14 +1578,21 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
     const DEST_FD: u32 = 5;
     const VIRTUAL_FD: u32 = 6;
     let err_path = format!("/tmp/pe-fd-dup2-child-{}-{unique}.log", std::process::id());
+    // The inherited source descriptors can pass 9 in the full parallel suite,
+    // and a source can itself be fd 3, 4 or 5. Copy every source to a
+    // bash-allocated descriptor above 10 first, then move them to the fixed
+    // low targets. The fixed targets can then overwrite anything inherited.
+    // Dash (the container's `/bin/sh`) parses `exec 3<&27` as a command and
+    // exits 127; bash accepts multi-digit descriptors (issue #829).
     let script = format!(
-        "exec 2>{err_path}; exec {NOTE_FD}<&{note_write}; exec {CTRL_FD}<&{ctrl_read}; \
-         exec {DEST_FD}<&{dest}; exec {VIRTUAL_FD}</virtual/vfile.txt; \
-         exec {DEST_FD}<&{VIRTUAL_FD}; printf x >&{NOTE_FD}; read _ctrl <&{CTRL_FD}"
+        "exec 2>{err_path}; \
+         exec {{note}}<&{note_write}; exec {{ctrl}}<&{ctrl_read}; \
+         exec {{dest}}<&{dest}; \
+         exec {NOTE_FD}<&$note; exec {CTRL_FD}<&$ctrl; exec {DEST_FD}<&$dest; \
+         exec {{note}}<&-; exec {{ctrl}}<&-; exec {{dest}}<&-; \
+         exec {VIRTUAL_FD}</virtual/vfile.txt; exec {DEST_FD}<&{VIRTUAL_FD}; \
+         printf x >&{NOTE_FD}; read _ctrl <&{CTRL_FD}"
     );
-    // The inherited source descriptors can pass 9 in the full parallel suite.
-    // Dash (the container's `/bin/sh`) parses `exec 3<&27` as the command `3`
-    // or `27` and exits 127; bash accepts multi-digit descriptors (issue #829).
     let h = i
         .spawn(mt, "/bin/bash", &["-c", &script])
         .map_err(|error| format!("spawn failed: {error}"))?;
@@ -1617,8 +1626,18 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
     let destination_still_open = std::fs::symlink_metadata(&target).is_ok();
 
     // Release the child before the assertion, so a failure leaves nothing
-    // blocked.
-    write_newline(ctrl_write);
+    // blocked. A write error means the child already closed its end; report
+    // its status, stderr and trace instead of panicking in the worker.
+    if let Err(error) = write_newline(ctrl_write) {
+        close_raw(ctrl_write);
+        let (status, syscalls) = h.wait_traced();
+        let stderr = std::fs::read_to_string(&err_path).unwrap_or_default();
+        let _ = std::fs::remove_file(&err_path);
+        return Err(format!(
+            "{error}; destination_open: {destination_still_open}; \
+             status: {status:?}; child stderr: {stderr:?}; syscalls: {syscalls:#?}"
+        ));
+    }
     close_raw(ctrl_write);
     let status = h.wait().map_err(|error| format!("wait failed: {error}"))?;
     close_raw(note_read);
