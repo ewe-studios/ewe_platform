@@ -666,10 +666,14 @@ against the fixed 10-minute sleep.
   07:04:55 answered `count 0`. A later chat answered 404
   `the sandbox is not in the index`, and evidence answered 404
   `not found: sandbox`.
-- **A restarted container is prepared again.** The preview with
-  `SANDBOX_IDLE_TIMEOUT_SECONDS = "900"` created a sandbox at 07:07:40, ran
-  evidence and one chat, and waited past the fixed sleep. The result is added
-  below.
+- **A slept container starts again and the tab still works.** The preview with
+  `SANDBOX_IDLE_TIMEOUT_SECONDS = "900"` created sandbox `da7969eb31bf` at
+  07:07:40, ran evidence (`cloudchamber`) and one chat (`Ready`), and waited
+  11 minutes past the fixed container sleep. All four evidence commands then
+  answered 200: `cloudchamber`, the Linux 6.18.64 kernel, Alpine 3.22.8, and
+  `uptime` 07:19:24. The list still showed sandbox `da7969eb31bf` as `ready`.
+  The container start and the reattach succeeded, so the record and the index
+  stayed consistent.
 
 ### Persistent demo (2026-11-29)
 
