@@ -120,6 +120,9 @@ zeroize = { workspace = true }
 foundation_testing = { path = "../foundation_testing" }
 
 serial_test = { workspace = true }
+# Captures the request-URL TRACE lines so a test can prove no query value
+# reaches them (issue #1390).
+tracing-test.workspace = true
 tracing-subscriber = "0.3"
 reqwest = { version = "0.13.3", default-features = false, features = ["blocking", "form"] }
 futures-lite = "2"
