@@ -509,47 +509,22 @@ run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:b
 
 [tasks."build:demos"]
 alias = "build-demos"
-description = "Build demo WASM binaries and generate WAT"
-run = """
-RUSTFLAGS='-C link-arg=-s' cargo build --package intro --target wasm32-unknown-unknown
-cp target/wasm32-unknown-unknown/debug/intro.wasm ./assets/public/intro.wasm
-wasm2wat ./assets/public/intro.wasm -o ./assets/public/intro.wat
-"""
+description = "Show migration help for build-demos"
+run = "make build-demos"
 
 [tasks."build:test-directory"]
-description = "Build a single WASM test directory"
-run = """
-#!/usr/bin/env bash
-TEST_DIRECTORY="${TEST_DIRECTORY:-./tests/integrations/tests_callfunction}"
-TEST_PACKAGE="${TEST_PACKAGE:-$(basename "$TEST_DIRECTORY")}"
-
-RUSTFLAGS='-C link-arg=-s' cargo build --package "$TEST_PACKAGE" --target wasm32-unknown-unknown
-cp "./target/wasm32-unknown-unknown/debug/${TEST_PACKAGE}.d" "${TEST_DIRECTORY}/module.d"
-cp "./target/wasm32-unknown-unknown/debug/${TEST_PACKAGE}.wasm" "${TEST_DIRECTORY}/module.wasm"
-cp ./foundation_wasm/sdk/jsruntime/megatron.js "${TEST_DIRECTORY}/megatron.js"
-wasm2wat "${TEST_DIRECTORY}/module.wasm" -o "${TEST_DIRECTORY}/module.wat"
-"""
+description = "Show migration help for build-test-directory"
+run = "make build-test-directory"
 
 [tasks."build:tests"]
 alias = "build-tests"
-description = "Build all WASM integration test packages"
-run = """
-#!/usr/bin/env bash
-for dir in ./tests/integrations/*/; do
-    pkg=$(basename "$dir")
-    echo "Building test package: $pkg"
-    TEST_DIRECTORY="$dir" TEST_PACKAGE="$pkg" mise run build:test-directory
-done
-"""
+description = "Show migration help for build-tests"
+run = "make build-tests"
 
 [tasks."build:target-test"]
 alias = "build-target-test"
-description = "Build a specific WASM test target"
-run = """
-#!/usr/bin/env bash
-TARGET_TEST="${TARGET_TEST:-tests_callfunction}"
-mise run build:test-directory TEST_DIRECTORY="./tests/integrations/${TARGET_TEST}" TEST_PACKAGE="${TARGET_TEST}"
-"""
+description = "Show migration help for build-target-test"
+run = "make build-target-test"
 
 [tasks."ci:linux"]
 description = "Run the full CI pipeline (fmt, build, clippy, test, wasm) inside the Linux CI image, mounting the repo so it uses the latest code. Usage: mise run ci:linux -- <package> (default: all packages)."
