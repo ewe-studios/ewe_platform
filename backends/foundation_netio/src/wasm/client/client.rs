@@ -343,6 +343,19 @@ impl Iterator for LazySseIterator {
 }
 
 impl WakeableStream for LazySseIterator {
+    /// `next()` polls the fetch future, so a `Wait` means the host promise is
+    /// still in flight and the async consumer must re-drive within its budget
+    /// before it parks on the wake.
+    fn drives_its_producer(&self) -> bool {
+        true
+    }
+
+    /// A re-poll advances the fetch only when its promise settled; the budget in
+    /// the parking adapter bounds the re-polls.
+    fn can_make_progress(&self) -> bool {
+        true
+    }
+
     fn wake(&mut self, cb: WakeCallback) -> WakeResult {
         if let Some(inner) = &mut self.inner {
             inner.wake(cb)
