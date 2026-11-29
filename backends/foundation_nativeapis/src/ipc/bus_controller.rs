@@ -153,7 +153,7 @@ fn rejoin(
 fn decode_received<R: MessageBox>(
     encoded_msg: EncodedMessage,
 ) -> Result<Option<Message<R>>, RecvError> {
-    match R::decode(encoded_msg.selector.uuid, encoded_msg.payload_data) {
+    match R::decode(encoded_msg.selector.uuid, encoded_msg.payload()) {
         Ok(payload) => {
             let mut msg = Message::new(encoded_msg.selector, payload);
             msg.objects = encoded_msg.objects;
