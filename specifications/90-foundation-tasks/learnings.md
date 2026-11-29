@@ -31,7 +31,10 @@ The Google Cloud wrappers propagate input validation errors before they change f
 
 A browser build script compiles WebAssembly in its own Cargo target root.
 Moving the child Cargo command into the parent target can make it wait for its parent.
-The proposed entry performs browser compilation before the host Cargo invocation.
+The application task performs browser compilation before the host Cargo invocation.
+The host stages a verified receipt after preparation. It holds no browser producer lock.
+The local registry makes the renamed module available in debug and release.
+An invalid module name leaves the prior dist tree unchanged.
 [Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
 
 ## 2026-11-22

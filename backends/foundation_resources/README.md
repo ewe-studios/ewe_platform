@@ -39,7 +39,18 @@ An entry without a target list applies to each target.
 ## Build the package
 
 Add this library as a build dependency. Disable its default features and enable `build`.
-Enable `browser-package` for a server build that produces browser bindings and JavaScript.
+Enable `browser-package` for a server build with browser bindings and JavaScript.
+Declare browser settings in `browser.toml` beside the Cargo manifest.
+
+```toml
+entry = "web/app.js"
+connect = true
+resources = true
+```
+
+Run `ewe_ui browser-prepare --manifest-path Cargo.toml` before `cargo build`.
+Add `--release` to both commands for a release build.
+Prepare the assets again after their inputs change.
 Register generated input bytes before you stage a target.
 Use a matching manifest declaration to set the file name and target list.
 
@@ -53,11 +64,7 @@ fn main() -> std::io::Result<()> {
     resources.generated("version.txt", env!("CARGO_PKG_VERSION"))?;
     let targets = resources.selected_targets()?;
     if targets.web() {
-        resources.web()?
-            .with_browser(std::path::Path::new("web/app.js"))
-            .with_connect()
-            .with_resources()
-            .build()?;
+        resources.web()?.build_browser_from_manifest()?;
     }
     if targets.android() {
         resources.android()?.build()?;
@@ -79,13 +86,14 @@ Give each target a separate destination. A target owns the resource directory it
 Use the returned `Staged::directory` to locate the prepared files.
 A custom producer can pass its generated file paths to the target builder's `build_with_files` method.
 
-The default application binary is `module.wasm`. Set `with_module_path("assets/site.wasm")` to change its public name.
+The default application binary is `module.wasm`. Set `module_path = "assets/site.wasm"` in `browser.toml` to change it.
 Import `moduleUrl` from `./ewe-app-config.js` in the application entry. It resolves relative to the loaded application script.
 
-Use `with_companion(feature, directory)` for another WebAssembly target from the application crate.
+Use `companions = [["feature", "directory"]]` for another WebAssembly target from the application crate.
 Import its generated JavaScript from that directory. A dynamic import delays binary initialization until the application needs it.
 Call `resources.web()?.build()?` to stage web resources from your own producers.
-Existing build scripts can continue to use `foundation_resources::build::stage_from_cargo()` and `BrowserPackage::build()`.
+Build scripts can also use `foundation_resources::build::stage_from_cargo()` and `BrowserPackage::build()`.
+For programmatic browser settings, call `BrowserPackage::prepare()` before the host Cargo build.
 
 The helper supplies `EWE_STAGED_RESOURCES` to the compiler for release embedding.
 Web development builds also stage `public/<package-name>` beside the server executable.

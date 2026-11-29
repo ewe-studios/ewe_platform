@@ -82,7 +82,7 @@ foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.
 foundation_ui_wire = { path = "backends/foundation_ui_wire", version = "0.0.7" }
 foundation_api_common = { path = "backends/foundation_api_common", version = "0.0.1" }
 rustix = "1.1.4"
-foundation_ui_project = { path = "backends/foundation_ui_project", version = "0.1.0" }
+foundation_ui_project = { path = "backends/foundation_ui_project", version = "0.1.1" }
 # plist 1.7 requires quick-xml 0.38 for its property list parser.
 quick-xml = "0.42.0"
 tar = "0.4.46"
@@ -173,7 +173,7 @@ time = "0.3"
 # free of a package cycle: `foundation_nativeapis` has optional Cloudflare
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.2" }
-foundation_resources = { path = "backends/foundation_resources", version = "0.1.4", default-features = false }
+foundation_resources = { path = "backends/foundation_resources", version = "0.1.5", default-features = false }
 foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.5", default-features = false }
 
 # Virtual file system (VFS) implementations. The `vfs` feature builds on wasm

@@ -130,8 +130,8 @@ Make and mise dispatch those operations to the same task set.
 | Graphics processor archive | The release workflow has an optional CUDA selection. The owner defers its hosted dispatch and uploads. | Keep hardware execution and publication deferred. |
 | Guest first stage | The workflow installs the pinned task runner on the host. A fresh local install exposes both guest command entries. Local fixtures cover guest commands and runner startup. | Verify a clean guest without Cargo or a checkout. Confirm whether the first-stage tool belongs on the host or in the guest image. |
 | Native guest execution | The last selected macOS job waits 24 hours and cancels without a runner or job steps. The repository and organization runner lists are empty. The current Windows guest reaches Boot Manager and never answers SSH. | Run the macOS guest commands and just-in-time runner on the configured Apple hardware host. [macOS guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/42348938551/job/128335944571) · [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) |
-| Legacy WebAssembly fixtures | The old aliases select the excluded `intro` package, absent integration paths, and removed runtime. No tracked caller uses them outside their Make and mise wrappers. | Keep the alias names. The owner selects restored outputs or migration diagnostics that name the current suite. |
-| Manual Cargo publishing | The typed task validates all supplied packages before it can start Cargo publish. It rejects `foundations_ext` in a nonwriting check. | The owner selects explicit package arguments or an approved default list. Preserve `make publish PACKAGES=...` and explicit mise arguments. |
+| Legacy WebAssembly fixtures | The old aliases keep their names and point to current build or test commands. The checked-in demo remains available through `assets:wat`. | Complete. All six Make and four mise entries report the migration command. |
+| Manual Cargo publishing | Make and mise forward the explicit package list to the typed task. The task validates all supplied packages before it starts Cargo. | Complete. Both wrappers forward names and dry-run arguments. The typed validation test passes. |
 | Google Cloud generation | Both batch wrappers fail on error and run a nonwriting check before generation. Current inputs lack canonical OpenAPI server and schema fields. | Preserve the wrappers. The owner selects maintained OpenAPI inputs or a Discovery adapter with independent consumer tests. |
 
 [Historical release job](https://github.com/ewe-studios/ewe_platform/actions/runs/45747262239/job/139671154700) · [Legacy fixtures #792](https://github.com/ewe-studios/ewe_platform/issues/792) · [Publication inputs #793](https://github.com/ewe-studios/ewe_platform/issues/793) · [Google Cloud inputs #794](https://github.com/ewe-studios/ewe_platform/issues/794)
@@ -184,7 +184,7 @@ A diagnostic can point to `foundation-ci run wasm-tests` and `workspace:build-wa
 Restoring the old outputs requires an isolated fixture manifest and the supported JavaScript runtime.
 
 The manual publication wrappers can forward an explicit selection to `workspace:publish`.
-The owner can approve default package names instead. The typed task validates the complete list before it starts publication.
+The owner chooses explicit input. The typed task validates the complete list before it starts publication.
 
 ### Proposed shared Cargo target for application builds
 
@@ -257,4 +257,10 @@ Retain direct resource-only and WebAssembly cross-compile behavior. Check third-
 - Run WebAssembly browser and WASI tests with unrelated artifacts present in the shared directory. Test two outputs so ambiguity remains an error.
 - Verify that failed preparation leaves the last complete output usable and reports the failure to the caller.
 
-This design needs owner approval before implementation.
+The owner approves this design. Todo uses the prepared receipt for a direct Cargo server build.
+The browser testbed and WebAssembly System Interface (WASI) smoke test use the shared target.
+The native task suite passes on macOS. The standalone scripts stage artifact paths that contain spaces.
+The generated browser project passes debug and release builds using the local registry.
+The next public versions are `foundation_resources 0.1.5`, `foundation_ui_project 0.1.1`, and `ewe_ui 0.1.1`.
+Publish the dependencies before the command. Existing published versions remain immutable.
+Public availability requires a separate release check.

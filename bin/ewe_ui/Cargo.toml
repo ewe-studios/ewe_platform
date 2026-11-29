@@ -1,6 +1,6 @@
 [package]
 name = "ewe_ui"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -9,6 +9,7 @@ description = "Create and manage Ewe user interface applications"
 [dependencies]
 clap.workspace = true
 foundation_tasks.workspace = true
+foundation_resources = { workspace = true, features = ["browser-package"] }
 foundation_ui_project.workspace = true
 foundation_ui_native = { workspace = true, features = ["tasks"] }
 foundation_repl = { path = "../../backends/foundation_repl", version = "0.2.5", features = ["native"] }

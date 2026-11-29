@@ -19,10 +19,15 @@ The current migration review checks release package selection, guest prerequisit
 The local User Acceptance Testing (UAT) run passes 42 continuous integration tests and 20 task tests.
 The separate Rustdoc run passes. The first combined run fails in Rustdoc on dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
 The generic hosted archive install and the native macOS guest checks remain open.
-The legacy callers need owner decisions about output compatibility, publication inputs, and generator input format.
+The legacy Wasm aliases give migration help. Manual publication requires an explicit package selection. Google Cloud generation remains under verification.
 [Windows resource staging](../91-windows-resource-staging/requirements.md) · [Remaining callers](migration.md#remaining-caller-changes)
 
-The shared Cargo target proposal awaits owner approval. It covers browser preparation, native staging, and the WebAssembly testbed.
+The owner approves the shared Cargo target plan.
+The WebAssembly (Wasm) testbed passes the browser and WASI checks with the shared target.
+The native task suite passes 42 tests. A real Android probe stages the two expected architectures.
+A version-only generated browser project builds in both profiles using the local registry.
+Changing one setting renames the Wasm file and its address. Failed preparation preserves the prior output.
+The Todo server Cargo check consumes the prepared browser receipt.
 [Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
 
 The generated App Intents warning remains tracked separately.

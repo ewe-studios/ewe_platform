@@ -331,6 +331,13 @@ pub struct TargetBundler<'a> {
 
 #[cfg(all(feature = "browser-package", not(target_family = "wasm")))]
 impl<'a> TargetBundler<'a> {
+    /// Stage browser assets using the package's `browser.toml`.
+    /// # Errors
+    /// Returns an error for invalid settings, stale preparation, or staging failure.
+    pub fn build_browser_from_manifest(self) -> io::Result<crate::build::Staged> {
+        crate::package::stage_browser(self)
+    }
+
     /// Produce browser files before publishing the selected web resource set.
     #[must_use]
     pub fn with_browser<'entry>(
