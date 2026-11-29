@@ -62,6 +62,217 @@ Allow target restrictions for files such as the browser bootstrap module.
 
 ## Build contract
 
+### Explicit application build script revision (approved)
+
+The application build script owns resource preparation. A bundler prepares one target's copy of the resources.
+`foundation_resources::ResourceBundler` reads `resources.toml` once per build script invocation.
+The application registers generated inputs before it calls any target bundler.
+The manifest declares the default target selection and each target's resource destination.
+The parent bundler overlays the resource environment settings once per invocation.
+Explicit setters in the build script override the corresponding resolved fields.
+Each child inherits its target's resolved settings and reads the same resource declarations.
+The new builder never infers a resource target from the Cargo target operating system or host operating system.
+If selection remains unspecified, report the missing selection. An unknown target produces a configuration error.
+
+Keep the existing environment names. An omitted variable preserves the corresponding manifest field.
+
+| Input | Effect for this build |
+|---|---|
+| `EWE_RESOURCE_TARGET=android` | Select only the Android bundler. |
+| `EWE_RESOURCE_TARGET=apple` | Select the Apple mobile bundler. Preserve this spelling for existing Xcode projects. |
+| `EWE_RESOURCE_DEST` | Replace the selected target's destination with the supplied path. |
+| `EWE_RESOURCE_PAYLOAD` | Set the payload folder in the selected target's staging directory. |
+
+Apply a destination or payload override only to its selected target.
+Report an ambiguous override if multiple targets are selected and the caller gives one unqualified destination or payload.
+Track the manifest and supported environment variables as Cargo build inputs.
+
+Each selected platform exposes its own builder. The build script configures that builder directly and calls its build method.
+
+```rust
+let mut resources = ResourceBundler::from_manifest("resources.toml")?;
+resources.merge_resource_env()?;
+resources.generated("app-version.txt", env!("CARGO_PKG_VERSION"))?;
+resources.generated("theme.css", theme::todo_theme().to_css())?;
+let request = resources.selected_targets()?;
+
+if request.web() {
+    let web_builder = resources.web()?;
+    let web_builder = web_builder
+        .with_browser(std::path::Path::new("web/app.js"))
+        .with_page(std::path::Path::new("web/index.html"))
+        .with_module_path("module.wasm")
+        .with_connect()
+        .with_resources()
+        .with_companion("mathalley-web", "mathalley");
+    web_builder.build()?;
+}
+if request.android() {
+    let android_builder = resources.android()?;
+    android_builder.build()?;
+}
+if request.ios() {
+    let ios_builder = resources.ios()?;
+    ios_builder.build()?;
+}
+if request.desktop() {
+    let desktop_builder = resources.desktop()?;
+    desktop_builder.build()?;
+}
+```
+
+1. Select one or more targets from the resolved configuration. Call their build steps explicitly in the script.
+2. Put JavaScript compilation, page generation, and the Mathalley web module in the web step.
+3. Write standard destination settings into generated manifests. Keep outputs separate by application, target, profile, and Android variant.
+4. Support destination overrides in the target section of the manifest. Give an explicit build script override precedence.
+5. Return the prepared output path. Use it for native packaging and runtime configuration when the location changes.
+6. Allow a custom bundler to consume the same resource set and generated inputs from the script.
+7. Let the native task prepare resources first, then start Gradle or Xcode with the prepared input.
+8. Give direct Gradle and Xcode builds one preparation command when required. Let the build script perform all staging.
+9. Keep native packaging outside that preparation command. Prevent recursive tool calls and duplicate preparation.
+10. Update Todo and the application templates. Preserve existing public builder calls for other consumers during migration.
+11. Keep live-server desktop mode explicit. Verify the desktop bundler with a packaged desktop resource fixture.
+
+```mermaid
+flowchart LR
+    Invocation[Build request] --> Script[Application build.rs]
+    Manifest[resources.toml] --> Bundler[ResourceBundler]
+    Overrides[Build invocation environment] --> Bundler
+    Script --> Bundler
+    Bundler --> Web[Web public files]
+    Bundler --> Android[Android assets]
+    Bundler --> Apple[iOS bundle resources]
+    Bundler --> Desktop[Desktop resources]
+    Android --> Gradle[Gradle packages app]
+    Apple --> Xcode[Xcode packages app]
+```
+
+The build script selects the outputs. Native packaging consumes completed directories.
+
+Verify the default and overridden destinations for all four targets.
+Run a manifest-only build and verify its declared targets on a different host operating system.
+Run Gradle and Xcode with their existing target, destination, and payload settings.
+Verify that each native invocation stages only its selected target.
+Check precedence for each field with a manifest value, an environment value, and a build script override.
+Build web before and after each mobile target. Check that web files retain their contents.
+Test separate Android variants, simultaneous target builds, failed generation, and stale managed files.
+Open a known resource from each packaged target. Verify direct Gradle and Xcode builds and the framework task entry points.
+Verify that an unchanged second build reuses its prepared outputs.
+This revision changes build behavior and has no screen changes.
+
+### Registry dependencies and canonical starter templates
+
+The owner approves the local registry implementation and verification.
+Public publication requires separate approval.
+
+Generated Cargo manifests declare ordinary crates.io versions.
+Remove the framework Git revisions and tags from the generated manifests.
+Use one version table shared by the platform and mobile generators.
+Retain each manifest's features and default feature settings.
+Keep Maven and Swift release pins separate from Rust crate versions.
+
+| Generated templates | Direct framework crate versions |
+|---|---|
+| Shared application, browser, and mobile resource provider | `foundation_resources 0.1.4` |
+| Mobile Rust core | `foundation_context 0.0.5`, `foundation_errstacks 0.0.4`, `foundation_ui_native 0.1.5`, `foundation_ui_runtime 0.0.8`, `foundation_ui_wire 0.0.7` |
+| Static HTML and web applications | `foundation_core 0.0.24`, `foundation_http 0.0.17`, `foundation_macros 0.0.26`, `foundation_nostd 0.0.10`, `foundation_resources 0.1.4` |
+| API application | `foundation_core 0.0.24`, `foundation_toolings 0.0.12` |
+| Additional web dependencies | `foundation_config 0.1.3`, `foundation_toolings 0.0.12` |
+
+These values identify the local release candidates.
+
+The public dependency graph requires new versions for packages whose current source differs from their published archives.
+Use the dependencies in this table before packaging dependent crates. [Issue 1356](https://github.com/ewe-studios/ewe_platform/issues/1356)
+
+| Package | Candidate version |
+| --- | --- |
+| `foundation_cloudflare_types` | `0.1.4` |
+| `foundation_codegen` | `0.2.4` |
+| `foundation_connectrpc_codegen` | `0.0.7` |
+| `foundation_context` | `0.0.5` |
+| `foundation_core` | `0.0.24` |
+| `foundation_macros` | `0.0.26` |
+| `foundation_nativeapis` | `0.0.17` |
+| `foundation_packager` | `0.1.8` |
+| `foundation_reactor` | `0.0.6` |
+| `foundation_theme` | `0.0.5` |
+| `foundation_toolings` | `0.0.12` |
+| `foundation_vfs` | `0.0.2` |
+
+The theme package retains the current shared styling utilities.
+The macro and code generator packages use the updated theme dependency chain.
+Verify the exact packaged manifests before selecting public versions.
+Some existing registry versions have different dependencies from the workspace.
+Publish changed source under a new version when an existing version has different contents.
+
+1. Keep the canonical starter tree in `backends/foundation_ui_project/templates`.
+2. Include this tree in the generator Cargo archive with the existing package rules.
+3. Verify the existing embedding from that archive in a project outside the repository.
+4. Render app names, identifiers, and app-specific text from the generation inputs.
+5. Give each mobile starter its own server endpoint settings and document the expected protocol.
+6. Verify a generated app with its own server or a configured endpoint, outside the repository.
+7. Package the exact source closure into a local Cargo registry on the external disk.
+8. Process normal and build dependencies first. Audit optional and test dependencies before packaging.
+9. Install the packaged generator from the local registry and generate fresh applications.
+10. Resolve the generated dependencies in an empty Cargo cache using the local registry.
+11. Verify the registry identities and checksums. Check that no framework dependency uses Git or a workspace path.
+12. Build and package the native and browser applications. Compare their resource bytes.
+13. Verify the app names and endpoint instructions. Exclude references to Todo, Mathalley, and repository cloning.
+
+The local registry supplies test archives through Cargo configuration.
+The generated manifests keep their standard crates.io dependency declarations.
+The fixture uses the exact browser archive locked by Feature 4.
+Public browser installation remains tracked by [the browser release issue](https://github.com/ewe-studios/ewe_platform/issues/1315).
+
+The first registry audit finds 21 absent exact versions in the 34-crate normal and build source closure.
+The package order starts with the foundational crates, including `foundation_compact` and `foundation_macros`.
+Package protocol and runtime crates before `foundation_wasm_ui`, `foundation_resources`, and `foundation_ui_native`.
+Use the workspace publishing graph to verify the full order.
+Verify the packaged generator crate `foundation_ui_project 0.1.0` independently.
+
+```mermaid
+flowchart LR
+    T[Canonical starter files] --> P[Packaged generator]
+    P --> A[Generated application]
+    V[Shared crate versions] --> A
+    R[Local Cargo registry] --> B[Independent application build]
+    A --> B
+```
+
+The application manifest selects crate versions. Cargo supplies their archives.
+
+### Existing examples and test dependencies
+
+The next two dependency changes require owner approval before implementation.
+They do not change the registry dependencies of a generated application.
+
+The example for Zed’s GPUI library calls `gpui_platform::application`.
+Crates.io has Zed's `gpui 0.2.2`. That release predates the separate platform crate.
+Crates.io has no `gpui_platform` package. Keep the exact upstream Zed source.
+
+1. Package the example's locked Zed revision as a small local source bundle.
+2. Include the 20 locked Zed packages and their required source assets and license files.
+3. Audit the 19 locked packages from the five other Git sources in the example lockfile.
+4. Preserve their pinned source in the bundle where a matching registry release is unavailable.
+5. Use local paths for the bundled packages and registry versions for the other packages.
+6. Verify the example against the bundle on Linux, macOS, and Windows.
+7. Compare its enabled features and package graph with the existing lockfile.
+
+The HTTP differential tests use the upstream Durable Streams client from `packages/client-rust`.
+Registry versions `0.1.2` through `0.1.5` contain the server.
+These versions lack the client types that the tests use. Keep the independent reference client.
+
+1. Copy the exact client source at the revision in the workspace lockfile.
+   Include its manifest and library source. Exclude its tracked build output.
+   The client source is 131,243 bytes. Its tracked build output exceeds 109 megabytes.
+2. Preserve the upstream license files and record the source revision with the package.
+3. Use the local package only in the HTTP development dependencies.
+4. Verify both differential test targets and the Linux Durable conformance job.
+5. Check that the normal HTTP package archive and its downstream resolution still work.
+6. Inspect the example and workspace resolution for Git dependencies in these two paths.
+
+### Existing staging guarantees
+
 1. Resolve inputs against the declaring package or a registered generator output.
 2. Reject missing inputs, duplicate names, path escapes, and conflicting names on case-insensitive platforms.
 3. Track declared directories, files, generator outputs, and relevant environment values for Cargo rebuilds.

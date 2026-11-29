@@ -108,11 +108,14 @@ fn a_smaller_socket_frame_after_a_drain_is_delivered() {
         .expect("register the reader");
 
     // First edge: a large frame, delivered and drained.
-    peer.write_all(&[b'A'; 1024]).expect("write the large frame");
+    peer.write_all(&[b'A'; 1024])
+        .expect("write the large frame");
     let head = poll_readable(&selector, "large frame");
     assert_eq!(head.len(), 1, "the large frame must be delivered");
     let mut buffer = [0_u8; 1024];
-    reader.read_exact(&mut buffer).expect("drain the large frame");
+    reader
+        .read_exact(&mut buffer)
+        .expect("drain the large frame");
 
     // Second edge: a smaller frame. Its byte count is smaller, but it is a new
     // kernel edge and must be delivered.

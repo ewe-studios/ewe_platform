@@ -69,7 +69,7 @@ const legacyWasm = join(
   "tests_js_invoke_function_and_return_dom", "module.wasm",
 );
 
-test("legacy return_dom: asFakeNode interns into the DOM heap, module self-asserts", { skip: existsSync(legacyWasm) ? false : "legacy fixture not present" }, () => {
+test("legacy return_dom: asFakeNode interns into the DOM heap, the handle crosses into WebAssembly", { skip: existsSync(legacyWasm) ? false : "legacy fixture not present" }, () => {
   const rt = new FoundationWasm();
   const dom = new DomHeap({ window: null, document: null });
   const mock = { calls: [] };
@@ -83,9 +83,9 @@ test("legacy return_dom: asFakeNode interns into the DOM heap, module self-asser
   const instance = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(legacyWasm)), { abi });
   rt.init(instance);
 
-  instance.exports.main(); // wasm self-asserts the returned DOM handle (trap = fail)
+  const handle = instance.exports.main();
   assert.deepEqual(mock.calls, [{ method: "createDom", arguments: ["div"], returns: 6 }]);
   assert.equal(dom.items.length, 6); // 5 reserved + the FakeNode
-  const node = dom.items[5].item;
+  const node = dom.get(handle);
   assert.equal(node.tag, "div"); // the interned FakeNode
 });

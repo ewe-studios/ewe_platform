@@ -494,6 +494,12 @@ fn test_scaffold_fallback_panics() {
 
 #[test]
 fn trybuild_scaffold_failures() {
+    if super::diagnostic_fixtures::run_in_workspace(concat!(
+        module_path!(),
+        "::trybuild_scaffold_failures"
+    )) {
+        return;
+    }
     let t = trybuild::TestCases::new();
     t.compile_fail("tests/trybuild/fail/scaffold_no_delegation_target.rs");
     t.compile_fail("tests/trybuild/fail/scaffold_no_scaffoldable.rs");

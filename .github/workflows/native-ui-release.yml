@@ -127,6 +127,8 @@ jobs:
     needs: [preview, android-examples]
     runs-on: ubuntu-latest
     environment: native-ui-release
+    outputs:
+      signed-artifact-id: ${{ steps.signed-artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -158,9 +160,11 @@ jobs:
           FINGERPRINT: ${{ vars.NATIVE_GPG_FINGERPRINT }}
         run: native-task task run native:release:sign-job --candidate candidate --out signed --public-key "$RUNNER_TEMP/native-release-public.asc"
       - uses: actions/upload-artifact@v4
+        id: signed-artifact
         with:
           name: signed-native-packages-${{ github.run_attempt }}
           path: signed/
+          if-no-files-found: error
       - name: Create a fresh release token for publication
         id: publish-token
         uses: actions/create-github-app-token@v3.3.0
@@ -177,16 +181,26 @@ jobs:
         run: native-task task run native:release:publish --candidate signed --resume --public-key "$RUNNER_TEMP/native-release-public.asc"
 
   public-install:
-    needs: [preview, publish]
+    needs: publish
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - &require-signed-native-artifact
+        name: Check the signed publication artifact ID
+        env:
+          SIGNED_ARTIFACT_ID: ${{ needs.publish.outputs.signed-artifact-id }}
+        run: |
+          if [[ ! "$SIGNED_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "The publication job must supply exactly one signed artifact ID." >&2
+            exit 1
+          fi
+      - &download-signed-native-artifact
+        uses: actions/download-artifact@v8
         with:
-          name: native-candidate
-          path: candidate
+          artifact-ids: ${{ needs.publish.outputs.signed-artifact-id }}
+          path: signed
       - *install-native-protoc
       - name: Build the native task command
         run: |
@@ -197,16 +211,18 @@ jobs:
           unset ANDROID_SDK_ROOT
           mise install --locked --yes java gradle http:android-sdk python node
           mise run toolchain:android
-          mise exec -- native-task task run native:release:verify --candidate candidate --templates both --public
-          mise exec -- native-task task run native:release:test-ios-starter
+          mise exec -- native-task task run native:release:verify --candidate signed --templates both --public
+          mise exec -- native-task task run native:release:test-ios-starter --candidate signed
 
   android-device:
-    needs: [preview, publish]
+    needs: publish
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - *require-signed-native-artifact
+      - *download-signed-native-artifact
       - uses: jdx/mise-action@v5.3.0
         with:
           install: false
@@ -225,4 +241,4 @@ jobs:
           mise trust --yes mise.toml
           mise install --locked --yes java gradle http:android-sdk python node
           mise run toolchain:android
-          mise exec -- native-task task run native:release:test-android-starter
+          mise exec -- native-task task run native:release:test-android-starter --candidate signed

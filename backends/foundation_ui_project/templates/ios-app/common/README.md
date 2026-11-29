@@ -19,11 +19,7 @@ The debug build declares a Hypertext Transfer Protocol (HTTP) exception for `127
 Run the scheme. The screen loads from `GET /open-count`. Tap **Refresh** to send `server:refresh_count` to the server.
 Change the initial route and action in `App/App.swift`.
 
-To run the reference server, check out the matching Ewe repository and run the following commands there.
-
-```sh
-cargo run -p ui_todo --bin ui_todo -- 127.0.0.1:8080
-```
+Run your server for **{{ PROJECT_NAME }}**, or set `EWE_SERVER` in the Xcode scheme to a compatible endpoint you already host.
 {% endif %}
 Build from a shell with Xcode selected.
 

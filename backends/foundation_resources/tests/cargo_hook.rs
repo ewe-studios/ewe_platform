@@ -15,6 +15,7 @@ fn command(package: &Path, target: &Path) -> Command {
         .current_dir(package)
         .env_remove("EWE_RESOURCE_DEST")
         .env_remove("EWE_RESOURCE_PAYLOAD")
+        .env_remove("EWE_RESOURCE_RECEIPT")
         .env("EWE_RESOURCE_TARGET", "web");
     command
 }
@@ -188,10 +189,32 @@ debug-assertions=true
     )
     .unwrap();
     fs::copy(provider.join("../../Cargo.lock"), app.join("Cargo.lock")).unwrap();
-    fs::write(app.join("build.rs"),"fn main() -> std::io::Result<()> { foundation_resources::build::stage_from_cargo()?; Ok(()) }").unwrap();
+    fs::write(
+        app.join("build.rs"),
+        r#"
+fn main() -> std::io::Result<()> {
+    let mut resources = foundation_resources::ResourceBundler::from_manifest("resources.toml")?;
+    resources.merge_resource_env()?;
+    resources.generated("revision.txt", "registered")?;
+    build_custom_web(resources.web()?)
+}
+
+fn build_custom_web(web: foundation_resources::TargetBundler<'_>) -> std::io::Result<()> {
+    let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let artifact = std::path::PathBuf::from("custom-producer.txt");
+    std::fs::write(output.join(&artifact), "app-specific")?;
+    let staged = web
+        .with_destination("$OUT_DIR/custom-assets")
+        .build_with_files(&[("custom.txt".into(), artifact)])?;
+    assert!(staged.directory.ends_with("custom-assets"));
+    Ok(())
+}
+"#,
+    )
+    .unwrap();
     fs::write(
         app.join("resources.toml"),
-        "[[resource]]\nname='module.wasm'\npath='module.wasm'\n",
+        "targets=['web']\n[[resource]]\nname='module.wasm'\npath='module.wasm'\n",
     )
     .unwrap();
     fs::write(app.join("module.wasm"), [0, 97, 115, 109, 255]).unwrap();
@@ -203,6 +226,12 @@ fn main(){
     let mut router:Router<std::sync::Arc<dyn Serve>>=Router::new();
     router.mount(StaticFileHandler::from_resources(PackagedResources)).unwrap();
     assert!(PackagedResources.lookup("missing").unwrap().is_none());
+    for (name, expected) in [("custom.txt", "app-specific"), ("revision.txt", "registered")] {
+        match PackagedResources.lookup(name).unwrap().unwrap() {
+            PackagedFile::Live(path) => assert_eq!(std::fs::read_to_string(path).unwrap(), expected),
+            PackagedFile::Embedded(bytes) => assert_eq!(bytes, expected.as_bytes()),
+        }
+    }
     match PackagedResources.lookup("module.wasm").unwrap().unwrap(){
         PackagedFile::Live(path)=>{ assert!(cfg!(debug_assertions));std::fs::write(&path,[7]).unwrap();assert_eq!(std::fs::read(path).unwrap(),[7]);}
         PackagedFile::Embedded(bytes)=>{assert!(!cfg!(debug_assertions));assert_eq!(bytes,[0,97,115,109,255]);}
@@ -214,6 +243,10 @@ fn main(){
             .args(["run", "--quiet", "--offline", "--profile", profile])
             .current_dir(app)
             .env("CARGO_TARGET_DIR", app.join("target"))
+            .env_remove("EWE_RESOURCE_TARGET")
+            .env_remove("EWE_RESOURCE_DEST")
+            .env_remove("EWE_RESOURCE_PAYLOAD")
+            .env_remove("EWE_RESOURCE_RECEIPT")
             .output()
             .unwrap();
         assert!(

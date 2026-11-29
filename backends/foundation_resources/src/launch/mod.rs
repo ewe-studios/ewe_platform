@@ -93,7 +93,7 @@ pub fn stage(public: &Path, target: Target, destination: &Path) -> io::Result<()
     };
     let mut tree = Inputs::default();
     tree.add(name, &inputs.path().join(name))?;
-    publish(&tree, destination)
+    publish(&tree, destination, None)
 }
 
 /// Track the editable inputs and compile resources for the current native build.

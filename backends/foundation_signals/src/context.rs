@@ -156,11 +156,7 @@ impl Context {
     /// The closure receives the full [`EventData`] and typically writes one or
     /// more setters; call `stabilize()` afterwards (the event runtime does).
     ///
-    /// ```ignore
-    /// let (pressed, set_pressed) = ctx.signal(false);
-    /// let toggle = ctx.callback(move |_| set_pressed.set(!pressed.get()));
-    /// html! { ctx, rcv, <button primal:onclick={toggle}>"Toggle"</button> }
-    /// ```
+    /// See the [runnable button callback scenario](https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md#toggle-a-signal-from-a-button).
     pub fn callback(&self, mut f: impl FnMut(&EventData) + 'static) -> Callback {
         let id = self.runtime.next_callback_id();
         self.runtime.register_callback(id, move |data| f(&data));

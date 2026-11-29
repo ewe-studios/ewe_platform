@@ -141,7 +141,7 @@ pub(super) async fn verifies_signature(
 
 struct Artifact {
     lines: Mutex<ArtifactLines>,
-    package: &'static str,
+    package: String,
     extensions: &'static [&'static str],
     forward: Arc<dyn TaskOutput>,
     limit: usize,
@@ -160,7 +160,7 @@ impl Artifact {
         let name = event
             .pointer("/target/name")
             .and_then(serde_json::Value::as_str);
-        if reason == Some("compiler-artifact") && name == Some(self.package) {
+        if reason == Some("compiler-artifact") && name == Some(self.package.as_str()) {
             let product = if self.extensions.is_empty() {
                 event.get("executable").and_then(serde_json::Value::as_str)
             } else {
@@ -236,13 +236,13 @@ impl TaskOutput for Artifact {
 pub async fn artifact(
     ctx: &TaskContext,
     command: ProcessCommand,
-    package: &'static str,
+    package: &str,
     extensions: &'static [&'static str],
 ) -> Result<std::path::PathBuf, TaskError> {
     let env = ctx.require::<super::NativeBuildEnv>()?;
     let output = Arc::new(Artifact {
         lines: Mutex::default(),
-        package,
+        package: package.to_owned(),
         extensions,
         forward: ctx.require::<TaskEnv>()?.output.clone(),
         limit: env.cargo_message_bytes,

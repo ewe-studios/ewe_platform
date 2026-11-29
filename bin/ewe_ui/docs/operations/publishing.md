@@ -7,8 +7,10 @@ Follow the application build manual to create an Android App Bundle. [Building](
 ## Preview the native release
 
 A candidate contains the package archives and a record of their source revisions and digests.
-Use `release/native-ui.toml` from the proposed release revision to identify the version, packages, and target architectures.
-Check that the Apple archive address and the Rust and Gradle release versions match that version.
+Use `release/native-ui.toml` from the proposed revision to identify the package versions and target architectures.
+The `version` field sets the published starter version. The optional `candidate_version` field sets the candidate version.
+Older configuration files use `version` for both purposes.
+Check that the candidate version matches the native Rust crate. The prepare task sets the Maven version and records the candidate Apple checksum.
 Use the exact revision approved for release. The branch that supplies the command manuals can have a different package version.
 [Release inputs](../../../../release/native-ui.toml) · [Proposed version and source](../../../../specifications/69-foundation-ui-v2/features/19-native-package-releases/release-prerequisites.md)
 
@@ -67,12 +69,12 @@ If token creation fails, the job stops. After an interruption, retry with the ve
 ## Tag and publish the native release
 
 1. Obtain the owner's approval for the exact version and commit that passed preview with this workflow.
-2. Push `native-ui-vX.Y.Z` at that commit. Replace `X.Y.Z` with the version in the approved release configuration.
+2. Push `native-ui-vX.Y.Z` at that commit. Replace `X.Y.Z` with the candidate version in the approved configuration.
 3. Confirm that the tag run passes both the `preview` and `android-examples` jobs.
 4. Have the designated reviewer approve the `native-ui-release` environment deployment.
 5. Check the signing and publication results. Keep the `signed-native-packages-<run-attempt>` artifact.
 
-The tag starts the publication workflow. It runs the version check before preparing the candidate.
+The tag starts the publication workflow. The version check compares it with the candidate version.
 The protected job publishes the GitHub release assets and the three Maven modules.
 It creates the plain Swift version tag at the checksum commit recorded in the candidate.
 Keep the release tag and candidate files for a retry. The publish task checks existing assets and resumes a recorded Central deployment.
@@ -88,7 +90,12 @@ If an upload result is uncertain, follow the receipt procedure before you retry.
 5. Check that `android-device` runs the Android starter against the published Maven modules.
 6. Before changing generator defaults, build a fresh generated mobile project with only the public package inputs.
 
-The public starter tests add a Todo through the server and verify the resulting count on the test device.
+The public starter tests use the version in the signed publication record.
+They add a Todo through the server and verify the resulting count on the test device.
+The public verifier checks the signed record and archive digests.
+It compares the source and Swift commit revisions with both published tags.
+Promote the candidate by updating the published version and pins after the public checks pass.
+Keep the signed release record and its tags at their original revisions.
 The native release procedure shows how to run the install checks again.
 [Public workflow jobs](../../../../.github/workflows/native-ui-release.yml) · [Public starter checks](../../../../scripts/ui_native/release/README.md)
 

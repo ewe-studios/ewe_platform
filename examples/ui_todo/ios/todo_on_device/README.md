@@ -2,6 +2,8 @@
 
 This app keeps its task store in the Rust core inside the app. The store lasts until the app process stops.
 The app opens its first screen without a server. All actions run in the same local core.
+The app and its user interface test targets have no App Intents.
+Remove `LM_SKIP_METADATA_EXTRACTION` from both configurations of a target that adds App Intents.
 
 From the repository root, run `native-task task run native:todo:prepare-ios`.
 Open `TodoOnDevice.xcodeproj` in Xcode. Select an iPhone simulator, then run the `TodoOnDevice` scheme.

@@ -1,6 +1,8 @@
 //! Package application files under stable names.
 #[cfg(feature = "build")]
 pub mod build;
+#[cfg(feature = "build")]
+pub use build::{ResourceBundler, ResourceTarget, ResourceTargets, TargetBundler};
 #[cfg(all(feature = "build", not(target_family = "wasm")))]
 pub mod package;
 

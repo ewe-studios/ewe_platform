@@ -50,8 +50,8 @@ class HttpActionConnection(
             val call = client.newCall(request.build())
             pending.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
-                override fun onFailure(call: Call, error: IOException) {
-                    pending.resumeWithException(error)
+                override fun onFailure(call: Call, e: IOException) {
+                    pending.resumeWithException(e)
                 }
 
                 override fun onResponse(call: Call, response: Response) {

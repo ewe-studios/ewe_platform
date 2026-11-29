@@ -28,7 +28,7 @@ foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-fea
 
 [dev-dependencies]
 # The host context that an interceptor test builds.
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 bytes = "1.5"
 # The tests run the authenticator futures on the `futures` executor.
 futures = "0.3"

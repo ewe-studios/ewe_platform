@@ -6,6 +6,7 @@ use foundation_tasks::{
 use foundation_ui_native::tasks::{self, NativeBuildEnv};
 use futures_util::future::BoxFuture;
 use sha2::{Digest, Sha256};
+use std::fmt::Write as _;
 use std::{
     io,
     path::Path,
@@ -34,6 +35,11 @@ enum Fixture {
     Silent,
     Artifacts,
     MissingArtifact,
+    PublicTags {
+        native: &'static str,
+        swift: &'static str,
+        apple_project: Option<&'static str>,
+    },
 }
 
 #[derive(Default)]
@@ -47,6 +53,53 @@ impl TaskProcess for FakeProcess {
         _: Cancellation,
     ) -> BoxFuture<'_, TaskResult> {
         Box::pin(async move {
+            if let Fixture::PublicTags {
+                native,
+                swift,
+                apple_project,
+            } = self.1
+            {
+                if command.program == "git"
+                    && command.args.first().is_some_and(|arg| arg == "ls-remote")
+                {
+                    for tag in command.args.iter().skip(3).map(|arg| arg.to_string_lossy()) {
+                        if !tag.ends_with("^{}") {
+                            continue;
+                        }
+                        let revision = if tag.starts_with("refs/tags/native-ui-v") {
+                            native
+                        } else {
+                            swift
+                        };
+                        output
+                            .write(
+                                OutputStream::Stdout,
+                                format!("{revision}\t{tag}\n").as_bytes(),
+                            )
+                            .await
+                            .map_err(TaskError::operation)?;
+                    }
+                }
+                if let Some(project) = apple_project {
+                    if command.program == "tar" {
+                        let root = Path::new(command.args.last().unwrap());
+                        let file =
+                            root.join("fixtures/consumer/ios/Starter.xcodeproj/project.pbxproj");
+                        std::fs::create_dir_all(file.parent().unwrap())
+                            .map_err(TaskError::operation)?;
+                        std::fs::write(file, project).map_err(TaskError::operation)?;
+                    } else if command.program == "xcodebuild" {
+                        let directory =
+                            Path::new(command.args.get(1).expect("starter project path"));
+                        let contents = std::fs::read_to_string(directory.join("project.pbxproj"))
+                            .map_err(TaskError::operation)?;
+                        assert_eq!(
+                            contents,
+                            project.replacen("version = 0.1.2;", "version = 0.1.5;", 1)
+                        );
+                    }
+                }
+            }
             if !matches!(self.1, Fixture::Silent) {
                 if command.program == "mise" && command.args.first().is_some_and(|arg| arg == "env")
                 {
@@ -229,36 +282,8 @@ fn list_and_help_do_not_find_release_inputs_or_start_tools() {
 
 #[test]
 fn verify_checks_the_candidate_before_starting_tools() {
-    let root = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(root.path().join("release")).unwrap();
-    std::fs::write(
-        root.path().join("release/native-ui.toml"),
-        r#"
-[consumers]
-apple_directory = "fixtures/consumer/ios"
-apple_project = "Starter.xcodeproj"
-apple_scheme = "Starter"
-android_directory = "fixtures/consumer/android"
-android_task = ":app:assembleDebug"
-"#,
-    )
-    .unwrap();
-    std::fs::write(root.path().join("Cargo.toml"), "").unwrap();
+    let root = release_verification_fixture();
     let candidate = root.path().join("candidate with spaces");
-    std::fs::create_dir(&candidate).unwrap();
-    let checksum = hex::encode(Sha256::digest(b"complete"));
-    std::fs::write(
-        candidate.join("native-ui.json"),
-        serde_json::json!({
-            "source_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "sha256": {"android-publication.zip": checksum, "EweCoreFFI.xcframework.zip": checksum }
-        })
-        .to_string(),
-    )
-    .unwrap();
-    for name in ["EweCoreFFI.xcframework.zip", "android-publication.zip"] {
-        std::fs::write(candidate.join(name), b"complete").unwrap();
-    }
     let process = Arc::new(FakeProcess::default());
     let output = Arc::new(Capture::default());
     let verify = [
@@ -282,13 +307,219 @@ android_task = ":app:assembleDebug"
         .args
         .iter()
         .any(|arg| arg.to_string_lossy().contains("candidate with spaces"))));
+    assert!(commands[3]
+        .args
+        .iter()
+        .any(|arg| arg == "-PeweVersion=0.1.5"));
     commands.clear();
     drop(commands);
+
+    verify_public_release_checks(root.path(), &candidate, &verify);
 
     std::fs::write(candidate.join("android-publication.zip"), b"corrupt").unwrap();
     let error = command(root.path(), &verify, process.clone(), output).unwrap_err();
     assert!(error.to_string().contains("Artifact digest mismatch"));
     assert!(process.0.lock().unwrap().is_empty());
+}
+
+fn release_verification_fixture() -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join("release")).unwrap();
+    std::fs::write(
+        root.path().join("release/native-ui.toml"),
+        r#"
+version = "0.1.2"
+candidate_version = "0.1.5"
+repository = "ewe-studios/ewe_platform"
+apple_archive = "EweCoreFFI.xcframework.zip"
+maven_group = "io.github.ewe-studios"
+maven_modules = []
+android_targets = []
+swift_product = "EweUI"
+
+[consumers]
+apple_directory = "fixtures/consumer/ios"
+apple_project = "Starter.xcodeproj"
+apple_scheme = "Starter"
+android_directory = "fixtures/consumer/android"
+android_task = ":app:assembleDebug"
+"#,
+    )
+    .unwrap();
+    std::fs::write(root.path().join("Cargo.toml"), "").unwrap();
+    write_signed_release_fixture(&root.path().join("candidate with spaces"));
+    root
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn public_apple_verifier_selects_the_signed_version_in_its_copy() {
+    const STARTER_PROJECT: &str = r#"
+       repositoryURL = "https://github.com/ewe-studios/ewe_platform.git";
+       requirement = { kind = exactVersion; version = 0.1.2; };
+       LM_SKIP_METADATA_EXTRACTION = YES;
+       unrelated = { version = 0.1.2; };
+    "#;
+    let root = release_verification_fixture();
+    let process = Arc::new(FakeProcess(
+        Mutex::default(),
+        Fixture::PublicTags {
+            native: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            swift: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            apple_project: Some(STARTER_PROJECT),
+        },
+    ));
+    command(
+        root.path(),
+        &[
+            "native-task",
+            "task",
+            "run",
+            "native:release:verify",
+            "--public",
+            "--candidate",
+            "candidate with spaces",
+            "--templates",
+            "ios",
+        ],
+        process.clone(),
+        Arc::new(Capture::default()),
+    )
+    .unwrap();
+    let commands = process.0.lock().unwrap();
+    assert_eq!(
+        commands
+            .iter()
+            .filter(|command| command.program == "xcodebuild")
+            .count(),
+        2
+    );
+}
+
+fn write_signed_release_fixture(candidate: &Path) {
+    std::fs::create_dir(candidate).unwrap();
+    let checksum = hex::encode(Sha256::digest(b"complete"));
+    std::fs::write(
+        candidate.join("native-ui.json"),
+        serde_json::json!({
+            "version": "0.1.5",
+            "repositories": {"repository": "ewe-studios/ewe_platform"},
+            "source_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "swift_tag_revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "central_signed": true,
+            "sha256": {"android-publication.zip": checksum, "EweCoreFFI.xcframework.zip": checksum }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    for name in ["EweCoreFFI.xcframework.zip", "android-publication.zip"] {
+        std::fs::write(candidate.join(name), b"complete").unwrap();
+    }
+}
+
+fn verify_public_release_checks(root: &Path, candidate: &Path, verify: &[&str]) {
+    let mut argv = verify.to_vec();
+    argv.push("--public");
+    let process = Arc::new(FakeProcess::default());
+    let output = Arc::new(Capture::default());
+    let stale_tag = Arc::new(FakeProcess::default());
+    let error = command(root, &argv, stale_tag.clone(), output.clone()).unwrap_err();
+    assert!(error.to_string().contains("published tag source differs"));
+    assert_eq!(stale_tag.0.lock().unwrap().len(), 1);
+
+    let public_tag = Arc::new(FakeProcess(
+        Mutex::new(Vec::new()),
+        Fixture::PublicTags {
+            native: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            swift: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            apple_project: None,
+        },
+    ));
+    command(root, &argv, public_tag.clone(), output.clone()).unwrap();
+    let commands = public_tag.0.lock().unwrap();
+    assert_eq!(commands[0].args[3], "refs/tags/native-ui-v0.1.5");
+    assert!(commands[3]
+        .args
+        .iter()
+        .any(|arg| arg == "-PeweVersion=0.1.5"));
+    assert!(!commands.iter().any(|command| command.program == "unzip"));
+    drop(commands);
+
+    let stale_swift_tag = Arc::new(FakeProcess(
+        Mutex::new(Vec::new()),
+        Fixture::PublicTags {
+            native: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            swift: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            apple_project: None,
+        },
+    ));
+    let error = command(root, &argv, stale_swift_tag.clone(), output.clone()).unwrap_err();
+    assert!(error.to_string().contains("refs/tags/0.1.5"));
+    assert_eq!(stale_swift_tag.0.lock().unwrap().len(), 1);
+
+    let record_path = candidate.join("native-ui.json");
+    let mut record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
+    record["central_signed"] = false.into();
+    std::fs::write(record_path, record.to_string()).unwrap();
+    let error = command(root, &argv, process.clone(), output.clone()).unwrap_err();
+    assert!(error.to_string().contains("requires signatures"));
+    assert!(process.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn release_candidate_version_keeps_published_installers_pinned() {
+    let root = tempfile::tempdir().unwrap();
+    let release_path = root.path().join("release/native-ui.toml");
+    std::fs::create_dir(release_path.parent().unwrap()).unwrap();
+    std::fs::write(root.path().join("Cargo.toml"), "").unwrap();
+    let settings = r#"
+version = "0.1.2"
+candidate_version = "0.1.5"
+repository = "ewe-studios/ewe_platform"
+apple_archive = "EweCoreFFI.xcframework.zip"
+maven_group = "io.github.ewe-studios"
+maven_modules = []
+android_targets = []
+swift_product = "EweUI"
+
+"#;
+    std::fs::write(&release_path, settings).unwrap();
+    let process = Arc::new(FakeProcess::default());
+    let output = Arc::new(Capture::default());
+    let run = |args: &[&str]| {
+        let mut argv = vec!["native-task", "task", "run"];
+        argv.extend(args);
+        command(root.path(), &argv, process.clone(), output.clone())
+    };
+    run(&["native:release:check-version", "--tag", "native-ui-v0.1.5"]).unwrap();
+    assert!(run(&["native:release:check-version", "--tag", "native-ui-v0.1.2"]).is_err());
+    run(&["native:release:maven-local", "--repository", "local maven"]).unwrap();
+    let mut commands = process.0.lock().unwrap();
+    assert_eq!(commands.len(), 1);
+    assert!(commands[0]
+        .args
+        .iter()
+        .any(|arg| arg == "-PpackageVersion=0.1.2"));
+    commands.clear();
+    drop(commands);
+
+    let native = root.path().join("backends/foundation_ui_native");
+    std::fs::create_dir_all(&native).unwrap();
+    std::fs::write(native.join("Cargo.toml"), "[package]\nversion = \"0.1.4\"").unwrap();
+    let error = run(&["native:release:prepare"]).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("The native crate and candidate versions differ"));
+    assert!(process.0.lock().unwrap().is_empty());
+
+    std::fs::write(
+        &release_path,
+        settings.replace("candidate_version = \"0.1.5\"\n", ""),
+    )
+    .unwrap();
+    run(&["native:release:check-version", "--tag", "native-ui-v0.1.2"]).unwrap();
+    assert!(run(&["native:release:check-version", "--tag", "native-ui-v0.1.5"]).is_err());
 }
 
 #[test]
@@ -702,4 +933,249 @@ fn android_timeout_requires_the_requested_window_to_have_focus() {
         let result = futures_lite::future::block_on(runner.run());
         assert_eq!(result.is_ok(), success, "{status} {focus}: {result:?}");
     }
+}
+
+#[test]
+fn public_starter_tasks_register_once_and_parse_existing_options() {
+    let mut runner = TaskRunner::new(Ctx::host(), vec!["native-task".into()]);
+    runner.register(tasks::release_set().unwrap()).unwrap();
+    let command = runner.root_command();
+    let named = command
+        .find_subcommand("task")
+        .and_then(|task| task.find_subcommand("run"))
+        .expect("task run commands");
+    for (name, option) in [
+        ("native:release:test-ios-starter", "local-package"),
+        ("native:release:test-android-starter", "maven"),
+    ] {
+        let mut found = named
+            .get_subcommands()
+            .filter(|child| child.get_name() == name);
+        let child = found.next().expect("public starter task");
+        assert!(found.next().is_none());
+        assert!(child
+            .get_arguments()
+            .any(|arg| arg.get_long() == Some(option)));
+        assert!(child
+            .get_arguments()
+            .any(|arg| arg.get_long() == Some("candidate")));
+    }
+}
+
+#[test]
+fn native_starter_dispatch_checks_hosts_without_the_todo_runner() {
+    let root = android_root();
+    for (name, expected) in [
+        ("native:release:test-android-starter", "Set ANDROID_HOME"),
+        (
+            "native:release:test-ios-starter",
+            if cfg!(target_os = "macos") {
+                "starter-check.toml"
+            } else {
+                "requires macOS and Xcode"
+            },
+        ),
+    ] {
+        let process = Arc::new(FakeProcess::default());
+        let error = command(
+            root.path(),
+            &["native-task", "task", "run", name],
+            Arc::clone(&process),
+            Arc::new(Capture::default()),
+        )
+        .expect_err("task must report the missing host or fixture");
+        assert!(error.to_string().contains(expected), "{error}");
+        assert!(process.0.lock().unwrap().is_empty());
+    }
+}
+
+#[derive(Default)]
+struct StarterProcess {
+    operations: Mutex<Vec<&'static str>>,
+    candidate: bool,
+}
+
+impl TaskProcess for StarterProcess {
+    fn run(
+        &self,
+        command: ProcessCommand,
+        output: Arc<dyn TaskOutput>,
+        cancel: Cancellation,
+    ) -> BoxFuture<'_, TaskResult> {
+        Box::pin(async move {
+            let program = Path::new(&command.program).file_stem().unwrap();
+            let args = command
+                .args
+                .iter()
+                .map(|arg| arg.to_str().unwrap())
+                .collect::<Vec<_>>();
+            if program == "fixture-server" {
+                self.operations.lock().unwrap().push("server");
+                output
+                    .write(OutputStream::Stdout, b"Open http://127.0.0.1:48123/\n")
+                    .await
+                    .map_err(TaskError::operation)?;
+                cancel.cancelled().await;
+                self.operations.lock().unwrap().push("server-stop");
+                return Err(TaskError::Cancelled);
+            }
+            let mut reply = String::new();
+            {
+                let mut operations = self.operations.lock().unwrap();
+                match (program.to_str().unwrap(), args.as_slice()) {
+                    ("rsync", _) => operations.push("copy"),
+                    ("git", ["ls-remote", ..]) => {
+                        assert!(self.candidate);
+                        operations.push("tags");
+                        reply = concat!(
+                            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\trefs/tags/native-ui-v0.1.5\n",
+                            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\trefs/tags/0.1.5\n",
+                        )
+                        .into();
+                    }
+                    ("gradlew", _) => {
+                        assert_eq!(
+                            args.iter().any(|arg| arg.starts_with("-PeweRepository=")),
+                            !self.candidate,
+                        );
+                        let version = if self.candidate { "0.1.5" } else { "0.1.2" };
+                        assert!(args.contains(&format!("-PeweVersion={version}").as_str()));
+                        operations.push("gradle");
+                    }
+                    ("fixture-seed", ["task", "run", "seed", "http://127.0.0.1:48123"]) => {
+                        assert!(!operations.contains(&"refresh"));
+                        operations.push("seed");
+                    }
+                    ("adb", ["-s", "test-device", "reverse", "tcp:48123", "tcp:48123"]) => {
+                        operations.push("reverse");
+                    }
+                    ("adb", ["-s", "test-device", "reverse", "--remove", "tcp:48123"]) => {
+                        operations.push("reverse-remove");
+                    }
+                    ("adb", ["-s", "test-device", "install", "-r", _]) => {
+                        operations.push("install");
+                    }
+                    (
+                        "adb",
+                        ["-s", "test-device", "shell", "am", "start", "-n", "ewe.starter/.MainActivity", "--es", "server", "http://127.0.0.1:48123"],
+                    ) => operations.push("launch"),
+                    ("adb", ["-s", "test-device", "shell", "uiautomator", "dump", file]) => {
+                        reply = (*file).into();
+                    }
+                    ("adb", ["-s", "test-device", "shell", "input", "tap", "5", "5"]) => {
+                        assert!(operations.contains(&"seed"));
+                        operations.push("refresh");
+                    }
+                    ("adb", ["-s", "test-device", "shell", "cat", _]) => {
+                        let refreshed = operations.contains(&"refresh");
+                        let count = if refreshed { "1" } else { "0" };
+                        operations.push(if refreshed { "one" } else { "zero" });
+                        for label in [count, "Open todos", "Refresh"] {
+                            write!(
+                                reply,
+                                r#"<node package="ewe.starter" class="android.widget.TextView" text="{label}" bounds="[0,0][10,10]"/>"#
+                            )
+                            .unwrap();
+                        }
+                    }
+                    _ => panic!(
+                        "unexpected starter command: {} {args:?}",
+                        program.to_string_lossy()
+                    ),
+                }
+            };
+            if !reply.is_empty() {
+                output
+                    .write(OutputStream::Stdout, reply.as_bytes())
+                    .await
+                    .map_err(TaskError::operation)?;
+            }
+            Ok(())
+        })
+    }
+}
+
+#[test]
+fn android_starter_uses_the_server_seed_and_device_without_todo_tasks() {
+    run_android_starter(false);
+}
+
+#[test]
+fn android_public_starter_uses_the_signed_release_version() {
+    run_android_starter(true);
+}
+
+fn run_android_starter(candidate: bool) {
+    let root = android_root();
+    let fixture = root.path().join("examples/mobile_starter");
+    std::fs::create_dir_all(&fixture).unwrap();
+    std::fs::write(
+        fixture.join("starter-check.toml"),
+        include_str!("../../../examples/mobile_starter/starter-check.toml"),
+    )
+    .unwrap();
+    std::fs::write(
+        root.path().join("release/native-ui.toml"),
+        include_str!("../../../release/native-ui.toml"),
+    )
+    .unwrap();
+    std::fs::create_dir(root.path().join("maven")).unwrap();
+    write_signed_release_fixture(&root.path().join("signed"));
+    let clock = foundation_core::valtron::SimulatedClock::new(std::time::Duration::ZERO);
+    let ctx = Ctx::fixed(Arc::new(clock));
+    foundation_core::env::install(&ctx, |ctx| foundation_core::env::simulated(ctx, 0))
+        .expect("install simulated effects");
+    let mut env = NativeBuildEnv::new(root.path().into());
+    env.devices = env
+        .devices
+        .with_value("ANDROID_HOME", root.path().join("sdk"))
+        .with_value("EWE_ANDROID_SERIAL", "test-device")
+        .with_value("EWE_TODO_BIN", "fixture-server")
+        .with_value("EWE_TODO_SEED_BIN", "fixture-seed");
+    ctx.store(env);
+    let process = Arc::new(StarterProcess {
+        candidate,
+        ..StarterProcess::default()
+    });
+    ctx.store(TaskEnv {
+        process: process.clone(),
+        output: Arc::new(Capture::default()),
+        cancellation: Cancellation::new(),
+    });
+    let argv = [
+        "native-task",
+        "task",
+        "run",
+        "native:release:test-android-starter",
+        if candidate { "--candidate" } else { "--maven" },
+        if candidate { "signed" } else { "maven" },
+    ];
+    let mut runner = TaskRunner::new(ctx, argv.iter().map(Into::into).collect());
+    runner.register(tasks::release_set().unwrap()).unwrap();
+    futures_lite::future::block_on(runner.run()).unwrap();
+    let seen = process.operations.lock().unwrap();
+    let actions = if candidate {
+        assert_eq!(seen.first(), Some(&"tags"));
+        &seen[1..]
+    } else {
+        &seen[..]
+    };
+    assert_eq!(
+        actions,
+        [
+            "copy",
+            "gradle",
+            "server",
+            "reverse",
+            "install",
+            "launch",
+            "zero",
+            "seed",
+            "zero",
+            "refresh",
+            "one",
+            "reverse-remove",
+            "server-stop",
+        ]
+    );
 }

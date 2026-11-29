@@ -214,7 +214,7 @@
             outputPaths = ("$(DERIVED_FILE_DIR)/EweResourceStage/EweResources");
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/sh;
-            shellScript = "set -eu\nexport PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:$PATH\"\nexport EWE_RESOURCE_TARGET=apple\nexport EWE_RESOURCE_DEST=\"$DERIVED_FILE_DIR/EweResourceStage\"\nexport EWE_RESOURCE_PAYLOAD=EweResources\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$PROJECT_TEMP_DIR/resource-producer}\"\nunset SDKROOT IPHONEOS_DEPLOYMENT_TARGET\ncase \"$CONFIGURATION\" in\n  Release*) profile=release ;;\n  *) profile=dev ;;\nesac\ncargo check --profile \"${EWE_RESOURCE_CARGO_PROFILE:-$profile}\" --manifest-path \"$SRCROOT/../../Cargo.toml\" --no-default-features --lib\n";
+            shellScript = "set -eu\ncase \"$CONFIGURATION\" in\n  Release*) profile=release ;;\n  *) profile=dev ;;\nesac\nprofile=\"${EWE_RESOURCE_CARGO_PROFILE:-$profile}\"\ncase \"$profile\" in *[!A-Za-z0-9_-]*|\"\") echo \"Invalid Cargo profile: $profile\" >&2; exit 1 ;; esac\ninputs=\"$PROJECT_TEMP_DIR/resource-inputs/$CONFIGURATION/$profile\"\nif [ -n \"${EWE_PREPARED_RESOURCE_DIRECTORY:-}\" ]; then\n  payload=\"$EWE_PREPARED_RESOURCE_DIRECTORY\"\nelse\n  mkdir -p \"$inputs\"\n  export PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:$PATH\"\n  export EWE_RESOURCE_TARGET=apple\n  export EWE_RESOURCE_DEST=\"${EWE_RESOURCE_DEST-$inputs/stage}\"\n  export EWE_RESOURCE_PAYLOAD=\"${EWE_RESOURCE_PAYLOAD-EweResources}\"\n  export EWE_RESOURCE_RECEIPT=\"$inputs/payload-path\"\n  unset SDKROOT IPHONEOS_DEPLOYMENT_TARGET\n  cargo check --profile \"$profile\" --manifest-path \"$SRCROOT/../../Cargo.toml\" --no-default-features --lib\n  payload=$(cat \"$EWE_RESOURCE_RECEIPT\")\nfi\ncase \"$payload\" in /*) ;; *) echo \"Invalid resource directory: $payload\" >&2; exit 1 ;; esac\ntest -d \"$payload\"\ndestination=\"$DERIVED_FILE_DIR/EweResourceStage/EweResources\"\nif ! [ \"$payload\" -ef \"$destination\" ]; then\n  mkdir -p \"$destination\"\n  source_path=$(cd \"$payload\" && pwd -P)\n  destination_path=$(cd \"$destination\" && pwd -P)\n  case \"$destination_path/\" in \"$source_path/\"*) echo \"Resource directory overlaps $destination\" >&2; exit 1 ;; esac\n  case \"$source_path/\" in \"$destination_path/\"*) echo \"Resource directory overlaps $destination\" >&2; exit 1 ;; esac\n  rsync -ac --delete \"$payload/\" \"$destination/\"\nfi\n";
         };
 /* End PBXShellScriptBuildPhase section */
 
@@ -336,6 +336,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				INFOPLIST_KEY_CFBundleDisplayName = "Todo Server";
 				INFOPLIST_FILE = App/Info.plist;
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.TodoServer;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -351,6 +352,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.TodoServerUITests;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -371,6 +373,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				INFOPLIST_KEY_CFBundleDisplayName = "Todo Server";
 				INFOPLIST_FILE = App/Info.plist;
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.TodoServer;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -387,6 +390,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.ewe.example.TodoServerUITests;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;

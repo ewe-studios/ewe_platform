@@ -8,6 +8,9 @@ mod action_manager_tests;
 mod action_receiver_tests;
 mod action_registry_tests;
 #[cfg(not(target_family = "wasm"))]
+#[path = "support/diagnostic_fixtures.rs"]
+mod diagnostic_fixtures;
+#[cfg(not(target_family = "wasm"))]
 mod dispatch_delivery_tests;
 #[cfg(not(target_family = "wasm"))]
 mod dispatch_errors_tests;

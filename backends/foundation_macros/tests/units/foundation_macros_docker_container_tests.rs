@@ -7,6 +7,12 @@
 
 #[test]
 fn docker_container_compile_fail_tests() {
+    if super::diagnostic_fixtures::run_in_workspace(concat!(
+        module_path!(),
+        "::docker_container_compile_fail_tests"
+    )) {
+        return;
+    }
     let t = trybuild::TestCases::new();
     t.compile_fail("tests/trybuild/fail/docker_container_*.rs");
 }

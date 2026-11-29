@@ -15,9 +15,12 @@ pub mod output;
 pub mod project;
 mod publish;
 mod release;
+mod repository;
+pub use repository::repository_set;
 mod sign;
 pub mod stage;
 mod staging;
+mod starter;
 pub mod swift;
 pub use swift::release as swift_release_manifest;
 pub mod sync;
@@ -36,9 +39,13 @@ pub struct NativeBuildEnv {
     window_poll: std::time::Duration,
     signing_key: Option<String>,
     developer_dir: Option<OsString>,
+    git_config_count: Option<OsString>,
     home: Option<OsString>,
     temporary_dir: PathBuf,
     android_build_type_staging: bool,
+    resource_cargo_profile: Option<String>,
+    resource_destination: Option<PathBuf>,
+    resource_payload: Option<OsString>,
 }
 
 impl NativeBuildEnv {
@@ -57,9 +64,13 @@ impl NativeBuildEnv {
             window_poll: std::time::Duration::from_secs(1),
             signing_key: None,
             developer_dir: None,
+            git_config_count: None,
             home: None,
             temporary_dir: PathBuf::from("/tmp"),
             android_build_type_staging: false,
+            resource_cargo_profile: None,
+            resource_destination: None,
+            resource_payload: None,
         }
     }
 
@@ -67,6 +78,7 @@ impl NativeBuildEnv {
     pub fn from_workspace() -> Self {
         let mut env = Self::new(PathBuf::from("."));
         env.developer_dir = std::env::var_os("DEVELOPER_DIR");
+        env.git_config_count = std::env::var_os("GIT_CONFIG_COUNT");
         env.signing_job = sign::JobEnv::from_host();
         env.devices = device::Options::from_host();
         env.release_credentials = publish::Credentials::from_host();
@@ -77,6 +89,9 @@ impl NativeBuildEnv {
         env.temporary_dir = std::env::temp_dir();
         env.android_build_type_staging =
             std::env::var_os("EWE_ANDROID_BUILD_TYPE_STAGING").is_some_and(|value| value == "1");
+        env.resource_cargo_profile = std::env::var("EWE_RESOURCE_CARGO_PROFILE").ok();
+        env.resource_destination = std::env::var_os("EWE_RESOURCE_DEST").map(PathBuf::from);
+        env.resource_payload = std::env::var_os("EWE_RESOURCE_PAYLOAD");
         if cfg!(target_os = "macos") && env.developer_dir.is_none() {
             env.developer_dir = Some("/Applications/Xcode.app/Contents/Developer".into());
         }
@@ -215,6 +230,11 @@ pub fn add_apple_build(set: &mut TaskSet) -> TaskResult {
 /// Returns task registration errors.
 pub fn release_set() -> Result<TaskSet, TaskError> {
     let mut set = TaskSet::new("foundation_ui_native").with_namespace("native");
+    starter::register(
+        &mut set,
+        "release:test-ios-starter",
+        "release:test-android-starter",
+    )?;
     set.add(
         "release:check-version",
         "Check the release tag against its configuration",
@@ -283,4 +303,12 @@ enum Templates {
     Both,
     Ios,
     Android,
+}
+
+/// Register the original application task names for the public starter checks.
+///
+/// # Errors
+/// Returns a conflict if the task set already has either name.
+pub fn add_starter_aliases(set: &mut TaskSet) -> TaskResult {
+    starter::register(set, "test-ios-starter", "test-android-starter")
 }

@@ -12,8 +12,8 @@ keywords = ["ewe-platform", "deployment", "platform", "docker", "testcontainers"
 [dependencies]
 hex = { workspace = true, optional = true }
 # Foundation crates
-foundation_core = { path = "../foundation_core", version = "0.0.23" }
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The injected clock reads `foundation_compact::SystemTime`; the timestamp
 # conversions (`unix_millis`, `unix_seconds`) live here (AGENTS rule 11).
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
@@ -112,7 +112,7 @@ tracing-subscriber = "0.3"
 foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.8", features = ["provider", "cli", "testing"] }
 # `SimulatedClock` for the clock-injection tests. The feature is additive, so
 # the normal dependency above stays as it is.
-foundation_core = { path = "../foundation_core", version = "0.0.23", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
 foundation_wireguard = { path = "../foundation_wireguard", version = "0.0.10", default-features = false }
 foundation_sshkit = { path = "../foundation_sshkit", version = "0.1.7" }
 

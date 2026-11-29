@@ -1,6 +1,6 @@
 [package]
 name = "foundation_ui_native"
-version = "0.1.2"
+version = "0.1.5"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
@@ -42,16 +42,16 @@ plist = { version = "1.7", optional = true }
 regex = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 toml = { workspace = true, optional = true }
-foundation_ui_connectrpc = { path = "../foundation_ui_connectrpc" }
-foundation_connectrpc = { path = "../foundation_connectrpc", default-features = false }
-foundation_netio = { path = "../foundation_netio", default-features = false }
+foundation_ui_connectrpc.workspace = true
+foundation_connectrpc.workspace = true
+foundation_netio.workspace = true
 futures-util = { workspace = true }
 async-trait = { workspace = true }
 uniffi = { workspace = true }
 derive_more.workspace = true
-foundation_context = { path = "../foundation_context", version = "0.0.4" }
-foundation_ui_runtime = { path = "../foundation_ui_runtime", version = "0.0.8" }
-foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.7" }
+foundation_context.workspace = true
+foundation_ui_runtime.workspace = true
+foundation_ui_wire.workspace = true
 foundation_wasm_ui = { path = "../foundation_wasm_ui", optional = true, version = "0.1.13" }
 foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0.11" }
 
@@ -67,7 +67,7 @@ objc2-metal = { workspace = true, features = ["MTLCommandQueue", "MTLDevice", "M
 [dev-dependencies]
 tempfile.workspace = true
 futures-lite.workspace = true
-foundation_core = { path = "../foundation_core", features = ["test-clock"] }
+foundation_core = { workspace = true, features = ["test-clock"] }
 
 [[bin]]
 name = "uniffi-bindgen"

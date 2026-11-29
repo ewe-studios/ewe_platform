@@ -1,0 +1,437 @@
+//! Read Android accessibility state and operate device controls.
+mod report;
+use super::{
+    android_audio_enabled, background, cleanup, cleanup_command, sleep, text, wait_for,
+    with_android_audio,
+};
+use foundation_tasks::{ProcessCommand, TaskContext, TaskEnv, TaskError, TaskResult};
+use quick_xml::{events::Event, Reader};
+use std::{
+    collections::BTreeMap,
+    ffi::OsString,
+    fs,
+    future::Future,
+    io::Write as _,
+    net::TcpListener,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+type Bounds = [i32; 4];
+type Nodes = BTreeMap<String, Bounds>;
+#[doc(hidden)]
+pub struct Screen<'a> {
+    pub ctx: &'a TaskContext,
+    pub adb: ProcessCommand,
+    pub package: &'a str,
+    pub timeout: Duration,
+    pub interval: Duration,
+}
+fn bounds(s: &str) -> Result<Bounds, TaskError> {
+    let values = s
+        .split(|c: char| c != '-' && !c.is_ascii_digit())
+        .filter(|s| !s.is_empty())
+        .map(str::parse::<i32>)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(TaskError::operation)?;
+    values
+        .try_into()
+        .map_err(|_| TaskError::operation("Invalid accessibility bounds"))
+}
+fn nodes(xml: &[u8], package: &str) -> Result<(Nodes, Option<String>), TaskError> {
+    let mut reader = Reader::from_reader(xml);
+    let mut out = Nodes::new();
+    let mut focused_editor = None;
+    loop {
+        match reader.read_event().map_err(TaskError::operation)? {
+            Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "node" => {
+                let mut attrs = BTreeMap::new();
+                for attr in e.attributes() {
+                    let attr = attr.map_err(TaskError::operation)?;
+                    attrs.insert(
+                        attr.key.as_ref().to_owned(),
+                        attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                            .map_err(TaskError::operation)?
+                            .into_owned(),
+                    );
+                }
+                let attr = |key: &str| attrs.get(key).map_or("", String::as_str);
+                if attr("package") == package {
+                    let rect = bounds(attr("bounds"))?;
+                    if attr("class") == "android.widget.EditText" {
+                        out.entry("<editor>".into()).or_insert(rect);
+                        if attr("focused") == "true" {
+                            out.entry("<focused-editor>".into()).or_insert(rect);
+                            focused_editor = Some(attr("text").to_owned());
+                        }
+                    }
+                    for label in [attr("text"), attr("content-desc")] {
+                        if !label.is_empty() {
+                            out.entry(label.into()).or_insert(rect);
+                        }
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok((out, focused_editor))
+}
+impl<'a> Screen<'a> {
+    /// Read the device polling settings for the selected application.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid deadline or interval.
+    pub fn configured(
+        ctx: &'a TaskContext,
+        adb: ProcessCommand,
+        package: &'a str,
+        options: &super::Options,
+    ) -> Result<Self, TaskError> {
+        let setting = |key, default| {
+            options
+                .get(key)
+                .map(|value| {
+                    value
+                        .to_str()
+                        .ok_or_else(|| TaskError::operation("Invalid device setting"))?
+                        .parse::<u64>()
+                        .map_err(TaskError::operation)
+                })
+                .transpose()
+                .map(|value| value.unwrap_or(default))
+        };
+        Ok(Self {
+            ctx,
+            adb,
+            package,
+            timeout: Duration::from_secs(setting("EWE_ANDROID_VIEW_TIMEOUT", 60)?),
+            interval: Duration::from_millis(setting("EWE_ANDROID_VIEW_POLL_MS", 500)?),
+        })
+    }
+
+    /// Read the output of a device shell command.
+    ///
+    /// # Errors
+    /// Returns device command or output errors.
+    pub async fn shell(&self, args: &[&str]) -> Result<String, TaskError> {
+        text(
+            self.ctx,
+            self.adb.clone().arg("shell").args(args.iter().copied()),
+        )
+        .await
+    }
+    /// Search a device report for a regular expression.
+    ///
+    /// # Errors
+    /// Returns device command or output errors.
+    pub async fn find(&self, args: &[&str], pattern: &str) -> Result<Option<String>, TaskError> {
+        report::find(
+            self.ctx,
+            self.adb.clone().arg("shell").args(args.iter().copied()),
+            pattern,
+        )
+        .await
+    }
+    /// Run a device shell command during cleanup.
+    ///
+    /// # Errors
+    /// Returns device command or output errors.
+    pub async fn restore(&self, args: &[&str]) -> TaskResult {
+        cleanup_command(
+            self.ctx,
+            self.adb.clone().arg("shell").args(args.iter().copied()),
+        )
+        .await
+    }
+    /// Wait for the given labels to appear or disappear.
+    ///
+    /// # Errors
+    /// Returns device command or output errors.
+    pub async fn wait(&self, present: &[&str], absent: &[&str]) -> Result<Nodes, TaskError> {
+        self.wait_for_state(present, absent, None).await
+    }
+    /// Wait for the labels and the optional focused editor value.
+    ///
+    /// # Errors
+    /// Returns device command or output errors.
+    pub async fn wait_for_state(
+        &self,
+        present: &[&str],
+        absent: &[&str],
+        editor: Option<&str>,
+    ) -> Result<Nodes, TaskError> {
+        let editor_requirement = editor.map_or_else(String::new, |title| {
+            format!(" and focused editor value {title:?}")
+        });
+        let file = "/sdcard/ewe-screen.xml";
+        let start = self.ctx.context().clock().elapsed();
+        let mut visible = Nodes::new();
+        let poll = async {
+            loop {
+                match self.shell(&["uiautomator", "dump", file]).await {
+                    Ok(report) if report.contains(file) => {
+                        let bytes = super::super::output::device_query(
+                            self.ctx,
+                            self.adb.clone().args(["shell", "cat", file]),
+                        )
+                        .await?;
+                        let (labels, focused_editor) = nodes(&bytes, self.package)?;
+                        visible = labels;
+                        if present.iter().all(|name| visible.contains_key(*name))
+                            && absent.iter().all(|name| !visible.contains_key(*name))
+                            && editor.is_none_or(|title| focused_editor.as_deref() == Some(title))
+                        {
+                            return Ok(visible);
+                        }
+                    }
+                    Ok(_) | Err(TaskError::Exit { .. }) => {}
+                    Err(e) => return Err(e),
+                }
+                if self.ctx.context().clock().elapsed().saturating_sub(start) >= self.timeout {
+                    return Err(TaskError::operation(format!(
+                        "{} requires {present:?} without {absent:?}{editor_requirement}. Visible labels: {:?}",
+                        self.package,
+                        visible.keys()
+                    )));
+                }
+                sleep(self.ctx, self.interval).await?;
+            }
+        };
+        let deadline = async {
+            sleep(self.ctx, self.timeout).await?;
+            Err(TaskError::operation(format!(
+                "Timed out waiting for {present:?}{editor_requirement} in {}",
+                self.package
+            )))
+        };
+        futures_lite::future::race(poll, deadline).await
+    }
+    /// Tap the center of a visible control.
+    ///
+    /// # Errors
+    /// Returns device command or output errors.
+    pub async fn tap(&self, label: &str, also: &[&str]) -> TaskResult {
+        let mut present = vec![label];
+        present.extend_from_slice(also);
+        let rect = self.wait(&present, &[]).await?[label];
+        self.shell(&[
+            "input",
+            "tap",
+            &i32::midpoint(rect[0], rect[2]).to_string(),
+            &i32::midpoint(rect[1], rect[3]).to_string(),
+        ])
+        .await?;
+        Ok(())
+    }
+}
+
+/// Run a check against a supplied device or a temporary emulator.
+///
+/// # Errors
+/// Returns setup, test, or cleanup errors.
+#[doc(hidden)]
+pub async fn with_device<F, Fut>(
+    ctx: &TaskContext,
+    root: &Path,
+    sdk: &Path,
+    stage: &Path,
+    image_kind: &str,
+    work: F,
+) -> TaskResult
+where
+    F: FnOnce(ProcessCommand) -> Fut,
+    Fut: Future<Output = TaskResult>,
+{
+    let env = ctx.require::<super::super::NativeBuildEnv>()?;
+    let adb = sdk
+        .join("platform-tools")
+        .join(if cfg!(windows) { "adb.exe" } else { "adb" });
+    let device = |serial: &str| {
+        ProcessCommand::new(&adb)
+            .current_dir(root)
+            .args(["-s", serial])
+    };
+    if let Some(serial) = env.devices.get("EWE_ANDROID_SERIAL") {
+        return work(device(&serial.to_string_lossy())).await;
+    }
+    let (image, image_dir, emulator) = emulator_image(ctx, root, sdk, image_kind).await?;
+    let avd = stage.join("avd");
+    create_avd(ctx, root, sdk, &avd, &image, &image_dir).await?;
+    let port = (5554..5682)
+        .step_by(2)
+        .find(|port| {
+            TcpListener::bind(("127.0.0.1", *port))
+                .is_ok_and(|_console| TcpListener::bind(("127.0.0.1", *port + 1)).is_ok())
+        })
+        .ok_or_else(|| TaskError::operation("No available emulator port pair"))?;
+    let device = device(&format!("emulator-{port}"));
+    ctx.exec(ProcessCommand::new(&adb).arg("start-server"))
+        .await?;
+    let audio = android_audio_enabled(&env.devices)?;
+    let start = with_android_audio(ProcessCommand::new(emulator), audio)
+        .current_dir(root)
+        .env("ANDROID_AVD_HOME", avd)
+        .env("ANDROID_SDK_ROOT", sdk)
+        .args([
+            "-avd",
+            "ewe-release",
+            "-port",
+            &port.to_string(),
+            "-no-window",
+            "-no-snapshot",
+            "-no-boot-anim",
+            "-partition-size",
+            "2048",
+            "-gpu",
+            "swiftshader_indirect",
+        ]);
+    let timeout = env
+        .devices
+        .get("EWE_ANDROID_BOOT_TIMEOUT")
+        .map(|value| value.to_string_lossy().parse::<u64>())
+        .transpose()
+        .map_err(TaskError::operation)?
+        .unwrap_or(240);
+    background(
+        ctx,
+        start,
+        ctx.require::<TaskEnv>()?.output.clone(),
+        async {
+            wait_for(
+                ctx,
+                Duration::from_secs(timeout),
+                Duration::from_secs(2),
+                "the Android emulator",
+                || async {
+                    Ok(text(
+                        ctx,
+                        device
+                            .clone()
+                            .args(["shell", "getprop", "sys.boot_completed"]),
+                    )
+                    .await?
+                        == "1")
+                },
+            )
+            .await?;
+            work(device).await
+        },
+    )
+    .await
+}
+
+async fn emulator_image(
+    ctx: &TaskContext,
+    root: &Path,
+    sdk: &Path,
+    kind: &str,
+) -> Result<(String, String, PathBuf), TaskError> {
+    let abi = match std::env::consts::ARCH {
+        "aarch64" => "arm64-v8a",
+        "x86_64" => "x86_64",
+        arch => {
+            return Err(TaskError::operation(format!(
+                "Unsupported emulator architecture: {arch}"
+            )))
+        }
+    };
+    if cfg!(target_os = "linux") {
+        fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("/dev/kvm")
+            .map_err(TaskError::operation)?;
+    }
+    let image = format!("system-images;android-36;{kind};{abi}");
+    let image_dir = format!("system-images/android-36/{kind}/{abi}/");
+    let emulator = sdk.join("emulator/emulator");
+    if !emulator.is_file() || !sdk.join(&image_dir).join("source.properties").is_file() {
+        let mut setting = OsString::from("--sdk_root=");
+        setting.push(sdk);
+        ctx.exec(
+            ProcessCommand::new("sdkmanager")
+                .current_dir(root)
+                .arg(setting)
+                .args(["--install", "emulator", &image]),
+        )
+        .await?;
+    }
+    Ok((image, image_dir, emulator))
+}
+
+async fn create_avd(
+    ctx: &TaskContext,
+    root: &Path,
+    sdk: &Path,
+    avd: &Path,
+    image: &str,
+    image_dir: &str,
+) -> TaskResult {
+    fs::create_dir(avd).map_err(TaskError::operation)?;
+    let command = |exe| {
+        ProcessCommand::new(exe)
+            .current_dir(root)
+            .env("ANDROID_AVD_HOME", avd)
+            .env("ANDROID_SDK_ROOT", sdk)
+    };
+    ctx.exec(
+        command("avdmanager")
+            .args([
+                "create",
+                "avd",
+                "--name",
+                "ewe-release",
+                "--package",
+                image,
+                "--device",
+                "pixel",
+            ])
+            .private_input(b"no\n".to_vec()),
+    )
+    .await?;
+    let ini = avd.join("ewe-release.avd/config.ini");
+    let contents = fs::read_to_string(&ini).map_err(TaskError::operation)?;
+    let mut settings: BTreeMap<_, _> = contents
+        .lines()
+        .filter_map(|s| s.split_once('='))
+        .map(|(k, v)| (k.trim(), v.trim()))
+        .collect();
+    settings.insert("image.sysdir.1", image_dir);
+    settings.insert("disk.dataPartition.size", "2G");
+    let mut file = std::io::BufWriter::new(fs::File::create(ini).map_err(TaskError::operation)?);
+    for (key, value) in settings {
+        writeln!(file, "{key}={value}").map_err(TaskError::operation)?;
+    }
+    file.flush().map_err(TaskError::operation)
+}
+
+/// Route a device connection to the loopback server during the work.
+///
+/// # Errors
+/// Returns bridge, work, or cleanup errors.
+#[doc(hidden)]
+pub async fn with_reverse<F, Fut>(
+    ctx: &TaskContext,
+    adb: ProcessCommand,
+    url: String,
+    work: F,
+) -> TaskResult
+where
+    F: FnOnce(String) -> Fut,
+    Fut: Future<Output = TaskResult>,
+{
+    let port = url
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|v| v.parse::<u16>().ok())
+        .ok_or_else(|| TaskError::operation("Missing loopback server port"))?;
+    let endpoint = format!("tcp:{port}");
+    ctx.exec(adb.clone().args(["reverse", &endpoint, &endpoint]))
+        .await?;
+    let result = work(url).await;
+    cleanup(
+        result,
+        cleanup_command(ctx, adb.clone().args(["reverse", "--remove", &endpoint])).await,
+    )
+}
