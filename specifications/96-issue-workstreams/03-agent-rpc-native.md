@@ -9,7 +9,7 @@ Owner branch: `fix/ws-agentrpc`. Related specs: 83, 77, 86.
 | #1277 | high | Native preparation bypasses the configured Cargo target | fixed | `c31a4ac8f`: red test saw the private target; green: same test passes and 10/10 Android UI tests pass. |
 | #1320 | medium | An agent RPC turn can end with no text and no `Failed` event | fixed | `d05af3296`: the guarded turn answers one `TurnFailed` for an empty provider stream and for a `Done` with no text; 4/4 `turn_terminal_tests`. |
 | #1386 | medium | The Worker host does not inject the archive sealer | fixed | `202a39e3f`: the host reads the KEK secret (hex or base64) and injects `ArchiveSealer`; a missing or bad key logs and leaves the typed error; 9/9 archive tests. |
-| #1393 | medium | The ptrace VFS loses fork-child path reads on a non-root host | in progress | `c0936cebb`: answer `statx` for a virtual path (the runner's coreutils uses it); keep the `PTRACE_PEEKDATA` fallback and the `orig_rax` classification. Non-root run `46299397248`. |
+| #1393 | medium | The ptrace VFS loses fork-child path reads on a non-root host | blocked | `f2550cc82`: virtual `statx` and `PTRACE_GET_SYSCALL_INFO` stop classification. The local CI image cannot run ptrace (emulated amd64 returns `PTRACE_GETREGS` EIO); the proof is the native `ubuntu-latest` diagnose run `46300708640`, queued. |
 
 ## #1320: a turn must end with text and a terminal event
 
@@ -74,8 +74,24 @@ The fix (`c0936cebb`):
 - the trace names the pid and a path-read error; the failing test captures the
   child stderr and the full trace (`InterceptorHandle::wait_traced`).
 
-Red: run `46295377711` failed as above. Green: run `46299397248` repeats the
-test as the non-root runner.
+The second non-root run (`46299397248`) reached the new `statx` handler
+(`statx(/virtual/hello.txt) -> skip(0)`) but `cat` still got `ENOENT`, and
+every syscall appeared twice in the trace. The exit stop was still classified
+as an entry: on that runner's kernel `orig_rax` did not read -1 at the exit,
+so the `skip` return value was never written into the tracee.
+
+The fix (`d2881866f`) asks `PTRACE_GET_SYSCALL_INFO` for the stop kind (entry,
+exit or seccomp). The call names the stop explicitly on Linux 5.3 and later;
+`orig_rax == -1` stays as the fallback for older kernels.
+
+Red: runs `46295377711` and `46299397248` failed as above. Green: the next
+run repeats the test as the non-root runner.
+
+The local CI image on this Mac cannot prove this: the host is arm64 and the
+image is linux/amd64, so the guest kernel is emulated and `PTRACE_GETREGS`
+returns `EIO` (the five-run local attempt failed at the first stop). A native
+amd64 Linux kernel is required; the diagnose job on `ubuntu-latest` provides
+it.
 
 ## #829: the traced-child test
 
@@ -86,6 +102,8 @@ Steps:
 2. Find the race: the file descriptor, the child start, or the read of the trace stream.
 3. Fix the race, not the test. Keep the test unignored.
 4. Prove: 100 of 100 runs pass.
+
+The local CI image on this Mac cannot run the ptrace tests: the host is arm64 and the image is linux/amd64, so the guest kernel is emulated and `PTRACE_GETREGS` returns `EIO` (the five-run local attempt failed at the first stop with that error). A native amd64 Linux kernel is required; the diagnose job on `ubuntu-latest` provides it. The #829 measurement is therefore the native run, not the local image.
 
 ### Result
 
