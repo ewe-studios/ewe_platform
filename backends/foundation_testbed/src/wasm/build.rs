@@ -254,7 +254,13 @@ fn wasm_artifacts(line: &str, manifest: &Path, include_tests: bool) -> Vec<PathB
         || !message
             .get("manifest_path")
             .and_then(serde_json::Value::as_str)
-            .is_some_and(|path| Path::new(path) == manifest)
+            .is_some_and(|path| {
+                let path = Path::new(path);
+                path == manifest
+                    || path
+                        .canonicalize()
+                        .is_ok_and(|canonical| canonical == manifest)
+            })
     {
         return Vec::new();
     }
