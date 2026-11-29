@@ -70,7 +70,7 @@ targets = ["web"]
     );
     #[cfg(all(feature = "runtime", not(target_arch = "wasm32")))]
     read_desktop_resource(&desktop.directory);
-    for stage in [web, android, ios, desktop].iter() {
+    for stage in &[web, android, ios, desktop] {
         assert_eq!(fs::read(stage.directory.join("version")).unwrap(), b"1.0");
     }
     assert_eq!(fs::read(root.join("web/web.txt")).unwrap(), b"web only");
@@ -86,56 +86,8 @@ targets = ["web"]
 #[test]
 fn environment_precedence_and_receipt() {
     const CHILD: &str = "EWE_TEST_BUNDLER_ENV";
-    if let Some(mode) = std::env::var_os(CHILD) {
-        let mut resources = ResourceBundler::from_manifest("resources.toml").unwrap();
-        if mode == "ambiguous" || mode == "unknown" {
-            assert!(resources.merge_resource_env().is_err());
-            return;
-        }
-        resources.merge_resource_env().unwrap();
-        resources.merge_resource_env().unwrap();
-        if mode == "conflict" {
-            let err = resources.ios().unwrap().build().unwrap_err();
-            assert!(
-                err.to_string().contains("belongs to target android"),
-                "{err}"
-            );
-            assert_eq!(
-                fs::read("script-android/script/version").unwrap(),
-                b"generated"
-            );
-            return;
-        }
-        let selection = resources.selected_targets().unwrap();
-        assert!(selection.android());
-        assert!(!selection.web() && !selection.ios() && !selection.desktop());
-        resources.generated("generator.txt", "generated").unwrap();
-        let mut target = resources.android().unwrap();
-        let expected = match mode.to_str().unwrap() {
-            "manifest" => "manifest-android/manifest",
-            "environment" => "environment-android/environment",
-            "script" => {
-                target = target
-                    .with_destination("script-android")
-                    .with_payload("script");
-                "script-android/script"
-            }
-            other => panic!("Unknown test mode {other}"),
-        };
-        let staged = target.build().unwrap();
-        assert!(staged.directory.ends_with(expected));
-        assert_eq!(
-            fs::read(staged.directory.join("version")).unwrap(),
-            b"generated"
-        );
-        assert!(!staged.directory.join("generator.txt").exists());
-        if mode == "script" {
-            let receipt = fs::read_to_string("receipt").unwrap();
-            assert_eq!(
-                std::path::Path::new(&receipt).canonicalize().unwrap(),
-                staged.directory.canonicalize().unwrap()
-            );
-        }
+    if let Ok(mode) = std::env::var(CHILD) {
+        assert_build_script_result(&mode);
         return;
     }
     let temp = tempfile::tempdir().unwrap();
@@ -211,6 +163,58 @@ targets = ["android"]
         );
     }
     assert!(!root.join("web").exists());
+}
+
+fn assert_build_script_result(mode: &str) {
+    let mut resources = ResourceBundler::from_manifest("resources.toml").unwrap();
+    if mode == "ambiguous" || mode == "unknown" {
+        assert!(resources.merge_resource_env().is_err());
+        return;
+    }
+    resources.merge_resource_env().unwrap();
+    resources.merge_resource_env().unwrap();
+    if mode == "conflict" {
+        let err = resources.ios().unwrap().build().unwrap_err();
+        assert!(
+            err.to_string().contains("belongs to target android"),
+            "{err}"
+        );
+        assert_eq!(
+            fs::read("script-android/script/version").unwrap(),
+            b"generated"
+        );
+        return;
+    }
+    let selection = resources.selected_targets().unwrap();
+    assert!(selection.android());
+    assert!(!selection.web() && !selection.ios() && !selection.desktop());
+    resources.generated("generator.txt", "generated").unwrap();
+    let mut target = resources.android().unwrap();
+    let expected = match mode {
+        "manifest" => "manifest-android/manifest",
+        "environment" => "environment-android/environment",
+        "script" => {
+            target = target
+                .with_destination("script-android")
+                .with_payload("script");
+            "script-android/script"
+        }
+        other => panic!("Unknown test mode {other}"),
+    };
+    let staged = target.build().unwrap();
+    assert!(staged.directory.ends_with(expected));
+    assert_eq!(
+        fs::read(staged.directory.join("version")).unwrap(),
+        b"generated"
+    );
+    assert!(!staged.directory.join("generator.txt").exists());
+    if mode == "script" {
+        let receipt = fs::read_to_string("receipt").unwrap();
+        assert_eq!(
+            std::path::Path::new(&receipt).canonicalize().unwrap(),
+            staged.directory.canonicalize().unwrap()
+        );
+    }
 }
 
 #[cfg(all(feature = "runtime", not(target_arch = "wasm32")))]
