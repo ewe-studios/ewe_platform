@@ -29,6 +29,7 @@ mod compliance_tests;
 mod compression_tests;
 mod connection_tests;
 mod cookie_tests;
+mod data_bytes_tests;
 mod dns_async_tests;
 mod dns_tests;
 mod eof_handling_tests;

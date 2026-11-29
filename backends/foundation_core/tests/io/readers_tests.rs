@@ -510,6 +510,7 @@ fn eof_reader_empty_source() {
 // -- DataBytesIterator tests --
 
 #[test]
+#[allow(deprecated)]
 fn data_bytes_iterator_filters_retries() {
     struct AlternatingRetryReader {
         data: Vec<u8>,
@@ -547,6 +548,7 @@ fn data_bytes_iterator_filters_retries() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn data_bytes_iterator_propagates_errors() {
     struct ErrorReader;
     impl Read for ErrorReader {
@@ -563,6 +565,7 @@ fn data_bytes_iterator_propagates_errors() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn data_bytes_iterator_empty_source() {
     let batch = BatchReader::new(Cursor::new(Vec::<u8>::new()));
     let data_stream = BatchStreamReader::new(batch);
@@ -826,6 +829,7 @@ fn batch_reader_next_bytes_zero_hint_returns_none() {
 // -- IntoDataBytes trait tests --
 
 #[test]
+#[allow(deprecated)]
 fn into_data_bytes_extension() {
     let batch = BatchReader::new(Cursor::new(b"test".to_vec()));
     let stream = BatchStreamReader::new(batch);
@@ -925,5 +929,46 @@ fn batch_reader_stall_after_data_is_an_error() {
     assert!(
         matches!(last, Err(e) if e.kind() == io::ErrorKind::WouldBlock),
         "a stall after data must end with an error, got {last:?}"
+    );
+}
+
+// -- DataBytesUntilBlock tests (issue #1375) --
+
+/// A retry is reported at once, never absorbed in a loop.
+#[test]
+fn data_bytes_until_block_reports_retry_without_polling_again() {
+    use foundation_core::extensions::result_ext::BoxedError;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    struct RetryForever {
+        polls: Arc<AtomicUsize>,
+    }
+    impl Iterator for RetryForever {
+        type Item = Result<Data, BoxedError>;
+
+        fn next(&mut self) -> Option<Self::Item> {
+            let polls = self.polls.fetch_add(1, Ordering::SeqCst);
+            assert!(
+                polls < 10,
+                "the wrapper polled the source again after a retry"
+            );
+            Some(Ok(Data::Retry))
+        }
+    }
+
+    let polls = Arc::new(AtomicUsize::new(0));
+    let mut wrapped = DataBytesUntilBlock::new(RetryForever {
+        polls: Arc::clone(&polls),
+    });
+
+    match wrapped.next() {
+        Some(Err(DataBytesError::WouldBlock)) => {}
+        other => panic!("a retry must be visible at once, got {other:?}"),
+    }
+    assert_eq!(
+        polls.load(Ordering::SeqCst),
+        1,
+        "one call must poll the source once"
     );
 }
