@@ -1011,6 +1011,48 @@ The rest of the matrix is blocked and recorded as issues:
 
 The demo matrix and its live proof wait for those issues. The deployed demo
 stays on the last working build; this change does not alter it.
+## The Worker AI binding has a foundation_ai provider (2026-11-29, #1359)
+
+`foundation_ai::backends::workers_ai` now has a provider for the Cloudflare
+Worker `AI` binding. The REST provider stays unchanged.
+
+- `AiBinding` is the trait seam. It has one async method,
+  `run(model, input: AiBindingInput) -> Result<String, String>`. It names no
+  `worker` type, so a Worker host implements it over `worker::Ai` and a test
+  uses a fake.
+- `AiBindingInput` and `AiBindingMessage` are typed structs. The binding
+  serializes the input with `serde_wasm_bindgen`. A typed struct becomes a
+  JavaScript object. A `serde_json::Value` becomes a `Map`, and the model
+  schema refuses it.
+- `BindingAiProvider<B: AiBinding>` implements `ModelProvider`.
+  `BindingAiModel<B>` implements `Model`.
+- `stream` schedules the binding future on valtron
+  (`execute(from_future(future))`). The returned stream owns the future and
+  the parking adapters await it. It is not a detached task. It yields one text
+  chunk.
+- `generate_async` awaits the binding. The synchronous `generate` returns a
+  typed error, because a synchronous call cannot wait on a host promise.
+
+Tests: `foundation_ai/tests/providers/binding_ai_provider.rs` passes 3 tests
+with a fake binding: the request shape, one text chunk, and a binding error.
+
+The demo keeps its own adapter until its branch switches. The adapter
+implements `AiBinding` over `worker::Ai`, then builds
+`BindingAiProvider::new(Arc::new(adapter), ctx)`, calls
+`ModelProvider::create(Some(BindingAiConfig))` and `get_model(model_id)`.
+
+## The cold-start exit retries before it fails (2026-11-29, #1361)
+
+A create now restarts a substrate that exits with no code, no signal and no
+forced flag, within `SandboxLimits::boot_timeout`. The retry count and the
+first backoff are `start_retry_attempts` (2) and `start_retry_backoff` (250 ms,
+doubled on each retry and capped by the boot deadline). The Cloudflare
+container handle implements `SubstrateHandle::restart`; other handles keep the
+default that reports the exit. A coded, signalled or forced exit is a real
+failure and is reported at once.
+
+Three control tests pass: retry then success, never success, and no retry for
+a coded exit. The live demo proof is recorded in spec 77.
 
 ## The agent host and the Worker-local substrate (2026-11-29)
 
@@ -1085,3 +1127,49 @@ One finding from the first run: two Worker requests can land in two isolates,
 and the second does not see the first Worker-local record. That is the
 documented isolate limit, not a bug. The proof now creates, reads back and runs
 the command in one request.
+
+## The six-row deployment matrix (2026-11-29)
+
+The demo `https://ewe-sandbox-demo.trinoxf.workers.dev` now offers one create
+button for each row of the matrix. The count maximum is six.
+
+- **Workers AI + DO**: `SubstrateKind::None`, no container. The turn runs in the
+  sandbox Durable Object (DO) through `BindingAiProvider`. The host catalog
+  gains the binding model at the name `workers-ai-binding`
+  (`AGENT_RPC_BINDING_MODEL`). The small `AiBinding` adapter over `worker::Ai`
+  lives in the host; the demo calls no raw binding.
+- **OpenRouter + DO**: `SubstrateKind::None`; the turn runs in the sandbox DO
+  through the agent catalog.
+- **Workers AI + container** and **OpenRouter + container**: the container rows
+  keep `agent-slave` for `exec` and files. Their model turn runs in the Worker
+  through `foundation_ai`.
+- **Worker only**: the `SandboxManager::worker_local` record of this isolate.
+  The shared index keeps the entry, so a later request in another isolate still
+  lists the row; there is no per-sandbox DO. The turn runs in the Worker through
+  `BindingAiProvider`.
+- **Local model + container**: disabled until #1276.
+
+The DO host (`AgentInstanceObject`) built its own `RemoteCatalog`; it now calls
+the same `build_catalog` as the Worker host, so the binding model is in both
+catalogs. The index entry of a Worker-local sandbox has the deployment and
+model-path labels, so the page reads them back.
+
+### Live proof
+
+| Row | Chat | Responder | Model headers | Exec/evidence |
+|---|---|---|---|---|
+| Workers AI + DO (`7510728b4a3c`) | 200, 2 s, `Ready` | `sandbox-1` | `workers-ai`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Workers AI, `binding AI`, HTTPS | `[error: this sandbox has no container]` (200) |
+| OpenRouter + DO (`df1bd736e0f4`) | 200, 3 s, `ready.` | `sandbox-2` | `openrouter`, `google/gemma-3-27b-it`, OpenRouter, `https://openrouter.ai/api/v1`, HTTPS | `[error: this sandbox has no container]` (200) |
+| OpenRouter + container (`4a857bd5fbfb`) | 200, 1 s, `Ready.` | `sandbox-3` | `openrouter`, `google/gemma-3-27b-it`, OpenRouter, `https://openrouter.ai/api/v1`, HTTPS | `hostname` `cloudchamber`; `uname -a` Linux 6.18.64-cloudflare-microvm-2026.11.44; Alpine 3.22.8; `uptime`; file `row-3.txt` wrote and read 12 bytes |
+| Worker only (`d0b90507ede6`) | 200, 1 s, `Ready.` | `sandbox-4` | `workers-ai`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Workers AI, `binding AI`, HTTPS | 503 `this sandbox has no container` |
+| Workers AI + container (`2061f1484000`) | 200, 2 s, `Ready.` | `sandbox-5` | `workers-ai`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Workers AI, `binding AI`, HTTPS | `hostname` `cloudchamber`; Linux evidence; file `row-5.txt` wrote and read 12 bytes |
+
+A bounded `wrangler tail` during the Workers AI DO chat recorded six `ok`
+events and no `exceededCpu`. The DO file write answered
+`failed_precondition: this sandbox has no container` with the typed detail.
+
+One transient defect: the first Workers AI container create answered
+`the substrate exited during the start (code None)`. A second create answered
+`created` in 2 s. The live script now retries a row once on that text.
+
+The five rows are left running.

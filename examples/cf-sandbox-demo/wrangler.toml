@@ -22,7 +22,7 @@ command = "worker-build --release"
 
 [vars]
 # The most sandboxes, and so the most tabs, that the page creates.
-MAX_SANDBOXES = "3"
+MAX_SANDBOXES = "6"
 # The idle timeout of one sandbox, in seconds. Default 480: below the 10-minute
 # container sleep, so the clean stop removes the record and the index entry
 # before the container sleeps (#1321).
@@ -60,6 +60,10 @@ AI_BINDING = "AI"
 # OpenRouter model as the page's OpenRouter path.
 AGENT_RPC_PUBLIC_URL = "https://ewe-sandbox-demo.trinoxf.workers.dev"
 AGENT_RPC_MODELS = '[{"name":"openrouter","provider":"openrouter","model_id":"google/gemma-3-27b-it","base_url":"https://openrouter.ai/api","api_key_secret":"OPENROUTER_API_KEY"}]'
+# The Workers AI binding model of the agent host, at the catalog name
+# `workers-ai-binding`. The host reads the `AI` binding for it.
+AGENT_RPC_BINDING_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+AGENT_RPC_AI_BINDING = "AI"
 # The principal that the Worker forwards to the DO after its own check.
 AGENT_RPC_LOCAL_PRINCIPAL = "sandbox-demo"
 

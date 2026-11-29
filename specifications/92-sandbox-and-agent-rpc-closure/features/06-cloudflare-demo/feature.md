@@ -140,7 +140,14 @@ sandbox, and answered `GetCapabilities`, `CreateInstance` and `ChatStream` from
 the sandbox DO. The answer was `Hello! 👋`, and the bounded log tail held no
 `exceededCpu`. The preview Worker is deleted. The result is in `progress.md`.
 
-The page and the full matrix are not built yet. The remaining blocker is #1369:
-the `foundation_ai` `AI`-binding provider is #1359 and is not on master, so the
-Workers AI model path cannot run inside the DO or the Worker. The OpenRouter
-path runs on both.
+The `foundation_ai` `AI`-binding provider is on this branch: `BindingAiProvider`
+over the `AiBinding` adapter. The host catalog gains the binding model at
+`workers-ai-binding` (`AGENT_RPC_BINDING_MODEL`), and the DO host and the Worker
+host share `build_catalog`, so both hosts reach it. This closes #1369.
+
+The six-row matrix is built and proven on the persistent demo
+`https://ewe-sandbox-demo.trinoxf.workers.dev`. The page offers one create button
+for each row. The proof in `progress.md` holds five chats (two DO, two container
+and one Worker), the evidence on both container rows, the typed
+`this sandbox has no container` answer on the DO and Worker-only rows, and a
+bounded log tail with no `exceededCpu`. The five rows are left running.

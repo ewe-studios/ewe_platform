@@ -16,12 +16,14 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
+use foundation_sandbox::shared::cloudflare::SandboxIndex;
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::{
     ManagerConfig, SandboxHandle, SandboxInfo, SandboxManager, SandboxProvider,
 };
 use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::spec::{RootFs, SandboxSpec, SubstrateKind};
+use worker::Env;
 
 use crate::config::DemoConfig;
 
@@ -57,6 +59,11 @@ fn spec() -> SandboxSpec {
     spec.substrate = SubstrateKind::None;
     spec.labels
         .insert(DEPLOYMENT_LABEL.to_string(), DEPLOYMENT_VALUE.to_string());
+    // Row 5 runs the Workers AI binding in the Worker.
+    spec.labels.insert(
+        crate::sandbox::MODEL_PATH_LABEL.to_string(),
+        "workers-ai".to_string(),
+    );
     spec
 }
 
@@ -64,13 +71,22 @@ fn spec() -> SandboxSpec {
 ///
 /// # Errors
 /// The error text of the create.
-pub async fn create(config: &DemoConfig) -> Result<SandboxInfo, String> {
+pub async fn create(env: &Env, config: &DemoConfig) -> Result<SandboxInfo, String> {
     let manager = manager(config);
     let handle = manager
         .create(spec())
         .await
         .map_err(|error| format!("the Worker-local create: {error}"))?;
-    Ok(handle.info())
+    let info = handle.info();
+    // The record itself is in this isolate. The shared index keeps the entry,
+    // so a later request in another isolate still lists the row. There is no
+    // Durable Object for this sandbox.
+    let index = sandbox_worker::WorkerSandboxIndex::new(env.clone());
+    index
+        .put(info.clone())
+        .await
+        .map_err(|error| format!("the Worker-local index put: {error}"))?;
+    Ok(info)
 }
 
 /// Every Worker-local sandbox of this isolate.
@@ -94,6 +110,26 @@ pub async fn get(config: &DemoConfig, id: &SandboxId) -> Result<SandboxInfo, Str
         .await
         .map(|handle| handle.info())
         .map_err(|error| format!("the Worker-local get: {error}"))
+}
+
+/// Stops one Worker-local sandbox and removes its record.
+///
+/// # Errors
+/// The error text of the get or the stop.
+pub async fn stop(env: &Env, config: &DemoConfig, id: &SandboxId) -> Result<(), String> {
+    // The manager record exists only in the isolate that created it.
+    if let Ok(handle) = manager(config).get(id.clone()).await {
+        handle
+            .stop()
+            .await
+            .map_err(|error| format!("the Worker-local stop: {error}"))?;
+    }
+    // The index entry is the durable part; remove it.
+    let index = sandbox_worker::WorkerSandboxIndex::new(env.clone());
+    index
+        .remove(id)
+        .await
+        .map_err(|error| format!("the Worker-local index remove: {error}"))
 }
 
 /// The proof of one Worker-local sandbox, done inside one request.

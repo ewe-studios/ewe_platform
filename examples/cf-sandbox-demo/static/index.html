@@ -179,9 +179,12 @@
       <div class="row">
         <span class="count" id="count">Running sandboxes: 0</span>
         <button id="refresh" type="button">Refresh</button>
-        <button id="create-workers-ai" class="primary" type="button">Create a Cloudflare Workers AI sandbox</button>
-        <button id="create-openrouter" class="primary" type="button">Create a Cloudflare OpenRouter sandbox</button>
-        <button id="create-container" class="primary" type="button" disabled>Create a Cloudflare DO + container sandbox</button>
+        <button id="create-workers-ai-do" class="primary" type="button">Workers AI + DO</button>
+        <button id="create-openrouter-do" class="primary" type="button">OpenRouter + DO</button>
+        <button id="create-workers-ai" class="primary" type="button">Workers AI + container</button>
+        <button id="create-openrouter" class="primary" type="button">OpenRouter + container</button>
+        <button id="create-worker-local" class="primary" type="button">Worker only</button>
+        <button id="create-container" class="primary" type="button" disabled>Local model + container</button>
         <span class="muted">Needs the in-container model server (<a href="https://github.com/ewe-studios/ewe_platform/issues/1276">#1276</a>)</span>
         <button id="destroy-all" class="danger" type="button">Destroy all</button>
       </div>
@@ -222,8 +225,11 @@
       const tabsNav = document.getElementById("tabs");
       const panels = document.getElementById("panels");
       const refreshButton = document.getElementById("refresh");
+      const createWorkersAiDo = document.getElementById("create-workers-ai-do");
+      const createOpenRouterDo = document.getElementById("create-openrouter-do");
       const createWorkersAi = document.getElementById("create-workers-ai");
       const createOpenRouter = document.getElementById("create-openrouter");
+      const createWorkerLocal = document.getElementById("create-worker-local");
       const createContainer = document.getElementById("create-container");
       const destroyAll = document.getElementById("destroy-all");
 
@@ -366,9 +372,16 @@
           }
           countLabel.textContent = `Running sandboxes: ${result.count} / ${result.max}`;
           const full = result.count >= result.max;
-          createWorkersAi.disabled = full;
-          createOpenRouter.disabled = full;
-          // The container model path is not built (#1276).
+          for (const button of [
+            createWorkersAiDo,
+            createOpenRouterDo,
+            createWorkersAi,
+            createOpenRouter,
+            createWorkerLocal,
+          ]) {
+            button.disabled = full;
+          }
+          // The local model path is not built (#1276).
           createContainer.disabled = true;
           renderStrip();
           renderTabs();
@@ -398,6 +411,7 @@
         const head = el("div", { className: "card-head" });
         head.append(el("strong", { textContent: tab.name }));
         head.append(el("span", { className: "badge", textContent: tab.model_path }));
+        head.append(el("span", { className: "badge", textContent: tab.deployment_label || tab.deployment }));
         head.append(el("span", { className: "badge", textContent: `id ${tab.id}` }));
         head.append(el("span", { className: "badge", textContent: tab.state }));
         const destroy = el("button", { type: "button", className: "danger", textContent: "Destroy" });
@@ -488,7 +502,9 @@
           tabsNav.append(button);
         };
         add("central", "Central chat");
-        for (const tab of tabs) add(tab.name, `${tab.name} — ${tab.model_path}`);
+        for (const tab of tabs) {
+          add(tab.name, `${tab.name} — ${tab.model_path} (${tab.deployment_label || tab.deployment})`);
+        }
       }
 
       function renderPanels() {
@@ -810,13 +826,13 @@
         }
       }
 
-      async function create(modelPath) {
-        setStatus(`Creating a ${modelPath} sandbox…`);
+      async function create(modelPath, deployment) {
+        setStatus(`Creating ${modelPath} (${deployment})…`);
         try {
           const response = await api("/api/sandboxes", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ count: 1, model_path: modelPath }),
+            body: JSON.stringify({ count: 1, model_path: modelPath, deployment }),
           });
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
@@ -852,8 +868,11 @@
       refreshButton.addEventListener("click", () =>
         refresh({ note: "The sandbox list is current." }),
       );
-      createWorkersAi.addEventListener("click", () => create("workers-ai"));
-      createOpenRouter.addEventListener("click", () => create("openrouter"));
+      createWorkersAiDo.addEventListener("click", () => create("workers-ai", "do"));
+      createOpenRouterDo.addEventListener("click", () => create("openrouter", "do"));
+      createWorkersAi.addEventListener("click", () => create("workers-ai", "container"));
+      createOpenRouter.addEventListener("click", () => create("openrouter", "container"));
+      createWorkerLocal.addEventListener("click", () => create("workers-ai", "worker-local"));
       // The third create waits for the in-container model server (#1276). The
       // button stays disabled until that path is built.
       destroyAll.addEventListener("click", async () => {
