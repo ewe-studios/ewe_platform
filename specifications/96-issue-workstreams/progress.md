@@ -24,7 +24,13 @@ Follow-up findings from this set, now fixed:
 After #1392 the 35-test provider fault-injection group passed 20 of 20 runs
 with no slow-poll warning (11.87 s to 13.23 s).
 
+One environment finding is filed as #1399 (low): the `foundation_tasks`
+`discovery` test's child `cargo run` fails with "1 nightly option were parsed"
+under the machine cargo configuration. The other 20 process tests pass.
+
 ## Next
 
-- None in this set. The branch is pushed. No pull request was opened, as the
-  coordinator asked for a report instead.
+- #1399 (low): make the discovery test independent of the ambient cargo
+  configuration.
+- The branch is pushed. No pull request was opened, as the coordinator asked
+  for a report instead.
