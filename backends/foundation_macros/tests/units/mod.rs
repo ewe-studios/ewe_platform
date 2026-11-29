@@ -1,3 +1,5 @@
+#[path = "../support/diagnostic_fixtures.rs"]
+mod diagnostic_fixtures;
 mod foundation_macros_arrow_json_schema_tests;
 mod foundation_macros_arrow_schema_tests;
 mod foundation_macros_arrow_serialize_tests;

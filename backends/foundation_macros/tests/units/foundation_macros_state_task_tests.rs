@@ -8,6 +8,12 @@
 
 #[test]
 fn state_task_compile_tests() {
+    if super::diagnostic_fixtures::run_in_workspace(concat!(
+        module_path!(),
+        "::state_task_compile_tests"
+    )) {
+        return;
+    }
     let t = trybuild::TestCases::new();
     t.compile_fail("tests/trybuild/fail/task_*.rs");
 }
