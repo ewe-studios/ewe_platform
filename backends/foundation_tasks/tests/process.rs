@@ -365,6 +365,80 @@ async fn dropping_the_startup_handoff_terminates_a_silent_child() {
     drop_running_child(false).await;
 }
 
+/// A signal must cancel every registered run, not only the first one
+/// (issue #1391).
+#[cfg(unix)]
+#[valtron_test(timeout = 30000)]
+async fn a_signal_cancels_every_registered_run() {
+    let process = NativeProcess::with_host_signals(&Ctx::host(), ProcessConfig::default());
+    let first = Cancellation::new();
+    let second = Cancellation::new();
+    let mut first_run = process.run(fixture("wait"), Arc::new(Memory::default()), first.clone());
+    let mut second_run = process.run(fixture("wait"), Arc::new(Memory::default()), second.clone());
+
+    // The first poll registers each cancellation with the host signal task and
+    // starts its child.
+    assert!(futures_lite::future::poll_once(first_run.as_mut())
+        .await
+        .is_none());
+    assert!(futures_lite::future::poll_once(second_run.as_mut())
+        .await
+        .is_none());
+
+    let sent = unsafe { libc::kill(libc::getpid(), libc::SIGTERM) };
+    assert_eq!(sent, 0, "send SIGTERM to the test process");
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut first_result = None;
+    let mut second_result = None;
+    let mut timed_out = false;
+    while first_result.is_none() || second_result.is_none() {
+        // A completed future must not be polled again.
+        if first_result.is_none() {
+            first_result = futures_lite::future::poll_once(first_run.as_mut()).await;
+        }
+        if second_result.is_none() {
+            second_result = futures_lite::future::poll_once(second_run.as_mut()).await;
+        }
+        if std::time::Instant::now() >= deadline {
+            timed_out = true;
+            // Release both runs before the assertion so no child is left.
+            first.cancel();
+            second.cancel();
+            if first_result.is_none() {
+                first_result = Some(first_run.await);
+            }
+            if second_result.is_none() {
+                second_result = Some(second_run.await);
+            }
+            break;
+        }
+        sleep_async(std::time::Duration::from_millis(5), &Ctx::host()).await;
+    }
+
+    let (first_result, second_result) = (
+        first_result.expect("the first run ended"),
+        second_result.expect("the second run ended"),
+    );
+    assert!(
+        !timed_out,
+        "the signal must cancel both runs without help: first={} second={}",
+        first.is_cancelled(),
+        second.is_cancelled()
+    );
+    assert!(
+        first.is_cancelled() && second.is_cancelled(),
+        "the signal must cancel both runs: first={} second={}",
+        first.is_cancelled(),
+        second.is_cancelled()
+    );
+
+    assert!(first.is_cancelled(), "the first cancellation is set");
+    assert!(second.is_cancelled(), "the second cancellation is set");
+    assert!(matches!(first_result, Err(TaskError::Cancelled)));
+    assert!(matches!(second_result, Err(TaskError::Cancelled)));
+}
+
 #[cfg(unix)]
 #[valtron_test(timeout = 30000)]
 async fn startup_reserves_the_exited_group_leader_until_completion() {
