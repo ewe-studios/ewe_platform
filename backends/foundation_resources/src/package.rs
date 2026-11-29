@@ -2,6 +2,8 @@
 #[cfg(feature = "browser-package")]
 mod browser;
 use crate::ResourceName;
+#[cfg(feature = "browser-package")]
+use crate::{build::Staged, ResourceTarget, TargetBundler};
 use std::{
     collections::BTreeSet,
     env,
@@ -163,6 +165,28 @@ impl<'a> BrowserPackage<'a> {
         if env::var_os("CARGO_CFG_TARGET_FAMILY").as_deref() == Some(OsStr::new("wasm")) {
             return Ok(());
         }
+        self.validate_browser()?;
+        self.write_legacy_inputs()?;
+        if matches!(self.browser, BrowserBuild::ResourcesOnly)
+            || env::var_os("EWE_RESOURCE_TARGET").is_some_and(|t| t != "web")
+        {
+            return crate::build::stage_outputs(&[], self.publish_dev_preview).map(drop);
+        }
+        #[cfg(feature = "browser-package")]
+        {
+            browser::build(&self, |outputs| {
+                crate::build::stage_outputs(outputs, self.publish_dev_preview)
+            })
+            .map(drop)
+        }
+        #[cfg(not(feature = "browser-package"))]
+        Err(io::Error::other(format!(
+            "Enable browser-package to build {}",
+            self.entry.display()
+        )))
+    }
+
+    fn validate_browser(&self) -> io::Result<()> {
         ResourceName::new(self.module_path).map_err(io::Error::other)?;
         for script in ["bundle.js", "bundle.min.js"] {
             if self
@@ -177,6 +201,10 @@ impl<'a> BrowserPackage<'a> {
                 )));
             }
         }
+        Ok(())
+    }
+
+    fn write_legacy_inputs(&self) -> io::Result<()> {
         let output = PathBuf::from(
             env::var_os("OUT_DIR").ok_or_else(|| io::Error::other("Cargo did not set OUT_DIR"))?,
         );
@@ -214,22 +242,128 @@ impl<'a> BrowserPackage<'a> {
             file.write_all(bytes)?;
             file.persist(path)?;
         }
-        if matches!(self.browser, BrowserBuild::ResourcesOnly)
-            || env::var_os("EWE_RESOURCE_TARGET").is_some_and(|t| t != "web")
-        {
-            return crate::build::stage_outputs(&[], self.publish_dev_preview).map(drop);
+        Ok(())
+    }
+}
+
+/// Configure browser producers for an explicit web target.
+#[cfg(feature = "browser-package")]
+pub struct WebBundler<'target, 'entry> {
+    target: TargetBundler<'target>,
+    browser: BrowserPackage<'entry>,
+}
+
+#[cfg(feature = "browser-package")]
+impl<'target, 'entry> WebBundler<'target, 'entry> {
+    pub(crate) fn new(target: TargetBundler<'target>, entry: &'entry Path) -> Self {
+        Self {
+            target,
+            browser: BrowserPackage::new(entry),
         }
-        for (_, folder) in &self.companions {
-            ResourceName::new(folder).map_err(io::Error::other)?;
+    }
+
+    /// Set the destination directory for the web resources.
+    #[must_use]
+    pub fn with_destination(mut self, destination: impl Into<PathBuf>) -> Self {
+        self.target = self.target.with_destination(destination);
+        self
+    }
+
+    /// Set the relative payload directory.
+    #[must_use]
+    pub fn with_payload(mut self, payload: impl Into<String>) -> Self {
+        self.target = self.target.with_payload(payload);
+        self
+    }
+
+    /// Control publication beside the development server.
+    #[must_use]
+    pub fn with_dev_preview(mut self, enabled: bool) -> Self {
+        self.target = self.target.with_dev_preview(enabled);
+        self
+    }
+
+    /// Generate the mount page from a package-relative template.
+    #[must_use]
+    pub fn with_page(mut self, template: &'entry Path) -> Self {
+        self.browser = self.browser.with_page(template);
+        self
+    }
+
+    /// Set the page's asset directory. The default is `pkg`.
+    #[must_use]
+    pub fn with_asset_directory(mut self, directory: &'entry str) -> Self {
+        self.browser = self.browser.with_asset_directory(directory);
+        self
+    }
+
+    /// Set the service address used by browser assets.
+    #[must_use]
+    pub fn with_service_base(mut self, base: &'entry str) -> Self {
+        self.browser = self.browser.with_service_base(base);
+        self
+    }
+
+    /// Set the feature that enables the application's browser library.
+    #[must_use]
+    pub fn with_feature(mut self, feature: &'entry str) -> Self {
+        self.browser = self.browser.with_feature(feature);
+        self
+    }
+
+    /// Set the public path to the application's WebAssembly binary.
+    #[must_use]
+    pub fn with_module_path(mut self, path: &'entry str) -> Self {
+        self.browser = self.browser.with_module_path(path);
+        self
+    }
+
+    /// Package the Connect browser transport.
+    #[must_use]
+    pub fn with_connect(mut self) -> Self {
+        self.browser = self.browser.with_connect();
+        self
+    }
+
+    /// Package the framework's browser resource reader.
+    #[must_use]
+    pub fn with_resources(mut self) -> Self {
+        self.browser = self.browser.with_resources();
+        self
+    }
+
+    /// Load runtime modules from the archive named in the project lockfile.
+    #[must_use]
+    pub fn with_npm_runtime(mut self, lock: &'entry Path) -> Self {
+        self.browser = self.browser.with_npm_runtime(lock);
+        self
+    }
+
+    /// Produce another WebAssembly library from the application package.
+    #[must_use]
+    pub fn with_companion(mut self, feature: &'entry str, directory: &'entry str) -> Self {
+        self.browser = self.browser.with_companion(feature, directory);
+        self
+    }
+
+    /// Produce and publish the selected web resources.
+    ///
+    /// # Errors
+    /// Returns an error if inputs are invalid or a producer fails.
+    pub fn build(self) -> io::Result<Staged> {
+        if self.target.target() != ResourceTarget::Web {
+            return Err(io::Error::other(
+                "Browser assets need the web resource target",
+            ));
         }
-        #[cfg(feature = "browser-package")]
-        {
-            browser::build(&self)
+        if env::var_os("CARGO_CFG_TARGET_FAMILY").as_deref() == Some(OsStr::new("wasm")) {
+            return Err(io::Error::other(
+                "Skip browser packaging in the WebAssembly library build",
+            ));
         }
-        #[cfg(not(feature = "browser-package"))]
-        Err(io::Error::other(format!(
-            "Enable browser-package to build {}",
-            self.entry.display()
-        )))
+        self.browser.validate_browser()?;
+        browser::build(&self.browser, |outputs| {
+            self.target.build_with_files(outputs)
+        })
     }
 }

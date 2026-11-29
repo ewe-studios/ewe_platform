@@ -117,7 +117,10 @@ macro_rules! packaged_resources {
                 match contents {
                     Some(bytes) => Ok(Some($crate::server::PackagedFile::Embedded(bytes))),
                     None => {
-                        let root = $crate::server::sibling_public(env!("CARGO_PKG_NAME"))?;
+                        let root = match option_env!("EWE_LIVE_RESOURCE_ROOT") {
+                            Some(directory) => std::path::PathBuf::from(directory),
+                            None => $crate::server::sibling_public(env!("CARGO_PKG_NAME"))?,
+                        };
                         Ok(Some($crate::server::PackagedFile::Live(root.join(name))))
                     }
                 }
