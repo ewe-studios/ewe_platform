@@ -20,7 +20,9 @@ pub mod browser;
 pub mod config;
 pub mod cors;
 pub mod enroll;
+pub mod local;
 pub mod model;
+pub mod paths;
 pub mod registry;
 pub mod service;
 #[cfg(any(feature = "multi", feature = "worker", feature = "dst"))]

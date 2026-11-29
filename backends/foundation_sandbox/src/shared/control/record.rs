@@ -147,6 +147,12 @@ impl RecordWriter for StoreRecordWriter {
 }
 
 /// A record store in process memory.
+///
+/// The store keeps nothing after the process or Worker isolate ends. A manager
+/// in a Worker isolate therefore loses every record on a restart or in a new
+/// isolate. See [`SandboxManager::worker_local`].
+///
+/// [`SandboxManager::worker_local`]: crate::shared::control::SandboxManager::worker_local
 #[derive(Debug, Default)]
 pub struct MemoryRecordStore {
     records: Mutex<HashMap<SandboxId, StoredRecord>>,

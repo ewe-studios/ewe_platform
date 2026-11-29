@@ -21,6 +21,7 @@
 
 use std::sync::Arc;
 
+use foundation_auth::client_auth::Principal;
 use foundation_compact::SendWrapper;
 use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx, ServerStream};
 use foundation_context::Ctx;
@@ -116,6 +117,22 @@ impl Orchestrator {
     /// A JavaScript error while building the response.
     pub async fn fetch(&self, req: worker::Request) -> worker::Result<worker::Response> {
         self.host.fetch(req).await
+    }
+
+    /// Serve one request from a caller in this isolate.
+    ///
+    /// The caller passes the checked [`Principal`] that it built itself, so the
+    /// public auth providers do not run and no header can forge an identity
+    /// (issue #1367).
+    ///
+    /// # Errors
+    /// A JavaScript error while building the response.
+    pub async fn dispatch_local(
+        &self,
+        req: worker::Request,
+        principal: Principal,
+    ) -> worker::Result<worker::Response> {
+        self.host.dispatch_local(req, principal).await
     }
 
     /// The remote native agent-rpc of this Worker, when it has one.

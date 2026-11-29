@@ -123,8 +123,8 @@ pub enum DriverId {
     /// system isolation (spec 77 decision D16).
     CloudflareDo,
     /// No substrate: a model-only sandbox. It has no container, no slave and no
-    /// driver launch. The record is ready and the model turn runs in the host
-    /// Durable Object.
+    /// driver launch. The record is ready and the model turn runs in the host:
+    /// a Durable Object (DO) or a Worker isolate.
     None,
 }
 

@@ -673,6 +673,14 @@ impl ClientAuthInner {
         if self.public_procedures.contains(procedure) {
             return Ok(None);
         }
+        // A trusted in-process caller (for example a Worker's local dispatch)
+        // may put a checked `AuthInfo` into the request before it dispatches.
+        // Keep that identity and do not run the transport providers again.
+        // An external request cannot reach this branch: the HTTP bridge copies
+        // only the body and the connection facts, never an `AuthInfo`.
+        if ctx.request.extensions.get::<AuthInfo>().is_some() {
+            return Ok(None);
+        }
         let call = CallCredentials {
             procedure,
             headers: &ctx.request.headers,
