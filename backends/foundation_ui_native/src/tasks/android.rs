@@ -109,13 +109,15 @@ async fn read_environment(
         .join("ndk")
         .join(require("ANDROID_NDK")?);
     let temp = env.temporary_dir.as_os_str().to_owned();
-    Ok(vec![
+    let mut environment = vec![
         ("HOME".into(), home),
         ("PATH".into(), path.into()),
         ("TMPDIR".into(), temp),
         ("ANDROID_HOME".into(), android.into()),
         ("ANDROID_NDK_HOME".into(), ndk.into_os_string()),
-    ])
+    ];
+    environment.extend(env.cargo_target_environment.iter().cloned());
+    Ok(environment)
 }
 
 async fn compile(
@@ -130,16 +132,18 @@ async fn compile(
         .current_dir(root)
         .env_clear()
         .env_remove("CARGO_NDK_OUTPUT_PATH")
-        .args(["ndk", "--platform", "26", "-t", "arm64-v8a", "-t", "x86_64"])
         .args([
-            "build",
-            "--locked",
-            "-p",
-            package,
-            "--release",
-            "--target-dir",
+            "ndk",
+            "--platform",
+            "26",
+            "-t",
+            "arm64-v8a",
+            "-t",
+            "x86_64",
+            "-o",
         ])
         .arg(target)
+        .args(["build", "--locked", "-p", package, "--release"])
         .args(flags.iter().copied());
     for (name, value) in environment {
         command = command.env(name, value);
@@ -154,13 +158,10 @@ fn install(source: &Path, output: &Path, library: &str) -> TaskResult {
         "foundation_nativeapis",
         "foundation_ui_connectrpc",
     ];
-    for (abi, triple) in [
-        ("arm64-v8a", "aarch64-linux-android"),
-        ("x86_64", "x86_64-linux-android"),
-    ] {
+    for abi in ["arm64-v8a", "x86_64"] {
         let destination = output.join(abi);
         std::fs::create_dir_all(&destination).map_err(TaskError::operation)?;
-        let artifact = source.join(triple).join("release").join(&name);
+        let artifact = source.join(abi).join(&name);
         let mut temporary =
             tempfile::NamedTempFile::new_in(&destination).map_err(TaskError::operation)?;
         let mut input = std::fs::File::open(&artifact).map_err(|error| {

@@ -28,7 +28,7 @@ impl TaskProcess for BuildTools {
     fn run(
         &self,
         cmd: ProcessCommand,
-        _: Arc<dyn TaskOutput>,
+        output: Arc<dyn TaskOutput>,
         _: Cancellation,
     ) -> BoxFuture<'_, TaskResult> {
         Box::pin(async move {
@@ -47,21 +47,19 @@ impl TaskProcess for BuildTools {
                 if self.fail_native {
                     return Err(TaskError::operation("Android fixture build failed"));
                 }
-                assert!(!args.contains(&"-o"));
+                assert!(!args.contains(&"--target-dir"));
                 assert!(cmd
                     .env
                     .iter()
                     .any(|(key, value)| key == "CARGO_NDK_OUTPUT_PATH" && value.is_none()));
-                let root = after("--target-dir").unwrap();
-                for triple in [
-                    "armv7-linux-androideabi",
-                    "aarch64-linux-android",
-                    "i686-linux-android",
-                    "x86_64-linux-android",
+                let root = after("-o").unwrap();
+                for (abi, triple) in [
+                    ("armeabi-v7a", "armv7-linux-androideabi"),
+                    ("arm64-v8a", "aarch64-linux-android"),
+                    ("x86", "i686-linux-android"),
+                    ("x86_64", "x86_64-linux-android"),
                 ] {
-                    let dir = root
-                        .join(triple)
-                        .join(if release { "release" } else { "debug" });
+                    let dir = root.join(abi);
                     fs::create_dir_all(&dir).map_err(TaskError::operation)?;
                     let profile = if release { "release" } else { "debug" };
                     fs::write(dir.join("libcounter_app.so"), format!("{triple}/{profile}"))
@@ -75,6 +73,30 @@ impl TaskProcess for BuildTools {
                     .map_err(TaskError::operation)?;
             } else {
                 assert!(args.contains(&"bindgen"));
+                assert!(!args.contains(&"--target-dir"));
+                let (name, executable, filenames) = if args.contains(&"--bin") {
+                    ("uniffi-bindgen", Some("/shared/uniffi-bindgen"), Vec::new())
+                } else {
+                    (
+                        "counter_app",
+                        None,
+                        vec![format!(
+                            "/shared/libcounter_app{}",
+                            std::env::consts::DLL_SUFFIX
+                        )],
+                    )
+                };
+                let report = serde_json::json!({
+                    "reason": "compiler-artifact", "target": {"name": name},
+                    "executable": executable, "filenames": filenames,
+                });
+                output
+                    .write(
+                        foundation_tasks::OutputStream::Stdout,
+                        format!("{report}\n").as_bytes(),
+                    )
+                    .await
+                    .map_err(TaskError::operation)?;
             }
             Ok(())
         })

@@ -4,7 +4,7 @@ use foundation_ui_project::application::{AndroidProject, AppleProject, NativeLib
 use std::{
     fs,
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 fn native_cargo(directory: &Path) -> ProcessCommand {
@@ -23,34 +23,28 @@ async fn bindings(
     lib: &NativeLibrary,
     language: &str,
     out: &Path,
-) -> Result<PathBuf, TaskError> {
+) -> TaskResult {
     let project = root.join(&lib.directory);
-    let target = project.join("target");
-    ctx.exec(
-        native_cargo(&project)
-            .args([
-                "build",
-                "--features",
-                "bindgen",
-                "--bin",
-                &lib.bindings_bin,
-                "--lib",
-                "--target-dir",
-            ])
-            .arg(&target),
+    let command = native_cargo(&project).args([
+        "build",
+        "--features",
+        "bindgen",
+        "--message-format=json-render-diagnostics",
+    ]);
+    let generator = super::super::output::artifact(
+        ctx,
+        command.clone().args(["--bin", &lib.bindings_bin]),
+        &lib.bindings_bin,
+        &[],
     )
     .await?;
-    let artifact = target.join("debug").join(format!(
-        "{}{}{}",
-        std::env::consts::DLL_PREFIX,
-        lib.library,
-        std::env::consts::DLL_SUFFIX
-    ));
-    let generator = target.join("debug").join(format!(
-        "{}{}",
-        lib.bindings_bin,
-        std::env::consts::EXE_SUFFIX
-    ));
+    let artifact = super::super::output::artifact(
+        ctx,
+        command.arg("--lib"),
+        &lib.library,
+        &[std::env::consts::DLL_SUFFIX],
+    )
+    .await?;
     ctx.exec(
         ProcessCommand::new(generator)
             .current_dir(&project)
@@ -67,7 +61,7 @@ async fn bindings(
             .arg(out),
     )
     .await?;
-    Ok(target)
+    Ok(())
 }
 
 pub(super) async fn android(
@@ -77,51 +71,40 @@ pub(super) async fn android(
     lib: &NativeLibrary,
     release: bool,
 ) -> TaskResult {
-    let targets = app
-        .architectures
-        .iter()
-        .map(|abi| {
-            let triple = match abi.as_str() {
-                "armeabi-v7a" => "armv7-linux-androideabi",
-                "arm64-v8a" => "aarch64-linux-android",
-                "x86" => "i686-linux-android",
-                "x86_64" => "x86_64-linux-android",
-                _ => {
-                    return Err(TaskError::operation(format!(
-                        "Unsupported Android architecture {abi}"
-                    )))
-                }
-            };
-            Ok((abi, triple))
-        })
-        .collect::<Result<Vec<_>, TaskError>>()?;
+    let targets = &app.architectures;
+    for abi in targets {
+        if !matches!(abi.as_str(), "armeabi-v7a" | "arm64-v8a" | "x86" | "x86_64") {
+            return Err(TaskError::operation(format!(
+                "Unsupported Android architecture {abi}"
+            )));
+        }
+    }
     let module = root.join(&app.directory).join(&app.module);
     let temp = tempfile::tempdir_in(&module).map_err(TaskError::operation)?;
     let output = temp.path().join("generated");
-    let target = bindings(ctx, root, lib, "kotlin", &output.join("kotlin")).await?;
+    bindings(ctx, root, lib, "kotlin", &output.join("kotlin")).await?;
+    let staged_libraries = temp.path().join("libraries");
     let directory = root.join(&lib.directory);
     let mut cmd = native_cargo(&directory).args(["ndk", "--platform", "26"]);
-    for (abi, _) in &targets {
-        cmd = cmd.arg("-t").arg(*abi);
+    for abi in targets {
+        cmd = cmd.arg("-t").arg(abi);
     }
     cmd = cmd
         .env_remove("CARGO_NDK_OUTPUT_PATH")
-        .args(["build", "--lib", "--target-dir"])
-        .arg(&target);
+        .arg("-o")
+        .arg(&staged_libraries)
+        .args(["build", "--lib"]);
     if release {
         cmd = cmd.arg("--release");
     }
     ctx.exec(cmd).await?;
     let profile = if release { "release" } else { "debug" };
-    for (abi, triple) in targets {
+    for abi in targets {
         let name = format!("lib{}.so", lib.library);
         let out = output.join("jniLibs").join(abi);
         fs::create_dir_all(&out).map_err(TaskError::operation)?;
-        fs::copy(
-            target.join(triple).join(profile).join(&name),
-            out.join(name),
-        )
-        .map_err(TaskError::operation)?;
+        fs::copy(staged_libraries.join(abi).join(&name), out.join(name))
+            .map_err(TaskError::operation)?;
     }
     let env = ctx.require::<crate::tasks::NativeBuildEnv>()?;
     let destination = if env.android_build_type_staging {
@@ -143,7 +126,7 @@ pub(super) async fn apple(
     let temp = tempfile::tempdir_in(&dir).map_err(TaskError::operation)?;
     let output = temp.path().join("generated");
     let raw = temp.path().join("bindings");
-    let target = bindings(ctx, root, lib, "swift", &raw).await?;
+    bindings(ctx, root, lib, "swift", &raw).await?;
     let headers = output.join(&lib.swift_ffi);
     fs::create_dir_all(&headers).map_err(TaskError::operation)?;
     for (src, dest) in [
@@ -174,26 +157,29 @@ pub(super) async fn apple(
         other => {
             return Err(TaskError::operation(format!(
                 "Unsupported Apple host architecture: {other}"
-            )))
+            )));
         }
     };
     let mut assemble = ProcessCommand::new("xcodebuild").arg("-create-xcframework");
     for slice in ["aarch64-apple-ios", simulator] {
         let mut cmd = native_cargo(&root.join(&lib.directory))
             .env("IPHONEOS_DEPLOYMENT_TARGET", "17.0")
-            .args(["build", "--lib", "--target", slice, "--target-dir"])
-            .arg(&target);
+            .args([
+                "build",
+                "--lib",
+                "--target",
+                slice,
+                "--message-format=json-render-diagnostics",
+            ]);
         if release {
             cmd = cmd.arg("--release");
         }
-        ctx.exec(cmd).await?;
-        let profile = if release { "release" } else { "debug" };
-        assemble = assemble.arg("-library").arg(
-            target
-                .join(slice)
-                .join(profile)
-                .join(format!("lib{}.a", lib.library)),
-        );
+        let library = super::super::output::artifact(ctx, cmd, &lib.library, &[".a"]).await?;
+        let staged = temp.path().join(slice);
+        fs::create_dir_all(&staged).map_err(TaskError::operation)?;
+        let staged = staged.join(format!("lib{}.a", lib.library));
+        fs::copy(library, &staged).map_err(TaskError::operation)?;
+        assemble = assemble.arg("-library").arg(staged);
     }
     ctx.exec(
         assemble

@@ -115,11 +115,11 @@ impl TaskProcess for FakeProcess {
                             .nth(1)
                             .expect("Cargo argument")
                     };
-                    let directory = std::path::PathBuf::from(after("--target-dir"));
+                    let directory = std::path::PathBuf::from(after("-o"));
                     let package = after("-p").to_string_lossy();
                     if matches!(self.1, Fixture::Artifacts) {
-                        for triple in ["aarch64-linux-android", "x86_64-linux-android"] {
-                            let release = directory.join(triple).join("release");
+                        for abi in ["arm64-v8a", "x86_64"] {
+                            let release = directory.join(abi);
                             std::fs::create_dir_all(&release).map_err(TaskError::operation)?;
                             std::fs::write(
                                 release.join(format!("lib{package}.so")),
@@ -188,8 +188,8 @@ fn android_build_stages_only_the_requested_library_for_each_abi() {
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
-    assert!(!args.iter().any(|arg| arg == "-o"));
-    assert!(args.iter().any(|arg| arg == "--target-dir"));
+    assert!(args.iter().any(|arg| arg == "-o"));
+    assert!(!args.iter().any(|arg| arg == "--target-dir"));
     assert!(build
         .env
         .iter()
@@ -234,9 +234,7 @@ fn android_build_reports_the_missing_artifact() {
         Arc::new(Capture::default()),
     )
     .unwrap_err();
-    let expected = std::path::Path::new("aarch64-linux-android")
-        .join("release")
-        .join("libfoundation_ui_native.so");
+    let expected = std::path::Path::new("arm64-v8a").join("libfoundation_ui_native.so");
     assert!(
         error.to_string().contains(&expected.display().to_string()),
         "{error}"
@@ -303,10 +301,11 @@ fn verify_checks_the_candidate_before_starting_tools() {
         .map(|command| command.program.to_string_lossy())
         .collect::<Vec<_>>();
     assert_eq!(names, ["git", "tar", "unzip", "mise"]);
-    assert!(commands.iter().any(|cmd| cmd
-        .args
-        .iter()
-        .any(|arg| arg.to_string_lossy().contains("candidate with spaces"))));
+    assert!(commands.iter().any(|cmd| {
+        cmd.args
+            .iter()
+            .any(|arg| arg.to_string_lossy().contains("candidate with spaces"))
+    }));
     assert!(commands[3]
         .args
         .iter()

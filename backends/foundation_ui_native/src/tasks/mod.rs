@@ -44,6 +44,7 @@ pub struct NativeBuildEnv {
     temporary_dir: PathBuf,
     android_build_type_staging: bool,
     resource_cargo_profile: Option<String>,
+    cargo_target_environment: Vec<(OsString, OsString)>,
     resource_destination: Option<PathBuf>,
     resource_payload: Option<OsString>,
 }
@@ -69,6 +70,7 @@ impl NativeBuildEnv {
             temporary_dir: PathBuf::from("/tmp"),
             android_build_type_staging: false,
             resource_cargo_profile: None,
+            cargo_target_environment: Vec::new(),
             resource_destination: None,
             resource_payload: None,
         }
@@ -89,6 +91,14 @@ impl NativeBuildEnv {
         env.temporary_dir = std::env::temp_dir();
         env.android_build_type_staging =
             std::env::var_os("EWE_ANDROID_BUILD_TYPE_STAGING").is_some_and(|value| value == "1");
+        env.cargo_target_environment = [
+            "CARGO_TARGET_DIR",
+            "CARGO_BUILD_TARGET_DIR",
+            "CARGO_BUILD_BUILD_DIR",
+        ]
+        .into_iter()
+        .filter_map(|name| std::env::var_os(name).map(|value| (name.into(), value)))
+        .collect();
         env.resource_cargo_profile = std::env::var("EWE_RESOURCE_CARGO_PROFILE").ok();
         env.resource_destination = std::env::var_os("EWE_RESOURCE_DEST").map(PathBuf::from);
         env.resource_payload = std::env::var_os("EWE_RESOURCE_PAYLOAD");
