@@ -15,11 +15,16 @@ It exits with status 1. It supplies no passing guest evidence.
 
 The Windows image stage passes at `75e90cb4b`. The runner has hardware virtualization through `/dev/kvm`.
 The host log reaches Windows Boot Manager. The guest never answers an SSH banner.
-The readiness check exits with status 255 after three hours. The run has no guest command or runner evidence.
+The SSH probe returns 255. The wait command exits with status 1 after three hours.
+The run has no guest command or runner evidence.
 The just-in-time (JIT) runner jobs do not run in this SSH check.
 [Windows guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/46263493070/job/141359951996)
 [Guest provisioning issue](https://github.com/ewe-studios/ewe_platform/issues/444)
 
-A scoped native Windows package job at `b9711eceb` selects `foundation_tasks`.
-It can verify process execution independently of the guest image.
+A public hosted job at `b9711eceb` runs on native Windows Server 2025.
+It runs `cargo test --profile uat -p foundation_tasks --no-fail-fast -- --nocapture`.
+The second command adds `--features install,scripts` before the test separator.
+The default suite passes 19 tests. The second suite passes 24 tests.
+Both suites pass discovery, typed dispatch, one-argument paths, bounded streams, exit status, and full child-tree cancellation.
+The additional package and entry-point checks remain a separate gate.
 [Native Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/46289479646/job/141431971499)

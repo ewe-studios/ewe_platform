@@ -129,7 +129,7 @@ Make and mise dispatch those operations to the same task set.
 | Linux release archives | The default image built the protocol compiler archive and ran it with protoc. The older hosted release copied a missing `testbed` path after compilation. The current task selects Cargo-reported executable paths. Local metadata confirms seven configured default packages and two CUDA packages with binary targets. | Build the complete default selection on a clean hosted release runner. Verify installation from its archives. |
 | Graphics processor archive | The release workflow has an optional CUDA selection. The owner defers its hosted dispatch and uploads. | Keep hardware execution and publication deferred. |
 | Guest first stage | The workflow installs the pinned task runner on the host. A fresh local install exposes both guest command entries. Local fixtures cover guest commands and runner startup. | Verify a clean guest without Cargo or a checkout. Confirm whether the first-stage tool belongs on the host or in the guest image. |
-| Native guest execution | The current hosted guest run skips macOS. The local host has no configured macOS guest. | Run guest commands and just-in-time runner startup on Apple hardware. [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) owns the Windows evidence. |
+| Native guest execution | The last selected macOS job waits 24 hours and cancels without a runner or job steps. The repository and organization runner lists are empty. The current Windows guest reaches Boot Manager and never answers SSH. | Run the macOS guest commands and just-in-time runner on the configured Apple hardware host. [macOS guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/42348938551/job/128335944571) · [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) |
 | Legacy WebAssembly fixtures | The old aliases select the excluded `intro` package, absent integration paths, and removed runtime. No tracked caller uses them outside their Make and mise wrappers. | Keep the alias names. The owner selects restored outputs or migration diagnostics that name the current suite. |
 | Manual Cargo publishing | The typed task validates all supplied packages before it can start Cargo publish. It rejects `foundations_ext` in a nonwriting check. | The owner selects explicit package arguments or an approved default list. Preserve `make publish PACKAGES=...` and explicit mise arguments. |
 | Google Cloud generation | Both batch wrappers fail on error and run a nonwriting check before generation. Current inputs lack canonical OpenAPI server and schema fields. | Preserve the wrappers. The owner selects maintained OpenAPI inputs or a Discovery adapter with independent consumer tests. |
@@ -173,7 +173,10 @@ Specification 91 owns native Windows resource staging.
 7. If the tool must run in the guest, add a pinned executable through the existing image provisioner. Verify its provenance and checksum.
 8. On a configured macOS guest, verify command exit status and just-in-time runner startup, exit, and cleanup in separate runs.
 
-The owner must approve the workflow change and the guest tool placement.
+The verification-only archive job uses the owner-approved published image digest.
+It selects the default package set and skips image publication and archive upload.
+[Verification job](https://github.com/ewe-studios/ewe_platform/actions/runs/46291237381/job/141435096098)
+The guest tool placement remains an owner decision.
 [Current hosted guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/46263493070)
 
 The legacy WebAssembly commands select old artifacts. The current test and build tasks have separate contracts.
