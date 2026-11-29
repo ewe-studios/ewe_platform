@@ -9,14 +9,14 @@
 #   repeat   how many times to run the test; the run stops at the first failure
 #   env      extra environment for the test
 
-# Issue #1393: a fork child's path read on a non-root host. The runner user is
-# not root. The trace showed `cat` stats the path with `statx`; this measures
-# the virtual `statx` handler and the stop classification.
+# Issue #829: the two traced-child dup2 tests, 100 runs on native amd64. Each
+# attempt also runs the four-thread stress test (ten scenarios), so the high-fd
+# path runs 1,000 times.
 os = "linux"
 package = "foundation_nativeapis"
 args = "--features vfs-ptrace-nix,vfs-native --test ptrace_vfs"
-filter = "the_traced_child_reads_the_virtual_mount"
-repeat = 5
+filter = "the_traced_child_dup2"
+repeat = 100
 
 [env]
 EWE_REQUIRE_PTRACE = "1"
