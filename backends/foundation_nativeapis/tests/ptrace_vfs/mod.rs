@@ -1560,12 +1560,15 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
     // The virtual file lands on 6, then on 5. `dup2(2)` must close the real
     // fd 5 before it returns. The first redirection sends the child's errors
     // to a file, so a failure says why the child stopped (issue #829).
+    const NOTE_FD: u32 = 3;
+    const CTRL_FD: u32 = 4;
     const DEST_FD: u32 = 5;
+    const VIRTUAL_FD: u32 = 6;
     let err_path = format!("/tmp/pe-fd-dup2-child-{}-{unique}.log", std::process::id());
     let script = format!(
-        "exec 2>{err_path}; exec 3<&{note_write}; exec 4<&{ctrl_read}; \
-         exec 5<&{dest}; exec 6</virtual/vfile.txt; exec 5<&6; \
-         printf x >&3; read _ctrl <&4"
+        "exec 2>{err_path}; exec {NOTE_FD}<&{note_write}; exec {CTRL_FD}<&{ctrl_read}; \
+         exec {DEST_FD}<&{dest}; exec {VIRTUAL_FD}</virtual/vfile.txt; \
+         exec {DEST_FD}<&{VIRTUAL_FD}; printf x >&{NOTE_FD}; read _ctrl <&{CTRL_FD}"
     );
     // The inherited source descriptors can pass 9 in the full parallel suite.
     // Dash (the container's `/bin/sh`) parses `exec 3<&27` as the command `3`
