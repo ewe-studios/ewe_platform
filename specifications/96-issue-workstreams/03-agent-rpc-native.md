@@ -136,8 +136,18 @@ The fix:
   to the tracer's `RLIMIT_NOFILE`; the tracer keeps a bounded 256-entry trace of
   filesystem syscalls and the exec, fork, signal and exit events, which the dup2
   test prints on failure.
-- `the_traced_child_dup2_is_stable_under_parallel_load` runs the scenario 100 times
-  on four threads.
+- `3d74a3d1d`: the stress test runs ten scenarios on four threads per suite; the
+  diagnose repeats the suite 100 times, so the high-fd path runs 1,000 times.
+
+The first 100-attempt run (`46303880066`) failed at attempt 6: the stress test's
+release write got `Broken pipe` because the child had exited. Under parallel fd
+allocation an inherited source (`note_write`, `ctrl_read` or `dest`) can itself
+be fd 3, 4 or 5, and the relocation order overwrote it before it was copied.
+The scenario now copies every source to a bash-allocated descriptor above 10
+first, then moves them to the fixed low targets; the release write reports the
+child's status, stderr and trace instead of panicking a worker.
+
+The 100-attempt re-run is `46305219990`.
 
 The build blocker #1385 is fixed in `b785bf46b`: the ptrace test binary now builds
 with the pinned nightly.
