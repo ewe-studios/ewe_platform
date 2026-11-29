@@ -135,6 +135,12 @@ the page in the `x-ewe-text-delivery` header. A Complete row sends one JSON
 line per turn event, so the page sees each event boundary. The page reads the
 shape from the row; it does not hard-code one behavior.
 
+The live proof on 2026-11-29 read the OpenRouter + DO row with Complete: four
+events, and the answer `one two three four five` read once. The Workers AI + DO
+row read with Delta and appended to `One two three four five`. The row chat
+sent `x-ewe-text-delivery` and `x-ewe-text-framing`; the bounded tail held no
+`exceededCpu`.
+
 ### Status (2026-11-29)
 
 The `foundation_sandbox` no-substrate deployment option is in. `SubstrateKind`

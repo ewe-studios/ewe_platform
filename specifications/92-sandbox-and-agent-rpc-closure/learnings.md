@@ -773,3 +773,8 @@ drives the future and its `wake` reaches the same consumer. A detached
 - **The DO SQL table needs a migration.** `CREATE TABLE IF NOT EXISTS` does not
   add a column to an existing table; a best-effort `ALTER TABLE ... ADD COLUMN`
   gives an older table the Delta default.
+- **The framing header is part of the contract.** A Complete row sends one JSON
+  line per event. The row chat route must send `x-ewe-text-framing: json-lines`
+  with the delivery header. Without it, the page reads the JSON text as the
+  answer. The live proof found the missing header on the row route; both the
+  row route and the direct DO route set it now.

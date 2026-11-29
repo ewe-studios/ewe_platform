@@ -1193,6 +1193,17 @@ wire forwarded the model snapshots and the page appended each event.
   page sees the event boundary. The instance name carries the shape, so a mode
   change starts a new instance.
 - Tests: `turn_text_delta_tests` 5 pass (Delta, Complete, Final, delta chunks,
-  retract); `foundation_ai` `text_messages_*` 2 pass; the agent-rpc regressions
-  pass (connect_stream 4, connect_unary 4, handler 11, native_shutdown 2).
-- Live: pending.
+  retract); the `foundation_ai` `text_*` suite passes 34; the agent-rpc
+  regressions pass (connect_stream 4, connect_unary 4, handler 11,
+  native_shutdown 2).
+- Live (2026-11-29, `https://ewe-sandbox-demo.trinoxf.workers.dev`):
+  - OpenRouter + DO (`9b319b8ab07b`): 200, responder `sandbox-2`, model
+    `google/gemma-3-27b-it`, OpenRouter, `https://openrouter.ai/api/v1`,
+    HTTPS, delivery `complete`, framing `json-lines`, 4 events. The answer
+    reads once: `one two three four five`.
+  - Workers AI + DO (`90b4295059ca`): 200, responder `sandbox-3`, model
+    `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Workers AI, `binding AI`,
+    HTTPS, delivery `delta`, framing `json-lines`, 1 event. The answer:
+    `One two three four five`.
+  - The bounded `wrangler tail` ended with status 200 and held no
+    `exceededCpu`.

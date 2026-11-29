@@ -719,13 +719,22 @@ async fn run_chat(
     // The delivery is part of the instance name, so a row that changes mode
     // starts a new instance instead of keeping the old stored mode.
     let instance = format!("{}-{}", id.as_str(), delivery.as_str());
+    // A Durable Object row frames each turn event as one JSON line, because a
+    // Complete row replaces its text on each event. The Worker rows send raw
+    // text.
+    let framing = match deployment {
+        sandbox::Deployment::Do => "json-lines",
+        _ => "text",
+    };
     match deployment {
         sandbox::Deployment::Do => {
             // The agent runtime lives in the sandbox Durable Object. The touch
             // keeps the record alive, and the agent host answers the turn.
             if let Err(message) = sandbox::touch(env, id, config).await {
                 let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
-                return with_chat_headers(response, path, config, &model, id, name, delivery);
+                return with_chat_headers(
+                    response, path, config, &model, id, name, delivery, framing,
+                );
             }
             let agent_model = match path {
                 ModelPath::WorkersAi => AGENT_BINDING_MODEL,
@@ -738,7 +747,7 @@ async fn run_chat(
                 do_agent::create(env, config, id.as_str(), &instance, agent_model, delivery).await;
             return match do_agent::chat(env, config, id.as_str(), &instance, &prompt).await {
                 Ok(response) => {
-                    with_chat_headers(response, path, config, &model, id, name, delivery)
+                    with_chat_headers(response, path, config, &model, id, name, delivery, framing)
                 }
                 Err(message) => {
                     let detail = match create {
@@ -746,7 +755,7 @@ async fn run_chat(
                         Err(create_error) => format!("{create_error}; {message}"),
                     };
                     let response = error_response(503, &detail)?;
-                    with_chat_headers(response, path, config, &model, id, name, delivery)
+                    with_chat_headers(response, path, config, &model, id, name, delivery, framing)
                 }
             };
         }
@@ -757,7 +766,9 @@ async fn run_chat(
             // The container turn runs in the Worker through foundation_ai.
             if let Err(message) = sandbox::touch(env, id, config).await {
                 let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
-                return with_chat_headers(response, path, config, &model, id, name, delivery);
+                return with_chat_headers(
+                    response, path, config, &model, id, name, delivery, framing,
+                );
             }
         }
     }
@@ -766,10 +777,12 @@ async fn run_chat(
         ModelPath::OpenRouter => agent::openrouter_turn(env, config, &prompt).await,
     };
     match result {
-        Ok(response) => with_chat_headers(response, path, config, &model, id, name, delivery),
+        Ok(response) => {
+            with_chat_headers(response, path, config, &model, id, name, delivery, framing)
+        }
         Err(message) => {
             let response = error_response(503, &message)?;
-            with_chat_headers(response, path, config, &model, id, name, delivery)
+            with_chat_headers(response, path, config, &model, id, name, delivery, framing)
         }
     }
 }
@@ -783,10 +796,12 @@ fn with_chat_headers(
     id: &foundation_sandbox::shared::ids::SandboxId,
     name: &str,
     delivery: TextDelivery,
+    framing: &str,
 ) -> worker::Result<Response> {
     let headers = response.headers();
     headers.set("x-ewe-model-path", path.as_str())?;
     headers.set("x-ewe-text-delivery", delivery.as_str())?;
+    headers.set("x-ewe-text-framing", framing)?;
     headers.set("x-ewe-model", model)?;
     headers.set("x-ewe-model-service", path.service())?;
     headers.set("x-ewe-model-address", &path.address(config))?;
