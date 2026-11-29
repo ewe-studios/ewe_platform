@@ -15,8 +15,8 @@ use foundation_ai::agentic::testing::{
     last_user_contains, mock_text, mock_tool_call, MockModelProvider,
 };
 use foundation_ai::agentic::{
-    AgentSession, Answer, ContextConfig, ErrorPolicy, KvMemoryStore, MemoryConfig, TurnEvent,
-    TurnOutcome, TurnTextEvent,
+    AgentSession, Answer, ContextConfig, ErrorPolicy, KvMemoryStore, MemoryConfig, TextDelivery,
+    TurnEvent, TurnOutcome, TurnTextEvent,
 };
 use foundation_ai::types::{
     BoxModel, MessageRole, Messages, ModelId, ModelInteraction, ModelOutput, RoutableProvider,
@@ -787,6 +787,82 @@ async fn text_stream_turns_snapshots_into_new_text() {
         matches!(pieces.last(), Some(TurnTextEvent::Done(_))),
         "{pieces:?}"
     );
+}
+
+/// Complete: each event is the whole text so far, so a replacing client shows
+/// the message once.
+#[valtron_test]
+async fn text_messages_complete_gives_the_text_so_far() {
+    let mut mock = MockModelProvider::new();
+    mock.on_any(vec![mock_text("H"), mock_text("Hi"), mock_text("Hi there")]);
+    let pieces: Vec<TurnTextEvent> = session_with(mock)
+        .await
+        .run_turn_stream("hi")
+        .expect("turn runs")
+        .into_text_messages(TextDelivery::Complete)
+        .collect()
+        .await;
+    let texts: Vec<&str> = pieces
+        .iter()
+        .filter_map(|e| match e {
+            TurnTextEvent::Text(t) => Some(t.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, vec!["H", "Hi", "Hi there"], "{pieces:?}");
+    assert!(
+        matches!(pieces.last(), Some(TurnTextEvent::Done(_))),
+        "{pieces:?}"
+    );
+}
+
+/// Final: one text event with the whole message, then the terminal outcome.
+#[valtron_test]
+async fn text_messages_final_gives_one_message() {
+    let mut mock = MockModelProvider::new();
+    mock.on_any(vec![mock_text("H"), mock_text("Hi"), mock_text("Hi there")]);
+    let pieces: Vec<TurnTextEvent> = session_with(mock)
+        .await
+        .run_turn_stream("hi")
+        .expect("turn runs")
+        .into_text_messages(TextDelivery::Final)
+        .collect()
+        .await;
+    let texts: Vec<&str> = pieces
+        .iter()
+        .filter_map(|e| match e {
+            TurnTextEvent::Text(t) => Some(t.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, vec!["Hi there"], "{pieces:?}");
+    assert!(
+        matches!(pieces.last(), Some(TurnTextEvent::Done(_))),
+        "{pieces:?}"
+    );
+}
+
+/// Delta is the default: `into_text_stream` equals
+/// `into_text_messages(TextDelivery::Delta)`.
+#[valtron_test]
+async fn text_stream_is_the_delta_delivery() {
+    let mut mock = MockModelProvider::new();
+    mock.on_any(vec![mock_text("H"), mock_text("Hi"), mock_text("Hi there")]);
+    let pieces: Vec<TurnTextEvent> = session_with(mock)
+        .await
+        .run_turn_stream("hi")
+        .expect("turn runs")
+        .into_text_messages(TextDelivery::Delta)
+        .collect()
+        .await;
+    let texts: Vec<&str> = pieces
+        .iter()
+        .filter_map(|e| match e {
+            TurnTextEvent::Text(t) => Some(t.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, vec!["H", "i", " there"], "{pieces:?}");
 }
 
 /// A failing turn yields its partial text and then the `Failed` outcome, so a

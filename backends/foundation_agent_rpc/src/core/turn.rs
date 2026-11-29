@@ -16,7 +16,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
-use foundation_ai::agentic::{TurnEvent as ModelTurnEvent, TurnSummary};
+use foundation_ai::agentic::{
+    TextDelivery, TurnDeliveryStream, TurnEvent as ModelTurnEvent, TurnSummary,
+};
 use foundation_ai::types::UserModelContent;
 use foundation_compact::{Duration, Instant};
 use foundation_context::env::timer::TimerFuture;
@@ -225,10 +227,39 @@ where
     E: Stream<Item = ModelTurnEvent> + Send + 'static,
     G: Send + Unpin + 'static,
 {
+    guarded_turn_with(
+        events,
+        guard,
+        abort,
+        shutdown,
+        ctx,
+        limits,
+        TextDelivery::Delta,
+    )
+}
+
+/// [`guarded_turn`] with the text delivery of the caller.
+///
+/// `delivery` says what the wire carries: new text only
+/// ([`TextDelivery::Delta`]), the whole text so far ([`TextDelivery::Complete`])
+/// or the final message before the terminal event ([`TextDelivery::Final`]).
+pub fn guarded_turn_with<E, G>(
+    events: E,
+    guard: G,
+    abort: Arc<dyn Fn() + Send + Sync>,
+    shutdown: TurnShutdown,
+    ctx: Ctx,
+    limits: &TurnLimits,
+    delivery: TextDelivery,
+) -> TurnEventStream
+where
+    E: Stream<Item = ModelTurnEvent> + Send + 'static,
+    G: Send + Unpin + 'static,
+{
     let start = ctx.clock().now();
     let total = limits.max_duration.map(|max| start + max);
     Box::pin(GuardedTurn {
-        events: Box::pin(events),
+        events: Box::pin(TurnDeliveryStream::new(events, delivery)),
         guard: Some(guard),
         abort,
         shutdown,
@@ -241,7 +272,7 @@ where
 }
 
 struct GuardedTurn<E, G> {
-    events: Pin<Box<E>>,
+    events: Pin<Box<TurnDeliveryStream<E>>>,
     guard: Option<G>,
     abort: Arc<dyn Fn() + Send + Sync>,
     shutdown: TurnShutdown,
