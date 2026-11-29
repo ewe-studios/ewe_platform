@@ -128,7 +128,7 @@ Make and mise dispatch those operations to the same task set.
 | --- | --- | --- |
 | Linux release archives | The default image built the protocol compiler archive and ran it with protoc. The older hosted release copied a missing `testbed` path after compilation. The current task selects Cargo-reported executable paths. Local metadata confirms seven configured default packages and two CUDA packages with binary targets. | Build the complete default selection on a clean hosted release runner. Verify installation from its archives. |
 | Graphics processor archive | The release workflow has an optional CUDA selection. The owner defers its hosted dispatch and uploads. | Keep hardware execution and publication deferred. |
-| Guest first stage | The workflow installs the pinned task runner on the host. The host runs the guest shell over Secure Shell (SSH). Local fixtures cover guest commands and runner startup. | Verify a clean guest without Cargo or a checkout. Confirm whether the first-stage tool belongs on the host or in the guest image. |
+| Guest first stage | The workflow installs the pinned task runner on the host. A fresh local install exposes both guest command entries. Local fixtures cover guest commands and runner startup. | Verify a clean guest without Cargo or a checkout. Confirm whether the first-stage tool belongs on the host or in the guest image. |
 | Native guest execution | The current hosted guest run skips macOS. The local host has no configured macOS guest. | Run guest commands and just-in-time runner startup on Apple hardware. [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) owns the Windows evidence. |
 | Legacy WebAssembly fixtures | The old aliases select the excluded `intro` package, absent integration paths, and removed runtime. No tracked caller uses them outside their Make and mise wrappers. | Keep the alias names. The owner selects restored outputs or migration diagnostics that name the current suite. |
 | Manual Cargo publishing | The typed task validates all supplied packages before it can start Cargo publish. It rejects `foundations_ext` in a nonwriting check. | The owner selects explicit package arguments or an approved default list. Preserve `make publish PACKAGES=...` and explicit mise arguments. |
@@ -147,10 +147,12 @@ CARGO_TARGET_DIR=/Volumes/Outside/cargo-target cargo test --locked --profile uat
 The macOS run passes 42 continuous integration tests and 20 task tests.
 The subsequent Foundation CI Rustdoc step fails with missing dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
 
+- Install the host runner into an empty directory with `cargo install --locked --offline --profile uat --path backends/foundation_ci --root <directory>`.
+  Run `foundation-ci --help` and both guest task help commands from that directory.
 - Run `cargo metadata --locked --offline --no-deps --format-version 1`. Check the default and CUDA package selections from `.github/workflows/release.yaml`.
 - Run `cargo metadata --offline --no-deps --format-version 1 --manifest-path examples/intro/Cargo.toml`. Cargo rejects the old example workspace path.
 - Run `foundation-ci task run workspace:publish foundations_ext --dry-run`. The task reports an invalid package selection and exits with status 1.
-- Run `bash -n scripts/gen_gcp_apis.sh scripts/gen_all_gcp.sh`. The shell accepts both wrappers.
+- Run `bash -n scripts/gen_gcp_apis.sh` and `bash -n scripts/gen_all_gcp.sh`. The shell accepts both wrappers.
 - Run `ewe_platform task run codegen:generate gcp/abusiveexperiencereport --features --dry-run`. The generator rejects the input before any output changes.
 
 Public browser package installation and both public Native UI starter jobs pass.
@@ -158,7 +160,6 @@ These results cover those published products. The generic binary installation ga
 [Hosted starter verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46265566561)
 
 Specification 91 owns native Windows resource staging.
-
 
 #### Proposed closure checks
 

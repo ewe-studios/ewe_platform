@@ -18,6 +18,7 @@ The current archive test uses the executable paths that Cargo reports and checks
 
 The guest workflow installs its task runner on the host.
 The guest uses its preinstalled shell for remote commands.
+A fresh local host install exposes both guest task commands outside the repository.
 The local SSH fixtures check command and runner behavior. A fresh macOS guest still needs its own check.
 The pinned local Rustdoc run finds dependency archives and separate metadata files. It still reports missing crates.
 The integration tests pass before Rustdoc starts. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
