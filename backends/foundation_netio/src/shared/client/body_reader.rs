@@ -38,7 +38,7 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use foundation_core::extensions::result_ext::{BoxedError, SendableBoxedError};
-use foundation_core::io::readers::{Data, DataBytesIterator};
+use foundation_core::io::readers::Data;
 use foundation_core::valtron::{
     self, BoxedSendableDataIterator, BoxedSendableIterator, CollectionState, EngineTask,
     SplitCollectorMapObserver, SplitUntilObserverMap, Stream, TaskIteratorExt,
@@ -75,6 +75,12 @@ pub enum StringBodyError {
     /// Nested iterator error (chunked/line streams) - error message preserved
     #[display("stream iterator error: {_0}")]
     StreamIteratorError(Box<str>),
+    /// The body has no bytes yet.
+    ///
+    /// A synchronous reader cannot wait. The caller parks on the body wake
+    /// source and reads again (issue #1357).
+    #[display("the body would block: no bytes are ready")]
+    WouldBlock,
 }
 
 impl std::error::Error for StringBodyError {}
@@ -100,9 +106,30 @@ pub enum BodyReaderError {
     /// Nested iterator error (chunked/line streams) - error message preserved
     #[display("stream iterator error: {_0}")]
     StreamIteratorError(Box<str>),
+    /// The body has no bytes yet.
+    ///
+    /// A synchronous reader cannot wait. The caller parks on the body wake
+    /// source and reads again (issue #1357).
+    #[display("the body would block: no bytes are ready")]
+    WouldBlock,
 }
 
 impl std::error::Error for BodyReaderError {}
+
+/// Map a byte-reader error to the string-reader error type.
+fn string_error(error: BodyReaderError) -> StringBodyError {
+    match error {
+        BodyReaderError::StreamRead(error) => StringBodyError::StreamRead(error),
+        BodyReaderError::NoBody => StringBodyError::NoBody,
+        BodyReaderError::WouldBlock => StringBodyError::WouldBlock,
+        BodyReaderError::UnexpectedVariant => {
+            StringBodyError::StreamIteratorError("unexpected body variant".into())
+        }
+        BodyReaderError::StreamIteratorError(message) => {
+            StringBodyError::StreamIteratorError(message)
+        }
+    }
+}
 
 /// Errors for JSON parsing.
 ///
@@ -141,6 +168,153 @@ pub enum ProcessStreamResult {
     StoppedByCallback,
     /// No body to process
     NoBody,
+}
+
+// ============================================================================
+// Retry-safe chunk collection (issue #1357)
+// ============================================================================
+
+/// Collect `Data` chunks until the iterator ends or reports a retry.
+///
+/// WHY: `DataBytesIterator` loops at once on `Data::Retry`. On wasm the body
+/// is a `WasmByteStream` that the JavaScript event loop fills, so that loop
+/// never returns and burns the Worker central processing unit (CPU) budget.
+///
+/// WHAT: Returns the bytes read so far and, on a retry or a stream error, the
+/// reason. A retry stops the read at once; the bytes already read stay valid.
+///
+/// HOW: One pass over the inner iterator. It never loops on `Data::Retry`.
+fn collect_data_until_block<I>(iter: I) -> (Vec<u8>, Option<BodyReaderError>)
+where
+    I: Iterator<Item = Result<Data, BoxedError>>,
+{
+    let mut iter = iter;
+    let mut bytes = Vec::new();
+    loop {
+        match iter.next() {
+            None => return (bytes, None),
+            Some(Ok(Data::Bytes(chunk))) => bytes.extend_from_slice(&chunk),
+            Some(Ok(Data::Retry)) => return (bytes, Some(BodyReaderError::WouldBlock)),
+            Some(Err(error)) if is_would_block(&*error) => {
+                return (bytes, Some(BodyReaderError::WouldBlock))
+            }
+            Some(Err(error)) => {
+                return (
+                    bytes,
+                    Some(BodyReaderError::StreamIteratorError(
+                        error.to_string().into_boxed_str(),
+                    )),
+                )
+            }
+        }
+    }
+}
+
+/// Collect `Data` chunks, returning an error when the body would block.
+fn collect_data_strict<I>(iter: I) -> Result<Vec<u8>, BodyReaderError>
+where
+    I: Iterator<Item = Result<Data, BoxedError>>,
+{
+    match collect_data_until_block(iter) {
+        (bytes, None) => Ok(bytes),
+        (_, Some(error)) => Err(error),
+    }
+}
+
+/// Collect every body variant until it ends, or until it would block.
+///
+/// A retry or a "nothing yet" stream error stops the read and is returned.
+/// `Text`, `Bytes` and `None` never wait.
+fn collect_body_until_block(body: SendSafeBody) -> (Vec<u8>, Option<BodyReaderError>) {
+    match body {
+        SendSafeBody::Text(text) => (text.into_bytes(), None),
+        SendSafeBody::Bytes(bytes) => (bytes, None),
+        SendSafeBody::None => (Vec::new(), None),
+        SendSafeBody::Stream(opt_iter) => {
+            opt_iter.map_or_else(|| (Vec::new(), None), collect_data_until_block)
+        }
+        SendSafeBody::ChunkedStream(opt_iter) => {
+            let Some(iter) = opt_iter else {
+                return (Vec::new(), None);
+            };
+            let mut bytes = Vec::new();
+            for item in iter {
+                match item {
+                    Ok(ChunkedData::Data(chunk, _)) => bytes.extend_from_slice(&chunk),
+                    Ok(ChunkedData::Trailers(_)) => {}
+                    Ok(ChunkedData::DataEnded) => return (bytes, None),
+                    Err(error) if is_would_block(&*error) => {
+                        return (bytes, Some(BodyReaderError::WouldBlock))
+                    }
+                    Err(error) => {
+                        return (
+                            bytes,
+                            Some(BodyReaderError::StreamIteratorError(
+                                error.to_string().into_boxed_str(),
+                            )),
+                        )
+                    }
+                }
+            }
+            (bytes, None)
+        }
+        SendSafeBody::LineFeedStream(opt_iter) => {
+            let Some(iter) = opt_iter else {
+                return (Vec::new(), None);
+            };
+            let mut bytes = Vec::new();
+            for item in iter {
+                match item {
+                    Ok(LineFeed::Line(line)) => {
+                        bytes.extend_from_slice(line.as_bytes());
+                        bytes.push(b'\n');
+                    }
+                    Ok(LineFeed::SKIP | LineFeed::END) => {}
+                    Err(error) if is_would_block(&*error) => {
+                        return (bytes, Some(BodyReaderError::WouldBlock))
+                    }
+                    Err(error) => {
+                        return (
+                            bytes,
+                            Some(BodyReaderError::StreamIteratorError(
+                                error.to_string().into_boxed_str(),
+                            )),
+                        )
+                    }
+                }
+            }
+            (bytes, None)
+        }
+        SendSafeBody::SseStream(opt_iter) => {
+            let Some(iter) = opt_iter else {
+                return (Vec::new(), None);
+            };
+            let mut bytes = Vec::new();
+            for item in iter {
+                match item {
+                    Ok(parsed) => match parsed.event {
+                        Event::Message { data, .. } => {
+                            bytes.extend_from_slice(data.as_bytes());
+                            bytes.push(b'\n');
+                        }
+                        Event::Comment(_) | Event::Reconnect => {}
+                    },
+                    Err(error) if is_would_block(&*error) => {
+                        return (bytes, Some(BodyReaderError::WouldBlock))
+                    }
+                    Err(error) => {
+                        return (
+                            bytes,
+                            Some(BodyReaderError::StreamIteratorError(
+                                error.to_string().into_boxed_str(),
+                            )),
+                        )
+                    }
+                }
+            }
+            (bytes, None)
+        }
+    }
 }
 
 // ============================================================================
@@ -198,19 +372,10 @@ pub fn collect_string_strict(
                         String::from_utf8(b).map_err(StringBodyError::InvalidUtf8)
                     }
                     SendSafeBody::Stream(mut opt_iter) => {
-                        let mut bytes = Vec::new();
-                        if let Some(iter) = opt_iter.take() {
-                            for chunk_result in DataBytesIterator::new(iter) {
-                                match chunk_result {
-                                    Ok(data) => bytes.extend_from_slice(&data),
-                                    Err(e) => {
-                                        return Err(StringBodyError::StreamIteratorError(
-                                            e.to_string().into_boxed_str(),
-                                        ))
-                                    }
-                                }
-                            }
-                        }
+                        let bytes = match opt_iter.take() {
+                            Some(iter) => collect_data_strict(iter).map_err(string_error)?,
+                            None => Vec::new(),
+                        };
                         String::from_utf8(bytes).map_err(StringBodyError::InvalidUtf8)
                     }
                     SendSafeBody::ChunkedStream(mut opt_iter) => {
@@ -335,16 +500,7 @@ pub fn drain_stream_iterator_from_send_safe(body: SendSafeBody) -> Result<(), Bo
         SendSafeBody::Text(_) | SendSafeBody::Bytes(_) | SendSafeBody::None => Ok(()),
         SendSafeBody::Stream(mut opt_iter) => {
             if let Some(iter) = opt_iter.take() {
-                for chunk_result in DataBytesIterator::new(iter) {
-                    match chunk_result {
-                        Ok(_) => {}
-                        Err(e) => {
-                            return Err(BodyReaderError::StreamIteratorError(
-                                e.to_string().into_boxed_str(),
-                            ))
-                        }
-                    }
-                }
+                collect_data_strict(iter)?;
             }
             Ok(())
         }
@@ -464,16 +620,7 @@ pub fn collect_bytes_strict(
                     SendSafeBody::Bytes(b) => Ok(b),
                     SendSafeBody::Stream(mut opt_iter) => {
                         if let Some(iter) = opt_iter.take() {
-                            for chunk_result in DataBytesIterator::new(iter) {
-                                match chunk_result {
-                                    Ok(data) => bytes.extend_from_slice(&data),
-                                    Err(e) => {
-                                        return Err(BodyReaderError::StreamIteratorError(
-                                            e.to_string().into_boxed_str(),
-                                        ))
-                                    }
-                                }
-                            }
+                            bytes.extend(collect_data_strict(iter)?);
                         }
                         Ok(bytes)
                     }
@@ -624,14 +771,10 @@ pub fn collect_bytes_direct(
                 SendSafeBody::Bytes(b) => return b,
                 SendSafeBody::Stream(mut opt_iter) => {
                     if let Some(iter) = opt_iter.take() {
-                        for chunk_result in DataBytesIterator::new(iter) {
-                            match chunk_result {
-                                Ok(data) => bytes.extend_from_slice(&data),
-                                Err(e) => {
-                                    tracing::warn!("Stream error during byte collection: {e}");
-                                    break;
-                                }
-                            }
+                        let (chunk_bytes, error) = collect_data_until_block(iter);
+                        bytes.extend_from_slice(&chunk_bytes);
+                        if let Some(error) = error {
+                            tracing::warn!("Stream error during byte collection: {error}");
                         }
                     }
                     return bytes;
@@ -706,21 +849,15 @@ pub fn collect_bytes_direct(
 // ============================================================================
 
 /// Process a stream iterator, collecting bytes into a Vec.
-/// Handles Data-exposing iterators by wrapping with `DataBytesIterator`.
+/// A retry stops the read and keeps the bytes read so far (issue #1357).
 #[must_use]
 pub fn collect_from_stream<I>(iter: I) -> Vec<u8>
 where
     I: Iterator<Item = Result<Data, BoxedError>>,
 {
-    let mut bytes = Vec::new();
-    for chunk_result in DataBytesIterator::new(iter) {
-        match chunk_result {
-            Ok(data) => bytes.extend_from_slice(&data),
-            Err(e) => {
-                tracing::warn!("Stream error during byte collection: {e}");
-                break;
-            }
-        }
+    let (bytes, error) = collect_data_until_block(iter);
+    if let Some(error) = error {
+        tracing::warn!("Stream error during byte collection: {error}");
     }
     bytes
 }
@@ -838,7 +975,7 @@ where
 
 /// Process a stream iterator, writing bytes to a writer.
 /// Returns total bytes written or first error encountered.
-/// Handles Data-exposing iterators by wrapping with `DataBytesIterator`.
+/// A retry returns [`BodyReaderError::WouldBlock`] at once (issue #1357).
 ///
 /// # Errors
 ///
@@ -852,18 +989,27 @@ where
     W: std::io::Write,
 {
     let mut total_bytes: u64 = 0;
-    for chunk_result in DataBytesIterator::new(iter) {
-        match chunk_result {
-            Ok(data) => {
+    let mut iter = iter;
+    loop {
+        match iter.next() {
+            None => return Ok(total_bytes),
+            Some(Ok(Data::Bytes(data))) => {
                 writer.write_all(&data)?;
                 total_bytes += data.len() as u64;
             }
-            Err(e) => {
-                return Err(format!("Stream error during write: {e}").into());
+            // A synchronous writer cannot wait. Return the typed reason so the
+            // caller parks and writes again (issue #1357).
+            Some(Ok(Data::Retry)) => return Err(Box::new(BodyReaderError::WouldBlock)),
+            Some(Err(error)) if is_would_block(&*error) => {
+                return Err(Box::new(BodyReaderError::WouldBlock))
+            }
+            Some(Err(error)) => {
+                return Err(Box::new(BodyReaderError::StreamIteratorError(
+                    error.to_string().into_boxed_str(),
+                )));
             }
         }
     }
-    Ok(total_bytes)
 }
 
 /// Process a chunked stream iterator, writing bytes to a writer.
@@ -964,31 +1110,13 @@ where
 /// ```
 #[tracing::instrument]
 pub fn collect_bytes_from_send_safe(body: SendSafeBody) -> Vec<u8> {
-    match body {
-        SendSafeBody::Text(t) => t.into_bytes(),
-        SendSafeBody::Bytes(b) => b,
-        SendSafeBody::None => Vec::new(),
-        SendSafeBody::Stream(mut opt_iter) => {
-            tracing::trace!("Pulling bytes from SendSafeBody::Stream");
-            opt_iter.take().map_or(Vec::new(), collect_from_stream)
-        }
-        SendSafeBody::ChunkedStream(mut opt_iter) => {
-            tracing::trace!("Pulling bytes from SendSafeBody::ChunkedStream");
-            opt_iter
-                .take()
-                .map_or(Vec::new(), collect_from_chunked_stream)
-        }
-        SendSafeBody::LineFeedStream(mut opt_iter) => {
-            tracing::trace!("Pulling bytes from SendSafeBody::LineFeedStream");
-            opt_iter
-                .take()
-                .map_or(Vec::new(), collect_from_linefeed_stream)
-        }
-        SendSafeBody::SseStream(mut opt_iter) => {
-            tracing::trace!("Pulling bytes from SendSafeBody::SseStream");
-            opt_iter.take().map_or(Vec::new(), collect_from_sse_stream)
-        }
+    // A body that would block stops the read. This function cannot wait, so it
+    // returns the bytes it has and logs the reason (issue #1357).
+    let (bytes, error) = collect_body_until_block(body);
+    if let Some(error) = error {
+        tracing::debug!("body read stopped before the end: {error}");
     }
+    bytes
 }
 
 /// Collect response body as String directly from a `SendSafeBody`.
@@ -1021,9 +1149,14 @@ pub fn collect_bytes_from_send_safe(body: SendSafeBody) -> Vec<u8> {
 ///
 /// # Errors
 ///
-/// Returns an error if the operation fails.
+/// Returns [`StringBodyError::WouldBlock`] when the body has no bytes yet. A
+/// synchronous call cannot wait, so the caller parks on the body wake source
+/// and reads again instead of spinning (issue #1357).
 pub fn collect_strings_from_send_safe(body: SendSafeBody) -> Result<String, StringBodyError> {
-    let collected = collect_bytes_from_send_safe(body);
+    let (collected, error) = collect_body_until_block(body);
+    if let Some(error) = error {
+        return Err(string_error(error));
+    }
     String::from_utf8(collected).map_err(StringBodyError::InvalidUtf8)
 }
 
@@ -1436,17 +1569,24 @@ where
                         }
                     }
                     SendSafeBody::Stream(mut opt_iter) => {
-                        if let Some(iter) = opt_iter.take() {
-                            for chunk_result in DataBytesIterator::new(iter) {
-                                match chunk_result {
-                                    Ok(data) => {
+                        if let Some(mut iter) = opt_iter.take() {
+                            loop {
+                                match iter.next() {
+                                    None => break,
+                                    Some(Ok(Data::Bytes(data))) => {
                                         if !processor(&data) {
                                             return Ok(ProcessStreamResult::StoppedByCallback);
                                         }
                                     }
-                                    Err(e) => {
+                                    Some(Ok(Data::Retry)) => {
+                                        return Err(BodyReaderError::WouldBlock)
+                                    }
+                                    Some(Err(error)) if is_would_block(&*error) => {
+                                        return Err(BodyReaderError::WouldBlock)
+                                    }
+                                    Some(Err(error)) => {
                                         return Err(BodyReaderError::StreamIteratorError(
-                                            e.to_string().into_boxed_str(),
+                                            error.to_string().into_boxed_str(),
                                         ))
                                     }
                                 }
@@ -1681,14 +1821,24 @@ pub fn try_collect_bytes(body: SendSafeBody) -> Result<Vec<u8>, BoxedError> {
             let Some(iter) = opt_iter.take() else {
                 return Ok(Vec::new());
             };
+            // A retry is "no bytes yet", not the end of the body. A synchronous
+            // caller cannot wait, so it gets the typed reason and parks
+            // (issue #1357). It must not absorb the retry in a loop. Every
+            // other error stays unchanged, so a content-length failure keeps
+            // its type for `downcast_ref`.
+            let mut iter = iter;
             let mut buf = Vec::new();
-            for item in iter {
-                match item? {
-                    Data::Bytes(bytes) => buf.extend_from_slice(&bytes),
-                    Data::Retry => {}
+            loop {
+                match iter.next() {
+                    None => return Ok(buf),
+                    Some(Ok(Data::Bytes(bytes))) => buf.extend_from_slice(&bytes),
+                    Some(Ok(Data::Retry)) => return Err(Box::new(BodyReaderError::WouldBlock)),
+                    Some(Err(error)) if is_would_block(&*error) => {
+                        return Err(Box::new(BodyReaderError::WouldBlock))
+                    }
+                    Some(Err(error)) => return Err(error),
                 }
             }
-            Ok(buf)
         }
         SendSafeBody::ChunkedStream(mut opt_iter) => {
             let Some(iter) = opt_iter.take() else {

@@ -32,6 +32,7 @@ use wasm_bindgen_futures::JsFuture;
 
 use super::host_future::InlineHostFuture;
 use crate::event_source::ParseResult;
+use crate::shared::client::body_reader::ReadWakeSource;
 use crate::shared::client::http_client::SseProgress;
 use crate::shared::client::queue_reader::{QueueReader, QueueSseEvents};
 use crate::shared::http::HttpClientError;
@@ -169,6 +170,41 @@ impl WasmByteStream {
             self.state.wake.fire();
         }
         WakeResult::Successful
+    }
+
+    /// A readiness source for an async consumer of these bytes.
+    ///
+    /// The source registers the calling waker on the shared read registry. The
+    /// read loop fires that registry when a chunk, an error or the end arrives,
+    /// so `AsyncSendSafeBody` parks instead of self-waking (issue #1357).
+    ///
+    /// The method registers first and then checks the queue and the settled
+    /// flag, so a chunk or promise that arrived before the call is not missed.
+    #[must_use]
+    pub fn read_wake_source(&self) -> ReadWakeSource {
+        let wake = foundation_compact::SendWrapper::new(Arc::clone(&self.state.wake));
+        let queue = Arc::clone(&self.state.queue);
+        let done = Arc::clone(&self.state.done);
+        let error = Arc::clone(&self.state.error);
+        let settled = self
+            .reader_future
+            .as_ref()
+            .map(InlineHostFuture::settled_flag);
+        Arc::new(move |waker: &core::task::Waker| {
+            let waker = waker.clone();
+            wake.register(Box::new(move || waker.wake_by_ref()));
+            let has_error = error.lock().is_ok_and(|slot| slot.is_some());
+            if has_error
+                || !queue.is_empty()
+                || done.load(Ordering::Acquire)
+                || settled
+                    .as_ref()
+                    .is_some_and(|flag| flag.load(core::sync::atomic::Ordering::SeqCst))
+            {
+                wake.fire();
+            }
+            true
+        })
     }
 
     /// The same bytes as a `std::io::Read`, for the server-sent event parser.

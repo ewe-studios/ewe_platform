@@ -20,7 +20,8 @@ use std::rc::Rc;
 use foundation_core::url::Uri;
 use foundation_core::valtron::Stream;
 use foundation_netio::shared::client::body_reader::{
-    SendSafeBodyBytesItem, SendSafeBodyBytesIterator,
+    collect_bytes_async, collect_bytes_from_send_safe, AsyncSendSafeBody, SendSafeBodyBytesItem,
+    SendSafeBodyBytesIterator,
 };
 use foundation_netio::shared::client::{ClientConfig, HttpClient, PreparedRequest};
 use foundation_netio::shared::http::{Extensions, SendSafeBody, SimpleHeaders, SimpleMethod};
@@ -227,4 +228,43 @@ async fn cancel_drops_source() {
         yield_now().await;
     }
     panic!("the source never saw the cancel");
+}
+
+// ============================================================================
+// Issue #1357: a synchronous collector must not spin on a wasm body
+// ============================================================================
+
+/// The synchronous collector returns at once when the host promise has not
+/// filled the queue. The old collector looped on `Data::Retry` and never
+/// returned, which burned the Worker central processing unit (CPU) budget.
+#[wasm_bindgen_test]
+async fn sync_collector_does_not_spin_on_an_unfilled_wasm_body() {
+    let cancelled = Rc::new(Cell::new(false));
+    let stream = counting_stream(4, 8, cancelled);
+    let bytes = WasmByteStream::new(stream, 16, None);
+    let body = SendSafeBody::Stream(Some(Box::new(bytes)));
+
+    // The read promise settles only on the host event loop, which cannot run
+    // inside this synchronous call.
+    let collected = collect_bytes_from_send_safe(body);
+    assert!(
+        collected.is_empty(),
+        "no chunk is ready before the event loop runs"
+    );
+}
+
+/// The async collector parks on the body wake source and reads every chunk.
+/// Without the attached source it self-wakes, another busy loop.
+#[wasm_bindgen_test]
+async fn async_collector_parks_on_the_wasm_body_and_reads_it() {
+    let cancelled = Rc::new(Cell::new(false));
+    let stream = counting_stream(4, 8, cancelled);
+    let bytes = WasmByteStream::new(stream, 16, None);
+    let source = bytes.read_wake_source();
+    let body =
+        AsyncSendSafeBody::from(SendSafeBody::Stream(Some(Box::new(bytes)))).with_read_wake(source);
+
+    let collected = collect_bytes_async(body).await.expect("the body reads");
+    assert_eq!(collected.len(), 32);
+    assert!(collected.iter().all(|byte| *byte == 7));
 }

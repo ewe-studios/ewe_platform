@@ -27,9 +27,17 @@ use crate::types::base_types::{
     ModelStreamBox, ModelUsageCosting, StopReason, TextContent, ToolFormatter, UsageReport,
     UserModelContent,
 };
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
 use foundation_auth::{AuthCredential, ConfidentialText};
+use foundation_compact::SendWrapper;
 use foundation_context::Ctx;
-use foundation_core::valtron::{Stream, StreamSpread};
+use foundation_core::valtron::{
+    execute, from_future, DrivenStreamIterator, FutureTask, Stream, StreamSpread, WakeCallback,
+    WakeResult, WakeableStream,
+};
 use foundation_netio::event_source::{Event, ParseResult};
 use foundation_netio::shared::client::{
     body_reader::{collect_bytes_bounded, collect_string_async, collect_strings_from_send_safe},
@@ -741,19 +749,35 @@ impl WorkersAiStream {
 // Workers AI API Request/Response Types
 // ============================================================================
 
+/// One chat message of a Workers AI run.
 #[derive(Debug, Clone, Serialize)]
-struct WorkersAiMessage {
-    role: String,
-    content: String,
+pub struct AiBindingMessage {
+    /// The role: `system`, `user` or `assistant`.
+    pub role: String,
+    /// The message text.
+    pub content: String,
 }
 
+/// The input of one Workers AI run.
+///
+/// WHY: a typed value, not a `serde_json::Value`. The Worker binding
+/// serializes its input with `serde_wasm_bindgen`, which turns a JSON map into
+/// a JavaScript `Map`. The model schema reads a plain object, so a `Map` fails
+/// its `oneOf` check. A struct becomes an object.
+///
+/// WHAT: the OpenAI-compatible `{messages, stream, max_tokens}` shape that both
+/// the REST provider and the binding send.
 #[derive(Debug, Clone, Serialize)]
-struct WorkersAiRunRequest {
-    messages: Vec<WorkersAiMessage>,
+pub struct AiBindingInput {
+    /// The conversation messages.
+    pub messages: Vec<AiBindingMessage>,
+    /// Whether the answer streams. The binding answers one whole text, so it
+    /// passes `false`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    stream: Option<bool>,
+    pub stream: Option<bool>,
+    /// The answer token cap, when the caller set one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    max_tokens: Option<usize>,
+    pub max_tokens: Option<usize>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -781,7 +805,7 @@ fn build_run_request(
     interaction: &ModelInteraction,
     params: &ModelParams,
     streaming: bool,
-) -> WorkersAiRunRequest {
+) -> AiBindingInput {
     let mut messages = Vec::new();
 
     let system_content = match (&interaction.system_prompt, &interaction.soul) {
@@ -792,7 +816,7 @@ fn build_run_request(
     };
     if let Some(content) = system_content {
         if !content.is_empty() {
-            messages.push(WorkersAiMessage {
+            messages.push(AiBindingMessage {
                 role: String::from("system"),
                 content,
             });
@@ -804,14 +828,14 @@ fn build_run_request(
             Messages::User {
                 content: UserModelContent::Text(tc),
                 ..
-            } => messages.push(WorkersAiMessage {
+            } => messages.push(AiBindingMessage {
                 role: String::from("user"),
                 content: tc.content.clone(),
             }),
             Messages::Assistant {
                 content: ModelOutput::Text(tc),
                 ..
-            } => messages.push(WorkersAiMessage {
+            } => messages.push(AiBindingMessage {
                 role: String::from("assistant"),
                 content: tc.content.clone(),
             }),
@@ -821,7 +845,7 @@ fn build_run_request(
         }
     }
 
-    WorkersAiRunRequest {
+    AiBindingInput {
         messages,
         stream: Some(streaming),
         max_tokens: if params.max_tokens > 0 {
@@ -854,5 +878,315 @@ fn assistant_message(
         error_detail,
         signature: None,
         metadata: None,
+    }
+}
+
+// ============================================================================
+// Cloudflare Worker `AI` binding (issue #1359)
+// ============================================================================
+
+/// A Cloudflare Worker `AI` binding.
+///
+/// WHY: a Worker that binds `AI` runs a model turn inside the Worker. It needs
+/// no account id and no API token. This trait keeps every `worker` type out of
+/// `foundation_ai`: a Worker host implements it over `worker::Ai`, and a test
+/// implements it with a fake.
+///
+/// WHAT: one async call, [`AiBinding::run`], that takes a model name and an
+/// [`AiBindingInput`] and returns the answer text.
+///
+/// HOW: the host adapter awaits `ai.run(model, input)` on the Worker coroutine
+/// and returns `result.response`. The input is a typed struct, because the
+/// binding serializes it into a JavaScript object and a JSON map becomes a
+/// `Map` that the model schema refuses. The future must be `Send` on native.
+/// On wasm a `!Send` JavaScript future goes inside
+/// [`foundation_compact::SendWrapper`].
+#[async_trait::async_trait]
+pub trait AiBinding: Send + Sync {
+    /// Run `model` with `input` and return its answer text.
+    ///
+    /// # Errors
+    ///
+    /// Returns the platform message when the binding refuses the run.
+    async fn run(&self, model: &str, input: AiBindingInput) -> Result<String, String>;
+}
+
+/// Configuration for [`BindingAiProvider`].
+///
+/// The binding is the credential: the Worker already holds the `AI` binding, so
+/// this config carries no token, account id or base URL.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BindingAiConfig;
+
+impl AuthProvider for BindingAiConfig {
+    fn auth(&self) -> Option<&AuthCredential> {
+        None
+    }
+}
+
+/// A [`ModelProvider`] over a Worker `AI` binding.
+///
+/// The provider is generic over [`AiBinding`], so core logic never names a
+/// `worker` type and a test swaps in a fake.
+pub struct BindingAiProvider<B: AiBinding> {
+    binding: Arc<B>,
+    ctx: Ctx,
+}
+
+impl<B: AiBinding> BindingAiProvider<B> {
+    /// A provider over `binding`. Every message it emits reads its clock from
+    /// `ctx`.
+    #[must_use]
+    pub fn new(binding: Arc<B>, ctx: Ctx) -> Self {
+        Self { binding, ctx }
+    }
+
+    fn model(&self, model_id: ModelId) -> BindingAiModel<B> {
+        let model_name = model_id_to_string(&model_id);
+        BindingAiModel {
+            binding: Arc::clone(&self.binding),
+            model_id,
+            model_name,
+            ctx: self.ctx.clone(),
+        }
+    }
+}
+
+impl<B: AiBinding + 'static> ModelProvider for BindingAiProvider<B> {
+    type Config = BindingAiConfig;
+    type Model = BindingAiModel<B>;
+
+    fn create(self, _config: Option<Self::Config>) -> ModelProviderResult<Self> {
+        Ok(self)
+    }
+
+    fn describe(&self) -> ModelProviderResult<ModelProviderDescriptor> {
+        Ok(binding_descriptor())
+    }
+
+    fn get_model(&self, model_id: ModelId) -> ModelProviderResult<Self::Model> {
+        Ok(self.model(model_id))
+    }
+
+    fn get_model_by_spec(&self, spec: ModelSpec) -> ModelProviderResult<Self::Model> {
+        Ok(self.model(spec.id))
+    }
+
+    fn get_one(&self, model_id: ModelId) -> ModelProviderResult<ModelSpec> {
+        Ok(binding_spec(model_id))
+    }
+
+    fn get_all(&self, model_id: ModelId) -> ModelProviderResult<Vec<ModelSpec>> {
+        // A binding names models by a known string (for example
+        // `@cf/meta/llama-3.1-8b-instruct`), not by a fetched catalogue.
+        Ok(vec![binding_spec(model_id)])
+    }
+}
+
+/// The descriptor of the binding provider.
+fn binding_descriptor() -> ModelProviderDescriptor {
+    ModelProviderDescriptor {
+        id: WORKERS_AI_PROVIDER_ID,
+        name: "Workers AI",
+        reasoning: false,
+        api: ModelAPI::Custom(WORKERS_AI_PROVIDER_ID.to_string()),
+        provider: ModelProviders::Custom(WORKERS_AI_PROVIDER_ID.to_string()),
+        base_url: None,
+        inputs: MessageType::Text,
+        cost: ModelUsageCosting::default(),
+        context_window: 0,
+        max_tokens: 0,
+    }
+}
+
+/// A pass-through spec for one binding model name.
+fn binding_spec(model_id: ModelId) -> ModelSpec {
+    let name = model_id_to_string(&model_id);
+    ModelSpec {
+        name,
+        id: model_id,
+        devices: None,
+        model_location: None,
+        lora_location: None,
+    }
+}
+
+/// A model handle that drives one Worker `AI` binding.
+pub struct BindingAiModel<B: AiBinding> {
+    binding: Arc<B>,
+    model_id: ModelId,
+    model_name: String,
+    ctx: Ctx,
+}
+
+impl<B: AiBinding> BindingAiModel<B> {
+    /// Build the binding input from an interaction.
+    fn request(&self, interaction: &ModelInteraction, params: &ModelParams) -> AiBindingInput {
+        build_run_request(interaction, params, false)
+    }
+}
+
+#[async_trait::async_trait]
+impl<B: AiBinding + 'static> Model for BindingAiModel<B> {
+    fn tool_formatter(&self) -> Box<dyn ToolFormatter> {
+        // Workers AI tool calling is OpenAI-compatible.
+        Box::new(OpenAIFormatter)
+    }
+
+    fn spec(&self) -> ModelSpec {
+        binding_spec(self.model_id.clone())
+    }
+
+    fn descriptor(&self) -> Option<ModelProviderDescriptor> {
+        Some(binding_descriptor())
+    }
+
+    fn costing(&self) -> GenerationResult<UsageReport> {
+        Ok(empty_usage_report())
+    }
+
+    fn generate(
+        &self,
+        _interaction: ModelInteraction,
+        _specs: Option<ModelParams>,
+    ) -> GenerationResult<Vec<Messages>> {
+        // A synchronous call cannot wait on a binding promise that settles on
+        // the Worker coroutine.
+        Err(GenerationError::Generic(
+            "the Workers AI binding is asynchronous; call generate_async or stream".into(),
+        ))
+    }
+
+    async fn generate_async(
+        &self,
+        interaction: ModelInteraction,
+        specs: Option<ModelParams>,
+    ) -> GenerationResult<Vec<Messages>> {
+        let params = specs.unwrap_or_default();
+        let input = self.request(&interaction, &params);
+        let text = self
+            .binding
+            .run(&self.model_name, input)
+            .await
+            .map_err(|e| GenerationError::Backend(format!("Workers AI binding failed: {e}")))?;
+        Ok(vec![assistant_message(
+            &self.ctx,
+            &self.model_id,
+            text,
+            StopReason::Stop,
+            None,
+        )])
+    }
+
+    fn stream(
+        &self,
+        interaction: ModelInteraction,
+        specs: Option<ModelParams>,
+    ) -> GenerationResult<ModelStreamBox> {
+        let params = specs.unwrap_or_default();
+        let input = self.request(&interaction, &params);
+        let binding = Arc::clone(&self.binding);
+        let model_name = self.model_name.clone();
+        let future: BindingFuture = Box::pin(async move { binding.run(&model_name, input).await });
+        // The future settles on the Worker coroutine. Schedule it on valtron so
+        // the returned stream owns it and the parking adapters await it; this
+        // is not a detached task.
+        let driven = execute(from_future(future), None).map_err(|e| {
+            GenerationError::Backend(format!("the valtron executor is not available: {e}"))
+        })?;
+        Ok(Box::new(BindingAnswerStream {
+            inner: SendWrapper::new(driven),
+            ctx: self.ctx.clone(),
+            model_id: self.model_id.clone(),
+            done: false,
+        }))
+    }
+}
+
+/// The boxed future of one binding call.
+type BindingFuture = Pin<Box<dyn Future<Output = Result<String, String>> + Send + 'static>>;
+
+/// The valtron driver of one binding call.
+type BindingIterator = DrivenStreamIterator<FutureTask<BindingFuture>>;
+
+/// One model answer produced by a binding call.
+///
+/// The binding returns the whole answer, not deltas, so the stream yields one
+/// `Next` message and ends. `SendWrapper` keeps the value `Send` on wasm, where
+/// a host future may be `!Send`.
+struct BindingAnswerStream {
+    inner: SendWrapper<BindingIterator>,
+    ctx: Ctx,
+    model_id: ModelId,
+    done: bool,
+}
+
+impl Iterator for BindingAnswerStream {
+    type Item = Stream<Messages, ModelState>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        let item = self.inner.next()?;
+        Some(match item {
+            Stream::Next(Ok(text)) => {
+                self.done = true;
+                Stream::Next(assistant_message(
+                    &self.ctx,
+                    &self.model_id,
+                    text,
+                    StopReason::Stop,
+                    None,
+                ))
+            }
+            Stream::Next(Err(error)) => {
+                self.done = true;
+                Stream::Pending(ModelState::Error(error))
+            }
+            Stream::Pending(()) => Stream::Pending(ModelState::GeneratingTokens(None)),
+            Stream::Spread(items) => Stream::Spread(
+                items
+                    .into_iter()
+                    .map(|item| match item {
+                        StreamSpread::Done(Ok(text)) => StreamSpread::Done(assistant_message(
+                            &self.ctx,
+                            &self.model_id,
+                            text,
+                            StopReason::Stop,
+                            None,
+                        )),
+                        StreamSpread::Done(Err(error)) => {
+                            StreamSpread::Pending(ModelState::Error(error))
+                        }
+                        StreamSpread::Pending(()) => {
+                            StreamSpread::Pending(ModelState::GeneratingTokens(None))
+                        }
+                    })
+                    .collect(),
+            ),
+            Stream::Delayed(delay) => Stream::Delayed(delay),
+            Stream::Init => Stream::Init,
+            Stream::Ignore => Stream::Ignore,
+            Stream::Wait => Stream::Wait,
+        })
+    }
+}
+
+impl WakeableStream for BindingAnswerStream {
+    fn wake(&mut self, callback: WakeCallback) -> WakeResult {
+        self.inner.wake(callback)
+    }
+
+    fn drives_its_producer(&self) -> bool {
+        self.inner.drives_its_producer()
+    }
+
+    fn can_make_progress(&self) -> bool {
+        self.inner.can_make_progress()
+    }
+
+    fn announce(&mut self) {
+        self.inner.announce();
     }
 }
