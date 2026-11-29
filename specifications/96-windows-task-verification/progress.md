@@ -28,3 +28,14 @@ The default suite passes 19 tests. The second suite passes 24 tests.
 Both suites pass discovery, typed dispatch, one-argument paths, bounded streams, exit status, and full child-tree cancellation.
 The additional package and entry-point checks remain a separate gate.
 [Native Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/46289479646/job/141431971499)
+
+## Additional native package checks
+
+The scoped audit at `35c32d0d4` waits for an Ubuntu runner for its plan.
+The plan must finish before a Windows runner can start the Native UI package tests.
+[Scoped package audit](https://github.com/ewe-studios/ewe_platform/actions/runs/46292103431)
+
+The configured Windows recipes still exclude the macro and platform packages.
+The macro package cites [issue 531](https://github.com/ewe-studios/ewe_platform/issues/531).
+The platform package still cites [closed issue 526](https://github.com/ewe-studios/ewe_platform/issues/526).
+Keep the package and command-line checks open until an exact native run verifies them.
