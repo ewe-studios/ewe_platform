@@ -9,13 +9,14 @@
 #   repeat   how many times to run the test; the run stops at the first failure
 #   env      extra environment for the test
 
-# Issue #511: the Windows file watcher (completion port, safe unwatch).
-os = "windows"
+# Issue #829: the traced-child dup2 test. Measure 100 runs on a native amd64
+# Linux kernel before and after the fix.
+os = "linux"
 package = "foundation_nativeapis"
-args = "--features watcher-windows --test watcher"
-filter = ""
-repeat = 20
+args = "--features vfs-ptrace-nix,vfs-native --test ptrace_vfs"
+filter = "the_traced_child_dup2_closes_the_real_destination"
+repeat = 100
 
 [env]
+EWE_REQUIRE_PTRACE = "1"
 RUST_BACKTRACE = "1"
-RUST_LOG = "foundation_nativeapis=debug,info"
