@@ -75,6 +75,13 @@ pub enum AgentRpcError {
     /// The trusted-client store (SQL) failed.
     #[display("storage error: {_0}")]
     Storage(#[error(not(source))] String),
+    /// The host did not inject the key sealer that the history archive needs.
+    ///
+    /// The archive never writes plain records (owner decision 5). A host that
+    /// enables the archive must put an [`ArchiveSealer`](crate::core::archive::ArchiveSealer)
+    /// in its [`Ctx`](foundation_context::Ctx).
+    #[display("the history archive has no key sealer; the host did not inject one")]
+    ArchiveSealerMissing,
     /// Network / TLS transport failure.
     #[display("transport error: {_0}")]
     Transport(#[error(not(source))] String),
@@ -107,7 +114,9 @@ impl AgentRpcError {
             AgentRpcError::InstanceLimit(_) | AgentRpcError::RateLimited(_) => {
                 Code::ResourceExhausted
             }
-            AgentRpcError::Config(_) => Code::FailedPrecondition,
+            AgentRpcError::Config(_) | AgentRpcError::ArchiveSealerMissing => {
+                Code::FailedPrecondition
+            }
             AgentRpcError::Transport(_) | AgentRpcError::Shutdown => Code::Unavailable,
         }
     }

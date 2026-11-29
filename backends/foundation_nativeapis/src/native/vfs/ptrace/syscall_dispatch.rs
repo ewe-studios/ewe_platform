@@ -1279,17 +1279,35 @@ fn with_cloexec(mut entry: VirtualFdEntry, cloexec: bool) -> VirtualFdEntry {
 
 /// Whether `fd` is in `[0, RLIMIT_NOFILE)` for the tracee.
 ///
-/// A negative value (the register holds a sign-extended 64-bit number) and a
-/// value at or above the limit are outside the range. A limit that cannot be
-/// read rejects the number: the tracee is gone, so the kernel fails the call
-/// too.
+/// A negative value (the register holds a sign-extended 64-bit number) is
+/// outside the range. The tracee's own soft limit decides. A transient
+/// `/proc/<pid>/limits` failure falls back to the tracer's limit, and then
+/// accepts the number: a read failure must not turn a valid `dup2` into
+/// `EBADF`. A number at or above the limit the kernel will enforce is rejected
+/// by the kernel for the real syscalls the tracee runs.
 fn fd_number_in_range(pid: nix::unistd::Pid, fd: u64) -> bool {
     if (fd as i64) < 0 {
         return false;
     }
-    match tracee_nofile_limit(pid) {
+    match tracee_nofile_limit(pid).or_else(tracer_nofile_limit) {
         Some(limit) => fd < limit,
-        None => false,
+        None => true,
+    }
+}
+
+/// The tracer's own soft `RLIMIT_NOFILE`. It cannot fail in practice, and it
+/// is the closest stable value when the tracee's `/proc` entry is not readable.
+fn tracer_nofile_limit() -> Option<u64> {
+    let mut limit = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `getrlimit` writes one `rlimit` to the pointer.
+    let rc = unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) };
+    if rc == 0 {
+        Some(limit.rlim_cur as u64)
+    } else {
+        None
     }
 }
 

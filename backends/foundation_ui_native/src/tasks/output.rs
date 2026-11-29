@@ -150,7 +150,7 @@ struct Artifact {
 #[derive(Default)]
 struct ArtifactLines {
     pending: Vec<u8>,
-    found: Option<std::path::PathBuf>,
+    found: Vec<std::path::PathBuf>,
 }
 
 impl Artifact {
@@ -175,7 +175,12 @@ impl Artifact {
                     })
             };
             if let Some(path) = product {
-                lines.found = Some(std::path::PathBuf::from(path));
+                let path = std::path::PathBuf::from(path);
+                // One build command can report the same artifact twice. A
+                // build for several triples reports one artifact per triple.
+                if !lines.found.contains(&path) {
+                    lines.found.push(path);
+                }
             }
         }
         Ok(if reason == Some("compiler-message") {
@@ -239,6 +244,26 @@ pub async fn artifact(
     package: &str,
     extensions: &'static [&'static str],
 ) -> Result<std::path::PathBuf, TaskError> {
+    let mut found = artifacts(ctx, command, package, extensions).await?;
+    found
+        .pop()
+        .ok_or_else(|| TaskError::operation(format!("Cargo did not produce {package}")))
+}
+
+/// Find every package artifact in Cargo build messages.
+///
+/// One build command that compiles the package for several target triples
+/// reports one artifact for each triple. The paths are absolute, so they name
+/// the configured Cargo output directory without a guess.
+///
+/// # Errors
+/// Returns process failures, invalid messages, or a missing artifact error.
+pub async fn artifacts(
+    ctx: &TaskContext,
+    command: ProcessCommand,
+    package: &str,
+    extensions: &'static [&'static str],
+) -> Result<Vec<std::path::PathBuf>, TaskError> {
     let env = ctx.require::<super::NativeBuildEnv>()?;
     let output = Arc::new(Artifact {
         lines: Mutex::default(),
@@ -252,8 +277,11 @@ pub async fn artifact(
         .lines
         .lock()
         .map_err(|_| TaskError::operation("Artifact parser is unavailable"))?;
-    state
-        .found
-        .take()
-        .ok_or_else(|| TaskError::operation(format!("Cargo did not produce {package}")))
+    let found = std::mem::take(&mut state.found);
+    if found.is_empty() {
+        return Err(TaskError::operation(format!(
+            "Cargo did not produce {package}"
+        )));
+    }
+    Ok(found)
 }

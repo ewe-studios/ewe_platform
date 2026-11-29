@@ -25,7 +25,12 @@ async fn bindings(
     out: &Path,
 ) -> Result<PathBuf, TaskError> {
     let project = root.join(&lib.directory);
-    let target = project.join("target");
+    // Resolve the Cargo output directory once, in the context of the library
+    // manifest. Every command below sees the same absolute path, whether the
+    // host set `CARGO_TARGET_DIR` or the default applies.
+    let target = ctx
+        .require::<crate::tasks::NativeBuildEnv>()?
+        .target_dir(&project);
     ctx.exec(
         native_cargo(&project)
             .args([

@@ -37,6 +37,15 @@ pub fn read_tracee_string(pid: nix::unistd::Pid, addr: u64, max_len: usize) -> V
             break;
         }
 
+        // No readable byte and no NUL: the memory ends here. Report it; a loop
+        // that advances by zero bytes would never finish.
+        if chunk.is_empty() {
+            return Err(VfsError::Backend {
+                message: format!("tracee memory at {pos:#x} ended before a NUL byte"),
+            }
+            .into());
+        }
+
         buf.extend_from_slice(&chunk);
         pos += chunk.len() as u64;
     }
@@ -50,6 +59,9 @@ pub fn read_tracee_string(pid: nix::unistd::Pid, addr: u64, max_len: usize) -> V
 }
 
 /// Read a buffer from the tracee's memory.
+///
+/// # Errors
+/// [`VfsError::Backend`] when the read fails or returns no data.
 pub fn read_tracee_buf(pid: nix::unistd::Pid, addr: u64, len: usize) -> VfsResult<Vec<u8>> {
     let mut buf = vec![0u8; len];
     read_tracee_buf_raw(pid, addr, &mut buf)?;
@@ -57,6 +69,9 @@ pub fn read_tracee_buf(pid: nix::unistd::Pid, addr: u64, len: usize) -> VfsResul
 }
 
 /// Internal: read into a pre-allocated buffer.
+///
+/// `process_vm_readv` can be interrupted by a signal. Retry on `EINTR`: a
+/// transient signal must not turn a valid path read into a kernel fall-through.
 fn read_tracee_buf_raw(pid: nix::unistd::Pid, addr: u64, buf: &mut [u8]) -> VfsResult<usize> {
     if buf.is_empty() {
         return Ok(0);
@@ -72,62 +87,95 @@ fn read_tracee_buf_raw(pid: nix::unistd::Pid, addr: u64, buf: &mut [u8]) -> VfsR
         iov_len: local_iov.len(),
     };
 
-    let ret = unsafe {
-        process_vm_readv(
-            pid.as_raw(),
-            &local_iov_c,
-            1,
-            &remote_iov,
-            1,
-            0, // flags
-        )
-    };
-
-    match ret {
-        -1 => Err(VfsError::Backend {
-            message: format!("process_vm_readv failed at {addr:#x}: len={}", buf.len()),
+    loop {
+        let ret = unsafe {
+            process_vm_readv(
+                pid.as_raw(),
+                &raw const local_iov_c,
+                1,
+                &raw const remote_iov,
+                1,
+                0, // flags
+            )
+        };
+        match ret {
+            -1 if nix::errno::Errno::last() == nix::errno::Errno::EINTR => {}
+            -1 => {
+                let errno = nix::errno::Errno::last();
+                return Err(VfsError::Backend {
+                    message: format!(
+                        "process_vm_readv failed at {addr:#x}: len={}: {errno}",
+                        buf.len()
+                    ),
+                }
+                .into());
+            }
+            n if n < 0 => {
+                return Err(VfsError::Backend {
+                    message: format!("process_vm_readv returned negative: {n}"),
+                }
+                .into());
+            }
+            n => return Ok(n.cast_unsigned()),
         }
-        .into()),
-        n if n < 0 => Err(VfsError::Backend {
-            message: format!("process_vm_readv returned negative: {n}"),
-        }
-        .into()),
-        n => Ok(n as usize),
     }
 }
 
 /// Write a buffer to the tracee's memory.
+///
+/// `process_vm_writev` can write a short count and can be interrupted. Write
+/// the rest on the next call; a partial write must not corrupt a `stat` result
+/// or a path.
+///
+/// # Errors
+/// [`VfsError::Backend`] when the write fails or writes no data.
 pub fn write_tracee_buf(pid: nix::unistd::Pid, addr: u64, data: &[u8]) -> VfsResult<()> {
-    if data.is_empty() {
-        return Ok(());
-    }
+    let mut written = 0usize;
+    while written < data.len() {
+        let remaining = &data[written..];
+        let remote_iov = iovec {
+            iov_base: (addr + written as u64) as *mut _,
+            iov_len: remaining.len(),
+        };
+        let local_iov = IoSlice::new(remaining);
+        let local_iov_c = iovec {
+            iov_base: local_iov.as_ptr() as *mut _,
+            iov_len: local_iov.len(),
+        };
 
-    let remote_iov = iovec {
-        iov_base: addr as *mut _,
-        iov_len: data.len(),
-    };
-    let local_iov = IoSlice::new(data);
-    let local_iov_c = iovec {
-        iov_base: local_iov.as_ptr() as *mut _,
-        iov_len: local_iov.len(),
-    };
+        let ret = unsafe {
+            process_vm_writev(
+                pid.as_raw(),
+                &raw const local_iov_c,
+                1,
+                &raw const remote_iov,
+                1,
+                0,
+            )
+        };
 
-    let ret = unsafe { process_vm_writev(pid.as_raw(), &local_iov_c, 1, &remote_iov, 1, 0) };
-
-    match ret {
-        -1 => Err(VfsError::Backend {
-            message: format!("process_vm_writev failed at {addr:#x}: len={}", data.len()),
+        match ret {
+            -1 if nix::errno::Errno::last() == nix::errno::Errno::EINTR => {}
+            -1 => {
+                let errno = nix::errno::Errno::last();
+                return Err(VfsError::Backend {
+                    message: format!(
+                        "process_vm_writev failed at {addr:#x}: len={}: {errno}",
+                        data.len()
+                    ),
+                }
+                .into());
+            }
+            n if n <= 0 => {
+                return Err(VfsError::Backend {
+                    message: format!("process_vm_writev wrote no data: {n} of {}", data.len()),
+                }
+                .into());
+            }
+            n => written += n.cast_unsigned(),
         }
-        .into()),
-        n if (n as usize) < data.len() => Err(VfsError::Backend {
-            message: format!(
-                "process_vm_writev partial write: wrote {n} of {}",
-                data.len()
-            ),
-        }
-        .into()),
-        _ => Ok(()),
     }
+    Ok(())
 }
 
 /// The whole seconds of a timestamp since the Unix epoch.

@@ -1481,11 +1481,59 @@ fn the_traced_child_truncates_an_existing_virtual_file() {
 #[test]
 #[ntest::timeout(60_000)]
 fn the_traced_child_dup2_closes_the_real_destination() {
-    // The child inherits these pipe fds across fork and exec. `dest` is a real
-    // fd that the child `dup2`s a virtual fd over; `dup2(2)` must close it
-    // before it returns. The child reports the dup2 with one byte on the
-    // notification pipe, then blocks on the control pipe while the test checks
-    // its fd table.
+    run_dup2_scenario(0).unwrap();
+}
+
+#[test]
+#[ntest::timeout(120_000)]
+fn the_traced_child_dup2_is_stable_under_parallel_load() {
+    // Issue #829: the single test failed once in CI under load. Run the same
+    // scenario 100 times on four threads, so the fd layout and the tracer
+    // scheduling vary the way they do in the full, parallel suite.
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    const RUNS: u64 = 100;
+    const WORKERS: u64 = 4;
+
+    let next = Arc::new(AtomicU64::new(0));
+    let failures = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut workers = Vec::new();
+    for _ in 0..WORKERS {
+        let next = Arc::clone(&next);
+        let failures = Arc::clone(&failures);
+        workers.push(std::thread::spawn(move || loop {
+            let run = next.fetch_add(1, Ordering::AcqRel);
+            if run >= RUNS {
+                break;
+            }
+            if let Err(error) = run_dup2_scenario(7_000 + run) {
+                failures.lock().unwrap().push(format!("run {run}: {error}"));
+            }
+        }));
+    }
+    for worker in workers {
+        worker.join().expect("a stress worker panicked");
+    }
+    let failures = failures.lock().unwrap();
+    assert!(
+        failures.is_empty(),
+        "{} of {RUNS} runs failed: {failures:#?}",
+        failures.len()
+    );
+}
+
+/// Run the dup2 scenario once. `unique` names the child's error file.
+///
+/// The child inherits the pipe fds across fork and exec. `dest` is a real fd
+/// that the child `dup2`s a virtual fd over; `dup2(2)` must close it before it
+/// returns. The child reports the dup2 with one byte on the notification pipe,
+/// then blocks on the control pipe while the test checks its fd table.
+fn run_dup2_scenario(unique: u64) -> Result<(), String> {
+    if !std::path::Path::new("/bin/bash").is_file() {
+        return Err(
+            "/bin/bash is required: dash parses a multi-digit descriptor as a command".to_string(),
+        );
+    }
     let i = NixInterceptor::new();
     let fs = MemoryFs::new(foundation_context::Ctx::fixed(std::sync::Arc::new(
         foundation_context::MonotonicClock::new(),
@@ -1504,27 +1552,30 @@ fn the_traced_child_dup2_closes_the_real_destination() {
         "the test destination {dest} must be a real fd number"
     );
 
-    // No other fd of the test shares the slot where the virtual file lands.
-    let slot = [
-        dest, dest_peer, note_read, note_write, ctrl_read, ctrl_write,
-    ]
-    .into_iter()
-    .max()
-    .unwrap()
-        + 1;
-
-    // The shell runs each redirection as `dup2(2)`: the virtual file lands on
-    // `slot`, then on `dest`, which is the real destination. The first
-    // redirection sends the child's errors to a file, so a failure says why the
-    // child stopped (issue #829).
-    let err_path = format!("/tmp/pe-fd-dup2-child-{}.log", std::process::id());
+    // The child relocates the inherited descriptors to fixed low numbers
+    // before it runs the traced redirections. Bash's internal saved
+    // descriptors start at 10, so they cannot collide with these targets even
+    // when the test process holds many descriptors:
+    //   3 note, 4 control, 5 a copy of the real destination, 6 the virtual file.
+    // The virtual file lands on 6, then on 5. `dup2(2)` must close the real
+    // fd 5 before it returns. The first redirection sends the child's errors
+    // to a file, so a failure says why the child stopped (issue #829).
+    const NOTE_FD: u32 = 3;
+    const CTRL_FD: u32 = 4;
+    const DEST_FD: u32 = 5;
+    const VIRTUAL_FD: u32 = 6;
+    let err_path = format!("/tmp/pe-fd-dup2-child-{}-{unique}.log", std::process::id());
     let script = format!(
-        "exec 2>{err_path}; exec {slot}</virtual/vfile.txt; exec {dest}<&{slot}; \
-         printf x >&{note_write}; read _ctrl <&{ctrl_read}"
+        "exec 2>{err_path}; exec {NOTE_FD}<&{note_write}; exec {CTRL_FD}<&{ctrl_read}; \
+         exec {DEST_FD}<&{dest}; exec {VIRTUAL_FD}</virtual/vfile.txt; \
+         exec {DEST_FD}<&{VIRTUAL_FD}; printf x >&{NOTE_FD}; read _ctrl <&{CTRL_FD}"
     );
+    // The inherited source descriptors can pass 9 in the full parallel suite.
+    // Dash (the container's `/bin/sh`) parses `exec 3<&27` as the command `3`
+    // or `27` and exits 127; bash accepts multi-digit descriptors (issue #829).
     let h = i
-        .spawn(mt, "/bin/sh", &["-c", &script])
-        .expect("spawn failed");
+        .spawn(mt, "/bin/bash", &["-c", &script])
+        .map_err(|error| format!("spawn failed: {error}"))?;
     let pid = h.pid();
 
     // The child holds its own copies. Close the parent copies so they do not
@@ -1536,34 +1587,42 @@ fn the_traced_child_dup2_closes_the_real_destination() {
 
     let reached = read_one_byte(note_read);
     if reached != 1 {
-        // The pipe is closed: the child is gone. Report its status and the
-        // errors it wrote, so a failure names its cause (issue #829).
+        // The pipe is closed: the child is gone. Report its status, the errors
+        // it wrote and the syscalls the tracer saw, so a failure names its
+        // cause (issue #829).
+        let syscalls = h.syscalls();
         let status = h.wait();
         let stderr = std::fs::read_to_string(&err_path).unwrap_or_default();
         let _ = std::fs::remove_file(&err_path);
-        panic!(
+        return Err(format!(
             "the traced child did not reach the dup2 (read {reached} byte(s)); \
-             status: {status:?}; child stderr: {stderr:?}"
-        );
+             status: {status:?}; child stderr: {stderr:?}; syscalls: {syscalls:#?}"
+        ));
     }
 
-    // The child is still alive and blocked on the control read. Its real
-    // destination fd must already be gone: `dup2(2)` closes it before it
-    // returns.
-    let target = format!("/proc/{pid}/fd/{dest}");
+    // The child is still alive and blocked on the control read. The real
+    // destination copy at fd 5 must already be gone: `dup2(2)` closes it
+    // before it returns.
+    let target = format!("/proc/{pid}/fd/{DEST_FD}");
     let destination_still_open = std::fs::symlink_metadata(&target).is_ok();
 
     // Release the child before the assertion, so a failure leaves nothing
     // blocked.
     write_newline(ctrl_write);
     close_raw(ctrl_write);
-    assert_eq!(h.wait().expect("wait failed"), 0);
+    let status = h.wait().map_err(|error| format!("wait failed: {error}"))?;
     close_raw(note_read);
+    let _ = std::fs::remove_file(&err_path);
 
-    assert!(
-        !destination_still_open,
-        "dup2 left the real destination fd {dest} open while the child ran"
-    );
+    if status != 0 {
+        return Err(format!("the traced child exited with {status}"));
+    }
+    if destination_still_open {
+        return Err(format!(
+            "dup2 left the real destination copy fd {DEST_FD} open while the child ran"
+        ));
+    }
+    Ok(())
 }
 
 // ── setregs failure reporting (spec 72, feature 08) ──

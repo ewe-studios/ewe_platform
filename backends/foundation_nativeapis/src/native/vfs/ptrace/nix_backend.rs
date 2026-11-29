@@ -12,9 +12,9 @@
 ///
 /// `fork` → child `SIGSTOP` stop → `PTRACE_SETOPTIONS` → `PTRACE_SYSCALL` →
 /// `PTRACE_EVENT_EXEC` → the syscall loop handles the rest.
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::CString;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use nix::libc::{
     PTRACE_O_TRACECLONE, PTRACE_O_TRACEEXEC, PTRACE_O_TRACEEXIT, PTRACE_O_TRACEFORK,
@@ -27,9 +27,18 @@ use nix::unistd::Pid;
 
 use crate::shared::vfs::error::{VfsError, VfsResult};
 
+use super::memory;
 use super::syscall_dispatch::{self, SyscallAction, SyscallArgs};
-use super::syscall_nr::CLOSE;
+use super::syscall_nr::{self, CLOSE};
 use super::{InterceptorHandle, MountTable, SyscallInterceptor, VirtualFdTable};
+
+/// The default number of filesystem syscalls the tracer keeps for a failure
+/// report. 256 entries fit the calls around one failed redirection and hold no
+/// history.
+pub const DEFAULT_TRACE_ENTRIES: usize = 256;
+
+/// A bounded trace of the filesystem syscalls that the tracer saw.
+type SyscallTrace = Arc<Mutex<VecDeque<String>>>;
 
 /// All ptrace options, set with `PTRACE_SETOPTIONS` after the child stops.
 /// Includes TRACEVFORKDONE so the parent is resumed after a vfork exec/exit.
@@ -101,11 +110,24 @@ fn resume_syscall(pid: Pid, deliver: Option<Signal>) -> VfsResult<()> {
 }
 
 /// nix-based raw ptrace interceptor.
-pub struct NixInterceptor;
+pub struct NixInterceptor {
+    /// The number of filesystem syscalls kept for a failure report.
+    trace_entries: usize,
+}
 
 impl NixInterceptor {
     pub fn new() -> Self {
-        Self
+        Self {
+            trace_entries: DEFAULT_TRACE_ENTRIES,
+        }
+    }
+
+    /// Set how many filesystem syscalls the tracer keeps for a failure report.
+    /// A value of zero becomes one.
+    #[must_use]
+    pub fn with_trace_entries(mut self, entries: usize) -> Self {
+        self.trace_entries = entries.max(1);
+        self
     }
 }
 
@@ -126,14 +148,17 @@ impl SyscallInterceptor for NixInterceptor {
         let fd_table = Arc::new(VirtualFdTable::new());
         let command = command.to_owned();
         let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        let trace_entries = self.trace_entries;
+        let trace: SyscallTrace = Arc::new(Mutex::new(VecDeque::with_capacity(trace_entries)));
 
         // The thread that forks must also run every ptrace request. It sends
         // the child pid back before it starts tracing.
         let (pid_tx, pid_rx) = std::sync::mpsc::channel();
+        let thread_trace = Arc::clone(&trace);
         let join_handle = std::thread::spawn(move || match fork_child(&command, &args) {
             Ok(child) => {
                 let _ = pid_tx.send(Ok(child.as_raw() as u32));
-                trace_child(child, &mount_table, &fd_table)
+                trace_child(child, &mount_table, &fd_table, &thread_trace, trace_entries)
             }
             Err(message) => {
                 let _ = pid_tx.send(Err(message.clone()));
@@ -152,7 +177,7 @@ impl SyscallInterceptor for NixInterceptor {
             }
         };
 
-        Ok(InterceptorHandle::new(child_pid, join_handle))
+        Ok(InterceptorHandle::new(child_pid, join_handle, trace))
     }
 }
 
@@ -195,7 +220,10 @@ fn trace_child(
     child: Pid,
     mount_table: &Arc<MountTable>,
     fd_table: &Arc<VirtualFdTable>,
+    trace: &SyscallTrace,
+    trace_entries: usize,
 ) -> VfsResult<i32> {
+    trace_event(trace, trace_entries, "spawn");
     // The child stops with SIGSTOP after PTRACE_TRACEME and raise(SIGSTOP).
     let status = waitpid(child, WAIT_FLAGS).map_err(|e| VfsError::Backend {
         message: format!("waitpid for the first child stop failed: {e}"),
@@ -212,13 +240,15 @@ fn trace_child(
     })?;
     resume_syscall(child, None)?;
 
-    ptrace_loop(child, mount_table, fd_table)
+    ptrace_loop(child, mount_table, fd_table, trace, trace_entries)
 }
 
 fn ptrace_loop(
     child: Pid,
     mount_table: &Arc<MountTable>,
     fd_table: &Arc<VirtualFdTable>,
+    trace: &SyscallTrace,
+    trace_entries: usize,
 ) -> VfsResult<i32> {
     let mut pending_actions: HashMap<i32, (SyscallAction, i64)> = HashMap::new();
 
@@ -235,6 +265,11 @@ fn ptrace_loop(
         };
         match status {
             WaitStatus::Exited(pid, exit_code) => {
+                trace_event(
+                    trace,
+                    trace_entries,
+                    &format!("exit pid={pid} code={exit_code}"),
+                );
                 fd_table.close_all(pid.as_raw() as u32);
                 pending_actions.remove(&pid.as_raw());
                 if pid == child {
@@ -242,6 +277,11 @@ fn ptrace_loop(
                 }
             }
             WaitStatus::Signaled(pid, sig, _core_dump) => {
+                trace_event(
+                    trace,
+                    trace_entries,
+                    &format!("signal-exit pid={pid} signal={sig:?}"),
+                );
                 fd_table.close_all(pid.as_raw() as u32);
                 pending_actions.remove(&pid.as_raw());
                 if pid == child {
@@ -257,6 +297,11 @@ fn ptrace_loop(
                 } else {
                     Some(sig)
                 };
+                trace_event(
+                    trace,
+                    trace_entries,
+                    &format!("stop pid={pid} signal={sig:?}"),
+                );
                 resume_syscall(pid, deliver)?;
             }
             WaitStatus::PtraceSyscall(pid) => {
@@ -299,6 +344,7 @@ fn ptrace_loop(
                             mount_table,
                             fd_table,
                         );
+                        record_syscall(trace, trace_entries, pid, &syscall_args, &action);
 
                         // `CloseThenSkip` replaces the syscall with
                         // `close(fd)`. The entry stop is where the kernel has
@@ -340,6 +386,11 @@ fn ptrace_loop(
                             message: format!("ptrace getevent failed for {pid}: {e}"),
                         })?;
                         let new_pid = Pid::from_raw(new_pid_raw as i32);
+                        trace_event(
+                            trace,
+                            trace_entries,
+                            &format!("fork pid={pid} child={new_pid}"),
+                        );
                         fd_table.clone_for_child(pid.as_raw() as u32, new_pid.as_raw() as u32);
                         // Do not resume the new child here. Its own first
                         // stop arrives in this loop and is consumed there.
@@ -351,6 +402,7 @@ fn ptrace_loop(
                         resume_syscall(pid, None)?;
                     }
                     libc::PTRACE_EVENT_EXEC => {
+                        trace_event(trace, trace_entries, &format!("exec pid={pid}"));
                         fd_table.close_cloexec(pid.as_raw() as u32);
                         resume_syscall(pid, None)?;
                     }
@@ -363,6 +415,82 @@ fn ptrace_loop(
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// Append one event to the bounded trace.
+fn trace_event(trace: &SyscallTrace, capacity: usize, line: &str) {
+    if let Ok(mut trace) = trace.lock() {
+        if trace.len() >= capacity {
+            trace.pop_front();
+        }
+        trace.push_back(line.to_string());
+    }
+}
+
+/// Append one filesystem syscall and the action it got to the bounded trace.
+fn record_syscall(
+    trace: &SyscallTrace,
+    capacity: usize,
+    pid: Pid,
+    args: &SyscallArgs,
+    action: &SyscallAction,
+) {
+    let Some(name) = syscall_nr::name(args.nr) else {
+        return;
+    };
+    let detail = syscall_path(pid, args)
+        .unwrap_or_else(|| format!("fd={} a1={:#x} a2={}", args.arg0, args.arg1, args.arg2));
+    trace_event(
+        trace,
+        capacity,
+        &format!("{name}({detail}) -> {}", action_summary(action)),
+    );
+}
+
+/// The path argument of a path syscall, when the tracee's memory holds it.
+fn syscall_path(pid: Pid, args: &SyscallArgs) -> Option<String> {
+    let address = match args.nr {
+        syscall_nr::OPEN
+        | syscall_nr::STAT
+        | syscall_nr::LSTAT
+        | syscall_nr::ACCESS
+        | syscall_nr::UNLINK
+        | syscall_nr::MKDIR
+        | syscall_nr::RMDIR
+        | syscall_nr::CREAT
+        | syscall_nr::CHMOD
+        | syscall_nr::TRUNCATE
+        | syscall_nr::RENAME
+        | syscall_nr::SYMLINK
+        | syscall_nr::READLINK => args.arg0,
+        syscall_nr::OPENAT
+        | syscall_nr::MKDIRAT
+        | syscall_nr::FCHMODAT
+        | syscall_nr::FACCESSAT
+        | syscall_nr::NEWFSTATAT
+        | syscall_nr::UNLINKAT
+        | syscall_nr::RENAMEAT
+        | syscall_nr::RENAMEAT2
+        | syscall_nr::READLINKAT
+        | syscall_nr::SYMLINKAT
+        | syscall_nr::OPENAT2
+        | syscall_nr::FACCESSAT2
+        | syscall_nr::STATX => args.arg1,
+        _ => return None,
+    };
+    memory::read_tracee_string(pid, address, 256).ok()
+}
+
+/// A short form of the action, for the trace.
+fn action_summary(action: &SyscallAction) -> String {
+    match action {
+        SyscallAction::Passthrough => "passthrough".to_string(),
+        SyscallAction::Skip { return_value } => format!("skip({return_value})"),
+        SyscallAction::SkipError { errno } => format!("error({errno})"),
+        SyscallAction::CloseThenSkip { fd, return_value } => {
+            format!("close({fd})->{return_value}")
         }
     }
 }
