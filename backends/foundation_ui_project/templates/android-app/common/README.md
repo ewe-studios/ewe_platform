@@ -15,11 +15,7 @@ ewe_ui build --target android{% else %}./build-rust.sh{% endif %}
 The application stores its count on the device. Change the `increment` action in {% if COMPOSED %}`../native-core/src/lib.rs`{% else %}`rust/src/lib.rs`{% endif %}.
 Run the script again after each Rust change.
 {% else %}
-To run the reference server, check out the matching Ewe repository and run these commands there.
-
-```sh
-cargo run -p ui_todo --bin ui_todo -- 127.0.0.1:8180
-```
+Run your server for **{{ PROJECT_NAME }}**, or use a compatible endpoint that you already host.
 
 Change the server address with the `server` launch option.
 The emulator reaches the development computer at `10.0.2.2`.

@@ -9,6 +9,6 @@ default = ["package-resources"]
 package-resources = []
 
 [build-dependencies]
-foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", default-features = false, features = ["build"] }
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["build"] }
 
 [workspace]

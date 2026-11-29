@@ -15,7 +15,7 @@ app_identity = { path = "../application", default-features = false, optional = t
 wasm-bindgen = { version = "0.2", optional = true }
 
 [build-dependencies]
-foundation_resources = { git = "https://github.com/{{ REPOSITORY }}.git", rev = "{{ RESOURCE_REVISION }}", default-features = false, features = ["browser-package"] }
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["browser-package"] }
 app_identity = { path = "../application", default-features = false }
 
 [workspace]

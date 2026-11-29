@@ -44,9 +44,15 @@ fn assert_resource_builds(root: &Path, mask: u8) {
         .find(|line| line.starts_with("foundation_resources = "))
         .unwrap();
     let (resource_source, _) = shared_resource.split_once(", default-features = ").unwrap();
-    let revision = resource_source.split_once(r#"rev = ""#).unwrap().1;
-    let revision = revision.strip_suffix('"').unwrap();
-    assert!(revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    let version = resource_source
+        .strip_prefix(r#"foundation_resources = { version = "="#)
+        .unwrap()
+        .strip_suffix('"')
+        .unwrap();
+    let central = foundation_ui_project::RUST_CRATE_VERSIONS;
+    assert!(central
+        .lines()
+        .any(|line| line == format!("foundation_resources = \"{version}\"")));
     if mask & 1 != 0 {
         let web_build = std::fs::read_to_string(root.join("web/build.rs")).unwrap();
         assert!(web_build.contains(".with_browser("));
@@ -118,7 +124,9 @@ fn compose_every_selection_and_share_native_inputs() {
                 .unwrap()
                 .strip_suffix(" }")
                 .unwrap();
-            assert!(native_source.contains(r#"tag = "native-ui-v0.1.2""#));
+            assert!(native_source.starts_with(r#"{ version = "="#));
+            assert!(native_source.ends_with('"'));
+            assert!(!core.contains("git ="));
             assert!(!core.contains("foundation_resources"));
         }
         if mask & 2 != 0 {
@@ -200,6 +208,13 @@ fn server_mobile_projects_use_the_shared_startup_error() {
         1
     );
     assert!(!root.join("native-core").exists());
+    for file in ["android/README.md", "ios/README.md"] {
+        let readme = std::fs::read_to_string(root.join(file)).unwrap();
+        assert!(readme.contains("**RemoteNotes**"));
+        assert!(!readme.contains("ui_todo"));
+        assert!(!readme.contains("Mathalley"));
+        assert!(!readme.contains("git clone"));
+    }
 }
 #[test]
 fn reject_invalid_inputs_before_creating_a_destination() {

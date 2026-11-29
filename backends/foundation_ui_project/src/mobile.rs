@@ -51,7 +51,6 @@ pub(crate) fn release_values() -> Result<serde_json::Map<String, serde_json::Val
     for (name, key) in [
         ("VERSION", "version"),
         ("REPOSITORY", "repository"),
-        ("RESOURCE_REVISION", "resource_revision"),
         ("MAVEN_GROUP", "maven_group"),
         ("SWIFT_PRODUCT", "swift_product"),
     ] {
@@ -64,6 +63,8 @@ pub(crate) fn release_values() -> Result<serde_json::Map<String, serde_json::Val
                 .into(),
         );
     }
+    let rust_crates = crate::RUST_CRATE_VERSIONS.parse::<toml::Table>()?;
+    values.insert("RUST_CRATES".into(), serde_json::to_value(rust_crates)?);
     Ok(values)
 }
 

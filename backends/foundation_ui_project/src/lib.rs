@@ -16,6 +16,9 @@ type BoxedError = Box<dyn std::error::Error + Send + Sync + 'static>;
 #[always_embed]
 pub struct ProjectTemplates;
 
+/// Exact crates.io versions used by the embedded starter templates.
+pub const RUST_CRATE_VERSIONS: &str = include_str!("../rust-versions.toml");
+
 /// Provides a means of generating custom configurator for the underlying project.
 ///
 /// This is to allow us support different configuration of the underlying project

@@ -473,3 +473,15 @@ It built the generated native core for Apple and Android and staged the generate
 The owner selects registry dependencies for normal installation.
 The registry audit finds existing published versions with different dependency manifests.
 A local registry can test coherent archives before selecting public versions.
+The packaged generator embeds the same canonical template files used by workspace generation.
+An external consumer resolves the generator archive through the local registry.
+Rendering the final package name avoids the inferred binary edition diagnostic.
+
+### Keep the local Cargo archive proof independent
+
+A linked checkout can report a missing path during Cargo package file discovery.
+Use an ordinary clean checkout for the source archive proof.
+The multi-package command with per-library locks can resolve a dependency before its local archive exists.
+Package the libraries without embedded locks. Let the fresh consumer resolve and lock the full graph.
+Compare its selected package digests with the real archive digests. Check the registry manifest paths.
+The local registry keeps public upstream dependencies separate from the local first-party archive set.

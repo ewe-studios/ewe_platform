@@ -685,5 +685,19 @@ The platform command forwards the Todo aliases through the project task runner.
 
 The owner selects normal crates.io dependencies for generated Rust manifests.
 The approved local work packages the required release candidates on the external disk.
-Keep the canonical templates in the project crate. Verify generation from the packaged generator.
+Keep the canonical templates in the project crate.
+The local archive of `foundation_ui_project 0.1.0` generates five fresh projects outside the workspace.
+The eight emitted Cargo manifests use the shared exact registry versions for framework crates.
+The mobile server instructions name the generated app and its configured endpoint.
+Direct Android and Apple builds package matching title and version bytes from the local registry dependency.
+The native hosts resolve their released Maven and Swift artifacts independently.
 Public publication awaits separate approval.
+
+### Verify standard Cargo archives for generated applications
+
+Cargo packages 35 first-party libraries from source `6d713a575` and the current generator changes.
+The generator archive contains its version catalog and embedded template manifests.
+A fresh standalone Cargo consumer resolves all selected first-party packages from the local sparse registry.
+Its lock lists 28 first-party packages. Each version and digest matches the standard Cargo archive.
+The pinned Cargo `uat` check builds the native, resource and generator graph.
+The packages stay in the local proof registry.
