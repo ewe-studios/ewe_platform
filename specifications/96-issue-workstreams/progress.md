@@ -12,10 +12,14 @@
 | #1386 | `202a39e3f` | The Worker host reads the archive KEK secret (hex or base64) and injects `ArchiveSealer` into `Ctx`; a missing or bad key logs and leaves the typed error. 9/9 archive tests. |
 | #1393 | `c0936cebb`, `f2550cc82` | Virtual `statx` and `PTRACE_GET_SYSCALL_INFO` stop classification, with the `PTRACE_PEEKDATA` fallback. Non-root diagnose run `46300708640`: 5/5 passed. |
 
+| #1408 | `5d4a34ba8`, `38db1e682` | The Worker reads the Durable Object `container` and `running` getters through `js_sys::Reflect`, so a throwing getter cannot abort the wasm module. The create asks the host probe for the readiness wait, the back-off, the log tail and the restart; a reaping host starts no exit watcher; the stream touch runs per chunk. Zero "Cannot invoke closure from previous WASM instance" lines in the local `wrangler dev` log; 346/346 host tests. |
+| #1409 | open | The pinned local `wrangler dev` serves one container Durable Object per isolate. Each of the three container end-to-end tests passes on its own fresh Worker; the whole harness passes 10 and fails 7 on the runtime limit. |
+
 ## Open findings
 
-None. #1385, #1386, #1393 and #1407 are fixed on this branch.
+#1409 (`severity: medium`): the local runtime serves one container Durable Object per isolate. #1385, #1386, #1393, #1407 and #1408 are fixed on this branch.
 
 ## Next
 
-1. The coordinator merges `fix/ws-agentrpc` through its pull request after the full run is green.
+1. The coordinator merges `fix/ws-sandbox` through its pull request after the full run is green.
+2. Report #1409 to cloudflare/workers-sdk with a two-container-Durable-Object reproduction.

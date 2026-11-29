@@ -202,3 +202,23 @@ Deno target side by side. Each target states its own
 Run the child builds through `CARGO_TARGET_DIR` when it is set: the testbed
 passed its own `--target-dir` before, which created a second target tree on a
 machine with one central build directory.
+
+## Set 1: a getter exception is a whole-isolate failure on wasm
+
+`panic = "abort"` makes wasm-bindgen rethrow every JavaScript exception that
+crosses an imported call as `Error("Critical error")`. workers-rs counts a wasm
+failure as critical, replaces the module, and every object of the old module is
+then stale. One throwing property read (`ctx.container`) therefore failed the
+whole isolate, and the next calls threw "Cannot invoke closure from previous
+WASM instance". Read a foreign getter through `js_sys::Reflect` when a throw is
+possible; never let it cross into wasm.
+
+A detached host future can also outlive the module. Register host work in the
+request itself: a probe request for the create, a reaping pass on the request
+and alarm for an exit, and a chunk touch for a stream. `waitUntil` owns the
+promise but does not make its callbacks safe after a module replacement.
+
+The local `wrangler dev` serves one container Durable Object per isolate (#1409).
+A suite that creates several container DOs in one process passes only by
+crashing the wasm module between them, which is not a fix. Run those tests
+against a fresh Worker.
