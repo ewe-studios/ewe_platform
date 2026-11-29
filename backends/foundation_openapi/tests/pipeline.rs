@@ -427,3 +427,68 @@ fn a_ref_we_break_ourselves_is_fatal() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn discovery_pipeline_keeps_resource_expansion_and_response_schemas() {
+    let recorded = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/gcp_abusiveexperiencereport.json");
+    let spec = Pipeline::new("gcp", recorded).resolve().unwrap();
+    assert_eq!(foundation_openapi::validate_canonical(&spec), Ok(()));
+    let operation = &spec["paths"]["/v1/sites/{sitesId}"]["get"];
+    assert_eq!(operation["x-ewe-discovery-path"], "/v1/{+name}");
+    assert_eq!(operation["parameters"][0]["name"], "sitesId");
+    assert_eq!(
+        operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
+        "#/components/schemas/SiteSummaryResponse"
+    );
+
+    let parsed = serde_json::from_value::<foundation_openapi::OpenApiSpec>(spec).unwrap();
+    let endpoints =
+        foundation_openapi::EndpointExtractor::new(std::sync::Arc::new(parsed)).extract_all();
+    let endpoint = endpoints
+        .iter()
+        .find(|endpoint| endpoint.operation_id == "abusiveexperiencereport.sites.get")
+        .unwrap();
+    assert_eq!(endpoint.path, "/v1/{+name}");
+    assert_eq!(endpoint.path_params, ["name"]);
+}
+
+#[test]
+fn discovery_pipeline_keeps_distinct_methods_with_the_same_wire_template() {
+    let temporary = tmpdir("discovery-overlap");
+    let path = temporary.join("openapi.json");
+    let input = serde_json::json!({
+        "discoveryVersion": "v1",
+        "name": "sample", "version": "v1", "rootUrl": "https://example.test/",
+        "resources": {"reports": {"resources": {"kinds": {"methods": {
+            "first": {
+                "id": "sample.reports.first", "httpMethod": "GET",
+                "path": "v1/{+name}", "flatPath": "v1/first/{firstId}",
+                "parameters": {"name": {"location": "path", "type": "string"}},
+                "response": {"$ref": "Report"}
+            },
+            "second": {
+                "id": "sample.reports.second", "httpMethod": "GET",
+                "path": "v1/{+name}", "flatPath": "v1/second/{secondId}",
+                "parameters": {"name": {"location": "path", "type": "string"}},
+                "response": {"$ref": "Report"}
+            }
+        }}}}},
+        "schemas": {"Report": {"type": "object", "properties": {"count": {"type": "integer", "required": true}}}}
+    });
+    std::fs::write(&path, serde_json::to_vec(&input).unwrap()).unwrap();
+    let spec = Pipeline::new("gcp", path).resolve().unwrap();
+    assert_eq!(
+        spec["components"]["schemas"]["Report"]["required"],
+        serde_json::json!(["count"])
+    );
+    assert_eq!(spec["paths"].as_object().unwrap().len(), 2);
+    let parsed = serde_json::from_value::<foundation_openapi::OpenApiSpec>(spec).unwrap();
+    let endpoints =
+        foundation_openapi::EndpointExtractor::new(std::sync::Arc::new(parsed)).extract_all();
+    assert_eq!(endpoints.len(), 2);
+    assert!(endpoints
+        .iter()
+        .all(|endpoint| endpoint.path == "/v1/{+name}"));
+    std::fs::remove_dir_all(temporary).unwrap();
+}
