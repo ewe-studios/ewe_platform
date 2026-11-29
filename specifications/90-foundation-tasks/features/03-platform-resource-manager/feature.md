@@ -160,6 +160,54 @@ Open a known resource from each packaged target. Verify direct Gradle and Xcode 
 Verify that an unchanged second build reuses its prepared outputs.
 This revision changes build behavior and has no screen changes.
 
+### Proposed public Rust source distribution
+
+A Git submodule links one repository to another at a specific commit.
+Cargo follows those links when it gets a Git dependency for a generated project.
+The current resource source revision has 42 nested Dawn and ANGLE revisions.
+One clean checkout uses over 20 gibibytes of expanded files in its first seven levels.
+See [the checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1316).
+
+The proposal uses the existing public repository.
+Implementation and publication await owner approval.
+
+1. Start with the exact upstream revision for each generated Rust dependency group.
+2. Create a source commit with that upstream commit as its parent.
+3. Remove the five tool and agent submodule links and their declarations.
+4. Verify that every other tracked file has its original Git object identifier.
+5. Build the generated consumers from an empty Cargo cache against the source commits.
+6. Verify the shared resource bytes in the web, Apple, and Android packages.
+7. Retain each verified commit under a dedicated source reference in the existing repository.
+8. Set the shared generator configuration to the full source commit identifiers.
+9. Generate fresh projects outside the checkout and repeat the public build and launch checks.
+10. Record the upstream commits, source commits, download sizes, and test results.
+
+Existing native and Swift release tags keep their signed revisions. Maven and Swift consumers continue to use published version 0.1.2.
+The source revision supplies Rust packages during compilation. A source reference keeps that revision accessible after later merges.
+
+```mermaid
+flowchart LR
+    U[Verified upstream commit] --> S[Rust source commit]
+    S --> R[Public source reference]
+    R --> C[Cargo in a new project]
+    C --> A[Packaged application]
+```
+
+Cargo gets the verified source tree without fetching the tool repositories.
+
+The local feasibility check uses an empty Cargo cache and a temporary Git repository.
+The two source checkouts use 761 mebibytes combined. The shared Git object store uses 228 mebibytes.
+The source commits retain every tracked entry except the five submodule links and their declarations.
+
+- The generated mobile resource build stages the expected title and Apple launch assets.
+- The generated on-device Rust core resolves its Apple and Android dependencies. Target compilation is pending.
+- The generated browser application resolves its Rust dependencies. Browser packaging is pending.
+- Public Android and Apple packaging pass with prepared resources. The Apple application launches and renders a server response.
+- Direct public Cargo packaging reaches the recursive tool checkout and stops at the verification disk budget.
+
+The browser fixture uses the exact locked archive from Feature 4.
+Public installation of that archive remains open under [the browser release issue](https://github.com/ewe-studios/ewe_platform/issues/1315).
+
 ### Existing staging guarantees
 
 1. Resolve inputs against the declaring package or a registered generator output.
