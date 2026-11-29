@@ -103,7 +103,7 @@ foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.19",
 # The `/connect` route reads a chunked body's `ChunkedData` items.
 foundation_netio = { path = "../foundation_netio", version = "0.0.19", optional = true }
 futures = { version = "0.3", optional = true }
-foundation_browser = { path = "../foundation_browser", version = "0.0.9", optional = true }
+foundation_browser = { workspace = true, optional = true }
 foundation_macros = { workspace = true, optional = true }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10", optional = true }
 portpicker = { workspace = true, optional = true }

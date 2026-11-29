@@ -25,7 +25,7 @@ The embedding root search stops at the first directory without a Cargo manifest.
 The file derive no longer accepts the old binary attribute. Read binary assets as bytes.
 The debug UTF-16 accessor ignores its opt-in flag. [Issue 1292](https://github.com/ewe-studios/ewe_platform/issues/1292) records the profile difference.
 [Binary example issue 1291](https://github.com/ewe-studios/ewe_platform/issues/1291)
-The platform test attribute does not connect its Docker and headless modes to those hosts.
+The platform test host record explains the Docker and Chromium connection checks.
 [Embedding root issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290) · [Platform test issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289)
 
 ## Android countdown and physical Mathalley checks
@@ -2098,3 +2098,16 @@ The signed local package verifies the same release runtime without that checkout
 The cancelled replay removes its simulator.
 A Git submodule process survives Xcode and needs a separate stop.
 [Xcode cancellation issue 1307](https://github.com/ewe-studios/ewe_platform/issues/1307)
+
+
+## Platform test host selection
+
+Docker name filtering can match part of a container name.
+Inspect the exact container before the readiness check.
+Use the existing browser driver to open a headless Chromium page.
+The Docker and page handles share the test session context.
+Keep the default test mode independent of these host processes.
+The Docker feature still has known Clippy warnings outside the inspection code.
+The existing display readiness check also panics when it parses a host name as an address.
+[Docker Clippy issue](https://github.com/ewe-studios/ewe_platform/issues/471) · [Display readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1311)
+[Platform test fixtures](../../backends/foundation_macros/docs/scenarios/test-hosts.md#run-the-platform-host-fixtures)

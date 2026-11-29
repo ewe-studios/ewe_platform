@@ -41,7 +41,7 @@ This record does not replace the separate review of removed operations.
 | 29 | [`lib.rs:1020`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L1020) | Build and apply a theme | [theme_macro_builds_app_injects_and_reads_back](../../../../backends/foundation_wasm_ui/tests/theme_tests.rs) | Passed and linked from source |
 | 30 | [`lib.rs:1069`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L1069) | Declare a code-first Connect RPC service | [Code-first service round trip](../../../../backends/foundation_connectrpc/examples/code_first_service/main.rs) | Passed on macOS with the expected service response |
 | 31 | [`lib.rs:1090`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/lib.rs#L1090) | Generate a Rust service module | [Generated server and client from a service descriptor](../../../../backends/foundation_macros/tests/units/foundation_macros_connectrpc_tests.rs) | Passed and linked from source |
-| 32 | [`platform_test.rs:5`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/platform_test.rs#L5) | Select platform test backends | [Platform test backend limitation](https://github.com/ewe-studios/ewe_platform/issues/1289) | Backend proof blocked |
+| 32 | [`platform_test.rs:5`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/platform_test.rs#L5) | Select platform test backends | [Live platform test fixtures](../../../../backends/foundation_macros/docs/scenarios/test-hosts.md#run-the-platform-host-fixtures) | Docker, Chromium, and default pass on macOS |
 | 33 | [`theme_tokens.rs:10`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/theme_tokens.rs#L10) | Derive and render theme tokens | [theme_tokens_generate_the_spec_css](../../../../backends/foundation_wasm_ui/tests/theme_tests.rs) | Passed and linked from source |
 | 34 | [`type_uuid.rs:102`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/type_uuid.rs#L102) | Attach a UUID to an external type | [external_type_uuid_proc_macro](../../../../backends/foundation_core/tests/type_uuid_tests.rs) | Passed on macOS |
 | 35 | [`type_uuid.rs:133`](https://github.com/ewe-studios/ewe_platform/blob/04561dcdd/backends/foundation_macros/src/type_uuid.rs#L133) | Dispatch message variants by type | [heterogeneous_message_types](../../../../backends/foundation_nativeapis/tests/ipc/mod.rs) | Passed on Linux |
@@ -77,12 +77,11 @@ See the application scenario guide for the separate encoding and benchmark bound
 
 ## Remaining runtime checks
 
-Thirty-eight scenarios pass their checks. The owner approves removal of two obsolete examples. Two scenarios remain blocked.
+The owner approves removal of two obsolete examples. The table lists checks that require separate proof.
 
 | Cases | Check |
 | --- | --- |
 | 2 | Resolve the declared workspace across an intermediate directory. Assert file and directory contents from a workspace member and a standalone package. |
-| 32 | Verify that a test uses the selected Docker or headless browser back end. A local session does not establish this result. |
 
 The [platform test plan](../../../../specifications/completed/52-tauri-foundation-platform/features/F29-platform-completeness/feature.md) records the deferred remote connections.
-The macro still documents these modes. Keep the example visible while [issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289) is open.
+The live fixtures now verify the Docker and Chromium connections. See [issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289).

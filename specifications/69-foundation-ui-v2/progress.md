@@ -34,7 +34,7 @@ The current frame comparison passes 20 checks. The full JavaScript run passes 18
 The complete run builds the Document Object Model (DOM) return fixture from source with the UAT profile.
 The application, theme, and HTML suites pass 7, 6, and 31 tests.
 The crate-relative asset checks pass both fixtures. The workspace-relative check exposes issue 1290.
-Case 32 still needs actual backend connections. See issue 1289.
+Case 32 passes with the selected Docker and Chromium hosts. See the platform test host record.
 The generation fixture builds the server and client from the same service descriptor.
 The case map records the other runtime checks still awaiting results.
 
@@ -2784,7 +2784,7 @@ The separate Deno host suite passes all 43 cases, with zero ignored tests.
 The local Worker returns a successful response and emits the expected console trace.
 A separate native process emits the expected trace to standard output.
 Thirty-eight of the 42 historical scenarios pass. Two obsolete examples have approved removals.
-Issues 1289 and 1290 still block two scenarios.
+Issues 1289 and 1290 blocked two scenarios in this run.
 [Feature 12 scenario map](features/12-legacy-wire-retirement/example-scenarios.md)
 
 ### Sandbox demo lock integration
@@ -2816,3 +2816,14 @@ The extra public-only Apple replay resolves version `0.1.2`.
 The replay stops before the app build while Xcode fetches nested tooling submodules.
 [Swift package checkout issue 1306](https://github.com/ewe-studios/ewe_platform/issues/1306)
 [Starter task issue 1303](https://github.com/ewe-studios/ewe_platform/issues/1303)
+
+
+## Platform test host verification
+
+The default platform test passes without Docker or Chromium access.
+The Docker test reads the expected response from the exact named container.
+A shorter container name fails before the test body.
+The Chromium test opens a page and checks a document change made by JavaScript.
+A failed Chromium launch stops the test before its body.
+On macOS, 18 session tests pass in the default run. All four host tests pass in separate runs.
+[Case 32](features/12-legacy-wire-retirement/example-scenarios.md) · [Issue 1289](https://github.com/ewe-studios/ewe_platform/issues/1289)

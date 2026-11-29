@@ -6845,11 +6845,14 @@ name = "foundation_platform"
 version = "0.0.7"
 dependencies = [
  "concurrent-queue",
+ "foundation_browser",
  "foundation_compact",
  "foundation_context",
  "foundation_core",
+ "foundation_macros",
  "foundation_netio",
  "foundation_nostd",
+ "foundation_testbed",
  "foundation_ui_traits",
  "foundation_wasm",
  "foundation_wasm_ui",

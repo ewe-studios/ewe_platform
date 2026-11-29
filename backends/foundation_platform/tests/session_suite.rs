@@ -288,3 +288,51 @@ fn empty_listeners_does_not_panic() {
     s.on_resume();
     s.on_shutdown();
 }
+
+#[foundation_macros::platform_test]
+fn platform_test_defaults_to_an_in_memory_session() {
+    assert!(session.is_online());
+    assert_eq!(session.visit_count(), 0);
+}
+
+#[foundation_macros::platform_test(docker = "ewe-platform-test-live-http")]
+#[ignore = "start the named Docker service fixture"]
+fn platform_test_reads_the_named_docker_service() {
+    assert!(session.is_online());
+    assert_eq!(docker.container, "ewe-platform-test-live-http");
+    let body = docker
+        .exec("wget -qO- http://127.0.0.1/host-test")
+        .expect("read the service response inside the named container");
+    assert_eq!(body, "platform test from Docker");
+}
+
+#[foundation_macros::platform_test(docker = "ewe-platform-test-live")]
+#[ignore = "run with only the longer-name Docker service fixture started"]
+#[should_panic(
+    expected = "Platform test Docker container 'ewe-platform-test-live': Docker container 'ewe-platform-test-live' not found"
+)]
+fn platform_test_rejects_a_container_name_prefix_before_the_body() {
+    panic!("the Docker test body ran after host setup failed");
+}
+
+#[foundation_macros::platform_test(headless)]
+#[ignore = "requires Chromium"]
+fn platform_test_runs_javascript_in_a_headless_page() {
+    assert!(session.is_online());
+    page.goto("data:text/html,<title>Platform host</title><output id=result></output>")
+        .expect("load the fixture document in Chromium");
+    page.eval("document.querySelector('#result').textContent = 6 * 7")
+        .expect("run JavaScript in Chromium");
+    assert_eq!(
+        page.eval("document.title + ': ' + document.querySelector('#result').textContent")
+            .expect("read the page result"),
+        "Platform host: 42"
+    );
+}
+
+#[foundation_macros::platform_test(headless)]
+#[ignore = "set PRIMAL_TEST_CHROMIUM_BIN to an executable that exits immediately"]
+#[should_panic(expected = "Platform test headless Chromium launch:")]
+fn platform_test_rejects_an_unavailable_browser_before_the_body() {
+    panic!("the browser test body ran after host setup failed");
+}

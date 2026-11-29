@@ -1,131 +1,89 @@
-//! `#[platform_test]` attribute macro — sets up a test with `PlatformSession`.
-//!
-//! Supports optional backends:
-//!
-//! ```ignore
-//! #[platform_test]                        // default: in-memory session only
-//! #[platform_test(docker = "macos")]      // Docker macOS backend (skips if container not running)
-//! #[platform_test(docker = "android")]    // Docker Android backend
-//! #[platform_test(docker = "windows")]    // Docker Windows backend
-//! #[platform_test(headless)]              // headless browser (CDP/BiDi)
-//! ```
-//!
-//! For Docker backends, the test is silently skipped if the container isn't
-//! reachable — no failure, just an early return. This means the same test
-//! suite works in CI (containers running) and locally (containers optional).
+//! Create an in-memory platform session and connect the test host it selects.
 
 use proc_macro::TokenStream;
 use quote::quote;
-
-struct PlatformTestArgs {
-    backend: TestBackend,
-}
+use syn::parse::Parser;
+use syn::{ItemFn, LitStr, parse_macro_input};
 
 enum TestBackend {
     InMemory,
-    Docker { image: String },
+    Docker(LitStr),
     Headless,
 }
 
-impl Default for PlatformTestArgs {
-    fn default() -> Self {
-        Self {
-            backend: TestBackend::InMemory,
+fn parse_backend(attr: TokenStream) -> syn::Result<TestBackend> {
+    let mut backend = TestBackend::InMemory;
+    let parser = syn::meta::parser(|meta| {
+        if !matches!(backend, TestBackend::InMemory) {
+            return Err(meta.error("select only one platform test host"));
         }
-    }
-}
-
-fn parse_args(attr: &TokenStream) -> PlatformTestArgs {
-    if attr.is_empty() {
-        return PlatformTestArgs::default();
-    }
-
-    let attr_str = attr.to_string();
-    let mut args = PlatformTestArgs::default();
-
-    for part in attr_str.split(',') {
-        let part = part.trim();
-        if part == "headless" {
-            args.backend = TestBackend::Headless;
-        } else if let Some(rest) = part.strip_prefix("docker") {
-            let rest = rest.trim();
-            let image = if let Some(rest) = rest.strip_prefix('=') {
-                rest.trim().trim_matches('"').to_string()
+        backend = if meta.path.is_ident("headless") {
+            TestBackend::Headless
+        } else if meta.path.is_ident("docker") {
+            let name = if meta.input.peek(syn::Token![=]) {
+                meta.value()?.parse()?
             } else {
-                "android".to_string()
+                LitStr::new("android", meta.path.require_ident()?.span())
             };
-            args.backend = TestBackend::Docker { image };
-        }
-    }
-
-    args
+            TestBackend::Docker(name)
+        } else {
+            return Err(meta.error("expected docker or headless"));
+        };
+        Ok(())
+    });
+    parser.parse(attr)?;
+    Ok(backend)
 }
 
-/// Quick check: is a Docker container running?
-fn docker_running_check(image: &str) -> String {
-    format!("docker ps --filter name={image} --format '{{{{.Status}}}}' 2>/dev/null | grep -q Up")
-}
+pub fn platform_test(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let backend = match parse_backend(attr) {
+        Ok(backend) => backend,
+        Err(error) => return error.into_compile_error().into(),
+    };
+    let ItemFn {
+        attrs,
+        vis,
+        sig,
+        block,
+    } = parse_macro_input!(item as ItemFn);
 
-pub fn platform_test(attr: &TokenStream, item: TokenStream) -> TokenStream {
-    let args = parse_args(attr);
-    let input = syn::parse_macro_input!(item as syn::ItemFn);
-    let fn_name = &input.sig.ident;
-    let fn_body = &input.block;
-    let vis = &input.vis;
-
-    match &args.backend {
-        TestBackend::InMemory | TestBackend::Headless => {
-            let output = quote! {
-                #[test]
-                #vis fn #fn_name() {
-                    let session = ::std::sync::Arc::new(
-                        ::foundation_platform::PlatformSession::new_test(
-                            ::std::path::PathBuf::from("."),
-                            ::foundation_core::valtron::Ctx::fixed(::std::sync::Arc::new(
-                                ::foundation_core::valtron::MonotonicClock::new()
-                            )),
-                        )
-                    );
-                    #[allow(unused)]
-                    let session = session;
-                    #fn_body
-                }
-            };
-            output.into()
-        }
-        TestBackend::Docker { image } => {
-            let check = docker_running_check(image);
-            let output = quote! {
-                #[test]
-                #vis fn #fn_name() {
-                    // Skip if the Docker container isn't running — no failure,
-                    // just an early return. CI runs with containers; local dev
-                    // runs the test only when the container is up.
-                    let container_running = ::std::process::Command::new("sh")
-                        .arg("-c")
-                        .arg(#check)
-                        .status()
-                        .map(|s| s.success())
-                        .unwrap_or(false);
-                    if !container_running {
-                        // Docker container not available — silently skip.
-                        return;
-                    }
-
-                    let session = ::std::sync::Arc::new(
-                        ::foundation_platform::PlatformSession::new_test(
-                            ::std::path::PathBuf::from("."),
-                            ::foundation_core::valtron::Ctx::fixed(::std::sync::Arc::new(
-                                ::foundation_core::valtron::MonotonicClock::new()
-                            )),
-                        )
-                    );
-                    #[allow(unused)]
-                    let session = session;
-                    #fn_body
-                }
-            };
-            output.into()
+    let setup = match backend {
+        TestBackend::InMemory => quote! {},
+        TestBackend::Docker(name) => quote! {
+            #[allow(unused_variables)]
+            let docker = ::foundation_testbed::docker::TestEnvironmentBuilder::new(
+                #name, session.ctx().clone(),
+            )
+            .connect()
+            .unwrap_or_else(|error| panic!("Platform test Docker container '{}': {}", #name, error));
+        },
+        TestBackend::Headless => quote! {
+            let __platform_test_browser = ::foundation_browser::BrowserDriver::launch_borrowed(
+                ::foundation_browser::LaunchConfig::chromium(),
+                session.ctx(),
+            )
+            .unwrap_or_else(|error| panic!("Platform test headless Chromium launch: {}", error));
+            #[allow(unused_variables)]
+            let page = __platform_test_browser.new_page()
+                .unwrap_or_else(|error| panic!("Platform test headless Chromium page: {}", error));
+        },
+    };
+    quote! {
+        #(#attrs)*
+        #[test]
+        #vis #sig {
+            #[allow(unused_variables)]
+            let session = ::std::sync::Arc::new(
+                ::foundation_platform::PlatformSession::new_test(
+                    ::std::path::PathBuf::from("."),
+                    ::foundation_core::valtron::Ctx::fixed(::std::sync::Arc::new(
+                        ::foundation_core::valtron::MonotonicClock::new()
+                    )),
+                )
+            );
+            #setup
+            #block
         }
     }
+    .into()
 }
