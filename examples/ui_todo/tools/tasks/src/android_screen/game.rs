@@ -1,4 +1,5 @@
 //! Replay a seeded Mathalley game and inspect the frames presented by Android.
+use super::NativeScreen;
 use super::{cleanup, sleep, Screen};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use std::{
@@ -171,13 +172,13 @@ async fn touch(screen: &Screen<'_>, scene: &Scene, x: u32, y: u32) -> TaskResult
 }
 
 pub(crate) async fn run(ctx: TaskContext, args: Options) -> TaskResult {
-    let screen = Screen {
+    let screen = Screen(NativeScreen {
         ctx: &ctx,
         adb: ProcessCommand::new(args.adb).args(["-s", &args.device]),
         package: "ewe.todo.local",
         timeout: Duration::from_secs(args.timeout_seconds),
         interval: Duration::from_millis(args.poll_ms),
-    };
+    });
     std::fs::create_dir_all(&args.captures).map_err(TaskError::operation)?;
     screen
         .shell(&[

@@ -1,3 +1,17 @@
+targets = ["web"]
+
+[web]
+destination = "$OUT_DIR/resources/web"
+
+[android]
+destination = "$OUT_DIR/resources/android"
+
+[ios]
+destination = "$OUT_DIR/resources/ios"
+
+[desktop]
+destination = "$OUT_DIR/resources/desktop"
+
 [[resource]]
 name = "art"
 path = "resources/art"

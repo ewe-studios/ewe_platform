@@ -429,6 +429,52 @@ fn reactive_event_wiring() {
     )));
 }
 
+/// A button click has no value. The registered callback toggles the signal.
+#[test]
+fn button_callback_toggles_signal_without_a_value() {
+    let mounted = reactive_setup();
+    let (pressed, set_pressed) = mounted.ctx.signal(false);
+    let current = pressed.clone();
+    let toggle = mounted
+        .ctx
+        .callback(move |_| set_pressed.set(!current.get()));
+    let _tree = html! {
+        mounted.ctx, mounted.receiver,
+        <button primal:onclick={toggle}>"Toggle"</button>
+    };
+    mounted.signals.stabilize();
+
+    let operations = all_ops(&mounted.sent);
+    let id = operations
+        .iter()
+        .filter_map(|op| match &op.web {
+            Web::WebSetAttribute(row) => Some(row),
+            _ => None,
+        })
+        .find(|row| {
+            wire_name(
+                row.attr_id,
+                row.custom_attr.as_deref(),
+                foundation_ui_traits::ATTR_NAMES,
+            ) == Some("primal:setter")
+        })
+        .and_then(|row| row.value.as_deref())
+        .expect("button callback identifier")
+        .parse()
+        .expect("numeric callback identifier");
+    let click = EventData {
+        event_type: "click".into(),
+        ..EventData::default()
+    };
+    assert!(!pressed.get());
+    assert!(mounted.signals.invoke_callback(id, click.clone()));
+    mounted.signals.stabilize();
+    assert!(pressed.get());
+    assert!(mounted.signals.invoke_callback(id, click));
+    mounted.signals.stabilize();
+    assert!(!pressed.get());
+}
+
 /// Two instances (G20 — e.g. loop iterations) get DISJOINT id blocks.
 #[test]
 fn instances_get_disjoint_id_blocks() {

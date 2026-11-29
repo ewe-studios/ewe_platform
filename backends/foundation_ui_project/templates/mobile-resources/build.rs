@@ -1,16 +1,30 @@
 //! Generate the version and stage this application's package resources.
 fn main() -> std::io::Result<()> {
-    let out = std::env::var_os("OUT_DIR")
-        .ok_or_else(|| std::io::Error::other("Cargo did not supply OUT_DIR"))?;
-    let version = std::path::Path::new(&out).join("version.txt");
-    let current = match std::fs::read_to_string(&version) {
-        Ok(contents) => Some(contents),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(error),
-    };
-    if current.as_deref() != Some(env!("CARGO_PKG_VERSION")) {
-        std::fs::write(&version, env!("CARGO_PKG_VERSION"))?;
+    println!("cargo:rerun-if-env-changed=EWE_RESOURCE_TARGET");
+    if !cfg!(feature = "package-resources") && std::env::var_os("EWE_RESOURCE_TARGET").is_none() {
+        return Ok(());
     }
-    foundation_resources::build::stage_from_cargo()?;
+
+    let mut resources = foundation_resources::ResourceBundler::from_manifest("resources.toml")?;
+    resources.merge_resource_env()?;
+    resources.generated("version.txt", env!("CARGO_PKG_VERSION"))?;
+    let targets = resources.selected_targets()?;
+
+    if targets.web() {
+        let web = resources.web()?;
+        web.build()?;
+    }
+    if targets.android() {
+        let android = resources.android()?;
+        android.build()?;
+    }
+    if targets.ios() {
+        let ios = resources.ios()?;
+        ios.build()?;
+    }
+    if targets.desktop() {
+        let desktop = resources.desktop()?;
+        desktop.build()?;
+    }
     Ok(())
 }

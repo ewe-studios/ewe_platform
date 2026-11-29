@@ -24,11 +24,11 @@ default-features = false
 # Native only: used by `dns_ops.rs` and `types.rs`.
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_core]
 path = "../foundation_core"
-version = "0.0.23"
+version = "0.0.24"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_context]
 path = "../foundation_context"
-version = "0.0.4"
+version = "0.0.5"
 
 # foundation_deployment is only used by the REST API (generated code + client.rs)
 # — not by the workers module. Gate to native to avoid pulling netio/multi on wasm.
@@ -115,7 +115,7 @@ foundation_cloudflare_tracer = { path = "../foundation_cloudflare_tracer", versi
 foundation_cloudflare_waiting_rooms = { path = "../foundation_cloudflare_waiting_rooms", version = "0.1.3", optional = true }
 foundation_cloudflare_workers = { path = "../foundation_cloudflare_workers", version = "0.1.3", optional = true }
 foundation_cloudflare_zones = { path = "../foundation_cloudflare_zones", version = "0.1.3", optional = true }
-foundation_cloudflare_types = { path = "../foundation_cloudflare_types", version = "0.1.3", optional = true }
+foundation_cloudflare_types = { path = "../foundation_cloudflare_types", version = "0.1.4", optional = true }
 
 # Workers runtime support (wasm-only). worker-rs provides DurableObject,
 # WebSocketPair, Env, and other Cloudflare Workers APIs. Gated behind the
@@ -357,7 +357,7 @@ zones = ["cloudflare_zones"]
 # `SimulatedClock` for the clock-injection test (spec 70 feature 134).
 [dev-dependencies.foundation_core]
 path = "../foundation_core"
-version = "0.0.23"
+version = "0.0.24"
 features = ["test-clock"]
 
 [lints]

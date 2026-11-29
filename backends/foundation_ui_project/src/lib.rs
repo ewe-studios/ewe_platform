@@ -16,6 +16,9 @@ type BoxedError = Box<dyn std::error::Error + Send + Sync + 'static>;
 #[always_embed]
 pub struct ProjectTemplates;
 
+/// Exact crates.io versions used by the embedded starter templates.
+pub const RUST_CRATE_VERSIONS: &str = include_str!("../rust-versions.toml");
+
 /// Provides a means of generating custom configurator for the underlying project.
 ///
 /// This is to allow us support different configuration of the underlying project
@@ -57,7 +60,7 @@ impl LanguageSupport {
     ) -> std::result::Result<Box<dyn PackageConfigurator>, BoxedError> {
         match self {
             LanguageSupport::Plain | LanguageSupport::SimpleHTML => {
-                let mut params: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+                let mut params = mobile::release_values()?;
 
                 params
                     .entry(String::from("GITHUB_NAMESPACE"))
@@ -97,7 +100,7 @@ impl LanguageSupport {
                 )))
             }
             LanguageSupport::SimpleRust => {
-                let mut params: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+                let mut params = mobile::release_values()?;
 
                 params
                     .entry(String::from("PROJECT_NAME"))

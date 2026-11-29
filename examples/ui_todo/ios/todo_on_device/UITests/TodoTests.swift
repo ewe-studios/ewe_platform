@@ -214,7 +214,10 @@ extension TodoTests {
 }
 
 extension TodoTests {
-  @MainActor func testTrainAndGumballSurviveRotation() throws {
+  @MainActor func testTrainAndGumballSurviveRotation() {
+    continueAfterFailure = false
+    XCUIDevice.shared.orientation = .portrait
+    addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
     let app = XCUIApplication()
     app.launchEnvironment["EWE_MATHALLEY_SEED"] = "13"
     app.launch()
@@ -233,10 +236,20 @@ extension TodoTests {
       let p = point(x, y)
       canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p.x, dy: p.y)).tap()
     }
-    func waitForScene(_ expected: [Int]) throws {
+    func waitForScene(
+      _ name: String, color expected: [Int], landscape: Bool = false, minimumMatches: Int = 12
+    ) {
       let ready = NSPredicate { _, _ in
-        let shot = canvas.screenshot().image
-        guard let image = shot.cgImage else { return false }
+        guard canvas.exists else { return false }
+        let window = app.frame
+        let bounds = canvas.frame.intersection(window)
+        guard !bounds.isEmpty, !window.isEmpty,
+              (bounds.width > bounds.height) == landscape,
+              (window.width > window.height) == landscape else { return false }
+
+        // Capture the screen so a temporary empty canvas frame cannot stop XCTest.
+        // Color counts work in either screenshot orientation.
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return false }
         let side = 64
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         return pixels.withUnsafeMutableBytes { bytes in
@@ -250,29 +263,32 @@ extension TodoTests {
           for offset in stride(from: 0, to: colors.count, by: 4) {
             if (0..<3).allSatisfy({ abs(Int(colors[offset + $0]) - expected[$0]) < 8 }) { matches += 1 }
           }
-          return matches >= 12
+          return matches >= minimumMatches
         }
       }
       let rendered = expectation(for: ready, evaluatedWith: canvas)
-      wait(for: [rendered], timeout: 10)
+      XCTAssertEqual(XCTWaiter.wait(for: [rendered], timeout: 15), .completed, name)
     }
     tap(195, 422)
-    try waitForScene([39, 70, 83])
+    waitForScene("Train", color: [39, 70, 83])
     capture(app, "ios-train")
     // These six answers follow the first two trains for seed 13.
     for (index, x) in [75, 195, 315, 315, 75, 315].enumerated() {
-      if index == 3 { try waitForScene([39, 70, 83]) }
+      if index == 3 { waitForScene("Train", color: [39, 70, 83]) }
       tap(CGFloat(x), 660)
       if index == 2 { Thread.sleep(forTimeInterval: 2.2) }
     }
-    try waitForScene([198, 63, 57])
+    waitForScene("Gumball", color: [198, 63, 57])
     capture(app, "ios-gumball")
     XCUIDevice.shared.orientation = .landscapeLeft
-    defer { XCUIDevice.shared.orientation = .portrait }
-    try waitForScene([198, 63, 57])
+    waitForScene("Landscape gumball", color: [198, 63, 57], landscape: true)
     XCTAssertGreaterThan(canvas.frame.width, canvas.frame.height)
     capture(app, "ios-gumball-landscape")
     tap(105, 690)
+    // The tally shows more cream than the question and answer buttons.
+    waitForScene("Landscape answer result", color: [253, 243, 220], landscape: true,
+                 minimumMatches: 150)
+    capture(app, "ios-gumball-landscape-result")
     app.buttons["Back to Todos"].tap()
     XCTAssertTrue(entry.waitForExistence(timeout: 5))
   }

@@ -17,10 +17,13 @@ For the preview, approval, and public checks, see the [publishing manual](../../
 
 Use a macOS host with Xcode. Install the tools listed in the repository toolchain file.
 Use one clean ewe_platform checkout. Swift sources live in `mobile/ios/`. Kotlin sources live in `mobile/android/`.
-The package version must match the Rust crate, Swift manifest and Gradle project.
-The Swift binary target must reference the archive URL for this version.
-The candidate records the final checksum and Swift tag revision.
-If the build produces a different archive, the release changes only the checksum in a separate Swift commit.
+The `version` field in `release/native-ui.toml` selects the published starter dependencies.
+The optional `candidate_version` field selects the version for candidate builds and release tags.
+Older configurations use `version` for both purposes.
+The candidate version must match the native Rust crate. The prepare task checks it before building.
+The task builds the Maven modules at the candidate version.
+The root Swift manifest keeps the published Apple archive address and checksum.
+Candidate staging records its archive address and checksum in a separate Swift commit.
 
 ```sh
 cargo install --locked --path backends/foundation_ui_native --features tasks --bin native-task
@@ -37,10 +40,13 @@ The prepare command validates the Apple archive, Maven archives and Maven depend
 It writes the inputs and their SHA-256 digests to `native-ui.json`.
 Verification builds the Swift starter with the candidate archive. It builds the Android starter using a temporary Maven repository.
 The public Android check uses a fresh Gradle cache.
+Public verification checks the signed record and archive digests before building.
+It compares the source and Swift commit revisions with both published tags.
 
-Run the package-only Android starter on an emulator with the local Maven candidate.
+Run the package-only Android starter on an emulator with local Maven packages at the published version.
 
 ```sh
+native-task task run native:release:maven-local --repository "$PWD/target/native-ui/maven"
 mise exec -- native-task task run native:release:test-android-starter --maven "$PWD/target/native-ui/maven"
 ```
 
@@ -71,14 +77,21 @@ Protect the `native-ui-release` environment in GitHub. Configure these GitHub Ac
 | `NATIVE_GPG_FINGERPRINT` | Repository variable | Select the signing key by its full fingerprint. |
 | `CENTRAL_USERNAME`, `CENTRAL_PASSWORD` | Organization secrets available to the repository | Authenticate with a Central Portal user token for the verified Maven namespace. |
 
-Run the manual workflow to build a read-only preview. A tag such as `native-ui-v0.1.1` runs the protected publication job.
+Run the manual workflow to build a read-only preview.
+The `native:release:check-version` task compares the tag with the candidate version.
+An approved tag of the form `native-ui-vX.Y.Z` runs the protected publication job.
 The job creates a token before signing and a fresh token before publication. Each token expires after one hour.
 Keep the signed workflow artifact for a retry. The release command compares each existing tag and asset before writing.
+The public check jobs download the signed artifact by the publication job output ID.
+A retry uses the artifact recorded by the publication job that succeeded.
+Keep the published tags and signed release records at their original revisions.
 A Central deployment receipt on the draft release records the deployment identifier. The command resumes that deployment after an interruption.
 
 ```sh
 native-task task run native:release:publish --candidate /path/to/signed-candidate --resume
 native-task task run native:release:verify --candidate /path/to/signed-candidate --templates both --public
+native-task task run native:release:test-ios-starter --candidate /path/to/signed-candidate
+native-task task run native:release:test-android-starter --candidate /path/to/signed-candidate
 ```
 
 The release job publishes the Apple archive, Android bundle and manifest on GitHub.
@@ -90,19 +103,22 @@ SwiftPM can resolve the tag directly. Follow the portal procedure if Central rep
 Add the Swift package by its exact version. Import `EweUI` in the application.
 
 ```swift
-.package(url: "https://github.com/ewe-studios/ewe_platform.git", exact: "0.1.1")
+.package(url: "https://github.com/ewe-studios/ewe_platform.git", exact: "0.1.2")
 ```
 
 Add `google()` and `mavenCentral()` to the Android repositories. Add the renderer dependency.
 
 ```kotlin
-implementation("io.github.ewe-studios:ewe-ui:0.1.1")
+implementation("io.github.ewe-studios:ewe-ui:0.1.2")
 ```
 
 The renderer pulls the binding and core modules. The package-only starters call a remote Rust action.
 The separate todo examples show how an application can also register local Rust actions.
 
-When you change release coordinates, copy `release/native-ui.toml` to `backends/foundation_ui_project/mobile-release.toml`. The command packages these settings with the mobile starters.
+After public verification succeeds, update `version` to the confirmed release.
+Set the root Swift archive address and checksum from the signed record. Update the Gradle `packageVersion` default.
+Copy `release/native-ui.toml` to `backends/foundation_ui_project/mobile-release.toml`.
+The generator packages these settings with the mobile starters.
 
 ## Run a native task
 

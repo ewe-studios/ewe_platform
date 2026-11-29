@@ -1,5 +1,5 @@
 [package]
-name = "static-html-app"
+name = "{{ PROJECT_NAME }}"
 version = "0.0.1"
 edition = "2021"
 rust-version = "1.98"
@@ -11,13 +11,13 @@ keywords = ["static-html-app", "static html app"]
 [dependencies]
 
 # -- ewe platform dependencies
-foundation_http = { version = "0.0.17", features = ["multi"] }
-foundation_core = { version = "0.0.23", features = ["multi"] }
+foundation_http = { version = "={{ RUST_CRATES.foundation_http }}", features = ["multi"] }
+foundation_core = { version = "={{ RUST_CRATES.foundation_core }}", features = ["multi"] }
 
 # directory embedding
-foundation_resources = { version = "0.1.1", default-features = false, features = ["server"] }
-foundation_macros = "0.0.25"
-foundation_nostd = "0.0.10"
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["server"] }
+foundation_macros = { version = "={{ RUST_CRATES.foundation_macros }}" }
+foundation_nostd = { version = "={{ RUST_CRATES.foundation_nostd }}" }
 
 # -- tracing crates
 tracing = { version = "0.1.40" }
@@ -27,4 +27,4 @@ tracing-subscriber = { version = "0.3.18" }
 default = []
 
 [build-dependencies]
-foundation_resources = { version = "0.1.1", default-features = false, features = ["build"] }
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["build"] }

@@ -123,11 +123,12 @@ fn android_build_installs_two_abis_for_the_binding_and_todo() {
         .filter(|call| call.program == "cargo")
         .collect::<Vec<_>>();
     assert_eq!(builds.len(), 2);
+    let ndk = Path::new("/android home").join("ndk/123");
     for call in &builds {
         assert!(call.env.iter().any(|(key, value)| key == "ANDROID_NDK_HOME"
-            && value.as_ref().is_some_and(
-                |value| value == Path::new("/android home").join("ndk/123").as_os_str()
-            )));
+            && value
+                .as_ref()
+                .is_some_and(|value| Path::new(value).components().eq(ndk.components()))));
     }
     assert!(builds[1]
         .args
@@ -156,5 +157,30 @@ fn android_build_installs_two_abis_for_the_binding_and_todo() {
                 b"ui_todo"
             );
         }
+    }
+}
+
+#[test]
+fn todo_runner_preserves_both_starter_aliases() {
+    let mut runner = TaskRunner::new(Ctx::host(), vec!["ui_todo_tasks".into()]);
+    runner.register(ui_todo_tasks::set().unwrap()).unwrap();
+    let command = runner.root_command();
+    let commands = command
+        .find_subcommand("task")
+        .unwrap()
+        .find_subcommand("run")
+        .unwrap();
+    for (name, option) in [
+        ("todo:test-ios-starter", "local-package"),
+        ("todo:test-android-starter", "maven"),
+    ] {
+        let mut found = commands
+            .get_subcommands()
+            .filter(|task| task.get_name() == name);
+        let task = found.next().expect("starter alias");
+        assert!(found.next().is_none());
+        assert!(task
+            .get_arguments()
+            .any(|argument| argument.get_long() == Some(option)));
     }
 }
