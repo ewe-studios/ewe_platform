@@ -57,17 +57,17 @@ Pass means the command exits zero with no warning in its transcript.
 
 | Package | Feature recipe | Check | Clippy |
 | --- | --- | --- | --- |
-| `ewe_platform` | `default` | Pending | Pending |
-| `ewe_ui` | `default` | Pending | Pending |
-| `foundation_arrow` | `default` | Pending | Pending |
-| `foundation_browser` | `default` | Pending | Pending |
-| `foundation_ci` | `default` | Pending | Pending |
+| `ewe_platform` | `default` | Needs review | Pending |
+| `ewe_ui` | `default` | Pass | Pending |
+| `foundation_arrow` | `default` | Pass | Hosted pass |
+| `foundation_browser` | `default` | Pass | Pending |
+| `foundation_ci` | `default` | Pass | Pending |
 | `foundation_ci` | `cloudflare-objects` | Pending | Pending |
 | `foundation_codegen` | `default` | Pass | Pass |
 | `foundation_codegen` | `javascript` | Pass | Pass |
-| `foundation_compact` | `default` | Pending | Pending |
+| `foundation_compact` | `default` | Pass | Hosted pass |
 | `foundation_compact` | `crypto-chacha` | Pending | Pending |
-| `foundation_connectrpc` | `default` | Pending | Pending |
+| `foundation_connectrpc` | `default` | Pass | Pending |
 | `foundation_connectrpc` | `testing` | Pending | Pending |
 | `foundation_connectrpc_codegen` | `default` | Pass | Pass |
 | `foundation_context` | `default` | Pass | Pass |
@@ -79,15 +79,15 @@ Pass means the command exits zero with no warning in its transcript.
 | `foundation_db` | `default` | Pass | Pass |
 | `foundation_db` | `libsql` | Pass | Pass |
 | `foundation_db` | `testing` | Pass | Pending |
-| `foundation_http` | `default` | Pending | Pending |
+| `foundation_http` | `default` | Pass | Pending |
 | `foundation_http` | `multi quic ssl` | Pending | Pending |
-| `foundation_macros` | `default` | Pending | Pending |
-| `foundation_nativeapis` | `default` | Pending | Pending |
+| `foundation_macros` | `default` | Pass | Pending |
+| `foundation_nativeapis` | `default` | Pass | Pending |
 | `foundation_nativeapis` | `vfs-object-http` | Pending | Pending |
 | `foundation_nativeapis` | `vfs-object-netio` | Pending | Pending |
 | `foundation_nativeapis` | `vfs-preload` | Pending | Pending |
 | `foundation_nativeapis` | `ipc` | Pending | Pending |
-| `foundation_netio` | `default` | Pending | Pending |
+| `foundation_netio` | `default` | Pass | Pending |
 | `foundation_netio` | `quic` | Pending | Pending |
 | `foundation_openapi` | `default` | Pass | Pass |
 | `foundation_packager` | `default` | Pass | Pass |
@@ -103,7 +103,7 @@ Pass means the command exits zero with no warning in its transcript.
 | `foundation_tasks` | `install,scripts` | Pending | Pending |
 | `foundation_testbed` | `default` | Pending | Pending |
 | `foundation_testbed` | `vms` | Pending | Pending |
-| `foundation_theme` | `default` | Pending | Pending |
+| `foundation_theme` | `default` | Pending | Hosted pass |
 | `foundation_theme` | `native-manifest` | Pending | Pending |
 | `foundation_ui_components` | `default` | Pass | Pass |
 | `foundation_ui_connectrpc` | `default` | Pass | Pass |
@@ -126,7 +126,17 @@ Pass means the command exits zero with no warning in its transcript.
 | `foundation_wasm_ui` | `tasks,build-hook` | Pending | Pending |
 | `ui_todo` | `default` | Pending | Pending |
 
-The table records 62 passing commands in the inventory of 38 workspace packages.
+The table records 72 passing direct commands in the inventory of 38 workspace packages.
+
+The default Linux all-target Clippy recipes pass for Arrow, Compact, Signals, and Theme.
+Three records add coverage. The Signals default direct lint already passes.
+Their build steps run `cargo build --all-targets`. They do not add direct check results.
+The hosted optional tests leave the optional Clippy rows pending.
+[Targeted job transcripts](https://github.com/ewe-studios/ewe_platform/actions/runs/46277099085)
+
+The `ewe_platform` direct check exits zero. Its C++ bindings emit four diagnostics.
+The row needs review under the full warning-free criterion.
+[Bindings issue 1395](https://github.com/ewe-studios/ewe_platform/issues/1395)
 
 | Separate check | Result |
 | --- | --- |
