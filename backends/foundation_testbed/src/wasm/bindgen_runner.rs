@@ -113,7 +113,12 @@ pub fn run_bindgen(args: &BindgenArgs, ctx: &Ctx) -> Result<RunOutcome> {
     let crate_path = canonical(&args.crate_path)?;
 
     // 1. Build with --tests so #[wasm_bindgen_test] expansions are compiled.
-    let built = build::run_with_tests(&crate_path, args.release, args.features.as_deref())?;
+    let built = build::run_with_tests(
+        &crate_path,
+        args.release,
+        args.features.as_deref(),
+        args.test.as_deref(),
+    )?;
     info!(
         "built {} ({}) for wasm32-unknown-unknown",
         built.package_name, built.profile
