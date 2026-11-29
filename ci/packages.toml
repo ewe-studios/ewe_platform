@@ -351,6 +351,8 @@ reason = "67 pedantic warnings; clear them and delete this override (#441)"
 # candle are skipped by their `required-features`, and the llama/candle-only
 # tests inside the model suite are gated on those features. This keeps the
 # harness and backends compiling without llama.cpp or candle.
+# `sse_provider_tests` needs no local backend, so both runs execute the
+# provider and catalog SSE turn suite.
 runs = ["testing", "--no-default-features --features testing"]
 # The `target_vendor = "apple"` code is the Candle Metal backend and the llama.cpp
 # Metal choice. Both need an Apple GPU, which the macOS runner does not give.
@@ -582,6 +584,10 @@ windows-tests = "none"
 windows-reason = "Known bug on Windows: #521: socket timeouts and DNS block a worker (os error 10060 and 10053). Remove this opt-out when the issue is fixed."
 # `quic` adds the QUIC, HTTP/3 and WebTransport suites (tests/quic, tests/http3,
 # tests/webtransport), which no run compiled before.
+# The native SSE suite is in the default `foundation_netio_tests` target. The
+# browser SSE wake cases (`tests/wasm/sse_wake.rs`, `tests/wasm/sse_provider.rs`)
+# run in the `wasm-tests` group's `bindgen-web` step, with the `sse_coverage`
+# filter; the `wasm-tests` build step compiles the whole `tests/wasm` target.
 runs = ["", "quic"]
 # Clippy must cover the quic-gated code, not only the default features.
 clippy-runs = ["", "quic"]

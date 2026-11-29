@@ -22,10 +22,11 @@ use crate::http::HttpClientConnection;
 use crate::http::HttpConnectionPool;
 use crate::netcap::RawStream;
 use crate::shared::client::DnsResolver;
+use crate::shared::http::framing::{FrameKind, FrameLimits};
 use crate::shared::http::timeout::TimeoutCalculator;
 use crate::shared::http::{
-    Http11, HttpSendResponseReader, IncomingResponseParts, RenderHttp, SendSafeBody, SimpleHeader,
-    SimpleHttpBody, SimpleIncomingRequest, SimpleMethod, Status,
+    Http11, HttpReaderError, HttpSendResponseReader, IncomingResponseParts, RenderHttp,
+    SendSafeBody, SimpleHeader, SimpleHttpBody, SimpleIncomingRequest, SimpleMethod, Status,
 };
 use foundation_context::Ctx;
 use foundation_core::extensions::result_ext::SendableBoxedError;
@@ -36,11 +37,44 @@ use std::sync::Arc;
 use std::time::Instant;
 use tracing::{debug, error, info, instrument, trace, warn};
 
+/// A deterministic SSE session failure.
+///
+/// WHY: a dropped connection is worth another attempt, but a non-success
+/// status or a frame that grew past its configured cap gives the same answer
+/// on every retry. The consumer must see the failure once, as a typed value,
+/// instead of a silent end of stream.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EventSourceFailure {
+    /// The server answered with a status other than `200 OK`.
+    HttpStatus(u16),
+    /// One server-sent event grew past `FrameLimits::max_sse_event`.
+    SseEventTooLarge { limit: usize },
+    /// The response body grew past `ClientConfig::max_body_size`.
+    BodyTooLarge { limit: usize },
+}
+
+impl std::fmt::Display for EventSourceFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::HttpStatus(code) => write!(f, "SSE request failed with status {code}"),
+            Self::SseEventTooLarge { limit } => {
+                write!(f, "server-sent event exceeds the {limit}-byte limit")
+            }
+            Self::BodyTooLarge { limit } => {
+                write!(f, "SSE body exceeds the {limit}-byte max_body_size")
+            }
+        }
+    }
+}
+
 /// [`EventSourceProgress`] indicates the current state of SSE connection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EventSourceProgress {
     Connecting,
     Reading,
+    /// A deterministic failure ended the stream. The task returns `None` on the
+    /// next poll.
+    Failed(EventSourceFailure),
 }
 
 /// [`EventSourceCloseReason`] indicates why an SSE connection was closed.
@@ -54,6 +88,39 @@ pub enum EventSourceCloseReason {
     IdleTimeout,
     /// Connection error.
     ConnectionError,
+    /// The server answered with a status other than `200 OK`. Not retried.
+    HttpStatus(u16),
+    /// A configured frame cap or body cap was exceeded. Not retried.
+    FrameTooLarge,
+}
+
+/// Classify a stream error as a deterministic failure that a retry cannot fix.
+///
+/// WHY: `EventSourceTask` surfaces a non-success status and an exceeded cap as
+/// `EventSourceFailure`, but the connection reset that the reconnecting task
+/// retries must stay a plain error. The distinction lives here, where the
+/// reader error types are known.
+fn terminal_failure(err: &(dyn std::error::Error + 'static)) -> Option<EventSourceFailure> {
+    let reader = err.downcast_ref::<HttpReaderError>()?;
+    match reader {
+        HttpReaderError::FrameTooLarge(frame) if frame.kind == FrameKind::SseEvent => {
+            Some(EventSourceFailure::SseEventTooLarge { limit: frame.limit })
+        }
+        HttpReaderError::BodyContentSizeIsGreaterThanLimit(limit) => {
+            Some(EventSourceFailure::BodyTooLarge { limit: *limit })
+        }
+        HttpReaderError::LineReadFailed(inner) => inner
+            .downcast_ref::<std::io::Error>()
+            .and_then(std::io::Error::get_ref)
+            .and_then(|source| source.downcast_ref::<HttpReaderError>())
+            .and_then(|source| match source {
+                HttpReaderError::BodyContentSizeIsGreaterThanLimit(limit) => {
+                    Some(EventSourceFailure::BodyTooLarge { limit: *limit })
+                }
+                _ => None,
+            }),
+        _ => None,
+    }
 }
 
 /// [`EventSourceConfig`] holds the configuration for an SSE connection.
@@ -64,6 +131,11 @@ pub struct EventSourceConfig {
     pub body: Option<SendSafeBody>,
     pub last_event_id: Option<String>,
     pub timeout_calculator: TimeoutCalculator,
+    /// Caps on the frame and body sizes of the response. See
+    /// [`crate::shared::client::ClientConfig`].
+    pub frame_limits: FrameLimits,
+    /// Whole-body byte cap; `None` means no cap.
+    pub max_body_size: Option<u64>,
 }
 
 enum EventSourceState {
@@ -154,6 +226,8 @@ where
     pool: Arc<HttpConnectionPool<R>>,
     last_event_id: Option<String>, // Track last event ID for reconnection
     timeout_calculator: TimeoutCalculator, // Timeout calculator for dynamic timeouts
+    frame_limits: FrameLimits,
+    max_body_size: Option<u64>,
 }
 
 impl<R> EventSourceTask<R>
@@ -199,10 +273,14 @@ where
                 body: None,
                 last_event_id: None,
                 timeout_calculator: TimeoutCalculator::default(),
+                frame_limits: FrameLimits::default(),
+                max_body_size: None,
             }))),
             pool,
             last_event_id: None,
             timeout_calculator: TimeoutCalculator::default(),
+            frame_limits: FrameLimits::default(),
+            max_body_size: None,
         })
     }
 
@@ -245,10 +323,14 @@ where
                 body: None,
                 last_event_id: None,
                 timeout_calculator: TimeoutCalculator::default(),
+                frame_limits: FrameLimits::default(),
+                max_body_size: None,
             }))),
             pool,
             last_event_id: None,
             timeout_calculator: TimeoutCalculator::default(),
+            frame_limits: FrameLimits::default(),
+            max_body_size: None,
         })
     }
 
@@ -331,6 +413,32 @@ where
     #[must_use]
     pub fn timeout_calculator(&self) -> &TimeoutCalculator {
         &self.timeout_calculator
+    }
+
+    /// Cap the frames and the response body of this connection.
+    ///
+    /// WHY: the SSE client is another HTTP consumer. It must honour the same
+    /// `ClientConfig::frame_limits` and `ClientConfig::max_body_size` as the
+    /// ordinary request path, so one server cannot grow its buffers without
+    /// bound.
+    #[must_use]
+    pub fn with_frame_limits(mut self, limits: FrameLimits) -> Self {
+        if let Some(EventSourceState::Init(ref mut config)) = self.state {
+            config.frame_limits = limits;
+        }
+        self.frame_limits = limits;
+        self
+    }
+
+    /// Cap the whole response body at `max_body_size` bytes; `None` removes the
+    /// cap.
+    #[must_use]
+    pub fn with_max_body_size(mut self, max_body_size: Option<u64>) -> Self {
+        if let Some(EventSourceState::Init(ref mut config)) = self.state {
+            config.max_body_size = max_body_size;
+        }
+        self.max_body_size = max_body_size;
+        self
     }
 
     /// Get the close reason if the task is closed.
@@ -422,6 +530,8 @@ where
 
                 // Store timeout_calculator from config for initial connection
                 self.timeout_calculator = config.timeout_calculator;
+                self.frame_limits = config.frame_limits;
+                self.max_body_size = config.max_body_size;
 
                 // Transition to Connecting state
                 self.state = Some(EventSourceState::Connecting {
@@ -466,9 +576,13 @@ where
                 // Create HttpResponseReader to parse HTTP response headers FIRST
                 // This ensures HTTP headers are not parsed as SSE events
                 // stream is already SharedByteBufferStream<RawStream>, so we use new() directly
-                let reader = HttpSendResponseReader::from(
-                    crate::shared::http::HttpResponseReader::new(stream, SimpleHttpBody::default()),
-                );
+                let reader =
+                    HttpSendResponseReader::from(crate::shared::http::HttpResponseReader::new(
+                        stream,
+                        SimpleHttpBody::default()
+                            .with_frame_limits(self.frame_limits)
+                            .with_max_body_size(self.max_body_size),
+                    ));
 
                 self.state = Some(EventSourceState::AwaitingHeaders {
                     conn: connection,
@@ -493,10 +607,13 @@ where
                             // Verify status code is 200 OK
                             if s != Status::OK {
                                 error!(status = ?s, "Unexpected HTTP status code");
+                                let code = u16::try_from(s.into_usize()).unwrap_or(0);
                                 self.state = Some(EventSourceState::Closed(
-                                    EventSourceCloseReason::ConnectionError,
+                                    EventSourceCloseReason::HttpStatus(code),
                                 ));
-                                return None;
+                                return Some(TaskStatus::Pending(EventSourceProgress::Failed(
+                                    EventSourceFailure::HttpStatus(code),
+                                )));
                             }
                             status = Some(s);
                         }
@@ -575,6 +692,14 @@ where
                         }
                         Some(Err(e)) => {
                             error!(error = ?e, "Failed to read HTTP response");
+                            if let Some(failure) = terminal_failure(&e) {
+                                self.state = Some(EventSourceState::Closed(
+                                    EventSourceCloseReason::FrameTooLarge,
+                                ));
+                                return Some(TaskStatus::Pending(EventSourceProgress::Failed(
+                                    failure,
+                                )));
+                            }
                             self.state = Some(EventSourceState::Closed(
                                 EventSourceCloseReason::ConnectionError,
                             ));
@@ -657,6 +782,15 @@ where
                     }
                     Some(Err(e)) => {
                         error!(error = ?e, "SSE parse error");
+                        // A frame or body cap that a retry cannot lift ends the
+                        // stream with the typed failure. Any other error (a
+                        // reset, for example) keeps the reconnect policy.
+                        if let Some(failure) = terminal_failure(&e) {
+                            self.state = Some(EventSourceState::Closed(
+                                EventSourceCloseReason::FrameTooLarge,
+                            ));
+                            return Some(TaskStatus::Pending(EventSourceProgress::Failed(failure)));
+                        }
                         // I/O or parse error - close the connection
                         self.state =
                             Some(EventSourceState::Closed(EventSourceCloseReason::ParseError));
@@ -713,9 +847,7 @@ where
                         });
                         Some(TaskStatus::Ready(parse_result))
                     }
-                    Some(Err(e))
-                        if crate::shared::client::body_reader::is_would_block(&*e) =>
-                    {
+                    Some(Err(e)) if crate::shared::client::body_reader::is_would_block(&*e) => {
                         // No complete event is buffered. Park on the
                         // connection's readiness instead of blocking the poll.
                         let signal =
@@ -732,6 +864,15 @@ where
                     }
                     Some(Err(e)) => {
                         error!(error = ?e, "SSE parse error");
+                        // A frame or body cap that a retry cannot lift ends the
+                        // stream with the typed failure. Any other error (a
+                        // reset, for example) keeps the reconnect policy.
+                        if let Some(failure) = terminal_failure(&*e) {
+                            self.state = Some(EventSourceState::Closed(
+                                EventSourceCloseReason::FrameTooLarge,
+                            ));
+                            return Some(TaskStatus::Pending(EventSourceProgress::Failed(failure)));
+                        }
                         // I/O or parse error - close the connection
                         self.state =
                             Some(EventSourceState::Closed(EventSourceCloseReason::ParseError));

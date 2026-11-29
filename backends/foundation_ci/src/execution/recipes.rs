@@ -198,6 +198,25 @@ fn wasm_suite(
             ],
             true,
         ));
+        // The provider-level SSE wake tests (issue #1327). They use a mock
+        // `fetch` and host timers, so the browser runner needs no server. The
+        // filter selects these three cases; the rest of the crate's wasm suite
+        // mixes a browser-only test and a Deno-server test (see #1344).
+        out.push(wasm_runner(
+            profile,
+            "wasm",
+            &[
+                "test",
+                "bindgen-web",
+                "./backends/foundation_netio",
+                "--features",
+                "wasm-fetch",
+                "--headless",
+                "--filter",
+                "sse_coverage",
+            ],
+            true,
+        ));
         for name in ["bindgen-deno", "bindgen-web"] {
             let mut c = wasm_runner(
                 profile,

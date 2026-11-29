@@ -12,7 +12,8 @@
 //! variants.
 
 use crate::event_source::{
-    Event, EventSourceError, EventSourceTask, ParseResult, ReconnectingEventSourceTask,
+    Event, EventSourceError, EventSourceProgress, EventSourceTask, ParseResult,
+    ReconnectingEventSourceTask, ReconnectingProgress,
 };
 use crate::http::HttpConnectionPool;
 use crate::shared::client::DnsResolver;
@@ -102,6 +103,11 @@ impl<R: DnsResolver + Send + 'static> Iterator for SseStream<R> {
     fn next(&mut self) -> Option<Self::Item> {
         match self.inner.next() {
             Some(Stream::Next(parse_result)) => Some(Ok(SseStreamEvent::Event(parse_result.event))),
+            // A deterministic failure must reach the caller: skipping it would
+            // present a rate limit or an exceeded cap as a clean end of stream.
+            Some(Stream::Pending(EventSourceProgress::Failed(failure))) => {
+                Some(Err(EventSourceError::Http(failure.to_string())))
+            }
             Some(
                 Stream::Pending(_)
                 | Stream::Delayed(_)
@@ -148,6 +154,11 @@ impl<R: DnsResolver + Clone + Send + 'static> Iterator for ReconnectingSseStream
     fn next(&mut self) -> Option<Self::Item> {
         match self.inner.next() {
             Some(Stream::Next(parse_result)) => Some(Ok(SseStreamEvent::Event(parse_result.event))),
+            // A deterministic failure must reach the caller: skipping it would
+            // present a rate limit or an exceeded cap as a clean end of stream.
+            Some(Stream::Pending(ReconnectingProgress::Failed(failure))) => {
+                Some(Err(EventSourceError::Http(failure.to_string())))
+            }
             Some(
                 Stream::Pending(_)
                 | Stream::Delayed(_)

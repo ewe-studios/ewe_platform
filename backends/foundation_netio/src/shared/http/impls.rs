@@ -6195,6 +6195,49 @@ impl Default for SimpleHttpBody {
     }
 }
 
+/// Counts the bytes read from a response body and fails once they pass the
+/// configured whole-body cap.
+///
+/// WHY: `max_body_size` must apply to every body kind, including a
+/// server-sent event stream. Without this wrapper a stream body had no byte
+/// cap at all, so a server could grow the client's memory without bound.
+struct BodyByteCapReader<R> {
+    inner: R,
+    remaining: Option<u64>,
+    limit: u64,
+}
+
+impl<R> BodyByteCapReader<R> {
+    fn new(inner: R, limit: Option<u64>) -> Self {
+        Self {
+            inner,
+            remaining: limit,
+            limit: limit.unwrap_or(0),
+        }
+    }
+}
+
+impl<R: std::io::Read> std::io::Read for BodyByteCapReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        if n == 0 {
+            return Ok(0);
+        }
+        if let Some(remaining) = self.remaining {
+            if (n as u64) > remaining {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    HttpReaderError::BodyContentSizeIsGreaterThanLimit(
+                        usize::try_from(self.limit).unwrap_or(usize::MAX),
+                    ),
+                ));
+            }
+            self.remaining = Some(remaining - n as u64);
+        }
+        Ok(n)
+    }
+}
+
 impl SimpleHttpBody {
     /// Creates a new `SimpleHttpBody` with explicit configuration.
     ///
@@ -6228,6 +6271,16 @@ impl SimpleHttpBody {
     #[must_use]
     pub fn with_frame_limits(mut self, limits: super::framing::FrameLimits) -> Self {
         self.4 = limits;
+        self
+    }
+
+    /// Replace the whole-body byte cap; `None` removes it.
+    ///
+    /// The cap applies to every body kind, including a server-sent event
+    /// stream. A `None` value keeps a long-lived stream unbounded.
+    #[must_use]
+    pub fn with_max_body_size(mut self, max_body_size: Option<u64>) -> Self {
+        self.0 = max_body_size;
         self
     }
 
@@ -6269,10 +6322,33 @@ impl SimpleHttpBody {
         SendSafeBody::Stream(Some(stream))
     }
 
+    /// Extract an SSE body, applying `max_body_size` when one is configured.
+    ///
+    /// The uncapped path passes the transport stream straight to the parser.
+    /// An extra buffered layer there would absorb a reset that arrives with the
+    /// last data bytes (issue #1252). Only a caller that sets a cap pays for
+    /// the counting layer, and it needs that layer to enforce the cap.
     fn extract_sse<T: std::io::Read + Send + Sync + 'static>(
         &self,
         headers: SimpleHeaders,
         stream: SharedByteBufferStream<T>,
+    ) -> Result<SendSafeBody, SendableBoxedError> {
+        match self.0 {
+            None => self.extract_sse_body(headers, stream),
+            Some(limit) => {
+                let capped = SharedByteBufferStream::rwrite(BodyByteCapReader::new(
+                    stream,
+                    Some(limit),
+                ));
+                self.extract_sse_body(headers, capped)
+            }
+        }
+    }
+
+    fn extract_sse_body<S: std::io::Read + Send + Sync + 'static>(
+        &self,
+        headers: SimpleHeaders,
+        stream: SharedByteBufferStream<S>,
     ) -> Result<SendSafeBody, SendableBoxedError> {
         tracing::trace!(
             "SseBody: returning SSE body iterator with headers={:?}",
