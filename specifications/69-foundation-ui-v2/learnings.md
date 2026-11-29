@@ -3,7 +3,7 @@
 ## Delivery review, 29 November 2026
 
 A public application build verifies the published consumer inputs.
-The hosted release workflow verifies its own prerequisites and commands separately.
+The protected hosted rerun verifies both public starter commands after the tool and submodule setup repair.
 A clean command-line Xcode trial proves default Git resolution, build, and simulator launch.
 The owner accepts the command-line result for package integration. The graphical menu path was outside the run.
 Detailed physical iPhone audio measurements still require a separate device check.

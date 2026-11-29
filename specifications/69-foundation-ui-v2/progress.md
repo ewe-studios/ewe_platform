@@ -4,7 +4,8 @@
 
 The merged delivery includes the reviewed Feature 12, 14, and 16 checks.
 Public browser and native starter installation pass.
-Feature 19's documented release check and the exact-master hosted audit await results.
+Feature 19 completes after both protected public starter jobs pass. The exact-master hosted audit remains separate.
+[Public release run](https://github.com/ewe-studios/ewe_platform/actions/runs/46265566561)
 The closure review records individual outcomes and unrun device and Xcode trial checks.
 The Section 9 crate and feature checks run in the shared `uat` target. Strict Reactor lint and 22 tests pass after the error-pattern fix. One documentation example remains ignored.
 [Completion audit](completion-audit.md#delivery-review-29-november-2026)

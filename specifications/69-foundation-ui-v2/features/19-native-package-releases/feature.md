@@ -1,7 +1,7 @@
 ---
 feature: "native-package-releases"
 description: "Release Swift and Kotlin libraries from ewe_platform. Test starter applications against the published packages."
-status: "in-progress"
+status: "complete"
 depends_on: ["13", "14", "15", "16", "17", "21", "22"]
 ---
 
@@ -184,14 +184,16 @@ The clean starter builds used local release artifacts. Public dependency resolut
 | Use the release app identity | The protected job uses current repository tokens with Contents write. Token creation failure stops publication. |
 | Follow the README instructions | Build a preview and both starter examples from the documented commands. Run the documented generation and fixture checks. |
 
-- [ ] The release, package and starter README examples and validation commands pass.
+- [x] The release, package and starter README examples and validation commands pass.
+  The local candidate and the hosted public runs verify their respective inputs.
+  [Hosted public verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46265566561)
 
-Add these entry points under `scripts/ui_native/release/`. Each command reads the same release configuration.
+The native task command provides the release entry points. The commands use the release configuration and candidate record.
 
 ```sh
-prepare.sh --config release/native-ui.toml --output dist/native-ui
-verify.sh --candidate dist/native-ui --templates both
-publish.sh --candidate dist/native-ui --resume
+native-task task run native:release:prepare --config release/native-ui.toml --output dist/native-ui
+native-task task run native:release:verify --candidate dist/native-ui --templates both
+native-task task run native:release:publish --candidate /path/to/signed-candidate --resume
 ```
 
 The prepare command builds a candidate and records its inputs. The verify command tests the consumer applications.
