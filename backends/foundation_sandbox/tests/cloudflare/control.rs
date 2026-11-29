@@ -66,8 +66,52 @@ fn restore_live() {
 }
 
 #[test]
-fn restore_dead_container() {
+fn restore_starts_a_slept_container() {
     let h = Harness::new(22, true, false);
+    // The container was prepared before it slept, so the slave answers that it
+    // is prepared when it starts again.
+    h.scripted.with_info_prepared(true);
+    let record = foundation_sandbox::shared::driver::StoredRecord {
+        id: h.id(),
+        driver: foundation_sandbox::shared::ids::DriverId::CloudflareContainer,
+        spec: spec(),
+        state: SandboxState::Ready,
+        created_unix_ms: 0,
+        expires_at_unix_ms: None,
+        manifest: None,
+        endpoint: Some(SlaveEndpoint::CloudflarePort { port: 1024 }),
+    };
+    h.storage.insert(
+        foundation_sandbox::shared::cloudflare::store::SANDBOX_KEY,
+        serde_json::to_vec(&record).expect("the record is JSON"),
+    );
+    h.storage.insert(
+        foundation_sandbox::shared::cloudflare::control::SANDBOX_ID_KEY,
+        h.id().to_string().into_bytes(),
+    );
+    assert!(!h.container.is_running());
+    let planner = support::planner(&h, None);
+    // A Ready record keeps its sandbox: the restore starts the slept container
+    // again and waits for the slave (#1321).
+    let (status, body) = get(&planner, &h.id());
+    assert_eq!(status, 200);
+    let info: SandboxInfo = serde_json::from_slice(&body).expect("the info is JSON");
+    assert_eq!(info.state, SandboxState::Ready);
+    assert_eq!(h.container.start_count(), 1);
+    assert_eq!(
+        h.storage
+            .value(foundation_sandbox::shared::cloudflare::store::SANDBOX_KEY)
+            .is_some(),
+        true
+    );
+}
+
+#[test]
+fn restore_prepares_a_restarted_container() {
+    let h = Harness::new(26, true, false);
+    // The container started again after a sleep: its slave lost the Prepare of
+    // the create, so the restore must prepare it before the record is ready.
+    h.scripted.with_info_prepared(false);
     let record = foundation_sandbox::shared::driver::StoredRecord {
         id: h.id(),
         driver: foundation_sandbox::shared::ids::DriverId::CloudflareContainer,
@@ -87,17 +131,16 @@ fn restore_dead_container() {
         h.id().to_string().into_bytes(),
     );
     let planner = support::planner(&h, None);
-    let error = support::error_of(
-        block_on(planner.sandboxes().get(h.id())),
-        "the sandbox is gone",
-    );
-    assert!(matches!(error, SandboxError::NotFound { .. }));
-    let (status, _body) = get(&planner, &h.id());
-    assert_ne!(status, 200);
+    let (status, body) = get(&planner, &h.id());
+    assert_eq!(status, 200);
+    let info: SandboxInfo = serde_json::from_slice(&body).expect("the info is JSON");
+    assert_eq!(info.state, SandboxState::Ready);
+    assert_eq!(h.container.start_count(), 1);
+    assert_eq!(h.scripted.call_count("prepare"), 1);
 }
 
 #[test]
-fn restore_unprepared_slave() {
+fn restore_removes_after_a_failed_prepare() {
     let h = Harness::new(23, true, false);
     h.container
         .start(foundation_sandbox::shared::cloudflare::ContainerStart {
@@ -107,6 +150,8 @@ fn restore_unprepared_slave() {
         })
         .expect("start");
     h.scripted.with_info_prepared(false);
+    // The restarted slave cannot be prepared: the restore removes the record.
+    h.scripted.with_prepare_error(SandboxError::SlaveHandshake);
     let record = foundation_sandbox::shared::driver::StoredRecord {
         id: h.id(),
         driver: foundation_sandbox::shared::ids::DriverId::CloudflareContainer,

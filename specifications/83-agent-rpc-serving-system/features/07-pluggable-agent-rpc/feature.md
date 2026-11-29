@@ -34,16 +34,16 @@ this feature is spec 80, spec 81, then features 03 to 05 in this spec; feature 0
 
 | Task | What | Main files | Done when |
 |---|---|---|---|
-| T0 | Merge `master` into `65-f01-agent-rpc`; adapt to async storage and async `AgentSession` | the crate | `ci.py run foundation_agent_rpc` passes |
+| T0 | Merge `master` into `65-f01-agent-rpc`; adapt to async storage and async `AgentSession` | the crate | `ci.py run foundation_ai_agentrpc` passes |
 
 State on 2026-10-27: paused by the owner. Three local commits in the `pr126` worktree fix
-`foundation_db`, `foundation_ai` and most of `foundation_agent_rpc`; they are not pushed yet.
+`foundation_db`, `foundation_ai` and most of `foundation_ai_agentrpc`; they are not pushed yet.
 
 
 ## 2. Done when
 
 `python3 scripts/ci/ci.py run <crate>` passes for `foundation_db`, `foundation_ai`,
-`foundation_agent_rpc`, `answerme-agent` and `ewe_platform`, and the CI checks of PR #126 are
+`foundation_ai_agentrpc`, `answerme-agent` and `ewe_platform`, and the CI checks of PR #126 are
 green.
 
 ## 3. How to do it
@@ -51,6 +51,6 @@ green.
 1. Merge `master` into `65-f01-agent-rpc` with a merge commit (no rebase, no force-push).
 2. Where the branch duplicates something that `master` now has (for example an async
    `TursoStorage` constructor or the async turn API), take `master`'s version.
-3. Port `foundation_agent_rpc` to the async storage traits and the async `AgentSession`. Tests
+3. Port `foundation_ai_agentrpc` to the async storage traits and the async `AgentSession`. Tests
    use `#[valtron_test]`, never tokio.
 4. Run the CI script for each crate above, then `cargo check --workspace --tests`.

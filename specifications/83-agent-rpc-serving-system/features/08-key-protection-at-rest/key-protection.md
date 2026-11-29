@@ -159,7 +159,7 @@ use foundation_core::env::Env;
 
 /// Where a KEK comes from. The host calls `load` one time at start.
 pub trait KekSource: Send + Sync + 'static {
-    /// What kind of source this is, for logs and for `agent-rpc keys info`.
+    /// What kind of source this is, for logs and for `ai_agentrpc keys info`.
     /// It never contains the key.
     fn describe(&self) -> KekSourceInfo;
 
@@ -236,7 +236,7 @@ pub struct SealedBlob {
 Configuration (part of `NativeHostConfig`, [hosts.md](../04-native-host-and-dst/hosts.md) section 4.1):
 
 ```rust
-// foundation_agent_rpc/src/host/native/config.rs (changed, task K3)
+// foundation_ai_agentrpc/src/host/native/config.rs (changed, task K3)
 #[derive(Debug, Clone)]
 pub enum KekConfig {
     /// Default on Linux with systemd: credential name "agent-rpc-kek".
@@ -321,7 +321,7 @@ environment variables in many places.
 ### 4.4 Environment variable (last choice)
 
 ```rust
-// foundation_agent_rpc/src/host/native/kek.rs (task K3)
+// foundation_ai_agentrpc/src/host/native/kek.rs (task K3)
 /// Read and remove the KEK variable. Call this in `main` before the valtron
 /// pool or any other thread starts: changing the environment is not safe
 /// while other threads run.
@@ -448,7 +448,7 @@ lets tests check envelope encryption with no network.
 - Each `SealedBlob` names its `kek_id`.
 - The host can hold one **current** sealer and some **previous** sealers. It opens a blob with
   the sealer whose `kek_id` matches. It seals new blobs with the current sealer.
-- `agent-rpc keys rotate-kek` opens every record with its old sealer and seals it again with the
+- `ai_agentrpc keys rotate-kek` opens every record with its old sealer and seals it again with the
   current sealer, one record at a time, with the record revision as a guard.
 - After rotation, the operator removes the old KEK from the configuration.
 
@@ -462,7 +462,7 @@ operator key files in plain text with mode 0600. With "always encrypt", the host
    opens, and then deletes the plain-text file.
 3. If no KEK is available, the host does not start. The error says to configure a KEK first.
 
-`agent-rpc keys migrate` does the same steps by hand, for an operator who wants to check first.
+`ai_agentrpc keys migrate` does the same steps by hand, for an operator who wants to check first.
 
 ## 7. Other protections
 
@@ -480,7 +480,7 @@ operator key files in plain text with mode 0600. With "always encrypt", the host
 |---|---|---|
 | Sealer contract | `foundation_auth/tests/keystore/sealer_contract.rs` | Every sealer: open(seal(x)) is x; a wrong `aad` fails; a wrong key fails; a changed byte fails. Runs on `KekSealer`, `PassphraseSealer`, `EnvelopeSealer` with `FakeKms`. |
 | WebCrypto | `foundation_auth/tests/wasm/webcrypto_sealer_tests.rs` (`wasm-bindgen-test`) | `WebCryptoSealer` passes the sealer contract; `exportKey` on its key fails. |
-| Source selection | `foundation_agent_rpc/tests/kek_selection_tests.rs` | The order of section 4.1; no configured source and no default gives an error that lists the options; an environment variable is used only when allowed. |
+| Source selection | `foundation_ai_agentrpc/tests/kek_selection_tests.rs` | The order of section 4.1; no configured source and no default gives an error that lists the options; an environment variable is used only when allowed. |
 | No plain text | `foundation_auth/tests/keystore/no_plaintext_tests.rs` | No store writes an unsealed private key; a legacy plain-text file is sealed and then removed. |
 | Rotation | `foundation_auth/tests/keystore/rotation_tests.rs` | After `rotate-kek`, every record opens with the new KEK, and the old KEK is not needed. |
 | Vault backend | `foundation_auth/tests/kms/vault_transit_tests.rs` | Against a Vault dev server in a container (skipped when Docker is absent). |

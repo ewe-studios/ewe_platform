@@ -79,7 +79,7 @@ key.
 ### 5.2 Configuration
 
 ```rust
-// foundation_agent_rpc/src/host/worker/config.rs
+// foundation_ai_agentrpc/src/host/worker/config.rs
 #[derive(Debug, Clone)]
 pub struct WorkerHostConfig {
     /// The public base URL. It is the audience of bearer secrets and the
@@ -164,7 +164,7 @@ middleware and the Cloudflare bridge. This feature supplies one `CfServe` handle
 adapter of §5.4, and registers it on the service path.
 
 ```rust
-// foundation_agent_rpc/src/host/worker/entry.rs
+// foundation_ai_agentrpc/src/host/worker/entry.rs
 pub struct WorkerHost {
     env: Env,
     ctx: Ctx,
@@ -267,7 +267,7 @@ middleware, `CfConn`, the Cloudflare bridge and `CfHttpAppSingleton`. This featu
 the adapter between that stack and the connectrpc router.
 
 ```rust
-// foundation_agent_rpc/src/host/worker/serve.rs
+// foundation_ai_agentrpc/src/host/worker/serve.rs
 /// The Connect service of the Worker.
 pub struct ConnectService;
 
@@ -326,7 +326,7 @@ built from `env.durable_object(binding)` and the instance name. `H1Transport::ne
 stub))` is the transport, and the generated client uses it as it uses any other transport.
 
 ```rust
-// foundation_agent_rpc/src/host/worker/do_client.rs
+// foundation_ai_agentrpc/src/host/worker/do_client.rs
 fn instance_client(env: &worker::Env, name: &str, limits: &ServeLimits) -> AgentRpcResult<AgentClient<H1Transport>> {
     let stub = StubHttpClient::new(env, "AGENT_INSTANCES", name)?;
     let transport = H1Transport::new(Arc::new(stub)).with_limits(limits.transport.clone());
@@ -465,7 +465,7 @@ How it works:
 3. At isolate start, `WorkerHost::new` reads each named secret one time:
 
 ```rust
-// foundation_agent_rpc/src/host/worker/secrets.rs (task T21)
+// foundation_ai_agentrpc/src/host/worker/secrets.rs (task T21)
 /// Where one secret lives on the Worker.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -589,7 +589,7 @@ makes a client key with WebCrypto, enrolls, checks the server proof, and then se
 access secret on each call. It refreshes the access secret with its key before it expires.
 
 ```rust
-// foundation_agent_rpc/src/client/web.rs (cfg(target_family = "wasm"), feature "web-client", task T22)
+// foundation_ai_agentrpc/src/client/web.rs (cfg(target_family = "wasm"), feature "web-client", task T22)
 pub struct WebClient {
     agent: AgentServiceClient,
     bootstrap: BootstrapServiceClient,
@@ -663,7 +663,7 @@ A page on `https://app.example.com` that calls `https://agents.example.com` need
 answers. The Worker host and the native host (with `accept_access_secrets`) give them.
 
 ```rust
-// foundation_agent_rpc/src/core/cors.rs (all targets)
+// foundation_ai_agentrpc/src/core/cors.rs (all targets)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorsConfig {
     /// Exact origins. Default empty: no CORS headers, so browsers on other
@@ -735,8 +735,8 @@ All tests go in each crate's `tests/` directory (CLAUDE.md rule 7).
 
 | Test | Crate and file | What it proves |
 |---|---|---|
-| `ConnectService` | `foundation_agent_rpc/tests/wasm/worker_serve_tests.rs` (`wasm-bindgen-test`, Node) | Unary, server stream, error status, deadline, a body over the limit, and cancel: dropping the response drops the handler. The test builds a `CfHttpApp` and dispatches a `web_sys::Request` into it. |
+| `ConnectService` | `foundation_ai_agentrpc/tests/wasm/worker_serve_tests.rs` (`wasm-bindgen-test`, Node) | Unary, server stream, error status, deadline, a body over the limit, and cancel: dropping the response drops the handler. The test builds a `CfHttpApp` and dispatches a `web_sys::Request` into it. |
 | Browser client | `foundation_connectrpc/tests/wasm/h1_transport_tests.rs` | A `H1Transport` over a test `NetClient`, against a `ConnectService` in the same test. |
 | Worker host | `foundation_toolings/tests/cf_examples.rs`, case `cf-agent-rpc` (Miniflare, as for the other `examples/cf-*`) | Bearer auth, a revoked secret, CORS preflight, create, stream, list, destroy; a forged `ewe-forwarded-principal` header has no effect; a DO restart keeps the history. |
 | Cloudflare mTLS | the same case, with a fake `request.cf.tlsClientAuth` (Miniflare lets a test set `cf`) | `CfMtlsAuth` accepts a registered fingerprint and refuses `FAILED:…`. |
-| Web client | `foundation_agent_rpc/tests/wasm/web_client_tests.rs` (`wasm-bindgen-test`, headless browser in CI) | The payload rules of section 6.4; a full turn against a Miniflare Worker. |
+| Web client | `foundation_ai_agentrpc/tests/wasm/web_client_tests.rs` (`wasm-bindgen-test`, headless browser in CI) | The payload rules of section 6.4; a full turn against a Miniflare Worker. |

@@ -21,7 +21,7 @@ created: 2026-11-14
 6. Read `../../LEARNINGS.md`. Read `.agents/AGENTS.md` and the Rust skills. Generate
    `compacted.md` with `.agents/skills/context-compaction/skill.md`.
 7. Work on one task at a time, test first. Tests live in
-   `backends/foundation_auth/tests/` and `backends/foundation_agent_rpc/tests/`.
+   `backends/foundation_auth/tests/` and `backends/foundation_ai_agentrpc/tests/`.
 8. Report to the Main Agent. After the commit, update `../../progress.md` and
    `../../LEARNINGS.md`.
 

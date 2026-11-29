@@ -38,9 +38,11 @@ pub struct DemoConfig {
     /// The OpenRouter base URL. Default `https://openrouter.ai/api`: the
     /// provider appends `/v1/chat/completions`.
     pub openrouter_base_url: String,
-    /// The OpenRouter model id. Default
-    /// `baidu/ernie-5.5-flash-preview:free`: a free model, so one demo turn
-    /// costs no money.
+    /// The OpenRouter model id. Default `google/gemma-3-27b-it`: a paid,
+    /// stable model at 0.08 USD per million input tokens and 0.16 USD per
+    /// million output tokens. The free `baidu/ernie-5.5-flash-preview:free`
+    /// model is rate-limited upstream (HTTP 429), so a live demo cannot rely
+    /// on it.
     pub openrouter_model: String,
     /// The system prompt of the OpenRouter conversation. Default: one short
     /// sentence.
@@ -64,7 +66,7 @@ impl Default for DemoConfig {
             error_text_max_bytes: 2 * 1024,
             workers_ai_model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast".to_string(),
             openrouter_base_url: "https://openrouter.ai/api".to_string(),
-            openrouter_model: "baidu/ernie-5.5-flash-preview:free".to_string(),
+            openrouter_model: "google/gemma-3-27b-it".to_string(),
             agent_system_prompt: "You are a concise assistant. Answer in one short sentence."
                 .to_string(),
             openrouter_secret: "OPENROUTER_API_KEY".to_string(),

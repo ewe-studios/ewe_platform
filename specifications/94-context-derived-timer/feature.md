@@ -3,7 +3,7 @@ feature: "Context-derived async timer"
 status: "in progress"
 priority: "high"
 model: "sonnet"
-crates: ["foundation_context", "foundation_core", "foundation_event_stream", "foundation_agent_rpc", "foundation_ci"]
+crates: ["foundation_context", "foundation_core", "foundation_event_stream", "foundation_ai_agentrpc", "foundation_ci"]
 ---
 
 # Feature: Context-derived async timer
@@ -105,7 +105,7 @@ impl Timer for ContextTimer {
       `notify_clock_advanced`. `SimulatedClock::advance` and `advance_wall` call it. Test:
       `advancing_the_clock_wakes_a_ctx_timer_sleep`.
 - [x] **T4 — call sites.** Switch `foundation_event_stream::send_bounded` and
-      `foundation_agent_rpc::turn` to `ctx.timer()`. Close #1090. Tests: the existing suites
+      `foundation_ai_agentrpc::turn` to `ctx.timer()`. Close #1090. Tests: the existing suites
       pass.
 - [x] **T5 — wasm guard.** Return the `Env` timer on wasm; add `try_timer()` for a typed error
       when none is installed. Test: `wasm_without_env_timer_is_a_typed_error`.
@@ -118,7 +118,7 @@ impl Timer for ContextTimer {
 cargo test --profile uat -p foundation_context
 cargo test --profile uat -p foundation_core --features test-clock
 cargo test --profile uat -p foundation_event_stream
-cargo test --profile uat -p foundation_agent_rpc
+cargo test --profile uat -p foundation_ai_agentrpc
 cargo clippy --profile uat -p foundation_context --all-targets --no-deps -- -D warnings
 cargo clippy --profile uat -p foundation_core --all-targets --no-deps -- -D warnings
 cargo check --profile uat --target wasm32-unknown-unknown -p foundation_context

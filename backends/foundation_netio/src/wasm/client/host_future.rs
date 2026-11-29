@@ -57,7 +57,16 @@ pub(crate) struct InlineHostFuture<T> {
 
 impl<T> InlineHostFuture<T> {
     pub(crate) fn new(future: impl core::future::Future<Output = T> + 'static) -> Self {
-        let wake = Arc::new(WakeRegistry::new());
+        Self::with_wake(future, Arc::new(WakeRegistry::new()))
+    }
+
+    /// A future whose promise wake fires `wake`. Use this when a consumer parks
+    /// on `wake` directly (a body read loop), so the promise wake and the data
+    /// wake reach the same callbacks.
+    pub(crate) fn with_wake(
+        future: impl core::future::Future<Output = T> + 'static,
+        wake: Arc<WakeRegistry>,
+    ) -> Self {
         let ready = Arc::new(AtomicBool::new(false));
         let waker = Waker::from(Arc::new(RegistryWake {
             registry: SendWrapper::new(Arc::clone(&wake)),
@@ -101,5 +110,12 @@ impl<T> InlineHostFuture<T> {
         if self.ready.load(Ordering::SeqCst) {
             self.wake.fire();
         }
+    }
+
+    /// Whether the promise settled since the last poll. A consumer that
+    /// registers a wake through another path fires the registry when this is
+    /// true, so a settled promise is never lost.
+    pub(crate) fn is_settled(&self) -> bool {
+        self.ready.load(Ordering::SeqCst)
     }
 }

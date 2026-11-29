@@ -107,11 +107,11 @@ json_string() {
 # Creates sandboxes through the streaming control route. The created ids go to
 # one comma-separated line in the last output line.
 create_sandboxes() {
-    local count=$1 out=$2
+    local count=$1 model_path=$2 out=$3
     curl -sS -N --max-time 900 \
         -X POST "${URL}/api/sandboxes" \
         -H "content-type: application/json" \
-        -d "{\"count\":${count}}" -o "${out}"
+        -d "{\"count\":${count},\"model_path\":\"${model_path}\"}" -o "${out}"
     python3 - "${out}" <<'PY'
 import json
 import sys
@@ -345,9 +345,11 @@ if printf '%s' "${page}" | grep -q 'id="strip"' \
     && printf '%s' "${page}" | grep -q 'Create a Cloudflare Workers AI sandbox' \
     && printf '%s' "${page}" | grep -q 'Create a Cloudflare OpenRouter sandbox' \
     && printf '%s' "${page}" | grep -q 'Create a Cloudflare DO + container sandbox' \
+    && printf '%s' "${page}" | grep -q 'Needs the in-container model server' \
+    && printf '%s' "${page}" | grep -q 'id="create-container"[^>]*disabled' \
     && printf '%s' "${page}" | grep -q 'Central chat' \
     && printf '%s' "${page}" | grep -q 'Evidence'; then
-    pass "the page has the sandbox strip, the Refresh button, the three named create buttons, the central chat and the Evidence panel"
+    pass "the page has the sandbox strip, the Refresh button, the two live create buttons, the disabled container button with its note, the central chat and the Evidence panel"
 else
     fail "the page is missing a new control"
 fi
@@ -373,7 +375,7 @@ fi
 
 step "create the first sandbox"
 start=$(date +%s)
-first_ids="$(create_sandboxes 1 "${LOG_DIR}/create-one.ndjson")" || {
+first_ids="$(create_sandboxes 1 workers-ai "${LOG_DIR}/create-one.ndjson")" || {
     fail "the first create"
     first_ids=""
 }
@@ -423,18 +425,22 @@ else
     fail "the Workers AI turn (status ${REPLY_CODE}, path ${REPLY_PATH:-none}): $(printf '%s' "${REPLY_BODY}" | head -c 400)"
 fi
 
-step "create two more sandboxes"
+step "create an OpenRouter sandbox and another Workers AI sandbox"
 start=$(date +%s)
-more_ids="$(create_sandboxes 2 "${LOG_DIR}/create-two.ndjson")" || {
-    fail "the two creates"
-    more_ids=""
+second_ids="$(create_sandboxes 1 openrouter "${LOG_DIR}/create-two-openrouter.ndjson")" || {
+    fail "the OpenRouter create"
+    second_ids=""
 }
-second_id="$(printf '%s' "${more_ids}" | cut -d, -f1)"
-third_id="$(printf '%s' "${more_ids}" | cut -d, -f2)"
+third_ids="$(create_sandboxes 1 workers-ai "${LOG_DIR}/create-two-workers-ai.ndjson")" || {
+    fail "the second Workers AI create"
+    third_ids=""
+}
+second_id="$(printf '%s' "${second_ids}" | cut -d, -f1)"
+third_id="$(printf '%s' "${third_ids}" | cut -d, -f1)"
 if [ -n "${second_id}" ] && [ -n "${third_id}" ]; then
     pass "created ${second_id} and ${third_id} in $(( $(date +%s) - start )) s"
 else
-    fail "the two creates returned ${more_ids:-no identifiers}"
+    fail "the two creates returned ${second_ids:-none} and ${third_ids:-none}"
     exit 1
 fi
 count_now="$(curl -sS "${URL}/api/sandboxes" | python3 -c 'import json,sys; print(json.load(sys.stdin)["count"])')"
@@ -473,6 +479,34 @@ else
     fail "the index is missing a name or a metadata field"
 fi
 
+step "the stored model path survives a list and a refresh"
+curl -sS "${URL}/api/sandboxes" -o "${LOG_DIR}/sandboxes-before-refresh.json"
+curl -sS "${URL}/api/sandboxes" -o "${LOG_DIR}/sandboxes-after-refresh.json"
+if python3 - \
+    "${LOG_DIR}/sandboxes-before-refresh.json" \
+    "${LOG_DIR}/sandboxes-after-refresh.json" <<'PY'
+import json
+import sys
+
+def paths(path):
+    data = json.load(open(path, encoding="utf-8"))
+    return {tab["id"]: tab["model_path"] for tab in data["sandboxes"]}
+
+before = paths(sys.argv[1])
+after = paths(sys.argv[2])
+if before != after:
+    sys.exit(f"the paths moved: {before} -> {after}")
+expected = ["workers-ai", "openrouter", "workers-ai"]
+actual = [after[tab["id"]] for tab in json.load(open(sys.argv[2], encoding="utf-8"))["sandboxes"]]
+if actual != expected:
+    sys.exit(f"the paths are {actual}, not {expected}")
+PY
+then
+    pass "the three stored paths are workers-ai, openrouter, workers-ai after two lists"
+else
+    fail "a stored model path changed across a list or a refresh"
+fi
+
 step "tab 2: its own command"
 code="$(exec_command "${second_id}" "echo tab-two-answer" "${LOG_DIR}/tab-two.txt")"
 if [ "${code}" = "200" ] && grep -q "tab-two-answer" "${LOG_DIR}/tab-two.txt"; then
@@ -489,20 +523,17 @@ else
     fail "tab 3 (status ${code}): $(cat "${LOG_DIR}/tab-three.txt")"
 fi
 
-step "each tab shows its own hostname"
-code1="$(exec_command "${first_id}" "hostname" "${LOG_DIR}/host1.txt")"
-code2="$(exec_command "${second_id}" "hostname" "${LOG_DIR}/host2.txt")"
-code3="$(exec_command "${third_id}" "hostname" "${LOG_DIR}/host3.txt")"
-host1="$(head -1 "${LOG_DIR}/host1.txt" | tr -d '[:space:]')"
-host2="$(head -1 "${LOG_DIR}/host2.txt" | tr -d '[:space:]')"
-host3="$(head -1 "${LOG_DIR}/host3.txt" | tr -d '[:space:]')"
-if [ "${code1}" = "200" ] && [ "${code2}" = "200" ] && [ "${code3}" = "200" ] \
-    && [ -n "${host1}" ] && [ -n "${host2}" ] && [ -n "${host3}" ] \
-    && [ "${host1}" != "${host2}" ] && [ "${host1}" != "${host3}" ] \
-    && [ "${host2}" != "${host3}" ]; then
-    pass "the three hostnames differ: ${host1}, ${host2}, ${host3}"
+step "each tab has its own filesystem"
+# Every Cloudflare container microVM reports the hostname `cloudchamber`, so the
+# hostname cannot prove isolation (issue #1360). The file written in tab 1 is
+# the signal: tab 2 must not see it.
+isolation_code=$(curl -sS -o "${LOG_DIR}/isolation.txt" -w '%{http_code}' \
+    "${URL}/api/sandboxes/${second_id}/file?path=live.txt")
+if [ "${isolation_code}" != "200" ] \
+    || ! grep -q "${marker}" "${LOG_DIR}/isolation.txt"; then
+    pass "tab 1's file is absent in tab 2 (read status ${isolation_code})"
 else
-    fail "the hostnames are ${host1:-none}, ${host2:-none}, ${host3:-none}"
+    fail "tab 2 sees tab 1's file: $(head -c 200 "${LOG_DIR}/isolation.txt")"
 fi
 
 # The tabs alternate between the two model paths. The id order and the tab

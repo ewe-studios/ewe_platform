@@ -11,10 +11,11 @@ preview, runs the proof, and removes the preview.
 - A **Refresh** button that reads the index again. The page does not reload.
 - Three named create buttons: **Create a Cloudflare Workers AI sandbox**,
   **Create a Cloudflare OpenRouter sandbox** and **Create a Cloudflare DO +
-  container sandbox**. Each adds one sandbox. The tabs alternate between the
-  Workers AI and OpenRouter paths, so the third sandbox uses the Workers AI
-  path until the container model host lands (issue #1276). Each sandbox is its
-  own Durable Object (DO) and its own container.
+  container sandbox**. The first two each add one sandbox with the model path
+  that their name gives. The page stores that path as a label of the sandbox
+  spec, so the tab keeps its path when the list changes. The third button is
+  disabled: its model path, an in-container model server, waits for issue
+  #1276. Each sandbox is its own Durable Object (DO) and its own container.
 - A **sandboxes strip** below the create buttons. One card holds each sandbox.
   Each card has its own message box, so the user writes to that sandbox
   directly. The strip reads the index again after every create and every
@@ -29,15 +30,21 @@ preview, runs the proof, and removes the preview.
 - Above each answer, one small line names the model path, its service, its
   address and its protocol. The Worker sends these values as response headers.
   It does not leave the page to guess them.
-- Each tab runs one of the two model paths, and the paths alternate by tab, so
-  two tabs stream two answers at the same time.
+- Each tab runs the model path that its create button chose, so two tabs stream
+  two answers at the same time.
 
 ## The two model paths
 
-| Tab | Model path | What it needs |
+| Create button | Model path | What it needs |
 |---|---|---|
+<<<<<<< HEAD
+| Create a Cloudflare Workers AI sandbox | Cloudflare Workers AI through the Worker `AI` binding, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The binding is in `wrangler.toml`. |
+| Create a Cloudflare OpenRouter sandbox | OpenRouter through a direct Worker `fetch`, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
+| Create a Cloudflare DO + container sandbox (disabled) | In-container model server | Issue #1276. |
+=======
 | 1, 3 | Cloudflare Workers AI through the Worker `AI` binding, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The binding is in `wrangler.toml`. |
-| 2 | OpenRouter through a direct Worker `fetch`, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
+| 2 | OpenRouter through the remote model catalog and an agent session, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
+>>>>>>> origin/fix/wasm-sse-park
 
 The tab names its path and its model. A path whose secret or binding is absent
 shows the missing value in its tab. The live test prints the same value and
@@ -157,13 +164,13 @@ mise run destroy
 
 ## The metadata line
 
-Each answer has one line with four values from the Worker. The paths alternate
-by tab:
+Each answer has one line with four values from the Worker. The stored path of
+the sandbox gives the values:
 
-| Tab | Model path | Service | Address | Protocol |
-|---|---|---|---|---|
-| 1, 3 | `workers-ai` | Workers AI | `binding AI` | `HTTPS` |
-| 2 | `openrouter` | OpenRouter | `https://openrouter.ai/api/v1` | `HTTPS` |
+| Model path | Service | Address | Protocol |
+|---|---|---|---|
+| `workers-ai` | Workers AI | `binding AI` | `HTTPS` |
+| `openrouter` | OpenRouter | `https://openrouter.ai/api/v1` | `HTTPS` |
 
 The Worker sets these response headers: `x-ewe-model-path`, `x-ewe-model`,
 `x-ewe-model-service`, `x-ewe-model-address`, `x-ewe-model-protocol`,
@@ -174,10 +181,10 @@ values as JSON fields, with the name and the Durable Object name.
 
 - The Workers AI path uses the free daily Workers AI allocation. One short turn
   uses a small part of it.
-- The OpenRouter path uses the free model in `OPENROUTER_MODEL` (default
-  `baidu/ernie-5.5-flash-preview:free`). It costs nothing while the model is
-  free. A free model can be rate-limited upstream; change the model and deploy
-  again.
+- The OpenRouter path uses the paid model in `OPENROUTER_MODEL` (default
+  `google/gemma-3-27b-it`). It costs 0.08 USD per million input tokens and
+  0.16 USD per million output tokens. The earlier free model is rate-limited
+  upstream with HTTP 429.
 - Cloudflare bills the containers by the time that they run. The live proof
   keeps three `lite` containers for a few minutes. One full proof costs cents
   or less.
@@ -187,9 +194,13 @@ deploy again to use another model.
 
 ## Limits
 
-An idle sandbox stops after the idle timeout, which is 600 seconds by default.
-The sandbox container sleeps after about the same time. Run the commands and
-the evidence soon after a create, or create the sandbox again.
+An idle sandbox stops after `SANDBOX_IDLE_TIMEOUT_SECONDS`, which is 480
+seconds in this demo. The value stays below the container sleep of about 600
+seconds, so the clean stop removes the record and the index entry before the
+container sleeps. A tab chat calls the sandbox Durable Object, so a chat
+postpones the stop. A container can still sleep; the next scoped call starts it
+again, and the record and the index stay. The container file system is not
+persistent across a sleep.
 
 `wrangler dev --local` gives a working container TCP port to one container per
 Worker process (issue #1221). Two sandboxes cannot run locally. The real

@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 
 use crate::shared::drivers::nested::NestedDriver;
 
@@ -15,6 +16,7 @@ use crate::shared::control::probe::{ClientSlaveCaller, ProbeCall, SlaveCaller};
 use crate::shared::control::record::{created_unix_ms, RecordStore, SandboxRecord};
 use crate::shared::control::send_box;
 use crate::shared::control::stop::{kill_record, spawn_detached, start_watcher, stop_record};
+use crate::shared::control::wait_until;
 use crate::shared::control::{ExitReport, SandboxInfo, SandboxProvider, SandboxState};
 use crate::shared::driver::{HostReport, SandboxDriver, StoredRecord, Substrate, SubstrateHandle};
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -23,6 +25,7 @@ use crate::shared::host::SlaveConnector;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::ImageResolver;
 use crate::shared::limits::SandboxLimits;
+use crate::shared::rpc::messages::PrepareRequest;
 use crate::shared::spec::SandboxSpec;
 use crate::shared::BoxFuture;
 
@@ -498,6 +501,8 @@ impl SandboxManager {
 
     async fn restore_ready(&self, stored: StoredRecord, substrate: Substrate) {
         let endpoint = substrate.endpoint.clone();
+        let root = substrate.root.clone();
+        let mounts = substrate.mounts.clone();
         let handle: Arc<dyn SubstrateHandle> = Arc::from(substrate.handle);
         let limits = stored.spec.limits.clone();
         let Ok(transport) = self
@@ -530,17 +535,67 @@ impl SandboxManager {
         // the typed client drives it through valtron, and the promise wake does
         // not reach the valtron queue (#1301). A host with that rule injects a
         // direct caller. The default caller awaits the typed client.
-        let info = self
-            .inner
-            .slave_caller()
-            .info(ProbeCall {
+        //
+        // A container that slept is started again by `attach`, so the first
+        // call can fail until the slave listens. Retry a retryable error until
+        // the boot deadline, as the create does.
+        let deadline = self.inner.ctx.clock().now() + self.inner.config.limits.boot_timeout;
+        let info = loop {
+            let call = ProbeCall {
                 client: Arc::clone(&client),
                 endpoint: endpoint.clone(),
-                timeout: limits.rpc_timeout,
-            })
-            .await;
+                timeout: self.inner.config.limits.rpc_timeout,
+            };
+            match self.inner.slave_caller().info(call).await {
+                Ok(info) => break Ok(info),
+                Err(error)
+                    if Self::retryable_restore_info(&error)
+                        && self.inner.ctx.clock().now() < deadline =>
+                {
+                    let next = self.inner.ctx.clock().now() + Duration::from_millis(100);
+                    if wait_until(next, &self.inner.ctx).await.is_err() {
+                        break Err(error);
+                    }
+                }
+                Err(error) => break Err(error),
+            }
+        };
         match info {
-            Ok(info) if info.prepared => {
+            Ok(mut info) => {
+                if !info.prepared {
+                    // A container that slept and started again lost the
+                    // Prepare of its create. Prepare it again before the record
+                    // is ready; without this, the restore deletes a live
+                    // sandbox (#1321).
+                    let request = PrepareRequest {
+                        root,
+                        workdir: stored.spec.effective_workdir().to_string(),
+                        env: stored.spec.env.clone(),
+                        mounts,
+                        dns: match stored.spec.network {
+                            crate::shared::spec::NetworkMode::Host => stored.spec.dns.clone(),
+                            crate::shared::spec::NetworkMode::None => Vec::new(),
+                        },
+                        limits: crate::shared::control::create::slave_limits(&stored.spec.limits),
+                    };
+                    let call = ProbeCall {
+                        client: Arc::clone(&client),
+                        endpoint: endpoint.clone(),
+                        timeout: self.inner.config.limits.rpc_timeout,
+                    };
+                    if self
+                        .inner
+                        .slave_caller()
+                        .prepare(call, request)
+                        .await
+                        .is_err()
+                    {
+                        let _ = handle.cleanup().await;
+                        self.remove_stored(&stored.id).await;
+                        return;
+                    }
+                    info.prepared = true;
+                }
                 let mut rebuilt = SandboxRecord::new(
                     stored.id.clone(),
                     stored.driver,
@@ -565,11 +620,19 @@ impl SandboxManager {
                 self.inner.insert(Arc::clone(&record));
                 start_watcher(Arc::clone(&self.inner), record);
             }
-            _ => {
+            Err(_) => {
                 let _ = handle.cleanup().await;
                 self.remove_stored(&stored.id).await;
             }
         }
+    }
+
+    /// Whether a restore `Info` error is retryable while the slave boots.
+    fn retryable_restore_info(error: &ErrorTrace<SandboxError>) -> bool {
+        matches!(
+            error.current_context(),
+            SandboxError::Rpc { code, .. } if code == "unavailable" || code == "deadline_exceeded"
+        ) || matches!(error.current_context(), SandboxError::Io { .. })
     }
 
     async fn remove_stored(&self, id: &SandboxId) {

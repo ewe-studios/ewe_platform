@@ -299,6 +299,7 @@ impl SandboxRecord {
             created_unix_ms: self.created_unix_ms,
             expires_at_unix_ms: self.expires_at_unix_ms,
             slave: state.slave.clone(),
+            labels: self.spec.labels.clone(),
             manifest: self.manifest.clone(),
         }
     }

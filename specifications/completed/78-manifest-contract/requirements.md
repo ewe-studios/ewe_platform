@@ -489,3 +489,23 @@ The invalid fixtures are checked by the consumer tests in 79 and 82; they must f
 
 _Created: 2026-11-14_
 _Structure: Simple specification (has_features: false)_
+
+---
+
+## Addendum (2026-11-28): manifest version 2
+
+Spec 92 feature 09 extends this contract to version 2. Each entry gains a `services` list:
+
+- `name`, `command`, `user`, `cwd` and `env`.
+- An `endpoints` list. Each endpoint is a `unix` path or a `tcp` address.
+- `startup`, `readiness` and `liveness` probes.
+- `restart`: `never`, `on-failure` or `always`. The default is `on-failure`.
+- `log_cap_bytes`: default 1 MiB (mebibyte).
+- `backoff_min` and `backoff_max`: default 200 ms and 30 s.
+
+Tom's Obvious Minimal Language (TOML) is the default format. JSON stays accepted. A reader
+looks for `manifest.toml`, then `manifest.json`. One parser serves the installer and the
+registrar. An unknown `manifest_version` is a typed error.
+
+This spec keeps its original text as a historical record. See specification 92 features 08
+and 09.

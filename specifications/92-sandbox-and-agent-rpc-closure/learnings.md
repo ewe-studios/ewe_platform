@@ -180,7 +180,7 @@ Two lessons:
   not only after a feature change.
 - **A signature change must move every caller.** Master's `guarded_turn` lost
   the `env` argument, but `native_shutdown_tests` still passed it, so the
-  `foundation_agent_rpc` test suite did not compile on master (#1236). A merge
+  `foundation_ai_agentrpc` test suite did not compile on master (#1236). A merge
   that changes a public function must run the crate's tests, not only the tests
   of the crate it adds.
 
@@ -282,7 +282,7 @@ Issue #1266 tracks the fix. A user who sets `EWE_DEMO_NAME` and runs
 
 The owner discarded the deterministic echo server in the demo container. The
 slave must not have a model mode. The right third model path is the agent-rpc
-capability path. `foundation_agent_rpc` has `NativeHost`, `LocalCatalog`,
+capability path. `foundation_ai_agentrpc` has `NativeHost`, `LocalCatalog`,
 `ModelSource::Gguf` (in-process llama.cpp), `GetCapabilities` with
 `ModelKind::{Api, Candle, Gguf}` and `Device::{Cpu, Gpu, Metal}`,
 `CreateInstance` and `ChatStream`. `AgentContainer` and `AGENT_RPC_PORT`
@@ -316,7 +316,7 @@ Model research for when the path lands:
   too small.
 
 A slave `--model` mode is the wrong design. `foundation_ai` owns models and
-`foundation_agent_rpc` owns instances and turns.
+`foundation_ai_agentrpc` owns instances and turns.
 
 ## A lost wake hangs the nested stop test (2026-11-28)
 
@@ -501,6 +501,28 @@ failure-path cleanup) and #1310 (the Worker timer).
   sleeps first, `attach` returns `None`, the restore removes a `Ready` record,
   and the index entry disappears on the next scoped call.
 
+## The idle stop, the model path and the third button (2026-11-29)
+
+- **The container sleep has no knob in this stack.** `worker` 0.8.7 exposes only
+  `entrypoint`, `enableInternet` and `env` in `ContainerStartupOptions`, and the
+  wrangler 4.144 schema has no `sleepAfter`. A proof cannot shorten the sleep.
+  Restart-on-attach is the fix that does not depend on the sleep value.
+- **A `Ready` record is the truth.** When the DO evicts and the container has
+  slept, `attach` must start the container again; deleting the record makes a
+  live sandbox vanish and removes its index entry on the next scoped call.
+  `restore_ready` must retry `Info` until the slave listens, because a restart
+  is not ready in the first call.
+- **A model-only chat does not touch the sandbox DO.** The tab chat reached the
+  model path and nothing else, so the idle alarm stopped the sandbox while the
+  page still showed it. A `Get` before the turn moves the idle deadline; a page
+  refresh after the turn removes a stopped tab.
+- **Index parity is not storage.** The model path followed the list position,
+  so a destroy moved a tab to the other path. A `labels` map on the spec, copied
+  into the index entry, stores the choice. The list and the tab read the same
+  value after any reorder.
+- **A disabled button still needs its code path.** The container model button
+  stays in the page with a note that names #1276; the handler is absent until
+  that path exists, so a click cannot create a sandbox with no model.
 ## The wasm SSE promise belongs to the iterator (2026-11-29)
 
 - **A detached task owns the promise waker.** `spawn_local` gives the JavaScript
@@ -511,7 +533,13 @@ failure-path cleanup) and #1310 (the Worker timer).
   wake to the `WakeRegistry` that holds the valtron wake callback.
 - **One helper serves both host awaits.** The fetch head and the body read loop
   have the same shape. `InlineHostFuture` covers both, so the fix does not
-  duplicate the read loop.
+  duplicate the read loop. `WasmByteStream` and `WasmSseIterator` share one
+  body read loop.
+- **An inline reader must stay cancelable.** The reader now lives in a shared
+  `Rc<RefCell<Option<ReadableStreamDefaultReader>>>`. The read loop borrows it
+  only to call `read()`, then releases the borrow before the await, so `Drop`
+  can take it and call `cancel()`. Without that, a dropped body would not stop
+  its source.
 - **Register-then-check needs a settled flag.** The promise can settle between
   `next()` returning `Wait` and `wake` registering. The waker stores a settled
   flag, and `register` fires the registry at once when the flag is set.
@@ -555,3 +583,82 @@ failure-path cleanup) and #1310 (the Worker timer).
 - **A hanging wasm test has no stack.** `bindgen-web` reports "test did not
   produce results within 30s". Bound every wait loop and race the parked task
   against a host timer so the failure names the cause.
+- **A synchronous body collector spins on wasm and hides every other bug.**
+  `collect_strings_from_send_safe` reads a wasm body with `DataBytesIterator`,
+  which loops at once on `Data::Retry`. The body is a `WasmByteStream` that the
+  JavaScript event loop fills, so one poll never returns. The first live hit was
+  the optional model metadata lookup that `get_model` spawns: the executor
+  stuck inside that task's `iter.next()` and burned the CPU budget before the
+  SSE resume path could run (#1350, #1327). Dead end: tracing the fetch
+  promise, `request_resume` and `parked_on_readiness_only` found nothing wrong
+  on the SSE path, because the run never reached it. The `do_work start` with
+  no `do_work end` in the logs named the spinning task.
+- **An optional lookup must not run a blocking collector on wasm.** The fix
+  skips `spawn_lookup` on wasm and keeps the placeholder metadata. The general
+  synchronous collector spin is still open (#1357). The restoration plan is to
+  attach the `WasmByteStream` wake source to the response, read the body with
+  `collect_string_async`, and delete the wasm no-op.
+- **`SimpleResponse::new` drops the read wake source.** `response_from_web`
+  builds every wasm response with `SimpleResponse::new`, so `into_async_parts`
+  produces an `AsyncSendSafeBody` with no source. Without a source that stream
+  self-wakes, which is another busy loop. Attach the source before any async
+  collector is used (#1357).
+- **A blocking queue wait is wrong on wasm.** `DrivenStreamIterator::next`
+  fell through to `NotifyQueueStreamIterator::next`, a timed `CondVar` wait.
+  The only thread then cannot turn the event loop, and workerd can keep the
+  host clock fixed for the whole microtask, so the wait never ends. The driver
+  now reports `Wait` and lets the async consumer park. Test:
+  `driven_stream_reports_wait_instead_of_blocking`.
+- **A test mock must survive the consumer dropping the stream.** The SSE mock
+  called `controller.close()` from a timer. The consumer drops the reader
+  first, and a close on a cancelled controller throws. The uncaught error
+  stopped Deno before the test summary, so the run looked like a hang. Guard
+  `enqueue` and `close` in every stream mock.
+- **A `WakeableStream` wrapper must forward the driving-stream flags.** A
+  wrapper that forwards `wake` but not `drives_its_producer`,
+  `can_make_progress` and `announce` hides the inline fetch and read loop. The
+  parking adapter then treats the stream as passive and parks instead of
+  re-driving it before it parks. `LazySseIterator`, `WasmSseIterator` and
+  `OpenAIStream` now forward all four.
+- **The typed client replaces the direct callers.** A container fetch promise
+  now wakes the parked valtron task, so `SlaveClient` over
+  `ContainerPortTransport` carries every slave call. The transport's
+  `request_streaming = false` makes the generated client refuse a
+  client-streaming call before the fetch.
+**The owner rejected this proposal on 2026-11-28.** `agent-slave` stays a program
+runner. The registrar supervises the declared services (feature 09).
+
+## The plan of 2026-11-28: names, layering and supervision
+
+The owner approved three changes on 2026-11-28. Features 08 and 09 carry them.
+
+**The rename.** The names now say what each program does:
+
+| Name before | Name after |
+|---|---|
+| crate `foundation_agent_rpc` | crate `foundation_ai_agentrpc` |
+| binary `agent-rpc` | binary `ai_agentrpc` |
+| crate `foundation_agent_rpc_dst` | crate `foundation_ai_agentrpc_dst` |
+
+The three programs have three separate jobs:
+
+- `agent-sandbox` is the sandbox master (`SandboxService`).
+- `agent-slave` runs inside one sandbox (`SlaveService`). It runs programs on request. It is
+  not a supervisor and it knows no models.
+- `foundation_ai_agentrpc` (`ai_agentrpc`) is the model and agent server. It serves instances,
+  turns and `GetCapabilities`. It is the only crate that wraps `foundation_ai`.
+
+**D16 is superseded.** The useful part stays: a model runtime may be a Durable Object (DO).
+The wrong part goes: that DO is not a sandbox, and a turn does not travel on `exec`. The
+model code leaves `foundation_sandbox`: `ModelSlave`, `ModelBackend`, `ModelClient`,
+`open_router_delta` and `ModelSecrets`. The DO class hosts the agent-rpc service instead. The
+capability channel is `GetCapabilities`, and `SlaveInfo` gains no model field.
+
+**The registrar supervises.** Manifest version 2 adds a `services` list with endpoints and
+startup, readiness and liveness probes. The registrar starts each service, probes it, keeps
+it alive with exponential backoff and stops it in reverse order. This resolves the open
+question of spec 82 feature 01.
+
+Completed specs 78 and 82 keep their original names and text. Their `requirements.md` ends
+with a dated addendum that points here.
+

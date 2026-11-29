@@ -67,6 +67,10 @@ pub struct DirectExecFileCalls {
     max_answer_bytes: usize,
 }
 
+/// One server-streaming call, parsed into `T`.
+type StreamCall<'a, T> =
+    BoxFuture<'a, SandboxResult<Pin<Box<dyn Stream<Item = SandboxResult<T>> + Send>>>>;
+
 impl DirectExecFileCalls {
     /// A direct caller over one container and its optional service binding.
     #[must_use]
@@ -152,11 +156,7 @@ impl DirectExecFileCalls {
     }
 
     /// One server-streaming call, parsed into `T`.
-    fn stream<T>(
-        &self,
-        path: &'static str,
-        body: Vec<u8>,
-    ) -> BoxFuture<'_, SandboxResult<Pin<Box<dyn Stream<Item = SandboxResult<T>> + Send>>>>
+    fn stream<T>(&self, path: &'static str, body: &[u8]) -> StreamCall<'_, T>
     where
         T: serde::de::DeserializeOwned + Send + 'static,
     {
@@ -164,7 +164,7 @@ impl DirectExecFileCalls {
         let service = self.service.clone();
         let endpoint = self.endpoint.clone();
         let max = self.max_answer_bytes;
-        let request_body = connect_envelope(&body);
+        let request_body = connect_envelope(body);
         Box::pin(async move {
             let request = PortRequest {
                 method: "POST".to_string(),
@@ -285,7 +285,7 @@ impl ExecFileCalls for DirectExecFileCalls {
                 })
             }
         };
-        let stream = self.stream::<ExecEventMsg>(EXEC_PATH, body);
+        let stream = self.stream::<ExecEventMsg>(EXEC_PATH, &body);
         Box::pin(async move {
             let stream = stream.await?;
             Ok(stream as ExecEventStream)
@@ -304,7 +304,7 @@ impl ExecFileCalls for DirectExecFileCalls {
                 })
             }
         };
-        let stream = self.stream::<FileChunk>(FILE_READ_PATH, body);
+        let stream = self.stream::<FileChunk>(FILE_READ_PATH, &body);
         Box::pin(async move {
             let stream = stream.await?;
             Ok(stream as FileChunkStream)
