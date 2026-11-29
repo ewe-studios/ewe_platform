@@ -462,7 +462,7 @@ CedarBoard passes the three-target check from one generated project outside the 
 | Android | The emulator displays the server count and refresh action. The installed application owns the focused window. |
 | iOS | The simulator launches the application. Its installed bundle contains the shared title. |
 
-The checks use local release candidates. The public native release tag, Maven package, browser package, and shared resource crate are unavailable.
+These CedarBoard checks use local release candidates. The later platform resource checks use public native version 0.1.2 and a pinned resource source revision.
 
 Seven Cloudflare operations now run through typed Rust tasks. All 26 continuous integration tests pass. The platform command compiles with the same tasks.
 The local database migration uses Wrangler's supported apply command. Issue #805 tracks the remaining object listing.
@@ -652,4 +652,17 @@ The staging test checks that the build does not request the cargo-ndk output cop
 
 ## Platform resource preparation
 
-Feature 03 now has a proposed revision for explicit platform resource steps. Implementation awaits owner approval.
+The owner approves the explicit platform resource steps in Feature 03.
+
+The Todo server serves the browser files after the executable and public directory move together.
+The Android packaging check compares resource bytes in separate debug and release archives.
+The Apple starter packages the resource bytes from the supplied directory.
+All 14 resource tests pass on macOS. The native suite passes all 38 tests.
+The generated browser uses its unchanged package lock. Chromium loads the module and increments the counter.
+Direct Gradle and Xcode builds reuse the prepared files on their second run.
+Both framework commands package the bytes from a destination that the application build script selects.
+Xcode builds Todo Server after the normal Swift preparation command refreshes its local package.
+The clean public native build checks continue. The public browser runtime still needs its first package release.
+[Resource builders](https://github.com/ewe-studios/ewe_platform/commit/caa204f25) · [Application migration](https://github.com/ewe-studios/ewe_platform/commit/7d629f6cc) · [Native packaging](https://github.com/ewe-studios/ewe_platform/commit/3f10568aa) · [Browser release issue](https://github.com/ewe-studios/ewe_platform/issues/1315)
+
+The [hosted package run](https://github.com/ewe-studios/ewe_platform/actions/runs/46213606938) tests the integrated code at `3f10568aa`.

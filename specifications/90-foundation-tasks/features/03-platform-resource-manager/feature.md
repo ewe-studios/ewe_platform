@@ -62,7 +62,7 @@ Allow target restrictions for files such as the browser bootstrap module.
 
 ## Build contract
 
-### Explicit application build script revision (proposed)
+### Explicit application build script revision (approved)
 
 The application build script owns resource preparation. A bundler prepares one target's copy of the resources.
 `foundation_resources::ResourceBundler` reads `resources.toml` once per build script invocation.
@@ -87,7 +87,7 @@ Apply a destination or payload override only to its selected target.
 Report an ambiguous override if multiple targets are selected and the caller gives one unqualified destination or payload.
 Track the manifest and supported environment variables as Cargo build inputs.
 
-The proposed build script reads the resolved selection before it calls the application build functions.
+Each selected platform exposes its own builder. The build script configures that builder directly and calls its build method.
 
 ```rust
 let mut resources = ResourceBundler::from_manifest("resources.toml")?;
@@ -97,16 +97,27 @@ resources.generated("theme.css", theme::todo_theme().to_css())?;
 let request = resources.selected_targets()?;
 
 if request.web() {
-    build_web(resources.web()?)?;
+    let web_builder = resources.web()?;
+    let web_builder = web_builder
+        .with_browser(std::path::Path::new("web/app.js"))
+        .with_page(std::path::Path::new("web/index.html"))
+        .with_module_path("module.wasm")
+        .with_connect()
+        .with_resources()
+        .with_companion("mathalley-web", "mathalley");
+    web_builder.build()?;
 }
 if request.android() {
-    build_android(resources.android()?)?;
+    let android_builder = resources.android()?;
+    android_builder.build()?;
 }
 if request.ios() {
-    build_ios(resources.ios()?)?;
+    let ios_builder = resources.ios()?;
+    ios_builder.build()?;
 }
 if request.desktop() {
-    build_desktop(resources.desktop()?)?;
+    let desktop_builder = resources.desktop()?;
+    desktop_builder.build()?;
 }
 ```
 

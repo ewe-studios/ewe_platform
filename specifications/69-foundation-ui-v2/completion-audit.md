@@ -1,5 +1,14 @@
 # Specification 69 completion audit
 
+## Verified changes since the November 28 audit
+
+| Check | Result |
+|---|---|
+| Native release | Version 0.1.2 is public. Clean generated starter checks remain open in [issue 845](https://github.com/ewe-studios/ewe_platform/issues/845). |
+| Linux server and Todo | Both package jobs pass at `e76ccf1d5`. The full workflow reports failures in two other jobs. [Hosted results](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661) |
+| Feature 12 examples | The case map records 40 verified examples and two obsolete examples. The workspace and browser selection fixes close the final gaps. [Verification record](https://github.com/ewe-studios/ewe_platform/commit/37cc38486) |
+| Todo resource packaging | The updated Android and Apple builds package the requested files. Direct and framework builds verify the final resource location. [Native build checks](https://github.com/ewe-studios/ewe_platform/commit/3f10568aa) |
+
 ## Remaining closure ledger, 28 November 2026
 
 This review uses `resume/combined` at `67e2c59e0` and the live issue states.

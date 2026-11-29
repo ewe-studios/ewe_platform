@@ -450,3 +450,13 @@ The older two-file preparation stays available for later review in [the Android 
 ## Platform resource preparation
 
 Gradle and Xcode already supply a resource target and destination. The build script can use those settings directly.
+
+The build script can change the destination after Gradle or Xcode supplies a path.
+A receipt records the final resource directory for the packaging tool.
+Android debug and release packages can each use a different prepared directory.
+A generated application can use one package for its browser assets and another for its native assets.
+Each output needs one package that owns preparation.
+
+A generated browser project checks the runtime archive against the digest in its package lock.
+The exact archive requires the original source revision and regular file permissions on the license file.
+A local cache can verify the locked browser package before the public registry serves it.
