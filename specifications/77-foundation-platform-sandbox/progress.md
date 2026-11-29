@@ -657,6 +657,12 @@ Tests: three launch cases in `tests/cloudflare/driver.rs`: an exit twice and
 then success, an exit on every attempt, and a start error then success. The
 control create suite keeps its 96 tests.
 
+Live proof (2026-11-29): the preview Worker `fix1378-1795953799` ran
+`examples/cf-sandbox-demo/test/live.sh`, which has no create retry. Three
+container creates passed: the first in 3 s, the next two in 4 s. All 20 steps
+passed, 0 failed. The script deleted the Worker and its container and proved
+that nothing remains.
+
 ## In progress
 
 Feature 06 is pull request #881. Feature 07 is pull request #901, after a fix round for
