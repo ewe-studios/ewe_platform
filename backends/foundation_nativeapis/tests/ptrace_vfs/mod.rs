@@ -1552,28 +1552,24 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
         "the test destination {dest} must be a real fd number"
     );
 
-    // No other fd of the test shares the slot where the virtual file lands.
-    let slot = [
-        dest, dest_peer, note_read, note_write, ctrl_read, ctrl_write,
-    ]
-    .into_iter()
-    .max()
-    .unwrap()
-        + 1;
-
-    // The shell runs each redirection as `dup2(2)`: the virtual file lands on
-    // `slot`, then on `dest`, which is the real destination. The first
-    // redirection sends the child's errors to a file, so a failure says why the
-    // child stopped (issue #829).
+    // The child relocates the inherited descriptors to fixed low numbers
+    // before it runs the traced redirections. Bash's internal saved
+    // descriptors start at 10, so they cannot collide with these targets even
+    // when the test process holds many descriptors:
+    //   3 note, 4 control, 5 a copy of the real destination, 6 the virtual file.
+    // The virtual file lands on 6, then on 5. `dup2(2)` must close the real
+    // fd 5 before it returns. The first redirection sends the child's errors
+    // to a file, so a failure says why the child stopped (issue #829).
+    const DEST_FD: u32 = 5;
     let err_path = format!("/tmp/pe-fd-dup2-child-{}-{unique}.log", std::process::id());
     let script = format!(
-        "exec 2>{err_path}; exec {slot}</virtual/vfile.txt; exec {dest}<&{slot}; \
-         printf x >&{note_write}; read _ctrl <&{ctrl_read}"
+        "exec 2>{err_path}; exec 3<&{note_write}; exec 4<&{ctrl_read}; \
+         exec 5<&{dest}; exec 6</virtual/vfile.txt; exec 5<&6; \
+         printf x >&3; read _ctrl <&4"
     );
-    // The scenario names `slot` and `dest` as descriptor numbers. Under the
-    // full parallel suite those numbers can pass 9, and dash (the container's
-    // `/bin/sh`) parses `exec 27<file` as the command `27` and exits 127.
-    // Bash accepts multi-digit descriptors (issue #829).
+    // The inherited source descriptors can pass 9 in the full parallel suite.
+    // Dash (the container's `/bin/sh`) parses `exec 3<&27` as the command `3`
+    // or `27` and exits 127; bash accepts multi-digit descriptors (issue #829).
     let h = i
         .spawn(mt, "/bin/bash", &["-c", &script])
         .map_err(|error| format!("spawn failed: {error}"))?;
@@ -1601,10 +1597,10 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
         ));
     }
 
-    // The child is still alive and blocked on the control read. Its real
-    // destination fd must already be gone: `dup2(2)` closes it before it
-    // returns.
-    let target = format!("/proc/{pid}/fd/{dest}");
+    // The child is still alive and blocked on the control read. The real
+    // destination copy at fd 5 must already be gone: `dup2(2)` closes it
+    // before it returns.
+    let target = format!("/proc/{pid}/fd/{DEST_FD}");
     let destination_still_open = std::fs::symlink_metadata(&target).is_ok();
 
     // Release the child before the assertion, so a failure leaves nothing
@@ -1620,7 +1616,7 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
     }
     if destination_still_open {
         return Err(format!(
-            "dup2 left the real destination fd {dest} open while the child ran"
+            "dup2 left the real destination copy fd {DEST_FD} open while the child ran"
         ));
     }
     Ok(())
