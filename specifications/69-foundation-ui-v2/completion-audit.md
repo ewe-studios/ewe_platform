@@ -1,5 +1,21 @@
 # Specification 69 completion audit
 
+## Delivery review, 29 November 2026
+
+The review uses merged master `f7bd8ffa3eaec713a0bbfe9057b7201005bc8c39`.
+The index has 36 feature documents. Number 18 is reserved.
+The review checks each feature's front matter or prose status and the linked acceptance evidence.
+Features 12, 14, and 16 record reviewer signoff. Feature 19 retains its release command checklist item.
+
+| Check | Evidence and disposition |
+| --- | --- |
+| Release package consumers | PortNotebook verifies public Cargo, Maven, and Swift inputs. Android and iPhone render the independent endpoint response. The public browser install and generated application pass. [Public build record](../90-foundation-tasks/progress.md#clean-public-applications) |
+| Hosted release commands | The prerequisite repair is merged. The protected public rerun is queued. It provides distinct evidence for the documented release workflow. [Merged repair](https://github.com/ewe-studios/ewe_platform/pull/1362) · [Queued public run](https://github.com/ewe-studios/ewe_platform/actions/runs/46265566561) |
+| Warning-free Rust commands | Section 9 requires zero warnings for all touched crates. The scoped checks below pass. A dependency-wide strict lint reports the Reactor diagnostic. The audit has no complete warning-free transcript for every touched crate at merged master. [Reactor issue 1340](https://github.com/ewe-studios/ewe_platform/issues/1340) · [Master audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/46265395693) |
+| Swift distribution trial | Clean command-line Xcode resolves the trial with default Git settings, builds the starter, and launches on the simulator. The owner accepts this as the package integration check. The graphical menu path was outside the recorded execution. [Trial evidence](features/19-native-package-releases/feature.md#trial-result) |
+| Physical iPhone audio | The owner hears the game on iPhone and Samsung. Samsung has recorded route, cue, mute, interruption, and resume checks. These instrumented measurements remain open on iPhone. [Physical audio evidence](features/36-mathalley-game-view/feature.md#physical-phone-sound-observation-on-2026-11-28) |
+| Physical iPhone accessibility | The owner defers VoiceOver Delete activation, countdown speech, and focus from this delivery. [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
+
 ## Current signoff against sections 8 and 9
 
 This table supersedes the earlier pending rows for the same checks.
@@ -38,7 +54,7 @@ The feature index and directory both reserve number 18.
 | --- | --- |
 | Public native release | Native `0.1.2` is public at `b00b5e70c`. Its exact Swift tag resolves to `8f8a11572`. Both published tags match the signed record. The public verifier builds the device and simulator starters. The historical source keeps its Xcode diagnostics. The local candidate and signed workflow use separate version roles at `6fbe90945`. The native 0.1.5 candidate remains local. The published native and Swift tags keep their recorded revisions. [Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2) |
 | Clean generated public starters | The published generator `foundation_ui_project 0.1.0` creates PortNotebook outside the repository. Direct Gradle and Xcode builds resolve `foundation_resources 0.1.4` from crates.io and the public native packages at `0.1.2`. The two builds package matching title and version files. The Android emulator and iPhone 17 simulator render the reply from an independent endpoint. The generated Apple target emits an App Intents warning. [Closed starter issue 845](https://github.com/ewe-studios/ewe_platform/issues/845) · [Public build record](../90-foundation-tasks/progress.md#clean-public-applications) · [Generated target issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371) |
-| Published browser resource dependency | The integrated browser fixture passes with the matching local archive. The public npm registry dependency remains open. This proof uses the approved resource staging and preserves the separate publication gate. [Browser archive issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315) |
+| Published browser resource dependency | The public npm archive matches the starter lock. An empty-cache install passes. The generated ReefJournal builds with public Cargo and npm packages. Chromium loads its WebAssembly module and Increment changes the count from zero to one. [Closed browser archive issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315) |
 | Todo resource staging and public Cargo archives | Both native packages contain the exact resource bytes during overlapping builds. The web files retain their digests. The hosted dry run at `2a018df01` packages the four previously failing manifests. [Resource verification](../90-foundation-tasks/progress.md#platform-resource-preparation) · [Hosted packaging job](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) |
 | Deferred physical accessibility | The owner defers physical iPhone VoiceOver Delete activation, countdown speech and focus. The physical launch, graphics and audio checks below remain recorded. [Deferred issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
 

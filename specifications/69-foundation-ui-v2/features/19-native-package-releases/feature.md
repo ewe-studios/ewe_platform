@@ -268,7 +268,7 @@ Keep Swift development sources on the normal development branch.
 3. Keep the public Swift dependencies. Exclude development tools and all Git submodules.
 4. Let the generated Xcode project select the package URL and exact version from its Swift settings.
 5. Verify the release tree from an empty cache with default Git settings.
-6. Resolve packages in the Xcode graphical interface. Build and launch the generated application.
+6. Resolve packages with Xcode using default Git settings. Build and launch the generated application.
 7. Verify the resolved revision and binary checksum. Run the same checks with the framework command.
 
 The alternative moves development tool submodules behind an explicit bootstrap command.
@@ -303,7 +303,8 @@ The separate signed binary download is 244,597,827 bytes.
 The resolver fetches the public FlatBuffers dependency. It records no tool or private repository fetch.
 Xcode builds the starter for iPhone 17 with iOS 27.0. The simulator installs and launches the app.
 The example shows its reconnect screen because this trial has no local application server.
-The command-line run provides the empty-cache evidence. The graphical resolve check remains open.
+The owner accepts the clean command-line resolve, build, and simulator launch as the integration check.
+The trial does not exercise the graphical menu path. That path needs no separate acceptance run.
 [Trial tag](https://github.com/ewe-studios/ewe_platform/tree/0.1.2-ewe-swift-trial.1)
 
 #### Resolve the existing Swift 0.1.2 package from the shell

@@ -1,5 +1,13 @@
 # Spec 69 progress
 
+## Delivery review, 29 November 2026
+
+The merged delivery includes the reviewed Feature 12, 14, and 16 checks.
+Public browser and native starter installation pass.
+Feature 19's documented release check and the exact-master hosted audit await results.
+The closure review records individual outcomes and unrun device and Xcode trial checks.
+[Completion audit](completion-audit.md#delivery-review-29-november-2026)
+
 ## Samsung rotation, texture, and audio checks
 
 The Samsung SM-A5560 reaches the Gumball result from the first settled landscape tap at (1120,889).
