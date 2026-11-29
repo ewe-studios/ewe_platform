@@ -219,10 +219,13 @@ jobs:
     # panic with `deadline_exceeded` on the first create. A minimal probe with
     # wrangler 4.144.0 keeps two containers in one Worker, both locally and when
     # deployed, so the earlier one-container theory is wrong and the cause is
-    # still open. The tests that keep two containers in one Worker skip without
-    # the `dual-container` feature of `foundation_sandbox`, so the job reports
-    # only the tests that a local run can pass. This allowance goes when #1221
-    # is resolved.
+    # still open. The runtime refuses a port that another Durable Object made
+    # ("I/O type: TcpPortState"); that text is now the typed
+    # `SandboxError::LocalContainerPortLimit`, so a create fails fast with the
+    # limit instead of a boot timeout. The tests that keep two containers in one
+    # Worker skip without the `dual-container` feature of `foundation_sandbox`,
+    # so the job reports only the tests that a local run can pass. This
+    # allowance goes when #1221 is resolved.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4.4.0
