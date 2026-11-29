@@ -16,11 +16,11 @@ use foundation_connectrpc::{
     Codec, CodecError, CodecFor, ConnectError, ConnectRpcHandler, HandlerOptions, Request,
     Response, Router,
 };
-use foundation_core::io::readers::DataBytesIterator;
+use foundation_core::io::readers::{DataBytesError, DataBytesUntilBlock};
 use foundation_http::native::handlers::static_file::StaticFileHandler;
 use foundation_http::native::serve::Serve;
 use foundation_http::native::writer::{
-    ResponseWriter, WriterConfig, render_message, send_json, send_text,
+    render_message, send_json, send_text, ResponseWriter, WriterConfig,
 };
 use foundation_http::shared::app::HttpApp;
 use foundation_http::shared::context::Ctx;
@@ -119,7 +119,7 @@ impl Serve for EchoHandler {
             Some(SendSafeBody::Stream(Some(iter))) => {
                 let mut bytes = Vec::new();
                 let mut too_large = false;
-                for chunk in DataBytesIterator::new(iter) {
+                for chunk in DataBytesUntilBlock::new(iter) {
                     match chunk {
                         Ok(data) => {
                             bytes.extend_from_slice(&data);
@@ -128,7 +128,15 @@ impl Serve for EchoHandler {
                                 break;
                             }
                         }
-                        Err(e) => {
+                        Err(DataBytesError::WouldBlock) => {
+                            return send_text(
+                                conn,
+                                400,
+                                "echo could not read the body: no chunk yet",
+                                &ctx,
+                            );
+                        }
+                        Err(DataBytesError::Source(e)) => {
                             return send_text(
                                 conn,
                                 400,
@@ -369,7 +377,7 @@ fn read_body(
         Some(SendSafeBody::Text(text)) => bytes = text.into_bytes(),
         Some(SendSafeBody::Bytes(value)) => bytes = value,
         Some(SendSafeBody::Stream(Some(iter))) => {
-            for chunk in DataBytesIterator::new(iter) {
+            for chunk in DataBytesUntilBlock::new(iter) {
                 let chunk = chunk.map_err(|e| std::io::Error::other(e.to_string()))?;
                 bytes.extend_from_slice(&chunk);
                 if bytes.len() > max {

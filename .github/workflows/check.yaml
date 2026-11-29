@@ -638,6 +638,22 @@ jobs:
         # command is a no-op when the target is present.
         run: rustup target add wasm32-unknown-unknown
 
+      - name: Install the pinned wasm-bindgen CLI for the wasm suite
+        # Issue #1349: the macOS wasm shard runs the owned browser cases and
+        # the wasm-bindgen browser SSE cases. The bindgen runner needs the CLI,
+        # and the package is the one mise.wasm.toml pins.
+        if: contains(format(' {0} ', matrix.packages), ' wasm-tests ')
+        shell: bash
+        env:
+          MISE_LOCKED: "1"
+        run: |
+          command -v mise >/dev/null || brew install mise
+          mise trust --yes mise.toml
+          mise install --locked --yes github:wasm-bindgen/wasm-bindgen
+          bindgen="$(mise which wasm-bindgen)"
+          echo "WASM_BINDGEN=$bindgen" >> "$GITHUB_ENV"
+          echo "$(dirname "$bindgen")" >> "$GITHUB_PATH"
+
       - &todo-test-tool-manager
         name: Set up the Todo test tool manager
         if: contains(format(' {0} ', matrix.packages), ' ui_todo ')

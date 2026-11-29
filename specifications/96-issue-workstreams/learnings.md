@@ -162,3 +162,29 @@ A response-head delay test alone does not catch this, because the head read
 already parks and the blocking wait is in the parent's child pull. The
 provider group's slow-poll count is the wider check: 3 of 20 runs warned
 before, 0 of 20 after.
+
+## Set 2: later findings
+
+before, 0 of 20 after.
+
+### A consumer guard must own the socket
+
+Dropping a driven iterator does not stop the spawned task. Keep a guard with the
+consumer that holds the cancel flag and the connection; shutting the socket
+down ends the parked read at once. Setting the flag alone leaves a TLS reader
+parked until the next server write (#1345).
+
+### Test children need the repository toolchain
+
+`env!("CARGO")` may be the toolchain binary, which resolves `rustc` from `PATH`.
+Run a child build through the rustup proxy and drop the parent's
+`CARGO_PROFILE_*_CODEGEN_BACKEND` and `CARGO_UNSTABLE_*` variables; otherwise a
+stable `rustc` receives `-Z codegen-backend` (#1399).
+
+### One test target per wasm crate, or teach the runner to choose
+
+`wasm-testbed` collects every wasm test artifact and refuses two
+(`AmbiguousTestArtifact`). A split into a browser target and a Deno target needs
+a `--test` selector in the build and the bindgen CLI. Until then, record the
+runner and tool each part needs instead of hiding one part behind a filter
+(#1346).

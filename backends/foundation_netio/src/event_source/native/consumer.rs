@@ -60,6 +60,8 @@ impl From<ParseResult> for SseStreamEvent {
 /// ```
 pub struct SseStream<R: DnsResolver + Send + 'static> {
     inner: DrivenStreamIterator<EventSourceTask<R>>,
+    /// Dropping the consumer shuts the socket down (issue #1345).
+    _cancel: crate::event_source::native::cancel::SseCancellation,
 }
 
 impl<R: DnsResolver + Send + 'static> SseStream<R> {
@@ -71,10 +73,15 @@ impl<R: DnsResolver + Send + 'static> SseStream<R> {
     /// - URL is invalid
     /// - Executor fails to schedule the task
     pub fn connect(resolver: R, url: impl Into<String>) -> Result<Self, EventSourceError> {
-        let task = EventSourceTask::connect(resolver, url)?;
+        let cancel = crate::event_source::native::cancel::SseCancellation::new();
+        let task = EventSourceTask::connect(resolver, url)?
+            .with_cancel(cancel.token(), cancel.connection_slot());
         let inner = execute(task, None)
             .map_err(|e| EventSourceError::Http(format!("Executor error: {e}")))?;
-        Ok(Self { inner })
+        Ok(Self {
+            inner,
+            _cancel: cancel,
+        })
     }
 
     /// Connect using an existing connection pool.
@@ -90,10 +97,15 @@ impl<R: DnsResolver + Send + 'static> SseStream<R> {
         url: impl Into<String>,
         pool: Arc<HttpConnectionPool<R>>,
     ) -> Result<Self, EventSourceError> {
-        let task = EventSourceTask::connect_with_pool(url, pool)?;
+        let cancel = crate::event_source::native::cancel::SseCancellation::new();
+        let task = EventSourceTask::connect_with_pool(url, pool)?
+            .with_cancel(cancel.token(), cancel.connection_slot());
         let inner = execute(task, None)
             .map_err(|e| EventSourceError::Http(format!("Executor error: {e}")))?;
-        Ok(Self { inner })
+        Ok(Self {
+            inner,
+            _cancel: cancel,
+        })
     }
 }
 
@@ -130,6 +142,8 @@ impl<R: DnsResolver + Send + 'static> Iterator for SseStream<R> {
 /// that yields `SseEvent` to indicate event availability.
 pub struct ReconnectingSseStream<R: DnsResolver + Clone + Send + 'static> {
     inner: DrivenStreamIterator<ReconnectingEventSourceTask<R>>,
+    /// Dropping the consumer shuts the socket down (issue #1345).
+    _cancel: crate::event_source::native::cancel::SseCancellation,
 }
 
 impl<R: DnsResolver + Clone + Send + 'static> ReconnectingSseStream<R> {
@@ -141,10 +155,15 @@ impl<R: DnsResolver + Clone + Send + 'static> ReconnectingSseStream<R> {
     /// - URL is invalid
     /// - Executor fails to schedule the task
     pub fn connect(resolver: R, url: impl Into<String>) -> Result<Self, EventSourceError> {
-        let task = ReconnectingEventSourceTask::connect(resolver, url)?;
+        let cancel = crate::event_source::native::cancel::SseCancellation::new();
+        let task = ReconnectingEventSourceTask::connect(resolver, url)?
+            .with_cancel(cancel.token(), cancel.connection_slot());
         let inner = execute(task, None)
             .map_err(|e| EventSourceError::Http(format!("Executor error: {e}")))?;
-        Ok(Self { inner })
+        Ok(Self {
+            inner,
+            _cancel: cancel,
+        })
     }
 }
 

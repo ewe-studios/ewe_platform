@@ -118,6 +118,35 @@ fn wasm_build(directory: &str) -> Vec<CommandStep> {
     }
     out
 }
+/// The macOS `wasm-tests` runs: the owned browser cases plus the
+/// wasm-bindgen browser SSE case (issue #1349).
+fn wasm_suite_macos(profile: &str, directory: &str) -> Vec<CommandStep> {
+    let mut out = browser_cases(profile, directory);
+    // The hosted macOS runner can run the wasm-bindgen browser suite
+    // (issue #1349). It needs the pinned wasm-bindgen CLI, which the
+    // workflow installs; the case filter is the same as the Linux run.
+    out.push(wasm_runner(
+        profile,
+        "wasm",
+        &[
+            "test",
+            "bindgen-web",
+            "./backends/foundation_netio",
+            "--features",
+            "wasm-fetch",
+            "--headless",
+            "--filter",
+            "sse_coverage_host_consumer",
+        ],
+        true,
+    ));
+    out
+}
+
+#[allow(
+    clippy::too_many_lines,
+    reason = "one linear list of the wasm suite steps for every operating system"
+)]
 fn wasm_suite(
     profile: &str,
     step: &str,
@@ -127,7 +156,7 @@ fn wasm_suite(
 ) -> Vec<CommandStep> {
     if matches!(os, "macos" | "windows") {
         return if os == "macos" && step == "test" {
-            browser_cases(profile, directory)
+            wasm_suite_macos(profile, directory)
         } else {
             Vec::new()
         };

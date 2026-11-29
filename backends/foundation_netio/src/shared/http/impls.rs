@@ -3,6 +3,7 @@
 use crate::netcap::ConnectionContext;
 use crate::shared::client::body_reader::{is_would_block, AsyncSendSafeBody, ReadWakeSource};
 use crate::shared::client::CompressionConfig;
+use crate::shared::client::StringBodyError;
 use crate::shared::http::errors::{
     ChunkStateError, Http11RenderError, HttpReaderError, LineFeedError, Result, SimpleHttpError,
     SimpleHttpResult, SimpleRequestError, StringHandlingError,
@@ -15,7 +16,7 @@ use foundation_core::io::ioutils::{self, ByteBufferPointer, SharedByteBufferStre
 use foundation_core::io::readers::EOFStreamReader;
 use foundation_core::io::readers::LimitedBatchStreamReader;
 use foundation_core::io::readers::LimitedEOFStreamReader;
-use foundation_core::io::readers::{BatchReader, Data, DataBytesIterator};
+use foundation_core::io::readers::{BatchReader, Data, DataBytesError, DataBytesUntilBlock};
 use foundation_core::io::ubytes;
 use foundation_core::url::Uri;
 use foundation_core::valtron::{
@@ -461,7 +462,16 @@ impl From<SendSafeBody> for SimpleBody {
             SendSafeBody::Bytes(b) => Self::Bytes(b),
             SendSafeBody::Stream(iter) => {
                 let bytes_iter = iter.map(|i| {
-                    let wrapped = DataBytesIterator::new(i);
+                    // Report a retry at once instead of looping in one poll
+                    // (issue #1375).
+                    let wrapped = DataBytesUntilBlock::new(i).map(|chunk| {
+                        chunk.map_err(|error| -> BoxedError {
+                            match error {
+                                DataBytesError::WouldBlock => Box::new(StringBodyError::WouldBlock),
+                                DataBytesError::Source(error) => error,
+                            }
+                        })
+                    });
                     Box::new(wrapped) as VecBoxedIterator<BoxedError>
                 });
                 Self::Stream(bytes_iter)
