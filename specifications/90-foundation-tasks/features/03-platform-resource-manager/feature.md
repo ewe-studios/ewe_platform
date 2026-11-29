@@ -183,9 +183,9 @@ Verify the exact packaged manifests before selecting public versions.
 Some existing registry versions have different dependencies from the workspace.
 Publish changed source under a new version when an existing version has different contents.
 
-1. Place the canonical starter tree in `artefacts/templates`.
-2. Keep the generator archive self-contained. Put its package root with the canonical starter tree.
-3. Include the canonical files in the Cargo archive. Embed them in the compiled generator from that archive.
+1. Keep the canonical starter tree in `backends/foundation_ui_project/templates`.
+2. Include this tree in the generator Cargo archive with the existing package rules.
+3. Verify the existing embedding from that archive in a project outside the repository.
 4. Render app names, identifiers, and app-specific text from the generation inputs.
 5. Give each mobile starter its own server endpoint settings and document the expected protocol.
 6. Verify a generated app with its own server or a configured endpoint, outside the repository.

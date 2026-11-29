@@ -685,5 +685,5 @@ The platform command forwards the Todo aliases through the project task runner.
 
 The owner selects normal crates.io dependencies for generated Rust manifests.
 The approved local work packages the required release candidates on the external disk.
-Move the canonical templates and verify generation from the packaged generator.
+Keep the canonical templates in the project crate. Verify generation from the packaged generator.
 Public publication awaits separate approval.
