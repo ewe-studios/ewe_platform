@@ -295,7 +295,7 @@ Chromium adds a task while the countdown is visible. The iPhone shows the task b
 The Todo Server test opens the pause and sees a countdown label. The pause button cannot receive taps.
 The application restarts while input is blocked. The modal stays through the remaining interval.
 At expiry, the pause button accepts input again. The test takes screenshots before and after release.
-Physical VoiceOver speech and focus still need review.
+The owner removes the physical VoiceOver checks from the final delivery.
 
 [Countdown before restart](screenshots/iphone17-simulator-paused-2026-11-28.png) · [Input after expiry](screenshots/iphone17-simulator-resumed-2026-11-28.png)
 
@@ -422,8 +422,8 @@ Document which application abstractions disappeared and which remaining state ea
 
 ### Physical iPhone countdown handoff
 
-The owner defers physical VoiceOver countdown speech and focus from the current Specification 69 closeout.
-The steps remain available for the open issue 1168.
+The owner removes physical VoiceOver countdown speech and focus from the Specification 69 delivery.
+The procedure records the former check. The check was not run on a physical phone.
 
 Use the signed Todo Server and scratch store from the [physical Todo handoff](../23-native-design-and-themes/feature.md#physical-iphone-todo-handoff).
 With VoiceOver enabled, focus and activate **Pause input for one minute**.

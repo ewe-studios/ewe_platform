@@ -5,16 +5,17 @@
 The review uses merged master `f7bd8ffa3eaec713a0bbfe9057b7201005bc8c39`.
 The index has 36 feature documents. Number 18 is reserved.
 The review checks each feature's front matter or prose status and the linked acceptance evidence.
+The owner closes all 36 features. The current delivery scope is complete.
 Features 12, 14, and 16 record reviewer signoff. Feature 19 completes its release command checklist after the protected public rerun passes.
 
 | Check | Evidence and disposition |
 | --- | --- |
 | Release package consumers | PortNotebook verifies public Cargo, Maven, and Swift inputs. Android and iPhone render the independent endpoint response. The public browser install and generated application pass. [Public build record](../90-foundation-tasks/progress.md#clean-public-applications) |
 | Hosted release commands | The protected rerun passes both jobs. The Apple job resolves the public package and runs the starter. The Android job runs the public starter. [Merged repair](https://github.com/ewe-studios/ewe_platform/pull/1362) · [Public run](https://github.com/ewe-studios/ewe_platform/actions/runs/46265566561) |
-| Warning-free Rust commands | Section 9 requires zero warnings for all touched crates. The scoped checks below pass. The direct Reactor lint reproduces issue 1340. The nested pattern fix passes strict lint and its test suite. The audit has no complete warning-free transcript for every touched crate at merged master. [Reactor issue 1340](https://github.com/ewe-studios/ewe_platform/issues/1340) · [Master audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/46265395693) |
+| Warning-free Rust commands | The owner transfers the unfinished full-spec audit to [Specification 95](../95-foundation-ui-rust-audit/requirements.md). The scoped results below remain valid. The Reactor correction passes strict lint and its tests. The full audit remains open. [Tracking issue 1389](https://github.com/ewe-studios/ewe_platform/issues/1389) |
 | Swift distribution trial | Clean command-line Xcode resolves the trial with default Git settings, builds the starter, and launches on the simulator. The owner accepts this as the package integration check. The graphical menu path was outside the recorded execution. [Trial evidence](features/19-native-package-releases/feature.md#trial-result) |
-| Physical iPhone audio | The owner hears the game on iPhone and Samsung. Samsung has recorded route, cue, mute, interruption, and resume checks. These instrumented measurements remain open on iPhone. [Physical audio evidence](features/36-mathalley-game-view/feature.md#physical-phone-sound-observation-on-2026-11-28) |
-| Physical iPhone accessibility | The owner defers VoiceOver Delete activation, countdown speech, and focus from this delivery. [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
+| Physical iPhone audio | The owner hears the game on iPhone and Samsung. Samsung also has measured route, cue, mute, interruption, and resume results. The owner removes those detailed iPhone measurements from delivery scope. [Physical audio evidence](features/36-mathalley-game-view/feature.md#physical-phone-sound-observation-on-2026-11-28) |
+| Physical iPhone accessibility | The owner removes physical VoiceOver Delete activation, countdown speech, and focus checks from delivery scope. The checks were not run. [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
 
 ## Current signoff against sections 8 and 9
 
@@ -26,37 +27,37 @@ The feature index and directory both reserve number 18.
 
 ### Section 8 feature verification
 
-| Gate | Latest evidence and remaining work |
+| Gate | Evidence and disposition |
 | --- | --- |
-| Workspace format and continuous integration plan | Pinned rustfmt passes after the mechanical correction at `e8c3b599e`. The full local package planner selects 139 packages on the follow-up branch. The earlier nested-lock failure stays in the historical ledger. [Format correction](https://github.com/ewe-studios/ewe_platform/commit/e8c3b599e) |
+| Workspace format and continuous integration plan | Pinned rustfmt passes on the Spec 69 follow-up after `e8c3b599e`. The Reactor change also passes scoped formatting. The current workspace command reports seven inherited paths in Agent RPC, AI, and NetIO from the deployment and event-stream work. These paths match master. The current planner selects 117 affected packages and passes its guards. An earlier full plan selects 139 packages. [Format correction](https://github.com/ewe-studios/ewe_platform/commit/e8c3b599e) · [Workspace drift issue 455](https://github.com/ewe-studios/ewe_platform/issues/455) |
 | Local package checks | All 12 Feature 12 packages pass the macOS test loop without warnings after `9670a461e`. The production build and strict lint pass on the same package set. The diagnostic fixtures preserve their original snapshots. [Feature 12 verification](features/12-legacy-wire-retirement/feature.md#verification-record) · [Diagnostic workspace change](https://github.com/ewe-studios/ewe_platform/commit/9670a461e) |
 | Pinned tools and Linux test image | All three hosted tool checks exit zero at source `1f499f18c`. The scoped package revisions and counts appear below. The older two-package Linux run passes at `e76ccf1d5`. Linux at `05efba335` passes both strict HTTP lint recipes. The default recipe passes 251 tests. The `multi,quic` recipe passes 254 tests. Each has one ignored documentation example. The named route and security header tests pass. [Hosted HTTP job](https://github.com/ewe-studios/ewe_platform/actions/runs/46233967989/job/141256737147) Local macOS verifies both full HTTP recipes. [Hosted tool checks](#exact-pinned-tool-checks) · [Earlier passing package jobs](https://github.com/ewe-studios/ewe_platform/actions/runs/46166268661) |
 | Examples and behavior commands | The Feature 12 map verifies 40 historical scenarios and records two approved removals. Commit `bf37295f3` replaces 23 ignored historical fragments with runnable links. Commit `1b541d6a9` verifies default application and mount routing. Feature 16 runs 203 JavaScript checks and 12 TypeScript checks. The schema drift, Android host, and 32 macOS Swift tests pass. The reviewer signs off the Feature 12 and 16 story checklists. [Feature 12 review](features/12-legacy-wire-retirement/feature.md#reviewer-story-check) · [Feature 16 review](features/16-behaviour-matrix/feature.md#reviewer-story-check) |
 | Current Apple candidate and simulator recipe | On the follow-up branch, 42 native task tests pass. Published `0.1.2` and local candidate `0.1.5` have separate version roles. The candidate at `74d042bd` builds both archives, passes 32 Swift tests, and builds both starters. The corrected TodoOnDevice suite passes five tests with one separate theme case. TodoServer at `2f0a26288` builds without compiler warnings and passes the fresh-store Add, data-service, and offline audio tests. The server frame contains the remote task and excludes the local-only task. The reviewer signs off the Feature 14 story checklist. [TodoServer warning fix](https://github.com/ewe-studios/ewe_platform/commit/2f0a26288) · [Feature 14 review](features/14-native-ios-renderer/feature.md#reviewer-story-check) · [Rotation issue 1339](https://github.com/ewe-studios/ewe_platform/issues/1339) |
-| Native compiler and packaging checks | Kotlin host checks pass without the former callback and list item warnings at `6afbd734c`. Starter and Todo targets preserve bundle metadata after the Xcode correction at `a0f65568f`. Both default native lint and strict release task lint pass. The remaining platform recipes have separate results. [Kotlin fix](https://github.com/ewe-studios/ewe_platform/commit/6afbd734c) · [Xcode fix](https://github.com/ewe-studios/ewe_platform/commit/a0f65568f) |
+| Native compiler and packaging checks | Kotlin host checks pass without the former callback and list item warnings at `6afbd734c`. Starter and Todo targets preserve bundle metadata after the Xcode correction at `a0f65568f`. Both default native lint and strict release task lint pass. The platform evidence records the exact recipe and revision. [Kotlin fix](https://github.com/ewe-studios/ewe_platform/commit/6afbd734c) · [Xcode fix](https://github.com/ewe-studios/ewe_platform/commit/a0f65568f) |
 
 ### Section 9 specification-wide criteria
 
-| Criterion | Latest evidence and remaining work |
+| Criterion | Evidence and disposition |
 | --- | --- |
-| Feature coverage and runnable guides | The index accounts for all 36 features. Runnable guides, executable fixtures, and feature reports provide the evidence. Preserve the explicit pending gates in the section 8 table. [Feature index](requirements.md#7-feature-index) · [Evidence index](#specification-wide-verification-index) |
+| Feature coverage and runnable guides | The index accounts for all 36 features. Runnable guides, executable fixtures, and feature reports provide the evidence. All 36 feature statuses are complete. [Feature index](requirements.md#7-feature-index) · [Evidence index](#specification-wide-verification-index) |
 | Independent iOS and Android Todo examples | The two examples in each native package pass the recorded remote-server and offline-local mutations at the native tag `b00b5e70c`. Current rotation replay remains separate from this architecture check. [Tagged Apple](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065108) · [Tagged Android](https://github.com/ewe-studios/ewe_platform/actions/runs/46121293056/job/140922065283) |
-| Decision D48 action scope | Feature 37 uses a remote action and shared filter across three hosts. The browser alone runs the web page script. Its twelve checks pass at `b22d81cd0`. The seven native host tests verify that the web script and its binding stay absent. [Todo acceptance](#feature-37-acceptance-ledger) |
+| Decision D48 action scope | Feature 37 uses a remote action and shared filter across three hosts. The browser alone runs the web page script. Its twelve checks pass across the recorded source revisions. The seven native host tests verify that the web script and its binding stay absent. [Todo acceptance](#feature-37-acceptance-ledger) |
 | Shared wire fixture | Rust, TypeScript, Swift, and Kotlin read the shared frame and validate their expected results. Feature 32 also checks named placement from the same frame inputs on four runtimes. [Shared frame checks](#features-14-16-and-32) · [Wire fixtures](features/01-wire-schema-and-codegen/feature.md) |
 | Native mount gate | The wire checks exclude both `HtmlMorph` and `ScriptNode` from native delivery. Browser-only operations remain available at the web gate. [Writer gate tests](../../backends/foundation_ui_wire/tests/writer_gate_tests.rs) |
 | Stream and data mounts | The current JavaScript run includes the live frame stream and data transport tests on the new wire. [Stream fixture](../../backends/foundation_wasm_ui/integration/test/live-frames.test.js) · [Data fixture](../../backends/foundation_wasm_ui/integration/test/components.test.js) |
 | Retired wire | The Rust compile-fail fixture rejects the retired interface. Current frames match the recorded output for all 19 prior operations. The browser tests report zero skips. [Retirement and equivalence](features/12-legacy-wire-retirement/example-scenarios.md#retired-operation-fixture-equivalence) |
-| Warning-free checks | The local format, Feature 12 package, and Feature 16 checks pass. The warning-free TodoServer simulator build closes issue 1355. The Apple test runner emits a separate console diagnostic. The exact hosted platform results remain in their own rows. [TodoServer issue 1355](https://github.com/ewe-studios/ewe_platform/issues/1355) · [Simulator diagnostic issue 1363](https://github.com/ewe-studios/ewe_platform/issues/1363) · [Reactor issue 1340](https://github.com/ewe-studios/ewe_platform/issues/1340) |
+| Warning-free checks | The feature-level format, lint and build results above remain recorded. The owner transfers the full warning-free Rust audit to [Specification 95](../95-foundation-ui-rust-audit/requirements.md). [Tracking issue 1389](https://github.com/ewe-studios/ewe_platform/issues/1389) |
 
 ### Publication and owner scope
 
-| Gate | Latest evidence and remaining work |
+| Gate | Evidence and disposition |
 | --- | --- |
 | Public native release | Native `0.1.2` is public at `b00b5e70c`. Its exact Swift tag resolves to `8f8a11572`. Both published tags match the signed record. The public verifier builds the device and simulator starters. The historical source keeps its Xcode diagnostics. The local candidate and signed workflow use separate version roles at `6fbe90945`. The native 0.1.5 candidate remains local. The published native and Swift tags keep their recorded revisions. [Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2) |
 | Clean generated public starters | The published generator `foundation_ui_project 0.1.0` creates PortNotebook outside the repository. Direct Gradle and Xcode builds resolve `foundation_resources 0.1.4` from crates.io and the public native packages at `0.1.2`. The two builds package matching title and version files. The Android emulator and iPhone 17 simulator render the reply from an independent endpoint. The generated Apple target emits an App Intents warning. [Closed starter issue 845](https://github.com/ewe-studios/ewe_platform/issues/845) · [Public build record](../90-foundation-tasks/progress.md#clean-public-applications) · [Generated target issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371) |
 | Published browser resource dependency | The public npm archive matches the starter lock. An empty-cache install passes. The generated ReefJournal builds with public Cargo and npm packages. Chromium loads its WebAssembly module and Increment changes the count from zero to one. [Closed browser archive issue 1315](https://github.com/ewe-studios/ewe_platform/issues/1315) |
 | Todo resource staging and public Cargo archives | Both native packages contain the exact resource bytes during overlapping builds. The web files retain their digests. The hosted dry run at `2a018df01` packages the four previously failing manifests. [Resource verification](../90-foundation-tasks/progress.md#platform-resource-preparation) · [Hosted packaging job](https://github.com/ewe-studios/ewe_platform/actions/runs/46215874804/job/141200786940) |
-| Deferred physical accessibility | The owner defers physical iPhone VoiceOver Delete activation, countdown speech and focus. The physical launch, graphics and audio checks below remain recorded. [Deferred issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
+| Removed physical checks | The owner removes detailed iPhone audio measurements and physical VoiceOver checks. Physical launch, graphics, and audible sound observations remain recorded. [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168) |
 
 ## Historical closure ledger, 28 November 2026
 
@@ -104,12 +105,12 @@ The owner confirms hearing Mathalley on the iPhone and Samsung.
 | Feature 16 section 10 requires identical behavior logic and a marker-only source diff. | All 14 JavaScript bodies match across `dd15675cf`. The change also updates imports, string delimiters, and scope. The owner accepts those additional edits. The scenario and command evidence appears below. [Feature 16 criteria](features/16-behaviour-matrix/feature.md#10-done-when) |
 | D48 and the older mobile features describe a rejected second Delete. | Feature 32 makes repeat requests for the same deletion safe. The current browser and Android checks require successful repeat deletion. An unknown record still returns an error. The earlier decision row stays as a historical record. [D48](requirements.md#2-decisions) · [Feature 32 deletion](features/32-portable-view-targets/feature.md#optimistic-deletion) |
 
-Use the [scenario records](#unsigned-feature-12-14-and-16-checks) with the Story-Driven Specification checklist.
+Use the [scenario records](#earlier-feature-12-14-and-16-checks) with the Story-Driven Specification checklist.
 The checklist requires a test with a named observable result for each invariant and scenario.
 
-### Open follow-ups with recorded scope
+### Follow-ups recorded in the historical review
 
-- The owner defers physical iPhone VoiceOver checks from this closeout. Delete activation, countdown speech, and focus remain open in [issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168).
+- This review leaves physical VoiceOver checks open. The final delivery decision removes them. See [issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168).
 - Feature 11 defers general snapshot replacement. The Todo replay window is bounded and verified. [Replay scope](#replay-backlog-scope) · [Issue 548](https://github.com/ewe-studios/ewe_platform/issues/548)
 - The approved mobile release uses the versioned Git source. Clean public checkout still needs verification. Track the large nested checkout, raw template discovery diagnostic, and composed Android output warning during that proof. [Issue 1200](https://github.com/ewe-studios/ewe_platform/issues/1200) · [Issue 1201](https://github.com/ewe-studios/ewe_platform/issues/1201) · [Issue 1178](https://github.com/ewe-studios/ewe_platform/issues/1178)
 - The platform command registry lock and workspace crate publication retain separate gates. The native starter uses the approved Git, Maven, and Swift inputs. [Issue 672](https://github.com/ewe-studios/ewe_platform/issues/672) · [Issue 883](https://github.com/ewe-studios/ewe_platform/issues/883)
@@ -401,10 +402,12 @@ The Todo app on the iOS 27 simulator uses VoiceOver speech through Xcode 27.2.
 The result includes Add, selected filters, Complete, selected Reopen, and the Todo title.
 VoiceOver reaches Delete in the row's Actions menu. The simulated double tap does not open the confirmation.
 The pause test checks the title, remaining seconds, modal focus, and Input resumed.
-A physical iPhone check remains for Delete activation and countdown announcement cadence. [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168)
+The owner removes the additional physical Delete and countdown checks from the final delivery. [Issue 1168](https://github.com/ewe-studios/ewe_platform/issues/1168)
 
 
 ## Package examples and parity evidence
+
+This table retains earlier package results. Use the current signoff above for the final disposition.
 
 The [scoped hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/46063284113) is pinned to `89fde9934`.
 The package names below identify its planned jobs.
@@ -439,6 +442,8 @@ Physical device checks require their own results.
 
 
 ## Mobile, release, and graphics evidence
+
+This table retains earlier platform results. Use the current signoff above for the final disposition.
 
 | Feature | Evidence | Remaining gate |
 |---|---|---|
@@ -571,7 +576,7 @@ Feature 19 retains the public package installation gate.
 ### Physical device checklist for Todo
 
 The [completed physical checks](#completed-physical-device-checks) record launch, server access, graphics, rotation, and audio.
-The deferred VoiceOver checks stay in the [Todo handoff](features/23-native-design-and-themes/feature.md#physical-iphone-todo-handoff) and [countdown handoff](features/32-portable-view-targets/feature.md#physical-iphone-countdown-handoff).
+The removed VoiceOver procedures remain in the [Todo handoff](features/23-native-design-and-themes/feature.md#physical-iphone-todo-handoff) and [countdown handoff](features/32-portable-view-targets/feature.md#physical-iphone-countdown-handoff).
 
 ### Candidate and local package coverage
 

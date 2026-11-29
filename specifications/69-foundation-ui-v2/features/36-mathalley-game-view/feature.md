@@ -1,5 +1,7 @@
 # Feature 36. Play Mathalley in a second todo view
 
+Status: Complete for the owner-approved delivery.
+
 The owner approves implementation on 2026-11-22.
 
 The reference is `ewe_gamify` commit `11052a15411ed1534c2ba9e5f982fd7dc975ffaf`.
@@ -150,7 +152,7 @@ Physical speaker playback and operating system interruption notifications still 
 | Android Arm emulator | Vulkan presents both games. Gumball rotates to landscape and accepts the next answer. | A browser peer adds a task while the game is open. | The game adds an intro cue. An independent Android audio track advances after the first view closes. |
 
 The Android and Apple sound tests check silence while paused and after a muted resume.
-The simulator runs do not measure sound at a physical speaker. Physical phone coverage remains open.
+The physical speaker observation appears below. The simulator results measure the audio output in software.
 The reference and port share the title lettering, five lamps, and dark background.
 All three ports show the same train cars, answer chips, gumball machine, and score controls.
 Each host fits the scene within its available surface.
@@ -166,7 +168,7 @@ Each host fits the scene within its available surface.
 On iPhone 17 Simulator, Train and Gumball pass the rotation check. Back to Todos restores the same Todo and filter.
 The Apple audio test measures the opening music and answer cue as samples. It verifies silence while inactive and after muted resume.
 It also verifies that closing one game stops its audio and leaves the other game's output available.
-The test uses offline rendering. Physical speaker output and interruptions still need a separate check.
+The test uses offline rendering. The physical speaker observation appears below.
 
 [Gumball after rotation](screenshots/iphone17-simulator-gumball-landscape-2026-11-28.png)
 
@@ -194,10 +196,12 @@ The output stays at its earlier background level until the next answer.
 
 The Sound control changes to SOUND OFF. The sample peak stays zero during another answer and after Home and return.
 A second independent interruption gives the same loss and regain signals while muted. The resumed track still has zero peak.
-The iPhone still needs a recorded output route, individual cues, mute retention, interruption, and resume.
+The owner removes the detailed iPhone route, cue, mute, interruption, and resume checks from the final delivery.
 [Android and iPhone run records](../../progress.md)
 
 ### Physical phone sound handoff
+
+This procedure records the former two-phone plan. The tested Samsung results and the iPhone listening observation appear above.
 
 Run Todo On Device on each phone. Its local task store starts with the process and needs no server.
 Use the existing [iPhone signing and launch steps](../../../../examples/ui_todo/ios/todo_on_device/README.md).

@@ -1,6 +1,6 @@
 ---
 description: "foundation_ui v2: one FlatBuffers contract that carries UI, data and actions across the web, mobile, WebAssembly and compiled Rust; one action model; platform capabilities at the edges; live mounts on every platform."
-status: "in-progress"
+status: "complete"
 priority: "high"
 created: 2026-11-13
 author: "Main Agent"
@@ -20,10 +20,10 @@ related_specs:
   - "specifications/52-tauri-foundation-platform"
   - "specifications/completed/76-shared-context"
 features:
-  completed: 20
-  uncompleted: 9
-  total: 29
-  completion_percentage: 69
+  completed: 36
+  uncompleted: 0
+  total: 36
+  completion_percentage: 100
 ---
 
 # Spec 69: foundation_ui v2
@@ -433,12 +433,12 @@ in parallel.
 | 29 | [thread-safe-signals](./features/29-thread-safe-signals/feature.md) | Share native signals between threads and preserve local WebAssembly scopes | Existing foundation_signals | Sonnet | Cross-platform | ✅ Complete |
 | 30 | [frame-readers-and-http-routes](./features/30-frame-readers-and-http-routes/feature.md) | Read verified frames from streams and register ordinary server handlers | 01, 03, 05, 07 | Sonnet | Cross-platform | ✅ Complete |
 | 31 | [explicit-control-tags](./features/31-explicit-control-tags/feature.md) | Replace presentation roles with shared control tags | 02, 08, 23 | Sonnet | Cross-platform | ✅ Complete |
-| 32 | [portable-view-targets](./features/32-portable-view-targets/feature.md) | Resolve named elements and views across platforms | 08, 11, 31 | Sonnet | Cross-platform | The three hosts pass the Todo peer and countdown checks. The owner defers the remaining physical VoiceOver checks. |
+| 32 | [portable-view-targets](./features/32-portable-view-targets/feature.md) | Resolve named elements and views across platforms | 08, 11, 31 | Sonnet | Cross-platform | Complete. The three hosts pass the Todo peer and countdown checks. |
 | 33 | [view-recovery-after-replay-expires](./features/33-view-recovery-after-replay-expires/feature.md) | Reload the affected view from a consistent snapshot after replay expires | 11, 25, 32 | Sonnet | Cross-platform | ✅ Complete |
 | 34 | [host-gpu-capability](./features/34-host-gpu-capability/feature.md) | Run local Rust graphics and compute on web, iOS, and Android | 10, 21, 22 | Sonnet | Cross-platform | Complete |
 | 35 | [host-owned-gpu-handoff](./features/35-host-owned-gpu-handoff/feature.md) | Request a host device and receive its lease through a local Rust action | 05, 28, 34 | Sonnet | Cross-platform | Complete |
-| 36 | [mathalley-game-view](./features/36-mathalley-game-view/feature.md) | Play Mathalley in a second todo view and verify graphics and view isolation | All prior features | Sonnet | Cross-platform | Physical Samsung landscape input and return pass. Detailed iPhone audio measurements remain a follow-up. |
-| 37 | [Todo server, build, and state](./features/37-todo-server-build-and-state/feature.md) | Consolidated Todo redesign and removal checks | 26, 27, 32, 33 and Specification 90 | Sonnet | Cross-platform | All twelve acceptance checks pass. The native checks use a simulator and emulator. |
+| 36 | [mathalley-game-view](./features/36-mathalley-game-view/feature.md) | Play Mathalley in a second todo view and verify graphics and view isolation | All prior features | Sonnet | Cross-platform | Complete. The physical Samsung landscape input and return pass. The owner hears game sound on both phones. |
+| 37 | [Todo server, build, and state](./features/37-todo-server-build-and-state/feature.md) | Consolidated Todo redesign and removal checks | 26, 27, 32, 33 and Specification 90 | Sonnet | Cross-platform | Complete. All twelve acceptance checks pass. Native checks use a simulator and emulator. |
 
 Features 11 and 20 passed the live stream and producer checks before feature 12 removed the old wire.
 
@@ -502,8 +502,8 @@ cargo fmt --all -- --check
 cargo check  -p <crate> --profile uat
 cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
 cargo test   -p <crate> --profile uat
-python3 scripts/ci/ci.py plan            # the CI plan must still pass its guards
-scripts/ci/linux.sh <crate>              # after the commit, in the Linux CI image
+make ci-plan                            # the CI plan must still pass its guards
+mise run ci:linux -- <crate>            # after the commit, in the Linux CI image
 ```
 
 A green `cargo check` is not a pass. The executor runs the tests and reports the output
@@ -528,7 +528,8 @@ A feature is complete when its README task and this verification pass. Record th
 - A `Native` mount never receives `HtmlMorph` or `ScriptNode`. A test proves it at the gate.
 - `<mount-stream>` and `<mount-data>` pass their existing tests on the new wire.
 - The old envelope, the hand-written columnar code and `DomOp` are gone (feature 12).
-- Zero warnings from `cargo check` and `cargo clippy` on every crate that this spec touches.
+- The owner transfers the full warning-free Rust audit of touched crates and configured features to [Specification 95](../95-foundation-ui-rust-audit/requirements.md).
+  The full audit remains open there. This transfer preserves the results from feature-level checks.
 
 ## 10. Module references
 

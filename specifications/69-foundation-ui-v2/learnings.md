@@ -1,13 +1,13 @@
 # Spec 69 learnings
 
-## Delivery review, 29 November 2026
+## Delivery closeout, 29 November 2026
 
-A public application build verifies the published consumer inputs.
-The protected hosted rerun verifies both public starter commands after the tool and submodule setup repair.
-A clean command-line Xcode trial proves default Git resolution, build, and simulator launch.
-The owner accepts the command-line result for package integration. The graphical menu path was outside the run.
-Detailed physical iPhone audio measurements still require a separate device check.
-Check and strict lint must cover each configured feature set. A direct Reactor lint reproduces issue 1340. Nest the two alternatives inside one `Some` pattern to preserve both error cases.
+The public application builds verify the published consumer inputs.
+The protected hosted rerun verifies both public native starter commands.
+The owner accepts clean command-line Xcode resolution, build, and simulator launch for the package trial.
+The physical iPhone observation records audible game sound. The owner removes the detailed measurements and VoiceOver follow-ups.
+The feature-level warning checks have specific crate and recipe coverage.
+The full strict Rust audit remains open under [Specification 95](../95-foundation-ui-rust-audit/requirements.md).
 [Completion audit](completion-audit.md#delivery-review-29-november-2026)
 
 ## Samsung rotation and audio output
