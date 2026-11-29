@@ -18,8 +18,9 @@ pub enum SubstrateKind {
     #[default]
     Container,
     /// No substrate. A model-only sandbox: no driver launch, no slave and no
-    /// container. The record is ready, and the model turn runs in its host
-    /// Durable Object (DO).
+    /// container. The record is ready, and the model turn runs in its host: a
+    /// Durable Object (DO) or a Worker isolate. A Worker isolate keeps the
+    /// record in memory, so a restart loses it.
     None,
 }
 

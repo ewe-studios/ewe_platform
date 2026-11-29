@@ -953,3 +953,77 @@ failure and is reported at once.
 
 Three control tests pass: retry then success, never success, and no retry for
 a coded exit. The live demo proof is recorded in spec 77.
+
+## The agent host and the Worker-local substrate (2026-11-29)
+
+Three issues closed together, because they meet at one seam: a host that runs
+the agent runtime and the sandbox control plane with no container.
+
+### #1367: same-isolate local dispatch
+
+- `WorkerHost::dispatch_local(request, Principal)` and
+  `Orchestrator::dispatch_local` serve a caller inside the isolate. The caller
+  builds the `Principal`; no request header carries an identity.
+- `core::local::local_auth_info` builds the checked `AuthInfo` from that
+  principal, and the `ClientAuthInterceptor` keeps an `AuthInfo` that the
+  request already holds. The HTTP bridge never copies one, so the external
+  `SignedSecretAuth` and `CfMtlsAuth` paths stay strict.
+- Tests in `backends/foundation_agent_rpc/tests/local_dispatch_tests.rs`:
+  a local `GetCapabilities` answers, a local `CreateInstance` and `ChatStream`
+  answer, and an external request with a forged forwarded header fails
+  `Unauthenticated`. Four tests pass.
+
+### #1368: the sandbox Durable Object routes the agent host
+
+- `SERVICE_PATHS` and `is_agent_path` moved to `core::paths`, so a host that is
+  not the Worker can route them. The Worker module re-exports the list.
+- `SandboxDo` owns an `AgentInstanceObject` and routes every agent path to it
+  before it reads the sandbox identifier or the body. The agent history lives in
+  the same Durable Object SQL storage. `AgentInstanceObject::state()` lets the
+  sandbox control plane borrow the one `worker::State`, which is not `Clone`.
+- `SandboxDo::new` starts the isolate executor. The host vars
+  (`AGENT_RPC_PUBLIC_URL`, `AGENT_RPC_MODELS`), the OpenRouter secret and the
+  forwarded principal are wired in the demo's `wrangler.toml`.
+- Test: `local_dispatch_tests::only_the_agent_paths_route_to_the_agent_host`.
+
+### #1370: the Worker-local substrate
+
+- `WorkerLocalDriver` starts no substrate, attaches to nothing and holds no
+  slave. `SandboxManager::worker_local` gives a manager over a
+  `MemoryRecordStore` and `DropPolicy::Detach`.
+- A `SubstrateKind::None` create writes a `Ready` record. A command or a file
+  call answers `SandboxError::NoContainer`. The documentation and the API note
+  say that a restart or a new isolate loses the record.
+- Tests in `backends/foundation_sandbox/tests/control/worker_local.rs`: create
+  and read back, the typed `NoContainer` error, the restart loss, and the probe.
+  Four tests pass. The control module passes 103 tests, 2 ignored.
+
+### The live proof
+
+`examples/cf-sandbox-demo/test/agent-proof.sh` deploys
+`wrangler.agent-proof.toml` (one `SandboxDo` class, no container binding),
+creates and reads back a Worker-local sandbox, calls `GetCapabilities`,
+`CreateInstance` and `ChatStream` on the agent runtime inside the sandbox DO,
+shows a bounded `wrangler tail`, and deletes the preview Worker. The result is
+recorded below.
+
+The live proof ran on 2026-11-29 from `fix/agent-host-dispatch` at `4c35d868d`:
+
+- Preview Worker `https://ewe-agent-host-proof.trinoxf.workers.dev`, one
+  `SandboxDo` class, no container binding.
+- Worker-local roundtrip, one request: the create wrote `ed39feb370c4`
+  (driver `none`, state `ready`), the read back named the same identifier, and
+  the command answered `this sandbox has no container`.
+- `GetCapabilities`: host `worker-do`, model `openrouter`
+  (`MODEL_LOAD_STATE_REMOTE`), auth mode `forwarded-principal`.
+- `CreateInstance`: `chat` on `openrouter`, created in the DO SQL storage.
+- `ChatStream`: the answer `Hello! 👋`.
+- The bounded `wrangler tail` ended with `"status": 200` and held no
+  `exceededCpu`.
+- The preview Worker is deleted. The one container in the list belongs to the
+  persistent demo; the proof Worker started none.
+
+One finding from the first run: two Worker requests can land in two isolates,
+and the second does not see the first Worker-local record. That is the
+documented isolate limit, not a bug. The proof now creates, reads back and runs
+the command in one request.

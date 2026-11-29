@@ -29,8 +29,11 @@ foundation_compact = { path = "../../backends/foundation_compact", default-featu
 foundation_netio = { path = "../../backends/foundation_netio", default-features = false, features = ["wasm-fetch"] }
 # The agent session and the OpenAI-compatible provider of the OpenRouter turn.
 foundation_ai = { path = "../../backends/foundation_ai", default-features = false }
-# The remote model catalog (`RemoteCatalog`) over that provider.
+# The remote model catalog (`RemoteCatalog`) over that provider, and the
+# generated `AgentService` messages that the DO agent route encodes.
 foundation_agent_rpc = { path = "../../backends/foundation_agent_rpc", default-features = false, features = ["model"] }
+# The message codec of the generated `AgentService` request and reply types.
+buffa = "0.9.2"
 # The static page of the example.
 foundation_http = { path = "../../backends/foundation_http", default-features = false, features = ["wasm-bindgen-http"] }
 worker = "0.8.7"

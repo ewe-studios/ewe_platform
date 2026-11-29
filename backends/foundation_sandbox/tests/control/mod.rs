@@ -24,6 +24,7 @@ mod restore;
 mod rpc;
 mod service_create;
 mod stop;
+mod worker_local;
 
 use foundation_core::valtron::Stream;
 use foundation_sandbox::shared::control::SandboxHandle;
