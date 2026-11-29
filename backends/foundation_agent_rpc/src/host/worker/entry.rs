@@ -16,7 +16,7 @@
 use std::sync::Arc;
 
 use foundation_auth::client_auth::{
-    AccessPolicy, AnyOf, CfMtlsAuth, CfTlsClientAuth, ClientAuth, SignedSecretAuth,
+    AccessPolicy, AnyOf, CfMtlsAuth, CfTlsClientAuth, ClientAuth, Principal, SignedSecretAuth,
 };
 use foundation_auth::secret::{
     SecretDomain, SecretVerifier, SigningAlgorithm, VerifyPolicy, VerifyingKey,
@@ -34,6 +34,7 @@ use foundation_netio::HttpClientBuilder;
 use wasm_bindgen::JsValue;
 
 use crate::core::cors::CorsConfig;
+use crate::core::local::local_auth_info;
 use crate::core::model::{ModelCatalog, RemoteCatalog};
 use crate::core::registry::{InMemoryStores, InstanceRegistry, LocalInstanceRegistry};
 use crate::core::service::AgentRpcService;
@@ -280,6 +281,39 @@ impl WorkerHost {
             .await
             .map_err(|error| worker::Error::RustError(format!("dispatch failed: {error:?}")))?;
         decorate(&response, &self.config.cors, &origin);
+        Ok(worker::Response::from(response))
+    }
+
+    /// Serve one request from a caller inside this isolate.
+    ///
+    /// The caller passes the checked [`Principal`] that it built itself, so no
+    /// request header carries an identity and none can be forged. The method
+    /// removes every incoming `ewe-forwarded-*` header and the auth
+    /// interceptors of the public path do not run; the principal goes into the
+    /// call context directly (issue #1367).
+    ///
+    /// The response body stays a `ReadableStream`, so a turn streams exactly as
+    /// it does on the public path.
+    ///
+    /// # Errors
+    /// A JavaScript error while building the response.
+    pub async fn dispatch_local(
+        &self,
+        req: worker::Request,
+        principal: Principal,
+    ) -> worker::Result<worker::Response> {
+        let mut incoming = incoming_from_web_request(req.inner(), &self.limits, true)
+            .map_err(|error| worker::Error::RustError(format!("the request: {error:?}")))?;
+        let info = local_auth_info(incoming.request_uri.path(), principal);
+        incoming
+            .extensions
+            .get_or_insert_with(Default::default)
+            .insert(info);
+        let response = self
+            .app
+            .dispatch(self.ctx.fork(), incoming)
+            .await
+            .map_err(|error| worker::Error::RustError(format!("dispatch failed: {error:?}")))?;
         Ok(worker::Response::from(response))
     }
 }

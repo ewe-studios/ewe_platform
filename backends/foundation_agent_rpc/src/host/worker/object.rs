@@ -125,6 +125,16 @@ impl AgentInstanceObject {
         }
     }
 
+    /// The Durable Object state that this object owns.
+    ///
+    /// A host that puts this object in its own Durable Object borrows the same
+    /// state for its other work. The state is not `Clone`, so the object is
+    /// its one owner.
+    #[must_use]
+    pub fn state(&self) -> &worker::State {
+        &self.state
+    }
+
     /// Build the parts once, then reuse them.
     ///
     /// A Durable Object runs on one wasm thread. Its parts hold JavaScript

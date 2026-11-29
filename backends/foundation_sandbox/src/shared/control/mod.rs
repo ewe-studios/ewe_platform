@@ -348,7 +348,8 @@ impl SandboxHandle {
     ///
     /// # Errors
     /// [`crate::shared::error::SandboxError::SandboxStopped`] when the sandbox
-    /// is not ready, or the error of the slave call.
+    /// is not ready, [`crate::shared::error::SandboxError::NoContainer`] when
+    /// it has no container, or the error of the slave call.
     pub async fn exec(&self, command: Command) -> SandboxResult<ExecHandle> {
         self.ops.exec(command).await
     }
@@ -379,7 +380,8 @@ impl SandboxHandle {
     ///
     /// # Errors
     /// [`crate::shared::error::SandboxError::SandboxStopped`] when the sandbox
-    /// is not ready, or the error of the slave call.
+    /// is not ready, [`crate::shared::error::SandboxError::NoContainer`] when
+    /// it has no container, or the error of the slave call.
     pub async fn run(&self, command: Command) -> SandboxResult<ExecOutput> {
         self.ops.run(command).await
     }
@@ -388,7 +390,8 @@ impl SandboxHandle {
     ///
     /// # Errors
     /// [`crate::shared::error::SandboxError::SandboxStopped`] when the sandbox
-    /// is not ready, or the error of the slave call.
+    /// is not ready, [`crate::shared::error::SandboxError::NoContainer`] when
+    /// it has no container, or the error of the slave call.
     pub async fn write_file(
         &self,
         path: &str,
@@ -402,9 +405,10 @@ impl SandboxHandle {
     /// Applies one uncompressed tar stream to `dest` in the guest (feature 12).
     ///
     /// # Errors
-    /// [`SandboxError::SandboxStopped`] when the sandbox is not ready, the error
-    /// of the slave call, or [`SandboxError::ArtifactTooLarge`] when the
-    /// archive passes a configured unpack limit.
+    /// [`SandboxError::SandboxStopped`] when the sandbox is not ready,
+    /// [`SandboxError::NoContainer`] when it has no container, the error of the
+    /// slave call, or [`SandboxError::ArtifactTooLarge`] when the archive
+    /// passes a configured unpack limit.
     pub async fn unpack(
         &self,
         dest: &str,
@@ -425,7 +429,8 @@ impl SandboxHandle {
     ///
     /// # Errors
     /// [`crate::shared::error::SandboxError::SandboxStopped`] when the sandbox
-    /// is not ready, or the error of the slave call.
+    /// is not ready, [`crate::shared::error::SandboxError::NoContainer`] when
+    /// it has no container, or the error of the slave call.
     pub async fn read_file(&self, path: &str) -> SandboxResult<FileStream> {
         self.ops.read_file(path.to_string()).await
     }

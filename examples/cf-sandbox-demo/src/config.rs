@@ -51,6 +51,10 @@ pub struct DemoConfig {
     pub openrouter_secret: String,
     /// The `AI` binding name of the Worker. Default `AI`.
     pub ai_binding: String,
+    /// The forwarded principal that the Worker gives the sandbox Durable
+    /// Object (DO) on an agent-rpc call. Default `sandbox-demo`. The Worker
+    /// writes it after its own check, and the DO trusts it.
+    pub agent_principal: String,
 }
 
 impl Default for DemoConfig {
@@ -71,6 +75,7 @@ impl Default for DemoConfig {
                 .to_string(),
             openrouter_secret: "OPENROUTER_API_KEY".to_string(),
             ai_binding: "AI".to_string(),
+            agent_principal: "sandbox-demo".to_string(),
         }
     }
 }
@@ -106,6 +111,7 @@ impl DemoConfig {
             agent_system_prompt: text(env, "AGENT_SYSTEM_PROMPT", defaults.agent_system_prompt),
             openrouter_secret: text(env, "OPENROUTER_SECRET", defaults.openrouter_secret),
             ai_binding: text(env, "AI_BINDING", defaults.ai_binding),
+            agent_principal: text(env, "AGENT_RPC_LOCAL_PRINCIPAL", defaults.agent_principal),
         })
     }
 }

@@ -311,10 +311,17 @@ name = "registry_contract_tests"
 path = "tests/registry_contract_tests.rs"
 required-features = ["multi"]
 
+# The same-isolate local dispatch and the strict external path (#1367).
+[[test]]
+name = "local_dispatch_tests"
+path = "tests/local_dispatch_tests.rs"
+required-features = ["multi"]
+
 # The history archive (spec 83 feature 05, T26).
 [[test]]
 name = "archive_tests"
 path = "tests/archive_tests.rs"
+required-features = ["multi"]
 
 # The CORS answer (spec 83 feature 05, section 6.5).
 [[test]]

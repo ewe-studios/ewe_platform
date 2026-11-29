@@ -854,3 +854,134 @@ that tab 1's file is absent in tab 2.
 
 Decision D16 of spec 77 is superseded: a model runtime may be a Durable Object, but it is not
 a sandbox, and a turn does not travel on `exec`.
+
+## The redeploy from master (2026-11-29)
+
+The demo is deployed from `fix/create-storage` at `73b18d02b`, the same tree
+as `origin/master`. The build holds the catalog turn, the typed `SlaveClient`
+and the SSE wake fix. The direct OpenRouter fetch is gone.
+
+- Page: `https://ewe-sandbox-demo.trinoxf.workers.dev`.
+- Two sandboxes: `9f6d077019fb` (`workers-ai`) and `d8aca4d110ae`
+  (`openrouter`).
+- Workers AI tab chat: 200 in 2 s. Text `Ready`, responder `sandbox-1`, model
+  `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Workers AI, `binding AI`, HTTPS.
+- OpenRouter tab chat through the catalog: 200 in 2 s. Text `ready.`,
+  responder `sandbox-2`, model `google/gemma-3-27b-it`, OpenRouter,
+  `https://openrouter.ai/api/v1`, HTTPS.
+- A bounded `wrangler tail` during the catalog chat recorded four `ok` events
+  and no `exceededCpu`.
+- Exec through the typed client: `hostname` `cloudchamber` on both sandboxes.
+- File write and read through the typed client: `hello-1.txt` and
+  `hello-2.txt`, 20 bytes each, read back in both sandboxes.
+- The two sandboxes are left running, one per path.
+- The branch is merged to master's head and pushed. The merge changed no
+  source, so the deployed build matches master.
+
+## The no-substrate deployment option (2026-11-29)
+
+This is the first platform piece of the demo matrix. It is not yet wired to the
+page or deployed.
+
+- `SandboxSpec` gains `substrate: SubstrateKind` (`Container` default, `None`).
+  A `None` spec starts no driver and no slave.
+- `SandboxError::NoContainer` ("this sandbox has no container") is the typed
+  answer for `exec`, `file` and evidence on a `None` sandbox. The `MissingCalls`
+  implementation returns it.
+- `DriverId::None` names the record of a sandbox with no substrate.
+- `create_none` writes a `Ready` record directly. `create_ready`,
+  `create_stream` and `create_on_host` take the `None` branch. The record work
+  on a DO runs on the host coroutine.
+- `restore_one` rebuilds a `Ready` `None` record without a driver attach and
+  removes it when it is expired or not ready.
+- Tests in `tests/control/none.rs`: create starts no substrate, `exec` and
+  `write_file` answer `NoContainer`, a restore keeps the record, and a stop
+  removes it. The full suite passes 278 tests, 2 ignored.
+
+The rest of the matrix is blocked and recorded as issues:
+
+- #1367 (`high`): `WorkerHost` has no same-isolate local dispatch for a
+  Worker-only row.
+- #1368 (`high`): the sandbox DO does not route the agent-rpc host for a
+  DO-only row.
+- #1369 (`high`): the demo's Workers AI path calls the `AI` binding directly;
+  the `foundation_ai` binding provider is #1359 on `fix/sse-followups`.
+- #1370 (`medium`): there is no `foundation_sandbox` deployment option for a
+  Worker-local substrate.
+
+The demo matrix and its live proof wait for those issues. The deployed demo
+stays on the last working build; this change does not alter it.
+
+## The agent host and the Worker-local substrate (2026-11-29)
+
+Three issues closed together, because they meet at one seam: a host that runs
+the agent runtime and the sandbox control plane with no container.
+
+### #1367: same-isolate local dispatch
+
+- `WorkerHost::dispatch_local(request, Principal)` and
+  `Orchestrator::dispatch_local` serve a caller inside the isolate. The caller
+  builds the `Principal`; no request header carries an identity.
+- `core::local::local_auth_info` builds the checked `AuthInfo` from that
+  principal, and the `ClientAuthInterceptor` keeps an `AuthInfo` that the
+  request already holds. The HTTP bridge never copies one, so the external
+  `SignedSecretAuth` and `CfMtlsAuth` paths stay strict.
+- Tests in `backends/foundation_agent_rpc/tests/local_dispatch_tests.rs`:
+  a local `GetCapabilities` answers, a local `CreateInstance` and `ChatStream`
+  answer, and an external request with a forged forwarded header fails
+  `Unauthenticated`. Four tests pass.
+
+### #1368: the sandbox Durable Object routes the agent host
+
+- `SERVICE_PATHS` and `is_agent_path` moved to `core::paths`, so a host that is
+  not the Worker can route them. The Worker module re-exports the list.
+- `SandboxDo` owns an `AgentInstanceObject` and routes every agent path to it
+  before it reads the sandbox identifier or the body. The agent history lives in
+  the same Durable Object SQL storage. `AgentInstanceObject::state()` lets the
+  sandbox control plane borrow the one `worker::State`, which is not `Clone`.
+- `SandboxDo::new` starts the isolate executor. The host vars
+  (`AGENT_RPC_PUBLIC_URL`, `AGENT_RPC_MODELS`), the OpenRouter secret and the
+  forwarded principal are wired in the demo's `wrangler.toml`.
+- Test: `local_dispatch_tests::only_the_agent_paths_route_to_the_agent_host`.
+
+### #1370: the Worker-local substrate
+
+- `WorkerLocalDriver` starts no substrate, attaches to nothing and holds no
+  slave. `SandboxManager::worker_local` gives a manager over a
+  `MemoryRecordStore` and `DropPolicy::Detach`.
+- A `SubstrateKind::None` create writes a `Ready` record. A command or a file
+  call answers `SandboxError::NoContainer`. The documentation and the API note
+  say that a restart or a new isolate loses the record.
+- Tests in `backends/foundation_sandbox/tests/control/worker_local.rs`: create
+  and read back, the typed `NoContainer` error, the restart loss, and the probe.
+  Four tests pass. The control module passes 103 tests, 2 ignored.
+
+### The live proof
+
+`examples/cf-sandbox-demo/test/agent-proof.sh` deploys
+`wrangler.agent-proof.toml` (one `SandboxDo` class, no container binding),
+creates and reads back a Worker-local sandbox, calls `GetCapabilities`,
+`CreateInstance` and `ChatStream` on the agent runtime inside the sandbox DO,
+shows a bounded `wrangler tail`, and deletes the preview Worker. The result is
+recorded below.
+
+The live proof ran on 2026-11-29 from `fix/agent-host-dispatch` at `4c35d868d`:
+
+- Preview Worker `https://ewe-agent-host-proof.trinoxf.workers.dev`, one
+  `SandboxDo` class, no container binding.
+- Worker-local roundtrip, one request: the create wrote `ed39feb370c4`
+  (driver `none`, state `ready`), the read back named the same identifier, and
+  the command answered `this sandbox has no container`.
+- `GetCapabilities`: host `worker-do`, model `openrouter`
+  (`MODEL_LOAD_STATE_REMOTE`), auth mode `forwarded-principal`.
+- `CreateInstance`: `chat` on `openrouter`, created in the DO SQL storage.
+- `ChatStream`: the answer `Hello! 👋`.
+- The bounded `wrangler tail` ended with `"status": 200` and held no
+  `exceededCpu`.
+- The preview Worker is deleted. The one container in the list belongs to the
+  persistent demo; the proof Worker started none.
+
+One finding from the first run: two Worker requests can land in two isolates,
+and the second does not see the first Worker-local record. That is the
+documented isolate limit, not a bug. The proof now creates, reads back and runs
+the command in one request.

@@ -5,3 +5,5 @@
 
 #[cfg(feature = "control")]
 pub mod nested;
+#[cfg(feature = "control")]
+pub mod worker_local;

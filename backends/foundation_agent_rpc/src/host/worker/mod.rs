@@ -22,12 +22,5 @@ pub mod serve;
 ///
 /// The generated code names each one; a route with a `:method` parameter does
 /// not match a Durable Object dispatch, so each procedure has its own route.
-pub const SERVICE_PATHS: &[&str] = &[
-    crate::proto::v1::agent_service::procedure::HEALTH,
-    crate::proto::v1::agent_service::procedure::GET_CAPABILITIES,
-    crate::proto::v1::agent_service::procedure::CREATE_INSTANCE,
-    crate::proto::v1::agent_service::procedure::LIST_INSTANCES,
-    crate::proto::v1::agent_service::procedure::DESTROY_INSTANCE,
-    crate::proto::v1::agent_service::procedure::CHAT,
-    crate::proto::v1::agent_service::procedure::CHAT_STREAM,
-];
+/// The core module owns the list, so a non-Worker host can route it too.
+pub use crate::core::paths::SERVICE_PATHS;

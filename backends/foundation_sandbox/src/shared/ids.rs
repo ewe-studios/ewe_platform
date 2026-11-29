@@ -122,6 +122,10 @@ pub enum DriverId {
     /// against `OpenRouter` or the Cloudflare Model API. It gives no operating
     /// system isolation (spec 77 decision D16).
     CloudflareDo,
+    /// No substrate: a model-only sandbox. It has no container, no slave and no
+    /// driver launch. The record is ready and the model turn runs in the host:
+    /// a Durable Object (DO) or a Worker isolate.
+    None,
 }
 
 impl fmt::Display for DriverId {
@@ -133,6 +137,7 @@ impl fmt::Display for DriverId {
             Self::Nested => "nested",
             Self::CloudflareContainer => "cloudflare-container",
             Self::CloudflareDo => "cloudflare-do",
+            Self::None => "none",
         };
         formatter.write_str(name)
     }
@@ -149,6 +154,7 @@ impl FromStr for DriverId {
             "nested" => Ok(Self::Nested),
             "cloudflare-container" => Ok(Self::CloudflareContainer),
             "cloudflare-do" => Ok(Self::CloudflareDo),
+            "none" => Ok(Self::None),
             other => Err(SandboxError::InvalidSpec {
                 field: "driver".to_string(),
                 reason: format!("unknown driver {other}"),
