@@ -250,26 +250,26 @@ pub(super) async fn run(ctx: TaskContext, args: Starter) -> TaskResult {
                 } else {
                     std::env::consts::ARCH
                 };
-                ctx.exec(
-                    env.apple_command(root, "xcodebuild")
-                        .arg("-project")
-                        .arg(project)
-                        .args([
-                            "-scheme",
-                            &fixture.ios.scheme,
-                            "-destination",
-                            "generic/platform=iOS Simulator",
-                            "-derivedDataPath",
-                        ])
-                        .arg(&products)
-                        .args([
-                            &format!("ARCHS={arch}"),
-                            "ONLY_ACTIVE_ARCH=YES",
-                            "CODE_SIGNING_ALLOWED=NO",
-                            "build",
-                        ]),
-                )
-                .await?;
+                let command = env
+                    .apple_command(root, "xcodebuild")
+                    .arg("-project")
+                    .arg(&project)
+                    .args([
+                        "-scheme",
+                        &fixture.ios.scheme,
+                        "-destination",
+                        "generic/platform=iOS Simulator",
+                        "-derivedDataPath",
+                    ])
+                    .arg(&products)
+                    .args([
+                        &format!("ARCHS={arch}"),
+                        "ONLY_ACTIVE_ARCH=YES",
+                        "CODE_SIGNING_ALLOWED=NO",
+                        "build",
+                    ]);
+                ctx.exec(crate::tasks::swift::configure_xcode(ctx, command, &project).await?)
+                    .await?;
                 let app = products.join("Build/Products/Debug-iphonesimulator/Starter.app");
                 let bundle = text(
                     ctx,

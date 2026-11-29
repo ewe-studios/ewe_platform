@@ -8,7 +8,7 @@ use foundation_tasks::{
 use foundation_ui_native::tasks::{project, NativeBuildEnv};
 use foundation_ui_project::application::{Application, Host, Target};
 use futures_util::future::BoxFuture;
-use std::{fs, io, path::PathBuf, sync::Arc};
+use std::{ffi::OsStr, fs, io, path::PathBuf, sync::Arc};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Preparation {
@@ -60,6 +60,16 @@ impl TaskProcess for Tools {
                 }
             } else {
                 assert_eq!(cmd.program, "xcodebuild");
+                assert!(cmd
+                    .args
+                    .windows(2)
+                    .any(|args| args == ["-scmProvider", "system"]));
+                assert_eq!(env("GIT_CONFIG_COUNT"), Some(OsStr::new("5")));
+                assert_eq!(
+                    env("GIT_CONFIG_KEY_0"),
+                    Some(OsStr::new("submodule.tools/dawn.update"))
+                );
+                assert_eq!(env("GIT_CONFIG_VALUE_0"), Some(OsStr::new("none")));
                 let path = env("EWE_PREPARED_RESOURCE_DIRECTORY");
                 match self.preparation {
                     Preparation::Prepared => {

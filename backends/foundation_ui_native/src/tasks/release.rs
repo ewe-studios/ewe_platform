@@ -263,21 +263,20 @@ async fn verify_apple(
         &["generic/platform=iOS Simulator"]
     };
     for destination in destinations {
-        ctx.exec(
-            cmd("xcodebuild")
-                .arg("-project")
-                .arg(&project)
-                .args([
-                    "-scheme",
-                    &consumer.apple_scheme,
-                    "-destination",
-                    destination,
-                ])
-                .arg("-derivedDataPath")
-                .arg(stage.join("products"))
-                .args(["CODE_SIGNING_ALLOWED=NO", "build"]),
-        )
-        .await?;
+        let command = cmd("xcodebuild")
+            .arg("-project")
+            .arg(&project)
+            .args([
+                "-scheme",
+                &consumer.apple_scheme,
+                "-destination",
+                destination,
+            ])
+            .arg("-derivedDataPath")
+            .arg(stage.join("products"))
+            .args(["CODE_SIGNING_ALLOWED=NO", "build"]);
+        ctx.exec(super::swift::configure_xcode(ctx, command, &project).await?)
+            .await?;
     }
     Ok(())
 }

@@ -51,6 +51,53 @@ pub(super) fn point_candidate_project(
     set_project_package(project, repository, version, package, true)
 }
 
+pub(super) async fn configure_xcode(
+    ctx: &TaskContext,
+    command: ProcessCommand,
+    project: &Path,
+) -> Result<ProcessCommand, TaskError> {
+    let file = project.join("project.pbxproj");
+    let contents = blocking::unblock(move || fs::read_to_string(file))
+        .await
+        .map_err(TaskError::operation)?;
+    let legacy = Regex::new(
+        r#"repositoryURL = "https://github\.com/ewe-studios/ewe_platform(?:\.git)?";\s*requirement = \{[^}]*kind = exactVersion;[^}]*version = "?0\.1\.2"?;[^}]*\};"#,
+    )
+    .map_err(TaskError::operation)?;
+    if !legacy.is_match(&contents) {
+        return Ok(command);
+    }
+
+    let env = ctx.require::<super::NativeBuildEnv>()?;
+    let mut index = match &env.git_config_count {
+        None => 0,
+        Some(value) => value
+            .to_str()
+            .and_then(|value| value.parse::<usize>().ok())
+            .ok_or_else(|| TaskError::operation("Invalid GIT_CONFIG_COUNT"))?,
+    };
+    // This release uses a binary framework. Its checkout needs only Swift package sources.
+    let mut command = command.args(["-scmProvider", "system"]);
+    for submodule in [
+        "tools/dawn",
+        "tools/emsdk",
+        "tools/llama.cpp",
+        "tools/whisper.cpp",
+        ".agents",
+    ] {
+        command = command
+            .env(
+                format!("GIT_CONFIG_KEY_{index}"),
+                format!("submodule.{submodule}.update"),
+            )
+            .env(format!("GIT_CONFIG_VALUE_{index}"), "none");
+        index = index
+            .checked_add(1)
+            .ok_or_else(|| TaskError::operation("Invalid GIT_CONFIG_COUNT"))?;
+    }
+    Ok(command.env("GIT_CONFIG_COUNT", index.to_string()))
+}
+
 fn set_project_package(
     project: &Path,
     repository: &str,

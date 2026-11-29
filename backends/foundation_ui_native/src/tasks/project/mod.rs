@@ -133,6 +133,8 @@ pub async fn build(
                 .arg("EWE_UI_NATIVE_PREPARED=YES")
                 .args(device.is_none().then_some("ARCHS=$(NATIVE_ARCH_ACTUAL)"))
                 .arg("build");
+            command =
+                super::swift::configure_xcode(ctx, command, &dir.join(&project.project)).await?;
             if resources::supports_handoff(root).await? {
                 let inputs = resources::prepare(
                     ctx,

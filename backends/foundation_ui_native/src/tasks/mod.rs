@@ -39,6 +39,7 @@ pub struct NativeBuildEnv {
     window_poll: std::time::Duration,
     signing_key: Option<String>,
     developer_dir: Option<OsString>,
+    git_config_count: Option<OsString>,
     home: Option<OsString>,
     temporary_dir: PathBuf,
     android_build_type_staging: bool,
@@ -63,6 +64,7 @@ impl NativeBuildEnv {
             window_poll: std::time::Duration::from_secs(1),
             signing_key: None,
             developer_dir: None,
+            git_config_count: None,
             home: None,
             temporary_dir: PathBuf::from("/tmp"),
             android_build_type_staging: false,
@@ -76,6 +78,7 @@ impl NativeBuildEnv {
     pub fn from_workspace() -> Self {
         let mut env = Self::new(PathBuf::from("."));
         env.developer_dir = std::env::var_os("DEVELOPER_DIR");
+        env.git_config_count = std::env::var_os("GIT_CONFIG_COUNT");
         env.signing_job = sign::JobEnv::from_host();
         env.devices = device::Options::from_host();
         env.release_credentials = publish::Credentials::from_host();
