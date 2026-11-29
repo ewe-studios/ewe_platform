@@ -649,3 +649,7 @@ The archived startup and generator tests are in `work/spec90` at `81e999398`.
 Combined keeps the later startup behavior introduced in `640d1436f` and the later native host fixes.
 The Android game fixture keeps image columns in the image coordinate type.
 The staging test checks that the build does not request the cargo-ndk output copy.
+
+## Platform resource preparation
+
+Feature 03 now has a proposed revision for explicit platform resource steps. Implementation awaits owner approval.
