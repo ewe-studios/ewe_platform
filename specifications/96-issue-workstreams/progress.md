@@ -10,7 +10,7 @@
 | #829 | `1c51ef7f1`, `9191a9bd3`, `7dcffd2f0`, `3d74a3d1d` | The dup2 scenario runs under bash with fixed low target fds, because dash cannot name a multi-digit descriptor and bash saves at 10 and above. The tracer retries interrupted memory reads, falls back for `RLIMIT_NOFILE`, keeps a bounded syscall trace and runs ten stress scenarios per suite. The first 100-run measurement timed out; the re-run is below. |
 | #1320 | `d05af3296` | The guarded turn answers one `TurnFailed` when the provider stream ends with no terminal event, or ends `Done` with no text. 4/4 `turn_terminal_tests`. |
 | #1386 | `202a39e3f` | The Worker host reads the archive KEK secret (hex or base64) and injects `ArchiveSealer` into `Ctx`; a missing or bad key logs and leaves the typed error. 9/9 archive tests. |
-| #1393 | `f87241a8b` | The tracer falls back to `PTRACE_PEEKDATA`/`POKEDATA` for a fork child, and fails a path syscall with `EFAULT` when the read still fails. Non-root diagnose `46291403688`. |
+| #1393 | `c0936cebb`, `f2550cc82` | Virtual `statx` and `PTRACE_GET_SYSCALL_INFO` stop classification, with the `PTRACE_PEEKDATA` fallback. Non-root diagnose run `46300708640`: 5/5 passed. |
 
 ## Open findings
 
