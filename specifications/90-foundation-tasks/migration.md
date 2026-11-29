@@ -132,7 +132,7 @@ Make and mise dispatch those operations to the same task set.
 | Native guest execution | The last selected macOS job waits 24 hours and cancels without a runner or job steps. The repository and organization runner lists are empty. The current Windows guest reaches Boot Manager and never answers SSH. | Run the macOS guest commands and just-in-time runner on the configured Apple hardware host. [macOS guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/42348938551/job/128335944571) · [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) |
 | Legacy WebAssembly fixtures | The old aliases keep their names and point to current build or test commands. The checked-in demo remains available through `assets:wat`. | Complete. All six Make and four mise entries report the migration command. |
 | Manual Cargo publishing | Make and mise forward the explicit package list to the typed task. The task validates all supplied packages before it starts Cargo. | Complete. Both wrappers forward names and dry-run arguments. The typed validation test passes. |
-| Google Cloud generation | Both batch wrappers fail on error and run a nonwriting check before generation. Current inputs lack canonical OpenAPI server and schema fields. | Preserve the wrappers. The owner selects maintained OpenAPI inputs or a Discovery adapter with independent consumer tests. |
+| Google Cloud generation | The converter preserves nested Google Discovery methods and response schema references. The generator registers the output modules and package features. | Complete. The real dry run covers 303 inputs. An independent consumer passes an encoded path and reads typed response bytes. |
 
 [Historical release job](https://github.com/ewe-studios/ewe_platform/actions/runs/45747262239/job/139671154700) · [Legacy fixtures #792](https://github.com/ewe-studios/ewe_platform/issues/792) · [Publication inputs #793](https://github.com/ewe-studios/ewe_platform/issues/793) · [Google Cloud inputs #794](https://github.com/ewe-studios/ewe_platform/issues/794)
 
@@ -154,7 +154,9 @@ The separate Rustdoc run passes. The first combined run fails in Rustdoc with mi
 - Run `cargo metadata --offline --no-deps --format-version 1 --manifest-path examples/intro/Cargo.toml`. Cargo rejects the old example workspace path.
 - Run `foundation-ci task run workspace:publish foundations_ext --dry-run`. The task reports an invalid package selection and exits with status 1.
 - Run `bash -n scripts/gen_gcp_apis.sh` and `bash -n scripts/gen_all_gcp.sh`. The shell accepts both wrappers.
-- Run `ewe_platform task run codegen:generate gcp/abusiveexperiencereport --features --dry-run`. The generator rejects the input before any output changes.
+- Run `genapi generate gcp --features --dry-run`. The command analyzes all 303 inputs without writing output.
+- Run `genapi generate gcp --spec abusiveexperiencereport --output-dir <consumer>/src/providers --features`.
+  Build the consumer with `--features gcp`. Verify that its client keeps the encoded path and reads the response into `SiteSummaryResponse`.
 
 Public browser package installation and both public Native UI starter jobs pass.
 The generic binary installation has separate hosted evidence below.

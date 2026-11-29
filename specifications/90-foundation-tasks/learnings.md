@@ -27,6 +27,10 @@ The integration tests pass before Rustdoc starts. [Issue 1394](https://github.co
 The old WebAssembly aliases select removed fixtures. The current build and test entries have different outputs.
 The publishing task rejects removed package names before it calls Cargo publish.
 The Google Cloud wrappers propagate input validation errors before they change files.
+Google Discovery uses a distinct expanded path for each operation. Multiple methods can share one resource-name template.
+Use the expanded path to identify the operation. Keep the original template for the request.
+The unversioned Developer Knowledge input contained a server error. The versioned Discovery endpoint returns the four methods.
+[Google Developer Knowledge reference](https://developers.google.com/knowledge/reference/rest)
 [Current caller review](migration.md#remaining-caller-changes)
 
 A browser build script compiles WebAssembly in its own Cargo target root.

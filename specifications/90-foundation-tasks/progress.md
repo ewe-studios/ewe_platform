@@ -19,7 +19,7 @@ The current migration review checks release package selection, guest prerequisit
 The local User Acceptance Testing (UAT) run passes 42 continuous integration tests and 20 task tests.
 The separate Rustdoc run passes. The first combined run fails in Rustdoc on dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
 The generic hosted archive install and the native macOS guest checks remain open.
-The legacy Wasm aliases give migration help. Manual publication requires an explicit package selection. Google Cloud generation remains under verification.
+The legacy Wasm aliases give migration help. Manual publication requires an explicit package selection. Google Cloud generation passes the 303-input dry run and an independent consumer test.
 [Windows resource staging](../91-windows-resource-staging/requirements.md) · [Remaining callers](migration.md#remaining-caller-changes)
 
 The owner approves the shared Cargo target plan.
