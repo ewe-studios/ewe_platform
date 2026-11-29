@@ -140,7 +140,8 @@ async fn lazy_sse_fetch_wakes_the_parked_consumer() {
 
     // Let the host event loop run the fetch and its body timers. The promise
     // wake must reach the registered callback; the test fails if it never does.
-    for _ in 0..2000 {
+    // The bound keeps the test inside the host runner's timeout on a failure.
+    for _ in 0..100 {
         if fired.load(Ordering::SeqCst) {
             break;
         }
@@ -153,7 +154,7 @@ async fn lazy_sse_fetch_wakes_the_parked_consumer() {
 
     // Drain the body: the message and `[DONE]` arrive, then the stream ends.
     let mut next_events = 0usize;
-    loop {
+    for step in 0..200 {
         match iter.next() {
             Some(Stream::Next(_)) => next_events += 1,
             Some(Stream::Wait | Stream::Pending(_) | Stream::Init | Stream::Ignore) => {
@@ -161,6 +162,9 @@ async fn lazy_sse_fetch_wakes_the_parked_consumer() {
             }
             Some(Stream::Delayed(_)) | Some(Stream::Spread(_)) => yield_host().await,
             None => break,
+        }
+        if step == 199 {
+            panic!("sse: the body did not end after {next_events} events");
         }
     }
     restore_fetch();

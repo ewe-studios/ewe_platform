@@ -629,14 +629,13 @@ synchronous iterator. Its waker stores a settled flag and fires the iterator's
 The promise wake now reaches the parked task.
 
 - `LazySseIterator` polls `fetch_sse` through `InlineHostFuture`.
-- `WasmSseIterator` polls its body read loop through `InlineHostFuture`. The
-  read loop is shared with the ordinary body path, so the code is not copied.
+- `WasmByteStream` and `WasmSseIterator` poll the same body read loop through
+  it. The loop is shared, so the code is not copied.
 - The async `send_sse_async` path is unchanged.
 
-`WasmByteStream`, the ordinary response body, still starts its reader with
-`spawn_local` (#1342). `JsReadableStreamIterator` has a related latent defect
-(#1343). The wasm `--tests` build compiled two native-only test files and never
-ran the suite; they are now gated off wasm (#1344).
+`JsReadableStreamIterator` has a related latent defect (#1343). The wasm
+`--tests` build compiled two native-only test files and never ran the suite;
+they are now gated off wasm (#1344).
 
 Tests:
 

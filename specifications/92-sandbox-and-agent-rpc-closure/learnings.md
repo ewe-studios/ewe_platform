@@ -511,7 +511,13 @@ failure-path cleanup) and #1310 (the Worker timer).
   wake to the `WakeRegistry` that holds the valtron wake callback.
 - **One helper serves both host awaits.** The fetch head and the body read loop
   have the same shape. `InlineHostFuture` covers both, so the fix does not
-  duplicate the read loop.
+  duplicate the read loop. `WasmByteStream` and `WasmSseIterator` share one
+  body read loop.
+- **An inline reader must stay cancelable.** The reader now lives in a shared
+  `Rc<RefCell<Option<ReadableStreamDefaultReader>>>`. The read loop borrows it
+  only to call `read()`, then releases the borrow before the await, so `Drop`
+  can take it and call `cancel()`. Without that, a dropped body would not stop
+  its source.
 - **Register-then-check needs a settled flag.** The promise can settle between
   `next()` returning `Wait` and `wake` registering. The waker stores a settled
   flag, and `register` fires the registry at once when the flag is set.
