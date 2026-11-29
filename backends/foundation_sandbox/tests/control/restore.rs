@@ -155,20 +155,22 @@ fn restore_unprepared_slave() {
     let (ctx, _clock) = support::ctx(52);
     let slave = Arc::new(ScriptedSlave::new());
     let driver = Arc::new(SimDriver::new(DriverId::Firecracker).with_attach(AttachMode::Found));
-    let substrate = driver.substrate();
     let store = Arc::new(CountingStore::new());
     support::block_on(store.put(stored(&id(), SandboxState::Ready))).expect("store");
     let manager = support::manager(
         ctx,
         vec![driver as Arc<dyn SandboxDriver>],
-        slave,
+        Arc::clone(&slave),
         foundation_sandbox::shared::control::ManagerConfig::default(),
         Arc::clone(&store) as Arc<dyn RecordStore>,
     );
     support::block_on(manager.restore()).expect("restore");
-    assert!(support::block_on(manager.get(id())).is_err());
-    assert!(store.records().is_empty());
-    assert!(substrate.op_count(SubstrateOp::Cleanup) >= 1);
+    // A container that started again lost Prepare. The restore prepares it
+    // before it reports the sandbox ready (#1321).
+    let handle = support::block_on(manager.get(id())).expect("the restore prepares the slave");
+    assert_eq!(handle.info().state, SandboxState::Ready);
+    assert_eq!(slave.call_count("prepare"), 1);
+    assert!(!store.records().is_empty());
 }
 
 #[test]

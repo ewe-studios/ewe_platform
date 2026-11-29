@@ -181,7 +181,8 @@
         <button id="refresh" type="button">Refresh</button>
         <button id="create-workers-ai" class="primary" type="button">Create a Cloudflare Workers AI sandbox</button>
         <button id="create-openrouter" class="primary" type="button">Create a Cloudflare OpenRouter sandbox</button>
-        <button id="create-container" class="primary" type="button">Create a Cloudflare DO + container sandbox</button>
+        <button id="create-container" class="primary" type="button" disabled>Create a Cloudflare DO + container sandbox</button>
+        <span class="muted">Needs the in-container model server (<a href="https://github.com/ewe-studios/ewe_platform/issues/1276">#1276</a>)</span>
         <button id="destroy-all" class="danger" type="button">Destroy all</button>
       </div>
       <p class="status" id="status"></p>
@@ -367,7 +368,8 @@
           const full = result.count >= result.max;
           createWorkersAi.disabled = full;
           createOpenRouter.disabled = full;
-          createContainer.disabled = full;
+          // The container model path is not built (#1276).
+          createContainer.disabled = true;
           renderStrip();
           renderTabs();
           renderPanels();
@@ -445,6 +447,9 @@
             setStatus(`${tab.name}: the turn failed.`, false);
           } finally {
             send.disabled = false;
+            // A chat keeps its sandbox alive. Read the index again, so a tab
+            // whose sandbox stopped disappears instead of showing a stale row.
+            await refresh();
           }
         };
         send.addEventListener("click", submit);
@@ -571,6 +576,9 @@
             setStatus(`The turn failed: ${error.message}`, false);
           } finally {
             send.disabled = false;
+            // A chat keeps its sandbox alive. Read the index again, so a tab
+            // whose sandbox stopped disappears instead of showing a stale row.
+            await refresh();
           }
         };
         send.addEventListener("click", submit);
@@ -725,6 +733,9 @@
             setStatus(`${tab.name}: the agent turn failed.`, false);
           } finally {
             send.disabled = false;
+            // A chat keeps its sandbox alive. Read the index again, so a tab
+            // whose sandbox stopped disappears instead of showing a stale row.
+            await refresh();
           }
         };
         send.addEventListener("click", submit);
@@ -799,13 +810,13 @@
         }
       }
 
-      async function create(count) {
-        setStatus(`Creating ${count} sandbox${count === 1 ? "" : "es"}…`);
+      async function create(modelPath) {
+        setStatus(`Creating a ${modelPath} sandbox…`);
         try {
           const response = await api("/api/sandboxes", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ count }),
+            body: JSON.stringify({ count: 1, model_path: modelPath }),
           });
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
@@ -822,7 +833,7 @@
               const event = JSON.parse(line);
               if (event.event === "created") {
                 created += 1;
-                setStatus(`Created ${event.id} (${created} of ${count}).`);
+                setStatus(`Created ${event.id} (${created}).`);
               } else if (event.event === "error") {
                 throw new Error(event.message);
               } else if (event.event === "done") {
@@ -841,9 +852,10 @@
       refreshButton.addEventListener("click", () =>
         refresh({ note: "The sandbox list is current." }),
       );
-      createWorkersAi.addEventListener("click", () => create(1));
-      createOpenRouter.addEventListener("click", () => create(1));
-      createContainer.addEventListener("click", () => create(1));
+      createWorkersAi.addEventListener("click", () => create("workers-ai"));
+      createOpenRouter.addEventListener("click", () => create("openrouter"));
+      // The third create waits for the in-container model server (#1276). The
+      // button stays disabled until that path is built.
       destroyAll.addEventListener("click", async () => {
         destroyAll.disabled = true;
         try {

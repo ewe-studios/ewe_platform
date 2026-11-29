@@ -34,6 +34,9 @@ const CONNECT_JSON: &str = "application/connect+json";
 /// The Connect unary content type.
 const JSON: &str = "application/json";
 
+/// The sandbox spec label that holds the model path of the demo tab.
+pub const MODEL_PATH_LABEL: &str = "model_path";
+
 /// One sandbox of the index, as the page shows it.
 #[derive(Clone, Debug)]
 pub struct Sandbox {
@@ -43,6 +46,8 @@ pub struct Sandbox {
     pub state: String,
     /// When the sandbox was created (Unix milliseconds).
     pub created_unix_ms: u64,
+    /// The model path that the create chose.
+    pub model_path: crate::agent::ModelPath,
 }
 
 /// The sandboxes of the index, in creation order.
@@ -69,10 +74,18 @@ pub async fn list(env: &Env, config: &DemoConfig) -> Result<Vec<Sandbox>, String
         .into_iter()
         .filter_map(|info| {
             let id = info.id.parse::<SandboxId>().ok()?;
+            // The model path is a stored label, so a destroy or an out-of-order
+            // list never moves a tab to the other path.
+            let model_path = info
+                .labels
+                .get(MODEL_PATH_LABEL)
+                .and_then(|label| crate::agent::ModelPath::from_label(label))
+                .unwrap_or(crate::agent::ModelPath::WorkersAi);
             Some(Sandbox {
                 id,
                 state: state_text(&info.state),
                 created_unix_ms: info.created_unix_ms,
+                model_path,
             })
         })
         .collect();
@@ -88,9 +101,17 @@ pub async fn list(env: &Env, config: &DemoConfig) -> Result<Vec<Sandbox>, String
 ///
 /// # Errors
 /// The text of a failed create.
-pub async fn create(env: &Env, config: &DemoConfig) -> Result<SandboxId, String> {
+pub async fn create(
+    env: &Env,
+    config: &DemoConfig,
+    model_path: crate::agent::ModelPath,
+) -> Result<SandboxId, String> {
     let id = SandboxId::generate(&crate::ctx());
-    let spec = SandboxSpec::new(RootFs::ContainerImage("sandbox".to_string()));
+    let mut spec = SandboxSpec::new(RootFs::ContainerImage("sandbox".to_string()));
+    spec.labels.insert(
+        MODEL_PATH_LABEL.to_string(),
+        model_path.as_str().to_string(),
+    );
     let body = serde_json::to_vec(&CreateRequest { spec })
         .map_err(|error| format!("the create body: {error}"))?;
     let response = forward(
@@ -320,6 +341,28 @@ pub async fn stop(env: &Env, id: &SandboxId, config: &DemoConfig) -> Result<(), 
     } else {
         Err(format!("the stop answered status {status}: {body}"))
     }
+}
+
+/// Keeps one sandbox alive with a `Get` call.
+///
+/// A model turn never reaches the sandbox Durable Object, so without this call
+/// a tab chat does not postpone the idle stop. `Get` runs the restore and moves
+/// the idle deadline; a slept container starts again there.
+///
+/// # Errors
+/// The text of a failed call, which names a stopped sandbox.
+pub async fn touch(env: &Env, id: &SandboxId, config: &DemoConfig) -> Result<(), String> {
+    let _: serde_json::Value = unary_typed(
+        env,
+        id,
+        "Get",
+        &SandboxRef {
+            sandbox_id: id.to_string(),
+        },
+        config,
+    )
+    .await?;
+    Ok(())
 }
 
 /// One streamed response with a text content type.

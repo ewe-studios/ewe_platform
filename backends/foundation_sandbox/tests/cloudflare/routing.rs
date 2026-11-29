@@ -220,6 +220,7 @@ fn stream_error_removes_index_entry() {
         created_unix_ms: 0,
         expires_at_unix_ms: None,
         slave: None,
+        labels: std::collections::BTreeMap::new(),
         manifest: None,
     };
     futures::executor::block_on(SandboxIndex::put(&*index, info)).expect("the entry");

@@ -69,7 +69,7 @@ async fn list(env: &Env, config: &DemoConfig) -> worker::Result<Response> {
         .iter()
         .enumerate()
         .map(|(index, sandbox)| {
-            let path = ModelPath::for_tab(index);
+            let path = sandbox.model_path;
             json!({
                 "index": index + 1,
                 "name": tab_name(index),
@@ -101,6 +101,10 @@ struct CreateBody {
     /// How many sandboxes to add. Default 1.
     #[serde(default)]
     count: Option<usize>,
+    /// The model path of each new sandbox: `workers-ai` or `openrouter`.
+    /// Default `workers-ai`.
+    #[serde(default)]
+    model_path: Option<String>,
 }
 
 /// `POST /api/sandboxes`: creates sandboxes and streams one JSON line per
@@ -112,6 +116,13 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
         Err(message) => return error_response(400, &message),
     };
     let count = body.count.unwrap_or(1);
+    let model_path = match body.model_path.as_deref() {
+        None => ModelPath::WorkersAi,
+        Some(label) => match ModelPath::from_label(label) {
+            Some(path) => path,
+            None => return error_response(400, "model_path must be `workers-ai` or `openrouter`"),
+        },
+    };
     if count == 0 || count > config.max_sandboxes {
         return error_response(
             400,
@@ -138,6 +149,7 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
         env: env.clone(),
         config: config.clone(),
         remaining: count,
+        model_path,
         ids: Vec::new(),
         first: true,
         done: false,
@@ -154,7 +166,7 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
             ));
         }
         if state.remaining > 0 {
-            return match sandbox::create(&state.env, &state.config).await {
+            return match sandbox::create(&state.env, &state.config, state.model_path).await {
                 Ok(id) => {
                     state.remaining -= 1;
                     state.ids.push(id.to_string());
@@ -189,6 +201,7 @@ struct CreateState {
     env: Env,
     config: DemoConfig,
     remaining: usize,
+    model_path: ModelPath,
     ids: Vec<String>,
     first: bool,
     done: bool,
@@ -397,11 +410,12 @@ async fn chat(
     let Some(index) = sandboxes.iter().position(|sandbox| sandbox.id == id) else {
         return error_response(404, "the sandbox is not in the index");
     };
+    let path = sandboxes[index].model_path;
     let prompt = match checked_prompt(config, &body.prompt) {
         Ok(prompt) => prompt,
         Err(message) => return error_response(400, &message),
     };
-    run_chat(env, config, index, &id, &tab_name(index), prompt).await
+    run_chat(env, config, path, &id, &tab_name(index), prompt).await
 }
 
 /// `POST /api/chat`: one agent turn routed by `@name`.
@@ -452,7 +466,8 @@ async fn central_chat(
         Err(message) => return error_response(400, &message),
     };
     let id = sandboxes[index].id.clone();
-    run_chat(env, config, index, &id, &tab_name(index), prompt).await
+    let path = sandboxes[index].model_path;
+    run_chat(env, config, path, &id, &tab_name(index), prompt).await
 }
 
 /// The name of the tab and the sandbox at `index` (zero-based).
@@ -541,19 +556,25 @@ fn checked_prompt(config: &DemoConfig, prompt: &str) -> Result<String, String> {
     Ok(prompt.to_string())
 }
 
-/// One agent turn on the model path of the sandbox at `index`. The answer
+/// One agent turn on the stored model path of one sandbox. The answer
 /// streams. The metadata headers name the path, its service, its address and
 /// its protocol, so the page never guesses them.
 async fn run_chat(
     env: &Env,
     config: &DemoConfig,
-    index: usize,
+    path: ModelPath,
     id: &foundation_sandbox::shared::ids::SandboxId,
     name: &str,
     prompt: String,
 ) -> worker::Result<Response> {
-    let path = ModelPath::for_tab(index);
     let model = path.model_name(config);
+    // A model turn does not reach the sandbox Durable Object. This call keeps
+    // the sandbox alive, and it restarts a container that slept. A stopped
+    // sandbox answers a clear error instead of a model answer.
+    if let Err(message) = sandbox::touch(env, id, config).await {
+        let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
+        return with_chat_headers(response, path, config, &model, id, name);
+    }
     let result = match path {
         ModelPath::WorkersAi => agent::workers_ai_turn(env, config, &prompt).await,
         ModelPath::OpenRouter => agent::openrouter_turn(env, config, &prompt).await,

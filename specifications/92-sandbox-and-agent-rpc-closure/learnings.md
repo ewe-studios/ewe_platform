@@ -500,3 +500,26 @@ failure-path cleanup) and #1310 (the Worker timer).
   600 s and the container `sleepAfter` is about 10 minutes. When the container
   sleeps first, `attach` returns `None`, the restore removes a `Ready` record,
   and the index entry disappears on the next scoped call.
+
+## The idle stop, the model path and the third button (2026-11-29)
+
+- **The container sleep has no knob in this stack.** `worker` 0.8.7 exposes only
+  `entrypoint`, `enableInternet` and `env` in `ContainerStartupOptions`, and the
+  wrangler 4.144 schema has no `sleepAfter`. A proof cannot shorten the sleep.
+  Restart-on-attach is the fix that does not depend on the sleep value.
+- **A `Ready` record is the truth.** When the DO evicts and the container has
+  slept, `attach` must start the container again; deleting the record makes a
+  live sandbox vanish and removes its index entry on the next scoped call.
+  `restore_ready` must retry `Info` until the slave listens, because a restart
+  is not ready in the first call.
+- **A model-only chat does not touch the sandbox DO.** The tab chat reached the
+  model path and nothing else, so the idle alarm stopped the sandbox while the
+  page still showed it. A `Get` before the turn moves the idle deadline; a page
+  refresh after the turn removes a stopped tab.
+- **Index parity is not storage.** The model path followed the list position,
+  so a destroy moved a tab to the other path. A `labels` map on the spec, copied
+  into the index entry, stores the choice. The list and the tab read the same
+  value after any reorder.
+- **A disabled button still needs its code path.** The container model button
+  stays in the page with a note that names #1276; the handler is absent until
+  that path exists, so a click cannot create a sandbox with no model.

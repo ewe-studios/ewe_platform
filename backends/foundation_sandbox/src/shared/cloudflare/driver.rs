@@ -306,10 +306,28 @@ impl SandboxDriver for CloudflareContainerDriver {
         ctx: Ctx,
         record: &StoredRecord,
     ) -> BoxFuture<'_, SandboxResult<Option<Substrate>>> {
-        let running = self.host.container.running();
         let created = record.created_unix_ms;
-        let substrate = running.then(|| self.substrate(ctx, created));
-        Box::pin(async move { Ok(substrate) })
+        if self.host.container.running() {
+            let substrate = self.substrate(ctx, created);
+            return Box::pin(async move { Ok(Some(substrate)) });
+        }
+        // A container can sleep while its `Ready` record lives. The record is
+        // the truth: start the container again and let the restore wait for the
+        // slave to answer. Without this, the restore deletes a live sandbox.
+        if record.state == crate::shared::control::SandboxState::Ready {
+            let start = ContainerStart {
+                entrypoint: self.host.config.slave_entrypoint(),
+                enable_internet: record.spec.network == NetworkMode::Host,
+                env: Vec::new(),
+            };
+            if let Err(error) = self.host.container.start(start) {
+                tracing::warn!(error = %error, "the slept container did not start again");
+                return Box::pin(async move { Ok(None) });
+            }
+            let substrate = self.substrate(ctx, created);
+            return Box::pin(async move { Ok(Some(substrate)) });
+        }
+        Box::pin(async move { Ok(None) })
     }
 
     fn containers(&self) -> Option<Arc<dyn ContainerControl>> {

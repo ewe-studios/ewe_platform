@@ -178,6 +178,9 @@ pub struct SandboxInfo {
     pub expires_at_unix_ms: Option<u64>,
     /// What the slave reports, when the control plane reached it.
     pub slave: Option<SlaveInfo>,
+    /// The labels of the sandbox spec.
+    #[serde(default)]
+    pub labels: std::collections::BTreeMap<String, String>,
     /// The image manifest, when the root came from a named image (feature 12).
     #[serde(default)]
     pub manifest: Option<crate::shared::images::ImageManifest>,

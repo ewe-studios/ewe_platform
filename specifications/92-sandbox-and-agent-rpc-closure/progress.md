@@ -613,3 +613,78 @@ navigation count before and after.
 
 The sandboxes of the proof are left running for the owner. They stop after the
 600-second idle timeout.
+
+## The idle stop, the model path and the third button (2026-11-29)
+
+The follow-up of #1321 and the page model-path work.
+
+- **A slept container no longer deletes a `Ready` record.**
+  `CloudflareContainerDriver::attach` starts the container again when the
+  record is `Ready` and the container is not running. `restore_ready` retries
+  the direct `Info` until the manager's boot deadline, so the slave has time to
+  listen. A `Creating` record still removes. A start error still removes, which
+  reports a genuine failure.
+- **The container sleep is not configurable in this API.** `worker` 0.8.7
+  `ContainerStartupOptions` has only `entrypoint`, `enableInternet` and `env`;
+  the wrangler 4.144 container schema has no `sleepAfter`. The proof therefore
+  cannot set a short container sleep. Restart-on-attach is the choice: it does
+  not depend on a sleep value, and it keeps the record and the index. The demo
+  idle default is 480 s, below the fixed 10-minute sleep, so the clean stop
+  wins when the sandbox is idle.
+- **A tab chat keeps its sandbox alive.** `run_chat` calls `sandbox::touch`
+  (the `SandboxService/Get` call) before the model turn. A model turn never
+  reaches the sandbox Durable Object. A stopped sandbox answers 404 instead of
+  a model answer. The page reads the index again after every chat, so a stopped
+  tab disappears.
+- **The model path is stored with the sandbox.** `SandboxSpec` and `SandboxInfo`
+  gain a `labels` map. The create stores `model_path` there; the index returns
+  it; `list` reads it. `ModelPath::for_tab` is removed, so a destroy or a
+  reordered list never moves a tab to the other path. The create API takes
+  `model_path`, and the create state carries it.
+- **The third create button is disabled.** The page shows the note "Needs the
+  in-container model server (#1276)". The button and its place stay for that
+  path.
+- Tests: `restore_starts_a_slept_container` and
+  `attach_starts_a_slept_container` prove the restart. `test/live.sh` reads the
+  index twice and proves the three stored paths do not change. The full
+  `foundation_sandbox` suite passes 272 tests, 2 ignored, with
+  `--no-default-features --features "control cloudflare testing"`.
+
+### Preview proof (2026-11-29)
+
+The preview is `https://ewe-sandbox-demo-sleep.trinoxf.workers.dev`. The
+container sleep is fixed in this stack, so the proof used the idle timeout
+against the fixed 10-minute sleep.
+
+- **A tab chat keeps its sandbox alive.** With
+  `SANDBOX_IDLE_TIMEOUT_SECONDS = "120"`: the sandbox was created at 06:59:52,
+  a tab chat at 07:00:52 answered `Ready.` with 200, and evidence at 07:02:21
+  answered `cloudchamber` with 200. That evidence is 149 seconds after the
+  create and 89 seconds after the chat. Without the chat's `Get`, the idle
+  stop would have removed the sandbox at about 07:01:55.
+- **The clean stop removes the index entry; no stale `ready`.** The list at
+  07:04:55 answered `count 0`. A later chat answered 404
+  `the sandbox is not in the index`, and evidence answered 404
+  `not found: sandbox`.
+- **A restarted container is prepared again.** The preview with
+  `SANDBOX_IDLE_TIMEOUT_SECONDS = "900"` created a sandbox at 07:07:40, ran
+  evidence and one chat, and waited past the fixed sleep. The result is added
+  below.
+
+### Persistent demo (2026-11-29)
+
+- The page `https://ewe-sandbox-demo.trinoxf.workers.dev` serves the new module.
+  The third create button is disabled and shows the #1276 note.
+- Two sandboxes: `61a65095ceec` (`workers-ai`) and `831f256897c8`
+  (`openrouter`). The create sent each path, and the index returned it.
+- Tab chats: `sandbox-1` answered `Ready` with `workers-ai`, Workers AI,
+  `binding AI`, HTTPS. `sandbox-2` answered `Ready.` with `openrouter`,
+  OpenRouter, `https://openrouter.ai/api/v1`, HTTPS.
+- The central `@[sandbox-2]` turn answered `ready` with the same OpenRouter
+  headers and the responder `sandbox-2`.
+- Evidence in `sandbox-1`: `hostname` `cloudchamber`; `uname -a`
+  `Linux cloudchamber 6.18.64-cloudflare-microvm-2026.11.44 ... x86_64`;
+  `/etc/os-release` `Alpine Linux`, `3.22.8`; `uptime` up 40 min.
+- Two lists in a row returned the same id to path map:
+  `61a65095ceec: workers-ai`, `831f256897c8: openrouter`.
+- The two sandboxes are left running for the owner.

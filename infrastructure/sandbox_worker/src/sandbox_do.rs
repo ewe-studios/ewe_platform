@@ -108,11 +108,9 @@ impl SandboxDo {
         // The model variables are read here, so a model spec reaches the model
         // driver (issue #1142).
         let model = crate::model_client::model_config_from_env(&self.env);
-        let host = CloudflareHost::from_state(
-            &self.state,
-            index,
-            CloudflareConfig::for_sandbox(name, model),
-        )
+        let config = CloudflareConfig::for_sandbox(name, model)
+            .with_idle_timeout(idle_timeout(&self.env));
+        let host = CloudflareHost::from_state(&self.state, index, config)
         .map_err(worker_error_from_sandbox)?
         .with_service(
             Arc::new(WorkerServiceBinding::new(self.env.clone())) as Arc<dyn ServiceBinding>
@@ -126,6 +124,22 @@ impl SandboxDo {
         let control = Arc::new(control);
         *cell = Some(Arc::clone(&control));
         Ok(Some(control))
+    }
+}
+
+/// The idle timeout of one sandbox, from `SANDBOX_IDLE_TIMEOUT_SECONDS`.
+///
+/// Default 600 s: the default `sleepAfter` of `@cloudflare/containers`. The
+/// demo sets a shorter value, so the clean stop wins the race with the
+/// container sleep (#1321). A value below 10 s is ignored.
+fn idle_timeout(env: &worker::Env) -> std::time::Duration {
+    let default = std::time::Duration::from_secs(600);
+    let Ok(value) = env.var("SANDBOX_IDLE_TIMEOUT_SECONDS") else {
+        return default;
+    };
+    match value.to_string().trim().parse::<u64>() {
+        Ok(seconds) if seconds >= 10 => std::time::Duration::from_secs(seconds),
+        _ => default,
     }
 }
 

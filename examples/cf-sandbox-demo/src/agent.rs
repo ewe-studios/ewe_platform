@@ -35,13 +35,13 @@ pub enum ModelPath {
 }
 
 impl ModelPath {
-    /// The path of the tab at `index` (zero-based). The two paths alternate.
+    /// The path of a stable name, when the name is one of the two paths.
     #[must_use]
-    pub fn for_tab(index: usize) -> Self {
-        if index % 2 == 0 {
-            Self::WorkersAi
-        } else {
-            Self::OpenRouter
+    pub fn from_label(label: &str) -> Option<Self> {
+        match label {
+            "workers-ai" => Some(Self::WorkersAi),
+            "openrouter" => Some(Self::OpenRouter),
+            _ => None,
         }
     }
 
