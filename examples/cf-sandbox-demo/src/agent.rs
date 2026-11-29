@@ -3,49 +3,48 @@
 //! | Tab | Path | How |
 //! |---|---|---|
 //! | 1, 3 | Cloudflare Workers AI | The `AI` binding of the Worker; no key in the page |
-//! | 2 | OpenRouter | The agent-rpc catalog and registry with the OpenRouter provider |
+//! | 2 | OpenRouter | An `AgentSession` turn over a `RemoteCatalog` model |
 //!
 //! A path whose secret or binding is absent answers a message that names the
 //! missing value, so a tab and the live test show it plainly.
 //!
+//! The OpenRouter turn holds no hand-written HTTP: `RemoteCatalog` builds the
+//! OpenAI-compatible provider, and the agent session consumes its streaming
+//! turn. The Workers AI tab keeps the `AI` binding because `foundation_ai` has
+//! no provider for a Worker binding; issue #1359 records that gap.
+//!
 //! A third path, an agent-rpc container host that serves a GGUF file, waits for
 //! issue #1276.
 
-use std::cell::RefCell;
-use std::sync::Arc;
-
-use foundation_agent_rpc::core::config::{RegistryConfig, TurnLimits};
-use foundation_agent_rpc::core::model::{ApiModelConfig, ModelRequest, RemoteCatalog};
-use foundation_agent_rpc::core::registry::{
-    Caller, InMemoryStores, InstanceRegistry, InstanceSpec, LocalInstanceRegistry, ScopePolicy,
-};
-use foundation_agent_rpc::proto::v1::__buffa::oneof::turn_event::Event;
-use foundation_agent_rpc::AgentRpcError;
-use foundation_auth::client_auth::{AuthMethod, Principal};
-use foundation_context::Ctx;
+use foundation_agent_rpc::core::model::{ApiModelConfig, RemoteCatalog};
+use foundation_ai::agentic::{AgentSession, TurnTextEvent};
+use foundation_netio::HttpClientBuilder;
 use futures::StreamExt;
 use worker::{Env, Response};
 
 use crate::config::DemoConfig;
 use crate::sandbox;
 
+/// The catalog name of the single OpenRouter model.
+const OPENROUTER_MODEL_NAME: &str = "openrouter";
+
 /// The model path of one tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModelPath {
     /// The Cloudflare Workers AI binding.
     WorkersAi,
-    /// OpenRouter through the agent-rpc catalog.
+    /// OpenRouter through a direct Worker fetch.
     OpenRouter,
 }
 
 impl ModelPath {
-    /// The path of the tab at `index` (zero-based). The two paths alternate.
+    /// The path of a stable name, when the name is one of the two paths.
     #[must_use]
-    pub fn for_tab(index: usize) -> Self {
-        if index % 2 == 0 {
-            Self::WorkersAi
-        } else {
-            Self::OpenRouter
+    pub fn from_label(label: &str) -> Option<Self> {
+        match label {
+            "workers-ai" => Some(Self::WorkersAi),
+            "openrouter" => Some(Self::OpenRouter),
+            _ => None,
         }
     }
 
@@ -63,7 +62,7 @@ impl ModelPath {
     pub fn label(self) -> &'static str {
         match self {
             Self::WorkersAi => "Cloudflare Workers AI (AI binding)",
-            Self::OpenRouter => "OpenRouter (agent RPC)",
+            Self::OpenRouter => "OpenRouter (agent catalog)",
         }
     }
 
@@ -124,15 +123,29 @@ fn openrouter_address(base: &str) -> String {
     }
 }
 
-thread_local! {
-    /// The one OpenRouter registry of this isolate. A Worker isolate runs on
-    /// one thread, so the registry stays here and is reused by each request.
-    static OPENROUTER: RefCell<Option<Result<Arc<LocalInstanceRegistry>, String>>> =
-        const { RefCell::new(None) };
+/// One chat message of a Workers AI request.
+#[derive(serde::Serialize)]
+struct AiMessage<'a> {
+    /// The role of the message.
+    role: &'a str,
+    /// The text of the message.
+    content: &'a str,
+}
+
+/// The body of one Workers AI chat request.
+#[derive(serde::Serialize)]
+struct AiChat<'a> {
+    /// The messages of the conversation.
+    messages: [AiMessage<'a>; 1],
 }
 
 /// One agent turn on the Workers AI binding. The binding answers one whole
 /// text, so the response holds one chunk.
+///
+/// The input is a typed struct, not a `serde_json::Value`. The binding
+/// serializes the input with `serde_wasm_bindgen`, which turns a JSON map into
+/// a JavaScript `Map`. The model schema reads a plain object, so a `Map` fails
+/// its `oneOf` check.
 ///
 /// # Errors
 /// A message that names the missing binding or the failed turn.
@@ -144,114 +157,49 @@ pub async fn workers_ai_turn(
     let ai = env
         .ai(&config.ai_binding)
         .map_err(|error| format!("the {} binding is absent: {error}", config.ai_binding))?;
+    // The current Workers AI models take a chat `messages` list. The legacy
+    // `prompt` field is gone from the models that are still in the catalog.
+    let input = AiChat {
+        messages: [AiMessage {
+            role: "user",
+            content: prompt,
+        }],
+    };
     let output: serde_json::Value = ai
-        .run(
-            &config.workers_ai_model,
-            serde_json::json!({ "prompt": prompt }),
-        )
+        .run(&config.workers_ai_model, input)
         .await
         .map_err(|error| format!("the Workers AI turn failed: {error}"))?;
     let text = output
         .get("response")
         .and_then(serde_json::Value::as_str)
         .map_or_else(|| output.to_string(), str::to_string);
+    // A silent model must not answer an empty chat turn. The page has no other
+    // signal that the turn produced no text.
+    if text.trim().is_empty() {
+        return Err(format!(
+            "the Workers AI model {} returned no text",
+            config.workers_ai_model
+        ));
+    }
     let stream =
         futures::stream::once(async move { Ok::<Vec<u8>, worker::Error>(text.into_bytes()) });
     sandbox::text_response(stream)
 }
 
-/// One agent turn through the OpenRouter catalog and the agent-rpc registry.
-/// The answer streams.
+/// One agent turn through the remote model catalog on OpenRouter.
+///
+/// The catalog builds the OpenAI-compatible provider from the Worker secret.
+/// The agent session then consumes the streamed turn, so no request JSON, URL
+/// or header is hand-written here.
 ///
 /// # Errors
-/// A message that names the missing secret or the failed turn.
+/// A message that names the missing secret, the catalog error or the failed
+/// turn.
 pub async fn openrouter_turn(
     env: &Env,
     config: &DemoConfig,
-    ctx: &Ctx,
-    sandbox_id: &str,
     prompt: &str,
 ) -> Result<Response, String> {
-    let registry = openrouter_registry(env, config, ctx)?;
-    let caller = caller();
-    let model = ModelRequest {
-        name: Some(config.openrouter_model.clone()),
-        kind: None,
-        device: None,
-    };
-    match registry.get(&caller, sandbox_id).await {
-        Ok(_) => {}
-        Err(error) if matches!(error.current_context(), AgentRpcError::InstanceNotFound(_)) => {
-            let spec = InstanceSpec {
-                name: sandbox_id.to_string(),
-                model,
-                system_prompt: Some(config.agent_system_prompt.clone()),
-                max_tokens: None,
-                temperature: None,
-            };
-            registry
-                .create(&caller, spec)
-                .await
-                .map_err(|error| format!("the OpenRouter instance: {}", error.current_context()))?;
-        }
-        Err(error) => {
-            return Err(format!(
-                "the OpenRouter instance lookup: {}",
-                error.current_context()
-            ))
-        }
-    }
-    let stream = registry
-        .start_turn(&caller, sandbox_id, prompt.to_string())
-        .await
-        .map_err(|error| format!("the OpenRouter turn: {}", error.current_context()))?;
-    let stream = stream.map(|item| match item {
-        Ok(event) => match event.event {
-            Some(Event::Text(text)) => Ok::<Vec<u8>, worker::Error>(text.into_bytes()),
-            Some(Event::Failed(failed)) => {
-                Ok(format!("\n[error: {}]\n", failed.message).into_bytes())
-            }
-            _ => Ok(Vec::new()),
-        },
-        Err(error) => Ok(format!("\n[error: {}]\n", error.current_context()).into_bytes()),
-    });
-    sandbox::text_response(stream)
-}
-
-/// Ends the OpenRouter conversation of one sandbox, when there is one.
-pub async fn close_openrouter(sandbox_id: &str) {
-    let Some(Ok(registry)) = OPENROUTER.with(|slot| slot.borrow().as_ref().cloned()) else {
-        return;
-    };
-    let caller = caller();
-    let _ = registry.destroy(&caller, sandbox_id).await;
-}
-
-/// The one OpenRouter registry of this isolate, or the reason it did not build.
-fn openrouter_registry(
-    env: &Env,
-    config: &DemoConfig,
-    ctx: &Ctx,
-) -> Result<Arc<LocalInstanceRegistry>, String> {
-    OPENROUTER.with(|slot| {
-        let mut slot = slot.borrow_mut();
-        if slot.is_none() {
-            *slot = Some(build_openrouter(env, config, ctx));
-        }
-        match slot.as_ref() {
-            Some(Ok(registry)) => Ok(Arc::clone(registry)),
-            Some(Err(error)) => Err(error.clone()),
-            None => Err("the OpenRouter registry did not build".to_string()),
-        }
-    })
-}
-
-/// Builds the OpenRouter catalog and registry.
-fn build_openrouter(
-    env: &Env,
-    config: &DemoConfig,
-    ctx: &Ctx,
-) -> Result<Arc<LocalInstanceRegistry>, String> {
     let key = env
         .secret(&config.openrouter_secret)
         .map(|value| value.to_string())
@@ -267,42 +215,57 @@ fn build_openrouter(
             config.openrouter_secret
         ));
     }
+
+    let ctx = crate::ctx();
+    let http = HttpClientBuilder::new().build();
     let model = ApiModelConfig {
-        name: config.openrouter_model.clone(),
+        name: OPENROUTER_MODEL_NAME.to_string(),
         provider: "openrouter".to_string(),
         model_id: config.openrouter_model.clone(),
         base_url: Some(config.openrouter_base_url.clone()),
         api_key_secret: config.openrouter_secret.clone(),
         account_id: None,
     };
-    let http = foundation_netio::HttpClientBuilder::new().build();
-    let secrets = |name: &str| {
-        env.secret(name)
-            .ok()
-            .map(|value| value.to_string())
-            .filter(|value| !value.trim().is_empty())
-    };
-    let catalog = RemoteCatalog::from_config(&[model], &secrets, &http, ctx)
-        .map_err(|error| format!("the OpenRouter catalog: {}", error.current_context()))?;
-    let limits = TurnLimits::default();
-    let registry = LocalInstanceRegistry::new(
-        Arc::new(catalog),
-        InMemoryStores,
-        RegistryConfig::default().with_scope_policy(ScopePolicy::Shared),
-        limits,
-        ctx.clone(),
+    let secret = config.openrouter_secret.clone();
+    let catalog = RemoteCatalog::from_config(
+        &[model],
+        &|name| (name == secret).then(|| key.clone()),
+        &http,
+        &ctx,
     )
-    .map_err(|error| format!("the OpenRouter registry: {}", error.current_context()))?;
-    Ok(Arc::new(registry))
-}
+    .map_err(|error| format!("the OpenRouter model catalog: {error}"))?;
+    let (_, handle) = catalog
+        .entries()
+        .first()
+        .ok_or_else(|| "the model catalog is empty".to_string())?;
 
-/// The one caller of the demo: a shared scope with a fixed local subject.
-fn caller() -> Caller {
-    ScopePolicy::Shared.caller(Principal {
-        subject: "demo".to_string(),
-        method: AuthMethod::SignedSecret {
-            secret_id: "demo".to_string(),
-        },
-        roles: vec!["demo".to_string()],
-    })
+    let session = AgentSession::builder(handle.router(), ctx)
+        .with_model(handle.model_id().clone())
+        .with_system_prompt(config.agent_system_prompt.clone())
+        .build()
+        .await
+        .map_err(|error| format!("the agent session: {error}"))?;
+    let turn = session
+        .run_turn_stream(prompt)
+        .map_err(|error| format!("the OpenRouter turn: {error}"))?;
+    let mut text_stream = turn.into_text_stream();
+    let mut text = String::new();
+    while let Some(event) = text_stream.next().await {
+        match event {
+            TurnTextEvent::Text(chunk) => text.push_str(&chunk),
+            TurnTextEvent::Done(_) => break,
+            TurnTextEvent::Failed(error) => {
+                return Err(format!("the OpenRouter turn failed: {error}"));
+            }
+            _ => {}
+        }
+    }
+    if text.trim().is_empty() {
+        return Err(format!(
+            "the OpenRouter model {} returned no text",
+            config.openrouter_model
+        ));
+    }
+    let stream = futures::stream::once(async move { Ok::<Vec<u8>, worker::Error>(text.into_bytes()) });
+    sandbox::text_response(stream)
 }

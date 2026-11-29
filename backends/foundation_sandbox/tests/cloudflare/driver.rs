@@ -284,7 +284,7 @@ fn attach_running() {
 }
 
 #[test]
-fn attach_not_running() {
+fn attach_starts_a_slept_container() {
     let h = Harness::new(9, true, false);
     let driver = CloudflareContainerDriver::new(
         h.host.clone(),
@@ -292,7 +292,9 @@ fn attach_not_running() {
     );
     let attached = block_on(driver.attach(h.ctx.clone(), &stored_ready(&h, SandboxState::Ready)))
         .expect("attach");
-    assert!(attached.is_none());
+    // A Ready record keeps its sandbox: attach starts the slept container.
+    assert!(attached.is_some());
+    assert_eq!(h.container.start_count(), 1);
 }
 
 #[test]

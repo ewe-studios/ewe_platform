@@ -926,7 +926,8 @@ fn add_default_route(socket: RawFd, name: &str, gateway: std::net::Ipv4Addr) -> 
 /// The kernel `sockaddr_in` of one IPv4 address.
 fn socket_address(address: std::net::Ipv4Addr) -> libc::sockaddr_in {
     libc::sockaddr_in {
-        sin_family: libc::AF_INET as libc::sa_family_t,
+        sin_family: libc::sa_family_t::try_from(libc::AF_INET)
+            .expect("AF_INET fits the socket address family"),
         sin_port: 0,
         // The bytes of the address in memory are its octets in network order.
         sin_addr: libc::in_addr {

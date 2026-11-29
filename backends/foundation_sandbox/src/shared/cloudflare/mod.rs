@@ -22,6 +22,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::shared::control::RecordWriter;
 use crate::shared::error::SandboxResult;
 use crate::shared::BoxFuture;
 
@@ -212,6 +213,11 @@ pub struct CloudflareHost {
     pub index: Arc<dyn SandboxIndex>,
     /// The service binding of the model slave, when the host has one.
     pub service: Option<Arc<dyn do_slave::ServiceBinding>>,
+    /// Defers the record writes of the create task to this host coroutine.
+    ///
+    /// The Durable Object's own async task flushes it, where a storage promise
+    /// settles.
+    pub record_writer: Arc<dyn RecordWriter>,
     /// The configuration of this part.
     pub config: Arc<CloudflareConfig>,
 }

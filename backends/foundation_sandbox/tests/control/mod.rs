@@ -18,6 +18,7 @@ mod exec;
 mod misc;
 mod nested;
 mod properties;
+mod record_writer;
 mod restore;
 mod rpc;
 mod service_create;

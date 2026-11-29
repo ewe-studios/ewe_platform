@@ -12,9 +12,10 @@
 //!   created.
 //! - [`fetch`] — the async lookup over [`HttpClient::send_async`] (yields on
 //!   wasm), parsing the vendor's model object and error body.
-//! - [`spawn_lookup`] (wasm) — run a lookup as its own valtron task and store
+//! - [`spawn_lookup`] (native) — run a lookup as its own valtron task and store
 //!   the result in the cache; `get_model` returns placeholder metadata
-//!   immediately.
+//!   immediately. On wasm it keeps the placeholder: the synchronous body
+//!   collector spins there (#1350).
 //! - [`rfc3339_to_unix`] — Anthropic reports `created_at` as an RFC 3339 time.
 
 use std::collections::HashMap;
@@ -163,14 +164,23 @@ where
 }
 
 /// See the native variant.
+///
+/// WHY this does not spawn on wasm: the lookup reads the response body with
+/// `collect_strings_from_send_safe`, which loops on `Data::Retry` in
+/// `DataBytesIterator`. On wasm the body arrives from a JavaScript reader that
+/// needs the event loop, so that loop spins and burns the Worker CPU budget
+/// (#1350). The metadata is optional, so this keeps the placeholder until the
+/// lookup can read the body asynchronously.
 #[cfg(target_family = "wasm")]
 pub fn spawn_lookup<F>(cache: ModelInfoCache, model_name: String, lookup: F)
 where
     F: std::future::Future<Output = GenerationResult<OpenAIModelInfo>> + 'static,
 {
-    spawn_lookup_task(cache, model_name, lookup);
+    let _ = (cache, model_name, lookup);
+    tracing::debug!("model metadata lookup skipped on wasm; keeping the placeholder");
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn spawn_lookup_task<F>(cache: ModelInfoCache, model_name: String, lookup: F)
 where
     F: std::future::Future<Output = GenerationResult<OpenAIModelInfo>> + MaybeSend + 'static,

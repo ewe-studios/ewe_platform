@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_core::env;
@@ -42,6 +42,10 @@ fn options() -> ChildOptions {
 }
 
 /// Streams one archive through one session and commits it.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the offset only grows up to `bytes`, which is a usize"
+)]
 async fn write_archive(
     sessions: Arc<UnpackSessions>,
     root: PathBuf,
@@ -61,9 +65,10 @@ async fn write_archive(
 }
 
 /// Waits until `condition` holds or `timeout` passes.
-fn wait_for(timeout: Duration, condition: impl Fn() -> bool) -> bool {
-    let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
+fn wait_for(ctx: &Ctx, timeout: Duration, condition: impl Fn() -> bool) -> bool {
+    let clock = ctx.clock();
+    let deadline = clock.now() + timeout;
+    while clock.now() < deadline {
         if condition() {
             return true;
         }
@@ -138,14 +143,14 @@ fn unpack_writes_park_on_a_slow_reader() {
     // The probe child reads nothing for three seconds, so a blocking writer
     // holds its worker for that whole time. The queued task must still run.
     assert!(
-        wait_for(Duration::from_millis(2_000), || progress
+        wait_for(&ctx, Duration::from_millis(2_000), || progress
             .load(Ordering::SeqCst)),
         "the progress task runs while every writer waits: the writes park"
     );
 
     // After the child drains, every writer completes.
     assert!(
-        wait_for(Duration::from_secs(30), || {
+        wait_for(&ctx, Duration::from_secs(30), || {
             completed.load(Ordering::SeqCst) + failed.load(Ordering::SeqCst) == WRITERS
         }),
         "every writer ends"

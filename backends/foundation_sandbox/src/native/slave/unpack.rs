@@ -448,16 +448,16 @@ impl UnpackSessions {
     }
 }
 
+/// The child pipe handles and their readiness registrations.
+type ChildPipes = (
+    Arc<OwnedFd>,
+    Arc<FdReadiness>,
+    Arc<OwnedFd>,
+    Arc<FdReadiness>,
+);
+
 /// Sets the child pipes non-blocking and registers their readiness.
-fn child_pipes(
-    stdin: OwnedFd,
-    stdout: OwnedFd,
-) -> SandboxResult<(
-    Arc<OwnedFd>,
-    Arc<FdReadiness>,
-    Arc<OwnedFd>,
-    Arc<FdReadiness>,
-)> {
+fn child_pipes(stdin: OwnedFd, stdout: OwnedFd) -> SandboxResult<ChildPipes> {
     let io_error = |op: &str, error: std::io::Error| {
         foundation_errstacks::ErrorTrace::new(SandboxError::Io {
             op: op.to_string(),

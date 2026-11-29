@@ -356,6 +356,242 @@ Proposed next step, for review only: one manifest shape for the image, and
 `foundation_registrar` and restarts a process when a probe fails. This is not
 implemented now.
 
+## The record write belongs at the host boundary (2026-11-28)
+
+The probes of #1283 showed the last stall: the 795-byte record write, awaited
+inside the create task. The same write from the Durable Object's own async
+future settled. A valtron task parks on a queue wake. The workerd promise never
+sends that wake. No wake experiment moved the stall, because the layer was
+wrong.
+
+The record write now sits at the host boundary. The create task queues a write
+and returns at once. The host writes the queue on its own async task, before it
+reports success. The seam is the `RecordWriter` trait in the shared layer, so
+the create task never names a store, a key or the `worker` crate.
+
+Two traps:
+
+1. A native host has no foreign promise. It must keep the same observable
+   result, so the default writer writes through the manager's own store. The
+   create method flushes it at the end, and the streaming path keeps its direct
+   write.
+2. A failed flush must not resurrect a failed record on a later flush. The
+   writer keeps the failed operation and its tail, as the feature requires, so
+   the host also queues one removal after it removes the record. The next flush
+   writes the failed operation and then removes it.
+
+A fake wake must fire its callback. `StreamParkingFutureStream` returns
+`Poll::Pending` when a `wake` answers `WakeResult::Successful`, and it assumes
+the source fires the callback. A fake source that answers `Successful` and
+drops the callback parks the test for ever. The adapter also rechecks the
+stream once after a successful wake, so a ready source needs one wake for the
+run, not one for each progress point (#1296).
+
+The record seam is not the last foreign promise. On a deployed preview, the
+host prepare wrote the record and the index entry, and the create task then
+burned the DO CPU at its first slave call: `info()` from `await_slave`. The
+probe before the call printed; the probe after it did not, and the exit, cancel
+and timer probes never ran. The `ContainerPortTransport` request is a
+JavaScript promise. From the host it works (a live `Exec` passes); from the
+valtron create task it spins. The same seam that moved the record write must
+move `Info` and `Prepare`: start them on the host and hand the result back
+through a valtron-safe channel (#1301).
+
+## The slave calls belong at the host boundary (2026-11-29)
+
+The record write seam was not the last foreign promise. On a deployed preview,
+the create task wrote no record and then burned the Durable Object (DO) central
+processing unit (CPU) time at its first slave call. A temporary probe printed
+`info call` and then stopped; the exit, cancel and timer probes never ran. The
+create task awaited `SlaveClient::info` from inside valtron. That call becomes a
+`ContainerPortTransport` request: `worker::Container::get_tcp_port` and `fetch`,
+a JavaScript promise. The promise settles in the workerd event loop. A valtron
+task parks on a queue wake that the promise never sends. The same `Exec` from
+the host works, because the host coroutine drives its own promise.
+
+**Dead ends.** A second transport that parks under valtron on wasm repeats the
+wake-bridge problem of #1283. A fixed timeout hides the stall and adds a wrong
+deadline. A sleep or a busy loop burns the same CPU and needs a limit that the
+design does not have. Moving the typed `SlaveClient::info` call to the host is
+also not enough: the live probe showed `port tcp ready 1024` and then 32 s of
+CPU. The HTTP/1.1 client starts its exchange with `valtron::send(drive)`, so the
+container fetch promise is still woken through a valtron task queue even when a
+host coroutine awaits the client future.
+
+**The landed seam.** The shared layer gains `SlaveProbe` and `SlaveCaller`, next
+to `RecordWriter`. The create task calls `probe.info` or `probe.prepare` and
+waits on a plain in-process cell. The host calls `take` while it drives the
+create stream, runs the request through its `SlaveCaller` on the host coroutine,
+and calls `complete`. `ControlService::create` selects between the stream read
+and `probe.requested`, so it parks until the create task asks for a call and
+then runs it. After an answer, the loop drives the stream again, so the task
+reads the cell. No wake must cross from workerd into valtron: the host coroutine
+that fills the cell also re-polls the stream.
+
+**The direct caller.** `CloudflareHost` builds `DirectSlaveCaller`. It sends the
+`Info` and `Prepare` messages as Connect JSON unary calls with
+`ContainerApi::fetch` or `ServiceBinding::fetch`, and it awaits the JavaScript
+promise directly on the host coroutine. It uses the generated request and answer
+types. A fetch error becomes a retryable `unavailable` error, so the readiness
+wait still retries a container that is not listening. The call deadline runs on
+the injected host timer, not on a valtron timer. The create task carries the
+slave endpoint in the `AwaitSlave` and `Prepare` states, so the caller knows
+whether to use the container port or a service binding.
+
+**A shared cell needs a reset.** A cancelled create can leave an answer that no
+task reads. `create_on_host` calls `reset` before it builds the task. The probe
+also keeps `inflight`, so a second poll of the same call does not ask again.
+
+**What stays native.** `create_stream` and `create_ready` keep the direct slave
+call. Only `create_on_host` carries a probe, so a native host keeps the same
+observable result and no test needs the host loop to drive a call it does not
+make.
+
+**Live proof.** The preview Worker `ewe-sandbox-info-check` ran the fixed build.
+One enveloped `Create` answered 200 in 1.65 s with `preparing`,
+`substrate_started`, `slave_connected`, `slave_ready` and `created`. A later
+`List` returned the sandbox `13a8ac3f4b19` in the `ready` state. The Worker log
+held no `exceededCpu` event; the most CPU that the sandbox Durable Object used
+in the window was 6 ms, against the 32,000 ms limit of the failed run. The
+message reported the Linux kernel `6.18.64-cloudflare-microvm-2026.11.44`. The
+sandboxes, the Worker and its container were then deleted, and
+`wrangler containers list` held no matching entry.
+
+**Remaining host awaits in the create task.** The readiness wait also awaits
+`SubstrateHandle::exited`, which wraps `Container::wait_for_exit`. The failure
+paths await `log_tail`, `kill` and `cleanup`. The boot deadline and the retry
+back-off await the injected timer. Each is a host promise or a host timer on the
+create task. The `Info` call blocked the live create first, and `Prepare` was
+next; both now use the probe. The rest are #1308 (the exit wait), #1309 (the
+failure-path cleanup) and #1310 (the Worker timer).
+
+## The demo on the fixed create path (2026-11-29)
+
+- **The Workers AI binding turns a JSON map into a JavaScript `Map`.**
+  `worker::Ai::run` serializes its input with `serde_wasm_bindgen`. A
+  `serde_json::Value` object becomes a `Map`, and the model schema reads a plain
+  object, so it answers `5006: oneOf at '/' not met`. A typed struct serializes
+  as an object. The current models also take a chat `messages` list, not the
+  legacy `prompt` field.
+- **A deprecated model pin is a live outage.** The catalog is the source of
+  truth: `wrangler ai models` or the account `ai/models/search` call lists the
+  models that still answer. A free OpenRouter model can be rate-limited upstream
+  even when its list entry is present.
+- **Every typed slave call parks under valtron on wasm, not only `Info`.** The
+  create fix moved `Info` and `Prepare` to a direct fetch. A live `Exec` and
+  `FileWrite` showed that the same promise wake is lost for the streaming and
+  unary calls of the `SandboxService`. The host now runs `Exec`, `FileRead` and
+  every unary file call with a direct `ContainerApi::fetch`, and parses the
+  Connect frames itself. A `CallsFactory` seam wraps the record's typed client;
+  it does not replace it, so a native host keeps its behavior.
+- **`RecordState::calls` is not a general "use these calls" slot.** It marks a
+  nested child (feature 11). Setting it for a normal sandbox made `stop_record`
+  take the nested path and report `killed`. A separate `host_calls` field keeps
+  the two meanings apart.
+- **A Connect unary call takes a bare JSON body; a streaming call takes an
+  envelope.** The demo's one `forward` helper framed every request. `Stop` and
+  the file writes answered `json codec: decode failed`. The helper now frames
+  only the server-streaming calls.
+- **`wrangler tail --format json` did not show the Durable Object console
+  lines.** The Worker request event `logs` array stayed empty while the DO was
+  parked. A debug step that answered per stage isolated `open`, `restore` and
+  dispatch faster than the tail did. Remove such a route after the diagnosis.
+- **The idle stop and the container sleep race.** The sandbox idle timeout is
+  600 s and the container `sleepAfter` is about 10 minutes. When the container
+  sleeps first, `attach` returns `None`, the restore removes a `Ready` record,
+  and the index entry disappears on the next scoped call.
+
+## The idle stop, the model path and the third button (2026-11-29)
+
+- **The container sleep has no knob in this stack.** `worker` 0.8.7 exposes only
+  `entrypoint`, `enableInternet` and `env` in `ContainerStartupOptions`, and the
+  wrangler 4.144 schema has no `sleepAfter`. A proof cannot shorten the sleep.
+  Restart-on-attach is the fix that does not depend on the sleep value.
+- **A `Ready` record is the truth.** When the DO evicts and the container has
+  slept, `attach` must start the container again; deleting the record makes a
+  live sandbox vanish and removes its index entry on the next scoped call.
+  `restore_ready` must retry `Info` until the slave listens, because a restart
+  is not ready in the first call.
+- **A model-only chat does not touch the sandbox DO.** The tab chat reached the
+  model path and nothing else, so the idle alarm stopped the sandbox while the
+  page still showed it. A `Get` before the turn moves the idle deadline; a page
+  refresh after the turn removes a stopped tab.
+- **Index parity is not storage.** The model path followed the list position,
+  so a destroy moved a tab to the other path. A `labels` map on the spec, copied
+  into the index entry, stores the choice. The list and the tab read the same
+  value after any reorder.
+- **A disabled button still needs its code path.** The container model button
+  stays in the page with a note that names #1276; the handler is absent until
+  that path exists, so a click cannot create a sandbox with no model.
+## The wasm SSE promise belongs to the iterator (2026-11-29)
+
+- **A detached task owns the promise waker.** `spawn_local` gives the JavaScript
+  promise a waker for the spawned task. A valtron task that parks on the
+  iterator registers a different wake callback. On workerd the promise wake can
+  stop at the detached task, so the parked task never runs and the turn burns
+  its CPU budget (#1327). Poll the future in the iterator. Forward the promise
+  wake to the `WakeRegistry` that holds the valtron wake callback.
+- **One helper serves both host awaits.** The fetch head and the body read loop
+  have the same shape. `InlineHostFuture` covers both, so the fix does not
+  duplicate the read loop. `WasmByteStream` and `WasmSseIterator` share one
+  body read loop.
+- **An inline reader must stay cancelable.** The reader now lives in a shared
+  `Rc<RefCell<Option<ReadableStreamDefaultReader>>>`. The read loop borrows it
+  only to call `read()`, then releases the borrow before the await, so `Drop`
+  can take it and call `cancel()`. Without that, a dropped body would not stop
+  its source.
+- **Register-then-check needs a settled flag.** The promise can settle between
+  `next()` returning `Wait` and `wake` registering. The waker stores a settled
+  flag, and `register` fires the registry at once when the flag is set.
+- **The fix does not change the wait.** There is no busy loop, no fixed sleep
+  and no shorter timeout. Only the owner of the promise waker changes.
+- **A native-only test file breaks the wasm `--tests` build.** The
+  `foundation_netio` wasm suite built `tests/raw_stream_shutdown.rs` and
+  `tests/read_wake_source_tests.rs`, which use `std::net` and `RawStream`, so
+  the suite never ran. A `#![cfg(not(target_arch = "wasm32"))]` gate fixes it
+  (#1344).
+- **A synchronous body collector spins on wasm and hides every other bug.**
+  `collect_strings_from_send_safe` reads a wasm body with `DataBytesIterator`,
+  which loops at once on `Data::Retry`. The body is a `WasmByteStream` that the
+  JavaScript event loop fills, so one poll never returns. The first live hit was
+  the optional model metadata lookup that `get_model` spawns: the executor
+  stuck inside that task's `iter.next()` and burned the CPU budget before the
+  SSE resume path could run (#1350, #1327). Dead end: tracing the fetch
+  promise, `request_resume` and `parked_on_readiness_only` found nothing wrong
+  on the SSE path, because the run never reached it. The `do_work start` with
+  no `do_work end` in the logs named the spinning task.
+- **An optional lookup must not run a blocking collector on wasm.** The fix
+  skips `spawn_lookup` on wasm and keeps the placeholder metadata. The general
+  synchronous collector spin is still open (#1357). The restoration plan is to
+  attach the `WasmByteStream` wake source to the response, read the body with
+  `collect_string_async`, and delete the wasm no-op.
+- **`SimpleResponse::new` drops the read wake source.** `response_from_web`
+  builds every wasm response with `SimpleResponse::new`, so `into_async_parts`
+  produces an `AsyncSendSafeBody` with no source. Without a source that stream
+  self-wakes, which is another busy loop. Attach the source before any async
+  collector is used (#1357).
+- **A blocking queue wait is wrong on wasm.** `DrivenStreamIterator::next`
+  fell through to `NotifyQueueStreamIterator::next`, a timed `CondVar` wait.
+  The only thread then cannot turn the event loop, and workerd can keep the
+  host clock fixed for the whole microtask, so the wait never ends. The driver
+  now reports `Wait` and lets the async consumer park. Test:
+  `driven_stream_reports_wait_instead_of_blocking`.
+- **A test mock must survive the consumer dropping the stream.** The SSE mock
+  called `controller.close()` from a timer. The consumer drops the reader
+  first, and a close on a cancelled controller throws. The uncaught error
+  stopped Deno before the test summary, so the run looked like a hang. Guard
+  `enqueue` and `close` in every stream mock.
+- **A `WakeableStream` wrapper must forward the driving-stream flags.** A
+  wrapper that forwards `wake` but not `drives_its_producer`,
+  `can_make_progress` and `announce` hides the inline fetch and read loop. The
+  parking adapter then treats the stream as passive and parks instead of
+  re-driving it before it parks. `LazySseIterator`, `WasmSseIterator` and
+  `OpenAIStream` now forward all four.
+- **The typed client replaces the direct callers.** A container fetch promise
+  now wakes the parked valtron task, so `SlaveClient` over
+  `ContainerPortTransport` carries every slave call. The transport's
+  `request_streaming = false` makes the generated client refuse a
+  client-streaming call before the fetch.
 **The owner rejected this proposal on 2026-11-28.** `agent-slave` stays a program
 runner. The registrar supervises the declared services (feature 09).
 

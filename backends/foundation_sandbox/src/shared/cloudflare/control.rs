@@ -335,6 +335,56 @@ pub fn remove_index_on_stream_error(
     Box::pin(stream)
 }
 
+/// Flushes the deferred record writes of the create task before each frame
+/// leaves.
+///
+/// The create task defers its record writes instead of awaiting the store: a
+/// Durable Object storage promise settles only on this host coroutine. This
+/// adapter flushes them before the caller can see the frame, so a `created`
+/// event never precedes its record. A failed flush removes the record and ends
+/// the stream with the typed error frame.
+fn flush_records(
+    body: BoxByteStream,
+    host: CloudflareHost,
+    manager: Arc<SandboxManager>,
+    id: SandboxId,
+) -> BoxByteStream {
+    let stream = futures::stream::unfold((body, false), move |(mut body, ended)| {
+        let host = host.clone();
+        let manager = Arc::clone(&manager);
+        let id = id.clone();
+        async move {
+            if ended {
+                return None;
+            }
+            let item = body.next().await?;
+            if let Err(error) = host.record_writer.flush().await {
+                manager.discard(&id).await;
+                if let Err(error) = host.index.remove(&id).await {
+                    tracing::warn!(error = %error, %id, "the failed flush left the index entry");
+                }
+                let connect = ErrorTrace::new(
+                    error
+                        .current_context()
+                        .to_connect(host.config.max_error_message),
+                );
+                let frame = match EnvelopeWriter::new(None, 0, 0)
+                    .write_end_stream(Some(&connect), &SimpleHeaders::new())
+                {
+                    Ok(frame) => frame,
+                    Err(error) => {
+                        tracing::warn!(error = %error, "the flush error frame was not written");
+                        Vec::new()
+                    }
+                };
+                return Some((Ok(frame), (body, true)));
+            }
+            Some((item, (body, false)))
+        }
+    });
+    Box::pin(crate::shared::cloudflare::SendStream::new(stream))
+}
+
 /// Whether one response head opens a Connect stream instead of one message.
 ///
 /// A Connect streaming response carries `application/connect+<codec>`. A unary
@@ -407,6 +457,8 @@ struct Inner {
     manager: Arc<SandboxManager>,
     handler: ConnectRpcHandler,
     id: SandboxId,
+    /// Runs the slave `Info` and `Prepare` calls on this host coroutine.
+    probe: Arc<crate::shared::control::HostSlaveProbe>,
     restored: AtomicBool,
     last_stop_reason: std::sync::Mutex<Option<StopReason>>,
 }
@@ -424,6 +476,10 @@ impl DoControlPlane {
     ///
     /// # Errors
     /// The error of the DO storage.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the open sequence is one ordered transaction; splitting it hides the order"
+    )]
     pub async fn open(
         ctx: Ctx,
         host: CloudflareHost,
@@ -484,6 +540,18 @@ impl DoControlPlane {
             store,
             manager_config,
         ));
+        // The create task defers its record writes; this Durable Object flushes them
+        // on its own async task, where a storage promise settles.
+        manager.set_record_writer(Arc::clone(&host.record_writer));
+        // The create task asks this host for each slave `Info` and `Prepare`
+        // call. The create stream of this Durable Object drives the probe, and
+        // the probe awaits the typed client. The wasm inline parking delivers
+        // the container fetch promise wake to that task (#1327), so no direct
+        // caller is needed. The restore makes the same `Info` call.
+        let caller: Arc<dyn crate::shared::control::SlaveCaller> =
+            Arc::new(crate::shared::control::ClientSlaveCaller);
+        let probe = Arc::new(crate::shared::control::HostSlaveProbe::new(caller));
+        manager.set_slave_probe(Arc::clone(&probe) as Arc<dyn crate::shared::control::SlaveProbe>);
 
         let provider: Arc<dyn SandboxProvider> = manager.clone();
         let sandbox_service = Arc::new(ControlService::new(provider, limits.clone()));
@@ -494,17 +562,27 @@ impl DoControlPlane {
             )
             .with_limits(limits.clone()),
         );
-        let slave_transport = crate::shared::host::SlaveConnector::connect(
-            connector.as_ref(),
-            &ctx,
-            &crate::shared::driver::SlaveEndpoint::CloudflarePort {
-                port: host.config.slave_port,
-            },
-            &limits,
-        )?;
-        let slave_client =
-            crate::shared::control::SlaveClient::new(ctx.clone(), slave_transport, limits.clone())?;
-        let calls: Arc<dyn crate::shared::handles::ExecFileCalls> = Arc::new(slave_client);
+        // The exec and file calls use the typed client too. A container fetch
+        // is a JavaScript promise, and the wasm inline parking delivers its
+        // wake to the parked task (#1327). The container port transport
+        // declares that it cannot stream a request body, so the client refuses
+        // a client-streaming call before it sends a fetch.
+        let transport: Arc<dyn foundation_connectrpc::shared::transport::Transport> =
+            Arc::new(crate::shared::cloudflare::ContainerPortTransport::over_container(
+                Arc::clone(&host.container),
+                host.config.slave_port,
+            ));
+        let calls: Arc<dyn crate::shared::handles::ExecFileCalls> = match
+            crate::shared::control::SlaveClient::new(
+                ctx.clone(),
+                Arc::clone(&transport),
+                limits.clone(),
+            ) {
+            Ok(client) => Arc::new(client),
+            Err(error) => {
+                return Err(error);
+            }
+        };
         let container_service = Arc::new(ContainerControlService::new(
             ctx.clone(),
             control,
@@ -523,6 +601,7 @@ impl DoControlPlane {
                 manager,
                 handler,
                 id,
+                probe,
                 restored: AtomicBool::new(false),
                 last_stop_reason: std::sync::Mutex::new(None),
             }),
@@ -541,6 +620,13 @@ impl DoControlPlane {
         self.inner.manager.clone()
     }
 
+    /// The probe that runs the slave `Info` and `Prepare` calls on this host
+    /// coroutine.
+    #[must_use]
+    pub fn slave_probe(&self) -> Arc<crate::shared::control::HostSlaveProbe> {
+        Arc::clone(&self.inner.probe)
+    }
+
     /// The configuration of this DO.
     #[must_use]
     pub fn config(&self) -> &CloudflareConfig {
@@ -548,8 +634,9 @@ impl DoControlPlane {
     }
 
     /// Loads the record and finds the substrate again. It runs one time for each
-    /// object.
-    async fn restore(&self) {
+    /// object. [`handle`](Self::handle) calls it before the first dispatch; a
+    /// host may call it first to separate the restore from the dispatch.
+    pub async fn restore(&self) {
         if self.inner.restored.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -592,6 +679,14 @@ impl DoControlPlane {
             self.inner.id.clone(),
         );
         let body = if is_streaming_reply(&parts.headers) {
+            // Flush the record writes that the create task deferred, on this
+            // host coroutine, before the frame reaches the caller.
+            let body = flush_records(
+                body,
+                self.inner.host.clone(),
+                Arc::clone(&self.inner.manager),
+                self.inner.id.clone(),
+            );
             with_stream_guard(body, self.stream_guard())
         } else {
             body
