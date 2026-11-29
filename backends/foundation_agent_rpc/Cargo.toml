@@ -321,6 +321,7 @@ required-features = ["multi"]
 [[test]]
 name = "archive_tests"
 path = "tests/archive_tests.rs"
+required-features = ["multi"]
 
 # The CORS answer (spec 83 feature 05, section 6.5).
 [[test]]
