@@ -545,3 +545,71 @@ The static musl slave builds on the host with the command of `mise run build`:
 12 minutes 41 seconds. The CI image cannot do this build: its rustup lacks the
 `x86_64-unknown-linux-musl` target, and the build fails with `can't find crate
 for core`.
+
+## The demo redeploy after the create fix (2026-11-29)
+
+The persistent demo `ewe-sandbox-demo` now runs the fixed create path. A create
+answers `created` in 1 to 3 seconds, and three sandboxes run at once.
+
+The live run found six gaps. Five are fixed in this change.
+
+1. **The Workers AI model is deprecated.** `@cf/meta/llama-3.1-8b-instruct`
+   answered `5028` and named the deprecation on 2026-05-30. The demo now uses
+   `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with a chat `messages` request.
+   The binding serializes a `serde_json::Value` map as a JavaScript `Map`, so
+   the request is a typed struct. #1322 records the model pin.
+2. **The OpenRouter free model is rate-limited.** `google/gemma-4-31b-it:free`
+   answers 429 from the shared upstream pool. The demo now uses
+   `baidu/ernie-5.5-flash-preview:free`. #1322 records the model pin.
+3. **The agent RPC streaming catalog burns the Worker CPU.** A turn through the
+   catalog hit `exceededCpu` after 66 s and answered an empty 200 (#1327). The
+   OpenRouter path now calls the endpoint with a direct Worker `fetch` on the
+   host coroutine. #1320 records the empty turn.
+4. **The central chat accepts `@[name]` too.** `resolve_target` takes `@name`
+   and `@[name]`; the page hint and the live test use both.
+5. **Unary calls were framed as streaming calls.** `forward` wrapped every body
+   in a Connect envelope, so `Stop` and the file writes failed with
+   `json codec: decode failed`. `forward` now frames only the streaming calls.
+   A stop of a sandbox that is already gone answers success.
+6. **The typed slave client parks on wasm.** `Exec`, `FileRead` and every unary
+   slave call park because the container fetch promise does not wake the
+   valtron task (#1301). The restore `Info` had the same defect (#1319). The
+   Cloudflare host now runs all exec and file calls with a direct fetch on the
+   host coroutine. A `CallsFactory` seam wraps the record's calls; a new
+   `host_calls` field keeps the nested-child marker separate. A separate
+   `SlaveCaller` runs the restore `Info` directly.
+
+The idle timeout is 600 seconds. The DO alarm stops an idle sandbox and removes
+its record and index entry. A container can sleep before the alarm fires, so
+the next scoped call removes the stale entry and the page count falls (#1321).
+
+Tests: `foundation_sandbox` passes 99 Cloudflare tests, 18 exec tests and the
+restore tests with `--no-default-features --features "control cloudflare
+testing"`. The new `restore_uses_the_injected_slave_caller` proves the restore
+asks the host caller. The demo passes
+`cargo check --target wasm32-unknown-unknown`.
+
+### Live proof (2026-11-29)
+
+| Item | Value |
+|---|---|
+| Page | `https://ewe-sandbox-demo.trinoxf.workers.dev` |
+| API | `https://ewe-sandbox-demo.trinoxf.workers.dev/api` |
+| Probe | 200, two model paths |
+| Creates | 1 to 2 seconds each; the count is 3 / 3 |
+| Workers AI chat | `@[sandbox-1]` answered `Ready`, `[sandbox-1]`, `workers-ai`, Workers AI, `binding AI`, HTTPS |
+| OpenRouter chat | `@[sandbox-2]` answered `ready`, `[sandbox-2]`, `openrouter`, OpenRouter, `https://openrouter.ai/api/v1`, HTTPS |
+| Workers AI chat | `@[sandbox-3]` answered `Ready`, `[sandbox-3]`, `workers-ai`, Workers AI, `binding AI`, HTTPS |
+| Evidence | `hostname` `cloudchamber`; `uname -a` `Linux cloudchamber 6.18.64-cloudflare-microvm-2026.11.44 ... x86_64`; `/etc/os-release` `Alpine Linux`, `3.22.8`; `uptime` `up 0 min` |
+| Identifiers | sandbox `7b52c9f6b9f6`, Durable Object `7b52c9f6b9f6`, binding `SANDBOX` |
+| File write and read | `hello.txt` wrote 11 bytes and read back `hello final` |
+| Refresh | count `3 / 3` before and after, status `The sandbox list is current.`, page navigations 1 to 1: no reload |
+| Destroy all | 200, the count returns to 0 |
+
+The page proof drove the real page in headless Chrome: it created the three
+sandboxes from the page buttons, sent one central chat to each, ran the
+Evidence panel in sandbox-1, clicked Refresh, and compared the browser
+navigation count before and after.
+
+The sandboxes of the proof are left running for the owner. They stop after the
+600-second idle timeout.

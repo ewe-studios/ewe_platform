@@ -777,11 +777,20 @@ async fn launch_state(
                 Err(error) => return fail(task, error.current_context().clone()).await,
             };
             if let Some(record) = task.record.clone() {
-                record
-                    .state
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .client = Some(Arc::clone(&client));
+                // A host whose container fetch parks under valtron wraps the
+                // typed calls for `Exec` and `FileRead`.
+                let calls: Arc<dyn ExecFileCalls> = match task.inner.calls_factory() {
+                    Some(factory) => factory.calls(Arc::clone(&client) as Arc<dyn ExecFileCalls>),
+                    None => Arc::clone(&client) as Arc<dyn ExecFileCalls>,
+                };
+                {
+                    let mut state = record
+                        .state
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    state.client = Some(Arc::clone(&client));
+                    state.host_calls = Some(calls);
+                }
                 if let Err(error) =
                     write_record(&task.inner, task.owns_record, record.stored()).await
                 {

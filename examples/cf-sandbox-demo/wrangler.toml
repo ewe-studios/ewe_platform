@@ -36,10 +36,14 @@ COMMAND_MAX_BYTES = "4096"
 CONTROL_BODY_MAX_BYTES = "131072"
 ERROR_TEXT_MAX_BYTES = "2048"
 # The two model ids.
-WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+# The old `@cf/meta/llama-3.1-8b-instruct` was deprecated on 2026-05-30.
+# The fast fp8 model answers a `messages` request in about 1.5 s.
+WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # The provider appends `/v1/chat/completions`, so the base stops at `/api`.
 OPENROUTER_BASE_URL = "https://openrouter.ai/api"
-OPENROUTER_MODEL = "google/gemma-4-31b-it:free"
+# A free model that answers now. The previous `google/gemma-4-31b-it:free`
+# answers 429 from the shared upstream pool.
+OPENROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
 OPENROUTER_SECRET = "OPENROUTER_API_KEY"
 # The system prompt of the OpenRouter conversation.
 AGENT_SYSTEM_PROMPT = "You are a concise assistant. Answer in one short sentence."

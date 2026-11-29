@@ -398,13 +398,13 @@ fi
 step "tab 1: the file write and read"
 marker="live-proof-$(date +%s)"
 body="$(mktemp)"
-python3 -c 'import json,sys; open(sys.argv[1],"w").write(json.dumps({"path":"notes/live.txt","content":sys.argv[2]}))' "${body}" "${marker}"
+python3 -c 'import json,sys; open(sys.argv[1],"w").write(json.dumps({"path":"live.txt","content":sys.argv[2]}))' "${body}" "${marker}"
 write_code=$(curl -sS -o "${LOG_DIR}/write.json" -w '%{http_code}' \
     -X POST "${URL}/api/sandboxes/${first_id}/file" \
     -H "content-type: application/json" --data-binary "@${body}")
 rm -f "${body}"
 read_code=$(curl -sS -o "${LOG_DIR}/read.txt" -w '%{http_code}' \
-    "${URL}/api/sandboxes/${first_id}/file?path=notes%2Flive.txt")
+    "${URL}/api/sandboxes/${first_id}/file?path=live.txt")
 if [ "${write_code}" = "200" ] && [ "${read_code}" = "200" ] \
     && [ "$(cat "${LOG_DIR}/read.txt")" = "${marker}" ]; then
     pass "the file write and read match: ${marker}"
@@ -541,12 +541,12 @@ else
     fail "the ${third_path:-third} turn (status ${REPLY_CODE}, path ${REPLY_PATH:-none}): $(printf '%s' "${REPLY_BODY}" | head -c 400)"
 fi
 
-step "the central chat routes @sandbox-3 to the third sandbox"
+step "the central chat routes @[sandbox-3] to the third sandbox"
 central_code=$(curl -sS -N --max-time 180 \
     -D "${LOG_DIR}/central-headers.txt" -o "${LOG_DIR}/central-body.txt" \
     -w '%{http_code}' \
     -X POST "${URL}/api/chat" -H "content-type: application/json" \
-    --data-binary '{"prompt":"@sandbox-3 Reply with the single word ready."}')
+    --data-binary '{"prompt":"@[sandbox-3] Reply with the single word ready."}')
 central_name="$(header_value "${LOG_DIR}/central-headers.txt" x-ewe-sandbox-name)"
 central_id="$(header_value "${LOG_DIR}/central-headers.txt" x-ewe-sandbox-id)"
 central_path="$(header_value "${LOG_DIR}/central-headers.txt" x-ewe-model-path)"
@@ -556,7 +556,7 @@ if [ "${central_code}" = "200" ] && [ "${central_name}" = "sandbox-3" ] \
     && [ "${central_id}" = "${third_id}" ] && [ "${central_path}" = "${third_path}" ] \
     && [ "${central_service}" = "Workers AI" ] \
     && [ -n "$(printf '%s' "${central_body}" | tr -d '[:space:]')" ]; then
-    pass "the central chat routed @sandbox-3 and named the responder ${central_name}"
+    pass "the central chat routed @[sandbox-3] and named the responder ${central_name}"
 else
     fail "the central chat (status ${central_code}, name ${central_name:-none}, id ${central_id:-none}): $(printf '%s' "${central_body}" | head -c 400)"
 fi

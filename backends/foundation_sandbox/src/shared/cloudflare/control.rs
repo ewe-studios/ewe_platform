@@ -450,18 +450,6 @@ pub enum StopReason {
     Expired,
 }
 
-/// The probe of one DO: the direct host caller of the slave calls.
-fn host_probe(host: &CloudflareHost, ctx: &Ctx) -> Arc<crate::shared::control::HostSlaveProbe> {
-    Arc::new(crate::shared::control::HostSlaveProbe::new(Arc::new(
-        crate::shared::cloudflare::DirectSlaveCaller::new(
-            Arc::clone(&host.container),
-            host.service.clone(),
-            host.config.max_error_message,
-            ctx.clone(),
-        ),
-    )))
-}
-
 /// The shared state of one DO control plane.
 struct Inner {
     ctx: Ctx,
@@ -551,11 +539,32 @@ impl DoControlPlane {
         // The create task defers its record writes; this Durable Object flushes them
         // on its own async task, where a storage promise settles.
         manager.set_record_writer(Arc::clone(&host.record_writer));
+        // The record's typed calls park on a container fetch under valtron.
+        // Wrap them so `Exec` and `FileRead` use a direct fetch on the host.
+        manager.set_calls_factory(Arc::new(
+            crate::shared::cloudflare::DirectCallsFactory::new(
+                Arc::clone(&host.container),
+                host.service.clone(),
+                crate::shared::driver::SlaveEndpoint::CloudflarePort {
+                    port: host.config.slave_port,
+                },
+                host.config.max_error_message,
+            ),
+        ));
         // The create task asks this host for each slave `Info` and `Prepare`
         // call. The create stream of this Durable Object drives the probe, and
         // the probe runs the call with a direct fetch on this host coroutine,
-        // where a container port promise settles.
-        let probe = host_probe(&host, &ctx);
+        // where a container port promise settles. The restore makes the same
+        // `Info` call, so it uses the same direct caller.
+        let caller: Arc<dyn crate::shared::control::SlaveCaller> =
+            Arc::new(crate::shared::cloudflare::DirectSlaveCaller::new(
+                Arc::clone(&host.container),
+                host.service.clone(),
+                host.config.max_error_message,
+                ctx.clone(),
+            ));
+        manager.set_slave_caller(Arc::clone(&caller));
+        let probe = Arc::new(crate::shared::control::HostSlaveProbe::new(caller));
         manager.set_slave_probe(Arc::clone(&probe) as Arc<dyn crate::shared::control::SlaveProbe>);
 
         let provider: Arc<dyn SandboxProvider> = manager.clone();
@@ -567,17 +576,18 @@ impl DoControlPlane {
             )
             .with_limits(limits.clone()),
         );
-        let slave_transport = crate::shared::host::SlaveConnector::connect(
-            connector.as_ref(),
-            &ctx,
-            &crate::shared::driver::SlaveEndpoint::CloudflarePort {
-                port: host.config.slave_port,
-            },
-            &limits,
-        )?;
-        let slave_client =
-            crate::shared::control::SlaveClient::new(ctx.clone(), slave_transport, limits.clone())?;
-        let calls: Arc<dyn crate::shared::handles::ExecFileCalls> = Arc::new(slave_client);
+        // A container fetch is a JavaScript promise. The typed client drives it
+        // through valtron, so every slave call parks (#1301). This host runs the
+        // exec and file calls with a direct fetch on its own coroutine instead.
+        let calls: Arc<dyn crate::shared::handles::ExecFileCalls> =
+            Arc::new(crate::shared::cloudflare::DirectExecFileCalls::new(
+                Arc::clone(&host.container),
+                host.service.clone(),
+                crate::shared::driver::SlaveEndpoint::CloudflarePort {
+                    port: host.config.slave_port,
+                },
+                host.config.max_error_message,
+            ));
         let container_service = Arc::new(ContainerControlService::new(
             ctx.clone(),
             control,
@@ -629,8 +639,9 @@ impl DoControlPlane {
     }
 
     /// Loads the record and finds the substrate again. It runs one time for each
-    /// object.
-    async fn restore(&self) {
+    /// object. [`handle`](Self::handle) calls it before the first dispatch; a
+    /// host may call it first to separate the restore from the dispatch.
+    pub async fn restore(&self) {
         if self.inner.restored.swap(true, Ordering::SeqCst) {
             return;
         }

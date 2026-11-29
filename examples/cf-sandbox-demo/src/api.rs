@@ -215,7 +215,6 @@ async fn stop_all(env: &Env, config: &DemoConfig) -> worker::Result<Response> {
             Ok(()) => stopped += 1,
             Err(error) => failures.push(json!({ "id": sandbox.id.as_str(), "error": error })),
         }
-        agent::close_openrouter(sandbox.id.as_str()).await;
     }
     let status = if failures.is_empty() { 200 } else { 500 };
     json_status(status, json!({ "stopped": stopped, "failed": failures }))
@@ -227,10 +226,7 @@ async fn stop(env: &Env, config: &DemoConfig, id: &str) -> worker::Result<Respon
         return error_response(400, "the sandbox identifier is not valid");
     };
     match sandbox::stop(env, &id, config).await {
-        Ok(()) => {
-            agent::close_openrouter(id.as_str()).await;
-            Response::from_json(&json!({ "stopped": id.as_str() }))
-        }
+        Ok(()) => Response::from_json(&json!({ "stopped": id.as_str() })),
         Err(error) => error_response(502, &error),
     }
 }
@@ -411,9 +407,9 @@ async fn chat(
 /// `POST /api/chat`: one agent turn routed by `@name`.
 ///
 /// The body holds the name and the message, for example
-/// `{"prompt": "@sandbox-2 hello"}`. The Worker resolves the name in the
-/// sandbox index and calls that sandbox. An unknown name answers the names
-/// that exist.
+/// `{"prompt": "@sandbox-2 hello"}` or `{"prompt": "@[sandbox-2] hello"}`. The
+/// Worker resolves the name in the sandbox index and calls that sandbox. An
+/// unknown name answers the names that exist.
 async fn central_chat(
     request: &mut Request,
     env: &Env,
@@ -435,7 +431,7 @@ async fn central_chat(
         Err(TargetError::MissingHandle) => {
             return error_response(
                 400,
-                "start the message with @name, for example `@sandbox-1 hello`",
+                "start the message with @name or @[name], for example `@sandbox-1 hello`",
             )
         }
         Err(TargetError::UnknownName { handle, known }) => {
@@ -481,9 +477,10 @@ enum TargetError {
     EmptyMessage(String),
 }
 
-/// Resolves `@name message` against the sandbox index. On success it returns
-/// the zero-based index and the message. The page calls the sandboxes
-/// `sandbox-1`, `sandbox-2`, and so on. The identifier is also accepted.
+/// Resolves `@name message` or `@[name] message` against the sandbox index.
+/// On success it returns the zero-based index and the message. The page calls
+/// the sandboxes `sandbox-1`, `sandbox-2`, and so on. The identifier is also
+/// accepted.
 fn resolve_target(
     sandboxes: &[sandbox::Sandbox],
     prompt: &str,
@@ -495,9 +492,19 @@ fn resolve_target(
     let Some(rest) = prompt.strip_prefix('@') else {
         return Err(TargetError::MissingHandle);
     };
-    let (handle, message) = match rest.split_once(char::is_whitespace) {
-        Some((handle, message)) => (handle.trim(), message.trim()),
-        None => (rest.trim(), ""),
+    let rest = rest.trim_start();
+    // Two forms: `@name message` and `@[name] message`. The bracket form keeps
+    // a name that a reader would otherwise join to the message.
+    let (handle, message) = if let Some(after) = rest.strip_prefix('[') {
+        let Some((handle, message)) = after.split_once(']') else {
+            return Err(TargetError::MissingHandle);
+        };
+        (handle.trim(), message.trim())
+    } else {
+        match rest.split_once(char::is_whitespace) {
+            Some((handle, message)) => (handle.trim(), message.trim()),
+            None => (rest.trim(), ""),
+        }
     };
     if handle.is_empty() {
         return Err(TargetError::MissingHandle);
@@ -549,10 +556,7 @@ async fn run_chat(
     let model = path.model_name(config);
     let result = match path {
         ModelPath::WorkersAi => agent::workers_ai_turn(env, config, &prompt).await,
-        ModelPath::OpenRouter => {
-            let ctx = crate::ctx();
-            agent::openrouter_turn(env, config, &ctx, id.as_str(), &prompt).await
-        }
+        ModelPath::OpenRouter => agent::openrouter_turn(env, config, &prompt).await,
     };
     match result {
         Ok(response) => with_chat_headers(response, path, config, &model, id, name),

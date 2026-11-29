@@ -225,6 +225,9 @@ pub struct RecordState {
     /// A nested child's calls go to the parent's inner control plane
     /// (feature 11). They replace the slave client for the exec and file calls.
     pub calls: Option<Arc<dyn crate::shared::handles::ExecFileCalls>>,
+    /// Host-direct calls that wrap the typed client, for a host whose container
+    /// fetch parks under valtron. `None` uses `client` or `calls`.
+    pub host_calls: Option<Arc<dyn crate::shared::handles::ExecFileCalls>>,
     /// What the slave reported in `Info`.
     pub slave: Option<SlaveInfo>,
     /// How the sandbox ended, frozen at the first stop, kill or exit.
@@ -274,6 +277,7 @@ impl SandboxRecord {
                 substrate: None,
                 client: None,
                 calls: None,
+                host_calls: None,
                 slave: None,
                 exit: None,
             }),

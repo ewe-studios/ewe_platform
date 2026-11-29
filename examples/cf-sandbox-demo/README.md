@@ -19,11 +19,11 @@ preview, runs the proof, and removes the preview.
   Each card has its own message box, so the user writes to that sandbox
   directly. The strip reads the index again after every create and every
   destroy.
-- A **central chat** tab. Type `@name message`, for example
-  `@sandbox-2 hello`. The Worker routes the turn to the named sandbox. Each
-  answer shows the responder name, for example `[sandbox-2]`. An unknown name
-  answers a clear error that lists the names that exist. A message without a
-  name is refused.
+- A **central chat** tab. Type `@name message` or `@[name] message`, for
+  example `@sandbox-2 hello` or `@[sandbox-2] hello`. The Worker routes the
+  turn to the named sandbox. Each answer shows the responder name, for example
+  `[sandbox-2]`. An unknown name answers a clear error that lists the names
+  that exist. A message without a name is refused.
 - One tab per sandbox. A tab holds an evidence panel, a command console, a file
   write and read, and one agent conversation.
 - Above each answer, one small line names the model path, its service, its
@@ -36,8 +36,8 @@ preview, runs the proof, and removes the preview.
 
 | Tab | Model path | What it needs |
 |---|---|---|
-| 1, 3 | Cloudflare Workers AI through the Worker `AI` binding | Nothing. The binding is in `wrangler.toml`. |
-| 2 | OpenRouter through the agent RPC catalog, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
+| 1, 3 | Cloudflare Workers AI through the Worker `AI` binding, model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Nothing. The binding is in `wrangler.toml`. |
+| 2 | OpenRouter through a direct Worker `fetch`, at `https://openrouter.ai/api/v1` | The Worker secret `OPENROUTER_API_KEY`. |
 
 The tab names its path and its model. A path whose secret or binding is absent
 shows the missing value in its tab. The live test prints the same value and
@@ -139,6 +139,7 @@ mise run destroy
   the argument vector. A quoting character is a literal part of an argument.
 - **File write and read.** Type a path and the content, then click **Write**.
   Click **Read** to read the same path. The path is relative to `/workspace`.
+  The parent directory must exist, so use `hello.txt`, not `notes/hello.txt`.
 - **Agent turn.** Type a prompt and click **Send**. The answer streams into the
   box. The tab names the model path. An absent secret shows its name in the
   box.
@@ -149,9 +150,10 @@ mise run destroy
 
 - **From a card.** Type the message in the card of the sandbox and click
   **Send**. The turn runs in that sandbox only.
-- **From the central chat.** Type `@name message`. The names are `sandbox-1`,
-  `sandbox-2`, and so on, in creation order. The sandbox identifier is also
-  accepted. Each answer shows the responder name and its metadata line.
+- **From the central chat.** Type `@name message` or `@[name] message`. The
+  names are `sandbox-1`, `sandbox-2`, and so on, in creation order. The sandbox
+  identifier is also accepted. Each answer shows the responder name and its
+  metadata line.
 
 ## The metadata line
 
@@ -173,7 +175,9 @@ values as JSON fields, with the name and the Durable Object name.
 - The Workers AI path uses the free daily Workers AI allocation. One short turn
   uses a small part of it.
 - The OpenRouter path uses the free model in `OPENROUTER_MODEL` (default
-  `google/gemma-4-31b-it:free`). It costs nothing while the model is free.
+  `baidu/ernie-5.5-flash-preview:free`). It costs nothing while the model is
+  free. A free model can be rate-limited upstream; change the model and deploy
+  again.
 - Cloudflare bills the containers by the time that they run. The live proof
   keeps three `lite` containers for a few minutes. One full proof costs cents
   or less.
@@ -182,6 +186,10 @@ Change a model in `wrangler.toml` (`WORKERS_AI_MODEL`, `OPENROUTER_MODEL`) and
 deploy again to use another model.
 
 ## Limits
+
+An idle sandbox stops after the idle timeout, which is 600 seconds by default.
+The sandbox container sleeps after about the same time. Run the commands and
+the evidence soon after a create, or create the sandbox again.
 
 `wrangler dev --local` gives a working container TCP port to one container per
 Worker process (issue #1221). Two sandboxes cannot run locally. The real

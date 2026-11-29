@@ -464,3 +464,39 @@ back-off await the injected timer. Each is a host promise or a host timer on the
 create task. The `Info` call blocked the live create first, and `Prepare` was
 next; both now use the probe. The rest are #1308 (the exit wait), #1309 (the
 failure-path cleanup) and #1310 (the Worker timer).
+
+## The demo on the fixed create path (2026-11-29)
+
+- **The Workers AI binding turns a JSON map into a JavaScript `Map`.**
+  `worker::Ai::run` serializes its input with `serde_wasm_bindgen`. A
+  `serde_json::Value` object becomes a `Map`, and the model schema reads a plain
+  object, so it answers `5006: oneOf at '/' not met`. A typed struct serializes
+  as an object. The current models also take a chat `messages` list, not the
+  legacy `prompt` field.
+- **A deprecated model pin is a live outage.** The catalog is the source of
+  truth: `wrangler ai models` or the account `ai/models/search` call lists the
+  models that still answer. A free OpenRouter model can be rate-limited upstream
+  even when its list entry is present.
+- **Every typed slave call parks under valtron on wasm, not only `Info`.** The
+  create fix moved `Info` and `Prepare` to a direct fetch. A live `Exec` and
+  `FileWrite` showed that the same promise wake is lost for the streaming and
+  unary calls of the `SandboxService`. The host now runs `Exec`, `FileRead` and
+  every unary file call with a direct `ContainerApi::fetch`, and parses the
+  Connect frames itself. A `CallsFactory` seam wraps the record's typed client;
+  it does not replace it, so a native host keeps its behavior.
+- **`RecordState::calls` is not a general "use these calls" slot.** It marks a
+  nested child (feature 11). Setting it for a normal sandbox made `stop_record`
+  take the nested path and report `killed`. A separate `host_calls` field keeps
+  the two meanings apart.
+- **A Connect unary call takes a bare JSON body; a streaming call takes an
+  envelope.** The demo's one `forward` helper framed every request. `Stop` and
+  the file writes answered `json codec: decode failed`. The helper now frames
+  only the server-streaming calls.
+- **`wrangler tail --format json` did not show the Durable Object console
+  lines.** The Worker request event `logs` array stayed empty while the DO was
+  parked. A debug step that answered per stage isolated `open`, `restore` and
+  dispatch faster than the tail did. Remove such a route after the diagnosis.
+- **The idle stop and the container sleep race.** The sandbox idle timeout is
+  600 s and the container `sleepAfter` is about 10 minutes. When the container
+  sleeps first, `attach` returns `None`, the restore removes a `Ready` record,
+  and the index entry disappears on the next scoped call.

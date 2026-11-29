@@ -11,6 +11,7 @@ use foundation_context::Ctx;
 use crate::shared::drivers::nested::NestedDriver;
 
 use crate::shared::container::ContainerControl;
+use crate::shared::control::probe::{ClientSlaveCaller, ProbeCall, SlaveCaller};
 use crate::shared::control::record::{created_unix_ms, RecordStore, SandboxRecord};
 use crate::shared::control::send_box;
 use crate::shared::control::stop::{kill_record, spawn_detached, start_watcher, stop_record};
@@ -150,6 +151,12 @@ pub struct Inner {
     /// Runs the slave `Info` and `Prepare` calls on the host. `None` when the
     /// create task calls the slave itself.
     slave_probe: Mutex<Option<Arc<dyn crate::shared::control::SlaveProbe>>>,
+    /// Runs a slave call that the host must perform directly, such as the
+    /// `Info` of a restore. `None` uses the typed client on this async task.
+    slave_caller: Mutex<Option<Arc<dyn SlaveCaller>>>,
+    /// Wraps the typed calls of a ready record for a host that must make them
+    /// directly. `None` keeps the typed client.
+    calls_factory: Mutex<Option<Arc<dyn crate::shared::control::CallsFactory>>>,
     entries: Mutex<HashMap<SandboxId, Arc<SandboxRecord>>>,
     stopped: Mutex<Vec<(SandboxId, ExitReport)>>,
     restored: AtomicBool,
@@ -185,6 +192,45 @@ impl Inner {
     #[must_use]
     pub fn slave_probe(&self) -> Option<Arc<dyn crate::shared::control::SlaveProbe>> {
         self.slave_probe
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Sets the caller that runs a slave call on the host.
+    pub fn set_slave_caller(&self, caller: Arc<dyn SlaveCaller>) {
+        *self
+            .slave_caller
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(caller);
+    }
+
+    /// The caller that runs a slave call on the host.
+    ///
+    /// The default awaits the typed client on the calling async task. A host
+    /// whose promises settle only on its own coroutine injects the direct
+    /// caller.
+    #[must_use]
+    pub fn slave_caller(&self) -> Arc<dyn SlaveCaller> {
+        self.slave_caller
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .unwrap_or_else(|| Arc::new(ClientSlaveCaller))
+    }
+
+    /// Sets the factory that wraps the typed calls of a ready record.
+    pub fn set_calls_factory(&self, factory: Arc<dyn crate::shared::control::CallsFactory>) {
+        *self
+            .calls_factory
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(factory);
+    }
+
+    /// The factory that wraps the typed calls of a ready record.
+    #[must_use]
+    pub fn calls_factory(&self) -> Option<Arc<dyn crate::shared::control::CallsFactory>> {
+        self.calls_factory
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
@@ -332,6 +378,8 @@ impl SandboxManager {
                 image_resolver: Mutex::new(None),
                 record_writer: Mutex::new(Some(record_writer)),
                 slave_probe: Mutex::new(None),
+                slave_caller: Mutex::new(None),
+                calls_factory: Mutex::new(None),
                 entries: Mutex::new(HashMap::new()),
                 stopped: Mutex::new(Vec::new()),
                 restored: AtomicBool::new(false),
@@ -366,6 +414,8 @@ impl SandboxManager {
             image_resolver: Mutex::new(None),
             record_writer: Mutex::new(Some(record_writer)),
             slave_probe: Mutex::new(None),
+            slave_caller: Mutex::new(None),
+            calls_factory: Mutex::new(None),
             entries: Mutex::new(HashMap::new()),
             stopped: Mutex::new(Vec::new()),
             restored: AtomicBool::new(false),
@@ -469,7 +519,26 @@ impl SandboxManager {
             return;
         };
         let client = Arc::new(client);
-        let info = client.info(limits.rpc_timeout).await;
+        let calls: Arc<dyn crate::shared::handles::ExecFileCalls> =
+            match self.inner.calls_factory() {
+                Some(factory) => factory
+                    .calls(Arc::clone(&client) as Arc<dyn crate::shared::handles::ExecFileCalls>),
+                None => Arc::clone(&client) as Arc<dyn crate::shared::handles::ExecFileCalls>,
+            };
+        // The restore `Info` is the same call that the create makes before it
+        // reports ready. A Cloudflare container fetch is a JavaScript promise;
+        // the typed client drives it through valtron, and the promise wake does
+        // not reach the valtron queue (#1301). A host with that rule injects a
+        // direct caller. The default caller awaits the typed client.
+        let info = self
+            .inner
+            .slave_caller()
+            .info(ProbeCall {
+                client: Arc::clone(&client),
+                endpoint: endpoint.clone(),
+                timeout: limits.rpc_timeout,
+            })
+            .await;
         match info {
             Ok(info) if info.prepared => {
                 let mut rebuilt = SandboxRecord::new(
@@ -490,6 +559,7 @@ impl SandboxManager {
                     state.endpoint = Some(endpoint);
                     state.substrate = Some(handle);
                     state.client = Some(client);
+                    state.host_calls = Some(calls);
                     state.slave = Some(info);
                 }
                 self.inner.insert(Arc::clone(&record));
@@ -524,6 +594,17 @@ impl SandboxManager {
     /// create task awaits no host promise.
     pub fn set_slave_probe(&self, probe: Arc<dyn crate::shared::control::SlaveProbe>) {
         self.inner.set_slave_probe(probe);
+    }
+
+    /// Sets the caller that runs a slave call on the host, for a restore that
+    /// the host must make itself.
+    pub fn set_slave_caller(&self, caller: Arc<dyn SlaveCaller>) {
+        self.inner.set_slave_caller(caller);
+    }
+
+    /// Sets the factory that wraps the typed calls of a ready record.
+    pub fn set_calls_factory(&self, factory: Arc<dyn crate::shared::control::CallsFactory>) {
+        self.inner.set_calls_factory(factory);
     }
 
     /// Removes one record from the registry and the store.

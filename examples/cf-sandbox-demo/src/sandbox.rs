@@ -58,6 +58,7 @@ pub async fn list(env: &Env, config: &DemoConfig) -> Result<Vec<Sandbox>, String
         JSON,
         b"{}",
         None,
+        false,
     )
     .await?;
     let response = unary_value(response, config.error_text_max_bytes).await?;
@@ -100,6 +101,7 @@ pub async fn create(env: &Env, config: &DemoConfig) -> Result<SandboxId, String>
         CONNECT_JSON,
         &body,
         Some(&id),
+        true,
     )
     .await?;
     if response.status_code() != 200 {
@@ -154,6 +156,7 @@ pub async fn exec(
         CONNECT_JSON,
         &body,
         Some(id),
+        true,
     )
     .await?;
     if response.status_code() != 200 {
@@ -263,6 +266,7 @@ pub async fn read_file(
         CONNECT_JSON,
         &body,
         Some(id),
+        true,
     )
     .await?;
     if response.status_code() != 200 {
@@ -302,11 +306,16 @@ pub async fn stop(env: &Env, id: &SandboxId, config: &DemoConfig) -> Result<(), 
         JSON,
         &body,
         Some(id),
+        false,
     )
     .await?;
     let status = response.status_code();
     let body = bounded_body(response, config.error_text_max_bytes).await;
     if (200..300).contains(&status) {
+        Ok(())
+    } else if status == 404 {
+        // A sandbox that is already gone is stopped. The page's Destroy all
+        // then clears a stale index entry without an error.
         Ok(())
     } else {
         Err(format!("the stop answered status {status}: {body}"))
@@ -380,6 +389,7 @@ where
         JSON,
         &bytes,
         Some(id),
+        false,
     )
     .await?;
     let value = unary_value(response, config.error_text_max_bytes).await?;
@@ -416,6 +426,7 @@ async fn forward(
     content_type: &str,
     body: &[u8],
     sandbox_id: Option<&SandboxId>,
+    framed: bool,
 ) -> Result<Response, String> {
     let stub = env
         .durable_object(binding)
@@ -434,14 +445,20 @@ async fn forward(
     let mut init = worker::RequestInit::new();
     init.with_method(worker::Method::Post);
     init.with_headers(headers);
-    // Every call through this helper is a Connect *server-streaming* call, so
-    // the request body is enveloped like the response: flags(1) | len(4) |
-    // payload. A plain JSON body makes the server read `{"spe` as a length.
-    let mut framed = Vec::with_capacity(5 + body.len());
-    framed.push(0);
-    framed.extend_from_slice(&(u32::try_from(body.len()).unwrap_or(u32::MAX)).to_be_bytes());
-    framed.extend_from_slice(body);
-    let array = worker::js_sys::Uint8Array::from(framed.as_slice());
+    // A Connect *server-streaming* call carries an enveloped request body:
+    // flags(1) | len(4) | payload. A *unary* call carries the bare JSON body.
+    // A plain JSON body on a streaming call makes the server read `{"spe` as a
+    // length; an envelope on a unary call makes the JSON decoder fail.
+    let request_body = if framed {
+        let mut envelope = Vec::with_capacity(5 + body.len());
+        envelope.push(0);
+        envelope.extend_from_slice(&(u32::try_from(body.len()).unwrap_or(u32::MAX)).to_be_bytes());
+        envelope.extend_from_slice(body);
+        envelope
+    } else {
+        body.to_vec()
+    };
+    let array = worker::js_sys::Uint8Array::from(request_body.as_slice());
     init.with_body(Some(worker::wasm_bindgen::JsValue::from(array)));
     let url = format!("https://sandbox.rpc{path}");
     let request =

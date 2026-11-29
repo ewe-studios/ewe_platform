@@ -22,6 +22,16 @@ use crate::shared::spec::SandboxSpec;
 use crate::shared::unpack::{UnpackOptions, UnpackReport};
 use crate::shared::{BoxByteStream, BoxFuture, ByteStream};
 
+/// Wraps the typed slave calls with a host-direct implementation.
+///
+/// The control plane stores the typed `SlaveClient` in a record. A host whose
+/// container fetch parks under valtron supplies a factory that wraps that
+/// client, so `Exec` and `FileRead` run on the host coroutine instead.
+pub trait CallsFactory: Send + Sync + 'static {
+    /// The calls of one ready sandbox.
+    fn calls(&self, client: Arc<dyn ExecFileCalls>) -> Arc<dyn ExecFileCalls>;
+}
+
 #[cfg(feature = "control")]
 pub mod create;
 #[cfg(feature = "control")]

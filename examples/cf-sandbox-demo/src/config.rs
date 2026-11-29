@@ -31,13 +31,16 @@ pub struct DemoConfig {
     /// The most bytes of one error or unary answer that the demo reads.
     /// Default 2 KiB: enough for one Connect error message.
     pub error_text_max_bytes: usize,
-    /// The Workers AI model id. Default `@cf/meta/llama-3.1-8b-instruct`.
+    /// The Workers AI model id. Default
+    /// `@cf/meta/llama-3.3-70b-instruct-fp8-fast`: a current fast model that
+    /// answers a `messages` request.
     pub workers_ai_model: String,
     /// The OpenRouter base URL. Default `https://openrouter.ai/api`: the
     /// provider appends `/v1/chat/completions`.
     pub openrouter_base_url: String,
-    /// The OpenRouter model id. Default `google/gemma-4-31b-it:free`: a free
-    /// model, so one demo turn costs no money.
+    /// The OpenRouter model id. Default
+    /// `baidu/ernie-5.5-flash-preview:free`: a free model, so one demo turn
+    /// costs no money.
     pub openrouter_model: String,
     /// The system prompt of the OpenRouter conversation. Default: one short
     /// sentence.
@@ -59,9 +62,9 @@ impl Default for DemoConfig {
             command_max_bytes: 4 * 1024,
             control_body_max_bytes: 128 * 1024,
             error_text_max_bytes: 2 * 1024,
-            workers_ai_model: "@cf/meta/llama-3.1-8b-instruct".to_string(),
+            workers_ai_model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast".to_string(),
             openrouter_base_url: "https://openrouter.ai/api".to_string(),
-            openrouter_model: "google/gemma-4-31b-it:free".to_string(),
+            openrouter_model: "baidu/ernie-5.5-flash-preview:free".to_string(),
             agent_system_prompt: "You are a concise assistant. Answer in one short sentence."
                 .to_string(),
             openrouter_secret: "OPENROUTER_API_KEY".to_string(),

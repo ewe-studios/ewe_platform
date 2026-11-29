@@ -1,13 +1,18 @@
 //! `restore`: finding the sandboxes of a control plane that restarted.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use foundation_sandbox::shared::control::testing::{
     spec, AttachMode, CountingStore, ScriptedSlave, SimDriver, SubstrateOp,
 };
-use foundation_sandbox::shared::control::{RecordStore, SandboxProvider, SandboxState};
+use foundation_sandbox::shared::control::{
+    ProbeCall, RecordStore, SandboxProvider, SandboxState, SlaveCaller,
+};
 use foundation_sandbox::shared::driver::{SandboxDriver, StoredRecord};
+use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
+use foundation_sandbox::shared::rpc::messages::{PrepareRequest, PrepareResponse, SlaveInfo};
 
 use super::support;
 
@@ -54,6 +59,70 @@ fn restore_ready_record() {
     assert_eq!(slave.call_count("prepare"), 0);
     assert_eq!(driver.launch_calls(), 0);
     assert_eq!(driver.attach_calls(), 1);
+}
+
+/// A caller that answers the restore `Info` and counts the calls.
+struct CountingCaller {
+    calls: AtomicUsize,
+}
+
+impl SlaveCaller for CountingCaller {
+    fn info(
+        &self,
+        _call: ProbeCall,
+    ) -> foundation_sandbox::shared::BoxFuture<'static, SandboxResult<SlaveInfo>> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok(SlaveInfo {
+                slave_version: "test".to_string(),
+                arch: "x86_64".to_string(),
+                kernel: "test".to_string(),
+                is_pid1: false,
+                prepared: true,
+                can_control: false,
+            })
+        })
+    }
+
+    fn prepare(
+        &self,
+        _call: ProbeCall,
+        _request: PrepareRequest,
+    ) -> foundation_sandbox::shared::BoxFuture<'static, SandboxResult<PrepareResponse>> {
+        Box::pin(async move {
+            Err(SandboxError::Io {
+                op: "prepare".to_string(),
+                message: "the restore does not prepare".to_string(),
+            }
+            .into())
+        })
+    }
+}
+
+#[test]
+fn restore_uses_the_injected_slave_caller() {
+    let _serial = support::serial();
+    let (ctx, _clock) = support::ctx(52);
+    let slave = Arc::new(ScriptedSlave::new());
+    let driver = Arc::new(SimDriver::new(DriverId::Firecracker).with_attach(AttachMode::Found));
+    let store = Arc::new(CountingStore::new());
+    support::block_on(store.put(stored(&id(), SandboxState::Ready))).expect("store");
+    let manager = support::manager(
+        ctx,
+        vec![driver as Arc<dyn SandboxDriver>],
+        slave,
+        foundation_sandbox::shared::control::ManagerConfig::default(),
+        Arc::clone(&store) as Arc<dyn RecordStore>,
+    );
+    let caller = Arc::new(CountingCaller {
+        calls: AtomicUsize::new(0),
+    });
+    manager.set_slave_caller(Arc::clone(&caller) as Arc<dyn SlaveCaller>);
+    support::block_on(manager.restore()).expect("restore");
+    let handle = support::block_on(manager.get(id())).expect("get");
+    assert_eq!(handle.info().state, SandboxState::Ready);
+    // The restore asked the host caller once, not the typed client.
+    assert_eq!(caller.calls.load(Ordering::SeqCst), 1);
 }
 
 #[test]

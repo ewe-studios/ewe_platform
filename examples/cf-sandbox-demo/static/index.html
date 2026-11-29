@@ -172,8 +172,9 @@
       <h1>Sandbox and agent RPC demo</h1>
       <p class="muted">
         Each sandbox is its own Durable Object with its own container. Write to a
-        sandbox from its card, or write <code>@name message</code> in the central
-        chat. Each tab shows its own commands, files and evidence.
+        sandbox from its card, or write <code>@name message</code> or
+        <code>@[name] message</code> in the central chat. Each tab shows its own
+        commands, files and evidence.
       </p>
       <div class="row">
         <span class="count" id="count">Running sandboxes: 0</span>
@@ -200,7 +201,7 @@
     <footer>
       <p>
         The two model paths are Cloudflare Workers AI through the Worker's
-        <code>AI</code> binding, and OpenRouter through the agent RPC catalog.
+        <code>AI</code> binding, and OpenRouter through a direct Worker fetch.
         Each answer names its model path, service, address and protocol. The
         Worker sends these values as response headers. A third path, an agent-rpc
         container host that serves a GGUF file, arrives with issue
@@ -509,7 +510,7 @@
         section.append(
           el("p", {
             className: "muted",
-            textContent: `Write @name and a message. The Worker routes the turn to that sandbox. Known names: ${known}.`,
+            textContent: `Write @name or @[name] and a message. The Worker routes the turn to that sandbox. Known names: ${known}.`,
           }),
         );
 
@@ -517,7 +518,7 @@
         for (const message of centralHistory) log.append(answerNode(message));
         section.append(log);
 
-        const input = el("input", { placeholder: "@sandbox-1 hello" });
+        const input = el("input", { placeholder: "@[sandbox-1] hello" });
         const send = el("button", { type: "button", className: "primary", textContent: "Send" });
         const submit = async () => {
           const prompt = input.value.trim();
@@ -581,7 +582,7 @@
           el("p", {
             className: "muted",
             textContent:
-              "An unknown name answers with the names that exist. A message without @name is refused.",
+              "Both @name and @[name] are accepted. An unknown name answers with the names that exist. A message without a name is refused.",
           }),
         );
         return section;
@@ -645,7 +646,7 @@
         );
 
         // File write and read.
-        const path = el("input", { value: "notes/hello.txt" });
+        const path = el("input", { value: "hello.txt" });
         const content = el("textarea", { value: `hello from ${tab.name}` });
         const write = el("button", { type: "button", className: "primary", textContent: "Write" });
         const read = el("button", { type: "button", textContent: "Read" });

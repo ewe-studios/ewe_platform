@@ -20,10 +20,6 @@ sandbox_worker = { path = "../../infrastructure/sandbox_worker", default-feature
 # The control-plane values, the messages, the container port types and the
 # sandbox identifiers.
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["control", "cloudflare"] }
-# The agent service: the instance registry and the remote model catalog.
-foundation_agent_rpc = { path = "../../backends/foundation_agent_rpc", default-features = false, features = ["worker"] }
-# The principal type of a checked caller.
-foundation_auth = { path = "../../backends/foundation_auth", default-features = false, features = ["secret", "wasm"] }
 # The effect bundle and the single-threaded executor of a Worker.
 foundation_context = { path = "../../backends/foundation_context" }
 foundation_core = { path = "../../backends/foundation_core", default-features = false, features = ["std", "js-wasmbindgen"] }
@@ -38,12 +34,10 @@ async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-base64 = "0.22"
 console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2"
-wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
-# `getrandom` 0.2 (through `foundation_auth`) needs the `js` backend on
+# `getrandom` 0.2 in the graph needs the `js` backend on
 # `wasm32-unknown-unknown`. This crate names it so the feature is on once for
 # the whole graph.
 getrandom = { version = "0.2", features = ["js"] }
