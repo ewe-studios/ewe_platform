@@ -1486,8 +1486,7 @@ where
     /// cycle (issue #1392).
     pub fn try_next(&mut self) -> Option<TaskStatus<T::Ready, T::Pending>> {
         let mut task_iterator = self.0.take()?;
-        let next_value = task_iterator.try_next();
-        let mapped = match next_value {
+        match task_iterator.try_next() {
             Some(NotificationItem::Ready(status)) => {
                 self.0.replace(task_iterator);
                 Some(status)
@@ -1497,8 +1496,7 @@ where
                 Some(TaskStatus::Wait)
             }
             None => None,
-        };
-        mapped
+        }
     }
 }
 
