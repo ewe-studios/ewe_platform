@@ -11,11 +11,15 @@
 | 5. Application command | The installed command exercises the keyboard wizard and matches the explicit arguments. The public generator checks the on-device Rust targets. Generated applications build, launch, and reach the configured server. The earlier local on-device applications launch and increment. |
 
 The five feature plans have acceptance evidence. Keep the specification active for the shared runner and migration gates.
-The discovery and process tests pass on Linux and macOS. This record has a Windows cross-check and no confirmed native Windows process run.
+The discovery and process tests pass on Linux and macOS. Specification 96 owns native Windows task execution.
 [Task runner issue 699](https://github.com/ewe-studios/ewe_platform/issues/699)
 
 Specification 91 owns the deferred native Windows resource staging check.
-The migration inventory still lists guest, release, and remaining caller checks.
+The current migration review checks release package selection, guest prerequisites, and existing caller behavior.
+The local User Acceptance Testing (UAT) run passes 42 continuous integration tests and 20 task tests.
+The separate Rustdoc step fails on dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+The generic hosted archive install and the native macOS guest checks remain open.
+The legacy callers need owner decisions about output compatibility, publication inputs, and generator input format.
 [Windows resource staging](../91-windows-resource-staging/requirements.md) · [Remaining callers](migration.md#remaining-caller-changes)
 
 The generated App Intents warning remains tracked separately.

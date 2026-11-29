@@ -1,6 +1,6 @@
 # Task migration inventory
 
-| Owner | Current callers | Task entry |
+| Owner | Initial callers | Task entry |
 |---|---|---|
 | Native package | `scripts/ui_native/build-android.sh`, `build-ios.sh`, and native release preparation | `native:build-android`, `native:build-ios` |
 | Native bindings | `generate-bindings.sh`, `sync-android.sh`, and `sync-ios.sh` | `native:bindings:generate`, `native:bindings:sync-android`, `native:bindings:sync-ios` |
@@ -12,7 +12,7 @@
 | Continuous integration | `scripts/ci`, `ci/packages.toml`, and workflow entry points under `.github/workflows` | Build and verification task sets |
 
 The central `platform` executable and the package's `native-task` executable register the same native task set.
-Existing workflow script paths identify callers that still need migration.
+The table identifies the original callers. The checks below record current paths.
 
 ## Task ownership for builds and deployments
 
@@ -124,12 +124,59 @@ Make and mise dispatch those operations to the same task set.
 
 ### Remaining caller changes
 
-1. Verify the CUDA archive and the complete release package selection. The default Linux image built a real plugin archive and verified it with protoc.
-2. Verify release installation on a clean hosted runner. Local tests cover cached release tools, new tags, and partial dispatch failures.
-3. Supply a verified first-stage tool for fresh guests. A new guest starts without Cargo or a repository checkout.
-4. Verify guest command execution and runner startup on native macOS guests.
-   [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) owns the Windows evidence.
-5. Migrate the remaining generators and supported legacy WebAssembly builds. Issue #792 tracks the fixture decision. Issue #794 tracks the Google Cloud input format.
-6. Select the supported manual publication packages. Issue #793 tracks the retired package names. Verify guest tests on supported hosts.
+| Gate | Current evidence | Remaining work |
+| --- | --- | --- |
+| Linux release archives | The default image built the protocol compiler archive and ran it with protoc. The older hosted release copied a missing `testbed` path after compilation. The current task selects Cargo-reported executable paths. Local metadata confirms seven configured default packages and two CUDA packages with binary targets. | Build the complete default selection on a clean hosted release runner. Verify installation from its archives. |
+| Graphics processor archive | The release workflow has an optional CUDA selection. The owner defers its hosted dispatch and uploads. | Keep hardware execution and publication deferred. |
+| Guest first stage | The workflow installs the pinned task runner on the host. The host runs the guest shell over Secure Shell (SSH). Local fixtures cover guest commands and runner startup. | Verify a clean guest without Cargo or a checkout. Confirm whether the first-stage tool belongs on the host or in the guest image. |
+| Native guest execution | The current hosted guest run skips macOS. The local host has no configured macOS guest. | Run guest commands and just-in-time runner startup on Apple hardware. [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) owns the Windows evidence. |
+| Legacy WebAssembly fixtures | The old aliases select the excluded `intro` package, absent integration paths, and removed runtime. No tracked caller uses them outside their Make and mise wrappers. | Keep the alias names. The owner selects restored outputs or migration diagnostics that name the current suite. |
+| Manual Cargo publishing | The typed task validates all supplied packages before it can start Cargo publish. It rejects `foundations_ext` in a nonwriting check. | The owner selects explicit package arguments or an approved default list. Preserve `make publish PACKAGES=...` and explicit mise arguments. |
+| Google Cloud generation | Both batch wrappers fail on error and run a nonwriting check before generation. Current inputs lack canonical OpenAPI server and schema fields. | Preserve the wrappers. The owner selects maintained OpenAPI inputs or a Discovery adapter with independent consumer tests. |
 
-The owner approves Feature 4. Its public release requires a tagged crate and registry credentials. Specification 91 owns deferred native Windows resource tests.
+[Historical release job](https://github.com/ewe-studios/ewe_platform/actions/runs/45747262239/job/139671154700) · [Legacy fixtures #792](https://github.com/ewe-studios/ewe_platform/issues/792) · [Publication inputs #793](https://github.com/ewe-studios/ewe_platform/issues/793) · [Google Cloud inputs #794](https://github.com/ewe-studios/ewe_platform/issues/794)
+
+#### Nonwriting checks
+
+Run the Foundation Tasks and continuous integration packages with the shared User Acceptance Testing (UAT) target directory.
+
+```sh
+CARGO_TARGET_DIR=/Volumes/Outside/cargo-target cargo test --locked --profile uat -p foundation_ci -p foundation_tasks
+```
+
+The macOS run passes 42 continuous integration tests and 20 task tests.
+The subsequent Foundation CI Rustdoc step fails with missing dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+
+- Run `cargo metadata --locked --offline --no-deps --format-version 1`. Check the default and CUDA package selections from `.github/workflows/release.yaml`.
+- Run `cargo metadata --offline --no-deps --format-version 1 --manifest-path examples/intro/Cargo.toml`. Cargo rejects the old example workspace path.
+- Run `foundation-ci task run workspace:publish foundations_ext --dry-run`. The task reports an invalid package selection and exits with status 1.
+- Run `bash -n scripts/gen_gcp_apis.sh scripts/gen_all_gcp.sh`. The shell accepts both wrappers.
+- Run `ewe_platform task run codegen:generate gcp/abusiveexperiencereport --features --dry-run`. The generator rejects the input before any output changes.
+
+Public browser package installation and both public Native UI starter jobs pass.
+These results cover those published products. The generic binary installation gate remains open.
+[Hosted starter verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46265566561)
+
+Specification 91 owns native Windows resource staging.
+
+
+#### Proposed closure checks
+
+1. Add a verification-only selection to the generic release workflow. Use a pinned, published default image by digest.
+2. Build the seven default packages on a clean hosted runner. Use the same archive task as a release.
+3. Extract every archive into a fresh directory. Verify its checksum and run each executable with its documented help argument.
+4. Disable image publication, CUDA jobs, artifact upload, and release attachment for that selection. Keep publication behavior for the existing release events.
+5. Decide where the first-stage tool runs. The current host task can run an explicit command through the guest's preinstalled shell.
+6. Check readiness and run that command in the guest's temporary directory before the host transfers a checkout. The guest needs no Cargo.
+7. If the tool must run in the guest, add a pinned executable through the existing image provisioner. Verify its provenance and checksum.
+8. On a configured macOS guest, verify command exit status and just-in-time runner startup, exit, and cleanup in separate runs.
+
+The owner must approve the workflow change and the guest tool placement.
+[Current hosted guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/46263493070)
+
+The legacy WebAssembly commands select old artifacts. The current test and build tasks have separate contracts.
+A diagnostic can point to `foundation-ci run wasm-tests` and `workspace:build-wasm-matrix`.
+Restoring the old outputs requires an isolated fixture manifest and the supported JavaScript runtime.
+
+The manual publication wrappers can forward an explicit selection to `workspace:publish`.
+The owner can approve default package names instead. The typed task validates the complete list before it starts publication.

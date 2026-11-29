@@ -8,7 +8,24 @@ Earlier simulator and emulator runs prove that the local on-device applications 
 The fresh public server applications prove that both native hosts reach the configured endpoint.
 Use these results for their separate acceptance cases.
 
-The five feature plans have evidence. The shared runner still has a separate native Windows process gate.
+The five feature plans have evidence. Specification 96 owns the native Windows process gate.
+
+## Release and guest migration evidence
+
+Cargo metadata confirms that the seven default release packages and two optional CUDA packages have executable targets.
+An earlier hosted release failed when its copy step looked for a fixed executable path.
+The current archive test uses the executable paths that Cargo reports and checks the archive checksum.
+
+The guest workflow installs its task runner on the host.
+The guest uses its preinstalled shell for remote commands.
+The local SSH fixtures check command and runner behavior. A fresh macOS guest still needs its own check.
+The pinned local Rustdoc run finds dependency archives and separate metadata files. It still reports missing crates.
+The integration tests pass before Rustdoc starts. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+
+The old WebAssembly aliases select removed fixtures. The current build and test entries have different outputs.
+The publishing task rejects removed package names before it calls Cargo publish.
+The Google Cloud wrappers propagate input validation errors before they change files.
+[Current caller review](migration.md#remaining-caller-changes)
 
 ## 2026-11-22
 
