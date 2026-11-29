@@ -105,18 +105,7 @@ fn templates_generate_projects_that_build() {
         if matches!(*template_name, "web-app" | "static-html-app") {
             use_local_framework_crates(&cargo_manifest, &manifest, &backends, repository, revision);
         } else {
-            let mut patch = String::from("[patch.crates-io]\n");
-            for name in PLATFORM_CRATES {
-                writeln!(
-                    patch,
-                    "{name} = {{ path = \"{}\" }}",
-                    backends.join(name).display()
-                )
-                .expect("write patch line");
-            }
-            std::fs::create_dir_all(generated_dir.join(".cargo")).expect("create .cargo dir");
-            std::fs::write(generated_dir.join(".cargo/config.toml"), patch)
-                .expect("write patch config");
+            patch_registry_dependencies(&generated_dir, &backends);
         }
 
         let output = Command::new("cargo")
@@ -150,6 +139,21 @@ fn templates_generate_projects_that_build() {
             warnings.join("\n")
         );
     }
+}
+
+fn patch_registry_dependencies(generated_dir: &Path, backends: &Path) {
+    let mut patch = String::from("[patch.crates-io]\n");
+    for name in PLATFORM_CRATES {
+        writeln!(
+            patch,
+            "{name} = {{ path = \"{}\" }}",
+            backends.join(name).display()
+        )
+        .expect("write patch line");
+    }
+    std::fs::create_dir_all(generated_dir.join(".cargo")).expect("create .cargo dir");
+    std::fs::write(generated_dir.join(".cargo/config.toml"), patch)
+        .expect("write patch config");
 }
 
 fn use_local_framework_crates(
