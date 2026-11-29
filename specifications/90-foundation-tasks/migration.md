@@ -127,7 +127,8 @@ Make and mise dispatch those operations to the same task set.
 1. Verify the CUDA archive and the complete release package selection. The default Linux image built a real plugin archive and verified it with protoc.
 2. Verify release installation on a clean hosted runner. Local tests cover cached release tools, new tags, and partial dispatch failures.
 3. Supply a verified first-stage tool for fresh guests. A new guest starts without Cargo or a repository checkout.
-4. Verify guest command execution and runner startup on native Windows and macOS guests. Local fixtures cover the task behavior.
+4. Verify guest command execution and runner startup on native macOS guests.
+   [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) owns the Windows evidence.
 5. Migrate the remaining generators and supported legacy WebAssembly builds. Issue #792 tracks the fixture decision. Issue #794 tracks the Google Cloud input format.
 6. Select the supported manual publication packages. Issue #793 tracks the retired package names. Verify guest tests on supported hosts.
 

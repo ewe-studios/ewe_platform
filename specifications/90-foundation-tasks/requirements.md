@@ -490,7 +490,7 @@ cargo run -p ewe_platform --bin ewe_platform -- generate --help
 - [x] Port native UI tasks, verify release parity, and inventory the remaining repository migrations with owners.
 
 The five counters above cover the five feature plans.
-The shared task runner still needs confirmed native Windows process-test evidence.
+[Specification 96](../96-windows-task-verification/requirements.md) owns the remaining native Windows task and guest runner evidence.
 The remaining caller checks stay in the [migration inventory](migration.md#remaining-caller-changes).
 The [current review](progress.md#current-acceptance-review) records each feature and the open gates.
 
