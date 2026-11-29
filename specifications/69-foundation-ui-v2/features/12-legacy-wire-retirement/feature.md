@@ -477,7 +477,19 @@ The Docker service and browser page serve as executable fixtures. The design has
 - [x] The owner accepts the additional migration commits. The required behavior still needs passing tests.
 - [x] No item of the "Outside (must not change)" table was removed.
 - [x] The scenario replay passes all 40 current cases. The owner approves removal of the two obsolete examples.
-- [ ] Record the reviewer’s check of the story checklist.
+- [x] Record the reviewer’s check of the story checklist.
+
+### Reviewer story check
+
+| Story | Reviewed evidence |
+| --- | --- |
+| S1. Prove parity. | The dated [pre-removal gate](../../progress.md#web-wire-retirement-checks-2026-11-21) records all seven checks. The current browser suite retains the 19 operation results. |
+| S2. Switch the defaults. | The default application and mount tests deliver frames. The live frame tests cover reconnect and replay after a gap. |
+| S3. Move internal producers. | The historical comparator verifies ordered effects for the application, reactive structures, and slots. The current scenario map records 40 passing cases. |
+| S4. Remove the old wire. | The Rust source scan finds the documentation mention and the compile-fail fixture. The runtime scan finds no retired decoder. The 12-package verification passes. |
+| S5. Stop on a failed gate. | The gate procedure requires the maintainer to stop and record the failure before changing defaults. The recorded gate passed. The stop procedure has review evidence only. |
+
+The reviewer accepts the story checklist with the evidence scopes above.
 
 ---
 

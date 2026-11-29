@@ -574,7 +574,21 @@ The WebAssembly application suite builds the historical Document Object Model (D
       The 14 JavaScript bodies match across `dd15675cf`. The behavior tests still apply.
 - [x] The matrix has eleven behaviour rows and one row for each component in
       `COMPONENT_BEHAVIOURS`.
-- [ ] Record the reviewer’s check of the story checklist.
+- [x] Record the reviewer’s check of the story checklist.
+
+### Reviewer story check
+
+| Story | Reviewed evidence |
+| --- | --- |
+| S1. Declare behaviours. | The Rust matrix test compares every component declaration and behaviour identifier with the shipped table. |
+| S2. Apply a shared web behaviour. | The browser applies scroll lock and restores scrolling when the node is removed. The test checks the script element count. |
+| S3. Bind a native behaviour. | The Swift simulator and Kotlin tests apply the known binding to the selected node. They also verify local state and cleanup. |
+| S4. Reject a missing Apple form. | The Python test gives a native dialog an unbound focus trap. The command exits with status 1 and identifies the dialog and behaviour. |
+| S5. Detect matrix drift. | The Rust tests compare component calls and declared behaviour lists with the matrix. Their assertions report the component when the lists differ. |
+| S6. Receive an unknown behaviour. | The old vocabulary test reports a filtered shared row. The native stores report unknown identities and apply the next valid operation. |
+
+Both platform matrix checks and both Python checker tests pass.
+The reviewer accepts the story checklist with the evidence scopes above.
 
 ---
 
