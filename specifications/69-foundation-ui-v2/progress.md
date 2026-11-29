@@ -2835,3 +2835,10 @@ The tests check paths through directories without a manifest and preserve crate-
 A separate fixture checks explicit membership and a package that the workspace excludes.
 The four asset tests pass on macOS with the `uat` profile.
 [Workspace asset issue 1290](https://github.com/ewe-studios/ewe_platform/issues/1290)
+
+### Complete Feature 12 scenario verification
+
+The combined branch passes four asset tests and 18 default platform session tests on macOS.
+Four separate runs pass the live Docker and Chromium checks and the host failure checks.
+The scenario map records 40 verified cases and two obsolete cases that the owner approves for removal.
+[Feature 12 scenario map](features/12-legacy-wire-retirement/example-scenarios.md)
