@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_context::{Clock, Ctx};
+use foundation_context::Ctx;
 use foundation_core::valtron::Stream;
 use foundation_sandbox::shared::control::testing::{AttachMode, SimDriver, SubstrateOp};
 use foundation_sandbox::shared::control::SandboxState;

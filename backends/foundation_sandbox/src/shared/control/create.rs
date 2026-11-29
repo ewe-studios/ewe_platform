@@ -924,7 +924,8 @@ enum Wait {
 
 #[allow(
     clippy::too_many_arguments,
-    reason = "one transition carries the state fields that the design names"
+    clippy::too_many_lines,
+    reason = "one transition carries the state fields and the step order that the design names"
 )]
 async fn await_slave(
     ctx: Ctx,

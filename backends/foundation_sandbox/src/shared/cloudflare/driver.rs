@@ -181,8 +181,16 @@ fn reject_spec(spec: &SandboxSpec, config: &CloudflareConfig) -> Option<SandboxE
 }
 
 /// The state machine of one container launch.
+///
+/// The transition never awaits, so it is a sync `#[task]` (`StateTask`). The
+/// async form only added an `unused_async` lint.
 #[task]
-async fn launch_container(
+#[allow(
+    clippy::too_many_lines,
+    clippy::needless_pass_by_value,
+    reason = "the #[task] macro needs `ctx: Ctx` by value, and one state machine keeps the start, retry and exit order visible"
+)]
+fn launch_container(
     ctx: Ctx,
     mut run: LaunchRun,
 ) -> Option<(
