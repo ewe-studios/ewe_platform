@@ -29,6 +29,19 @@ use crate::shared::{BoxByteStream, BoxFuture};
 /// on its own async task, where a `worker::Storage` promise settles.
 pub type WorkerRecordWriter = StoreRecordWriter;
 
+/// Runs one host input/output future on this Worker's event loop.
+///
+/// A container promise settles only on the host coroutine. A valtron task parks
+/// on a queue wake that the promise never sends, so it hands the future here
+/// and waits on a plain in-process cell (#1308, #1309, #1310).
+struct WorkerHostSpawn;
+
+impl crate::shared::control::HostSpawn for WorkerHostSpawn {
+    fn spawn(&self, future: crate::shared::BoxFuture<'static, ()>) {
+        wasm_bindgen_futures::spawn_local(future);
+    }
+}
+
 /// A futures stream whose `worker` value asserts `Send` on wasm.
 struct WasmSendStream<S>(SendWrapper<S>);
 
@@ -340,6 +353,7 @@ impl CloudflareHost {
             index,
             service: None,
             record_writer,
+            host_spawn: Some(Arc::new(WorkerHostSpawn)),
             config: Arc::new(config),
         })
     }

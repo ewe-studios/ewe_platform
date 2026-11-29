@@ -543,6 +543,13 @@ impl DoControlPlane {
         // The create task defers its record writes; this Durable Object flushes them
         // on its own async task, where a storage promise settles.
         manager.set_record_writer(Arc::clone(&host.record_writer));
+        // The exit watch, the timer and the failure clean-up are container
+        // promises. On this host they run on the Worker event loop, so the
+        // create task, the watcher and the clean-up wait on plain cells
+        // (#1308, #1309, #1310, #1293).
+        if let Some(spawn) = &host.host_spawn {
+            manager.set_host_spawn(Arc::clone(spawn));
+        }
         // The create task asks this host for each slave `Info` and `Prepare`
         // call. The create stream of this Durable Object drives the probe, and
         // the probe awaits the typed client. The wasm inline parking delivers
@@ -790,7 +797,7 @@ impl DoControlPlane {
         let task_alive = Arc::clone(&alive);
         let task_touches = Arc::clone(&touches);
         let period = self.inner.host.config.idle_timeout / 2;
-        spawn_detached(async move {
+        let touch = async move {
             loop {
                 if !task_alive.load(Ordering::SeqCst) {
                     return;
@@ -802,7 +809,13 @@ impl DoControlPlane {
                     return;
                 }
             }
-        });
+        };
+        // The touch loop awaits the Worker timer and the DO storage. On this
+        // host it runs on the event loop; a native host runs it on the pool.
+        match &self.inner.host.host_spawn {
+            Some(spawn) => spawn.spawn(Box::pin(touch)),
+            None => spawn_detached(touch),
+        }
         StreamGuard { alive, touches }
     }
 }

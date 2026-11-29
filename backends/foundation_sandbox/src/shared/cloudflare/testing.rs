@@ -91,6 +91,8 @@ pub struct FakeContainer {
     start_error: Mutex<Option<String>>,
     destroy_count: AtomicUsize,
     destroy_error: Mutex<Option<String>>,
+    /// Whether `destroy` never settles, as a lost host promise does.
+    destroy_pending: AtomicBool,
     signal: Mutex<Option<i32>>,
     exit: Flag,
     /// How many starts report an immediate exit.
@@ -114,6 +116,7 @@ impl FakeContainer {
             start_error: Mutex::new(None),
             destroy_count: AtomicUsize::new(0),
             destroy_error: Mutex::new(None),
+            destroy_pending: AtomicBool::new(false),
             signal: Mutex::new(None),
             exit: Flag::default(),
             early_exits: AtomicUsize::new(0),
@@ -220,6 +223,14 @@ impl FakeContainer {
         self.destroy_count.load(Ordering::SeqCst)
     }
 
+    /// Makes `destroy` never settle, as a host promise whose wake is lost does.
+    ///
+    /// A valtron task that awaits it parks for ever. A host task that runs it
+    /// can be shown to be separate from the task.
+    pub fn set_destroy_pending(&self) {
+        self.destroy_pending.store(true, Ordering::SeqCst);
+    }
+
     /// Makes `running` panic, as the Cloudflare host does after a container
     /// stopped: it throws `Critical error` instead of answering `false`.
     pub fn panic_on_running(&self) {
@@ -307,6 +318,9 @@ impl ContainerApi for FakeContainer {
 
     fn destroy(&self) -> BoxFuture<'_, SandboxResult<()>> {
         self.destroy_count.fetch_add(1, Ordering::SeqCst);
+        if self.destroy_pending.load(Ordering::SeqCst) {
+            return Box::pin(std::future::pending());
+        }
         let error = self
             .destroy_error
             .lock()
@@ -972,6 +986,7 @@ pub fn host(
         index,
         service,
         record_writer,
+        host_spawn: None,
         config: Arc::new(config),
     }
 }
