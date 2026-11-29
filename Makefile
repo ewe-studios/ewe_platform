@@ -1,5 +1,5 @@
 DEBUG :=
-PACKAGES = ewe_platform foundations_ext foundations_jsnostd foundations_nostd ewe_trace ewe_async_utils ewe_channels ewe_domain ewe_devserver ewe_domain_server ewe_html ewe_html_macro ewe_mem ewe_routing ewe_spawn ewe_spawn ewe_template_macro ewe_templates ewe_temple ewe_watch_utils ewe_watchers ewe_web
+TEST_PACKAGES = ewe_platform foundations_ext foundations_jsnostd foundations_nostd ewe_trace ewe_async_utils ewe_channels ewe_domain ewe_devserver ewe_domain_server ewe_html ewe_html_macro ewe_mem ewe_routing ewe_spawn ewe_spawn ewe_template_macro ewe_templates ewe_temple ewe_watch_utils ewe_watchers ewe_web
 TESTS_PACKAGES = $(wildcard ./tests/integrations/*)
 
 TEST_DIRECTORY ?= ./tests/integrations/tests_callfunction
@@ -47,10 +47,10 @@ lint:
 	cargo fmt
 
 test:
-	$(foreach var,$(PACKAGES), cargo test --package $(var);)
+	$(foreach var,$(or $(PACKAGES),$(TEST_PACKAGES)), cargo test --package $(var);)
 
 publish:
-	cargo run --locked --profile uat -p foundation_ci -- task run workspace:publish $(PACKAGES)
+	cargo run --locked --profile uat -p foundation_ci -- task run workspace:publish $(PACKAGES) $(PUBLISH_FLAGS)
 
 # ============================================================================
 # Per-package CI (mirrors .github/workflows/check.yaml; settings in ci/packages.toml)
