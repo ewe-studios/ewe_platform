@@ -42,7 +42,6 @@ pub type WorkerRecordWriter = StoreRecordWriter;
 /// a `waitUntil` promise, so a host future cannot outlive its instance.
 struct WorkerHostSpawn {
     state: SendWrapper<JsValue>,
-    tag: String,
 }
 
 impl WorkerHostSpawn {
@@ -53,19 +52,15 @@ impl WorkerHostSpawn {
                 <worker::worker_sys::DurableObjectState as AsRef<JsValue>>::as_ref(state.as_raw())
                     .clone(),
             ),
-            tag: state.id().to_string(),
         }
     }
 }
 
 impl crate::shared::control::HostSpawn for WorkerHostSpawn {
     fn spawn(&self, future: crate::shared::BoxFuture<'static, ()>) {
-        worker::console_log!("a host future starts on DO {}", self.tag);
         let state: worker::worker_sys::DurableObjectState = self.state.clone().unchecked_into();
-        let tag = self.tag.clone();
         let promise =
             worker::js_sys::futures::future_to_promise(std::panic::AssertUnwindSafe(async move {
-                worker::console_log!("a host future runs on DO {tag}");
                 future.await;
                 Ok(worker::wasm_bindgen::JsValue::UNDEFINED)
             }));
@@ -493,7 +488,6 @@ impl CloudflareHost {
             Arc::clone(&index),
             Arc::clone(&alarm),
         ));
-        worker::console_log!("the host bundle of DO {tag} is built");
         let record_writer: Arc<dyn RecordWriter> = Arc::new(WorkerRecordWriter::new(store));
         Ok(Self {
             container,

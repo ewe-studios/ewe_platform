@@ -405,6 +405,8 @@ fn is_streaming_reply(headers: &[(String, String)]) -> bool {
 fn with_stream_guard(body: BoxByteStream, guard: StreamGuard) -> BoxByteStream {
     let stream = futures::stream::unfold((body, guard), |(mut body, guard)| async move {
         let item = body.next().await?;
+        // A host with no timer task keeps the sandbox alive from the chunks.
+        guard.touched().await;
         Some((item, (body, guard)))
     });
     Box::pin(crate::shared::cloudflare::SendStream::new(stream))
@@ -800,50 +802,84 @@ impl DoControlPlane {
 
     /// A guard that keeps the sandbox alive while a response streams.
     ///
-    /// While the guard lives, a timer task touches the sandbox every
-    /// `idle_timeout / 2`.
+    /// A native host runs a timer task that touches the sandbox every
+    /// `idle_timeout / 2`. A host that installs a spawner has no such task: the
+    /// body calls [`StreamGuard::touched`] for each chunk instead, so no host
+    /// future lives for the whole stream.
     #[must_use]
     pub fn stream_guard(&self) -> StreamGuard {
-        let inner = Arc::clone(&self.inner);
         let alive = Arc::new(AtomicBool::new(true));
         let touches = Arc::new(AtomicUsize::new(0));
-        let task_alive = Arc::clone(&alive);
-        let task_touches = Arc::clone(&touches);
         let period = self.inner.host.config.idle_timeout / 2;
+        let chunked = self.inner.host.host_spawn.is_some();
+        let guard = StreamGuard {
+            inner: chunked.then(|| Arc::clone(&self.inner)),
+            period_ms: millis(period),
+            last_touch_unix_ms: std::sync::Mutex::new(0),
+            alive: Arc::clone(&alive),
+            touches: Arc::clone(&touches),
+        };
+        if chunked {
+            return guard;
+        }
+        let inner = Arc::clone(&self.inner);
         let touch = async move {
             loop {
-                if !task_alive.load(Ordering::SeqCst) {
+                if !alive.load(Ordering::SeqCst) {
                     return;
                 }
                 touch_inner(&inner).await;
-                task_touches.fetch_add(1, Ordering::SeqCst);
+                touches.fetch_add(1, Ordering::SeqCst);
                 let deadline = inner.ctx.clock().now() + period;
                 if wait_until(deadline, &inner.ctx).await.is_err() {
                     return;
                 }
             }
         };
-        // The touch loop awaits the Worker timer and the DO storage. On this
-        // host it runs on the event loop; a native host runs it on the pool.
-        match &self.inner.host.host_spawn {
-            Some(spawn) => spawn.spawn(Box::pin(touch)),
-            None => spawn_detached(touch),
-        }
-        StreamGuard { alive, touches }
+        spawn_detached(touch);
+        guard
     }
 }
 
-/// A guard that stops the stream touch task when it is dropped.
+/// A guard that keeps a streaming sandbox alive.
 pub struct StreamGuard {
+    /// The control plane, when the body drives the touches itself.
+    inner: Option<Arc<Inner>>,
+    /// The least wait between two chunk touches.
+    period_ms: u64,
+    /// When the guard last touched the sandbox, in Unix milliseconds.
+    last_touch_unix_ms: std::sync::Mutex<u64>,
     alive: Arc<AtomicBool>,
     touches: Arc<AtomicUsize>,
 }
 
 impl StreamGuard {
-    /// How many touches the guard's task already made.
+    /// How many touches the guard already made.
     #[must_use]
     pub fn touches(&self) -> usize {
         self.touches.load(Ordering::SeqCst)
+    }
+
+    /// Touches the sandbox for one body chunk, at most once per period.
+    ///
+    /// A guard of a host that runs its own timer task does nothing here.
+    pub async fn touched(&self) {
+        let Some(inner) = &self.inner else {
+            return;
+        };
+        let now = created_unix_ms(&inner.ctx);
+        {
+            let mut last = self
+                .last_touch_unix_ms
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if now.saturating_sub(*last) < self.period_ms {
+                return;
+            }
+            *last = now;
+        }
+        touch_inner(inner).await;
+        self.touches.fetch_add(1, Ordering::SeqCst);
     }
 }
 

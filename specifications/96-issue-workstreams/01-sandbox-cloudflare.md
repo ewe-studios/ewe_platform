@@ -84,6 +84,8 @@ adapter, so `grep` finds `env.ai(` and `worker::Ai` only there. The demo passes
 
 - #1387 (`severity: medium`, fixed by `48c14f40e`): the crate's six clippy feature sets now pass `-D warnings`. Two test assertions were fixed in code, and the unused import in the new test was removed. `launch_container` became a sync `#[task]` because the transition never awaits; the `DockerLaunch::Prepare` spec is boxed to remove `large_enum_variant`. `await_slave` and `launch_container` keep targeted `too_many_lines`/`needless_pass_by_value` allows with reasons. No lint setting was lowered.
 - #1388 (`severity: low`, fixed by `a578e9d73`): `SimDriver::attach` now returns the substrate of the record's per-launch endpoint. The test `attach_returns_the_per_launch_substrate` proves the mapping for two launches and that an unlaunched endpoint does not attach.
+- #1408 (`severity: high`, fixed): a JavaScript exception from the Durable Object `container` or `running` getter left wasm, workers-rs replaced the module, and every later call failed with "Cannot invoke closure from previous WASM instance". The Worker adapter reads both getters through `js_sys::Reflect` now.
+- #1409 (`severity: medium`, open): the pinned local `wrangler dev` serves one container Durable Object per isolate. Every later container DO fails with "Cannot perform I/O on behalf of a different Durable Object". Each end-to-end test passes on a fresh Worker.
 - Upstream [cloudflare/workers-sdk#17277](https://github.com/cloudflare/workers-sdk/issues/17277): the local `wrangler dev` container runtime refuses a port that another Durable Object made (`TcpPortState`).
 
 ## The Cloudflare host boundary
@@ -105,20 +107,55 @@ abort and the unpack abort. Issue #1404 (`severity: medium`, fixed by
 `71407d9d2`) threads the seam through `exec_session`, `exec_session_with_id`,
 `write_file_stream` and `unpack_stream`. Tests: `cloudflare::handle_boundary`.
 
-### The host futures need the runtime's owner
+### The container getter must not abort the wasm module
 
-The seam first ran each host future with `wasm_bindgen_futures::spawn_local`.
-workers-rs replaces the wasm module when an instance fails. A detached
-`spawn_local` closure from the old instance is then invoked in the new one, and
-workerd throws "Cannot invoke closure from previous WASM instance". PR #1398's
-`sandbox-cloudflare` job failed `e2e_cloudflare_container_route`,
-`e2e_cloudflare_no_internet` and `e2e_cloudflare_stop`, each with a 60 s create
-deadline, and the `wrangler dev` log repeated the closure error.
+The three failing tests of PR #1398 were not a host-future problem at the
+first layer. The Durable Object (DO) `container` and `running` getters were
+read through the plain wasm-bindgen bindings. A JavaScript exception from
+either getter leaves wasm, and under `panic = "abort"` wasm-bindgen rethrows it
+as `Error("Critical error")`. workers-rs treats that as a critical wasm
+failure, replaces the module instance, and every later call in the isolate
+fails with "Cannot invoke closure from previous WASM instance". Each create
+after that point waited its 60 s call deadline.
 
-The seam now registers each host future with the Durable Object's `waitUntil`.
-The runtime owns the promise: it keeps the object alive while the future is
-pending and discards it with its instance, so a spawned host future cannot run
-after its instance ends. Issue #ISSUE (`severity: high`) records the fix.
+The Worker adapter now reads both getters through `js_sys::Reflect`. A throwing
+getter reads as "no container" or "unknown state", logs one console line, and
+never aborts the module. `ContainerApi::status` returns `None` for an unreadable
+state, and no control plane reaps a sandbox from it. Issue #1408
+(`severity: high`) records the fix.
+
+The create also stops handing long-lived futures to the host:
+
+- The readiness wait (slave answer, container exit and boot deadline), the
+  retry back-off, the log tail and the restart are host probe requests. The
+  host runs them inside the create request's own coroutine.
+- A host that cannot keep a long-lived future answers `HostSpawn::reaps_exits`.
+  It starts no exit watcher, and the control plane reaps a stopped container on
+  the next request or alarm.
+- A host with a spawner drives the stream touch from each body chunk, so no
+  timer task lives for the whole stream.
+- The remaining short clean-ups and the cancel kill use `HostSpawn`, which
+  registers them with the Durable Object `waitUntil`.
+
+A launch also accepts a start that answers "already running": a container that
+runs meets the goal of the start.
+
+### The local runtime serves one container object per isolate
+
+The pinned local runtime (`wrangler` 4.144.0, also 4.169.1) answers every
+container Durable Object after the first one in an isolate with "Cannot perform
+I/O on behalf of a different Durable Object" for the `Monitor`, `ActorCacheInterface`
+and `SpanParent` input/output objects. A fresh Worker passes each container test.
+Issue #1409 (`severity: medium`, open) records the limit.
+
+Proof with the final code:
+
+- Each of `e2e_cloudflare_container_route`, `e2e_cloudflare_no_internet` and
+  `e2e_cloudflare_stop` passes on its own fresh `wrangler dev` (1 passed, 0
+  failed each).
+- The whole local harness passes 10 tests and fails 7, all on the cross-DO
+  limit above. Its `wrangler dev` log holds zero "Cannot invoke closure from
+  previous WASM instance" and zero "Critical error" lines.
 
 ## Finish
 

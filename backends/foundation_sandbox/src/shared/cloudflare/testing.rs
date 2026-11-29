@@ -89,6 +89,9 @@ pub struct FakeContainer {
     /// How many `start` calls arrived, including the failed ones.
     start_attempts: AtomicUsize,
     start_error: Mutex<Option<String>>,
+    /// Whether the next refused start leaves the container reporting that it
+    /// runs, as the local runtime does for an already running container.
+    start_error_running: AtomicBool,
     destroy_count: AtomicUsize,
     destroy_error: Mutex<Option<String>>,
     /// Whether `destroy` never settles, as a lost host promise does.
@@ -114,6 +117,7 @@ impl FakeContainer {
             start_count: AtomicUsize::new(0),
             start_attempts: AtomicUsize::new(0),
             start_error: Mutex::new(None),
+            start_error_running: AtomicBool::new(false),
             destroy_count: AtomicUsize::new(0),
             destroy_error: Mutex::new(None),
             destroy_pending: AtomicBool::new(false),
@@ -186,6 +190,16 @@ impl FakeContainer {
             .start_error
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(message.into());
+    }
+
+    /// Makes the next start fail with `message` while the container reports
+    /// that it runs.
+    ///
+    /// The local `wrangler dev` runtime refuses a start on a container that
+    /// already runs, and its `running` getter then reports that state.
+    pub fn fail_next_start_while_running(&self, message: impl Into<String>) {
+        self.start_error_running.store(true, Ordering::SeqCst);
+        self.fail_next_start(message);
     }
 
     /// Makes the next destroy fail with `message`.
@@ -300,6 +314,9 @@ impl ContainerApi for FakeContainer {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
         {
+            if self.start_error_running.swap(false, Ordering::SeqCst) {
+                self.running.store(true, Ordering::SeqCst);
+            }
             return Err(SandboxError::SubstrateApi { status: 0, message }.into());
         }
         *self

@@ -575,3 +575,28 @@ fn launch_restarts_a_start_error() {
     );
     assert_eq!(h.container.start_count(), 1);
 }
+
+/// A start that answers "already running" meets the goal of the start.
+///
+/// The local `wrangler dev` container runtime can refuse a start with
+/// "already running" for a container that its `running` getter does not report.
+/// The launch continues to the settle window instead of failing or retrying.
+#[test]
+fn launch_accepts_an_already_running_container() {
+    let h = Harness::new(73, true, false);
+    h.container.fail_next_start_while_running(
+        "Error: start() cannot be called on a container that is already running.",
+    );
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+
+    let (_progresses, result) = launch_result(&driver, &h, spec());
+    assert!(
+        result.expect("a launch result").is_ok(),
+        "the launch accepts an already running container"
+    );
+    assert_eq!(
+        h.container.start_attempts(),
+        1,
+        "the launch makes no second start"
+    );
+}
