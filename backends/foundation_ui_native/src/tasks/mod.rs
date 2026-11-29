@@ -40,6 +40,9 @@ pub struct NativeBuildEnv {
     home: Option<OsString>,
     temporary_dir: PathBuf,
     android_build_type_staging: bool,
+    resource_cargo_profile: Option<String>,
+    resource_destination: Option<PathBuf>,
+    resource_payload: Option<OsString>,
 }
 
 impl NativeBuildEnv {
@@ -61,6 +64,9 @@ impl NativeBuildEnv {
             home: None,
             temporary_dir: PathBuf::from("/tmp"),
             android_build_type_staging: false,
+            resource_cargo_profile: None,
+            resource_destination: None,
+            resource_payload: None,
         }
     }
 
@@ -78,6 +84,9 @@ impl NativeBuildEnv {
         env.temporary_dir = std::env::temp_dir();
         env.android_build_type_staging =
             std::env::var_os("EWE_ANDROID_BUILD_TYPE_STAGING").is_some_and(|value| value == "1");
+        env.resource_cargo_profile = std::env::var("EWE_RESOURCE_CARGO_PROFILE").ok();
+        env.resource_destination = std::env::var_os("EWE_RESOURCE_DEST").map(PathBuf::from);
+        env.resource_payload = std::env::var_os("EWE_RESOURCE_PAYLOAD");
         if cfg!(target_os = "macos") && env.developer_dir.is_none() {
             env.developer_dir = Some("/Applications/Xcode.app/Contents/Developer".into());
         }

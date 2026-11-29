@@ -312,7 +312,13 @@ impl Application {
                 fs::remove_file(host.join("build-rust.sh"))?;
             }
         }
-        fs::write(root.join("ewe-ui.toml"), toml::to_string_pretty(self)?)?;
+        let declaration = toml::to_string_pretty(self)?;
+        let declaration = if mobile_launch {
+            format!("native_resource_handoff = true\n{declaration}")
+        } else {
+            declaration
+        };
+        fs::write(root.join("ewe-ui.toml"), declaration)?;
         Ok(())
     }
 }

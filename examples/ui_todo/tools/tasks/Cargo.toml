@@ -9,7 +9,7 @@ description = "Prepare and test the Todo mobile applications"
 [dependencies]
 foundation_tasks.workspace = true
 foundation_ui_project.workspace = true
-foundation_ui_native = { path = "../../../../backends/foundation_ui_native", features = ["tasks"] }
+foundation_ui_native = { workspace = true, features = ["tasks"] }
 async-channel.workspace = true
 blocking.workspace = true
 clap.workspace = true

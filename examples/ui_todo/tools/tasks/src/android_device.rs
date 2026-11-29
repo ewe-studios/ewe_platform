@@ -5,6 +5,8 @@ use super::{
 };
 use clap::Args;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
+use foundation_ui_native::tasks::project::resources;
+use foundation_ui_project::application::Target;
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -239,21 +241,26 @@ async fn build_apps(
     }
     let projects = root.join("examples/ui_todo/android");
     for app in ["todo_on_device", "todo_server"] {
+        let app_dir = projects.join(app);
+        let inputs = resources::prepare(
+            ctx,
+            &root.join("examples/ui_todo"),
+            &app_dir.join("app/build/resource-inputs"),
+            Target::Android,
+            false,
+        )
+        .await?;
         ctx.exec(
-            gradle
-                .clone()
-                .arg("-p")
-                .arg(projects.join(app))
-                .arg(":app:assembleDebug"),
+            inputs.apply(
+                gradle
+                    .clone()
+                    .arg("-p")
+                    .arg(app_dir)
+                    .arg(":app:assembleDebug")
+                    .args((app == "todo_server").then_some(":app:assembleDebugAndroidTest")),
+            ),
         )
         .await?;
     }
-    ctx.exec(
-        gradle
-            .arg("-p")
-            .arg(projects.join("todo_server"))
-            .arg(":app:assembleDebugAndroidTest"),
-    )
-    .await?;
     Ok(())
 }

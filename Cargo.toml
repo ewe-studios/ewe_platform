@@ -166,6 +166,7 @@ time = "0.3"
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.1" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.1.4", default-features = false }
+foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.4", default-features = false }
 
 # Virtual file system (VFS) implementations. The `vfs` feature builds on wasm
 # too; only `NativeFs` is native. `foundation_db` tests use `MemoryFs`.

@@ -1,6 +1,7 @@
 //! Build, install, and launch an application from its declared host settings.
 pub mod devices;
 mod libraries;
+pub mod resources;
 use super::device::text;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use foundation_ui_project::application::{AndroidProject, AppleProject, Application, Target};
@@ -82,12 +83,21 @@ pub async fn build(
             } else {
                 "gradlew"
             });
-            ctx.exec(
-                ProcessCommand::new(wrapper)
-                    .current_dir(&dir)
-                    .arg(format!(":{}:{task}", project.module)),
-            )
-            .await?;
+            let mut command = ProcessCommand::new(wrapper)
+                .current_dir(&dir)
+                .arg(format!(":{}:{task}", project.module));
+            if resources::supports_handoff(root).await? {
+                let inputs = resources::prepare(
+                    ctx,
+                    &root.join(&app.shared),
+                    &dir.join(&project.module).join("build/resource-inputs"),
+                    target,
+                    release,
+                )
+                .await?;
+                command = inputs.apply(command);
+            }
+            ctx.exec(command).await?;
             let output = dir.join(&project.module).join("build/outputs");
             let archive = if release {
                 output.join(format!("bundle/release/{}-release.aab", project.module))
@@ -100,35 +110,44 @@ pub async fn build(
         Target::Ios => {
             let project = ios(app)?;
             let dir = root.join(&project.directory);
-            if app.native.is_some() {
-                prepare(ctx, root, app, Target::Ios, release).await?;
-            }
             let configuration = if release { "Release" } else { "Debug" };
             let destination = device.map_or_else(
                 || "generic/platform=iOS Simulator".to_owned(),
                 |id| format!("platform=iOS Simulator,id={id}"),
             );
             let derived = dir.join("build");
-            ctx.exec(
-                ProcessCommand::new("xcodebuild")
-                    .current_dir(&dir)
-                    .arg("-project")
-                    .arg(&project.project)
-                    .args([
-                        "-scheme",
-                        &project.scheme,
-                        "-configuration",
-                        configuration,
-                        "-destination",
-                        &destination,
-                        "-derivedDataPath",
-                    ])
-                    .arg(&derived)
-                    .arg("EWE_UI_NATIVE_PREPARED=YES")
-                    .args(device.is_none().then_some("ARCHS=$(NATIVE_ARCH_ACTUAL)"))
-                    .arg("build"),
-            )
-            .await?;
+            let mut command = ProcessCommand::new("xcodebuild")
+                .current_dir(&dir)
+                .arg("-project")
+                .arg(&project.project)
+                .args([
+                    "-scheme",
+                    &project.scheme,
+                    "-configuration",
+                    configuration,
+                    "-destination",
+                    &destination,
+                    "-derivedDataPath",
+                ])
+                .arg(&derived)
+                .arg("EWE_UI_NATIVE_PREPARED=YES")
+                .args(device.is_none().then_some("ARCHS=$(NATIVE_ARCH_ACTUAL)"))
+                .arg("build");
+            if resources::supports_handoff(root).await? {
+                let inputs = resources::prepare(
+                    ctx,
+                    &root.join(&app.shared),
+                    &derived.join("resource-inputs"),
+                    target,
+                    release,
+                )
+                .await?;
+                command = inputs.apply(command);
+            }
+            if app.native.is_some() {
+                prepare(ctx, root, app, Target::Ios, release).await?;
+            }
+            ctx.exec(command).await?;
             let path = derived.join(format!(
                 "Build/Products/{configuration}-iphonesimulator/{}.app",
                 project.product

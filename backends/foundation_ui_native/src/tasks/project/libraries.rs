@@ -7,6 +7,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
+fn native_cargo(directory: &Path) -> ProcessCommand {
+    ProcessCommand::new("cargo")
+        .current_dir(directory)
+        .env_remove("EWE_RESOURCE_TARGET")
+        .env_remove("EWE_RESOURCE_DEST")
+        .env_remove("EWE_RESOURCE_PAYLOAD")
+        .env_remove("EWE_RESOURCE_RECEIPT")
+        .env_remove("EWE_LAUNCH_DEST")
+}
+
 async fn bindings(
     ctx: &TaskContext,
     root: &Path,
@@ -17,8 +27,7 @@ async fn bindings(
     let project = root.join(&lib.directory);
     let target = project.join("target");
     ctx.exec(
-        ProcessCommand::new("cargo")
-            .current_dir(&project)
+        native_cargo(&project)
             .args([
                 "build",
                 "--features",
@@ -91,10 +100,7 @@ pub(super) async fn android(
     let output = temp.path().join("generated");
     let target = bindings(ctx, root, lib, "kotlin", &output.join("kotlin")).await?;
     let directory = root.join(&lib.directory);
-    let mut cmd =
-        ProcessCommand::new("cargo")
-            .current_dir(&directory)
-            .args(["ndk", "--platform", "26"]);
+    let mut cmd = native_cargo(&directory).args(["ndk", "--platform", "26"]);
     for (abi, _) in &targets {
         cmd = cmd.arg("-t").arg(*abi);
     }
@@ -173,8 +179,7 @@ pub(super) async fn apple(
     };
     let mut assemble = ProcessCommand::new("xcodebuild").arg("-create-xcframework");
     for slice in ["aarch64-apple-ios", simulator] {
-        let mut cmd = ProcessCommand::new("cargo")
-            .current_dir(root.join(&lib.directory))
+        let mut cmd = native_cargo(&root.join(&lib.directory))
             .env("IPHONEOS_DEPLOYMENT_TARGET", "17.0")
             .args(["build", "--lib", "--target", slice, "--target-dir"])
             .arg(&target);

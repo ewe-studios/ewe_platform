@@ -24,7 +24,7 @@ ui_todo_tasks = { path = "../../examples/ui_todo/tools/tasks" }
 foundation_ui_project.workspace = true
 foundation_tasks = { workspace = true, features = ["install"] }
 foundation_ci = { workspace = true, features = ["cloudflare-objects"] }
-foundation_ui_native = { path = "../../backends/foundation_ui_native", features = ["tasks"] }
+foundation_ui_native = { workspace = true, features = ["tasks"] }
 blocking.workspace = true
 # -- workspace dependency
 foundation_codegentools = { path = "../../backends/foundation_codegentools", version = "0.1.8", features = ["cli"] }

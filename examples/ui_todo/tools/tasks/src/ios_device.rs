@@ -2,7 +2,11 @@
 use super::{device, output::device_query as query, NativeBuildEnv};
 use clap::Args;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
-use foundation_ui_native::tasks::device::{fetch_nonempty, sim};
+use foundation_ui_native::tasks::{
+    device::{fetch_nonempty, sim},
+    project::resources,
+};
+use foundation_ui_project::application::Target;
 use serde_json::Value;
 use std::{fs, path::Path};
 
@@ -20,6 +24,14 @@ async fn test_app(
     urls: Option<(&str, &str)>,
 ) -> TaskResult {
     let env = ctx.require::<NativeBuildEnv>()?;
+    let inputs = resources::prepare(
+        ctx,
+        &root.join("examples/ui_todo"),
+        &products.join(scheme).join("resource-inputs"),
+        Target::Ios,
+        false,
+    )
+    .await?;
     let mut cmd = env
         .apple_command(root, "xcodebuild")
         .arg("-project")
@@ -45,7 +57,7 @@ async fn test_app(
             .env("TEST_RUNNER_EWE_TODO_URL", url)
             .env("TEST_RUNNER_EWE_DATA_URL", data);
     }
-    ctx.exec(cmd).await
+    ctx.exec(inputs.apply(cmd)).await
 }
 
 pub(super) async fn todo(ctx: TaskContext, args: Todo) -> TaskResult {
