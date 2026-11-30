@@ -927,6 +927,15 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         write_error(&format!("agent-slave: the signal mask failed: {error}"));
         return 70;
     }
+    // A micro virtual machine (VM) starts this program from an initramfs entry
+    // named `/init`, so the kernel names process identifier (PID) 1 `init`.
+    // Name the program, so a process list and a kernel panic line show it.
+    if let Err(error) = sys::set_thread_name("agent-slave") {
+        write_error(&format!(
+            "agent-slave: the process name was not set: {error}"
+        ));
+        return 70;
+    }
     let pid1 = sys::getpid() == 1;
     if !pid1 {
         if let Err(error) = sys::become_subreaper() {
