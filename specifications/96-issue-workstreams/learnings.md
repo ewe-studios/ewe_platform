@@ -222,3 +222,21 @@ The local `wrangler dev` serves one container Durable Object per isolate (#1409)
 A suite that creates several container DOs in one process passes only by
 crashing the wasm module between them, which is not a fix. Run those tests
 against a fresh Worker.
+
+## Local macOS full run (2026-11-30)
+
+- A container log line is not a readiness check. `wait_stdout = "Ready to
+  accept connections"` does not prove that Docker published the host port.
+  On macOS with OrbStack the port can refuse the next connection. Add
+  `wait_port` and let the macro poll the published port within its existing
+  timeout (#1451). Do not raise a timeout.
+- The shared target makes a doctest step local-only flaky. The doctest step
+  reads `--extern` files under `target/uat/build/<crate>/<hash>/out/`. When
+  another worktree builds in the same target, those files can change before
+  rustdoc reads them. rustdoc then answers `error[E0463]: can't find crate`
+  for every dependency, while every test target passed. Rerun the package
+  with the target free (#1452). Hosted CI does not show this, because each
+  job owns its target.
+- Set `CARGO_PROFILE_UAT_DEBUG=0` and `CARGO_INCREMENTAL=0` for local runs,
+  as the GitHub jobs do. The shared `uat` target holds debug artifacts for
+  every profile tree, and the disk fills fast.

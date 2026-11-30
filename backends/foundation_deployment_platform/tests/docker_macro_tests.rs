@@ -85,6 +85,7 @@ fn docker_container_macro_serves_traffic_while_body_runs(containers: ContainerGr
         as = "first",
         port = 6379,
         wait_stdout = "Ready to accept connections",
+        wait_port = 6379,
         stop_timeout = 5
     },
     {
@@ -92,6 +93,7 @@ fn docker_container_macro_serves_traffic_while_body_runs(containers: ContainerGr
         as = "second",
         port = 6379,
         wait_stdout = "Ready to accept connections",
+        wait_port = 6379,
         stop_timeout = 5
     }
 )]
@@ -143,6 +145,7 @@ fn docker_container_macro_starts_multiple_containers(containers: ContainerGroup)
     as = "cache",
     port = 6379,
     wait_stdout = "Ready to accept connections",
+    wait_port = 6379,
     required = true,
     stop_timeout = 5
 )]
