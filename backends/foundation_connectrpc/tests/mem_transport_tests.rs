@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use buffa::encoding::{decode_varint, encode_varint, skip_field, Tag, WireType};
+use buffa::encoding::{skip_field, Tag, WireType};
 use buffa::{DecodeContext, DecodeError, DefaultInstance, EncodeSink, Message, SizeCache};
 use bytes::{Buf, Bytes};
 use foundation_connectrpc::shared::codec::CodecFor;
@@ -41,15 +41,14 @@ impl Message for TestMsg {
         let mut size = 0usize;
         size += 1 + buffa::types::int32_encoded_len(self.id);
         size += 1 + buffa::types::string_encoded_len(&self.name);
-        size as u32
+        u32::try_from(size).expect("test message size fits in u32")
     }
 
     fn write_to(&self, _cache: &mut SizeCache, buf: &mut impl EncodeSink) {
         Tag::new(1, WireType::Varint).encode(buf);
-        encode_varint(self.id as u64, buf);
+        buffa::types::encode_int32(self.id, buf);
         Tag::new(2, WireType::LengthDelimited).encode(buf);
-        encode_varint(self.name.len() as u64, buf);
-        buf.put_slice(self.name.as_bytes());
+        buffa::types::encode_string(&self.name, buf);
     }
 
     fn merge_field(
@@ -60,14 +59,11 @@ impl Message for TestMsg {
     ) -> Result<(), DecodeError> {
         match tag.field_number() {
             1 => {
-                self.id = decode_varint(buf)? as i32;
+                self.id = buffa::types::decode_int32(buf)?;
                 Ok(())
             }
             2 => {
-                let len = decode_varint(buf)? as usize;
-                let mut bytes = vec![0u8; len];
-                buf.copy_to_slice(&mut bytes);
-                self.name = String::from_utf8(bytes).map_err(|_| DecodeError::InvalidUtf8)?;
+                self.name = buffa::types::decode_string(buf)?;
                 Ok(())
             }
             _ => skip_field(tag, buf),
