@@ -2,14 +2,15 @@
 feature: "Crate manuals"
 description: "Define a manual with public use and extension guidance for each package in scope."
 status: "in-progress"
+approved: 2026-11-30
 priority: "medium"
 created: 2026-11-30
 last_updated: 2026-11-30
 tasks:
-  completed: 0
-  uncompleted: 4
+  completed: 3
+  uncompleted: 1
   total: 4
-  completion_percentage: 0%
+  completion_percentage: 75%
 ---
 
 # Feature 01. Crate manuals
@@ -18,11 +19,6 @@ tasks:
 
 A developer can find the right package for a task.
 Each manual shows how to use its public interface, follow its code, and identify where to extend it.
-
-## Approval
-
-The owner approves implementation of this plan on 30 November 2026.
-Use the current templates and capture the result from the actual walkthrough.
 
 ## Story
 
@@ -197,7 +193,7 @@ Use the checks in [Feature 02](../02-starter-walkthroughs/feature.md) for the st
 
 ## Done when
 
-- [ ] All fourteen manuals have the required routes.
+- [x] All fourteen manuals have the required routes.
 - [ ] Every package has a direct-use example and extension guidance.
-- [ ] Existing operations and scenarios keep a single documented owner.
-- [ ] Target, feature, source, and test links pass verification.
+- [x] Existing operations and scenarios keep a single documented owner.
+- [x] Target, feature, source, and test links pass verification.

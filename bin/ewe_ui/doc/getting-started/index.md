@@ -44,7 +44,7 @@ Use the [build instructions](../../docs/operations/building.md) for the required
 5. Open `web/browser.toml`, `web/resources.toml`, and `web/build.rs`. They select browser inputs and stage the output.
 
 The build prints the path to `web/dist`. See [browser build inputs](../usage/index.md#prepare-a-browser-package).
-Use the [named update exercise](../../../../backends/foundation_ui_runtime/doc/usage/index.md) to send a framework update to a specific element.
+Use the [named update exercise](#apply-a-named-update) to send a framework update to a specific element.
 
 ## Choose a mobile host
 
@@ -61,9 +61,53 @@ The two projects each have an `android` and an `ios` directory. The local projec
 Follow the [native starter](../../../../backends/foundation_ui_native/doc/getting-started/index.md) for the endpoint, build, and expected results.
 Use the [project guide](../../../../backends/foundation_ui_project/doc/getting-started/index.md) to read the generated manifest.
 
-## Check one lower-level interface
+## Apply a named update
 
-- Run an action through the [shared runtime](../../../../backends/foundation_ui_runtime/doc/usage/index.md) and check that only the requested named output changes.
+Use the [shared runtime](../../../../backends/foundation_ui_runtime/doc/usage/index.md#apply-a-named-update) in an application with a registered action.
+Enable the runtime action feature for your host. For example, use `action-mobile` with the on-device Rust host.
+The initial view contains these two text elements.
+
+```rust
+use foundation_ui_runtime::html;
+
+let view = html! {
+    <Stack>
+        <Text id="entry-count">0</Text>
+        <Text id="unit-label">Entries</Text>
+    </Stack>
+};
+```
+
+Use this function in the action after the application updates the count.
+It sends the new text to the view that receives the action reply.
+
+```rust
+use foundation_ui_runtime::{
+    action::{ActionResult, Context},
+    html,
+    view::{place, PlacementKind, Target},
+};
+
+fn update_entry_count(ctx: &Context, count: u32) -> ActionResult {
+    place(
+        ctx,
+        ctx.receiver(),
+        PlacementKind::Swap,
+        Target::from("#entry-count"),
+        None,
+        Some(html! { <Text id="entry-count">{count.to_string()}</Text> }),
+        None::<&()>,
+    )
+}
+```
+
+Invoke the action once so it calls `update_entry_count(ctx, 1)`.
+The output changes to `1`. The sibling still shows **Entries**.
+The replacement retains its `id` so the next action can update the same element.
+
+## Check another lower-level interface
+
+- Follow the [browser frame scenarios](../../../../backends/foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md) for a runnable renderer example.
 - Write and read an [application frame](../../../../backends/foundation_ui_wire/doc/usage/index.md). Check the frame type and its operation.
 - Build and invoke a guest with the [WebAssembly boundary](../../../../backends/foundation_wasm/doc/usage/index.md). Check the guest's returned value.
 - Register the [FieldNotes task](../usage/index.md#add-a-local-task), run it with `Notebook`, and check its output.

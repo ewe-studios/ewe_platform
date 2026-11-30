@@ -2,15 +2,16 @@
 feature: "Starter walkthroughs"
 description: "Specify small browser, native, and direct-use exercises with observable results."
 status: "in-progress"
+approved: 2026-11-30
 priority: "medium"
 depends_on: ["01-crate-manuals"]
 created: 2026-11-30
 last_updated: 2026-11-30
 tasks:
-  completed: 0
-  uncompleted: 4
+  completed: 3
+  uncompleted: 1
   total: 4
-  completion_percentage: 0%
+  completion_percentage: 75%
 ---
 
 # Feature 02. Starter walkthroughs
@@ -19,11 +20,6 @@ tasks:
 
 A developer starts with a small example and sees a named part of a screen change.
 The developer can follow configuration, build, and runtime steps across a host boundary.
-
-## Approval
-
-The owner approves implementation of this plan on 30 November 2026.
-Use the current templates and capture the result from the actual walkthrough.
 
 ## Story
 
@@ -96,7 +92,7 @@ Keep the desktop example as a linked check and name the desktop generator propos
 | Web | Generate `FieldNotes` with `ewe_ui new --name FieldNotes --target web --output .`. Link to the current build and run manual. | Record the served address and a browser result. Trace the existing page, script, bindings, and Rust counter. Use the separate direct-update route for named rendering. |
 | Mobile with server | Generate `FieldNotes` for Android or iOS with `--app-id com.example.fieldnotes --host server`. | Run the Todo service with a fresh database as a compatible endpoint. Start at `GET /open-count`. Add one record and invoke `server:refresh_count`. Verify the updated count. |
 | Mobile on device | Generate a mobile starter with `--host on-device`. Use the native preparation path for its target. | Identify the library, generated binding, host callback, and resulting screen update. Give paths for Android and iOS. |
-| Direct update | Declare `id="entry-count"` in an `Html` view. Route an action to the receiving view and use `Target::from("entry-count")`. | Compile with the selected runtime action feature. Check that only the intended output changes from `0` to `1`. |
+| Direct update | Declare `id="entry-count"` in an `Html` view. Route an action to the receiving view and use `Target::from("#entry-count")`. | Compile with the selected runtime action feature. Check that only the intended output changes from `0` to `1`. |
 | Direct frame | Use `foundation_ui_wire` public writer and reader. Link to the established browser frame example. | Decode the same frame kind and named operation. Use the synchronous read example only for the small in-memory fixture. |
 | Direct guest | Use the `foundation_wasm` integration module or a minimal example based on it. Choose its supported host. | Record the Wasm target, feature flags, exported entry, host invocation, and returned value. |
 | Local task | Register `notes:show` in a Rust task package under `tools/tasks`. List the task and invoke it with `Notebook`. | Show namespace, positional argument metadata, help, output, and status. |
@@ -195,7 +191,7 @@ The operating manuals omit that step. [Issue 1429](https://github.com/ewe-studio
 ## Done when
 
 - [ ] The browser and both mobile host paths give observable results.
-- [ ] The named target, frame, guest, and task examples use public interfaces.
-- [ ] The guide explains the application files and preparation order.
+- [x] The named target, frame, guest, and task examples use public interfaces.
+- [x] The guide explains the application files and preparation order.
 - [ ] The verification record includes the receipt failure and recovery.
-- [ ] Platform evidence and any pending checks are explicit.
+- [x] Platform evidence and any pending checks are explicit.

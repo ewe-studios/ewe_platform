@@ -1,8 +1,8 @@
 # Progress
 
-- The plan defines the package map and the paths for each manual.
-- The plan records source references, starter walkthroughs, and acceptance checks.
-- The source review checks all fourteen package names and the paths to current interfaces.
-- The draft link check covers all eight specification files.
 - The owner approves implementation on 30 November 2026.
-- In progress, write the manuals and check the walkthroughs.
+- All 14 packages have a readme route, index, and three groups of topics.
+- The FieldNotes guides cover the web starter, the mobile host choices, the named update, and a local task.
+- The Todo operations manuals link to browser preparation before server build and run.
+- The [verification record](VERIFICATION.md) gives current output and links to prior platform runs.
+- Next, repeat the public registry web build after the release. Complete the pending native and receipt checks.
