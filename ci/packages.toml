@@ -354,10 +354,6 @@ reason = "67 pedantic warnings; clear them and delete this override (#441)"
 # `sse_provider_tests` needs no local backend, so both runs execute the
 # provider and catalog SSE turn suite.
 runs = ["testing", "--no-default-features --features testing"]
-# The `target_vendor = "apple"` code is the Candle Metal backend and the llama.cpp
-# Metal choice. Both need an Apple GPU, which the macOS runner does not give.
-macos-tests = "none"
-macos-reason = "Apple-vendor code is the Candle Metal and llama.cpp Metal backends; they need an Apple GPU and model downloads."
 timeout-minutes = 90
 # Wasm gate (spec 83 00-foundation): the agentic layer + cloud providers must
 # compile to wasm32 with no local (llamacpp/candle) backends.
