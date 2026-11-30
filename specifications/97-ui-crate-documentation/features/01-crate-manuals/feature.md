@@ -1,7 +1,7 @@
 ---
 feature: "Crate manuals"
 description: "Define a manual with public use and extension guidance for each package in scope."
-status: "pending"
+status: "in-progress"
 priority: "medium"
 created: 2026-11-30
 last_updated: 2026-11-30
@@ -18,6 +18,11 @@ tasks:
 
 A developer can find the right package for a task.
 Each manual shows how to use its public interface, follow its code, and identify where to extend it.
+
+## Approval
+
+The owner approves implementation of this plan on 30 November 2026.
+Use the current templates and capture the result from the actual walkthrough.
 
 ## Story
 
