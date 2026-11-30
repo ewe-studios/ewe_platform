@@ -200,14 +200,7 @@ pub(super) fn prepare(
     let asset_directory = validate_layout(options)?;
     let cargo = env::var_os("CARGO").map_or_else(|| PathBuf::from("cargo"), PathBuf::from);
     let bindgen = bindgen();
-    let discovery = metadata(&cargo, &manifest, offline, &["--no-deps"])?;
-    let lock = discovery.workspace_root.join("Cargo.lock");
-    let resolution = if lock.is_file() {
-        &["--locked"][..]
-    } else {
-        &[][..]
-    };
-    let metadata = metadata(&cargo, &manifest, offline, resolution)?;
+    let metadata = preparation_metadata(&cargo, &manifest, offline)?;
     // Host build scripts acquire only the receipt lock. This lock protects the
     // producer's shared Cargo aliases across successive browser builds.
     fs::create_dir_all(&metadata.target_directory)?;
@@ -269,35 +262,13 @@ pub(super) fn prepare(
         &tree,
     )?);
     let host_bindings = &tools.private_bindings;
-    let script = foundation_codegen::javascript::application(&entry, &tree, compact)
-        .map_err(|e| io::Error::other(format!("{}: {e:#}", entry.display())))?;
-    let script_file = private.path().join("bundle.js");
-    fs::write(&script_file, script.bytes)?;
-    artifacts.push(("bundle.js".to_owned(), script_file));
+    artifacts.push(write_bundle(&entry, &tree, private.path(), compact)?);
     let generated = tempfile::Builder::new()
         .prefix("bundle-")
         .tempdir_in(output)?;
-    let record = |prefix: &str, files: Vec<(String, PathBuf)>| -> io::Result<Vec<_>> {
-        files
-            .into_iter()
-            .enumerate()
-            .map(|(index, (name, source))| {
-                let mut file = generated.path().join(format!("{prefix}-{index}"));
-                if let Some(extension) = source.extension() {
-                    file.set_extension(extension);
-                }
-                validate_wasm(&name, &source)?;
-                fs::copy(source, &file)?;
-                let relative = file
-                    .strip_prefix(output)
-                    .map_err(io::Error::other)?
-                    .to_owned();
-                Ok((name, relative, digest(&file)?))
-            })
-            .collect()
-    };
-    let outputs = record("artifact", artifacts)?;
-    let bindings = record("binding", binding_files(host_bindings, host_bindings)?)?;
+    let outputs = record_files(generated.path(), output, "artifact", artifacts)?;
+    let bindings = binding_files(host_bindings, host_bindings)?;
+    let bindings = record_files(generated.path(), output, "binding", bindings)?;
     let data = Receipt {
         package: package.to_owned(),
         compact,
@@ -311,7 +282,56 @@ pub(super) fn prepare(
         outputs,
         bindings,
     };
-    publish_receipt(&receipt, output, generated, data)
+    publish_receipt(&receipt, output, generated, &data)
+}
+
+fn preparation_metadata(cargo: &Path, manifest: &Path, offline: bool) -> io::Result<Metadata> {
+    let discovery = metadata(cargo, manifest, offline, &["--no-deps"])?;
+    let lock = discovery.workspace_root.join("Cargo.lock");
+    let resolution = if lock.is_file() {
+        &["--locked"][..]
+    } else {
+        &[][..]
+    };
+    metadata(cargo, manifest, offline, resolution)
+}
+
+fn write_bundle(
+    entry: &Path,
+    tree: &Path,
+    directory: &Path,
+    compact: bool,
+) -> io::Result<(String, PathBuf)> {
+    let script = foundation_codegen::javascript::application(entry, tree, compact)
+        .map_err(|e| io::Error::other(format!("{}: {e:#}", entry.display())))?;
+    let script_file = directory.join("bundle.js");
+    fs::write(&script_file, script.bytes)?;
+    Ok(("bundle.js".to_owned(), script_file))
+}
+
+fn record_files(
+    generated: &Path,
+    output: &Path,
+    prefix: &str,
+    files: Vec<(String, PathBuf)>,
+) -> io::Result<Vec<ArtifactRecord>> {
+    files
+        .into_iter()
+        .enumerate()
+        .map(|(index, (name, source))| {
+            let mut file = generated.join(format!("{prefix}-{index}"));
+            if let Some(extension) = source.extension() {
+                file.set_extension(extension);
+            }
+            validate_wasm(&name, &source)?;
+            fs::copy(source, &file)?;
+            let relative = file
+                .strip_prefix(output)
+                .map_err(io::Error::other)?
+                .to_owned();
+            Ok((name, relative, digest(&file)?))
+        })
+        .collect()
 }
 
 fn produce_modules(
@@ -371,7 +391,7 @@ fn publish_receipt(
     receipt: &Path,
     output: &Path,
     generated: tempfile::TempDir,
-    data: Receipt,
+    data: &Receipt,
 ) -> io::Result<PathBuf> {
     // Take this lock only after all Cargo commands have finished.
     let _lock = receipt_lock(receipt)?;
@@ -391,7 +411,7 @@ fn publish_receipt(
         return Ok(receipt.to_owned());
     }
     let mut file = tempfile::NamedTempFile::new_in(output)?;
-    serde_json::to_writer(file.as_file_mut(), &data)?;
+    serde_json::to_writer(file.as_file_mut(), data)?;
     let generated = generated.keep();
     if let Err(error) = file.persist(receipt) {
         fs::remove_dir_all(generated)?;

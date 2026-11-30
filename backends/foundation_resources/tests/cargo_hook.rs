@@ -150,13 +150,12 @@ fn cargo_tracks_directories_and_recovers_the_public_tree_after_failed_production
 }
 
 #[cfg(feature = "server")]
-#[test]
-fn external_consumer_mounts_the_same_resource_set_in_both_profiles() {
-    let temp = tempfile::tempdir().unwrap();
-    let app = temp.path();
+fn write_external_consumer(app: &Path) {
     fs::create_dir(app.join("src")).unwrap();
     let provider = Path::new(env!("CARGO_MANIFEST_DIR"));
     let http = provider.parent().unwrap().join("foundation_http");
+    let provider_path = toml::Value::String(provider.to_str().unwrap().to_owned());
+    let http_path = toml::Value::String(http.to_str().unwrap().to_owned());
     fs::write(
         app.join("Cargo.toml"),
         format!(
@@ -167,10 +166,10 @@ version = "1.0.0"
 edition = "2021"
 [workspace]
 [dependencies]
-foundation_resources = {{path={provider:?},default-features=false,features=["server"]}}
-foundation_http = {{path={http:?}}}
+foundation_resources = {{path={provider_path},default-features=false,features=["server"]}}
+foundation_http = {{path={http_path}}}
 [build-dependencies]
-foundation_resources = {{path={provider:?},default-features=false,features=["build"]}}
+foundation_resources = {{path={provider_path},default-features=false,features=["build"]}}
 [profile.live]
 inherits="dev"
 debug=0
@@ -234,6 +233,14 @@ fn main(){
     }
 }
 "#).unwrap();
+}
+
+#[cfg(feature = "server")]
+#[test]
+fn external_consumer_mounts_the_same_resource_set_in_both_profiles() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = temp.path();
+    write_external_consumer(app);
     for profile in ["live", "embedded"] {
         let result = Command::new(env!("CARGO"))
             .args(["run", "--quiet", "--offline", "--profile", profile])

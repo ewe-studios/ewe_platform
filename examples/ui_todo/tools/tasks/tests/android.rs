@@ -167,6 +167,7 @@ fn android_build_installs_two_abis_for_the_binding_and_todo() {
     assert_eq!(builds.len(), 4, "two libraries for two architectures");
     let ndk = Path::new("/android home").join("ndk/123");
     for call in &builds {
+        assert_eq!(call.args.iter().filter(|arg| *arg == "--lib").count(), 1);
         assert!(call.env.iter().any(|(key, value)| {
             key == "ANDROID_NDK_HOME"
                 && value
@@ -224,9 +225,8 @@ fn todo_runner_preserves_both_starter_aliases() {
             .filter(|task| task.get_name() == name);
         let task = found.next().expect("starter alias");
         assert!(found.next().is_none());
-        assert!(
-            task.get_arguments()
-                .any(|argument| argument.get_long() == Some(option))
-        );
+        assert!(task
+            .get_arguments()
+            .any(|argument| argument.get_long() == Some(option)));
     }
 }

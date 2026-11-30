@@ -54,6 +54,15 @@ Compare the title inside each native package against the original asset.
 These checks cover the normal Gradle and Xcode package commands for the generated on-device starter.
 [Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
 
+The repository Todo task already selects Cargo's library target.
+The shared Android command also selects it when it reads Cargo artifact messages.
+Preserve the caller's library selection and pass one selector to Cargo for each architecture.
+[Android task regression](https://github.com/ewe-studios/ewe_platform/issues/1411)
+
+Write dependency paths as Tom's Obvious, Minimal Language (TOML) strings in the external test fixture.
+TOML quoting preserves backslashes and spaces when Cargo reads the fixture.
+Keep receipt generation separate from the prepared file copy step.
+
 ## 2026-11-22
 
 Cargo builds the current command as `ewe_platform`. Its help text uses `platform`.

@@ -182,7 +182,14 @@ async fn compile(
         let command = cargo_for_abi(ctx, base, abi)
             .await?
             .args(["--locked", "-p", library.package, "--release"])
-            .args(library.arguments.iter().copied());
+            // Older callers can include the selector already set by cargo_for_abi.
+            .args(
+                library
+                    .arguments
+                    .iter()
+                    .copied()
+                    .filter(|argument| *argument != "--lib"),
+            );
         let library_file = super::output::artifact(ctx, command, library.library, &[".so"]).await?;
         let output = stage.join(abi);
         std::fs::create_dir_all(&output).map_err(TaskError::operation)?;

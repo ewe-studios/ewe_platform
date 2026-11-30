@@ -43,6 +43,10 @@ The generated App Intents warning remains tracked separately.
 The local example and test dependency proposal awaits owner approval.
 [Generated warning issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371)
 
+The Todo Android task regression checks one Cargo library selector for both libraries and both architectures.
+The two Todo task tests pass with the shared target. [Android task regression](https://github.com/ewe-studios/ewe_platform/issues/1411)
+The browser and mobile resource feature sets pass strict Clippy checks.
+
 ## Browser runtime first publication
 
 The owner approves publication of `@ewe-studios/foundation-wasm-ui@0.1.13`.
