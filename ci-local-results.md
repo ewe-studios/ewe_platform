@@ -191,6 +191,8 @@ above are from those reruns.
 - #1451 (`severity: high`, fixed): `foundation_deployment_platform`
   `docker_macro_tests` connected before the Docker-published port was ready.
   The declarations now wait for the port. The package passes on rerun (289 s).
-- #1452 (`severity: medium`, open): transient doctest `E0463` in the shared
-  target; each affected package passed a rerun.
-- #1454 (`severity: low`, open): the Docker provider test is always ignored.
+- #1452 (`severity: medium`, fixed): transient doctest `E0463` in the shared
+  target. The runner now starts rustdoc through a wrapper that holds the Cargo
+  build-directory and build-unit locks, so a concurrent build waits.
+- #1454 (`severity: low`, fixed): the Docker provider test ran only when
+  ignored. It now runs with Docker and prints a skip when Docker is absent.

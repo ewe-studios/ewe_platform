@@ -230,13 +230,24 @@ against a fresh Worker.
   On macOS with OrbStack the port can refuse the next connection. Add
   `wait_port` and let the macro poll the published port within its existing
   timeout (#1451). Do not raise a timeout.
-- The shared target makes a doctest step local-only flaky. The doctest step
-  reads `--extern` files under `target/uat/build/<crate>/<hash>/out/`. When
-  another worktree builds in the same target, those files can change before
-  rustdoc reads them. rustdoc then answers `error[E0463]: can't find crate`
-  for every dependency, while every test target passed. Rerun the package
-  with the target free (#1452). Hosted CI does not show this, because each
-  job owns its target.
+- Cargo releases the build-directory lock after the build phase. It then runs
+  `rustdoc --test` with no lock, and rustdoc reads the `--extern` files under
+  `target/uat/build/<crate>/<hash>/out/`. Cargo takes the build-directory lock
+  exclusively for a build (fine-grained locking is not enabled by default in
+  1.100). A build in another worktree therefore replaces those files while
+  rustdoc reads them, and rustdoc answers `error[E0463]: can't find crate` for
+  every replaced dependency. Every test target passes (#1452).
+- The fix is in the runner, not the tests. The runner sets `RUSTDOC` to its own
+  binary for the test step. For a doc-test, the wrapper takes a shared lock on
+  the build directory and an exclusive lock on each build unit, then runs the
+  real rustdoc. Cargo takes the build-directory lock exclusively, so a
+  concurrent build waits; the unit locks also cover a host with fine-grained
+  locking enabled. Try the locks without blocking and retry with a back-off,
+  so a Cargo process that holds some locks cannot deadlock the wrapper. A
+  shared build-directory lock lets two doc-tests run at once.
+- Do not hide a Docker test behind a blanket `#[ignore]`. Check the daemon at
+  run time and print the skip. The ignored Docker provider test passed as soon
+  as it ran (#1454).
 - Set `CARGO_PROFILE_UAT_DEBUG=0` and `CARGO_INCREMENTAL=0` for local runs,
   as the GitHub jobs do. The shared `uat` target holds debug artifacts for
   every profile tree, and the disk fills fast.

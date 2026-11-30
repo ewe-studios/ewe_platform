@@ -30,12 +30,17 @@ Three findings:
 - #1451 (`severity: high`, fixed): the Docker macro tests of
   `foundation_deployment_platform` connected before the Docker-published port
   was ready. The two declarations now wait for the port (`wait_port = 6379`).
-- #1452 (`severity: medium`, open): a local doctest step fails with `E0463`
-  when another worktree builds in the shared target. Each affected package
-  passed a rerun with the target free.
-- #1454 (`severity: low`, open): the Docker provider test of
-  `foundation_deployment_platform` is always ignored, so the synchronous
-  `Provider` path has no test run.
+- #1452 (`severity: medium`, fixed): Cargo releases its build locks before the
+  doc-test phase, so another worktree could replace the `--extern` files that
+  rustdoc read. The runner now starts rustdoc through a wrapper that holds the
+  build-directory and build-unit locks. Two packages pass their doc-tests in
+  sequence and in parallel, and a competing build waits.
+- #1454 (`severity: low`, fixed): the Docker provider test of
+  `foundation_deployment_platform` was always ignored, so the synchronous
+  `Provider` path had no test run. The test now runs with Docker and prints a
+  skip when Docker is absent.
+- #1463 (`severity: low`, open): a doc-test that starts its own Cargo build in
+  the same target waits for the shared lock that its wrapper holds.
 
 The full result table is in the pull request.
 
