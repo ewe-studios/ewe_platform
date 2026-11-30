@@ -366,8 +366,6 @@ wasm-runs = ["--no-default-features"]
 
 [packages.foundation_core]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-macos-tests = "none"
-macos-reason = "Known bug on macOS: #522: timing tests fail on the slower runner (waits return early or late). Remove this opt-out when the issue is fixed."
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #522: timing tests fail on the slower runner (waits return early or late). Remove this opt-out when the issue is fixed."
 # valtron has two executors chosen at compile time: the single-threaded one
