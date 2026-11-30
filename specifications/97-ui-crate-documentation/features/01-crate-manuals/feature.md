@@ -1,6 +1,6 @@
 ---
 feature: "Crate manuals"
-description: "Define a manual with public use and extension guidance for each package in scope."
+description: "Define first-use and direct-use guides for each package in scope."
 status: "in-progress"
 approved: 2026-11-30
 priority: "medium"
@@ -26,7 +26,7 @@ Each manual shows how to use its public interface, follow its code, and identify
 | --- | --- | --- | --- |
 | S1 | Application developer | Opens a crate readme. | The developer reaches an index and finds the first-use guide. |
 | S2 | Library caller | Needs a specific operation. | The caller finds a public example with a known result. |
-| S3 | Contributor | Needs to extend the crate. | The contributor finds the owner of the contract and a check. |
+| S3 | Developer | Wants to follow an example in the source. | The developer reaches the real caller or public interface. |
 | S4 | Developer | Encounters an uncertain platform or feature. | The manual identifies the supported choices and links to limits. |
 
 ## Bounded context
@@ -39,7 +39,7 @@ Each manual shows how to use its public interface, follow its code, and identify
 | Todo application tests and platform variants | The [Todo example](../../../../examples/ui_todo/README.md). |
 | Public types, feature flags, and behavior | The package manifests, public source, and test code. |
 
-The reader opens a readme, selects a topic, follows an example, or locates an extension point.
+The reader opens a readme, selects a topic, follows an example, or locates the public code that the example calls.
 The author adds a route to a topic and updates the page that owns its content.
 The reviewer checks each route and claim against the source.
 
@@ -59,10 +59,11 @@ The reviewer checks each route and claim against the source.
 - I1. Each scoped readme links to its own index. Each index links to its topic areas and back to its readme.
 - I2. A new topic gives one canonical location for each procedure.
 - I3. Every use example names the public entry, required options, execution context, and observable result.
-- I4. Every extension topic points to an owner, the contract to preserve, the code path, and its checks.
+- I4. Each worked example links to a real caller or public source.
 - I5. Every supported path has current source evidence. A planned path links to its proposal.
 
-Must have a getting started topic, direct-use topic, and contributor topic for each package.
+Provide a getting started topic and a direct-use topic for each package.
+The owner defers separate internals pages.
 Keep install hints and existing stable links in the readme when readers need them.
 Use the actual Cargo names in links, commands, and examples.
 Keep generated code, protocol schemas, package metadata, and runtime source outside this change.
@@ -71,10 +72,10 @@ Keep generated code, protocol schemas, package metadata, and runtime source outs
 
 | Scenario | Given | When | Then |
 | --- | --- | --- | --- |
-| A1. Find a package topic | The reader starts at a scoped readme. | The reader follows the manual link. | The package index links to a starter, direct use, and contributor guidance. |
+| A1. Find a package topic | The reader starts at a scoped readme. | The reader follows the manual link. | The package index links to the starter and direct-use guides. |
 | A2. Find an existing procedure | An operations manual or scenario already gives the steps. | The reader selects that topic from the index. | The reader reaches the existing procedure through a relative link. |
 | A3. Use a low-level interface | The reader has the named tools and options. | The reader runs the documented example. | The example produces the documented result with public interfaces. |
-| A4. Find the extension owner | The reader selects a contributor topic. | The reader follows the source and test links. | The paths reach the owner of the contract and a check for it. |
+| A4. Find the public code | The reader opens a worked example. | The reader follows a source link. | The source shows the real caller or the public interface. |
 | A5. Check an unsupported selection | The reader wants to generate a desktop starter. | The reader checks the host table. | The guide shows web, Android, and iOS and links to the desktop generator proposal. |
 
 ## Technical breakdown
@@ -89,8 +90,6 @@ Keep generated code, protocol schemas, package metadata, and runtime source outs
     getting-started/
       index.md
     usage/
-      index.md
-    internals/
       index.md
 ```
 
@@ -110,10 +109,10 @@ Link to useful existing pages in place. Keep stable links when a later edit move
 
 ### Package ownership and topic map
 
-The starter column gives the first exercise. The other columns give the topics below `usage/` and `internals/`.
+The starter column gives the first exercise. Use the other columns for direct-use topics and source links.
 Each source link identifies the owning entry point. Use the manifest and verified behavior when you write.
 
-| Package and source owner | Getting started | Direct use | Code flow and extension |
+| Package and source owner | Getting started | Direct use | Source to follow |
 | --- | --- | --- | --- |
 | [`ewe_ui`](../../../../bin/ewe_ui/src/main.rs) | Create a FieldNotes starter. Select a target and start it. | Discover commands and task namespaces. Run preparation and build commands. | Command registration, project selection, operations dispatch, and local task discovery. Extend a starter through the project crate. |
 | [`foundation_ui_project`](../../../../backends/foundation_ui_project/src/application.rs) | Generate and inspect a project with `Application`. | Load and validate `ewe-ui.toml`. Select `Target`, `Host`, and `LocalTasks`. | Template staging, validation, and mobile output. Edit the owning templates and run generator checks. |
@@ -168,7 +167,7 @@ Keep general guidance for these dependencies with their current owners.
 | I1, A1 | Manual route review. | All fourteen paths resolve to the required topic indexes. |
 | I2, A2 | Procedure inventory. | Each reused procedure links to its owner. |
 | I3, A3 | Public example run. | The named output or view appears with the listed command and feature flags. |
-| I4, A4 | Extension source review. | The code path and its checks exist and match the stated contract. |
+| I4, A4 | Public source review. | The page links to source that uses or defines the documented interface. |
 | I5, A5 | Target and feature review. | Each selection agrees with a manifest, command handler, or platform check. |
 
 ## Verify
@@ -186,7 +185,7 @@ for package in bin/ewe_ui backends/foundation_wasm backends/foundation_wasm_ui \
 do
   rg -n 'doc/index\.md' "$package/README.md" || exit 1
   test -f "$package/doc/index.md" || exit 1
-  for topic in getting-started usage internals
+  for topic in getting-started usage
   do
     test -f "$package/doc/$topic/index.md" || exit 1
   done
@@ -201,6 +200,6 @@ Use the checks in [Feature 02](../02-starter-walkthroughs/feature.md) for the st
 ## Done when
 
 - [x] All fourteen manuals have the required routes.
-- [ ] Every package has a direct-use example and extension guidance.
+- [ ] Every package has a direct-use example with a public source link.
 - [x] Existing operations and scenarios keep a single documented owner.
-- [x] Target, feature, source, and test links pass verification.
+- [x] Target, feature, and source links pass verification.

@@ -81,9 +81,9 @@ Follow the [browser tutorial](./docs/getting-started.md). It starts with a small
 | [Reactivity & events](./docs/reactivity-and-events.md) | Signals, two-way binding, `<Show>`/`<For>` |
 | [Composition](./docs/composition.md) | Components, `Slot`/`Render`, `mount_*` |
 | [Theming & scoped styles](./docs/theming.md) | `theme!{}`, utility scales, scoped CSS |
-| [Server, protocols & fullstack](./docs/server-and-protocols.md) | Wire protocols, `App::server`, the `server` broadcaster, live-browser testing |
-| [Internals](./docs/internals.md) | Runtime, JS runtime, web components, the wire |
-| [Shipping](./docs/shipping.md) | Cargo features, wasm bundling, testing, limits |
+| [Server, protocols & fullstack](./docs/server-and-protocols.md) | Wire protocols, `App::server`, and the server broadcaster |
+| [Browser runtime](src/runtime.rs) | The Rust types that send browser view updates |
+| [Shipping](./docs/shipping.md) | Cargo features, Wasm packaging, and limits |
 
 ## Install
 
@@ -380,3 +380,15 @@ The loader returns one full view. Each replayable stream in that view declares i
 The renderer checks the new content and its stream positions before replacing the visible view.
 A failed load leaves the current content visible. Disposing the view cancels its loader.
 Close the old view when the signed-in account changes.
+
+## Doc
+
+- [Browser UI overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Mount a Rust web counter](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Mount a local counter](doc/getting-started/index.md#mount-a-local-counter)
+- [Scope state and package browser files](doc/usage/index.md)
+  - [Scope state to the view](doc/usage/index.md#scope-state-to-the-view)
+  - [Package the browser runtime](doc/usage/index.md#package-the-browser-runtime)

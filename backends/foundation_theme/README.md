@@ -232,3 +232,14 @@ Native lengths accept a nonnegative number with an optional `px` or `pt` suffix.
 Each numeric unit maps to one logical platform unit. Font sizes follow system text scaling.
 Percentages, viewport units, and relative font units require layout or font context.
 The native renderer skips unsupported values and keeps other styles and children.
+
+## Doc
+
+- [Theme overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Build a small product theme](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Build a small theme](doc/getting-started/index.md#build-a-small-theme)
+- [Choose a theme declaration and output](doc/usage/index.md)
+  - [Choose a declaration and output](doc/usage/index.md#choose-a-declaration-and-output)

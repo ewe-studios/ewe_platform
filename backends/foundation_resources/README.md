@@ -130,13 +130,23 @@ Todo sets up these builds for Xcode and Gradle.
 The host supplies a reader through its context, the place where it shares services with application code.
 Use the default `runtime` feature to get the reader and open a file.
 
-```rust,ignore
-use foundation_resources::Resources;
-use futures_util::StreamExt;
+This example uses the asynchronous writer from `futures-lite`. It writes each complete chunk before it reads the next one.
 
-let mut icon = Resources::from_context(&ctx).open("art/icon.svg").await?;
-while let Some(chunk) = icon.next().await {
-    destination.write(chunk?).await?;
+```rust
+use foundation_context::Ctx;
+use foundation_resources::Resources;
+use futures_lite::{AsyncWrite, AsyncWriteExt, StreamExt};
+
+async fn copy_icon(
+    ctx: &Ctx,
+    destination: &mut (impl AsyncWrite + Unpin),
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut icon = Resources::from_context(ctx).open("art/icon.svg").await?;
+    while let Some(chunk) = icon.next().await {
+        destination.write_all(&chunk?).await?;
+    }
+    destination.flush().await?;
+    Ok(())
 }
 ```
 
@@ -162,3 +172,15 @@ Call `build::launch::stage_from_cargo(public)` in the build script.
 The host sets `EWE_LAUNCH_DEST` and uses `EWE_RESOURCE_TARGET` to choose `android` or `apple`.
 Android reads the result from `res`. Apple reads it from `Launch.xcassets`.
 Cargo tracks changes to the source files. If staging fails, it keeps the last successfully built files.
+
+## Doc
+
+- [Resource overview](doc/index.md)
+  - [Choose the build and read features](doc/index.md#choose-the-build-and-read-features)
+- [Package and open a title file](doc/getting-started/index.md)
+  - [Declare the file and its target](doc/getting-started/index.md#declare-the-file-and-its-target)
+  - [Open the file from the host](doc/getting-started/index.md#open-the-file-from-the-host)
+  - [Follow the same flow in Todo](doc/getting-started/index.md#follow-the-same-flow-in-todo)
+- [Select, stage, and read files](doc/usage/index.md)
+  - [Select build inputs](doc/usage/index.md#select-build-inputs)
+  - [Stream one file](doc/usage/index.md#stream-one-file)

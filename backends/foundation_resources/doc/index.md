@@ -7,7 +7,6 @@ The build copies the files for each selected platform. When the application open
 | --- | --- |
 | [Getting started](getting-started/index.md) | Declare and stage one file. |
 | [Direct use](usage/index.md) | Select build features, customize output, and stream a file. |
-| [Code and extension](internals/index.md) | Find the code that copies files, checks browser build records, and opens resources. |
 | [Package readme](../README.md) | Find the complete build manifest and host-specific settings. |
 
 ## Choose the build and read features

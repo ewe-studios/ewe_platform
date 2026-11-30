@@ -9,7 +9,6 @@ Choose where a mobile project runs its Rust actions. It can use a server or run 
 | --- | --- |
 | [Getting started](getting-started/index.md) | Make a FieldNotes project and open it in the browser. |
 | [Command and task use](usage/index.md) | Prepare browser files and give a project its own command. |
-| [Code and extension](internals/index.md) | Find the Rust code that creates the project, builds it, and runs its tasks. |
 | [Operations](../docs/README.md) | Install tools, run on a device, build, or publish. |
 | [Package readme](../README.md) | Return to the command introduction. |
 

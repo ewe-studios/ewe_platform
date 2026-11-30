@@ -57,6 +57,8 @@ Mount the router handler on the generated procedure path. The same router can se
 ## Call an ordinary data procedure
 
 Start the [Todo server](../../../../examples/ui_todo/README.md#run-the-example).
-Call its generated `TodosClient` with the identifier of a stored item.
-The server replies with the identifier and title, or `NotFound` if the item is absent.
+Pass a stored item’s version 4 universally unique identifier to the native `get_todo` function.
+It calls the generated `TodosClient` and returns the item’s identifier and title.
+For a malformed identifier, the native function returns `TodoServiceError::Failed` before it sends a request.
+For a valid identifier with no stored item, the server returns `NotFound`. The native function reports `TodoServiceError::NotFound`.
 [Native Rust caller](../../../../examples/ui_todo/src/mobile.rs#L142-L183), [server handler](../../../../examples/ui_todo/src/server/services.rs)

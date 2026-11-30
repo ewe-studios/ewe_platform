@@ -118,3 +118,20 @@ ewe_ui help --llm
 ```
 
 The help output lists the available commands and their options. It also lists the tasks for the current application.
+
+## Doc
+
+- [Command overview](doc/index.md)
+  - [Choose your first target](doc/index.md#choose-your-first-target)
+- [Build and open FieldNotes](doc/getting-started/index.md)
+  - [Check the starter with checkout dependencies](doc/getting-started/index.md#check-the-starter-with-checkout-dependencies)
+  - [Build and open the application](doc/getting-started/index.md#build-and-open-the-application)
+  - [Change the counter](doc/getting-started/index.md#change-the-counter)
+  - [Follow the generated files](doc/getting-started/index.md#follow-the-generated-files)
+  - [Choose a mobile host](doc/getting-started/index.md#choose-a-mobile-host)
+  - [Apply a named update](doc/getting-started/index.md#apply-a-named-update)
+  - [Check another lower-level interface](doc/getting-started/index.md#check-another-lower-level-interface)
+- [Run commands and add a task](doc/usage/index.md)
+  - [Read command options](doc/usage/index.md#read-command-options)
+  - [Prepare a browser package](doc/usage/index.md#prepare-a-browser-package)
+  - [Add a local task](doc/usage/index.md#add-a-local-task)

@@ -122,3 +122,13 @@ The GET opens a connection for server updates. Its hello header tells the server
 Use the Accept header `text/event-stream` for server-sent events or `application/primal-frame` for length-prefixed frames.
 An authenticated POST can resume one subscription on that connection.
 Set `DeliveryPrincipal` from trusted authentication middleware on both requests.
+
+## Doc
+
+- [View routes overview](doc/index.md)
+- [Serve a view and read the reply](doc/getting-started/index.md)
+  - [Serve a view over HTTP](doc/getting-started/index.md#serve-a-view-over-http)
+  - [Follow the Todo count route](doc/getting-started/index.md#follow-the-todo-count-route)
+- [Write responses and serve actions](doc/usage/index.md)
+  - [Write a response before starting a server](doc/usage/index.md#write-a-response-before-starting-a-server)
+  - [Serve actions and live updates](doc/usage/index.md#serve-actions-and-live-updates)

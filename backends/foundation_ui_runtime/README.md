@@ -501,3 +501,15 @@ Desktop binding generation uses the mobile role. A production server build uses 
 
 Place platform imports inside the annotated function. Enable platform libraries with the same Cargo features that select the artifact.
 Use one registration list on every output. Both `register` and `register_for` accept declarations whose implementations belong to another role.
+
+## Doc
+
+- [Action runtime overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Replace a named count](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Replace one named count](doc/getting-started/index.md#replace-one-named-count)
+- [Register actions and place updates](doc/usage/index.md)
+  - [Register and dispatch an action](doc/usage/index.md#register-and-dispatch-an-action)
+  - [Apply a named update](doc/usage/index.md#apply-a-named-update)

@@ -95,3 +95,14 @@ Use the generated `ActionsClient` with `ConnectActionTransport` to attach it to 
 In the Todo browser host, open the page with `?rpc` to use Fetch.
 On iOS, set `EWE_TODO_RPC=1`. On Android, set the intent extra `rpc=true`.
 [Todo browser entry point](../../examples/ui_todo/web/app.js), [run Todo](../../examples/ui_todo/README.md#run-the-example)
+
+## Doc
+
+- [Connect overview](doc/index.md)
+- [Call an action service](doc/getting-started/index.md)
+  - [Exchange a UI hello over Connect](doc/getting-started/index.md#exchange-a-ui-hello-over-connect)
+  - [Follow the Todo server and native client](doc/getting-started/index.md#follow-the-todo-server-and-native-client)
+- [Send actions and request application data](doc/usage/index.md)
+  - [Send a hello on a configured client](doc/usage/index.md#send-a-hello-on-a-configured-client)
+  - [Register an application action service](doc/usage/index.md#register-an-application-action-service)
+  - [Call an ordinary data procedure](doc/usage/index.md#call-an-ordinary-data-procedure)

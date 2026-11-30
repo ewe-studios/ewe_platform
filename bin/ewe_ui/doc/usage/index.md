@@ -22,7 +22,7 @@ The preparation command prints the receipt path. The receipt is a file that reco
 
 If the receipt is missing or out of date, prepare the same package again with the same build options.
 For a release package, pass `--release` to preparation and to the server build.
-See [receipt validation](../../../../backends/foundation_resources/doc/internals/index.md#browser-preparation-and-validation) for the build inputs.
+The resource build checks the selected inputs and files in the receipt. [Receipt reader](../../../../backends/foundation_resources/src/package/browser.rs)
 Use [Cargo storage](../../../../docs/build-storage.md) to find the configured build target and wait for its lock.
 
 ## Add a local task

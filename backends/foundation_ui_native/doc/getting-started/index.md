@@ -13,8 +13,11 @@ While that version is pending, use the [native Todo hosts](#follow-a-full-exampl
 ### Configure the application service
 
 The generated screen exchanges messages with its server through Hypertext Transfer Protocol (HTTP).
-It sends the first settings request and action events to `/action`. It reads the first view with `GET /open-count`.
-The action registry exposes `refresh_count`. The initial view binds its **Refresh** control to `server:refresh_count`.
+1. The host sends its raw hello frame with `POST /action` to negotiate capabilities.
+2. The server sends a capabilities frame with a four-byte little-endian length prefix.
+3. After the host accepts the reply, it sends `GET /open-count` with `Accept: application/vnd.ewe.frame`.
+   The `X-Ewe-Hello` header carries the original hello in the address-safe Base64 alphabet without padding.
+4. The server returns one raw view frame. The host displays the count and the **Refresh** button.
 
 For your application, mount a view handler and an action registry in your server.
 The view handler returns a message that describes the whole screen. The action route answers settings requests and returns updates.
@@ -47,7 +50,9 @@ ewe_ui run --target ios --device SIMULATOR_ID
 Take the device identifier from the first column of the list.
 The first screen loads from `/open-count` and shows `0`.
 From the Todo browser page, add one entry. Tap **Refresh** on the native screen.
-The `server:refresh_count` action returns the new count of `1`.
+The host sends `server:refresh_count` in a raw action frame with `POST /action` and the same hello header.
+The server counts the open entries and returns a full view with the same four-byte length prefix.
+The host replaces the screen. The count now shows `1`.
 
 ### Set another endpoint
 

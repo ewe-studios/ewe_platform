@@ -85,7 +85,10 @@ See the [frame schema](schema/frame.fbs), [hello schema](schema/hello.fbs) and [
 An **action** is an application-defined name that a runtime resolves. For example, the counter fixture calls `server:increment_counter`.
 The crate encodes the name as text. The application must register an implementation.
 The action protocol uses `server:name` for backend logic and `host:name` for a host handler.
-The runtime design permits a missing host handler to fall forward as `server:name` when the server advertises that name.
+For `host:name`, the action manager first looks up a declaration for the current surface. An unknown name returns `UnknownAction`.
+If the declaration has a local handler, the manager uses it.
+Without a local handler, the manager selects `server:name` only if the declaration permits either origin and the server advertises the name.
+A matching host-only declaration without a local handler returns `UnavailableOrigin`. [Action manager](../foundation_ui_runtime/src/action/manager.rs)
 
 `BindAction` associates a node event with an action. `UnbindAction` removes the association.
 The shared event vocabulary contains tap, change, submit, focus and blur.
@@ -406,3 +409,15 @@ Version 11 adds a shared text property named `ID`.
 Placement uses `Id` for one name, `TypedId` for a tag and name, and `View` for a registered view.
 The `Receiving` selector appends to the receiving view. A `FullView` placement replaces that view's contents.
 Run the [Todo server](../../examples/ui_todo/README.md#run-the-example) and request `/open-count`. The route sends the same shared view format to browser and mobile renderers.
+
+## Doc
+
+- [Frame format overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Write and read a named operation](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Write and read a named operation](doc/getting-started/index.md#write-and-read-a-named-operation)
+- [Write and validate messages](doc/usage/index.md)
+  - [Write for one client](doc/usage/index.md#write-for-one-client)
+  - [Read and validate](doc/usage/index.md#read-and-validate)

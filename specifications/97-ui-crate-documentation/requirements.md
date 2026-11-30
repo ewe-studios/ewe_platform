@@ -28,13 +28,13 @@ features:
 | Render frame | A structured message that a renderer uses to apply changes to a view. |
 | Named target | An element name that an application declares with the `id` attribute and uses to select updates. |
 | Starter | A small application that demonstrates a supported setup with a visible result. |
-| Contributor guide | A guide to the code path and the supported points for changes or extensions. |
 
 ## Scope
 
 Give an application developer a path from the `ewe_ui` command or a crate to a working screen.
 Give a caller lower-level examples for the public interfaces that support that screen.
-Show contributors which code to change and how to check it with a working example.
+Link to the application source and public interface that each example uses.
+The owner defers separate crate internals pages.
 
 The names and paths use the workspace manifests. The native core package is `foundation_ui_native`.
 The package map covers the CLI, WebAssembly infrastructure, browser UI, and related framework crates.
@@ -50,14 +50,14 @@ Use the [desktop renderer decision](../92-desktop-renderer-decision/requirements
 | --- | --- | --- |
 | Application developer | Choose a host and build a first screen. | A starter shows a label and displays the result of an action. |
 | Library caller | Use a public interface at a lower level. | The caller has feature flags, imports, prerequisites, and a checkable result. |
-| Contributor | Extend a component, transport, or host integration. | The manual identifies the source, rules, place for changes, and steps to check them. |
+| Developer | Find the application code or public interface behind an example. | A direct source link shows the caller or the interface. |
 | Application developer | Recover from a missing build input or unsupported selection. | The guide identifies the failing step and gives a supported path. |
 
 ## Feature index
 
 | Feature | Owns | Depends on |
 | --- | --- | --- |
-| [01. Crate manuals](features/01-crate-manuals/feature.md) | Manual structure, package ownership, source maps, and links to current documentation. | Current workspace source. |
+| [01. Crate manuals](features/01-crate-manuals/feature.md) | Readme, manual topics, public source links, and related guides. | Current workspace source. |
 | [02. Starter walkthroughs](features/02-starter-walkthroughs/feature.md) | Starter steps, configuration, build sequence, and end-to-end checks. | Feature 01 paths and ownership. |
 
 ## Documentation flow
@@ -67,10 +67,9 @@ flowchart TD
     R["Crate README.md"] --> I["Crate doc/index.md"]
     I --> G["Getting started"]
     I --> U["Direct use"]
-    I --> C["How it works and extension"]
     G --> S["Starter walkthroughs"]
     U --> O["Existing operations and scenarios"]
-    C --> A["Public entry points and tests"]
+    U --> A["Public entry points"]
     S --> O
 ```
 

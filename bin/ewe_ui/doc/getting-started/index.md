@@ -9,20 +9,6 @@ ewe_ui new --name FieldNotes --target web --output .
 cd FieldNotes
 ```
 
-## Change the counter
-
-Replace the `increment` function in `application/src/lib.rs` with this function.
-
-```rust
-pub fn increment(value: u32) -> u32 {
-    value.saturating_add(2)
-}
-```
-
-The shared crate owns the count rule. The browser export calls it through the generated bindings.
-The page gives that export its current count when you click **Increment**.
-The browser script puts the return value in the page's output element.
-
 ## Check the starter with checkout dependencies
 
 The generated `web/Cargo.toml` pins `foundation_resources` to `0.2.0`.
@@ -49,9 +35,25 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web/dist
 
 On Windows, use `py -3` in place of `python3`.
 Open [the preview](http://127.0.0.1:8080/). The **FieldNotes** heading and the count `0` appear.
-Click **Increment** after the button becomes available. The count changes to `2`. A second click changes it to `4`.
+Wait for **Increment** to become available. Click it once. Check that the original starter changes the count from `0` to `1`.
 
-Once the required downloads are cached, use `ewe_ui build --target web --offline` to rebuild before you open the page again.
+## Change the counter
+
+Replace the `increment` function in `application/src/lib.rs` with this function.
+
+```rust
+pub fn increment(value: u32) -> u32 {
+    value.saturating_add(2)
+}
+```
+
+The shared crate owns the count rule. The browser export calls it through the generated bindings.
+The page gives that export its current count when you click **Increment**.
+The browser script puts the return value in the page's output element.
+
+Leave the preview server running. In another terminal, open the `FieldNotes` directory and run `ewe_ui build --target web`.
+If the build tools already have the required downloads, you can use `ewe_ui build --target web --offline`.
+Reload the preview. Check that the count starts at `0`. Click **Increment** twice. Check for `2` after the first click and `4` after the second.
 
 ## Follow the generated files
 

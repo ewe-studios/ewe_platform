@@ -72,3 +72,16 @@ The browser loader supplies the imports and calls the export. The export then us
 - Lock poisoning handled gracefully in all contexts
 
 ---
+
+## Doc
+
+- [WebAssembly host overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Run and call a guest](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Read a returned number](doc/getting-started/index.md#read-a-returned-number)
+- [Choose a host and send a message](doc/usage/index.md)
+  - [Select the host](doc/usage/index.md#select-the-host)
+  - [Send a message or a stream](doc/usage/index.md#send-a-message-or-a-stream)
+  - [Generate binary entries](doc/usage/index.md#generate-binary-entries)

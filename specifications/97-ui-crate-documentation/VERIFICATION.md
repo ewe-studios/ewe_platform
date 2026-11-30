@@ -10,12 +10,14 @@
 
 ## Manual structure and public interfaces
 
-- Check all 14 package paths against their Cargo manifests. Follow each readme to the package index and three topic indexes.
+- Check all 14 package paths against their Cargo manifests. Follow each readme to the manual index, the starter, and the direct-use guide.
 - Check relative links, headings, and whitespace in the full documentation change.
   The integrated check covers 81 Markdown files and 574 relative links.
 - Compare feature names and host choices to the public interfaces on master.
-- Verify one second-level `Why` heading in each readme and check that the previous readme text remains.
-- Use source links in the manuals for extension owners, contract checks, and supported targets.
+- Verify one second-level `Why` heading and one Rust application excerpt in each readme.
+- Follow each `Doc` link to its page or section. Keep test commands and links in the verification record.
+- Check that each example links to its application caller or public source.
+- Confirm that the deferred internals pages and links are absent.
 
 The [shared crate review](https://github.com/ewe-studios/ewe_platform/commit/4dfe05f96) covers the Wasm guest and browser crates, runtime, wire, traits, components, and theme.
 Its existing guest and renderer suites passed 38 tests. The guest returned `42`.
@@ -24,6 +26,9 @@ Workspace tests passed with the locked `uat` profile.
 They cover 14 runtime cases, one component case, 22 trait cases, and five theme cases.
 The runtime uses `action-server`. The theme tests include `native-manifest`.
 The runtime, wire, traits, and theme snippets use the selected cached library builds.
+A browser run receives the HTML summary, the quantity frame, a later server update, and the local widget.
+It shows **Tea is in stock**, **Quantity: 2**, **Ready for pickup**, and **Island ready** without browser errors.
+See the [browser application scenarios](../../backends/foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md).
 The [transport and graphics review](https://github.com/ewe-studios/ewe_platform/commit/97417f790) covers three other manuals.
 Prior Linux jobs passed the linked [HTTP full-view check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944278),
 [ConnectRPC delivery checks](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944033),
@@ -37,7 +42,12 @@ cargo test --locked --profile uat -p foundation_ui_gpu --test integration comput
 ```
 
 The run reports one pass and zero ignored tests.
-Review the other transport and graphics snippets against public source.
+Run the copied first-use programs on macOS from independent Rust packages.
+The view server returns status 200 and the heading **Hello from Ewe**.
+The Connect client receives native capabilities from the server. The graphics program prints `[1, 5, 15]`.
+Read the worked programs in the [view route manual](../../backends/foundation_ui_http/doc/getting-started/index.md),
+[Connect manual](../../backends/foundation_ui_connectrpc/doc/getting-started/index.md),
+and [graphics manual](../../backends/foundation_ui_gpu/doc/getting-started/index.md).
 
 ## Starter checks on macOS
 
@@ -59,6 +69,7 @@ Review the other transport and graphics snippets against public source.
 The task run uses the shared Cargo target. The standalone task uses stable Cargo without the checkout's development compiler setting.
 The checkout web test uses local package paths and the published browser runtime package.
 The iOS check uses Xcode 27.2. The Android check uses emulator 37.3.10.
+The native readme's Rust remote helper type-checks against a cached native library.
 The written on-device Todo change still needs a fresh run on each mobile platform.
 The build uses `wasm32-unknown-unknown` with the browser feature selected. [Browser build source](../../backends/foundation_resources/src/package/browser.rs)
 

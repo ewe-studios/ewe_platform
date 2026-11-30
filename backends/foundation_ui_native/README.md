@@ -129,3 +129,24 @@ let core = NativeCore::builder(platform, ctx, registry)
 
 To look up a named service, call `with_service(&provider, service).await?`.
 The provider returns the sender. The core uses that sender for later actions.
+
+## Doc
+
+- [Native core overview](doc/index.md)
+  - [Select native core features](doc/index.md#select-native-core-features)
+- [Run an Android or iOS screen](doc/getting-started/index.md)
+  - [Server-backed screen](doc/getting-started/index.md#server-backed-screen)
+  - [Configure the application service](doc/getting-started/index.md#configure-the-application-service)
+  - [Try the Todo service](doc/getting-started/index.md#try-the-todo-service)
+  - [Run and check the screen](doc/getting-started/index.md#run-and-check-the-screen)
+  - [Set another endpoint](doc/getting-started/index.md#set-another-endpoint)
+  - [On-device screen](doc/getting-started/index.md#on-device-screen)
+  - [Change an on-device Todo screen](doc/getting-started/index.md#change-an-on-device-todo-screen)
+  - [Run the on-device change on Android](doc/getting-started/index.md#run-the-on-device-change-on-android)
+  - [Run the on-device change on iOS](doc/getting-started/index.md#run-the-on-device-change-on-ios)
+  - [Check the result](doc/getting-started/index.md#check-the-result)
+  - [Follow a full example](doc/getting-started/index.md#follow-a-full-example)
+- [Create a core and receive updates](doc/usage/index.md)
+  - [Create a local core](doc/usage/index.md#create-a-local-core)
+  - [Create a remote core](doc/usage/index.md#create-a-remote-core)
+  - [Receive an update or a resource](doc/usage/index.md#receive-an-update-or-a-resource)

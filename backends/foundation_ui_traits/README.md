@@ -203,3 +203,14 @@ cargo run -p foundation_wasm_ui --profile uat --example protocol_migration
 ```
 
 This example shows a host that writes and reads a frame through the current protocol.
+
+## Doc
+
+- [Markup overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Return a small markup tree](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Return a short text tree](doc/getting-started/index.md#return-a-short-text-tree)
+- [Compose children and attributes](doc/usage/index.md)
+  - [Compose children and attributes](doc/usage/index.md#compose-children-and-attributes)

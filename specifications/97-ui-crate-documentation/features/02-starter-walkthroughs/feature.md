@@ -36,7 +36,7 @@ The developer can follow configuration, build, and runtime steps across a host b
 | Object | Owner |
 | --- | --- |
 | Cross-package starter entry and command path | `ewe_ui` getting started guide. |
-| Generated files and project manifest | `foundation_ui_project` getting started and contributor guides. |
+| Generated files and project manifest | `foundation_ui_project` getting started and direct-use guides. |
 | Native host selection | `foundation_ui_native` getting started guide. |
 | Named updates, wire frames, and the guest boundary | The runtime, wire, and WebAssembly direct-use guides in Feature 01. |
 | Build input and receipt | `foundation_resources` build guide. |

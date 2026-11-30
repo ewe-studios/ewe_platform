@@ -27,3 +27,13 @@ An application declaration describes the project and its platforms.
 Use this package to check a new declaration, write the first project files, or load a declaration from disk.
 
 [Open the crate manual](doc/index.md).
+
+## Doc
+
+- [Project generator overview](doc/index.md)
+  - [Choose a project target](doc/index.md#choose-a-project-target)
+- [Generate FieldNotes from Rust](doc/getting-started/index.md)
+  - [Write a project command](doc/getting-started/index.md#write-a-project-command)
+  - [Find the generated files](doc/getting-started/index.md#find-the-generated-files)
+- [Validate options and read a project](doc/usage/index.md)
+  - [Select a host and read local tasks](doc/usage/index.md#select-a-host-and-read-local-tasks)

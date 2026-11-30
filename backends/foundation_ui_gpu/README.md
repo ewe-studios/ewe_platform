@@ -196,3 +196,14 @@ For computation without a surface, use `surface: None` and call `lease.compute`.
 Dropping a pending ticket cancels its request. A denied request returns `LeaseError::Denied`.
 A replacement generation invalidates the old lease. A lost device requires a fresh host device.
 The host resumes use only after its completion callback. The host owns final presentation and device destruction.
+
+## Doc
+
+- [Graphics overview](doc/index.md)
+- [Run a graphics computation](doc/getting-started/index.md)
+  - [Submit compute work from a native host](doc/getting-started/index.md#submit-compute-work-from-a-native-host)
+  - [Follow the Mathalley drawing path](doc/getting-started/index.md#follow-the-mathalley-drawing-path)
+- [Check and use drawing surfaces](doc/usage/index.md)
+  - [Check a surface size](doc/usage/index.md#check-a-surface-size)
+  - [Present to a named surface](doc/usage/index.md#present-to-a-named-surface)
+  - [Lend a browser device](doc/usage/index.md#lend-a-browser-device)
