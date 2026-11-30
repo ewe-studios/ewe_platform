@@ -22,15 +22,19 @@ fn cargo(args: &[&str]) -> CommandStep {
     CommandStep::new("cargo", args.iter().copied())
 }
 
-/// Force the LLVM codegen backend for a wasm build.
+/// Drop the caller's dev codegen-backend override for a wasm build.
 ///
 /// WHY: the mise environment sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`
 /// for fast native builds. Cranelift cannot emit wasm32, so a wasm build that
 /// inherits it fails with "Support for this target has not been implemented
-/// yet" (issue #1462). The GitHub runner and the Linux image do not set it, so
-/// the command sets LLVM itself and no host can break the check.
-fn wasm_llvm(mut step: CommandStep) -> CommandStep {
-    step.cmd = step.cmd.env("CARGO_PROFILE_DEV_CODEGEN_BACKEND", "llvm");
+/// yet" (issue #1462). Removing the override uses the default, LLVM, and needs
+/// no nightly `codegen-backend` opt-in, so it also works on a runner that does
+/// not set `CARGO_UNSTABLE_CODEGEN_BACKEND`. Setting `llvm` failed there with
+/// "config profile `dev` is not valid ... feature `codegen-backend` is
+/// required" (issue #1466). `foundation_testbed` removes the same variable for
+/// the same reason.
+fn wasm_default_codegen(mut step: CommandStep) -> CommandStep {
+    step.cmd = step.cmd.env_remove("CARGO_PROFILE_DEV_CODEGEN_BACKEND");
     step
 }
 
@@ -363,7 +367,7 @@ fn example_commands(
                 "--manifest-path",
             ]);
             c.cmd = c.cmd.arg(path);
-            out.push(wasm_llvm(c));
+            out.push(wasm_default_codegen(c));
         }
         for member in &pkg.build_members {
             out.push(cargo(&["build", "--profile", profile, "-p", member]));
@@ -475,14 +479,14 @@ fn sandbox_worker_commands(root: &Path, pkg: &Package, step: &str) -> Vec<Comman
     let mut out = Vec::new();
     match step {
         "fmt" => out.push(cargo(&["fmt", "--manifest-path", &manifest, "--check"])),
-        "build" => out.push(wasm_llvm(cargo(&[
+        "build" => out.push(wasm_default_codegen(cargo(&[
             "check",
             "--target",
             "wasm32-unknown-unknown",
             "--manifest-path",
             &manifest,
         ]))),
-        "clippy" => out.push(wasm_llvm(cargo(&[
+        "clippy" => out.push(wasm_default_codegen(cargo(&[
             "clippy",
             "--target",
             "wasm32-unknown-unknown",
