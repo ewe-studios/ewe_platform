@@ -1294,7 +1294,7 @@ The integration tests pass unless the row says otherwise. The doc-test phase of 
 | foundation_nativeapis | `netstack` | 62 pass |
 | foundation_nativeapis | `netstack,tap` | 63 pass |
 | foundation_nativeapis | `vfs-native,vfs-ipc` | 301 pass (includes `durable_file_vfs`) |
-| foundation_nativeapis | `vfs-object-http` | 236 pass |
+| foundation_nativeapis | `vfs-object-http` | 244 pass |
 | foundation_ci | `""` | 42 pass |
 | foundation_ci | `cloudflare-objects` | 43 pass |
 | foundation_agent_rpc_dst | `""` (own workspace) | 4 pass |
