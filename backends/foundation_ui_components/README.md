@@ -1,5 +1,7 @@
 # foundation_ui_components
 
+[Manual](doc/index.md)
+
 Headless, composable UI components for [`foundation_wasm_ui`](../foundation_wasm_ui/README.md).
 **"Headless" = we ship behavior + an accessibility & data-attribute contract; you
 ship the CSS.** Components are plain functions + config/slot structs — no component

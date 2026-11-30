@@ -1,0 +1,84 @@
+# Getting started
+
+[Manual](../index.md)
+
+## Replace one named count
+
+Declare a label and a named child in your view. Keep the same name on each replacement.
+Add direct dependencies on `foundation_context`, `foundation_ui_runtime`, `foundation_ui_traits`, and `foundation_ui_wire`. The template macro uses the traits crate.
+Enable `action-server` for `foundation_ui_runtime` in this example.
+
+```rust
+use foundation_context::Ctx;
+use foundation_ui_runtime::action::{prepare_messages, ActionResult, Context, Interaction};
+use foundation_ui_runtime::view::{place, template_types::Html, PlacementKind, Target};
+use foundation_ui_runtime::{action, html};
+use foundation_ui_wire::{MountSurface, SelectorKind, UiOperationT};
+
+fn counter() -> Html {
+    html! { <Stack><Text>Entries</Text><Text id="entry-count">0</Text></Stack> }
+}
+
+#[action(server)]
+async fn increment(ctx: &Context, _event: Interaction<()>) -> ActionResult {
+    replace_count(ctx, 1)
+}
+
+fn replace_count(ctx: &Context, next: u32) -> ActionResult {
+    place(
+        ctx,
+        ctx.receiver(),
+        PlacementKind::Swap,
+        Target::from("#entry-count"),
+        None,
+        Some(html! { <Text id="entry-count">{next}</Text> }),
+        None::<&()>,
+    )
+}
+
+fn main() {
+    let initial = counter();
+    assert_eq!(initial.children[0].children[0].text.as_deref(), Some("Entries"));
+    assert_eq!(initial.children[1].children[0].text.as_deref(), Some("0"));
+
+    let host = Ctx::host();
+    let ctx = Context::for_action(host.clone(), MountSurface::Web, None);
+    replace_count(&ctx, 1).expect("queue count update");
+    let replies = prepare_messages(&host, ctx.into_receiver().drain()).expect("prepare reply");
+    assert_eq!(replies.len(), 1);
+    let UiOperationT::Place(update) = &replies[0].operation.as_ref().expect("operation").ui else {
+        panic!("expected placement")
+    };
+    assert_eq!(update.kind, PlacementKind::Swap);
+    let target = update.target.as_ref().expect("named selector");
+    assert_eq!(target.kind, SelectorKind::Id);
+    assert_eq!(target.text.as_deref(), Some("entry-count"));
+    assert!(update.operations.as_ref().expect("replacement tree").iter().any(|op| {
+        matches!(&op.ui, UiOperationT::SetText(text) if text.text.as_deref() == Some("1"))
+    }));
+}
+```
+
+The in-memory check confirms one swap with the updated text.
+A check with the browser frame reader and its test document gives this result.
+
+```text
+entry-count: 0 -> 1; sibling: Entries -> Entries
+```
+
+[Browser frame application](../../../foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md)
+
+This action demonstrates one change from `0` to `1`. Use an event or shared state to calculate subsequent values.
+Add `on:tap={increment}` to a button in the receiving view and register `increment` with `registry.register(increment)?`.
+The leading `#` selects a portable element identifier. A plain string uses the browser selector path.
+The swap targets `entry-count` in the receiving view. The separate label stays in place.
+[Named target implementation](../../src/view/render.rs) · [Todo update](../../../../examples/ui_todo/src/shared/mod.rs)
+
+Enable `action-server` for a server adapter. The integration tests exercise the same public registry, dispatcher and placement calls.
+
+```sh
+cargo test --locked --profile uat -p foundation_ui_runtime --features action-server --test integration view_macro_tests
+```
+
+Check that the selector case recognizes portable names and that the dispatcher returns both placement operations in one frame.
+[Template and dispatch checks](../../tests/view_macro_tests.rs)

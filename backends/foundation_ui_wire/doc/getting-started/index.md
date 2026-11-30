@@ -1,0 +1,62 @@
+# Getting started
+
+[Manual](../index.md)
+
+## Write and read a named operation
+
+Use the public writer to encode one reply and the reader to verify it.
+The transport must supply the complete frame boundary. This small example keeps one frame in memory.
+
+```rust
+use foundation_ui_wire::writer::{write_messages, ClientCaps, StreamSequencer, WriterConfig};
+use foundation_ui_wire::{
+    read_frame, MessageT, OperationT, PlaceT, PlacementKind, SelectorKind,
+    TargetSelectorT, UiOperationT,
+};
+
+fn main() {
+    let mut selector = TargetSelectorT::default();
+    selector.kind = SelectorKind::Id;
+    selector.text = Some("entry-count".into());
+    let mut placement = PlaceT::default();
+    placement.kind = PlacementKind::Remove;
+    placement.target = Some(Box::new(selector));
+
+    let mut operation = OperationT::default();
+    operation.ui = UiOperationT::Place(Box::new(placement));
+    let mut message = MessageT::default();
+    message.operation = Some(Box::new(operation));
+
+    let config = WriterConfig::default();
+    let mut sequence = StreamSequencer::resume(7, 19);
+    let (bytes, report) = write_messages(
+        vec![message],
+        &ClientCaps::web_current(),
+        sequence.header(5),
+        &config,
+    ).expect("write reply");
+    assert!(report.filtered.is_empty());
+
+    let frame = read_frame(&bytes, config.wire_limits()).expect("read reply");
+    let reply = frame.kind_as_frame_message().expect("message frame");
+    let messages = reply.messages().expect("messages");
+    let received = messages.get(0).operation().expect("operation")
+        .ui_as_place().expect("named placement");
+    let target = received.target().expect("selector");
+    assert_eq!((frame.stream_id(), frame.sequence_id(), reply.ack()), (7, 20, 5));
+    assert_eq!(received.kind(), PlacementKind::Remove);
+    assert_eq!(target.kind(), SelectorKind::Id);
+    assert_eq!(target.text(), Some("entry-count"));
+    println!("Decoded Remove for entry-count.");
+}
+```
+
+This example defines the operation and checks its decoded name. A renderer applies it to the receiving view.
+Run the checked-in [frame writer](../../examples/frame_writer.rs) from the repository root for text and columnar examples.
+
+```sh
+cargo run --locked --profile uat -p foundation_ui_wire --example frame_writer
+```
+
+It prints `Wrote a text reply and an aligned batch of 3 rows.`
+Run the [browser frame example](../../../foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md) to see how frame operations reach a view.

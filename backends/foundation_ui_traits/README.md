@@ -1,5 +1,7 @@
 # foundation_ui_traits
 
+[Manual](doc/index.md)
+
 This crate defines the markup tree, names and reactive parts for the Ewe user interface (UI).
 It uses Rust allocation types and works without the standard library.
 The template macro creates these values. The renderer lowers them to generated wire operations.
