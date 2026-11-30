@@ -213,7 +213,7 @@ impl UnpackSessions {
                 return Err(error);
             }
         };
-        let ready = read_line(&stdout, &stdout_ready, self.max_line_bytes).await;
+        let ready = read_line(&self.ctx, &stdout, &stdout_ready, self.max_line_bytes).await;
         match ready {
             Ok(text) if text == READY_LINE => {}
             Ok(text) => {
@@ -310,7 +310,7 @@ impl UnpackSessions {
                 }
                 Ok(count) => written += count,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    super::wait::ready(Arc::clone(&readiness)).await;
+                    super::wait::ready(&self.ctx, Arc::clone(&readiness)).await;
                     readiness.clear();
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
@@ -354,7 +354,13 @@ impl UnpackSessions {
         }
         // Close the write end, so the child reads the end of its input.
         drop(session.stdin.take());
-        let output = read_to_end(&session.stdout, &session.stdout_ready, self.max_line_bytes).await;
+        let output = read_to_end(
+            &self.ctx,
+            &session.stdout,
+            &session.stdout_ready,
+            self.max_line_bytes,
+        )
+        .await;
         let _status = session.child.wait().map_err(|error| SandboxError::Io {
             op: "wait for the unpack child".to_string(),
             message: error.to_string(),
@@ -507,6 +513,7 @@ fn child_pipes(stdin: OwnedFd, stdout: OwnedFd) -> SandboxResult<ChildPipes> {
 
 /// Reads one line from the child, parking on read readiness.
 async fn read_line(
+    ctx: &Ctx,
     fd: &OwnedFd,
     readiness: &Arc<FdReadiness>,
     max_bytes: usize,
@@ -527,7 +534,7 @@ async fn read_line(
                 }
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                super::wait::ready(Arc::clone(readiness)).await;
+                super::wait::ready(ctx, Arc::clone(readiness)).await;
                 readiness.clear();
             }
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
@@ -539,6 +546,7 @@ async fn read_line(
 
 /// Reads the child's result to the end of its output, parking on readiness.
 async fn read_to_end(
+    ctx: &Ctx,
     fd: &OwnedFd,
     readiness: &Arc<FdReadiness>,
     max_bytes: usize,
@@ -554,7 +562,7 @@ async fn read_to_end(
             Ok(0) => break,
             Ok(read) => output.extend_from_slice(&buffer[..read]),
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                super::wait::ready(Arc::clone(readiness)).await;
+                super::wait::ready(ctx, Arc::clone(readiness)).await;
                 readiness.clear();
             }
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}

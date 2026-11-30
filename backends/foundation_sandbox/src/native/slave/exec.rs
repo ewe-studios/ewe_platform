@@ -827,7 +827,7 @@ async fn spawn_process(
         sys::set_nonblocking(write.as_raw_fd()).map_err(|error| spawn_io(&error))?;
     }
 
-    if let Err(error) = wait_for_start(&status_read).await {
+    if let Err(error) = wait_for_start(ctx, &status_read).await {
         children.lock().remove(&pid);
         return Err(error);
     }
@@ -960,12 +960,12 @@ unsafe fn child_start(
 }
 
 /// Waits until the program started, or returns the typed start failure.
-async fn wait_for_start(status: &OwnedFd) -> SandboxResult<()> {
+async fn wait_for_start(ctx: &Ctx, status: &OwnedFd) -> SandboxResult<()> {
     let readiness =
         Arc::new(FdReadiness::register(status.as_raw_fd()).map_err(|error| spawn_io(&error))?);
     let mut report = [0_u8; 8];
     let bytes = loop {
-        super::wait::ready(Arc::clone(&readiness)).await;
+        super::wait::ready(ctx, Arc::clone(&readiness)).await;
         readiness.clear();
         match sys::read(status.as_raw_fd(), &mut report) {
             Ok(bytes) => break bytes,
@@ -1293,7 +1293,7 @@ async fn output_pump(pipe: Arc<OwnedFd>, stdout: bool, session: Arc<Session>) {
     'read: loop {
         let stop = Arc::clone(&session.stop);
         let state = Arc::clone(&session);
-        if super::wait::ready_or_cancelled(Arc::clone(&readiness), stop, move || {
+        if super::wait::ready_or_cancelled(&session.ctx, Arc::clone(&readiness), stop, move || {
             state.snapshot().stopped
         })
         .await
@@ -1372,9 +1372,12 @@ async fn input_pump(pipe: Arc<OwnedFd>, session: Arc<Session>) {
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                     let stop = Arc::clone(&session.stop);
                     let state = Arc::clone(&session);
-                    if super::wait::ready_or_cancelled(Arc::clone(&readiness), stop, move || {
-                        state.snapshot().stopped
-                    })
+                    if super::wait::ready_or_cancelled(
+                        &session.ctx,
+                        Arc::clone(&readiness),
+                        stop,
+                        move || state.snapshot().stopped,
+                    )
                     .await
                     {
                         broken = true;
