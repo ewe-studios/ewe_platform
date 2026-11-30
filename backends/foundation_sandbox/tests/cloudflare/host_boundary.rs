@@ -182,8 +182,7 @@ fn a_retry_back_off_runs_on_the_host() {
         .count();
     assert!(
         short_waits >= 1,
-        "the back-off wait ran on the host timer, waits {}",
-        short_waits
+        "the back-off wait ran on the host timer, waits {short_waits}"
     );
     assert!(
         spawner.count() <= 1,
