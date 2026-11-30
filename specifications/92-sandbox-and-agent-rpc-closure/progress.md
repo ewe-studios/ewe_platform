@@ -1295,6 +1295,7 @@ The integration tests pass unless the row says otherwise. The doc-test phase of 
 | foundation_agent_rpc_dst | `""` (own workspace) | 4 pass |
 | foundation_agent_rpc | `""` | 168 pass |
 | foundation_ui_native | `""` | 11 pass |
+| foundation_ui_native | `app` | 13 pass |
 | foundation_ai | `--no-default-features --features testing` | 729 pass |
 
 | Wasm check | Result |
