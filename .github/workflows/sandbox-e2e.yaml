@@ -5,10 +5,9 @@
 # downloads the pinned Firecracker release, builds the nested host image
 # (feature 11), and runs the `foundation_sandbox` tests.
 #
-# The runner device decides the rule. With `/dev/kvm` the job sets
-# `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped microVM test fails the job. The
-# hosted runner has `/dev/kvm`; a boot failure there is a real defect. If a
-# runner ever lacks the device, the tests print the reason and the job passes.
+# The job makes `/dev/kvm` and `/dev/net/tun` usable, so every microVM test must
+# run. The test step sets `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped test fails
+# the job.
 #
 # The Cloudflare container job is disabled while #1409 and #1221 are open. Its
 # tests pass when each one gets a fresh Worker, but the pinned local runtime
@@ -75,12 +74,24 @@ jobs:
           # and stopped the job (run 45859043290).
           submodules: false
 
-      - name: Enable KVM access for the runner user
+      - name: Enable /dev/kvm and /dev/net/tun permissions
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' \
-            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
-          sudo udevadm trigger
+          sudo udevadm trigger --name-match=kvm
+          if [ ! -e /dev/net/tun ]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod 666 /dev/net/tun
+          # The tests must open both devices. A missing device fails the job
+          # here, before any build.
+          test -c /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          test -c /dev/net/tun
+          ls -l /dev/kvm /dev/net/tun
 
       # The Firecracker guest network makes a user and network namespace without
       # root (spec 92, feature 02, task T11). Ubuntu 24.04 restricts
@@ -89,11 +100,6 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
-          if [ ! -e /dev/net/tun ]; then
-            sudo mkdir -p /dev/net
-            sudo mknod /dev/net/tun c 10 200
-            sudo chmod 666 /dev/net/tun
-          fi
           unshare -Urn true
           echo "unprivileged user and network namespaces work"
 
@@ -206,18 +212,10 @@ jobs:
           mise trust --yes mise.toml
           mise run sandbox:nested-image
 
-      - name: Detect the microVM device
-        # With /dev/kvm present, a skipped microVM test fails the job. Without
-        # it, the tests print the reason and the job passes.
-        run: |
-          if [ -e /dev/kvm ]; then
-            echo "EWE_SANDBOX_E2E_REQUIRED=1" >> "$GITHUB_ENV"
-          else
-            echo "::notice::The runner has no /dev/kvm. The Firecracker tests skip with a reason."
-          fi
-
       - name: Run the sandbox tests
         env:
+          # Every microVM test must run. A skip fails the job.
+          EWE_SANDBOX_E2E_REQUIRED: "1"
           EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent-slave-x86_64
           EWE_FIRECRACKER: /usr/local/bin/firecracker
         run: |
