@@ -281,14 +281,14 @@ jobs:
       - name: build
         run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step build ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
-      - name: clippy
-        run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step clippy ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
-
       - name: Check the Linux preload feature
         if: matrix.package == 'foundation_nativeapis'
         run: |
           cargo check --locked --profile uat -p foundation_nativeapis --features vfs-preload
           cargo clippy --locked --profile uat -p foundation_nativeapis --features vfs-preload --no-deps -- -D warnings
+
+      - name: clippy
+        run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step clippy ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: io_uring probe
         # Record whether the kernel and the container's seccomp profile allow

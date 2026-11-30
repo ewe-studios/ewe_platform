@@ -109,9 +109,27 @@ Its Todo and Linux preload results remain open.
 
 The macOS CI runner selects the shared target and prepares the Todo browser receipt before host tests.
 Four WebAssembly package builds complete and the debug receipt is present.
-All 25 executable host tests pass. Rustdoc fails at the existing pinned macOS toolchain issue.
+All 25 executable host tests pass. The combined command fails in Rustdoc with E0463.
+The separate Todo `--doc` command exits zero and finds no documentation tests.
+A repeated combined command reproduces E0463 after all 25 executable tests pass.
+The issue is closed. The separate command still provides a workaround.
 [Toolchain issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+
+The continuation Linux CI package job passes the new browser profile fixture in both feature variants.
+It records 43 default integration tests and 44 tests with the Cloudflare Objects feature.
+[Continuation CI package job](https://github.com/ewe-studios/ewe_platform/actions/runs/46358071110/job/141649669909)
 
 The CI runner prepares compact browser assets for the release and agent Cargo profiles.
 The agent profile inherits release. The user acceptance test profile inherits development.
 A CLI fixture passes for all three profiles. It checks the receipt option and preparation order.
+
+The first Linux NativeAPIs job reaches the preload test targets after the lifetime correction.
+Its all-target lint fails on an explicit drop of a single-thread executor guard.
+That failure skips the two exact preload commands.
+[First Linux NativeAPIs job](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629941124)
+
+The test now ends the guard's scope while the file system remains alive.
+The focused guard test and all-target HTTP object-store lint pass on macOS.
+The workflow checks both exact preload commands before the all-target lint.
+Actionlint passes. The exact Linux results remain open.
+[Guard scope issue 1431](https://github.com/ewe-studios/ewe_platform/issues/1431)

@@ -155,15 +155,17 @@ fn error_stack_trace_preserved() {
 #[serial_test::serial]
 #[tracing_test::traced_test]
 fn pool_guard_dropped_cleanly() {
-    let guard = init_pool();
-    let sync = SyncFs::new(MemoryFs::new(foundation_context::Ctx::fixed(
-        std::sync::Arc::new(foundation_context::MonotonicClock::new()),
-    )));
+    // Keep the file system alive after the executor guard leaves its scope.
+    let _sync = {
+        let _guard = init_pool();
+        let sync = SyncFs::new(MemoryFs::new(foundation_context::Ctx::fixed(
+            std::sync::Arc::new(foundation_context::MonotonicClock::new()),
+        )));
 
-    sync.mkdir("/before").unwrap();
-    sync.write_file("/before/a.txt", b"data").unwrap();
-    assert!(sync.exists("/before").unwrap());
-    assert!(sync.exists("/before/a.txt").unwrap());
-
-    drop(guard);
+        sync.mkdir("/before").unwrap();
+        sync.write_file("/before/a.txt", b"data").unwrap();
+        assert!(sync.exists("/before").unwrap());
+        assert!(sync.exists("/before/a.txt").unwrap());
+        sync
+    };
 }
