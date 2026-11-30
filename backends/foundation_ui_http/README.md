@@ -1,5 +1,7 @@
 # Foundation view routes
 
+[Crate manual](doc/index.md)
+
 This crate serves a Foundation view over the Hypertext Transfer Protocol (HTTP).
 The handler chooses the response from the request and its application services.
 

@@ -1,5 +1,7 @@
 # Foundation UI over Connect
 
+[Crate manual](doc/index.md)
+
 Connect is a remote procedure call (RPC) protocol. An application defines its messages and procedures in Protocol Buffers (Protobuf).
 Swift, Kotlin and browser clients can use their own network sessions. Rust encodes and decodes each application message.
 
@@ -32,7 +34,7 @@ let reply = client.get_todo(RpcCtx::client(ctx), Request::new(request)).await?;
 ```
 
 Start the data-only example service with this command. It serves the identifier in the examples above with the title `Buy milk`.
-Its router registers only the generated data procedure.
+Its router registers only the generated data procedure. Complete the browser preparation first. [Todo setup](../../examples/ui_todo/README.md#run-the-example)
 
 ```sh
 cargo run --profile uat -p ui_todo --example todo_data_fixture -- 127.0.0.1:8180

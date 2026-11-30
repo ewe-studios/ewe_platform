@@ -1,5 +1,7 @@
 # Local graphics
 
+[Crate manual](doc/index.md)
+
 A graphics processing unit (GPU) runs computation and draws images. The host owns this optional service.
 A shader is a program that runs on the GPU. A surface presents its output to one view.
 The service keeps one device and one command queue on their owning thread or browser event loop.
