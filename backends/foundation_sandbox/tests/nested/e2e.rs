@@ -223,7 +223,38 @@ fn create_parent(setup: &Setup) -> SandboxId {
     let parent = crate::pool::block_on(setup.manager.create(parent_spec()))
         .expect("the parent container starts");
     setup.guard.track(&parent);
+    if parent_can_control(setup, &parent) == Some(false) {
+        // The create succeeds, so the failure is inside the parent's probe.
+        // The reports name the failed check; the create error does not.
+        print_parent_probe(setup, &parent);
+    }
     parent.id().clone()
+}
+
+/// Prints the probe reports of a parent whose slave cannot control.
+fn print_parent_probe(setup: &Setup, parent: &SandboxId) {
+    let path = setup
+        .host
+        .config
+        .state_dir
+        .join(parent.as_str())
+        .join("slave.sock");
+    let client = match SandboxRpcClient::connect(
+        setup.ctx.clone(),
+        ConnectAddr::Unix(path),
+        foundation_sandbox::shared::limits::SandboxLimits::default(),
+    ) {
+        Ok(client) => client,
+        Err(error) => {
+            eprintln!("the parent's slave client did not connect: {error}");
+            return;
+        }
+    };
+    match crate::pool::block_on(client.probe()) {
+        Ok(reports) => eprintln!("the parent's slave probe reports: {reports:?}"),
+        // A slave that built no control role serves `NotFound` here.
+        Err(error) => eprintln!("the parent's slave probe failed: {error}"),
+    }
 }
 
 /// Whether a container with this name exists on the Engine.
