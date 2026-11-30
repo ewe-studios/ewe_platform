@@ -31,9 +31,10 @@ The additional package and entry-point checks remain a separate gate.
 
 ## Additional native package checks
 
-The scoped audit at `35c32d0d4` waits for an Ubuntu runner for its plan.
-The plan must finish before a Windows runner can start the Native UI package tests.
-[Scoped package audit](https://github.com/ewe-studios/ewe_platform/actions/runs/46292103431)
+The scoped audit at `35c32d0d4` passes on Windows Server 2025.
+The User Acceptance Testing (UAT) recipe for `foundation_ui_native` passes the default, `app`, and `tasks` settings.
+The `tasks` setting passes all 41 integration tests and one documentation test. One documentation example is ignored.
+[Native UI Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/46292103431/job/141450130544)
 
 The configured Windows recipes still exclude the macro and platform packages.
 The macro package cites [issue 531](https://github.com/ewe-studios/ewe_platform/issues/531).

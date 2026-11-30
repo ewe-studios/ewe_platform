@@ -94,7 +94,8 @@ Keep the bootstrap item open until the verified first stage and the approved gue
 ## Completion
 
 - [x] Record the native Windows `foundation_tasks` package suites.
-- [ ] Record the remaining native Windows package and entry-point checks.
+- [x] Record the native Windows `foundation_ui_native` package with the `tasks` feature.
+- [ ] Record the native Windows macro and platform packages and platform entry-point checks.
 - [ ] Record command execution and first-stage runner proof from a fresh Windows guest.
 
 Record results in [progress](progress.md). Record the cause and native rerun of each failure.
