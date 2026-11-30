@@ -2041,6 +2041,12 @@ enter a user namespace: inside it the TAP check sees the new user namespace
 only. The CI grants the file capabilities with `sudo setcap` on the helper and
 prints `getcap`.
 
+**A child does not inherit the file capability.** The helper starts
+Firecracker as another program, and capabilities do not pass across `exec`
+without the ambient set. The TAP attach also checks `CAP_NET_ADMIN`, so the CI
+grants `cap_net_admin` to the Firecracker program as well. A root helper needs
+no grant for the child: the child is root.
+
 **Logs.** The helper inherited the guest console as its standard error, so a
 refused step and the guest kernel wrote to one file in one stream. The helper
 now writes standard error to `helper.log`. The typed start error carries its

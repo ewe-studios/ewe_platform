@@ -726,9 +726,9 @@ usable and added a start report, and the report showed the real causes.
   address-resolution-protocol (ARP) tables, so a dead link reports the guest
   state instead of consuming the call deadline.
 
-The last run is 46435675997: 368 passed and 2 failed (`e2e_host_network` and
-`unpack_writes_park_on_a_slow_reader`). The next run measures the two changes
-above.
+The last run was 46435675997: 368 passed and 2 failed (`e2e_host_network`
+and `unpack_writes_park_on_a_slow_reader`). Run 46446074016 measures the two
+changes above.
 
 The pull request is #1436.
 
