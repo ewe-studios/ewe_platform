@@ -830,3 +830,10 @@ The hosted verification-only job passes at `b3a463db4` on the published default 
 It builds seven packages and checks the archive checksum before extraction into an empty directory.
 Six executables answer their help command. The protocol compiler generates source, and Keychain serves its configuration.
 The run uploads no artifacts and skips publication and release attachment. [Hosted verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46291237381/job/141435096098)
+
+### Run Durable conformance with the configured Cargo target
+
+The hosted Durable gate passes at `d0769beb45` with the configured Cargo target.
+It passes 53 live object-store tests, 338 reference server cases, and 267 reference client cases.
+The two upstream client skips remain. The local encoding coverage and both cross-direction tests pass.
+[Hosted Durable conformance](https://github.com/ewe-studios/ewe_platform/actions/runs/46349270553/job/141618947518)

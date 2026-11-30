@@ -598,3 +598,10 @@ Cargo reports that warning during archive verification. [Issue 1365](https://git
 Cargo metadata lists executable targets even when their required features are disabled.
 Enable each selected target’s package-qualified features before building the archive.
 The hosted check extracts the archive into a clean directory and exercises all eight executables. [Issue 1403](https://github.com/ewe-studios/ewe_platform/issues/1403)
+
+### Resolve the configured Cargo target before running conformance
+
+The old Durable script references a target variable after its assignment is removed.
+The server never starts, so all reference requests fail with a refused connection.
+Use Cargo metadata to resolve the configured build directory and build both examples with the same profile.
+Check the server process and its response before starting the reference suites. [Issue 1412](https://github.com/ewe-studios/ewe_platform/issues/1412)
