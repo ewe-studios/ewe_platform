@@ -1,7 +1,7 @@
 ---
 feature: "Starter walkthroughs"
 description: "Specify small browser, native, and direct-use exercises with observable results."
-status: "pending"
+status: "in-progress"
 priority: "medium"
 depends_on: ["01-crate-manuals"]
 created: 2026-11-30
@@ -19,6 +19,11 @@ tasks:
 
 A developer starts with a small example and sees a named part of a screen change.
 The developer can follow configuration, build, and runtime steps across a host boundary.
+
+## Approval
+
+The owner approves implementation of this plan on 30 November 2026.
+Use the current templates and capture the result from the actual walkthrough.
 
 ## Story
 

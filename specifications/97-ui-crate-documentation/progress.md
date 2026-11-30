@@ -4,4 +4,5 @@
 - The plan records source references, starter walkthroughs, and acceptance checks.
 - The source review checks all fourteen package names and the paths to current interfaces.
 - The draft link check covers all eight specification files.
-- Next, obtain owner approval and start the manuals.
+- The owner approves implementation on 30 November 2026.
+- In progress, write the manuals and check the walkthroughs.
