@@ -93,8 +93,10 @@ fn prepare_image(host: &SlaveHost, request: &PrepareRequest) -> SandboxResult<(R
         }
     }
 
-    // Step 3: the kernel file systems.
-    for (source, target) in [("proc", "/proc"), ("sysfs", "/sys"), ("dev", "/dev")] {
+    // Step 3: the kernel file systems. A bind mount names the mounted source
+    // path, so the source is `/proc`, `/sys` or `/dev`, not the file system
+    // type.
+    for (source, target) in [("/proc", "/proc"), ("/sys", "/sys"), ("/dev", "/dev")] {
         let target = join_guest(&root, target);
         // The overlay makes a missing mount point; the read-only root fails on
         // one, because its own write is refused.
