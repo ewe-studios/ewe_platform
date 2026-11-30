@@ -1316,3 +1316,9 @@ The two example builds ran with `CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm`. The mi
 sets the dev profile to Cranelift, which has no wasm32 backend, so the plain command fails
 with "Support for this target has not been implemented yet". `cargo check` is unaffected
 because it emits metadata only. This is a local environment gap, not an example defect.
+
+The Linux master run that filed #1413 to #1416 shows the same crates green apart from
+those themes. At the last update of this sweep, these sets still waited on the shared `uat`
+lock: `foundation_ui_native` (`""`, `app`, `tasks`), `foundation_http` (`""`, `multi,quic`),
+`foundation_netio` (`quic`), the seven macOS sets of `foundation_nativeapis` and
+`foundation_sandbox`, and the `foundation_ai` and `foundation_agent_rpc` `gguf` sets.
