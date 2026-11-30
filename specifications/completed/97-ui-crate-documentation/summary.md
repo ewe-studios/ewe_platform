@@ -1,6 +1,6 @@
 # Specification 97 handoff
 
-Updated 30 November 2026. This page records the completed work and open follow-up checks.
+Updated 30 November 2026. This page records the completed work and related issues.
 
 ## Workspace and approval
 
@@ -22,7 +22,7 @@ Updated 30 November 2026. This page records the completed work and open follow-u
 - The on-device iOS starter shows `0` with the Todo server stopped. The count becomes `1` after Increment.
   The simulator build selects LLVM after Cranelift rejects the target. [Issue 1458](https://github.com/ewe-studios/ewe_platform/issues/1458)
 - The public registry lacks `foundation_resources` version `0.2.0`. All four public mobile builds stop before packaging.
-  Keep this release check separate from device results with checkout dependencies. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
+  The owner accepts the checkout results as final. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440) tracks crate publication.
 
 ## Work owners and evidence
 
@@ -42,9 +42,9 @@ The initial Cranelift failure is in `FieldNotesLocal-ios-build.log`.
 The isolated Todo receipt logs are under `/Volumes/Outside/tmp/ewe-spec97-todo-receipt.wTRpmn`.
 The recorded evidence confirms the server build and start after receipt preparation.
 
-## Follow-up checks
+## Related follow-up
 
-Repeat the public build after the resource crate release. The checkout exercises pass on all documented starter hosts.
+The checkout exercises pass on all documented starter hosts. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440) tracks crate publication.
 Read the [completion report](REPORT.md) and [implementation pull request](https://github.com/ewe-studios/ewe_platform/pull/1441).
 
 Use the shared Mac Cargo target at `/Volumes/Outside/cargo-target`. Wait for its lock.

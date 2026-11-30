@@ -22,3 +22,4 @@
 - The generated Android server starter builds with the checkout resource crate. The renderer shows the new count after Refresh.
 - Use LLVM for the iOS simulator when the checkout selects Cranelift. The backend rejects the simulator target. [Issue 1458](https://github.com/ewe-studios/ewe_platform/issues/1458)
 - A checksum-verified Swift release cache lets Xcode build with the same package when the public download stalls.
+- The owner accepts the checkout results as final. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440) tracks crate publication.

@@ -23,5 +23,5 @@ The [verification record](VERIFICATION.md) gives the commands, platforms, and ob
 ## Follow-up
 
 The documented checkout paths supplied the starter dependencies for these checks.
-Repeat the public registry builds when the resource crate release is available. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
+The owner accepts the checkout results as final. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440) tracks crate publication.
 The component tabs use Enter. [Issue 1450](https://github.com/ewe-studios/ewe_platform/issues/1450)

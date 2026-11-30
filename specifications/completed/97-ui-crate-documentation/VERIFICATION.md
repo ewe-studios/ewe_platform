@@ -145,6 +145,5 @@ It runs `ewe_ui build --target ios` and stages both the simulator and device lib
 Cranelift rejects the simulator target with this configuration. [Issue 1458](https://github.com/ewe-studios/ewe_platform/issues/1458)
 
 The checkout paths give a runnable web starter and four native checks. [Server-backed Android](../../../backends/foundation_ui_native/doc/getting-started/index.md#use-checkout-resources-on-android) · [On-device Android](../../../backends/foundation_ui_native/doc/getting-started/index.md#build-the-on-device-android-starter-from-a-checkout) · [Server-backed iOS](../../../backends/foundation_ui_native/doc/getting-started/index.md#use-checkout-resources-on-ios) · [On-device iOS](../../../backends/foundation_ui_native/doc/getting-started/index.md#build-the-on-device-ios-starter-from-a-checkout)
-Repeat the public-registry builds when the crate becomes available.
-The missing public crate release stops public builds before packaging. The documented checkout builds supply the observed results.
-[Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
+The public registry builds stopped before packaging because the pinned crate was unavailable during verification.
+The owner accepts the checkout results as final. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440) tracks crate publication.
