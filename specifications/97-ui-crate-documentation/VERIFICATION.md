@@ -18,6 +18,7 @@
 The [shared crate review](https://github.com/ewe-studios/ewe_platform/commit/4dfe05f96) covers the Wasm guest and browser crates, runtime, wire, traits, components, and theme.
 Its existing guest and renderer suites passed 38 tests. The guest returned `42`.
 The named update reached `1` from `0`. The sibling remained **Entries**.
+The workspace runtime suite passed 14 template and action dispatch tests with `action-server`.
 The runtime, wire, traits, and theme snippets use the selected cached library builds.
 The [transport and graphics review](https://github.com/ewe-studios/ewe_platform/commit/97417f790) covers three other manuals.
 Prior Linux jobs passed the linked [HTTP full-view check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944278),

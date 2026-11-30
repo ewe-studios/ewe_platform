@@ -63,47 +63,9 @@ Use the [project guide](../../../../backends/foundation_ui_project/doc/getting-s
 
 ## Apply a named update
 
-Use the [shared runtime](../../../../backends/foundation_ui_runtime/doc/usage/index.md#apply-a-named-update) in an application with a registered action.
-Enable the runtime action feature for your host. For example, use `action-mobile` with the on-device Rust host.
-The initial view contains these two text elements.
-
-```rust
-use foundation_ui_runtime::html;
-
-let view = html! {
-    <Stack>
-        <Text id="entry-count">0</Text>
-        <Text id="unit-label">Entries</Text>
-    </Stack>
-};
-```
-
-Use this function in the action after the application updates the count.
-It sends the new text to the view that receives the action reply.
-
-```rust
-use foundation_ui_runtime::{
-    action::{ActionResult, Context},
-    html,
-    view::{place, PlacementKind, Target},
-};
-
-fn update_entry_count(ctx: &Context, count: u32) -> ActionResult {
-    place(
-        ctx,
-        ctx.receiver(),
-        PlacementKind::Swap,
-        Target::from("#entry-count"),
-        None,
-        Some(html! { <Text id="entry-count">{count.to_string()}</Text> }),
-        None::<&()>,
-    )
-}
-```
-
-Invoke the action once so it calls `update_entry_count(ctx, 1)`.
-The output changes to `1`. The sibling still shows **Entries**.
-The replacement retains its `id` so the next action can update the same element.
+Run the [named count exercise](../../../../backends/foundation_ui_runtime/doc/getting-started/index.md#replace-one-named-count).
+The exercise uses `id="entry-count"` in the view and targets it with `#entry-count`.
+Follow the action through the receiving view and check that the count changes to `1`. The sibling still shows **Entries**.
 
 ## Check another lower-level interface
 
