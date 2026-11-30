@@ -700,8 +700,6 @@ container-options = "--security-opt seccomp=unconfined"
 
 [packages.foundation_proxy]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-macos-tests = "none"
-macos-reason = "Known bug on macOS: #523: the h3 CPU test reads /proc/self/task, which macOS does not have. Remove this opt-out when the issue is fixed."
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
 # `quic` adds the HTTP/3 front end (F19) and its suites (tests/h3_*). No run
