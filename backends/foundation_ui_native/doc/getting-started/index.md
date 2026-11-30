@@ -6,13 +6,30 @@ Use a simulator or emulator for this walkthrough.
 
 ## Server-backed screen
 
-Start the [Todo service](../../../../examples/ui_todo/README.md#run-the-example) with an empty database.
-Pass `--store` with a new database path. Use `127.0.0.1:8180` on Android or `127.0.0.1:8080` on iOS.
-Prepare the browser assets first, even when the client is native.
+### Configure the application service
 
-On the Android emulator, the generated host uses `http://10.0.2.2:8180/`.
-On the iOS simulator, it uses `http://127.0.0.1:8080`. Set `EWE_SERVER` in the Xcode scheme to supply another address.
-See the generated Android and iOS readmes for endpoint settings and platform checks.
+The generated screen uses Hypertext Transfer Protocol (HTTP).
+It posts a capability request and action events to `/action`. It loads the initial view from `GET /open-count`.
+The action registry exposes `refresh_count`. The initial view binds its **Refresh** control to `server:refresh_count`.
+
+For your application, mount a view handler and an action registry in your server.
+The handler returns a full view frame. The action registry answers capability requests and returns action frames.
+Use the [view and action route guide](../../../foundation_ui_http/doc/usage/index.md).
+Set the initial route and action names in the generated host to match your service.
+Edit `android/app/src/main/kotlin/ewe/starter/MainActivity.kt` or `ios/App/App.swift`.
+
+### Use the Todo service as a fixture
+
+The [Todo service](../../../../examples/ui_todo/README.md#run-the-example) supplies the expected initial view and refresh action.
+Prepare its browser files from the repository root before building the server.
+Start it with `--store` and a new database path. Use the address for your target.
+
+| Target | Service address on the computer | Default address in the starter |
+| --- | --- | --- |
+| Android emulator | `127.0.0.1:8180` | `http://10.0.2.2:8180/` |
+| iOS simulator | `127.0.0.1:8080` | `http://127.0.0.1:8080` |
+
+### Run and check the screen
 
 From `FieldNotesRemote`, list the device and run the project.
 
@@ -27,6 +44,25 @@ Use only the commands for your platform. Replace the identifier with the device 
 The screen loads the open count from `/open-count`. Confirm the initial count is `0`.
 From the Todo browser page, add one entry. Tap **Refresh** on the native screen.
 The `server:refresh_count` action returns the new count of `1`.
+
+### Set another endpoint
+
+On iOS, set `EWE_SERVER` in the Xcode scheme environment and run from that scheme.
+The generated debug settings permit plain HTTP to `127.0.0.1`. Use secure HTTP for other addresses.
+
+On Android, the default launch from `ewe_ui run` does not take a service address.
+After the command installs the app, use the Android Debug Bridge (ADB) to launch it with the `server` string extra.
+
+```sh
+adb devices
+adb -s SERIAL shell am start -S -n com.example.fieldnotes.remote/.MainActivity \
+  --es server 'https://notes.example.com/'
+```
+
+Replace `SERIAL` with the emulator serial and the example address with your service.
+The generated network settings permit plain HTTP at `10.0.2.2`. Use secure HTTP at other addresses.
+See the [Android host template](../../../../backends/foundation_ui_project/templates/android-app/server/app/src/main/kotlin/ewe/starter/MainActivity.kt)
+and [iOS host template](../../../../backends/foundation_ui_project/templates/ios-app/server/App/App.swift).
 
 ## On-device screen
 
