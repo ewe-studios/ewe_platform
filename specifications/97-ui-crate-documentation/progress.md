@@ -13,5 +13,6 @@
 - The public crate pin blocks generated web and mobile builds. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
 - The [verification record](VERIFICATION.md) gives current output and links to prior platform runs.
 - Feature 01 is complete. The audit confirms all 14 worked operations and source links.
-- Feature 02 remains open. The current Android and iOS device results still need evidence.
+- The checkout-backed Android server starter passes the refresh check. It shows `0`, then `1`.
+- Feature 02 remains open. The server-backed iOS run and both on-device runs still need current evidence.
 - Repeat the public registry builds after the release in issue 1440.

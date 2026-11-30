@@ -6,7 +6,8 @@ Run the application on an Android emulator or an iOS simulator.
 
 Both generated projects need the versions in their Cargo files.
 The registry build needs `foundation_resources` version `0.2.0`, which is pending release. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
-While that version is pending, use the [native Todo hosts](#follow-a-full-example) from the repository checkout to exercise the same host choices.
+While that version is pending, try the [Android server starter with checkout resources](#use-checkout-resources-on-android).
+The [native Todo hosts](#follow-a-full-example) also exercise both host choices from the repository checkout.
 
 ## Server-backed screen
 
@@ -53,6 +54,27 @@ From the Todo browser page, add one entry. Tap **Refresh** on the native screen.
 The host sends `server:refresh_count` in a raw action frame with `POST /action` and the same hello header.
 The server counts the open entries and returns a full view with the same four-byte length prefix.
 The host replaces the screen. The count now shows `1`.
+
+### Use checkout resources on Android
+
+In `FieldNotesRemote/application/Cargo.toml`, add this table. Substitute the absolute path to the checkout that built your `ewe_ui`.
+
+```toml
+[patch.crates-io]
+foundation_resources = { path = "/path/to/ewe_platform/backends/foundation_resources" }
+```
+
+Run these commands from `FieldNotesRemote`. Use the emulator serial that `adb devices` lists.
+
+```sh
+EWE_RESOURCE_CARGO_PROFILE=uat CARGO_PROFILE_UAT_INHERITS=dev \
+  ewe_ui build --target android
+adb -s EMULATOR_SERIAL install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -s EMULATOR_SERIAL shell am start -S -n com.example.fieldnotes.remote/.MainActivity
+```
+
+The build uses the checkout resource crate. The build profile settings select the same resource build as the repository.
+Start Todo on port 8180 and follow the [count check](#run-and-check-the-screen).
 
 ### Set another endpoint
 

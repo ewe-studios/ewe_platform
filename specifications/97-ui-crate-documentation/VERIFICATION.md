@@ -12,8 +12,8 @@
 
 - Check all 14 package paths against their Cargo manifests. Follow each readme to the manual index, the starter, and the direct-use guide.
 - Check relative links, headings, and whitespace in the full documentation change.
-  The integrated check covers 71 Markdown files and 717 relative links.
-  It follows 135 `Doc` links and checks 62 published pages for test links and test commands.
+  The integrated check covers 71 Markdown files and 721 relative links.
+  It follows 136 `Doc` links and checks 62 published pages for test links and test commands.
 - Compare feature names and host choices to the public interfaces on master.
 - Verify one second-level `Why` heading and one Rust application excerpt in each readme.
 - Follow each `Doc` link to its page or section. Keep test commands and links in the verification record.
@@ -130,12 +130,13 @@ Those records use the revisions and devices named there.
 | Case | Status | Evidence or remaining check |
 | --- | --- | --- |
 | A1. Open the browser starter | Pass with the documented checkout dependency | The unmodified counter displays `0` and changes to `1` in Chrome. |
-| A2. Run a native starter through a server | Open | Verify native refresh on Android and iOS. An endpoint response alone does not show the native screen result. |
+| A2. Run a native starter through a server | Android passes with checkout resources. iOS remains open. | On the Android API 36 emulator, the screen stays at `0` after the browser adds a Todo. **Refresh** then displays `1`. Verify the same sequence on iOS. |
 | A3. Run a native starter on the device | Open | Verify the local action changes the count on Android and iOS. A build alone does not show what the screen displays. |
 | A4. Inspect a small update | Pass | The named count changes to `1`. The sibling stays **Entries**. |
 | A5. Recover from a missing receipt | Pass | The first host check fails. Preparation writes the receipt. The retry builds and starts Todo. Both routes return status 200. |
 | A6. Discover a local task | Pass | Task help describes the input. The task prints `Notebook` and succeeds. |
 
-The documented checkout path gives a runnable web starter. Repeat the public-registry build when the crate becomes available.
+The documented checkout paths give a runnable web starter and a server-backed Android starter. [Android checkout steps](../../backends/foundation_ui_native/doc/getting-started/index.md#use-checkout-resources-on-android)
+Repeat the public-registry builds when the crate becomes available.
 The required public crate version blocks generated native projects before packaging. A checkout build can still prove the separate device cases.
 [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
