@@ -193,5 +193,5 @@ The operating manuals omit that step. [Issue 1429](https://github.com/ewe-studio
 - [ ] The browser and both mobile host paths give observable results.
 - [x] The named target, frame, guest, and task examples use public interfaces.
 - [x] The guide explains the application files and preparation order.
-- [ ] The verification record includes the receipt failure and recovery.
+- [x] The verification record includes the receipt failure and recovery.
 - [x] Platform evidence and any pending checks are explicit.

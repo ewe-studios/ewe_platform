@@ -12,14 +12,16 @@
 
 - Check all 14 package paths against their Cargo manifests. Follow each readme to the package index and three topic indexes.
 - Check relative links, headings, and whitespace in the full documentation change.
-  The integrated check covers 81 Markdown files and 573 relative links.
+  The integrated check covers 81 Markdown files and 574 relative links.
 - Compare feature names and host choices to the public interfaces on master.
 - Use source links in the manuals for extension owners, contract checks, and supported targets.
 
 The [shared crate review](https://github.com/ewe-studios/ewe_platform/commit/4dfe05f96) covers the Wasm guest and browser crates, runtime, wire, traits, components, and theme.
 Its existing guest and renderer suites passed 38 tests. The guest returned `42`.
 The named update reached `1` from `0`. The sibling remained **Entries**.
-The workspace runtime suite passed 14 template and action dispatch tests with `action-server`.
+Workspace tests passed with the locked `uat` profile.
+They cover 14 runtime cases, one component case, 22 trait cases, and five theme cases.
+The runtime uses `action-server`. The theme tests include `native-manifest`.
 The runtime, wire, traits, and theme snippets use the selected cached library builds.
 The [transport and graphics review](https://github.com/ewe-studios/ewe_platform/commit/97417f790) covers three other manuals.
 Prior Linux jobs passed the linked [HTTP full-view check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944278),
@@ -39,12 +41,25 @@ Review the other transport and graphics snippets against public source.
 | Web with checkout dependencies | Run the [checkout-backed test](../../bin/ewe_ui/doc/getting-started/index.md#check-the-starter-with-checkout-dependencies) with Google Chrome. | The online and offline builds made the same files. Chromium clicked **Increment** and reached `1`. |
 | Task discovery and output | Copy the [task files](../../bin/ewe_ui/doc/usage/index.md#add-a-local-task), then run task list, help, and `notes:show Notebook`. | The list and help matched the declarations. The task printed `Notebook` and exited zero. |
 | Server-backed source endpoint | Run the existing Todo server with a new database. Read `/open-count` before and after the seed task. | Both replies were EWF1 frames for the named output. The reply changed after the seed. |
-| Android and iOS device checks | List the available devices with `ewe_ui devices list`. | The command listed emulators and simulators. All four FieldNotes builds stopped before packaging. Cargo could not resolve the resource crate pin. |
-| Missing Todo receipt and recovery | Inspect the receipt reader and the recent preparation evidence. | The procedures now direct the reader to preparation. A fresh failure and retry run remains pending. |
+| Android and iOS device checks | List devices. Run `ewe_ui build --target android` and `ewe_ui build --target ios` for both generated projects. | Device listing passed. All four builds stopped before packaging with status 101. Cargo could not resolve the resource crate pin. |
+| Missing FieldNotes receipt | Run the compiled browser host build script with `EWE_BROWSER_RECEIPT` set to a new path. | The script exits with status 1. It reports the missing receipt and prints the preparation command. |
+| Missing Todo receipt and recovery | Run `cargo check --locked --profile uat -p ui_todo --bin ui_todo` from an isolated copy. | The first run exits with status 101 and prints the preparation command. Preparation writes `.ewe-browser/debug.json`. The same host check then passes. |
 
 The task run uses the shared Cargo target. The standalone task uses stable Cargo without the checkout's development compiler setting.
 The checkout web test uses local package paths and the published browser runtime package.
+The iOS check uses Xcode 27.2. The Android check uses emulator 37.3.10.
 The build uses `wasm32-unknown-unknown` with the browser feature selected. [Browser build source](../../backends/foundation_resources/src/package/browser.rs)
+
+For the Todo receipt check, use a source copy of revision `c1db98c17` with the shared local Cargo target.
+Start without a preparation receipt and use the workspace's `ewe_ui` binary.
+
+```sh
+cargo check --locked --profile uat -p ui_todo --bin ui_todo
+ewe_ui browser-prepare --manifest-path examples/ui_todo/Cargo.toml --offline
+cargo check --locked --profile uat -p ui_todo --bin ui_todo
+```
+
+The first check fails. The command prints the new receipt path, and the last check passes.
 
 ## Prior platform evidence
 
@@ -56,5 +71,4 @@ Those records use the revisions and devices named there.
 
 - Run the unmodified web starter after the release in issue 1440.
 - Repeat both FieldNotes mobile host paths on Android and iOS after the resource release.
-- Run the missing Todo receipt and recovery case with the same package and build mode.
 - Record any manual examples that still need a fresh compilation.
