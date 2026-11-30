@@ -6,7 +6,7 @@ Run the application on an Android emulator or an iOS simulator.
 
 Both generated projects need the versions in their Cargo files.
 The registry build needs `foundation_resources` version `0.2.0`, which is pending release. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
-While that version is pending, try the [Android server starter with checkout resources](#use-checkout-resources-on-android).
+While that version is pending, try Android with checkout dependencies. [Server-backed](#use-checkout-resources-on-android) · [On-device](#build-the-on-device-android-starter-from-a-checkout)
 The [native Todo hosts](#follow-a-full-example) also exercise both host choices from the repository checkout.
 
 ## Server-backed screen
@@ -104,6 +104,32 @@ Use the [native preparation commands](../../../../bin/ewe_ui/docs/operations/bui
 Open the local screen. Tap **Increment** and check that the count changes from `0` to `1`.
 The Rust entry is `native-core/src/lib.rs`. The native host calls its compiled library.
 The local counter can run with the server stopped.
+
+### Build the on-device Android starter from a checkout
+
+Add the [resource patch](#use-checkout-resources-on-android) to both `FieldNotesLocal/application/Cargo.toml` and `FieldNotesLocal/native-core/Cargo.toml`.
+In `native-core/Cargo.toml`, replace these five dependencies with paths from the same checkout.
+Keep the other dependency entries.
+
+```toml
+foundation_errstacks = { path = "/path/to/ewe_platform/backends/foundation_errstacks" }
+foundation_ui_wire = { path = "/path/to/ewe_platform/backends/foundation_ui_wire" }
+foundation_context = { path = "/path/to/ewe_platform/backends/foundation_context" }
+foundation_ui_native = { path = "/path/to/ewe_platform/backends/foundation_ui_native" }
+foundation_ui_runtime = { path = "/path/to/ewe_platform/backends/foundation_ui_runtime" }
+```
+
+Use a single checkout so the core and runtime use the same context and frame types.
+Open the generated `FieldNotesLocal/android` directory. Use the full path to the `ewe_ui` executable.
+
+```sh
+EWE_UI_BIN=/path/to/ewe_ui EWE_RESOURCE_CARGO_PROFILE=uat CARGO_PROFILE_UAT_INHERITS=dev \
+  ./gradlew :app:assembleDebug
+adb -s EMULATOR_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s EMULATOR_SERIAL shell am start -S -n com.example.fieldnotes.local/.MainActivity
+```
+
+Gradle prepares the local Rust library and resources. The installed screen shows `0`. **Increment** changes it to `1`.
 
 ## Change an on-device Todo screen
 
