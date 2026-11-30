@@ -354,7 +354,11 @@ fn a_worker_kek_decodes_hex_and_base64() {
     use base64::Engine as _;
 
     let key = [0x11u8; 32];
-    let hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
+    let hex: String = key.iter().fold(String::with_capacity(64), |mut out, byte| {
+        use std::fmt::Write as _;
+        let _ = write!(out, "{byte:02x}");
+        out
+    });
     assert_eq!(decode_archive_kek(&hex), Some(key), "64 hex characters");
     for engine in [
         &base64::engine::general_purpose::STANDARD,
