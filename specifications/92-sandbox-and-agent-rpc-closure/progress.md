@@ -1345,6 +1345,16 @@ sets the dev profile to Cranelift, which has no wasm32 backend, so the plain com
 with "Support for this target has not been implemented yet". `cargo check` is unaffected
 because it emits metadata only. This is a local environment gap, not an example defect.
 
+### The nested lockfile check
+
+`cargo run --locked --profile uat -p foundation_ci -- check-lockfiles` exits 0. It checks
+the 39 nested workspaces that carry a tracked `Cargo.lock`. Nine tracked nested manifests
+carry no lockfile, so `cargo metadata --locked` refuses to create one:
+`crates/channels`, `crates/domain`, `crates/watch_utils`, `crates/watchers`,
+`backends/foundation_jsonschema/fuzz`, and four Tauri or platform examples. The CI check
+starts from tracked `Cargo.lock` files, so it skips them. This is the intended shape for a
+library or example workspace with no lockfile, not a failure.
+
 The Linux master run that filed #1413 to #1416 shows the same crates green apart from
 those themes. Earlier in this sweep these sets waited on the shared `uat` lock:
 `foundation_ui_native` (`tasks`), `foundation_http` (`""`, `multi,quic`),
