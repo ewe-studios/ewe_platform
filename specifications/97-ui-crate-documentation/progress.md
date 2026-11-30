@@ -7,11 +7,11 @@
 - All 14 readmes explain how their package helps deliver an application in the owner's voice.
 - The FieldNotes guides cover the web starter, the mobile host choices, the named update, and a local task.
 - The Todo operations manuals link to browser preparation before server build and run.
-- The isolated Todo check fails without the receipt and passes after preparation.
+- The isolated Todo check fails without the receipt. After preparation, Todo builds, starts, and returns a count frame.
 - The first-use guides lead readers through an application or operation they can run.
 - The checkout browser test builds online and offline. The browser count reaches `1`.
 - The public crate pin blocks generated web and mobile builds. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
 - The [verification record](VERIFICATION.md) gives current output and links to prior platform runs.
 - Feature 01 is complete. The audit confirms all 14 worked operations and source links.
-- Feature 02 remains open. The required device results and the full receipt recovery run still need current evidence.
+- Feature 02 remains open. The current Android and iOS device results still need evidence.
 - Repeat the public registry builds after the release in issue 1440.

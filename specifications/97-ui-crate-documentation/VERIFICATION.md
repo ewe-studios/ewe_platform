@@ -37,7 +37,8 @@ Submitting `Hi` shows **Enter at least three characters.** and leaves the saved 
 Submitting `Trip notes` shows **Saved: Trip notes**.
 The arrow keys move focus between tabs. Enter opens the focused panel.
 Space needs a behavior fix. [Issue 1450](https://github.com/ewe-studios/ewe_platform/issues/1450)
-The [note form walkthrough](../../backends/foundation_ui_components/doc/getting-started/index.md) puts the verified form code in a browser application that already owns its mount and loader.
+The [note form walkthrough](../../backends/foundation_ui_components/doc/getting-started/index.md) uses the same form logic through the application's mounted `App`.
+The current guide replaces the standalone setup with a borrowed `App`. Its form and tabs behavior matches the browser-checked code.
 The [transport and graphics review](https://github.com/ewe-studios/ewe_platform/commit/97417f790) covers three other manuals.
 Prior Linux jobs passed the linked [HTTP full-view check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944278),
 [ConnectRPC delivery checks](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944033),
@@ -95,7 +96,7 @@ The native guide describes both device paths. The fresh device results belong to
 | Server-backed source endpoint | Run the existing Todo server with a new database. Read `/open-count` before and after the seed task. | Both replies were EWF1 frames for the named output. The reply changed after the seed. |
 | Android and iOS device checks | List devices. Run `ewe_ui build --target android` and `ewe_ui build --target ios` for both generated projects. | Device listing passed. All four builds stopped before packaging with status 101. Cargo could not resolve the resource crate pin. |
 | Missing FieldNotes receipt | Run the compiled browser host build script with `EWE_BROWSER_RECEIPT` set to a new path. | The script exits with status 1. It reports the missing receipt and prints the preparation command. |
-| Missing Todo receipt and recovery | Run `cargo check --locked --profile uat -p ui_todo --bin ui_todo` from an isolated copy. | The first run exits with status 101 and prints the preparation command. Preparation writes `.ewe-browser/debug.json`. The same host check then passes. |
+| Missing Todo receipt and recovery | Run `cargo check --locked --profile uat -p ui_todo --bin ui_todo` from an isolated copy. | The first run exits with status 101 and prints the preparation command. Preparation writes `.ewe-browser/debug.json`. The same host check and a full build pass. The resulting server starts. Its home page and count route return status 200. |
 
 The task run uses the shared Cargo target. The standalone task uses stable Cargo without the checkout's development compiler setting.
 The checkout web test uses local package paths and the published browser runtime package.
@@ -111,9 +112,12 @@ Start without a preparation receipt and use the workspace's `ewe_ui` binary.
 cargo check --locked --profile uat -p ui_todo --bin ui_todo
 ewe_ui browser-prepare --manifest-path examples/ui_todo/Cargo.toml --offline
 cargo check --locked --profile uat -p ui_todo --bin ui_todo
+cargo build --locked --profile uat -p ui_todo --bin ui_todo
 ```
 
-The first check fails. The command prints the new receipt path, and the last check passes.
+The first check fails and prints the preparation command. Preparation writes the receipt. The next check and full build pass.
+Launch the executable from the build on `127.0.0.1:0` with `--store` and a new database path.
+Open the printed address. The home page and `/open-count` return status 200. The count reply contains the EWF1 identifier.
 
 ## Prior platform evidence
 
@@ -129,7 +133,7 @@ Those records use the revisions and devices named there.
 | A2. Run a native starter through a server | Open | Verify native refresh on Android and iOS. An endpoint response alone does not show the native screen result. |
 | A3. Run a native starter on the device | Open | Verify the local action changes the count on Android and iOS. A build alone does not show what the screen displays. |
 | A4. Inspect a small update | Pass | The named count changes to `1`. The sibling stays **Entries**. |
-| A5. Recover from a missing receipt | Partial | The isolated retry passes `cargo check`. Verify a full rebuild and launch after that same preparation. |
+| A5. Recover from a missing receipt | Pass | The first host check fails. Preparation writes the receipt. The retry builds and starts Todo. Both routes return status 200. |
 | A6. Discover a local task | Pass | Task help describes the input. The task prints `Notebook` and succeeds. |
 
 The documented checkout path gives a runnable web starter. Repeat the public-registry build when the crate becomes available.

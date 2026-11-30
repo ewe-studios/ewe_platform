@@ -18,3 +18,4 @@
 - A single path entry for the resource crate lets the generated web project build from the checkout.
 - The resource example selects the same crate features in its regular and build dependencies.
 - The component tabs support Enter activation. Space remains open in [issue 1450](https://github.com/ewe-studios/ewe_platform/issues/1450).
+- The same isolated Todo source builds and serves the count frame after the missing receipt is prepared.
