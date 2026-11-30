@@ -1,6 +1,6 @@
 ---
 feature: "Sandbox follow-ups"
-status: "pending"
+status: "complete"
 priority: "medium"
 model: "sonnet"
 phase: "2"
