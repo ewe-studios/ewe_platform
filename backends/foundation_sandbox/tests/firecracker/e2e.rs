@@ -246,6 +246,10 @@ fn e2e_readonly_mode() {
     let manager = manager(&ctx, &host);
     let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
     spec.root_mode = RootMode::ReadOnly;
+    // The read-only mode cannot make a mount point; a missing work directory
+    // is a `RootSetupFailed` (feature 01, step 2b). The CI image has `/root`
+    // and no `/workspace`.
+    spec.workdir = "/root".to_string();
     let sandbox = create_spec(&host, &manager, spec);
     let denied = crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "touch /etc/x"])))
         .expect("the command runs");
