@@ -108,13 +108,13 @@ fn unpack_writes_park_on_a_slow_reader() {
     let written: Vec<Arc<AtomicU64>> = (0..WRITERS).map(|_| Arc::new(AtomicU64::new(0))).collect();
 
     // The writers fill every task worker, then park on the full pipes.
-    for index in 0..WRITERS {
+    for (index, writer_progress) in written.iter().enumerate() {
         let sessions = Arc::clone(&sessions);
         let root = root.clone();
         let completed = Arc::clone(&completed);
         let failed = Arc::clone(&failed);
         let first_bytes = Arc::clone(&first_bytes);
-        let writer_written = Arc::clone(&written[index]);
+        let writer_written = Arc::clone(writer_progress);
         let bytes = if index == 0 {
             BIG_ARCHIVE
         } else {
