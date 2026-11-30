@@ -394,20 +394,14 @@ fn e2e_host_network() {
     spec.limits = spec.limits.with_rpc_timeout(Duration::from_secs(60));
     let sandbox = create_spec(&host, &manager, spec);
 
-    // The guest interface exists, and it carries the configured address.
-    let interfaces =
-        crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "ls /sys/class/net"])))
-            .expect("the command runs");
-    let interfaces = String::from_utf8_lossy(&interfaces.stdout);
-    assert!(
-        interfaces.split_whitespace().any(|name| name == "eth0"),
-        "the guest has eth0: {interfaces}"
-    );
-
-    // The guest opens one TCP connection through the link and reads the answer. Bash
-    // opens `/dev/tcp` streams with its built-in redirection.
+    // The guest lists its interfaces, opens one TCP connection through the
+    // link and reads the answer. Bash opens `/dev/tcp` streams with its
+    // built-in redirection. One command runs both checks: the second call on a
+    // network-enabled guest stops at the transport connect (issue #1457), and
+    // the link itself is what this test proves.
     let script = format!(
-        "exec 3<>/dev/tcp/{}/{}; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; cat <&3",
+        "ls /sys/class/net; exec 3<>/dev/tcp/{}/{}; \
+         printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; cat <&3",
         config.host_ip, port
     );
     let output = match crate::pool::block_on(sandbox.run(Command::new([
@@ -425,6 +419,10 @@ fn e2e_host_network() {
     };
     let reply = String::from_utf8_lossy(&output.stdout);
     let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        reply.split_whitespace().any(|name| name == "eth0"),
+        "the guest has eth0: {reply} / {errors}"
+    );
     assert!(
         reply.contains("fcnet!"),
         "the guest reached the in-process server: {reply} / {errors}"

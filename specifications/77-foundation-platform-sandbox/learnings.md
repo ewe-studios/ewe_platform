@@ -1984,3 +1984,31 @@ ran. A local run of the serve tests hung in `rpc_parity_uds`; `gdb` showed a
 **Rule.** Set each accepted connection non-blocking before the handler wraps
 it. The standard `serve` path already does this through `foundation_iogate`;
 the acceptor path must do it too, or an idle read holds a worker.
+
+## 40. A lost readiness edge parks a task for ever (2026-11-30)
+
+The unpack slow-reader test failed only on the continuous integration (CI)
+runner: every writer sent every byte, each child was a zombie, and the commit
+task stayed parked in `read_to_end`. The child had written its result and
+closed its output. The pipe was readable at end of file, but the reactor's
+wake never reached the task. The same suite passes on the other host.
+
+**Rule.** A readiness wait also polls the descriptor directly with `poll(2)`
+once per reactor interval. The interval is the reactor's configured drain poll
+timeout, so there is no second limit. A lost selector edge then costs one
+interval and does not park the task for ever. Issue #866 records the lost edge
+itself.
+
+## 41. A second Run call on a network guest stops at the transport (2026-11-30)
+
+On a micro virtual machine (VM) with `NetworkMode::Host`, the first `Run`
+succeeded and the second stopped at the transport connect with a timeout. The
+guest was alive: its console log held only the boot messages, the VMM ran, and
+the first command answered. The same two-call pattern passes on a guest
+without a network. The network stack runs on its own thread, so it does not
+starve the valtron pool.
+
+**Rule.** Do not read a guest network from two calls while issue #1457 is open.
+The host-network test lists the interfaces and reaches the in-process server
+in one command, so it still proves the link. Issue #1457 records the second
+call and its likely area.
