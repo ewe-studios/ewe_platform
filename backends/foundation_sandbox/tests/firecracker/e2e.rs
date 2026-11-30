@@ -164,6 +164,27 @@ fn print_start_failure(host: &SandboxHost, error: &SandboxError) {
     eprintln!("--- end of the start report ---");
 }
 
+/// Prints the console and VMM log tails of one running sandbox.
+///
+/// A failed command leaves the run directory in place, so these logs hold the
+/// guest's last messages.
+fn print_sandbox_logs(host: &SandboxHost, id: &foundation_sandbox::shared::ids::SandboxId) {
+    let dir = host.config.state_dir.join(id.as_str());
+    for name in ["console.log", "vmm.log"] {
+        let path = dir.join(name);
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                let start = bytes.len().saturating_sub(8 * 1024);
+                eprintln!(
+                    "--- {name} ---\n{}--- end of {name} ---",
+                    String::from_utf8_lossy(&bytes[start..])
+                );
+            }
+            Err(error) => eprintln!("cannot read {}: {error}", path.display()),
+        }
+    }
+}
+
 #[test]
 fn e2e_command() {
     let Some((ctx, host)) = usable_host() else {
@@ -389,12 +410,19 @@ fn e2e_host_network() {
         "exec 3<>/dev/tcp/{}/{}; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; cat <&3",
         config.host_ip, port
     );
-    let output = crate::pool::block_on(sandbox.run(Command::new([
+    let output = match crate::pool::block_on(sandbox.run(Command::new([
         "bash".to_string(),
         "-c".to_string(),
         script,
-    ])))
-    .expect("the command runs");
+    ]))) {
+        Ok(output) => output,
+        Err(error) => {
+            // The first command ran, so the failure is about the guest link or
+            // the slave. The console and the VMM log name the cause.
+            print_sandbox_logs(&host, sandbox.id());
+            panic!("the command runs: {error}");
+        }
+    };
     let reply = String::from_utf8_lossy(&output.stdout);
     let errors = String::from_utf8_lossy(&output.stderr);
     assert!(

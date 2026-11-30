@@ -81,6 +81,72 @@ fn wait_for(ctx: &Ctx, timeout: Duration, condition: impl Fn() -> bool) -> bool 
     condition()
 }
 
+/// One unpack child: its process identifier and its command name.
+type UnpackChild = (u32, String);
+
+/// One test descriptor that points at a child input pipe: its number and its
+/// target.
+type HeldPipe = (i32, String);
+
+/// The unpack child processes and the test descriptors that still point at a
+/// child's input pipe.
+///
+/// A child reads until its input pipe sees end of file. If a descriptor in the
+/// test process still points at the same pipe, the writer end is open, and the
+/// child never ends. The pipe inode is the same for both ends.
+fn unpack_child_pipes() -> (Vec<UnpackChild>, Vec<HeldPipe>) {
+    let mut children = Vec::new();
+    let mut inodes = Vec::new();
+    if let Ok(entries) = std::fs::read_dir("/proc") {
+        for entry in entries.flatten() {
+            let Some(pid) = entry
+                .file_name()
+                .to_str()
+                .and_then(|text| text.parse::<u32>().ok())
+            else {
+                continue;
+            };
+            let Ok(comm) = std::fs::read(format!("/proc/{pid}/comm")) else {
+                continue;
+            };
+            let comm = String::from_utf8_lossy(&comm).trim().to_string();
+            if !comm.contains("unpack_child") {
+                continue;
+            }
+            if let Ok(input) = std::fs::read_link(format!("/proc/{pid}/fd/0")) {
+                let input = input.to_string_lossy().to_string();
+                if let Some(inode) = input.strip_prefix("pipe:[") {
+                    inodes.push(inode.trim_end_matches(']').to_string());
+                }
+            }
+            children.push((pid, comm));
+        }
+    }
+    let mut held = Vec::new();
+    if let Ok(entries) = std::fs::read_dir("/proc/self/fd") {
+        for entry in entries.flatten() {
+            let Some(fd) = entry
+                .file_name()
+                .to_str()
+                .and_then(|text| text.parse::<i32>().ok())
+            else {
+                continue;
+            };
+            let Ok(link) = std::fs::read_link(entry.path()) else {
+                continue;
+            };
+            let link = link.to_string_lossy().to_string();
+            if let Some(inode) = link.strip_prefix("pipe:[") {
+                let inode = inode.trim_end_matches(']');
+                if inodes.iter().any(|known| known == inode) {
+                    held.push((fd, link));
+                }
+            }
+        }
+    }
+    (children, held)
+}
+
 /// The writers park, so a queued task runs while the child reads nothing.
 #[test]
 fn unpack_writes_park_on_a_slow_reader() {
@@ -166,6 +232,9 @@ fn unpack_writes_park_on_a_slow_reader() {
     if !ended {
         #[cfg(feature = "testing")]
         eprintln!("the unpack sessions: {:?}", sessions.debug_sessions());
+        let (children, held) = unpack_child_pipes();
+        eprintln!("the unpack child processes: {children:?}");
+        eprintln!("the test descriptors that point at a child input: {held:?}");
     }
     assert!(
         ended,
