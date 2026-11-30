@@ -6,9 +6,9 @@
 # (feature 11), and runs the `foundation_sandbox` tests.
 #
 # The runner device decides the rule. With `/dev/kvm` the job sets
-# `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped microVM test fails the job. Without
-# it, the tests print the reason and the job passes; a hosted runner has no
-# nested virtualisation.
+# `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped microVM test fails the job. The
+# hosted runner has `/dev/kvm`; a boot failure there is a real defect. If a
+# runner ever lacks the device, the tests print the reason and the job passes.
 #
 # The Cloudflare container job is disabled while #1409 and #1221 are open. Its
 # tests pass when each one gets a fresh Worker, but the pinned local runtime
@@ -207,8 +207,8 @@ jobs:
           mise run sandbox:nested-image
 
       - name: Detect the microVM device
-        # A GitHub-hosted runner has no /dev/kvm, so the Firecracker tests skip
-        # with a reason. On a runner that has it, a skip fails the job.
+        # With /dev/kvm present, a skipped microVM test fails the job. Without
+        # it, the tests print the reason and the job passes.
         run: |
           if [ -e /dev/kvm ]; then
             echo "EWE_SANDBOX_E2E_REQUIRED=1" >> "$GITHUB_ENV"
