@@ -1287,7 +1287,7 @@ The integration tests pass unless the row says otherwise. The doc-test phase of 
 | foundation_tasks | `""` | 22 pass |
 | foundation_tasks | `install,scripts` | 27 pass |
 | foundation_netio | `""` | 1380 pass (doc-tests also passed) |
-| foundation_netio | `quic` | 1554 pass (doc-tests also passed; #530 did not reproduce) |
+| foundation_netio | `quic` | 1540 pass (doc-tests also passed; #530 did not reproduce) |
 | foundation_ci | `""` | 42 pass |
 | foundation_ci | `cloudflare-objects` | 43 pass |
 | foundation_agent_rpc_dst | `""` (own workspace) | 4 pass |
