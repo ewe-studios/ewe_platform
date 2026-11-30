@@ -1251,3 +1251,58 @@ wire forwarded the model snapshots and the page appended each event.
   passes. `cargo check --manifest-path infrastructure/sandbox_worker/Cargo.toml
   --target wasm32-unknown-unknown` passes, so the wasm host still has the
   provider.
+
+## The master sweep (2026-11-30)
+
+The branch `fix/master-greens` runs the spec 92 crate test sets on macOS and fixes the red
+tests. It pulls `origin/master` at `8104e9028` and keeps the central target
+`/Volumes/Outside/cargo-target`. It runs the macOS `runs` or `macos-runs` sets with
+`--profile uat`, the wasm checks, and the wasm32 builds of the two examples.
+
+### Fixes landed
+
+- #1413 (medium, closed): the SSE whole-body cap no longer adds a buffered layer, so a peer
+  reset after a parsed event stays an error. The test
+  `sse_reset_after_data_is_an_error_not_end_of_stream` is red on master and green now. The
+  full `foundation_netio_tests` target passes 1289 tests.
+- #1414 (medium, closed): the URL trace test uses a scoped subscriber, so a parallel test
+  cannot make the global install abort. The test and its three redaction assertions pass.
+
+### Pre-existing and recorded
+
+- #1394 (low, open): every `cargo test` on this macOS host ends its doc-test phase with
+  E0463, while the integration tests pass. The cause is the pinned toolchain's split
+  metadata, not the crates of spec 92. The sweep records the exact gap and does not change
+  the code.
+- #530 (medium, open): the `foundation_netio` quic run parks after datagrams on macOS. The
+  `macos-tests = "none"` opt-out names it.
+- #1392 (medium, open): a loaded host can push one blocking response-head poll past the
+  100 ms warning line. The parking test measures a single poll and can fail under the
+  concurrent-agent load of this sweep.
+
+### Results
+
+The integration tests pass unless the row says otherwise. The doc-test phase of each native
+`cargo test` fails with #1394, so a native command exits 101 while its tests pass.
+
+| Crate | Set | Result |
+|---|---|---|
+| foundation_tasks | `""` | 22 pass |
+| foundation_tasks | `install,scripts` | 27 pass |
+| foundation_netio | `""` | 1289 pass |
+| foundation_ci | `""` | 42 pass |
+| foundation_agent_rpc_dst | `""` (own workspace) | 4 pass |
+
+| Wasm check | Result |
+|---|---|
+| foundation_sandbox `""` | pass |
+| foundation_sandbox `--no-default-features` | pass |
+| foundation_sandbox `--no-default-features --features control,cloudflare` | pass |
+| foundation_ai `--no-default-features` | pass |
+| foundation_http `--no-default-features --features wasm` | pass |
+| foundation_nativeapis `""` | pass |
+| foundation_nativeapis `--no-default-features --features vfs,vfs-search` | pass |
+| foundation_nativeapis `--no-default-features --features vfs-object-wasm` | pass |
+| foundation_netio `""` | pass |
+
+The remaining sets and the two example builds are recorded in the final report of the sweep.

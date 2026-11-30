@@ -796,3 +796,24 @@ drives the future and its `wake` reaches the same consumer. A detached
   is not `Sync`, so a `Send` stream fails. The provider is wasm-only in
   practice and native tests use `multi`, so the gate is
   `any(feature = "multi", target_family = "wasm")`.
+
+## The master sweep finds two netio regressions (2026-11-30)
+
+- **A cap layer above the transport can swallow a reset.** The
+  `max_body_size` cap wrapped the SSE transport in a second
+  `SharedByteBufferStream`. The inner `read_size` then filled the outer
+  buffer, read one reset past the last data byte, and dropped the error
+  because data was available. The next read looked like a clean end of
+  stream, so the reconnecting task did not retry (#1413). The iterator
+  now counts the parsed bytes, so the transport stream passes straight to
+  the parser.
+- **A global tracing dispatcher races a parallel test.** The URL trace
+  test installed a global default subscriber. A parallel test could set
+  one first, and the install then aborted before the redaction check
+  (#1414). A scoped `tracing::subscriber::with_default` subscriber with
+  an in-memory sink removes the shared state.
+- **Doc tests fail on the pinned macOS toolchain.** Every package test
+  command ends with E0463 from the doc-test process, while the
+  integration tests pass. The cause is the pinned toolchain's split
+  metadata, not the crate. This is open issue #1394 (low). It is not
+  specific to the spec 92 crates.
