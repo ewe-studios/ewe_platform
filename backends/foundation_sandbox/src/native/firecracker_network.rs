@@ -858,8 +858,26 @@ fn helper_main() -> std::io::Result<i32> {
         .map_err(|error| step_context("copy the frames", &error))
 }
 
-/// Make a private user and network namespace, and map this user into it.
+/// Make a private network namespace for the TAP device and Firecracker.
+///
+/// A privileged helper makes the network namespace in its own user namespace.
+/// The caller grants the capability when it starts the helper: a root helper,
+/// or one with file capabilities (`CAP_SYS_ADMIN`, `CAP_NET_ADMIN`,
+/// `CAP_NET_RAW`), passes this path. The TAP creation then sees
+/// `CAP_NET_ADMIN` in the user namespace that owns the network namespace. That
+/// is the check the kernel makes, and a plain runner user does not pass it on
+/// the continuous integration (CI) runner (owner report, 2026-11-30).
+///
+/// An unprivileged helper falls back to a user namespace. The new user
+/// namespace gives it `CAP_NET_ADMIN` and `CAP_NET_RAW` over the network
+/// namespace that it makes at the same time. The helper has one thread here.
 fn make_namespace() -> std::io::Result<()> {
+    // The network namespace alone needs `CAP_SYS_ADMIN` in the current user
+    // namespace. A root helper or one with file capabilities has it.
+    // SAFETY: the flag is valid for `unshare`.
+    if unsafe { libc::unshare(libc::CLONE_NEWNET) } == 0 {
+        return Ok(());
+    }
     // Read the host user identifier before the `unshare` call. A new user
     // namespace has no identifier map yet, so `geteuid` then reports the
     // unmapped value 65534. The kernel refuses a map of that value, because
@@ -868,8 +886,6 @@ fn make_namespace() -> std::io::Result<()> {
     let uid = unsafe { libc::geteuid() };
     // SAFETY: `getegid` reads the process credential only.
     let gid = unsafe { libc::getegid() };
-    // A user namespace gives this process `CAP_NET_ADMIN` over its new network
-    // namespace, so no host privilege is needed. The helper has one thread here.
     // SAFETY: both flags are valid for `unshare`.
     if unsafe { libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET) } != 0 {
         return Err(std::io::Error::last_os_error());

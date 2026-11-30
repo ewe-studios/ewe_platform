@@ -707,6 +707,28 @@ usable and added a start report, and the report showed the real causes.
   its full size on ext4. The copy now uses `SEEK_DATA` and `SEEK_HOLE`.
 - The `path_escape` test asserted the rule before #1154 (#1435). It now keeps
   the escape cases and proves that a relative path joins the work directory.
+- The guest-network helper checked `CAP_NET_ADMIN` in a user namespace, and the
+  owner reported that the plain runner user does not pass the check
+  (2026-11-30). `make_namespace` now makes the network namespace alone when the
+  helper is root or has file capabilities, so the check sees the capability in
+  the user namespace that owns the network namespace. The unprivileged user
+  namespace stays as the fallback. The workflow builds the helper, grants
+  `cap_sys_admin,cap_net_admin,cap_net_raw+ep` with `setcap`, and prints
+  `getcap`. The helper's standard error now goes to `helper.log`, apart from the
+  guest console, and the test prints it on failure with the console head and
+  tail.
+- The unpack commit had no limit. It removed the session from the map at its
+  start, so the idle sweeper could not end it, and a child that never exits held
+  the caller for ever (rule 8). The commit now races the child result against
+  the configured idle timeout and kills the child on expiry. A test-only stage
+  map and the child kernel state show where a stuck writer is.
+- The host-network command has a 15 s time limit and prints the guest route and
+  address-resolution-protocol (ARP) tables, so a dead link reports the guest
+  state instead of consuming the call deadline.
+
+The last run is 46435675997: 368 passed and 2 failed (`e2e_host_network` and
+`unpack_writes_park_on_a_slow_reader`). The next run measures the two changes
+above.
 
 The pull request is #1436.
 

@@ -142,6 +142,16 @@ impl FcPlan {
         self.run_dir.join("console.log")
     }
 
+    /// The standard error of the `agent-fc-net` helper.
+    ///
+    /// The helper is the process that starts Firecracker, so Firecracker
+    /// inherits this stream. A helper that refuses a step writes one line with
+    /// the step name, and that line must stay apart from the guest console.
+    #[must_use]
+    pub fn helper_log(&self) -> PathBuf {
+        self.run_dir.join("helper.log")
+    }
+
     /// The VMM log path.
     #[must_use]
     pub fn vmm_log(&self) -> PathBuf {
@@ -790,7 +800,8 @@ async fn spawn(
             env: Vec::new(),
             cwd: plan.run_dir.clone(),
             stdout: plan.console_log(),
-            stderr: plan.console_log(),
+            // The helper names the step that the runner refused on this stream.
+            stderr: plan.helper_log(),
             kill_with_parent: true,
             extra_fds: vec![(FRAME_DESCRIPTOR, child_fd)],
         };
@@ -1726,11 +1737,21 @@ impl SubstrateHandle for FcHandle {
 /// separator line.
 #[must_use]
 pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8> {
-    let half = max / 2;
+    let share = max / 3;
     let mut bytes = fs
-        .tail(&run_dir.join("console.log"), half)
+        .tail(&run_dir.join("console.log"), share)
         .unwrap_or_default();
-    let vmm = fs.tail(&run_dir.join("vmm.log"), half).unwrap_or_default();
+    // The helper names the step that the runner refused, before Firecracker
+    // starts. Without this tail a TAP or packet-socket failure shows only as a
+    // missing API socket.
+    let helper = fs
+        .tail(&run_dir.join("helper.log"), share)
+        .unwrap_or_default();
+    if !helper.is_empty() {
+        bytes.extend_from_slice(b"\n--- helper.log ---\n");
+        bytes.extend_from_slice(&helper);
+    }
+    let vmm = fs.tail(&run_dir.join("vmm.log"), share).unwrap_or_default();
     if !vmm.is_empty() {
         bytes.extend_from_slice(b"\n--- vmm.log ---\n");
         bytes.extend_from_slice(&vmm);

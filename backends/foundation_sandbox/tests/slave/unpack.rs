@@ -81,19 +81,22 @@ fn wait_for(ctx: &Ctx, timeout: Duration, condition: impl Fn() -> bool) -> bool 
     condition()
 }
 
-/// One unpack child: its process identifier and its command name.
-type UnpackChild = (u32, String);
+/// One unpack child: its process identifier, its command name, its kernel
+/// state, its standard input and its standard output.
+type UnpackChild = (u32, String, String, String, String);
 
-/// One test descriptor that points at a child input pipe: its number and its
-/// target.
-type HeldPipe = (i32, String);
+/// One test descriptor that points at a child pipe: its number, its target and
+/// the unread bytes that the pipe holds.
+type HeldPipe = (i32, String, u64);
 
-/// The unpack child processes and the test descriptors that still point at a
-/// child's input pipe.
+/// The state of the unpack children and the test descriptors that still point
+/// at a child pipe.
 ///
 /// A child reads until its input pipe sees end of file. If a descriptor in the
 /// test process still points at the same pipe, the writer end is open, and the
-/// child never ends. The pipe inode is the same for both ends.
+/// child never ends. The kernel state says whether a child ended (`Z`), waits
+/// (`S`) or runs (`R`). The pipe inode is the same for both ends, and its
+/// `/proc/self/fdinfo` size is the number of unread bytes.
 fn unpack_child_pipes() -> (Vec<UnpackChild>, Vec<HeldPipe>) {
     let mut children = Vec::new();
     let mut inodes = Vec::new();
@@ -113,13 +116,22 @@ fn unpack_child_pipes() -> (Vec<UnpackChild>, Vec<HeldPipe>) {
             if !comm.contains("unpack_child") {
                 continue;
             }
-            if let Ok(input) = std::fs::read_link(format!("/proc/{pid}/fd/0")) {
-                let input = input.to_string_lossy().to_string();
-                if let Some(inode) = input.strip_prefix("pipe:[") {
-                    inodes.push(inode.trim_end_matches(']').to_string());
-                }
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+            let state = stat
+                .rsplit_once(')')
+                .and_then(|(_, rest)| rest.split_whitespace().next())
+                .unwrap_or("?")
+                .to_string();
+            let link = |fd: u32| {
+                std::fs::read_link(format!("/proc/{pid}/fd/{fd}"))
+                    .map(|path| path.to_string_lossy().to_string())
+                    .unwrap_or_else(|error| format!("<{error}>"))
+            };
+            let input = link(0);
+            if let Some(inode) = input.strip_prefix("pipe:[") {
+                inodes.push(inode.trim_end_matches(']').to_string());
             }
-            children.push((pid, comm));
+            children.push((pid, comm, state, input, link(1)));
         }
     }
     let mut held = Vec::new();
@@ -139,7 +151,16 @@ fn unpack_child_pipes() -> (Vec<UnpackChild>, Vec<HeldPipe>) {
             if let Some(inode) = link.strip_prefix("pipe:[") {
                 let inode = inode.trim_end_matches(']');
                 if inodes.iter().any(|known| known == inode) {
-                    held.push((fd, link));
+                    let unread = std::fs::read_to_string(format!("/proc/self/fdinfo/{fd}"))
+                        .ok()
+                        .and_then(|text| {
+                            text.lines().find_map(|line| {
+                                line.strip_prefix("size:")
+                                    .and_then(|value| value.trim().parse::<u64>().ok())
+                            })
+                        })
+                        .unwrap_or(0);
+                    held.push((fd, link, unread));
                 }
             }
         }
@@ -232,6 +253,11 @@ fn unpack_writes_park_on_a_slow_reader() {
     if !ended {
         #[cfg(feature = "testing")]
         eprintln!("the unpack sessions: {:?}", sessions.debug_sessions());
+        #[cfg(feature = "testing")]
+        eprintln!(
+            "the unpack commits that did not end: {:?}",
+            sessions.debug_commits()
+        );
         let (children, held) = unpack_child_pipes();
         eprintln!("the unpack child processes: {children:?}");
         eprintln!("the test descriptors that point at a child input: {held:?}");

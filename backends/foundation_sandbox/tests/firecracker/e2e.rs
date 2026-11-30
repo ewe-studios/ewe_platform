@@ -164,20 +164,30 @@ fn print_start_failure(host: &SandboxHost, error: &SandboxError) {
     eprintln!("--- end of the start report ---");
 }
 
-/// Prints the console and VMM log tails of one running sandbox.
+/// Prints the console, helper and VMM logs of one running sandbox.
 ///
 /// A failed command leaves the run directory in place, so these logs hold the
-/// guest's last messages.
+/// guest's last messages. The helper log is first: it names the step that the
+/// runner refused (a TAP device, an `AF_PACKET` socket or the program start).
 fn print_sandbox_logs(host: &SandboxHost, id: &foundation_sandbox::shared::ids::SandboxId) {
     let dir = host.config.state_dir.join(id.as_str());
-    for name in ["console.log", "vmm.log"] {
+    for name in ["helper.log", "console.log", "vmm.log"] {
         let path = dir.join(name);
         match std::fs::read(&path) {
             Ok(bytes) => {
-                let start = bytes.len().saturating_sub(8 * 1024);
+                // The console is quiet after boot; a helper error is its first
+                // line, so print the head and the tail of a long stream.
+                let tail = bytes.len().saturating_sub(8 * 1024);
+                let head = bytes.len().min(1024);
+                if tail > head {
+                    eprintln!(
+                        "--- {name} (first {head} bytes) ---\n{}",
+                        String::from_utf8_lossy(&bytes[..head])
+                    );
+                }
                 eprintln!(
                     "--- {name} ---\n{}--- end of {name} ---",
-                    String::from_utf8_lossy(&bytes[start..])
+                    String::from_utf8_lossy(&bytes[tail..])
                 );
             }
             Err(error) => eprintln!("cannot read {}: {error}", path.display()),
@@ -394,14 +404,17 @@ fn e2e_host_network() {
     spec.limits = spec.limits.with_rpc_timeout(Duration::from_secs(60));
     let sandbox = create_spec(&host, &manager, spec);
 
-    // The guest lists its interfaces, opens one TCP connection through the
-    // link and reads the answer. Bash opens `/dev/tcp` streams with its
-    // built-in redirection. One command runs both checks: the second call on a
-    // network-enabled guest stops at the transport connect (issue #1457), and
-    // the link itself is what this test proves.
+    // The guest lists its interfaces and its route and address tables, then
+    // opens one TCP connection through the link and reads the answer. Bash
+    // opens `/dev/tcp` streams with its built-in redirection. The connection
+    // has a time limit: a dead link must end the command with the state that
+    // it printed, not consume the whole call deadline. One command runs all
+    // the checks, because a network-enabled guest answered only one call on
+    // the continuous integration (CI) runner (issue #1457).
     let script = format!(
-        "ls /sys/class/net; exec 3<>/dev/tcp/{}/{}; \
-         printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; cat <&3",
+        "ls /sys/class/net; cat /proc/net/route; cat /proc/net/arp; \
+         timeout 15 bash -c 'exec 3<>/dev/tcp/{}/{}; \
+         printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'",
         config.host_ip, port
     );
     let output = match crate::pool::block_on(sandbox.run(Command::new([

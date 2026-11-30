@@ -2023,3 +2023,43 @@ integration (CI) container only.
 
 **Rule.** Read `/proc/<pid>/stat` and treat state `Z` as ended before the
 `kill` check. A live check must not count an unreaped entry.
+
+## 43. A TAP device checks the capability of the namespace owner (2026-11-30)
+
+The guest network made its TAP device in a user and network namespace. The
+owner reported that the plain continuous integration (CI) runner user does not
+pass the kernel's `CAP_NET_ADMIN` check for the TAP creation. The helper's
+first step now tries a network namespace alone. That call needs
+`CAP_SYS_ADMIN` in the current user namespace, so it succeeds for a root helper
+or one with file capabilities. The new network namespace belongs to the caller's
+user namespace, and the helper holds `CAP_NET_ADMIN` there. The unprivileged
+user and network namespace stays as the fallback, so a user with no privileges
+keeps the old path.
+
+**Rule.** A privileged helper must use its granted capability. Do not always
+enter a user namespace: inside it the TAP check sees the new user namespace
+only. The CI grants the file capabilities with `sudo setcap` on the helper and
+prints `getcap`.
+
+**Logs.** The helper inherited the guest console as its standard error, so a
+refused step and the guest kernel wrote to one file in one stream. The helper
+now writes standard error to `helper.log`. The typed start error carries its
+tail, and the host-network test prints its head and tail.
+
+## 44. A commit must keep its configured limit (2026-11-30)
+
+`UnpackSessions::commit` removed the session from the map at its start, then
+waited for the child result with no limit. The idle sweeper only visits the map,
+so it could not end that commit. A child that never exits held the caller for
+ever. The fix races the result read against the configured idle timeout and
+kills the child when the timeout passes.
+
+**Rule.** A step that leaves a collection must carry the timeout that the
+collection's sweeper would have applied. A test that waits for the step prints a
+test-only stage number, the child kernel state and the child pipes, so a slow
+child and a lost wake are different reports.
+
+**Open.** The runner reports all eight writers with every byte sent and no
+writer ended at 30 s. The local run ends in 3.2 s. The next run prints the stage
+and the child state to name the difference. The code no longer contains an
+unbounded wait on the child.

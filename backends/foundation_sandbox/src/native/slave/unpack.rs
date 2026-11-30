@@ -109,6 +109,9 @@ struct Session {
 /// The unpack sessions of one prepared slave.
 pub struct UnpackSessions {
     sessions: Mutex<HashMap<UploadId, Session>>,
+    /// The stage of each commit that has not ended, for the slow-reader test.
+    #[cfg(feature = "testing")]
+    stages: Mutex<HashMap<UploadId, u8>>,
     ctx: Ctx,
     max_sessions: usize,
     idle_timeout: std::time::Duration,
@@ -129,12 +132,63 @@ impl UnpackSessions {
     ) -> Self {
         Self {
             sessions: Mutex::new(HashMap::new()),
+            #[cfg(feature = "testing")]
+            stages: Mutex::new(HashMap::new()),
             ctx,
             max_sessions,
             idle_timeout,
             max_line_bytes,
             child_program: None,
         }
+    }
+
+    /// Records the stage of one commit, for the slow-reader test.
+    fn stage(&self, upload_id: &UploadId, stage: u8) {
+        #[cfg(feature = "testing")]
+        {
+            let mut stages = self
+                .stages
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            stages.insert(upload_id.clone(), stage);
+        }
+        #[cfg(not(feature = "testing"))]
+        let _ = (upload_id, stage);
+    }
+
+    /// Forgets the stage of an ended commit.
+    fn stage_done(&self, upload_id: &UploadId) {
+        #[cfg(feature = "testing")]
+        {
+            let mut stages = self
+                .stages
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            stages.remove(upload_id);
+        }
+        #[cfg(not(feature = "testing"))]
+        let _ = upload_id;
+    }
+
+    /// The stage of each commit that has not ended: the identifier and the
+    /// stage number. A test prints it when a writer does not end.
+    ///
+    /// Stage 1 is after the session left the map, stage 2 after the result
+    /// bytes, stage 3 after the child is reaped and stage 4 after the result
+    /// timed out. A commit that has not reached a stage has no entry.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn debug_commits(&self) -> Vec<(String, u8)> {
+        let stages = self
+            .stages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut out: Vec<(String, u8)> = stages
+            .iter()
+            .map(|(id, stage)| (id.to_string(), *stage))
+            .collect();
+        out.sort();
+        out
     }
 
     /// Runs the unpack child with another program.
@@ -354,17 +408,44 @@ impl UnpackSessions {
         }
         // Close the write end, so the child reads the end of its input.
         drop(session.stdin.take());
-        let output = read_to_end(
-            &self.ctx,
-            &session.stdout,
-            &session.stdout_ready,
-            self.max_line_bytes,
-        )
-        .await;
+        self.stage(&upload_id, 1);
+        // The idle timeout bounds the wait for the child result. The session is
+        // already out of the map, so the idle sweeper cannot end it: without
+        // this limit a child that never exits holds the caller for ever.
+        let stdout = Arc::clone(&session.stdout);
+        let stdout_ready = Arc::clone(&session.stdout_ready);
+        let ctx = self.ctx.clone();
+        let max_line_bytes = self.max_line_bytes;
+        let read =
+            Box::pin(
+                async move { read_to_end(&ctx, &stdout, &stdout_ready, max_line_bytes).await },
+            );
+        let deadline = self.ctx.clock().now() + self.idle_timeout;
+        let timer = Box::pin(foundation_core::valtron::timer::sleep_until(
+            deadline, &self.ctx,
+        ));
+        let output = match futures::future::select(read, timer).await {
+            futures::future::Either::Left((output, _)) => output,
+            futures::future::Either::Right(((), _)) => {
+                self.stage(&upload_id, 4);
+                let _ = session.child.kill();
+                let _ = session.child.wait();
+                return Err(SandboxError::Io {
+                    op: "read the unpack result".to_string(),
+                    message: format!(
+                        "the unpack child gave no result within {:?}",
+                        self.idle_timeout
+                    ),
+                }
+                .into());
+            }
+        };
+        self.stage(&upload_id, 2);
         let _status = session.child.wait().map_err(|error| SandboxError::Io {
             op: "wait for the unpack child".to_string(),
             message: error.to_string(),
         })?;
+        self.stage(&upload_id, 3);
         let output = match output {
             Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),
             Err(error) => {
@@ -381,6 +462,7 @@ impl UnpackSessions {
                 message: format!("{}: {error}", output.trim()),
             }
         })?;
+        self.stage_done(&upload_id);
         match outcome {
             ChildOutcome::Ok { entries, bytes } => Ok((entries, bytes)),
             ChildOutcome::Limit { message } => Err(slave_error(
