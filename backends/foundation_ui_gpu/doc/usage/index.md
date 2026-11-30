@@ -4,7 +4,8 @@
 
 ## Check a surface size
 
-Pass the adapter limit and the requested dimensions in physical pixels before you attach a surface.
+An adapter reports which features and sizes a graphics device supports.
+Before you attach a surface, pass the size limit and the requested dimensions in physical pixels.
 
 ```rust
 use foundation_ui_gpu::{check_surface_extent, GpuError};
@@ -30,16 +31,16 @@ async fn paint(service: &GpuService) -> Result<(), GpuError> {
 }
 ```
 
-The host presents a blue image on the active surface. Jobs return a typed error when the target is stale or suspended.
-For a custom renderer, provide a retained target with `RenderHost`. Use physical pixels for its size.
+The host shows a blue image on the active surface. A job gets an error if the target has changed or paused.
+For a new renderer, use `RenderHost` to supply a target that the renderer keeps. Give its size in physical pixels.
 Use `attach`, `resize`, and `detach` from a job on the owner. [Surface owner](../../src/surfaces.rs)
 
 ## Lend a browser device
 
-Use a secure browser context with WebGPU support. Use the existing setup and lease sequence.
-A lease gives a Rust job temporary access to the device or texture.
+Use a secure page on a browser that supports WebGPU, the browser graphics interface.
+A lease gives Rust temporary access to a device or texture. A texture is an image stored on the device.
 Pause host access before granting the lease. Resume when the return callback reports completion.
-[Browser setup](../../README.md#set-up-the-browser), [lease example](../../README.md#lend-a-browser-device), [browser fixture](../../tests/browser/connected.rs)
+[Browser setup](../../README.md#set-up-the-browser), [lease example](../../README.md#lend-a-browser-device)
 
 Call `shutdown().await` on the host service before the host exits.
 Keep graphics resources on their owner. Return application data from a job.

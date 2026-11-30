@@ -4,7 +4,8 @@
 
 ## Send a hello on a configured client
 
-Supply a generated client with a host-provided transport. Pass the current context, client capabilities, and frame limits.
+Give the generated client a transport that uses your host network session.
+Pass the context, the controls that the client supports, and the frame limits.
 The following function sends the first frame for that client.
 
 ```rust
@@ -29,13 +30,15 @@ async fn start(
 ```
 
 The hello reply contains a capabilities frame. Use `foundation_ui_runtime::network::server_capabilities` to check its status.
-The transport retains the original hello when the server accepts it. Send action frames through the same transport after acceptance.
-For browser JavaScript, enable `browser` on WebAssembly (Wasm) and construct `BrowserConnectSender` with the base address and Fetch function.
+The transport keeps the original hello if the server accepts it. Then send action frames on that transport.
+For browser JavaScript, enable `browser` on WebAssembly (Wasm).
+Pass the server base address and Fetch function to `BrowserConnectSender`.
 [Wire checks](../../src/lib.rs), [browser adapter](../../src/browser.rs)
 
 ## Register an application action service
 
-Use the application dispatcher to handle incoming action frames. On the server, register the service with the Connect router.
+Give the action dispatcher to the service. The dispatcher selects the handler for each incoming action.
+Register the service on the server router.
 
 ```rust
 use foundation_connectrpc::Router;
@@ -53,7 +56,7 @@ Mount the router handler on the generated procedure path. The same router can se
 
 ## Call an ordinary data procedure
 
-Use the existing data example to call `Todos.GetTodo` from Kotlin, Swift, or Rust.
-Prepare the Todo browser assets before building the fixture because its example requires the `server` feature.
-The example returns `Buy milk` for its documented identifier.
-[Application procedure](../../README.md#call-an-application-procedure), [build preparation](../../../../examples/ui_todo/README.md#run-the-example), [data-only server](../../../../examples/ui_todo/tests/fixtures/data_server.rs)
+Start the [Todo server](../../../../examples/ui_todo/README.md#run-the-example).
+Call its generated `TodosClient` with the identifier of a stored item.
+The server replies with the identifier and title, or `NotFound` if the item is absent.
+[Native Rust caller](../../../../examples/ui_todo/src/mobile.rs#L142-L183), [server handler](../../../../examples/ui_todo/src/server/services.rs)

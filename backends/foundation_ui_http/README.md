@@ -2,14 +2,46 @@
 
 ## Why
 
-I use a server route to show how a user interface request becomes an initial view or an update.
-The view handler and action route give me a place to install application services and return a frame.
-I can also use the live delivery path when the server needs to send later changes.
+Use a server route to return a user interface (UI) view or update.
+The server gives the handler the application services it needs.
+Use live delivery to send later changes to a client.
 
 [Crate manual](doc/index.md)
 
 This crate serves a Foundation view over the Hypertext Transfer Protocol (HTTP).
-The handler chooses the response from the request and its application services.
+The route handler reads the request and selects a response.
+A frame is an encoded Foundation view or update.
+
+## Serve Todo's open count
+
+Todo enables the UI HTTP crate's `live-stream` feature for its feed.
+The count route itself uses the base view API. This excerpt shows the complete route function and its imports.
+
+~~~rust
+use crate::TodoStore;
+use foundation_ui_http::{Response, ViewRequest};
+
+#[foundation_ui_http::get("/open-count")]
+fn count_screen(req: ViewRequest) -> Result<Response, Error> {
+    let state = req.require::<TodoStore>()?.snapshot();
+    let count = state.items.iter().filter(|item| !item.done).count();
+    Ok(Response::frame(screens::starter(count)))
+}
+~~~
+
+Here `Error` is Todo's boxed server error and `screens` is its local view module.
+The host installs the store in `app_with_context`. Its `register` function calls `router.mount(count_screen)?`.
+Run the Todo server, then request `/open-count` to receive one Foundation view frame.
+
+~~~sh
+curl --fail --dump-header /dev/stderr http://127.0.0.1:8180/open-count | xxd -l 8
+~~~
+
+Look for `application/vnd.ewe.frame` in the headers and `EWF1` in the encoded view.
+Use the [first HTTP consumer](doc/getting-started/index.md) to start a smaller server and read its response in a browser.
+[Host setup](../../examples/ui_todo/README.md#run-the-example), [count handler](../../examples/ui_todo/src/server.rs#L47-L52), [mount call](../../examples/ui_todo/src/server.rs#L129-L133)
+
+## Read application services in a route
 
 ~~~rust
 use foundation_ui_http::{get, Response, ViewError, ViewRequest};
@@ -26,27 +58,27 @@ fn initial(request: ViewRequest) -> Result<Response, ViewError> {
 
 Register the handler with `router.mount(initial)?`.
 The client receives one raw frame and replaces its own view.
-A targeted handler can queue operations on `request.render_context()` and pass that context to `Response::frame`.
+Use `request.render_context()` to collect changes for an existing view. Pass that context to `Response::frame`.
 
 Use `Response::html(tree)` for Hypertext Markup Language (HTML).
 Use `Response::json(value)` for JavaScript Object Notation (JSON).
 A handler can select different formats for different requests.
 
-For a test, construct a `ViewRequest` and keep its `session()`.
+To write a view to your own byte writer, construct a `ViewRequest` and keep its `session()`.
 Call `initial.respond(request).await?` to inspect the selected `Response`.
 Read the media type with `response.media_type()`.
 Use `session.body(response).write_body(&mut writer)?` to render to any byte writer.
 
-Install the signer and any shared node allocator in the host context before request middleware runs.
-Middleware can install verified client capabilities.
-Otherwise, the adapter reads the initial request's `x-ewe-hello` header.
-A request without either uses the current web vocabulary.
+Install the state signer and any shared node identifier allocator in the host context.
+Middleware runs before the route. It can verify and store a client's supported controls.
+If no middleware stores these details, the route reads the `x-ewe-hello` request header.
+If neither source supplies them, the route uses the current web controls.
 
 ### Serve a signed view
 
 Use `Response::frame((tree, state))` when a control in the tree contains a state marker.
-The writer signs the state with the request signer.
-The following template returns the tree and its state together.
+The writer signs the state to let the server check it on later requests.
+This template returns the view and its state together.
 
 ~~~rust
 use foundation_ui_http::Response;
@@ -58,7 +90,7 @@ fn counter(value: u32) -> Response {
 ~~~
 
 Use `request.signals()` to create reactive values for one request.
-The writer keeps the scope alive. It stabilizes the scope before writing the body.
+The writer keeps those values until it sends the body. It applies their pending changes before writing.
 
 ### Mount an action registry
 
@@ -76,7 +108,7 @@ fn app(registry: ActionRegistry) -> Result<HttpApp<Arc<dyn Serve>>, Box<dyn std:
 
 The handler accepts POST requests at `/action` and `/action/*`.
 A named path must agree with the action name inside the frame.
-The handler accepts one raw request and returns a length-prefixed reply.
+The handler reads one frame and puts its byte length before the reply frame.
 Install an `Arc<dyn ActionRequestPolicy>` in the host or middleware context to check requests before dispatch.
 
 ### Share live delivery
@@ -86,7 +118,7 @@ Each screen negotiates its own session. An action reply returns to that screen.
 Install `SubscriptionReplay` in the request context to select the streams that the caller can read.
 
 Register the same `EventDelivery` instance for GET and POST on the feed path.
-The GET opens the downstream connection. Its hello header negotiates a session.
+The GET opens a connection for server updates. Its hello header tells the server which controls the client supports.
 Use the Accept header `text/event-stream` for server-sent events or `application/primal-frame` for length-prefixed frames.
 An authenticated POST can resume one subscription on that connection.
 Set `DeliveryPrincipal` from trusted authentication middleware on both requests.

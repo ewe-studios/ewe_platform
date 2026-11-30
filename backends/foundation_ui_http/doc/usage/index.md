@@ -4,7 +4,7 @@
 
 ## Write a response before starting a server
 
-Use a native host context with its required services installed. This function exercises the same writer as a mounted route.
+Install the required services in the native host context. A mounted route uses the same writer as this function.
 
 ```rust
 use foundation_ui_http::{http, Response, ViewRequest};
@@ -21,15 +21,15 @@ fn write_view(
 }
 ```
 
-The output receives one view frame. Use the response fixture to inspect that frame in memory.
-In a route, send it through the connection writer. [Response tests](../../tests/response.rs)
+The writer sends one encoded view frame to the output. Read it with the wire crate when you need the decoded view.
+In a route, send it through the connection writer.
 
 ## Serve actions and live updates
 
 Mount `ActionRegistryRouteHandler::new(registry)` for frame actions. Install an `ActionRequestPolicy` in the trusted request context.
-The policy can reject the action before the dispatcher runs. The named route and the frame action must agree.
-The response contains a length-prefixed frame when the dispatcher returns one. [Action route tests](../../tests/action_route.rs)
+The policy can reject the action before the dispatcher chooses its handler. Use the same action name in the path and frame.
+When the handler returns a frame, the response starts with its byte length.
 
 Mount `ActionSocketRoute` for binary WebSocket actions. Pass the same dispatcher used by the Hypertext Transfer Protocol (HTTP) action route.
-For a separate feed, share the `EventDelivery` instance across its read and resume routes.
+For a separate feed, use the same `EventDelivery` for reading and resuming updates.
 Set `DeliveryPrincipal` in trusted authentication middleware for both requests. [Live delivery](../../README.md#share-live-delivery)
