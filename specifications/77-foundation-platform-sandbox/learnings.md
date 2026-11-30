@@ -2012,3 +2012,14 @@ starve the valtron pool.
 The host-network test lists the interfaces and reaches the in-process server
 in one command, so it still proves the link. Issue #1457 records the second
 call and its likely area.
+
+## 42. A zombie is not a live process (2026-11-30)
+
+The `spawn_kill_with_parent` test checked `kill(pid, 0)`, which succeeds for a
+zombie. In a container whose process identifier (PID) 1 does not reap an
+orphan, the killed grandchild stayed a zombie and the test failed. The host
+runner's init reaps it, so the failure was local and in the continuous
+integration (CI) container only.
+
+**Rule.** Read `/proc/<pid>/stat` and treat state `Z` as ended before the
+`kill` check. A live check must not count an unreaped entry.
