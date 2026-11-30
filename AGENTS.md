@@ -72,7 +72,6 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Never set another target directory. Never add a per-worktree suffix.
     When another build holds the cargo lock, wait for it.
     A GitHub runner has no such path, so it keeps `<checkout>/target`.
-    This rule overrides the per-worktree rule in the shared `.agents/AGENTS.md`.
 
 ---
 
