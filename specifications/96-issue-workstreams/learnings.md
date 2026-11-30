@@ -245,6 +245,11 @@ against a fresh Worker.
   locking enabled. Try the locks without blocking and retry with a back-off,
   so a Cargo process that holds some locks cannot deadlock the wrapper. A
   shared build-directory lock lets two doc-tests run at once.
+- Choose wrapper mode from the rustdoc arguments, not only from an environment
+  variable. One local run lost the variable for the second doctest command, and
+  the wrapper then ran its own command line. The arguments are stable, so they
+  decide. When the variable is absent, the wrapper resolves rustdoc with
+  `rustup which rustdoc`.
 - Do not hide a Docker test behind a blanket `#[ignore]`. Check the daemon at
   run time and print the skip. The ignored Docker provider test passed as soon
   as it ran (#1454).
