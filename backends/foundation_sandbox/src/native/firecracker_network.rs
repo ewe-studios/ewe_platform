@@ -822,36 +822,58 @@ impl HelperArgs {
     }
 }
 
+/// Adds the name of the failed step to an operating system error.
+///
+/// The helper reports one line on standard error. The name of the step says
+/// which call the runner refused; the number alone is ambiguous.
+fn step_context(step: &str, error: std::io::Error) -> std::io::Error {
+    std::io::Error::new(error.kind(), format!("{step}: {error}"))
+}
+
 /// The body of the helper.
 fn helper_main() -> std::io::Result<i32> {
-    let parsed = HelperArgs::parse(std::env::args().skip(1).collect())?;
-    make_namespace()?;
-    create_tap(&parsed.tap, parsed.mtu)?;
-    let (packet, interface) = open_packet_socket(&parsed.tap)?;
+    let parsed = HelperArgs::parse(std::env::args().skip(1).collect())
+        .map_err(|error| step_context("parse the arguments", error))?;
+    make_namespace().map_err(|error| step_context("make the private namespaces", error))?;
+    create_tap(&parsed.tap, parsed.mtu)
+        .map_err(|error| step_context("make the TAP device", error))?;
+    let (packet, interface) = open_packet_socket(&parsed.tap)
+        .map_err(|error| step_context("open the packet socket", error))?;
     // SAFETY: descriptor 3 is the frame channel that the control plane passed.
     let frames = unsafe { UnixDatagram::from_raw_fd(FRAME_DESCRIPTOR) };
-    frames.set_nonblocking(true)?;
+    frames
+        .set_nonblocking(true)
+        .map_err(|error| step_context("make the frame channel non-blocking", error))?;
     // The program after `--` must not inherit the channel.
     // SAFETY: the descriptor is open and owned by this process.
     if unsafe { libc::fcntl(frames.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
-        return Err(std::io::Error::last_os_error());
+        return Err(step_context(
+            "close the frame channel on exec",
+            std::io::Error::last_os_error(),
+        ));
     }
-    let mut child = spawn_program(&parsed.program, &parsed.program_args)?;
+    let mut child = spawn_program(&parsed.program, &parsed.program_args)
+        .map_err(|error| step_context("start Firecracker", error))?;
     pump_frames(packet, interface, &frames, &mut child, parsed.poll_ms)
+        .map_err(|error| step_context("copy the frames", error))
 }
 
 /// Make a private user and network namespace, and map this user into it.
 fn make_namespace() -> std::io::Result<()> {
+    // Read the host user identifier before the `unshare` call. A new user
+    // namespace has no identifier map yet, so `geteuid` then reports the
+    // unmapped value 65534. The kernel refuses a map of that value, because
+    // the caller may map only its own identifier. The write returns `EPERM`.
+    // SAFETY: `geteuid` reads the process credential only.
+    let uid = unsafe { libc::geteuid() };
+    // SAFETY: `getegid` reads the process credential only.
+    let gid = unsafe { libc::getegid() };
     // A user namespace gives this process `CAP_NET_ADMIN` over its new network
     // namespace, so no host privilege is needed. The helper has one thread here.
     // SAFETY: both flags are valid for `unshare`.
     if unsafe { libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET) } != 0 {
         return Err(std::io::Error::last_os_error());
     }
-    // SAFETY: `geteuid` reads the process credential only.
-    let uid = unsafe { libc::geteuid() };
-    // SAFETY: `getegid` reads the process credential only.
-    let gid = unsafe { libc::getegid() };
     write_control(c"/proc/self/setgroups", b"deny")?;
     write_control(c"/proc/self/uid_map", format!("0 {uid} 1\n").as_bytes())?;
     write_control(c"/proc/self/gid_map", format!("0 {gid} 1\n").as_bytes())
