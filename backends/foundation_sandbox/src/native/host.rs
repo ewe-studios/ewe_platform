@@ -566,6 +566,13 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
     #[cfg(unix)]
     if !extra_fds.is_empty() || (cfg!(target_os = "linux") && spec.kill_with_parent) {
         let kill_with_parent = spec.kill_with_parent;
+        // The process that calls `spawn`. A child that has a different parent
+        // when `pre_exec` runs lost its parent before the parent-death signal
+        // was set. A parent at process identifier 1 is normal in a micro
+        // virtual machine (VM) or a container, so the child must compare with
+        // this identifier, not with 1.
+        #[cfg(target_os = "linux")]
+        let parent = libc::pid_t::try_from(std::process::id()).unwrap_or(-1);
         // SAFETY: `pre_exec` runs in the child after `fork`, so the closure
         // must call only async-signal-safe system calls. It reads memory that
         // the parent owns and the child inherits.
@@ -584,7 +591,7 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
                     }
                     // The host process already died: no parent remains to
                     // receive the death signal.
-                    if libc::getppid() == 1 {
+                    if libc::getppid() != parent {
                         libc::_exit(1);
                     }
                 }
