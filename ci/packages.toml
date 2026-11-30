@@ -777,8 +777,6 @@ clippy-deny-warnings = true
 
 [packages.foundation_connectrpc]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-macos-tests = "none"
-macos-reason = "Known bug on macOS: #466: the blackhole dial test needs a full listen backlog to hang a connect, and macOS accepts it. Remove this opt-out when the issue is fixed."
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
 # `h3` adds the HTTP/3 suites (tests/h3_*), which no run compiled before.
