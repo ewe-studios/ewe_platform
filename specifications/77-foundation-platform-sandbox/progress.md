@@ -761,10 +761,18 @@ Run 46456829031 failed the same three tests with more detail:
   kept the pipe end open. The commit drops it before the wait.
 
 Run 46472307405 passed 369 and failed 1: `e2e_host_network`. The helper answered
-`make the private namespaces: Permission denied` because the workflow's file
-capability blocked `unshare(CLONE_NEWUSER)`. The workflow no longer grants a
-capability to the helper, and it fails if one is present; the user namespace
-gives the capability instead.
+`make the private namespaces: Permission denied` because a file capability on it
+blocked `unshare(CLONE_NEWUSER)`. The workflow now grants no capability to the
+helper, and the user namespace gives the capability instead.
+
+Run 46482053419 passed 369 and failed 1: `e2e_host_network`. The frame dumps
+showed the tap and layer 2 working: a correct ARP reply, then the guest's IPv4
+SYN to the host MAC, and no SYN-ACK. A virtio-net guest offloads the TCP
+checksum, and the packet-socket tap reads the frame before the kernel completes
+it; the stack dropped the SYN. The Ethernet device now reports
+`Checksum::Tx` (compute outbound, do not verify inbound); the IP medium keeps
+full verification. The relay and its listener run in the control plane, not in
+the namespace.
 
 The pull request is #1436.
 

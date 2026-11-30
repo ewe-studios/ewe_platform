@@ -2130,3 +2130,34 @@ table.
 
 **Rule (2).** Count the frames on both sides of every process boundary. One
 count on the control-plane side cannot tell a lost frame from an unanswered one.
+
+## 47. A virtio-net guest offloads the transport checksum (2026-12-01)
+
+Run 46482053419 showed the link working at layer 2: `in[1]` was the guest's
+address resolution protocol (ARP) request, `out[0]` was a correct ARP reply
+from 169.254.169.1, and `in[2]` was an IPv4 transmission control protocol (TCP)
+synchronize (SYN) frame sent to the host MAC. The stack sent no synchronize
+acknowledgement (SYN-ACK) and the relay accepted nothing.
+
+The cause is checksum offload. A virtio-net guest that negotiates
+`VIRTIO_NET_F_CSUM` sends TCP and UDP segments with a partial checksum and a
+virtio-net header that names where the device must complete it. Firecracker
+passes that header to the TAP. The helper reads the raw frame from an
+`AF_PACKET` socket, which sees the frame before the kernel completes the
+checksum, and the frame channel carries it unchanged. The smoltcp stack then
+verified the guest's incomplete checksum and dropped the SYN.
+
+**Fix.** An Ethernet device in this stack reports `Checksum::Tx` for IPv4, TCP,
+UDP and ICMPv4: the stack computes its own outbound checksums and does not
+verify the guest's inbound ones. The link is local and has no frame check
+sequence. The IP (WireGuard) medium keeps full verification, because its
+transport already delivers complete packets.
+
+**The relay is not on the wrong side.** The listener and the relay run in the
+control plane, outside the helper's namespace: the listener is a smoltcp
+socket, and the relay dials the host service at 127.0.0.1 from the same
+process. Only the TAP frames cross the namespace boundary.
+
+**Rule.** A frame tap that reads before the kernel's checksum handling must not
+verify transport checksums. The frame dump now prints the IPv4 addresses and,
+for TCP, the ports, flags and checksum state.

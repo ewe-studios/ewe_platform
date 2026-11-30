@@ -413,7 +413,72 @@ pub fn describe_ethernet_frame(frame: &[u8]) -> String {
             ipv4_text(&arp[24..28])
         );
     }
+    if frame[12] == 0x08 && frame[13] == 0x00 {
+        text.push_str(&ipv4_summary(&frame[14..]));
+    }
     text
+}
+
+/// One IPv4 packet as a line: the addresses, the protocol and, for TCP, the
+/// ports, the flags and the state of the transport checksum.
+fn ipv4_summary(ip: &[u8]) -> String {
+    if ip.len() < 20 || ip[0] >> 4 != 4 {
+        return format!(" ipv4 (truncated: {} bytes)", ip.len());
+    }
+    let header = usize::from(ip[0] & 0x0f) * 4;
+    let total = usize::from(u16::from_be_bytes([ip[2], ip[3]]));
+    if header < 20 || total < header || ip.len() < total {
+        return format!(" ipv4 (bad length: {} bytes, length {total})", ip.len());
+    }
+    let protocol = ip[9];
+    let mut text = format!(
+        " ipv4 {} -> {} proto={protocol}",
+        ipv4_text(&ip[12..16]),
+        ipv4_text(&ip[16..20])
+    );
+    if protocol == 6 && total >= header + 20 {
+        let tcp = &ip[header..total];
+        let source = u16::from_be_bytes([tcp[0], tcp[1]]);
+        let destination = u16::from_be_bytes([tcp[2], tcp[3]]);
+        let flags = tcp[13];
+        let checksum = u16::from_be_bytes([tcp[16], tcp[17]]);
+        let state = if tcp_checksum_is_valid(ip, header, total) {
+            "valid"
+        } else {
+            "invalid"
+        };
+        let _ = write!(
+            text,
+            " tcp {source}->{destination} flags=0x{flags:02x} csum=0x{checksum:04x} {state}"
+        );
+    }
+    text
+}
+
+/// Whether the transport checksum of one TCP segment is valid.
+///
+/// The pseudo header is the two addresses, a zero byte, the protocol and the
+/// segment length. A valid checksum makes the ones-complement sum 0xffff.
+fn tcp_checksum_is_valid(ip: &[u8], header: usize, total: usize) -> bool {
+    let tcp = &ip[header..total];
+    let mut sum: u32 = 0;
+    for word in [&ip[12..14], &ip[14..16], &ip[16..18], &ip[18..20]] {
+        sum += u32::from(u16::from_be_bytes([word[0], word[1]]));
+    }
+    sum += 6;
+    sum += u32::try_from(tcp.len()).unwrap_or(u32::MAX);
+    let mut index = 0;
+    while index + 1 < tcp.len() {
+        sum += u32::from(u16::from_be_bytes([tcp[index], tcp[index + 1]]));
+        index += 2;
+    }
+    if index < tcp.len() {
+        sum += u32::from(u16::from_be_bytes([tcp[index], 0]));
+    }
+    while sum >> 16 != 0 {
+        sum = (sum & 0xffff) + (sum >> 16);
+    }
+    sum == 0xffff
 }
 
 /// A MAC address as six hexadecimal pairs.
