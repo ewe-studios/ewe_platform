@@ -1,21 +1,14 @@
-# Getting started — zero to 100
+# Getting started
 
-This is the hands-on tour. Eight steps, each a small runnable example that builds
-on the last. By the end you can write reactive, themed, composed UI **and** drive
-a real browser from a native server. Each step links to the deep-dive doc for that
-topic.
-
-> Mental model in one line: **Rust never touches the DOM.** You build a tree, call
-> `stabilize()`, and the runtime ships a minimal batch of typed operations to the JS
-> runtime, which applies them. No virtual DOM, no diffing, no wasm-bindgen.
-
----
+Build a Rust view and apply its updates in the browser.
+The local example runs Rust in WebAssembly (Wasm). The server example sends view operations over Hypertext Transfer Protocol (HTTP).
+The browser runtime applies each operation to the document.
+Use the local project in Mode 1 to run the Rust snippets in this guide.
 
 ## 1. Hello world
 
-An `App`, one `html!` tree, one `stabilize()`. `App::new()` wires the whole stack
-(signal runtime, root scope, protocol, receiver); `app.context()` hands back the
-`(Context, receiver)` pair every reactive `html!` needs.
+Create an `App` for one view. Call `app.context()` for the signal context and the instruction receiver.
+Pass both to the template. Call `stabilize()` to send the pending instructions.
 
 ```rust
 use foundation_wasm_ui::{html, App};
@@ -23,13 +16,14 @@ use foundation_wasm_ui::{html, App};
 let app = App::new();
 let (ctx, receiver) = app.context();
 
-let _ui = html! { ctx, receiver,
+let view = html! { ctx, receiver,
     <div class="greeting"><h1>"Hello, world"</h1></div>
 };
-app.stabilize();   // builds the nodes and flushes them to JS as operations
+app.mount(view);
+app.stabilize().expect("mount the greeting");
 ```
 
-That's the whole loop: build a tree, `stabilize()`, the runtime ships the batch.
+The runtime sends the queued operations as one frame.
 
 ## 2. Reactivity
 
@@ -40,13 +34,14 @@ setter writes, **only that slot** re-renders (one `SetText`, no diffing).
 ```rust
 let (count, set_count) = ctx.signal(0i64);
 
-let _ui = html! { ctx, receiver,
+let view = html! { ctx, receiver,
     <p class="count">"Count: " {count.get()}</p>
 };
-app.stabilize();          // first paint: "Count: 0"
+app.mount(view);
+app.stabilize().expect("mount count 0");
 
 set_count.set(1);
-app.stabilize();          // exactly one SetText("1") — nothing else re-runs
+app.stabilize().expect("show count 1");
 ```
 
 Writes coalesce: several `set()`s before a `stabilize()` flush once, glitch-free.
@@ -93,12 +88,12 @@ let _ui = html! { ctx, receiver,
 };
 ```
 
-**(b) `ctx.callback`** — the escape hatch for events that carry *no* value (clicks,
-load/error). It registers a closure and returns a `Callback`:
+Use `ctx.callback` for events such as a click. It registers a closure and returns a `Callback`.
 
 ```rust
 let (count, set_count) = ctx.signal(0i64);
-let inc = ctx.callback(move |_event| set_count.set(count.get() + 1));
+let click_count = count.clone();
+let inc = ctx.callback(move |_event| set_count.set(click_count.get() + 1));
 let _ui = html! { ctx, receiver, <button primal:onclick={inc}>"+1"</button> };
 ```
 
@@ -133,7 +128,7 @@ let _ui = html! { ctx, receiver,
 };
 ```
 
-Keys identify *instances*, not data. Deep dive: **[reactivity & events](./reactivity-and-events.md#show--for)**.
+Keys identify *instances*, not data. Deep dive: **[reactivity & events](./reactivity-and-events.md)**.
 
 ## 6. Theming
 
@@ -165,11 +160,16 @@ use foundation_wasm_ui::{html, SharedInstructionReceiver};
 
 fn counter(ctx: &Context, rcv: &SharedInstructionReceiver) -> Html {
     let (count, set_count) = ctx.signal(0i64);
-    let inc = ctx.callback(move |_| set_count.set(count.get() + 1));
+    let click_count = count.clone();
+    let inc = ctx.callback(move |_| set_count.set(click_count.get() + 1));
     html! { ctx, rcv, <button primal:onclick={inc}>"Count: " {count.get()}</button> }
 }
 
-let _ui = html! { ctx, receiver, <div>{counter(&ctx, &receiver)}</div> };
+let view = html! { ctx, receiver,
+    <div><Fragment>{counter(&ctx, &receiver)}</Fragment></div>
+};
+app.mount(view);
+app.stabilize().expect("mount the counter");
 ```
 
 For ready-made headless primitives (button, dialog, select, field, …), use
@@ -185,196 +185,329 @@ above is the same for both; only the delivery path changes.
 
 ### Mode 1: WASM in the browser (client-side)
 
-Your Rust compiles to `.wasm`, loaded by the browser. The `App` runs directly in
-the WASM sandbox — `stabilize()` flushes generated operations to the JS runtime, which
-applies them to the live DOM. **No `<mount-stream>` needed.** The WASM binary
-talks straight to `foundation-wasm-ui.js`.
+The browser loads your compiled Rust module. The Rust application mounts one counter.
+The runtime sends each update to the browser's frame reader.
 
-**The HTML page:**
+#### Create the local project
+
+Run these commands from the framework checkout. Use the new directory that the commands print.
+
+```sh
+framework="$PWD"
+project="$(mktemp -d)" && cd "$project" && mkdir src site && {
+  cp "$framework/rust-toolchain.toml" .
+  cp "$framework"/backends/foundation_wasm_ui/runtimes/*.js site/
+  cp "$framework/backends/foundation_wasm/runtime/foundation-wasm.js" site/
+  cat > Cargo.toml <<EOF
+[package]
+name = "myapp"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.uat]
+inherits = "release"
+
+[dependencies]
+foundation_signals = { path = "$framework/backends/foundation_signals" }
+foundation_ui_traits = { path = "$framework/backends/foundation_ui_traits" }
+foundation_wasm = { path = "$framework/backends/foundation_wasm", features = ["web"] }
+foundation_wasm_ui = { path = "$framework/backends/foundation_wasm_ui" }
+EOF
+  printf 'Project directory %s\n' "$project"
+}
+```
+
+#### Mount the counter from Rust
+
+Save this as `src/lib.rs`. The host calls the exported function `myapp` once.
+
+```rust
+use std::cell::RefCell;
+
+use foundation_wasm_ui::{html, install_app_bridge, App};
+
+thread_local! {
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn myapp() {
+    let app = App::new();
+    install_app_bridge(&app);
+    let (ctx, receiver) = app.context();
+
+    let (count, set_count) = ctx.signal(0i64);
+    let click_count = count.clone();
+    let inc = ctx.callback(move |_| set_count.set(click_count.get() + 1));
+    app.mount(html! { ctx, receiver,
+        <button id="local-count" primal:onclick={inc}>"Count: " {count.get()}</button>
+    });
+    app.stabilize().expect("mount the local counter");
+    APP.replace(Some(app));
+}
+```
+
+The count slot reads the original getter. The callback owns the cloned getter.
+The event bridge connects browser clicks to the Rust callback. The thread-local variable keeps the application alive after `myapp` returns.
+
+#### Load the module in the page
+
+Save this as `site/index.html`. The page installs the frame reader before it calls the Rust export.
 
 ```html
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My App</title>
+  <meta charset="utf-8">
+  <title>Local counter</title>
 </head>
 <body>
   <script type="module">
-    // The generated init() wrapper fetches the WASM, instantiates it, and wires
-    // the EWF1 frame reader for the live document.
-    import { init } from './myapp.js';
+    import { FoundationWasm } from "./foundation-wasm.js";
+    import * as ui from "./foundation-wasm-ui.js";
+    import { installFrameRuntime } from "./foundation-ui-frames.js";
 
-    await init();   // ← fetches .wasm, boots runtime, wires DOM, runs Rust entrypoint
+    const host = new FoundationWasm();
+    const dom = new ui.DomHeap({ window, document });
+    const abi = { ...host.web_abi, ...ui.domAbi(host, dom) };
+    const response = await fetch("./myapp.wasm");
+    if (!response.ok) throw new Error("Cannot load myapp.wasm: " + response.status);
+    const { instance } = await WebAssembly.instantiateStreaming(response, { abi });
+    host.init(instance);
+    installFrameRuntime(ui);
+    ui.registerWasmApp(host);
+    instance.exports.myapp();
   </script>
 </body>
 </html>
 ```
 
-**The Rust entrypoint** (`src/lib.rs`):
+Build and serve the example from its project directory.
 
-```rust
-use foundation_wasm_ui::{html, App};
-use foundation_macros::wasm_bin;
-
-// The #[wasm_bin] attribute marks this as a main-thread WASM entrypoint.
-// ewe-wasm-bundle generates the JS wrapper that calls `myapp()`.
-#[wasm_bin]
-pub fn myapp() {
-    let app = App::new();
-    let (ctx, receiver) = app.context();
-
-    let (count, set_count) = ctx.signal(0i64);
-    let inc = ctx.callback(move |_| set_count.set(count.get() + 1));
-
-    // mount() appends the tree to <body> — no <mount-stream> needed,
-    // the WASM runtime applies operations directly to the live document.
-    app.mount(html! { ctx, receiver,
-        <button primal:onclick={inc}>"Count: " {count.get()}</button>
-    });
-    app.stabilize();
-}
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --profile uat --target wasm32-unknown-unknown
+target="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+cp "$target/wasm32-unknown-unknown/uat/myapp.wasm" site/
+python3 -m http.server 8182 --bind 127.0.0.1 --directory site
 ```
 
-**What files the browser needs:**
-
-| File | Where it comes from | Purpose |
-|------|---------------------|---------|
-| `index.html` | you write it | Bootstrap page |
-| `myapp.wasm` | `ewe-wasm-bundle build` output | Your compiled Rust |
-| `myapp.js` | generated by `ewe-wasm-bundle` | WASM loader + `init()` |
-| `foundation-wasm-ui.js` | `backends/foundation_wasm_ui/runtimes/` or `embedded` module | DOM runtime (applicator, events, `registerWasmApp`) |
-| `foundation-wasm.js` | `backends/foundation_wasm/runtimes/` or `embedded` module | Core ABI (memory, transport, `FoundationWasm`) |
-
-Serve them all from the same directory (or adjust paths). The bundler copies the
-runtime assets automatically.
-
-**How `init()` works:**
-
-The generated wrapper handles the full boot sequence:
-1. Fetches `myapp.wasm` and instantiates it with `FoundationWasm`'s `web_abi`
-2. Binds the WASM instance to the runtime (`rt.init(instance)`)
-3. Installs the EWF1 frame reader and connects it to WebAssembly
-4. Calls your Rust entrypoint (`instance.exports.myapp()`)
-
-Each successful flush from `App::new()` sends one bare EWF1 frame.
-The wrapper installs the reader before the Rust entry point runs.
+Open [the local counter](http://127.0.0.1:8182/). The button shows **Count: 0**.
+Click the button once. It shows **Count: 1**.
 
 ### Mode 2: Native server streams to the browser (fullstack)
 
-Your Rust runs as a **native server binary**. The `App` runs there, and each
-`stabilize()` produces a complete EWF1 frame. Your server ships those
-batches to connected browsers over SSE, WebSocket, or any transport. The browser
-side is a single `<mount-stream>` custom element that connects back and applies
-the frames.
+Serve the page and the endpoints from your Rust application.
+The browser elements use the URLs that you set. Registration supplies no server routes.
+The following example gives one item a plain summary, a formatted snapshot, and a separate live feed.
 
-**The HTML page:**
+#### Create the project
+
+Run these commands from the framework checkout. Choose a new directory for the example.
+
+```sh
+framework="$PWD"
+project="$(mktemp -d)" && cd "$project" && mkdir src site && {
+  cp "$framework/rust-toolchain.toml" .
+  cp "$framework"/backends/foundation_wasm_ui/runtimes/*.js site/
+  cat > Cargo.toml <<EOF
+[package]
+name = "tea-mounts"
+version = "0.1.0"
+edition = "2024"
+
+[profile.uat]
+inherits = "dev"
+
+[dependencies]
+foundation_core = { path = "$framework/backends/foundation_core", features = ["multi"] }
+foundation_ui_http = { path = "$framework/backends/foundation_ui_http", features = ["live-stream"] }
+foundation_ui_runtime = { path = "$framework/backends/foundation_ui_runtime" }
+foundation_ui_traits = { path = "$framework/backends/foundation_ui_traits" }
+foundation_wasm_ui = { path = "$framework/backends/foundation_wasm_ui" }
+EOF
+  printf 'Project directory %s\n' "$project"
+}
+```
+
+#### Add the page
+
+Save this as `site/index.html`. The three URLs identify your application routes.
 
 ```html
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My App</title>
+  <meta charset="utf-8">
+  <title>Tea order</title>
   <script type="module">
-    import * as ui from '/foundation-wasm-ui.js';
-    import {installFrameRuntime} from '/foundation-ui-frames.js';
+    import * as ui from "./foundation-wasm-ui.js";
+    import { installFrameRuntime } from "./foundation-ui-frames.js";
+
     installFrameRuntime(ui);
     ui.registerWebComponents();
   </script>
 </head>
 <body>
-  <!-- The mount-stream connects to your server and applies EWF1 frames live.
-       api = your server's streaming endpoint
-       transport = "sse" (default), "ws", "chunked"
-       protocol = "frame" (binary frame) or omit for plain HTML frames -->
-  <mount-stream api="/__primal/live" transport="sse" protocol="frame"></mount-stream>
+  <h1>Tea order</h1>
+
+  <h2>Plain summary</h2>
+  <div id="tea-summary">Loading summary</div>
+  <mount-data api="/items/tea/summary" method="GET" target="#tea-summary"></mount-data>
+
+  <h2>Item snapshot</h2>
+  <mount-data api="/items/tea/snapshot" method="GET" protocol="frame"></mount-data>
+
+  <h2>Optional live status</h2>
+  <section id="tea-live"></section>
+  <mount-stream api="/items/tea/live" transport="sse" target="#tea-live"
+                protocol="frame" data-channel-id="1"></mount-stream>
+
+  <primal-island id="tea-overview">
+    <style primal:style>.badge { font-weight: bold; }</style>
+    <p class="badge">Local label</p>
+    <script type="text/plain" primal:script>
+      scope.querySelector(".badge").textContent = "Island ready";
+    </script>
+  </primal-island>
 </body>
 </html>
 ```
 
-**The Rust server:**
+#### Add the routes
+
+Save this as `src/main.rs`. The route names are part of this example. The live mount names its receiving panel with `target="#tea-live"`. The first frame appends to that panel. The next frame replaces its named status.
 
 ```rust
-use foundation_wasm_ui::{html, App};
-use foundation_wasm_ui::server::{LiveChannel, FrameBroadcastSink};
+use foundation_ui_http::{get, http, Response, ViewError, ViewRequest};
+use foundation_ui_http::live_stream::StreamHandler;
+use foundation_ui_runtime::{
+    action::{prepare_messages, Context},
+    html,
+    view::{place, PlacementKind, Target},
+};
+use foundation_wasm_ui::server::LiveChannel;
+use http::native::handlers::static_file::StaticFileHandler;
+use http::native::serve::ServeFactory;
+use std::{net::TcpListener, sync::Arc};
 
-// The live channel sends frames to connected clients.
-let channel = LiveChannel::new(1, Default::default(), Default::default());
-let app = App::with_protocol(FrameBroadcastSink::new(channel.sender()));
-let (ctx, rcv) = app.context();
+#[get("/items/tea/summary")]
+fn tea_summary(_request: ViewRequest) -> Result<Response, ViewError> {
+    Ok(Response::html(html! { <p>"Tea is in stock"</p> }))
+}
 
-let (status, set_status) = ctx.signal(String::from("ready"));
+#[get("/items/tea/snapshot")]
+fn tea_snapshot(_request: ViewRequest) -> Result<Response, ViewError> {
+    Ok(Response::frame(html! {
+        <Stack><Text id="tea-quantity">"Quantity: 2"</Text></Stack>
+    }))
+}
 
-// mount() + stabilize() on the server encodes operations into frames
-// that the channel sends to every connected <mount-stream>.
-app.mount(html! { ctx, rcv, <p id="status" class="status">{status.get()}</p> });
-app.stabilize();                       // initial frame → all clients
+#[foundation_core::valtron::valtron(seed = 0)]
+fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let address = "127.0.0.1:8181";
+    let listener = TcpListener::bind(address)?;
+    let mut server = http::shared::app::HttpApp::new_serve();
+    server.router.mount(tea_summary)?;
+    server.router.mount(tea_snapshot)?;
 
-set_status.set(String::from("live ✨"));
-app.stabilize();                       // a SetText frame → the DOM updates live
+    let channel = LiveChannel::new(1, Default::default(), Default::default());
+    let host = server.context().clone();
+    let initial = Context::for_render(host.clone());
+    place(
+        &initial, initial.receiver(), PlacementKind::Append, Target::Receiving,
+        None, Some(html! { <Text id="tea-status">"Packing"</Text> }), None::<&()>,
+    )?;
+    channel.sender().push_messages(prepare_messages(&host, initial.into_receiver().drain())?)?;
+
+    let update = Context::for_render(host.clone());
+    place(
+        &update, update.receiver(), PlacementKind::Swap, Target::from("#tea-status"),
+        None, Some(html! { <Text id="tea-status">"Ready for pickup"</Text> }), None::<&()>,
+    )?;
+    channel.sender().push_messages(prepare_messages(&host, update.into_receiver().drain())?)?;
+
+    let stream = StreamHandler::create(server.context()).with_channel(channel);
+    server.router.at("/items/tea/live", http::get(stream))?;
+
+    for entry in std::fs::read_dir("site")? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() {
+            let name = entry.file_name();
+            let route = format!("/{}", name.to_string_lossy());
+            let file = StaticFileHandler::file(entry.path(), Default::default());
+            server.router.at(&route, http::get(file))?;
+        }
+    }
+
+    println!("Open http://{address}/index.html");
+    server.server(address)
+        .serve_with_listener(&listener, &Arc::new(http::ShutdownSignal::new()));
+    Ok(())
+}
 ```
 
-Your server handler registers the `<mount-stream>`'s transport (SSE, WebSocket,
-etc.) with the `Broadcaster` — see **[server & protocols](./server-and-protocols.md)**
-for the `FrameTransport` trait and the full broadcast flow.
+#### Run and inspect
+
+Run `cargo run --profile uat` from the example directory. Open [the page](http://127.0.0.1:8181/index.html).
+
+- **Plain summary** changes to **Tea is in stock** after one HTTP GET.
+- **Item snapshot** shows **Quantity: 2** after one HTTP GET.
+- **Optional live status** shows **Ready for pickup** inside the status panel after replay. The quantity stays visible.
+- The local badge changes to **Island ready** without an island request.
+
+Check the individual responses in a second terminal.
+
+```sh
+curl --fail --include http://127.0.0.1:8181/items/tea/summary
+curl --fail --dump-header /dev/stderr http://127.0.0.1:8181/items/tea/snapshot | xxd -l 8
+curl --no-buffer --max-time 2 http://127.0.0.1:8181/items/tea/live
+```
+
+The summary returns `text/html` and markup. The snapshot returns `application/vnd.ewe.frame` and one complete frame.
+The snapshot starts with a four-byte root offset, then the four letters `EWF1`.
+The feed returns `text/event-stream`. Each event contains one base64-encoded frame.
+The last command times out after it prints the retained events because the feed stays open.
+
+The item is part of this example's path. In an application, choose, authorize, and load the requested item on the server.
+Render its snapshot through the same response API. Give each live feed the same item scope as its snapshot.
+Remove the stream element if you only need a snapshot. If you show both for one view, coordinate their mount and replay positions.
+A production route can publish later updates through the same live channel. This example sends two updates before a browser connects.
 
 ### Mounting without streaming
 
-If you don't need live updates, you don't need a stream at all:
-
-```rust
-// Pure HTML — no App, no signals, no runtime.
-let body = html! {
-    <main class="app">
-        <h1>"Welcome"</h1>
-        <p>"This page was rendered from Rust templates."</p>
-    </main>
-};
-// Serve body.to_markup() as text/html — done.
-```
-
-`to_markup()` serializes the same tree the frame channel would build — one
-renderer, slot spans and all. No `App`, no allocation arena. Use it for
-first-paint pages, SEO-critical content, or static sites that never go reactive.
-
-You can also mix: serve `to_markup()` for the initial paint, then drop a
-`<mount-stream>` onto the page for later live updates:
-
-```rust
-let body = html! {
-    <main>
-        <h1>"Initial content"</h1>
-        <!-- When the JS runtime loads, this element connects and starts streaming -->
-        <mount-stream api="/live" transport="sse" protocol="frame"></mount-stream>
-    </main>
-};
-```
-
-### `App::mount()` vs `<mount-stream>`
-
-| | `App::mount()` (WASM mode) | `<mount-stream>` (server mode) |
-|---|---|---|
-| **Where App runs** | Browser (WASM) | Native server |
-| **How operations arrive** | `host_apply` → `dispatcher` → the frame reader | EWF1 bytes over the selected stream |
-| **HTML page needs** | `FoundationWasm` + `registerWasmApp(rt)` + `init()` | `<mount-stream>` + `registerWebComponents()` |
-| **JS runtime** | `foundation-wasm.js` + `foundation-wasm-ui.js` | `foundation-wasm-ui.js` |
-| **Live updates** | `stabilize()` → operations → DOM | `stabilize()` → encode → stream → browser applies |
+For an entire static page, return `Response::html(tree)` from a Rust route.
+This serializes the tree as markup. It works without installing the browser runtime.
+For a single part of a page, use the summary or snapshot route above and mount it once.
 
 ### What `registerWebComponents()` does
 
-It registers three custom elements the browser can use **without any app JS**:
+A custom element is an HTML tag with behavior registered by JavaScript.
+`registerWebComponents()` adds the following three tags. Calling the function again keeps the same registrations.
 
-| Element | Purpose |
+| Element | Attributes and behavior |
 |---|---|
-| `<mount-stream>` | Continuous server-driven UI (SSE, WS, chunked) |
-| `<mount-data>` | One-shot request → one response |
-| `<primal-island>` | Self-contained scoped component (styles + scripts + events) |
+| `mount-data` | Set `api` to the request URL. Set `method="GET"` for a read. The default is POST. Optional `data` contains a JSON value for methods with a body. Set `target="parent"` or a selector to update other content. |
+| `mount-stream` | Set `api` to your feed. Choose `sse`, `ws` or `websocket`, or `chunked`. The default is `sse`. Use `protocol="frame"` for an ordered frame stream. |
+| `primal-island` | Put its content inside the element. Give it an `id` for styles marked `primal:style`. Use `primal:script` for a scoped script. It opens no connection. |
+| `mount-point` and other `mount-*` tags | The runtime has no registration for these names. To provide behavior, register your own tag. Use an ordinary element as a mount target. |
 
-It also creates `window.primal` — a programmatic API for mounting, wiring events,
-and scoping styles from non-module scripts. Called once at page load; idempotent.
+A fetch response selects its handler from the media type. A supported `protocol` attribute overrides that selection.
+Use `text/html` for HTML. Use `protocol="json"` with ordinary `application/json` for signal patches.
+Recognized custom JSON media types include `application/primal-json`.
+For frames, install the frame runtime before registering the elements.
+A bare view uses `application/vnd.ewe.frame`. A frame sequence uses `application/primal-frame` and a four-byte little-endian length before each frame.
+
+An HTML result replaces its placeholder when no target is set. A frame mount keeps its target and applies the frame to that view.
+An HTTP error stops a one-shot mount and appears in the browser console. A missing URL or target also produces an error.
+When an island leaves the document, it removes its adopted styles and dispatcher listeners.
+When a stream leaves the document, its element closes the connection. A connected SSE or WebSocket stream can reconnect.
+A frame stream can resume from its last accepted sequence when the server retains it. A basic chunked mount makes one connection. An expired cursor requires a new snapshot.
+Use `transport="local" protocol="frame"` with an installed frame runtime for a frame mount without a connection.
+See [transport and replay](./server-and-protocols.md) for response formats and recovery.
 
 ---
 
@@ -387,5 +520,5 @@ and scoping styles from non-module scripts. Called once at page load; idempotent
 | Build reusable components with slots | [composition](./composition.md) |
 | Theme and scope styles | [theming](./theming.md) |
 | Serve fullstack / stream to browsers | [server & protocols](./server-and-protocols.md) |
-| Understand the runtime + wire internals | [internals](./internals.md) |
+| Understand the runtime + wire internals | [runtime usage](../doc/usage/index.md) |
 | Ship a wasm bundle | [shipping](./shipping.md) |

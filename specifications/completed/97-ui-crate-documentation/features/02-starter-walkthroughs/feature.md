@@ -1,16 +1,17 @@
 ---
 feature: "Starter walkthroughs"
 description: "Specify small browser, native, and direct-use exercises with observable results."
-status: "pending"
+status: "completed"
+approved: 2026-11-30
 priority: "medium"
 depends_on: ["01-crate-manuals"]
 created: 2026-11-30
 last_updated: 2026-11-30
 tasks:
-  completed: 0
-  uncompleted: 4
+  completed: 4
+  uncompleted: 0
   total: 4
-  completion_percentage: 0%
+  completion_percentage: 100%
 ---
 
 # Feature 02. Starter walkthroughs
@@ -35,12 +36,12 @@ The developer can follow configuration, build, and runtime steps across a host b
 | Object | Owner |
 | --- | --- |
 | Cross-package starter entry and command path | `ewe_ui` getting started guide. |
-| Generated files and project manifest | `foundation_ui_project` getting started and contributor guides. |
+| Generated files and project manifest | `foundation_ui_project` getting started and direct-use guides. |
 | Native host selection | `foundation_ui_native` getting started guide. |
 | Named updates, wire frames, and the guest boundary | The runtime, wire, and WebAssembly direct-use guides in Feature 01. |
 | Build input and receipt | `foundation_resources` build guide. |
-| Device tools and workflows | The existing [operations manuals](../../../../bin/ewe_ui/docs/README.md). |
-| Full examples and regressions | The [Todo example](../../../../examples/ui_todo/README.md) and its tests. |
+| Device tools and workflows | The existing [operations manuals](../../../../../bin/ewe_ui/docs/README.md). |
+| Full examples and regressions | The [Todo example](../../../../../examples/ui_todo/README.md) and its tests. |
 
 A developer creates, configures, prepares, builds, runs, checks, or retries a starter.
 Each guide starts at a known directory and states where subsequent commands run.
@@ -68,6 +69,9 @@ A starter uses neutral labels and values. The Todo example supplies source and s
 
 Must have a browser starter, a native starter with each host choice, and a short direct-use path.
 Must give separate instructions for mobile device setup and browser package preparation.
+Give the reader code or files to write and a command to run a first operation.
+Explain the upstream caller and what uses the result.
+Give an observable application result before any automated test command.
 Use public APIs for every copyable example. Keep numeric node allocation in framework code.
 Keep the desktop example as a linked check and name the desktop generator proposal separately.
 
@@ -91,34 +95,34 @@ Keep the desktop example as a linked check and name the desktop generator propos
 | Web | Generate `FieldNotes` with `ewe_ui new --name FieldNotes --target web --output .`. Link to the current build and run manual. | Record the served address and a browser result. Trace the existing page, script, bindings, and Rust counter. Use the separate direct-update route for named rendering. |
 | Mobile with server | Generate `FieldNotes` for Android or iOS with `--app-id com.example.fieldnotes --host server`. | Run the Todo service with a fresh database as a compatible endpoint. Start at `GET /open-count`. Add one record and invoke `server:refresh_count`. Verify the updated count. |
 | Mobile on device | Generate a mobile starter with `--host on-device`. Use the native preparation path for its target. | Identify the library, generated binding, host callback, and resulting screen update. Give paths for Android and iOS. |
-| Direct update | Declare `id="entry-count"` in an `Html` view. Route an action to the receiving view and use `Target::from("entry-count")`. | Compile with the selected runtime action feature. Check that only the intended output changes from `0` to `1`. |
+| Direct update | Declare `id="entry-count"` in an `Html` view. Route an action to the receiving view and use `Target::from("#entry-count")`. | Compile with the selected runtime action feature. Check that only the intended output changes from `0` to `1`. |
 | Direct frame | Use `foundation_ui_wire` public writer and reader. Link to the established browser frame example. | Decode the same frame kind and named operation. Use the synchronous read example only for the small in-memory fixture. |
 | Direct guest | Use the `foundation_wasm` integration module or a minimal example based on it. Choose its supported host. | Record the Wasm target, feature flags, exported entry, host invocation, and returned value. |
 | Local task | Register `notes:show` in a Rust task package under `tools/tasks`. List the task and invoke it with `Notebook`. | Show namespace, positional argument metadata, help, output, and status. |
 
-Use [generator templates](../../../../backends/foundation_ui_project/templates) to describe the actual starter output.
+Use [generator templates](../../../../../backends/foundation_ui_project/templates) to describe the actual starter output.
 Verify the first page with the generated template. Its script enables **Increment** after it loads the WebAssembly guest.
 Use the app runtime for the separate named-update exercise.
-Link to the [server iOS example](../../../../examples/ui_todo/ios/todo_server/README.md) and [local iOS example](../../../../examples/ui_todo/ios/todo_on_device/README.md).
-Link to the [server Android example](../../../../examples/ui_todo/android/todo_server/README.md) and [local Android example](../../../../examples/ui_todo/android/todo_on_device/README.md).
+Link to the [server iOS example](../../../../../examples/ui_todo/ios/todo_server/README.md) and [local iOS example](../../../../../examples/ui_todo/ios/todo_on_device/README.md).
+Link to the [server Android example](../../../../../examples/ui_todo/android/todo_server/README.md) and [local Android example](../../../../../examples/ui_todo/android/todo_on_device/README.md).
 Use a transcript or screen capture of the checked behavior in each implemented walkthrough.
-Use the existing [desktop screenshot evidence](../../../92-desktop-renderer-decision/features/02-tauri-todo-check/feature.md) for the optional Tauri link.
+Use the existing [desktop screenshot evidence](../../../../92-desktop-renderer-decision/features/02-tauri-todo-check/feature.md) for the optional Tauri link.
 Use the existing starter layout for the generated paths. Use a label and a named output for the direct-use exercise.
 
 ### Evidence to carry forward from Todo
 
 | Topic | Source and required lesson |
 | --- | --- |
-| Package and feature split | [Manifest](../../../../examples/ui_todo/Cargo.toml) and [library entry](../../../../examples/ui_todo/src/lib.rs). The default is `server`. The browser selects `web` for `wasm32-unknown-unknown`. The native bridge compiles the `mobile` entry on a non-Wasm target. State the complete flags for each command. |
-| Application manifest and tasks | [Example manifest](../../../../examples/ui_todo/ewe-ui.toml), [task registry](../../../../examples/ui_todo/tools/tasks/src/lib.rs), and [local forwarding](../../../../bin/ewe_ui/src/local.rs). Explain relative manifest discovery, namespace, argument kinds, and task execution. |
-| Browser manifest | [Browser manifest](../../../../examples/ui_todo/browser.toml). Explain script entry, page, resource and Connect settings, and companion outputs. |
-| Resource manifest | [Resource manifest](../../../../examples/ui_todo/resources.toml). Explain named files, generated files, target filters, and per-target staging destinations. |
-| Build script | [Build script](../../../../examples/ui_todo/build.rs). Generate the service for server or mobile. Skip host packaging on the Wasm target. Select resource targets, then stage generated version and theme files with the other resources. |
-| Browser preparation | [Browser producer and reader](../../../../backends/foundation_resources/src/package/browser.rs). Prepare before the server build. The producer compiles browser features with defaults disabled. The consumer validates the receipt and artifact. Match the release or development mode. Explain how missing inputs or changed artifacts invalidate the receipt. |
-| Build isolation | [Build storage](../../../../docs/build-storage.md) and [build operations](../../../../bin/ewe_ui/docs/operations/building.md). Select features for each target and find outputs from the configured target and profile. The local Mac uses `/Volumes/Outside/cargo-target`. Wait for the shared Cargo lock. |
-| Named elements | [Shared view and actions](../../../../examples/ui_todo/src/shared/mod.rs) and [render API](../../../../backends/foundation_ui_runtime/src/view/render.rs). Declare element names with `id`. Send the replacement to the receiving view with a named target. Preserve the name on the replacement when a later action uses it. |
-| Browser and native entry points | [Browser entry](../../../../examples/ui_todo/src/web.rs), [native entry](../../../../examples/ui_todo/src/mobile.rs), and [server entry](../../../../examples/ui_todo/src/bin/server.rs). Explain which host owns the action, view, transport, and local state. |
-| Guests and frames | [Wasm integration module](../../../../backends/foundation_wasm/integration/module/src/lib.rs) and [browser frame scenarios](../../../../backends/foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md). Keep guest transport separate from UI frame vocabulary and rendering. |
+| Package and feature split | [Manifest](../../../../../examples/ui_todo/Cargo.toml) and [library entry](../../../../../examples/ui_todo/src/lib.rs). The default is `server`. The browser selects `web` for `wasm32-unknown-unknown`. The native bridge compiles the `mobile` entry on a non-Wasm target. State the complete flags for each command. |
+| Application manifest and tasks | [Example manifest](../../../../../examples/ui_todo/ewe-ui.toml), [task registry](../../../../../examples/ui_todo/tools/tasks/src/lib.rs), and [local forwarding](../../../../../bin/ewe_ui/src/local.rs). Explain relative manifest discovery, namespace, argument kinds, and task execution. |
+| Browser manifest | [Browser manifest](../../../../../examples/ui_todo/browser.toml). Explain script entry, page, resource and Connect settings, and companion outputs. |
+| Resource manifest | [Resource manifest](../../../../../examples/ui_todo/resources.toml). Explain named files, generated files, target filters, and per-target staging destinations. |
+| Build script | [Build script](../../../../../examples/ui_todo/build.rs). Generate the service for server or mobile. Skip host packaging on the Wasm target. Select resource targets, then stage generated version and theme files with the other resources. |
+| Browser preparation | [Browser producer and reader](../../../../../backends/foundation_resources/src/package/browser.rs). Prepare before the server build. The producer compiles browser features with defaults disabled. The consumer validates the receipt and artifact. Match the release or development mode. Explain how missing inputs or changed artifacts invalidate the receipt. |
+| Build isolation | [Build storage](../../../../../docs/build-storage.md) and [build operations](../../../../../bin/ewe_ui/docs/operations/building.md). Select features for each target and find outputs from the configured target and profile. The local Mac uses `/Volumes/Outside/cargo-target`. Wait for the shared Cargo lock. |
+| Named elements | [Shared view and actions](../../../../../examples/ui_todo/src/shared/mod.rs) and [render API](../../../../../backends/foundation_ui_runtime/src/view/render.rs). Declare element names with `id`. Send the replacement to the receiving view with a named target. Preserve the name on the replacement when a later action uses it. |
+| Browser and native entry points | [Browser entry](../../../../../examples/ui_todo/src/web.rs), [native entry](../../../../../examples/ui_todo/src/mobile.rs), and [server entry](../../../../../examples/ui_todo/src/bin/server.rs). Explain which host owns the action, view, transport, and local state. |
+| Guests and frames | [Wasm integration module](../../../../../backends/foundation_wasm/integration/module/src/lib.rs) and [browser frame scenarios](../../../../../backends/foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md). Keep guest transport separate from UI frame vocabulary and rendering. |
 
 ### Browser build and update sequence
 
@@ -179,18 +183,19 @@ cargo run --locked --profile uat -p ewe_ui -- browser-prepare --manifest-path ex
 cargo test --locked --profile uat -p ui_todo --features browser-tests --test todo_browser_tests
 ```
 
-Use [operations](../../../../bin/ewe_ui/docs/README.md) for the native build and device commands.
+Use [operations](../../../../../bin/ewe_ui/docs/README.md) for the native build and device commands.
 Verify Android and iOS with a supported device, emulator or simulator for each intended host choice.
 Record the command, host, tool versions, Cargo feature recipe, and observed output for each run.
 Use the host tools when they are available. Record a pending check if its host tools are unavailable.
 A build result and a device run have separate records.
+If a required package stops a build, record the blocked check. Keep its acceptance case open until the expected result is visible.
 The Todo browser setup is the current command source for receipt preparation.
-The operating manuals omit that step. [Issue 1429](https://github.com/ewe-studios/ewe_platform/issues/1429).
+The operating manuals link to Todo browser preparation before the host build. [Issue 1429](https://github.com/ewe-studios/ewe_platform/issues/1429)
 
 ## Done when
 
-- [ ] The browser and both mobile host paths give observable results.
-- [ ] The named target, frame, guest, and task examples use public interfaces.
-- [ ] The guide explains the application files and preparation order.
-- [ ] The verification record includes the receipt failure and recovery.
-- [ ] Platform evidence and any pending checks are explicit.
+- [x] The browser and both mobile host paths give observable results.
+- [x] The named target, frame, guest, and task examples use public interfaces.
+- [x] The guide explains the application files and preparation order.
+- [x] The verification record includes the receipt failure and recovery.
+- [x] Platform evidence and any pending checks are explicit.

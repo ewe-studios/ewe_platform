@@ -1,16 +1,16 @@
 ---
 description: "Define crate manuals and starter walkthroughs for the Ewe user interface stack."
-status: "in-progress"
+status: "complete"
 priority: "medium"
 created: 2026-11-30
 has_features: true
 has_fundamentals: false
 builds_on: "specifications/completed/69-foundation-ui-v2"
 features:
-  completed: 0
-  uncompleted: 2
+  completed: 2
+  uncompleted: 0
   total: 2
-  completion_percentage: 0%
+  completion_percentage: 100%
 ---
 
 # Specification 97. Ewe user interface crate documentation
@@ -28,13 +28,13 @@ features:
 | Render frame | A structured message that a renderer uses to apply changes to a view. |
 | Named target | An element name that an application declares with the `id` attribute and uses to select updates. |
 | Starter | A small application that demonstrates a supported setup with a visible result. |
-| Contributor guide | A guide to the code path and the supported points for changes or extensions. |
 
 ## Scope
 
 Give an application developer a path from the `ewe_ui` command or a crate to a working screen.
 Give a caller lower-level examples for the public interfaces that support that screen.
-Give a contributor a map from those interfaces to the code, tests, and points for extension.
+Link to the application source and public interface that each example uses.
+The owner defers separate crate internals pages.
 
 The names and paths use the workspace manifests. The native core package is `foundation_ui_native`.
 The package map covers the CLI, WebAssembly infrastructure, browser UI, and related framework crates.
@@ -42,7 +42,7 @@ The map identifies shared dependencies that keep their own guides.
 
 This specification plans documentation. The implementation scope is crate documentation and verified examples in that documentation.
 Keep the public interfaces, package formats, supported hosts, and release procedures as they are.
-Use the [desktop renderer decision](../92-desktop-renderer-decision/requirements.md) to describe the status of desktop work.
+Use the [desktop renderer decision](../../92-desktop-renderer-decision/requirements.md) to describe the status of desktop work.
 
 ## Stories
 
@@ -50,14 +50,14 @@ Use the [desktop renderer decision](../92-desktop-renderer-decision/requirements
 | --- | --- | --- |
 | Application developer | Choose a host and build a first screen. | A starter shows a label and displays the result of an action. |
 | Library caller | Use a public interface at a lower level. | The caller has feature flags, imports, prerequisites, and a checkable result. |
-| Contributor | Extend a component, transport, or host integration. | The manual identifies the owning source, contract, extension point, and tests. |
+| Developer | Find the application code or public interface behind an example. | A direct source link shows the caller or the interface. |
 | Application developer | Recover from a missing build input or unsupported selection. | The guide identifies the failing step and gives a supported path. |
 
 ## Feature index
 
 | Feature | Owns | Depends on |
 | --- | --- | --- |
-| [01. Crate manuals](features/01-crate-manuals/feature.md) | Manual structure, package ownership, source maps, and links to current documentation. | Current workspace source. |
+| [01. Crate manuals](features/01-crate-manuals/feature.md) | Readme, manual topics, public source links, and related guides. | Current workspace source. |
 | [02. Starter walkthroughs](features/02-starter-walkthroughs/feature.md) | Starter steps, configuration, build sequence, and end-to-end checks. | Feature 01 paths and ownership. |
 
 ## Documentation flow
@@ -67,10 +67,9 @@ flowchart TD
     R["Crate README.md"] --> I["Crate doc/index.md"]
     I --> G["Getting started"]
     I --> U["Direct use"]
-    I --> C["How it works and extension"]
     G --> S["Starter walkthroughs"]
     U --> O["Existing operations and scenarios"]
-    C --> A["Public entry points and tests"]
+    U --> A["Public entry points"]
     S --> O
 ```
 
@@ -78,7 +77,7 @@ Each crate index links to topic pages and to the material that already owns a pr
 
 The crate manuals own package-specific guidance. Operations manuals own tool setup, build and device commands, and release procedures.
 Example documentation owns its application data, advanced examples, and scenario transcripts.
-See the [operations index](../../bin/ewe_ui/docs/README.md) and the [Todo walkthrough](../../examples/ui_todo/README.md).
+See the [operations index](../../../bin/ewe_ui/docs/README.md) and the [Todo walkthrough](../../../examples/ui_todo/README.md).
 
 ## Planning sequence
 

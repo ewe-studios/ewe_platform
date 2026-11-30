@@ -1,5 +1,31 @@
 # foundation_ui_traits
 
+## Why
+
+I treat markup as a shared description so a template and a reusable component can work together.
+`Html`, `IntoHtml`, and the template parts give them a shared description of elements, text, attributes, and events.
+I can compose a view and give the same description to a renderer.
+
+### Build Todo's named footer
+
+Todo returns an `Html` tree for the footer. The caller supplies the number of incomplete items.
+
+```rust
+use foundation_ui_runtime::html;
+use foundation_ui_traits::Html;
+
+fn open_count(count: usize) -> Html {
+    let unit = if count == 1 { "todo" } else { "todos" };
+    let label = format!("{count} open {unit}");
+    html! { <ListFooter id="open-count">{label}</ListFooter> }
+}
+```
+
+This combines Todo's count and label helpers. The macro converts the string to an `Html` child through `IntoHtml`. The identifier stays on the footer when the view lowers it to rendering operations. With an input of `1`, the rendered footer reads `1 open todo`. The traits crate needs no host feature. Add the traits and runtime crates as direct dependencies to use the same macro.
+[Todo footer and use sites](../../examples/ui_todo/src/shared/mod.rs) · [Template tree types](src/html.rs)
+
+[Manual](doc/index.md)
+
 This crate defines the markup tree, names and reactive parts for the Ewe user interface (UI).
 It uses Rust allocation types and works without the standard library.
 The template macro creates these values. The renderer lowers them to generated wire operations.
@@ -7,7 +33,7 @@ The wire package guide explains the binary format, action messages, signed fixtu
 
 ## `Html` + `IntoHtml`
 
-`Html` is a lightweight, dependency-free DOM tree the `html!` macro produces.
+The `html!` macro produces an `Html` tree. The tree describes the elements, text, and properties of a view.
 
 ```rust
 use foundation_ui_traits::{Html, IntoHtml};
@@ -28,8 +54,7 @@ pub struct Html {
 }
 ```
 
-`IntoHtml` is what `{expr}` child slots in `html!` lower to — implemented for all
-the common types (decision 007) so conversion is automatic:
+A child slot holds the output of an expression. The macro calls `IntoHtml` to convert that output to a tree.
 
 ```rust
 pub trait IntoHtml {
@@ -45,15 +70,13 @@ pub trait IntoHtml {
 | `&str` / `String` | a text node |
 | `usize`/`isize`/`u8`…`u64`/`i8`…`i64`/`bool`/`f32`/`f64` | a text node via `Display` |
 
-`foundation_signals` adds impls for `SignalGetter<T>` / `ComputedGetter<T>` (they
-read `.get()`), which is why a signal can appear directly in a slot.
+`foundation_signals` implements the trait for `SignalGetter<T>` and `ComputedGetter<T>`. Each conversion reads the value with `.get()`.
 
 ---
 
 ## `IntoAttrValue` — the `{}`/`[]` attribute trait
 
-This is the trait the `html!` macro's `attr={expr}` / `attr=[expr]` attributes
-lower to. It maps an attribute expression to `Option<Cow<'static, str>>`:
+The macro uses this trait for `attr={expr}` and `attr=[expr]`. It converts the expression to `Option<Cow<'static, str>>`.
 
 ```rust
 pub trait IntoAttrValue {
@@ -67,10 +90,7 @@ The contract:
 - **`Some(v)` ⇒ set the attribute** to `v` (`SetAttribute`);
 - **`None` ⇒ remove it** (`RemoveAttribute`), or omit it in the pure/SSR form.
 
-This is the **presence data-attribute contract** (decision feature 05 §1/§8.2):
-a `data-checked` that is *present* when on and *absent* when off — so
-`[data-checked]` in CSS matches only when truly on. A value that always
-stringifies to `"false"` cannot express absence.
+A **presence attribute** exists only when its condition is true. `[data-checked]` in Cascading Style Sheets (CSS) matches whenever the attribute exists. Return `None` to remove the attribute when the condition is false.
 
 ```rust
 use std::borrow::Cow;
@@ -134,9 +154,7 @@ are pinned by spec: `TAG_DIV`/`TAG_SPAN`/`TAG_INPUT`/`TAG_BUTTON` (1–4) and
 
 ## `Part` descriptors
 
-A `Part` tells the signal runtime *where* a dynamic expression lives in the
-rendered tree, so each one can become an effect that re-renders just that slot
-(decision 005). They live in `Html::parts`.
+A `Part` identifies the location of a dynamic expression in the rendered tree. The signal runtime can update that slot alone. They live in `Html::parts`.
 
 ```rust
 pub enum Part {
@@ -181,9 +199,18 @@ it exists only for codegen, not for hand-written use.
 ## Verify the public types
 
 ```sh
-cargo test -p foundation_ui_traits --profile uat
 cargo run -p foundation_wasm_ui --profile uat --example protocol_migration
 ```
 
-The first command checks markup, names and the removal of the old operation type.
-The second shows a host that writes and reads a frame through the current protocol.
+This example shows a host that writes and reads a frame through the current protocol.
+
+## Doc
+
+- [Markup overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Return a small markup tree](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Return a short text tree](doc/getting-started/index.md#return-a-short-text-tree)
+- [Compose children and attributes](doc/usage/index.md)
+  - [Compose children and attributes](doc/usage/index.md#compose-children-and-attributes)

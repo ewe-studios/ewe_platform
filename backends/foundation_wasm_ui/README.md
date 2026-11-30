@@ -1,7 +1,43 @@
 # foundation_wasm_ui
 
+## Why
+
+I use this crate to take a Rust web screen from a template to a browser update.
+A signal stores a value and tracks who reads it. The renderer applies the resulting operations in frame order.
+I can follow the same flow when I add a view or connect it to a service.
+
+### Install a browser action host
+
+The Todo browser calls this Rust export after the WebAssembly guest loads. The export installs the actions that the browser handles locally.
+
+```rust
+use foundation_context::Ctx;
+use foundation_wasm_ui::actions::LocalApp;
+
+fn install_todo_host(ctx: Ctx, skip_root_migration: u32) -> Result<(), u32> {
+    let env = foundation_core::env::wasm(&ctx).map_err(|_| 3u32)?;
+    ctx.store(env);
+    crate::install_cache(&ctx);
+    crate::install_view_services(&ctx, foundation_ui_runtime::action::Origin::Host)
+        .map_err(|_| 1u32)?;
+    let actions = crate::host_registry().map_err(|_| 2u32)?;
+    let app = LocalApp::builder(ctx.clone(), actions);
+    if skip_root_migration == 0 {
+        app.on_boot(crate::shared::pending::records::migrate(ctx)).install();
+    } else {
+        app.install();
+    }
+    Ok(())
+}
+```
+
+This extracts the body of `init_todo_host`. The export calls `Ctx::try_host()` and passes whether the service has a different origin. This keeps the legacy migration on its original service. Build Todo with `--target wasm32-unknown-unknown --no-default-features --features web`. The browser then routes local events such as opening the add dialog through the installed host.
+[Todo Rust browser export](../../examples/ui_todo/src/web.rs) · [Application boot](../../examples/ui_todo/web/app.js) · [Todo features](../../examples/ui_todo/Cargo.toml)
+
+[Manual](doc/index.md)
+
 Build reactive web interfaces in Rust. Templates queue generated operations.
-Each successful flush sends one EWF1 frame. The browser applies its operations in order.
+A flush sends queued operations in one frame with the identifier `EWF1`. The browser applies its operations in order.
 
 ```rust
 use foundation_wasm_ui::{html, App};
@@ -16,27 +52,25 @@ let _ui = html! { ctx, receiver,
 app.stabilize()?;                     // Send the complete update.
 ```
 
-Every later `set_count.set(n)` (including clicks from the browser) re-runs exactly
-the one affected slot and ships a minimal `SetText` — no diffing, no re-render.
+Each call to `set_count.set(n)` updates the slot that reads the count. The runtime sends one `SetText` operation.
 
 ---
 
 ## Start here
 
-**▶ [Getting started — zero to 100](./docs/getting-started.md)** — eight short
-steps from hello-world to a native server driving a real browser.
+Follow the [browser tutorial](./docs/getting-started.md). It starts with a small screen and shows how a native server updates a browser.
 
 ## What you can build
 
 - **Reactive client UIs** — signals, fine-grained updates, keyed lists, conditionals.
 - **Reusable components** — plain functions returning `Html`, with typed slots.
-- **Themed, scoped styling** — a `theme!{}` of design tokens; co-located scoped CSS.
-- **Server-rendered pages** — first-paint HTML from the same templates.
+- **Scoped styles.** Generate styles from design tokens with `theme!{}`. Limit the styles to the component.
+- **Server pages.** Render the initial Hypertext Markup Language (HTML) from the same templates.
 - **Live server-driven UIs** — a native `App` streams DOM updates to many browsers
   over a server stream. The default broadcaster sends bare EWF1 frames.
 - **Ready-made headless components** — see
   **[`foundation_ui_components`](../foundation_ui_components/README.md)** (dialog,
-  select, field, menu, …): behavior + a data-attribute contract, you bring the CSS.
+  select, field, menu, …): provides behavior and data attributes. The application supplies the styles.
 
 ## Documentation
 
@@ -47,9 +81,9 @@ steps from hello-world to a native server driving a real browser.
 | [Reactivity & events](./docs/reactivity-and-events.md) | Signals, two-way binding, `<Show>`/`<For>` |
 | [Composition](./docs/composition.md) | Components, `Slot`/`Render`, `mount_*` |
 | [Theming & scoped styles](./docs/theming.md) | `theme!{}`, utility scales, scoped CSS |
-| [Server, protocols & fullstack](./docs/server-and-protocols.md) | Wire protocols, `App::server`, the `server` broadcaster, live-browser testing |
-| [Internals](./docs/internals.md) | Runtime, JS runtime, web components, the wire |
-| [Shipping](./docs/shipping.md) | Cargo features, wasm bundling, testing, limits |
+| [Server, protocols & fullstack](./docs/server-and-protocols.md) | Wire protocols, `App::server`, and the server broadcaster |
+| [Browser runtime](src/runtime.rs) | The Rust types that send browser view updates |
+| [Shipping](./docs/shipping.md) | Cargo features, Wasm packaging, and limits |
 
 ## Install
 
@@ -89,17 +123,11 @@ const manager = installActionRuntime(ui, {frames, registry, server, behaviours})
 ```
 
 Bind a control to `server:add_todo` or `host:notify`. On each event, the manager reads that control’s input and signed attachment.
-An HTTP action sends one request. A retry requires an explicit policy. A socket action finishes its send when the open socket accepts the message.
+A Hypertext Transfer Protocol (HTTP) action sends one request. A retry requires an explicit policy. A socket action finishes its send when the open socket accepts the message.
 Pass later binary replies to `manager.receive(bytes)`.
 
 A compiled host action uses `WasmActionTransport`. Install its completion import before creating the WebAssembly instance.
 Forward `env.ewe_ui_action_done(call, slot)` to `transport.complete(call, slot)`. Call `transport.close()` when the instance shuts down.
-
-Run the shared route vectors and transport checks from the repository root.
-
-```sh
-node --test backends/foundation_wasm_ui/integration/test/actions-*.test.js
-```
 
 ### Run a Rust action in a browser
 
@@ -196,16 +224,7 @@ frames.receive(builder.asUint8Array());
 Only `AttachState` writes the reserved `primal::state` attribute. It copies the signer's bytes to the specified element.
 The browser uses unpadded base64url so the attribute can carry any byte sequence.
 
-The browser test applies the shared operations as individual rows and as one column batch.
-It compares the resulting nodes, properties and registry entries.
-The suite also checks all message forms and the receiving view.
-See the [legacy parity record](../../specifications/completed/69-foundation-ui-v2/features/12-legacy-wire-retirement/feature.md#verification-record).
-
-```sh
-mise run ui-web:test
-```
-
-[Wire format and Rust writer](../foundation_ui_wire/README.md) · [Browser fixtures](./integration/fixtures/frames)
+[Wire format and Rust writer](../foundation_ui_wire/README.md) · [frame application guide](docs/server-and-protocols.md)
 
 ### Dispose a local Rust scope when a frame removes its node
 
@@ -280,7 +299,7 @@ The receive method takes a borrowed byte slice and returns `HandleResult`. Inspe
 The host releases the memory slot after it consumes the frame. Server callbacks receive owned bytes.
 
 Run the [custom transport example](examples/protocol_migration.rs) to build both interfaces and read the generated text update.
-The [external consumer](tests/fixtures/renamed_reactive) checks pure and reactive templates with renamed dependencies.
+Use the [template reference](docs/html-macro.md) for the pure and reactive forms.
 
 ```sh
 cargo run -p foundation_wasm_ui --example protocol_migration
@@ -356,3 +375,15 @@ The loader returns one full view. Each replayable stream in that view declares i
 The renderer checks the new content and its stream positions before replacing the visible view.
 A failed load leaves the current content visible. Disposing the view cancels its loader.
 Close the old view when the signed-in account changes.
+
+## Doc
+
+- [Browser UI overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Mount a Rust web counter](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Mount a local counter](doc/getting-started/index.md#mount-a-local-counter)
+- [Scope state and package browser files](doc/usage/index.md)
+  - [Scope state to the view](doc/usage/index.md#scope-state-to-the-view)
+  - [Package the browser runtime](doc/usage/index.md#package-the-browser-runtime)
