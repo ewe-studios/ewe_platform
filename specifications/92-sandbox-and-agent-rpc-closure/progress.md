@@ -1322,9 +1322,9 @@ because it emits metadata only. This is a local environment gap, not an example 
 
 The Linux master run that filed #1413 to #1416 shows the same crates green apart from
 those themes. At the last update of this sweep, these sets still waited on the shared `uat`
-lock: `foundation_ui_native` (`""`, `app`, `tasks`), `foundation_http` (`""`, `multi,quic`),
+lock: `foundation_ui_native` (`tasks`), `foundation_http` (`""`, `multi,quic`),
 `foundation_netio` (`quic`), the seven macOS sets of `foundation_nativeapis` and
-`foundation_sandbox`, and the `foundation_ai` and `foundation_agent_rpc` `gguf` sets.
+`foundation_sandbox`, `foundation_ai` (`testing`), and `foundation_agent_rpc` (`gguf`).
 
 ## Status sweep (2026-11-30)
 
