@@ -223,10 +223,10 @@ fn create_parent(setup: &Setup) -> SandboxId {
     let parent = crate::pool::block_on(setup.manager.create(parent_spec()))
         .expect("the parent container starts");
     setup.guard.track(&parent);
-    if parent_can_control(setup, &parent) == Some(false) {
+    if parent_can_control(setup, parent.id()) == Some(false) {
         // The create succeeds, so the failure is inside the parent's probe.
         // The reports name the failed check; the create error does not.
-        print_parent_probe(setup, &parent);
+        print_parent_probe(setup, parent.id());
     }
     parent.id().clone()
 }
