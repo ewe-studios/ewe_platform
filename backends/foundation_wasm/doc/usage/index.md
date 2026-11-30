@@ -10,7 +10,7 @@ For WASI, use the [host module](../../src/wasi_host.rs) and the matching preview
 
 ## Send a message or a stream
 
-A host message has a transport envelope and a protocol identifier. The protocol handler interprets the payload.
+A transport envelope holds the message header and payload. The protocol identifier selects the handler that interprets the payload.
 Keep bytes borrowed from guest memory inside the handler call. Copy bytes that must survive host acknowledgement.
 For a sequence of chunks, use the [stream API](../../src/stream.rs). Keep the stream identifier and sequence with each send.
 See the [stream example](../../integration/test/f28-stream-e2e.test.js) for chunk delivery and completion.

@@ -3,13 +3,41 @@
 ## Why
 
 I use this crate to take a Rust web screen from a template to a browser update.
-Signals track the values that change, and the renderer applies the resulting operations in frame order.
+A signal stores a value and tracks who reads it. The renderer applies the resulting operations in frame order.
 I can follow the same flow when I add a view or connect it to a service.
+
+### Install a browser action host
+
+The Todo browser calls this Rust export after the WebAssembly guest loads. The export installs the actions that the browser handles locally.
+
+```rust
+use foundation_context::Ctx;
+use foundation_wasm_ui::actions::LocalApp;
+
+fn install_todo_host(ctx: Ctx, skip_root_migration: u32) -> Result<(), u32> {
+    let env = foundation_core::env::wasm(&ctx).map_err(|_| 3u32)?;
+    ctx.store(env);
+    crate::install_cache(&ctx);
+    crate::install_view_services(&ctx, foundation_ui_runtime::action::Origin::Host)
+        .map_err(|_| 1u32)?;
+    let actions = crate::host_registry().map_err(|_| 2u32)?;
+    let app = LocalApp::builder(ctx.clone(), actions);
+    if skip_root_migration == 0 {
+        app.on_boot(crate::shared::pending::records::migrate(ctx)).install();
+    } else {
+        app.install();
+    }
+    Ok(())
+}
+```
+
+This extracts the body of `init_todo_host`. The export calls `Ctx::try_host()` and passes whether the service has a different origin. This keeps the legacy migration on its original service. Build Todo with `--target wasm32-unknown-unknown --no-default-features --features web`. The browser then routes local events such as opening the add dialog through the installed host.
+[Todo Rust browser export](../../examples/ui_todo/src/web.rs) · [Application boot](../../examples/ui_todo/web/app.js) · [Todo features](../../examples/ui_todo/Cargo.toml)
 
 [Manual](doc/index.md)
 
 Build reactive web interfaces in Rust. Templates queue generated operations.
-Each successful flush sends one EWF1 frame. The browser applies its operations in order.
+A flush sends queued operations in one frame with the identifier `EWF1`. The browser applies its operations in order.
 
 ```rust
 use foundation_wasm_ui::{html, App};
@@ -24,27 +52,25 @@ let _ui = html! { ctx, receiver,
 app.stabilize()?;                     // Send the complete update.
 ```
 
-Every later `set_count.set(n)` (including clicks from the browser) re-runs exactly
-the one affected slot and ships a minimal `SetText` — no diffing, no re-render.
+Each call to `set_count.set(n)` updates the slot that reads the count. The runtime sends one `SetText` operation.
 
 ---
 
 ## Start here
 
-**▶ [Getting started — zero to 100](./docs/getting-started.md)** — eight short
-steps from hello-world to a native server driving a real browser.
+Follow the [browser tutorial](./docs/getting-started.md). It starts with a small screen and shows how a native server updates a browser.
 
 ## What you can build
 
 - **Reactive client UIs** — signals, fine-grained updates, keyed lists, conditionals.
 - **Reusable components** — plain functions returning `Html`, with typed slots.
-- **Themed, scoped styling** — a `theme!{}` of design tokens; co-located scoped CSS.
-- **Server-rendered pages** — first-paint HTML from the same templates.
+- **Scoped styles.** Generate styles from design tokens with `theme!{}`. Limit the styles to the component.
+- **Server pages.** Render the initial Hypertext Markup Language (HTML) from the same templates.
 - **Live server-driven UIs** — a native `App` streams DOM updates to many browsers
   over a server stream. The default broadcaster sends bare EWF1 frames.
 - **Ready-made headless components** — see
   **[`foundation_ui_components`](../foundation_ui_components/README.md)** (dialog,
-  select, field, menu, …): behavior + a data-attribute contract, you bring the CSS.
+  select, field, menu, …): provides behavior and data attributes. The application supplies the styles.
 
 ## Documentation
 
@@ -97,7 +123,7 @@ const manager = installActionRuntime(ui, {frames, registry, server, behaviours})
 ```
 
 Bind a control to `server:add_todo` or `host:notify`. On each event, the manager reads that control’s input and signed attachment.
-An HTTP action sends one request. A retry requires an explicit policy. A socket action finishes its send when the open socket accepts the message.
+A Hypertext Transfer Protocol (HTTP) action sends one request. A retry requires an explicit policy. A socket action finishes its send when the open socket accepts the message.
 Pass later binary replies to `manager.receive(bytes)`.
 
 A compiled host action uses `WasmActionTransport`. Install its completion import before creating the WebAssembly instance.

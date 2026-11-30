@@ -10,7 +10,7 @@ Use `IntoAttrValue` for attribute values. An absent optional value omits its att
 The [conversion implementations](../../src/html.rs) show which inputs the macros can accept.
 
 Choose owned strings when the value must outlive local input.
-A template can also attach a `Part` to describe a reactive text, attribute, or event slot.
+A slot is a place where a template reads a value. A `Part` identifies a text, attribute, or event slot that the runtime can update.
 In a reactive browser template, read a signal inside the child slot that needs it.
 See [template composition](../../../foundation_wasm_ui/docs/composition.md) and [reactivity](../../../foundation_wasm_ui/docs/reactivity-and-events.md).
 

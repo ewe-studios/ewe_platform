@@ -7,7 +7,7 @@
 Use `#[action(server)]` for a server operation or `#[action(host)]` for a host operation.
 A web or mobile scope restricts where the action can run.
 Create an `ActionRegistry` and register the declaration once for its origin and scope.
-The typed `Interaction` provides the decoded payload and state. Inspect the [action macro cases](../../tests/action_macro_tests.rs) for supported input types.
+`Interaction` holds the decoded event input and state. The action declaration sets their types. Inspect the [action macro cases](../../tests/action_macro_tests.rs) for supported input types.
 
 The host supplies a `Ctx`, builds a `Dispatcher`, and keeps a `Connection` for the view.
 The dispatcher validates the request before it invokes the handler. Use the resulting frame as the reply.

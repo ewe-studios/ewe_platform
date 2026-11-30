@@ -8,7 +8,7 @@ Use `App::scope()` for state that belongs to one mounted part of an application.
 Use `Runtime::builder()` when a host needs to choose a protocol or memory allocator.
 Use the default `App` frame protocol for normal browser rendering. Check [the application API](../../src/app.rs) and [runtime builder](../../src/runtime.rs).
 
-The template compiles signal reads and event bindings into instruction producers.
+A signal stores a value. An event binding connects a browser event to an action. The template uses both to produce rendering instructions.
 Use `id` for stable element names. For a shared action update, use the [runtime named-update walkthrough](../../../foundation_ui_runtime/doc/getting-started/index.md).
 Flush through `App::stabilize()` and handle the returned error.
 For remote updates, use the [live frame scenarios](../../docs/scenarios/apps-and-frame-operations.md).

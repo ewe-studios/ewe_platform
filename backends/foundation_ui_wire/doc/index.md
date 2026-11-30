@@ -1,6 +1,6 @@
 # User interface frames
 
-Use this crate to write, read, and validate user interface (UI) frames before a transport sends or accepts them.
+A user interface (UI) frame is one complete request or reply. Use this crate to write and verify frames across a transport boundary.
 
 ## Targets and features
 

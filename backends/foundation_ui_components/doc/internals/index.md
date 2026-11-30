@@ -12,7 +12,7 @@ flowchart LR
     Event --> State[Field or control state]
 ```
 
-The component builds a view and binds its events to shared state.
+The component builds a view. Its event bindings connect host input to the state that the control displays.
 
 [Field state](../../src/field_state.rs) owns form state and validation. [Input](../../src/input.rs) renders field state with the control.
 [Behavior](../../src/behaviour.rs) and [machinery](../../src/machinery) supply shared focus, positioning, and dismissal.

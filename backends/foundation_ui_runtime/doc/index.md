@@ -1,6 +1,6 @@
 # Shared view and action runtime
 
-Use this crate to register typed actions, validate their input, and build a view update for web or mobile.
+An action is a named handler for an application event. Use this crate to register actions, validate their inputs, and build web or mobile view updates.
 
 ## Targets and features
 

@@ -2,6 +2,15 @@
 
 [Manual](../index.md)
 
+## Use it in an application
+
+Run the [Todo browser application](../../../../examples/ui_todo/README.md#run-the-example). The page loads an initial frame into the element named `page`.
+The [Rust export](../../README.md#install-a-browser-action-host) installs Todo's local host actions. Open the add dialog to see the local action update the mounted view.
+The application passes its root, actions, and transport to `createApp` before calling `boot`.
+[Production browser boot](../../../../examples/ui_todo/web/app.js)
+
+For a new Rust-only widget, use the local signal example below. Use the browser test to verify the frame path separately.
+
 ## Mount a counter
 
 Start with the [interactive browser guide](../../docs/getting-started.md) when you create an application.

@@ -6,12 +6,46 @@ When I put together a form or dialog, I start with controls whose behavior I can
 The component functions give me configurable slots, state, and rules for focus and keyboard input.
 I can give each product its own visual treatment and keep those interaction rules consistent.
 
+### Build a note form
+
+Use this application function from a browser mount. It takes the application's submit callback and returns a form with a named, accessible input.
+
+```rust
+use foundation_signals::{Callback, Context, SignalGetter, SignalSetter};
+use foundation_ui_components::{form, input, FormConfig, InputConfig};
+use foundation_ui_traits::Html;
+use foundation_wasm_ui::SharedInstructionReceiver;
+
+fn note_form(
+    ctx: &Context,
+    receiver: &SharedInstructionReceiver,
+    title: &SignalGetter<String>,
+    set_title: SignalSetter<String>,
+    on_submit: Callback,
+) -> Html {
+    let (errors, _) = ctx.signal(Vec::<(String, String)>::new());
+    let input = input(
+        ctx, receiver,
+        InputConfig {
+            id: Some("note-title".into()),
+            aria_label: Some("Note title".into()),
+            required: true,
+            ..InputConfig::default()
+        },
+        title, set_title, None,
+    );
+    form(ctx, receiver, FormConfig::default(), &errors, on_submit, vec![input.into()])
+}
+```
+
+Use `app.context()` to obtain the context and receiver. Create the title signal in that context. Capture a clone of its getter in the submit callback. The component passes user edits to the signal setter and invokes the supplied callback on submit. The application owns persistence and error text. This application uses the component functions directly. Todo uses its own shared controls. Add the components, browser runtime, signals, and traits crates to the browser application.
+[Input and form implementation](src/input.rs) · [Field bindings and validation](docs/forms-and-fields.md) · [Browser mount guide](../foundation_wasm_ui/docs/getting-started.md)
+
 [Manual](doc/index.md)
 
-Headless, composable UI components for [`foundation_wasm_ui`](../foundation_wasm_ui/README.md).
-**"Headless" = we ship behavior + an accessibility & data-attribute contract; you
-ship the CSS.** Components are plain functions + config/slot structs — no component
-trait (composition is function composition). `no_std`-compatible.
+These controls run with [`foundation_wasm_ui`](../foundation_wasm_ui/README.md). A headless control supplies behavior, accessible names, and data attributes.
+The application supplies the Cascading Style Sheets (CSS). A slot holds content supplied by the caller.
+Call the component function with its configuration and slots. The crate works without the Rust standard library.
 
 ```rust
 use foundation_ui_components::{toggle, ToggleConfig, ToggleSlots};
@@ -29,8 +63,7 @@ let html = toggle(&ctx, &rcv, ToggleConfig::default(), &pressed, set_pressed, To
 
 ## Start here
 
-**▶ [Getting started — zero to 100](./docs/getting-started.md)** — drop in a
-component, style it, wire events, build a validated form, reach for overlays.
+Follow the [component tutorial](./docs/getting-started.md). It covers styles, events, field validation, and overlays.
 
 ## The catalog at a glance
 
@@ -57,9 +90,7 @@ Eight families ship (spec-42 feature 05):
 | [Forms & fields](./docs/forms-and-fields.md) | `field` lifecycle + `FieldBinding` |
 | [Machinery](./docs/machinery.md) | Positioning, dismiss, focus-trap, transitions, roving focus |
 
-New to the underlying reactive model (signals, the `html!` macro, events)? Read the
-**[`foundation_wasm_ui` getting started](../foundation_wasm_ui/docs/getting-started.md)**
-first.
+Read the [browser tutorial](../foundation_wasm_ui/docs/getting-started.md) to create signals, templates, and event bindings.
 
 ## Install
 

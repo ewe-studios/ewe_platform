@@ -5,7 +5,7 @@
 ## Configure and compose controls
 
 Select the component from the [catalog](../../docs/catalog.md). Pass its config and slot values to the component function.
-Use slots for content such as a label, description, trigger, or error message.
+A slot holds content the application supplies. Use it for a label, description, trigger, or error message.
 Use signal getters for current state and event handlers or setters to request changes.
 Apply your stylesheet to the component's documented classes and data attributes.
 

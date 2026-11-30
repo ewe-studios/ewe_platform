@@ -12,7 +12,7 @@ flowchart LR
     Host --> Renderer[Mounted view]
 ```
 
-A successful flush hands one frame to the browser. The renderer selects and applies operations to its view.
+A flush sends the queued instructions in one frame. The browser renderer applies the operations for its view.
 
 Read [application setup](../../src/app.rs) and the [receiver](../../src/runtime.rs) to follow mount and flush.
 [Mount scopes](../../src/mounted_scopes.rs) own scope registrations. Disposal removes the mounted subscriptions.

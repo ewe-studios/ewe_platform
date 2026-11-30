@@ -6,13 +6,31 @@ I define a product's colors and spacing as shared design values.
 The theme gives those values names and produces browser styles or a native theme manifest.
 I can change a palette or a token and check which values each host receives.
 
+### Share Todo's color and spacing
+
+Todo declares its theme once. The builder takes named values and produces a theme that both browser and mobile build paths can read.
+
+```rust
+use foundation_theme::{GeneratedTheme, Theme};
+
+pub fn todo_theme() -> GeneratedTheme {
+    Theme::new()
+        .color("primary", "#155f59", Some("#9ae4d8"))
+        .spacing("md", "8px")
+        .spacing("lg", "12px")
+        .spacing("sm", "4px")
+        .build()
+}
+```
+
+The first color is the light value. The second is the dark value. Todo's build script stages `theme.css` with `todo_theme().to_css()`. The mobile bridge calls `todo_theme().native_manifest()` under the theme's `native-manifest` feature. The same spacing and color values reach both outputs.
+[Todo theme](../../examples/ui_todo/src/theme.rs) · [Browser stylesheet staging](../../examples/ui_todo/build.rs) · [Native manifest](../../examples/ui_todo/src/mobile.rs)
+
 [Manual](doc/index.md)
 
-Design-token themes + the single CSS generator shared by the `theme!{}` macro,
-the `#[derive(ThemeTokens)]` form, and the runtime `Theme` builder — plus
-**generative palette & Bézier-curve helpers** to make a designer's life joyous.
-
-`no_std + alloc`. No dependency on the DOM/runtime crates — pure token → CSS.
+A design token is a named style value. The macro, derive, and builder send these values to one Cascading Style Sheets (CSS) generator.
+Use palettes to choose groups of colors. Use Bézier curves to control how values change across a scale.
+The crate needs allocation and works without the Rust standard library.
 
 ## Contents
 - [Why this crate](#why-this-crate)
@@ -40,12 +58,11 @@ declared. This crate is that single source of truth:
 
 ## Defining a theme
 
-Three front-ends, identical output. Pick by *who reads the values*.
+The three declaration forms produce the same output. Choose the form that matches where the values come from.
 
-### 1. `theme!{}` macro — the headline API (compile-time)
+### 1. `theme!{}` macro at compile time
 
-Reads like a struct; values mostly unquoted; one macro to learn. (Lives in
-`foundation_macros`, re-exported by `foundation_wasm_ui`.)
+The declaration has named blocks. Write dimensions without quotes. Import the macro from `foundation_macros` or `foundation_wasm_ui`.
 
 ```rust
 let theme = theme! {
@@ -81,8 +98,7 @@ let theme = Theme::new()
 
 ### 3. `#[derive(ThemeTokens)]` — legacy, retained
 
-Tokens in `#[token(...)]` attributes. Kept for back-compat; no longer the
-headline API. Generates `Theme::CSS`, `Theme::new()`, `css_string()`.
+The derive reads `#[token(...)]` attributes. It generates `Theme::CSS`, `Theme::new()`, and `css_string()`.
 
 ---
 
@@ -151,7 +167,7 @@ the measured property (`.text-56-rem`, `.h-50-vh`).
 
 ## Generative palettes (`palette`)
 
-Stop hand-picking colors — generate harmonious sets and feed them to `Theme`.
+Generate a set of related colors and pass it to `Theme`.
 
 ```rust
 use foundation_theme::palette::{pastel, gaming, ramp, dual_theme, Hsl};
@@ -171,7 +187,7 @@ let hex = Hsl::new(210.0, 0.6, 0.5).to_hex();  // "#3380cc"-ish
   palette whose tokens are visual counterparts.
 - `Hsl` — `to_hex()` / `to_rgb()`, `no_std`-safe (pure arithmetic, no trig).
 
-Feed straight into a theme:
+Pass the palette to the builder.
 
 ```rust
 let [c0, c1, c2, c3, c4] = /* pastel(...) as array */;
@@ -180,7 +196,7 @@ let theme = Theme::new().color("brand-1", &c0, None).color("brand-2", &c1, None)
 
 ## Bézier curves (`curve`)
 
-The math behind the eased ramps — also useful for SVG strokes and CSS easing.
+A Bézier curve changes the spacing between steps in a color scale. The same curve can set style transition timing.
 
 ```rust
 use foundation_theme::curve::{cubic_bezier, ease, sample, svg_path, cubic_bezier_css, Point};

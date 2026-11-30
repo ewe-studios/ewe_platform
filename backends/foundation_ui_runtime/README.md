@@ -3,12 +3,37 @@
 ## Why
 
 I want to define what an application action does in one place.
-The registry and dispatcher take the event to its handler. The handler can verify state and update a named part of the view.
+The registry keeps action declarations. The dispatcher uses them to route the event to a handler. The handler verifies state and updates a named part of the view.
 That gives me a path to test the action from the event to the reply.
+
+### Replace Todo's open count
+
+Todo counts incomplete items after it applies a delivery. It then queues a replacement for the named count in the receiving view.
+
+```rust
+use foundation_ui_runtime::action::{ActionResult, Context};
+use foundation_ui_runtime::view::{place, template_types::Html, PlacementKind, Target};
+
+fn replace_open_count(ctx: &Context, open_items: usize) -> ActionResult {
+    let tree: Html = crate::shared::open_count(open_items);
+    place(
+        ctx,
+        ctx.receiver(),
+        PlacementKind::Swap,
+        Target::from("#open-count"),
+        None,
+        Some(tree),
+        None::<&()>,
+    )
+}
+```
+
+This specializes Todo's shared `replace` helper to one output. The action context provides the receiver for the current view. The leading `#` selects an element with that identifier. Todo's replacement keeps its `id`, so the next update can find it. The browser enables `action-browser` through Todo's `web` feature. The mobile host enables `action-mobile` through `mobile`.
+[Production count update and replacement](../../examples/ui_todo/src/shared/mod.rs) · [Todo features](../../examples/ui_todo/Cargo.toml)
 
 [Manual](doc/index.md)
 
-A host installs a signer in its context at startup. A component can sign its serialized state with that context.
+A signer authenticates serialized state. The host installs the signer in its context at startup. Components use the context to sign state.
 The renderer stores the resulting bytes on the marked control and returns them on submit.
 The host verifies the returned bytes before decoding the component state.
 
@@ -44,7 +69,7 @@ assert!(verify_state(&base, &signed).is_err());
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-A plain context clone shares its entries. `with_state_binding` forks the entries for the request and shares the signer, clock and random source.
+A context clone shares its entries. `with_state_binding` makes a separate request context. It shares the signer, clock, and random source.
 A persistent host can reuse its main context for every call. Use the base context for public state. An absent binding differs from an empty binding.
 
 ## A private counter

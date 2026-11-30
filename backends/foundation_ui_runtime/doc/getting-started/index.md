@@ -2,6 +2,15 @@
 
 [Manual](../index.md)
 
+## Use it in an application
+
+Start the [Todo example](../../../../examples/ui_todo/README.md#run-the-example) and open its web page. Add a new item. The application replaces the footer named `open-count` with the new number of incomplete items.
+Follow the [count replacement](../../README.md#replace-todos-open-count) from the action context to the receiving view.
+Declare an identifier on the initial tree and use the same identifier on the replacement. Register any new action with the registry for the host that owns it.
+[Todo action registration and replacement](../../../../examples/ui_todo/src/shared/mod.rs)
+
+For a small application, copy the following counter into a Rust binary with the stated direct dependencies. The binary verifies the queued replacement.
+
 ## Replace one named count
 
 Declare a label and a named child in your view. Keep the same name on each replacement.

@@ -11,7 +11,7 @@ flowchart LR
     Tree --> Consumer[Markup or view lowering]
 ```
 
-The macro uses shared conversion traits. A consumer selects markup or operations.
+The macro converts expression values into the shared tree. A consumer serializes the tree as markup or converts it to rendering operations.
 
 [Tree and conversions](../../src/html.rs) define names, children, and attribute values.
 [Parts](../../src/parts.rs) describe reactive slots. [Platform types](../../src/platform_types.rs) give consumers shared types.

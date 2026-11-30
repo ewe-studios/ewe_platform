@@ -12,7 +12,7 @@ flowchart LR
     Handler --> Ack[Guest memory acknowledgement]
 ```
 
-The host dispatches the envelope and acknowledges the slot after the handler returns.
+An import is a function the host supplies to the guest. The host routes the envelope to a handler. It acknowledges the guest memory slot after the handler returns.
 
 - [Protocol contract](../../src/protocol.rs) owns message framing.
 - [Memory allocation](../../src/mem.rs) owns guest slots and their lifetime.

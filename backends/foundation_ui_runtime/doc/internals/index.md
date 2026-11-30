@@ -13,7 +13,7 @@ flowchart LR
     Lower --> Reply[Ordered reply]
 ```
 
-The dispatcher selects an action and returns the resulting view operations in order.
+The dispatcher routes a verified request to its action. It returns the view operations in order.
 
 [Registration](../../src/action/registry.rs) checks origin, surface, and input.
 [Dispatch](../../src/dispatch/dispatcher.rs) resolves the request and invokes the declaration.

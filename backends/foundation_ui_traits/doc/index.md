@@ -1,6 +1,6 @@
 # Template trees and conversions
 
-Use this crate if you return a view tree from a macro, component, or action. It publishes the types they share.
+A view tree describes elements, text, and attributes. Use the shared types when a macro, component, or action returns that tree.
 
 ## Targets and features
 

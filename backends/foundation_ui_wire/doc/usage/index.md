@@ -15,7 +15,7 @@ Use a portable selector for a shared named placement. Write the selector kind an
 
 ## Read and validate
 
-For a complete in-memory frame, call `read_frame` with `WireLimits`. Borrow its typed accessors while the bytes remain available.
+Call `read_frame` with `WireLimits` when you have one complete frame in memory. Keep the bytes alive while you use the typed read methods.
 For a byte stream, use the [framing types](../../src/framing.rs) to read length-delimited frames with limits.
 Inspect the frame kind before you use the payload. Apply messages in order and keep peer sequence validation in the host.
 Use `reference` to check a known fixture through the [reference codec](../../src/reference).

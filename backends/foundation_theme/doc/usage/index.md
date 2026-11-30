@@ -6,7 +6,7 @@
 
 Use `Theme::new()` when your application supplies token values at run time.
 Use the `theme!` macro or `ThemeTokens` derive when the values belong to a source declaration.
-The [declaration guide](../../README.md) describes each form. They share the same output generator.
+Each declaration form passes tokens to the same output generator. The [declaration guide](../../README.md) describes the available forms.
 
 Read the token list with `GeneratedTheme::tokens`. Use `to_css()` for the browser.
 Enable `native-manifest` and use `native_manifest()` to give a native renderer the utility table.

@@ -6,30 +6,50 @@ When I deliver Rust code as WebAssembly (Wasm), I need a clear boundary between 
 This crate gives the host and guest a way to exchange messages, manage temporary memory, and schedule work.
 I can check the host and its required imports before I add browser-specific behavior.
 
-[Manual](doc/index.md)
+### Initialize Todo's WebAssembly host services
 
-A WASM-compatible runtime implementation providing JavaScript interoperability and memory management for `foundation_nostd`.
+The browser calls Todo's Rust entry after it supplies the guest's imports.
+The entry gets a host context and installs the task environment for this guest.
+
+```rust
+use foundation_context::Ctx;
+
+fn todo_guest_context() -> Result<Ctx, u32> {
+    let ctx = Ctx::try_host().map_err(|_| 3u32)?;
+    let env = foundation_core::env::wasm(&ctx).map_err(|_| 3u32)?;
+    ctx.store(env);
+    Ok(ctx)
+}
+```
+
+This extracts the first part of `init_todo_host`. The production entry returns status `3` when host services are absent.
+The `foundation_core` feature `js-foundation-wasm` selects the `foundation_wasm` web interface. Todo enables it with feature `web`.
+Build the guest for `wasm32-unknown-unknown` with default features off.
+The browser loader supplies the imports and calls the export. The export then uses the context to register Todo's actions.
+[Todo Rust entry](../../examples/ui_todo/src/web.rs) · [Browser loader and host setup](../../examples/ui_todo/web/app.js) · [Todo features](../../examples/ui_todo/Cargo.toml)
+
+[Manual](doc/index.md)
 
 ## Overview
 
-`foundation_wasm` implements the nostd interface runtime for WebAssembly (WASM) and JavaScript interoperability. It provides:
+`foundation_wasm` connects WebAssembly guests to their hosts. A guest is a compiled module that runs inside the host. The crate provides these interfaces.
 
-- Memory allocation and management for WASM environments
-- JavaScript API bindings for WASM modules
+- Memory allocation and management for Wasm guests
+- JavaScript API bindings for Wasm modules
 - Animation frame and interval callback handling
 - Scheduling and registry systems for async operations
-- Type-safe parameter encoding/decoding between WASM and JS
+- Type-safe parameter encoding/decoding between Wasm and JavaScript
 
-## ChangeLogs
+## Change history
 
 ### Version 0.0.2 (2026-01-24)
 
-#### Breaking Changes
+#### Synchronization changes
 - **Migrated to `foundation_nostd::comp` compatibility module**
-  - All synchronization primitives (`Mutex`, `RwLock`, `CondVar`) now use the `foundation_nostd::comp` module instead of `foundation_nostd::primitives` directly
-  - This provides a unified API that automatically selects between `std` and `no_std` implementations
-  - All `.lock()` calls now properly handle the `LockResult` return type using `.unwrap_or_else(foundation_nostd::comp::PoisonError::into_inner)`
-  - Applied Clippy's suggestions to simplify closure syntax for better performance and readability (74 instances)
+  - Use `foundation_nostd::comp` for `Mutex`, `RwLock`, and `CondVar`.
+  - The common interface selects the implementation with or without the Rust standard library.
+  - Handle `LockResult` from `.lock()` with `.unwrap_or_else(foundation_nostd::comp::PoisonError::into_inner)`
+  - Clippy simplifies 74 closures.
 
 #### Files Updated
 - `schedule.rs`: Updated `Mutex` imports and lock handling
@@ -42,12 +62,12 @@ A WASM-compatible runtime implementation providing JavaScript interoperability a
 
 #### Benefits
 - **Unified API**: Single compatibility layer for all sync primitives
-- **Future-proof**: Insulated from underlying implementation changes
+- **Compatibility layer**. The shared interface hides implementation changes.
 - **Better abstraction**: Cleaner separation between std/nostd implementations
 - **Consistent**: All mutex usage goes through the same interface
 
 #### Tests
-- All 41 unit tests passing
+- All 41 unit tests passed.
 - No behavioral changes to existing functionality
 - Lock poisoning handled gracefully in all contexts
 

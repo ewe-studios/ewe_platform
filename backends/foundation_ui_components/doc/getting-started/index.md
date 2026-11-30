@@ -2,6 +2,15 @@
 
 [Manual](../index.md)
 
+## Use it in an application
+
+Add the [note form function](../../README.md#build-a-note-form) to a browser application that has a mounted `App`. From `app.context()`, create a title signal. Capture the getter in a submit callback and pass the getter and setter to the form.
+Mount the returned tree and call `app.stabilize()` to deliver its instructions.
+The field has the accessible name **Note title** and the identifier `note-title`. Edit it, commit the change, and submit to read the updated title in the callback.
+[Browser mount guide](../../../foundation_wasm_ui/docs/getting-started.md) · [Component implementation](../../src/input.rs)
+
+Add a field wrapper when the application needs validation or focus state, as shown below.
+
 ## Add a validated field to a form
 
 Open the [form walkthrough](../../docs/forms-and-fields.md) in a browser application that already has an `App` and receiver.

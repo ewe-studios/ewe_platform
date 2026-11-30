@@ -2,6 +2,16 @@
 
 [Manual](../index.md)
 
+## Use it in an application
+
+Follow the [Todo browser preparation and server steps](../../../../examples/ui_todo/README.md#run-the-example). Open the served page to load the Rust guest.
+
+Use the [guest setup](../../README.md#initialize-todos-webassembly-host-services) to initialize Rust task services. Configure the browser host with the packaged module address and start export. The host calls the export after it supplies the imports.
+Todo selects `web` for `wasm32-unknown-unknown` and starts `init_todo_host`. Open the add dialog to see a host-local action reach Rust.
+[Production browser boot](../../../../examples/ui_todo/web/app.js) · [Guest feature selection](../../../../examples/ui_todo/Cargo.toml)
+
+The following smaller exercise checks the boundary and returned value with a standalone guest.
+
 ## Call a guest export
 
 Use Node.js to load the existing Rust guest fixture. Start in the repository root.
@@ -27,23 +37,23 @@ The test reads `integration/fixtures/foundation_wasm_e2e.wasm`. Use the rebuilt 
 See [shared build storage](../../../../docs/build-storage.md) for the local target configuration.
 ## Read a returned number
 
-Run this from the repository root to call a second exported function on the same guest.
+The same guest can register a host function, call it with a typed argument, and return its result.
+Here the function doubles an integer.
 
-```sh
-node --input-type=module <<'JS'
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { FoundationWasm } from "./backends/foundation_wasm/runtime/foundation-wasm.js";
+```rust
+use foundation_wasm::abi::web::{invoke_as_i32, register_function};
+use foundation_wasm::Params;
 
-const bytes = readFileSync("backends/foundation_wasm/integration/fixtures/foundation_wasm_e2e.wasm");
-const host = new FoundationWasm();
-const { instance } = await WebAssembly.instantiate(bytes, { abi: host.web_abi });
-host.init(instance);
-const value = instance.exports.roundtrip_i32(21);
-assert.equal(value, 42);
-console.log(value);
-JS
+#[unsafe(no_mangle)]
+pub extern "C" fn roundtrip_i32(input: i32) -> i32 {
+    let function = register_function("function(x){ return x * 2; }");
+    invoke_as_i32(function.handler, &[Params::Int32(input)])
+}
 ```
 
-The guest registers a host function, calls it with `21`, and returns `42` to Node.js.
-The guest target and dependency feature match the table above.
+Compile this export for `wasm32-unknown-unknown` with the `web` feature of `foundation_wasm`.
+Use the [Node.js loader](../../integration/test/function-registry.test.js) to call the export with `21`. The result is `42`.
+
+```sh
+node --test --test-name-pattern 'roundtrip_i32' backends/foundation_wasm/integration/test/function-registry.test.js
+```

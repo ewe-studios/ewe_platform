@@ -6,6 +6,30 @@ I use one frame contract so the renderer and the application agree on the meanin
 The generated frame types, writer, and reader define how events and updates cross that boundary.
 I can check a frame in isolation and use the same contract in a browser or native host.
 
+### Encode a native view update
+
+Todo's native host passes update messages through the native core. The core writes a frame for the selected renderer and verifies the bytes before it stages delivery.
+
+```rust
+use foundation_ui_wire::writer::{write_messages, ClientCaps, FrameHeader, WriterConfig};
+use foundation_ui_wire::{read_frame, MessageT};
+
+fn encode_native_update(
+    messages: Vec<MessageT>,
+    client: &ClientCaps,
+    header: FrameHeader,
+    writer: &WriterConfig,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let (bytes, _) = write_messages(messages, client, header, writer)?;
+    let frame = read_frame(&bytes, writer.wire_limits())?;
+    assert!(frame.kind_as_frame_message().is_some());
+    Ok(bytes)
+}
+```
+
+This extracts the write and verify steps from `NativeCore`. The core owns the client capabilities, delivery header, and writer limits. The reader borrows the bytes while it checks them. The native bridge passes the owned bytes to the renderer in one frame. Keep the default `std` feature for this example.
+[Native core writer and reader](../foundation_ui_native/src/core.rs) · [Todo native entry](../../examples/ui_todo/src/mobile.rs)
+
 [Manual](doc/index.md)
 
 `foundation_ui_wire` is the binary contract for Foundation user interface (UI) requests and updates.
@@ -45,7 +69,7 @@ Use typed accessors for individual fields. Call `unpack()` when you need an owne
 | Client to logic | `FrameRequest.action` | Send an action reference, node identifier, event input and optional signed state bytes. |
 | Logic to client | `FrameMessage.messages` | Apply messages in list order. `ack` identifies the request sequence. Zero indicates an unsolicited update. |
 
-Choose one request field per request. Use increasing sequence numbers within a stream.
+Set one request field per request. Increase the sequence number for each request in a stream.
 Each reply message carries an operation, data, or control information. The application enforces those protocol rules after structural verification.
 
 - **Operation.** A shared, web or mobile operation changes the view. A single step can carry both web and mobile forms. Each renderer selects its form.
@@ -272,7 +296,8 @@ A **fixture** is a checked-in binary with known inputs and expected fields. Rust
 | `frame_unknown_op.bin` | An unknown tag alongside a valid operation payload. |
 
 1. Add a deterministic value and filename to [fixtures_tests.rs](tests/fixtures_tests.rs). Use generated types and explicit identifiers.
-2. For a frame, call `finish_frame`. For a separate `EWS1` sample, call `finish_signed_state`. For another format, use that signer’s output. Use the aligned builder for columnar data.
+2. Call `finish_frame` to write a frame. Call `finish_signed_state` for an `EWS1` sample.
+   Use the signer for other state formats. Use the aligned builder for columnar data.
 3. Add assertions in [fixtures.test.mjs](tests/ts/fixtures.test.mjs) for the decoded fields. Use JavaScript `bigint` for 64-bit integer assertions.
 4. Write the fixture files once. Inspect the changed filenames. Run the tests again with updates off.
 
@@ -303,7 +328,7 @@ Change the schema or generator to update generated code. Rust callers can disabl
 ## Look up vocabulary and platform forms
 
 The vocabulary gives each property one value type. For example, padding takes a length.
-A peer version row gives the last property number that the peer accepts.
+A peer is another host in the exchange. Its version row gives the last property number it accepts.
 The operation union identifies the form group. Shared forms apply on both mount surfaces.
 Web forms apply on web mounts. The frame writer enforces the mount rule before it sends a frame.
 

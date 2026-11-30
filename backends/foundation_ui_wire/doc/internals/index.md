@@ -12,7 +12,7 @@ flowchart LR
     Reader --> Renderer[Receiver or renderer]
 ```
 
-The schema controls the types. The sender selects supported operations and the receiver verifies the frame.
+The schema defines the message fields and types. The sender selects supported operations. The receiver verifies the frame.
 
 Start with [frame tables](../../schema/frame.fbs) and [operation tables](../../schema/ops.fbs).
 Read [limits](../../src/limits.rs) and [read functions](../../src/read.rs) for the validation boundary.

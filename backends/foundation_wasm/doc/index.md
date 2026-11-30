@@ -1,6 +1,6 @@
 # WebAssembly guest host boundary
 
-Use this crate to link a WebAssembly (Wasm) guest to its host. Choose the host before you choose the feature.
+A WebAssembly (Wasm) guest is a compiled module. Its host runs it and supplies its interfaces. Choose the host before you choose the crate feature.
 
 ## Targets and features
 

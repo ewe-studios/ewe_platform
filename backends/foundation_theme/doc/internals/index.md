@@ -11,7 +11,7 @@ flowchart LR
     Tokens --> Native[Native utility manifest]
 ```
 
-Both outputs use the same token values. The native output requires its feature.
+Both outputs use the same resolved token values. Enable `native-manifest` to write the native manifest.
 
 The [theme implementation](../../src/lib.rs) owns token categories, dark resolution, and utility generation.
 [Palette](../../src/palette.rs) and [curve](../../src/curve.rs) produce inputs for that code.

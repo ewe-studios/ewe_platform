@@ -1,6 +1,6 @@
 # Accessible web components
 
-Use this crate to compose behavior, keyboard support, and accessibility metadata for controls. Supply the styles in your application.
+Use these component functions to combine control behavior and keyboard support. Each control supplies accessible names or state where applicable. Supply the styles in your application.
 
 ## Targets and features
 

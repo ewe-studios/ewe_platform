@@ -2,6 +2,21 @@
 
 [Manual](../index.md)
 
+## Use it in an application
+
+Start the [Todo service](../../../../examples/ui_todo/README.md#run-the-example) with a fresh database. Use its port in this request.
+
+```sh
+curl --fail --output open-count.ewf http://127.0.0.1:8180/open-count
+```
+
+The file contains the initial view as one `EWF1` frame. With an empty store, the view contains the count `0`.
+A Rust receiver supplies these bytes to `read_frame` with its own limits. It reads the message kind before it applies the view operations.
+The [native encoder](../../README.md#encode-a-native-view-update) uses the same writer and verification path for local updates.
+[Todo initial response and route](../../../../examples/ui_todo/README.md#server-setup)
+
+Use the following in-memory example to build and inspect a named update before you connect it to a transport.
+
 ## Write and read a named operation
 
 Use the public writer to encode one reply and the reader to verify it.

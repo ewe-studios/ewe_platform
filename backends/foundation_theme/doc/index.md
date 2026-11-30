@@ -1,6 +1,6 @@
 # Design tokens for web and native
 
-Use this crate to resolve design tokens and generate matching theme outputs.
+A design token is a named style value such as a color or spacing. Use one token set to generate browser and native theme outputs.
 
 ## Targets and features
 

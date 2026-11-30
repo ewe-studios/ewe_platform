@@ -1,6 +1,6 @@
 # Browser application runtime
 
-Use this crate to mount Rust views, attach reactive state, and apply updates in a browser.
+Mount a Rust view to attach it to the browser document. Use this crate to connect local state and apply updates to the mounted view.
 
 ## Targets and features
 
