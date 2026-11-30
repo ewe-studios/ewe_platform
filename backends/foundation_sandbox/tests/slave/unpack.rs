@@ -50,6 +50,7 @@ async fn write_archive(
     sessions: Arc<UnpackSessions>,
     root: PathBuf,
     bytes: usize,
+    written: Arc<AtomicU64>,
 ) -> SandboxResult<(u64, u64)> {
     let upload = sessions.begin(&root, "/", &options()).await?;
     let chunk = vec![0x5a_u8; CHUNK];
@@ -60,6 +61,9 @@ async fn write_archive(
             .chunk(upload.as_str(), offset, &chunk[..take])
             .await?;
         offset = offset.saturating_add(u64::try_from(take).unwrap_or(u64::MAX));
+        // The test prints this number when a writer does not end, so the
+        // stage of the stuck writer is visible.
+        written.store(offset, Ordering::SeqCst);
     }
     sessions.commit(upload.as_str(), offset).await
 }
@@ -100,6 +104,8 @@ fn unpack_writes_park_on_a_slow_reader() {
     let failed = Arc::new(AtomicUsize::new(0));
     let first_bytes = Arc::new(AtomicU64::new(0));
     let progress = Arc::new(AtomicBool::new(false));
+    // The bytes that each writer sent, for the failure message.
+    let written: Vec<Arc<AtomicU64>> = (0..WRITERS).map(|_| Arc::new(AtomicU64::new(0))).collect();
 
     // The writers fill every task worker, then park on the full pipes.
     for index in 0..WRITERS {
@@ -108,13 +114,14 @@ fn unpack_writes_park_on_a_slow_reader() {
         let completed = Arc::clone(&completed);
         let failed = Arc::clone(&failed);
         let first_bytes = Arc::clone(&first_bytes);
+        let writer_written = Arc::clone(&written[index]);
         let bytes = if index == 0 {
             BIG_ARCHIVE
         } else {
             SMALL_ARCHIVE
         };
         send(from_future(async move {
-            match write_archive(sessions, root, bytes).await {
+            match write_archive(sessions, root, bytes, writer_written).await {
                 Ok((_, read)) => {
                     if index == 0 {
                         first_bytes.store(read, Ordering::SeqCst);
@@ -149,11 +156,18 @@ fn unpack_writes_park_on_a_slow_reader() {
     );
 
     // After the child drains, every writer completes.
+    let ended = wait_for(&ctx, Duration::from_secs(30), || {
+        completed.load(Ordering::SeqCst) + failed.load(Ordering::SeqCst) == WRITERS
+    });
+    let bytes_written: Vec<u64> = written
+        .iter()
+        .map(|value| value.load(Ordering::SeqCst))
+        .collect();
     assert!(
-        wait_for(&ctx, Duration::from_secs(30), || {
-            completed.load(Ordering::SeqCst) + failed.load(Ordering::SeqCst) == WRITERS
-        }),
-        "every writer ends"
+        ended,
+        "every writer ends: completed {}, failed {}, bytes {bytes_written:?}",
+        completed.load(Ordering::SeqCst),
+        failed.load(Ordering::SeqCst),
     );
     assert_eq!(failed.load(Ordering::SeqCst), 0, "no writer fails");
     assert_eq!(
