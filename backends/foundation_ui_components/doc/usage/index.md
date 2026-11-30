@@ -7,11 +7,11 @@
 Add tabs after the [note form](../getting-started/index.md). These tabs show two views of the same application.
 Start on **Details**. The arrow keys move focus. Press Enter to open the focused tab.
 
-Stop the web server with Ctrl+C. Run this command from the application directory.
-It adds the traits crate to the manifest's dependency list.
+Add these entries to the `[dependencies]` section of your app's Cargo manifest.
 
-~~~sh
-printf '\nfoundation_ui_traits = { path = "%s/backends/foundation_ui_traits" }\n' "$framework" >> Cargo.toml
+~~~toml
+foundation_signals = { version = "0.0.7", default-features = false, features = ["single_threaded"] }
+foundation_ui_traits = "0.0.6"
 ~~~
 
 Create `src/notes_tabs.rs`.
@@ -48,13 +48,13 @@ pub fn note_tabs(ctx: &Context, receiver: &SharedInstructionReceiver) -> Html {
 }
 ~~~
 
-Add `mod notes_tabs;` at the top of `src/lib.rs`. Mount the tabs after `app.mount(page)` and before `app.stabilize()`.
+Declare `mod notes_tabs;` beside the form code. In `mount_notes`, mount the tabs after the page and before `app.stabilize()`.
 
 ~~~rust
 app.mount(notes_tabs::note_tabs(&ctx, &receiver));
 ~~~
 
-Build and copy the guest file again. Start the web server and reload the page.
+Rebuild your application and reload its page.
 
 1. Use Tab to focus **Details**. Its panel says **Your note title appears above.**
 2. Press Right Arrow. Focus goes to **History**. The **Details** panel stays visible.

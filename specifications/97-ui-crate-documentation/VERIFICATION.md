@@ -37,7 +37,7 @@ Submitting `Hi` shows **Enter at least three characters.** and leaves the saved 
 Submitting `Trip notes` shows **Saved: Trip notes**.
 The arrow keys move focus between tabs. Enter opens the focused panel.
 Space needs a behavior fix. [Issue 1450](https://github.com/ewe-studios/ewe_platform/issues/1450)
-See the [note form walkthrough](../../backends/foundation_ui_components/doc/getting-started/index.md).
+The [note form walkthrough](../../backends/foundation_ui_components/doc/getting-started/index.md) puts the verified form code in a browser application that already owns its mount and loader.
 The [transport and graphics review](https://github.com/ewe-studios/ewe_platform/commit/97417f790) covers three other manuals.
 Prior Linux jobs passed the linked [HTTP full-view check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944278),
 [ConnectRPC delivery checks](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944033),

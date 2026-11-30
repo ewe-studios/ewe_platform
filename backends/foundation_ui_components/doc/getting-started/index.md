@@ -2,72 +2,31 @@
 
 [Component manual](../index.md)
 
-## Create the application
+## Add components to your app
 
-This application mounts a note form. It checks the title and shows the saved title on the page.
-The page keeps the note in memory. A reload starts with a blank form.
-
-Use the repository toolchain and its WebAssembly (Wasm) target. Wasm runs the Rust application inside the browser.
-The components crate has no feature switches. The signals crate uses its single-threaded feature.
-
-Run these commands from the framework checkout. They create a new application directory inside your temporary directory.
+Add a labeled note field and a Save button to a browser application that already mounts views with `foundation_wasm_ui::App`.
+Install the WebAssembly target for your application's active Rust toolchain.
 
 ~~~sh
-framework="$(pwd -P)"
-project="$(mktemp -d "${TMPDIR:-/tmp}/ewe-notes.XXXXXX")"
-cd "$project"
-mkdir src site
-printf 'Application directory: %s\n' "$PWD"
-cp "$framework/rust-toolchain.toml" .
 rustup target add wasm32-unknown-unknown
 ~~~
 
-Save this block as `Cargo.toml`. The next command sets each dependency path to your checkout.
+Add these entries to your application's Cargo manifest. The component crate needs no feature flags.
 
 ~~~toml
-[package]
-name = "note-form"
-version = "0.1.0"
-edition = "2024"
-
-[lib]
-name = "notes"
-crate-type = ["cdylib"]
-
-[profile.uat]
-inherits = "dev"
-
 [dependencies]
-foundation_signals = { path = "/path/to/ewe_platform/backends/foundation_signals", default-features = false, features = ["single_threaded"] }
-foundation_ui_components = { path = "/path/to/ewe_platform/backends/foundation_ui_components" }
-foundation_wasm_ui = { path = "/path/to/ewe_platform/backends/foundation_wasm_ui", default-features = false }
-~~~
-
-Run this command in the same terminal.
-
-~~~sh
-python3 - "$framework" <<'PYTHON'
-from pathlib import Path
-import sys
-
-manifest = Path("Cargo.toml")
-manifest.write_text(manifest.read_text().replace("/path/to/ewe_platform", sys.argv[1]))
-PYTHON
+foundation_ui_components = "0.1.4"
+foundation_wasm_ui = { version = "0.1.13", default-features = false }
 ~~~
 
 ## Mount a labeled field
 
-Add `src/lib.rs`. The `no_mangle` attribute exports `notes` under that name for the browser loader.
-The field label points to the input identifier that the component supplies.
+Add this function to your application. Call `mount_notes(&app)` from your browser entry point after you install the app bridge.
+The app must stay alive after the entry point returns so its callbacks can receive browser events.
 
 ~~~rust
 use foundation_ui_components::{field, form, FieldConfig, FieldSlots, FormConfig, ValidationMode};
-use foundation_wasm_ui::{html, install_app_bridge, App};
-use std::cell::RefCell;
-
-thread_local! {
-    static NOTES_APP: RefCell<Option<App>> = const { RefCell::new(None) };
-}
+use foundation_wasm_ui::{html, App};
 
 fn validate_title(value: &str) -> Vec<String> {
     if value.trim().chars().count() < 3 {
@@ -77,10 +36,7 @@ fn validate_title(value: &str) -> Vec<String> {
     }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn notes() {
-    let app = App::new();
-    install_app_bridge(&app);
+pub fn mount_notes(app: &App) {
     let (ctx, receiver) = app.context();
 
     let (title, set_title) = ctx.signal(String::new());
@@ -183,7 +139,6 @@ pub extern "C" fn notes() {
     };
     app.mount(page);
     app.stabilize().expect("Mount the note form");
-    NOTES_APP.with(|slot| *slot.borrow_mut() = Some(app));
 }
 ~~~
 
@@ -194,67 +149,27 @@ The field owns its focus, error, and validity signals. The application reads tho
 The form calls your submit callback. The callback checks the current title and updates the saved message.
 `install_app_bridge` connects browser events to this app's Rust callbacks.
 `app.mount` attaches the tree to the page. `app.stabilize` sends the first update to the browser.
-Keep the app in `NOTES_APP` so its signals and callbacks stay alive after `notes` returns.
 [Field API](../../src/field_state.rs), [form API](../../src/input.rs), [app mount](../../../foundation_wasm_ui/src/app.rs)
 
-## Load the page
+## Run the form
 
-Add `site/index.html`. This loader connects the browser runtime before it calls the Rust entry point.
-The submit listener keeps the local form on the same page.
+Run your browser application as usual.
 
-~~~html
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Notes</title>
-  <style>
-    body { font: 1rem system-ui; max-width: 34rem; margin: 2rem auto; }
-    .field-label { display: block; font-weight: 600; }
-    .field[data-focused] input { outline: 2px solid royalblue; }
-    #note-title-error { color: firebrick; min-height: 1.5em; }
-    .tabs-tab[aria-selected="true"] { font-weight: 700; }
-  </style>
-</head>
-<body>
-  <script type="module">
-    import { FoundationWasm } from "./foundation-wasm.js";
-    import { registerFrameApp } from "./foundation-ui-bootstrap.js";
-    document.addEventListener("submit", event => {
-      if (event.target.closest("#notes")) event.preventDefault();
-    });
-    const runtime = new FoundationWasm();
-    const response = await fetch("./notes.wasm");
-    if (!response.ok) throw new Error("Unable to load the notes application");
-    const { instance } = await WebAssembly.instantiateStreaming(response, { abi: runtime.web_abi });
-    runtime.init(instance);
-    registerFrameApp(runtime);
-    instance.exports.notes();
-  </script>
-</body>
-</html>
+1. Click **Note title** to focus the input.
+2. Type `Hi` and click **Save note**. The error says **Enter at least three characters.**
+3. Replace the title with `Trip notes` and press Enter. The page shows **Saved: Trip notes**.
+4. Press Tab to leave the field. The field clears its focus state.
+
+The save callback keeps the displayed result in memory. Reload the page to start with a blank form.
+Prevent page navigation if your host does not already handle local submissions.
+Add this listener to the browser entry script.
+
+~~~js
+document.addEventListener("submit", (event) => {
+  if (event.target.matches("#notes form")) event.preventDefault();
+});
 ~~~
 
-Build the Rust library from the application directory. Copy the guest and its runtime files to `site`.
-
-~~~sh
-cargo build --profile uat --target wasm32-unknown-unknown --lib
-target_dir=$(cargo metadata --no-deps --format-version 1 |
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-cp "$target_dir/wasm32-unknown-unknown/uat/notes.wasm" site/
-cp "$framework"/backends/foundation_wasm_ui/runtimes/foundation-ui-*.js site/
-cp "$framework/backends/foundation_wasm_ui/runtimes/foundation-wasm-ui.js" site/
-cp "$framework/backends/foundation_wasm/runtime/foundation-wasm.js" site/
-python3 -m http.server 8183 --bind 127.0.0.1 --directory site
-~~~
-
-1. Open `http://127.0.0.1:8183/`.
-2. Click **Note title**. The label puts focus on the input. The input gets a blue outline.
-3. Type `Hi`. The form shows **Enter at least three characters.**
-4. Click **Save note**. The page keeps the error and leaves the saved message empty.
-5. Replace the title with `Trip notes` and press Enter. The error clears and the page shows **Saved: Trip notes**.
-6. Press Tab to leave the field. The blue outline clears.
-
-Stop the server with Ctrl+C when you finish.
-
-See [component usage](../usage/index.md) to add tabs and connect more controls.
+If you need a browser host, start with the [local counter](../../../foundation_wasm_ui/docs/getting-started.md#mode-1-wasm-in-the-browser-client-side).
+Once it runs, call `mount_notes(&app)` from the same entry point.
+Next, [add keyboard tabs](../usage/index.md#add-keyboard-tabs).

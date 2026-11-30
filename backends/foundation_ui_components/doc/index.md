@@ -7,7 +7,7 @@ The component functions return a tree that the browser runtime mounts. The appli
 
 ## Start building
 
-- [Build and run a note form](getting-started/index.md#create-the-application) covers the Rust entry point, field, submit action, and browser page.
+- [Build and run a note form](getting-started/index.md#add-components-to-your-app) adds a labeled field and submit action to your browser app.
 - [Add keyboard tabs](usage/index.md#add-keyboard-tabs) shows how focus and selection change.
 - [Connect a control to state](usage/index.md#connect-a-control-to-state) explains config, slots, signals, and callbacks.
 - [Choose a button](usage/index.md#choose-a-submit-button-or-a-local-action) shows when to submit a form or handle a click.
