@@ -446,6 +446,31 @@ impl UnpackSessions {
             let _ = session.child.wait();
         }
     }
+
+    /// The state of each session, for the slow-reader test.
+    ///
+    /// A writer that sent every byte but does not end waits for the child
+    /// result. The state says whether the child input is still open and
+    /// whether the child has exited, so the test can name the stage. The outer
+    /// option is `None` while the child runs; the inner one is `None` when a
+    /// signal ended it.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn debug_sessions(&self) -> Vec<(String, bool, Option<Option<i32>>)> {
+        let mut sessions = self.lock();
+        sessions
+            .iter_mut()
+            .map(|(id, session)| {
+                let exited = session
+                    .child
+                    .try_wait()
+                    .ok()
+                    .flatten()
+                    .map(|status| status.code());
+                (id.to_string(), session.stdin.is_some(), exited)
+            })
+            .collect()
+    }
 }
 
 /// The child pipe handles and their readiness registrations.

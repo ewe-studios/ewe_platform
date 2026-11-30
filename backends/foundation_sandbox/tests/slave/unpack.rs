@@ -163,6 +163,10 @@ fn unpack_writes_park_on_a_slow_reader() {
         .iter()
         .map(|value| value.load(Ordering::SeqCst))
         .collect();
+    if !ended {
+        #[cfg(feature = "testing")]
+        eprintln!("the unpack sessions: {:?}", sessions.debug_sessions());
+    }
     assert!(
         ended,
         "every writer ends: completed {}, failed {}, bytes {bytes_written:?}",

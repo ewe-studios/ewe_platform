@@ -1970,3 +1970,17 @@ job failed on a wait, not on a hang.
 **Rule.** Start the bound after the body signals that its set-up ended, and
 name the test in the message. A watchdog that counts a shared wait reports the
 wrong fault.
+
+## 39. An accepted connection must be non-blocking (2026-11-30)
+
+`HttpServer::serve_with_acceptor` set the listener non-blocking and wrapped
+each accepted connection as it came. The connection handler's idle keep-alive
+read then blocked the valtron worker that ran it. A few idle keep-alive
+connections occupied every worker, and a later server-streaming response never
+ran. A local run of the serve tests hung in `rpc_parity_uds`; `gdb` showed a
+`valtron-worker` blocked in `UnixStream::read` inside `handle_idle`, and the
+`run` future parked with no wake.
+
+**Rule.** Set each accepted connection non-blocking before the handler wraps
+it. The standard `serve` path already does this through `foundation_iogate`;
+the acceptor path must do it too, or an idle read holds a worker.

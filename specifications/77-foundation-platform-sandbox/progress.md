@@ -663,7 +663,7 @@ container creates passed: the first in 3 s, the next two in 4 s. All 20 steps
 passed, 0 failed. The script deleted the Worker and its container and proved
 that nothing remains.
 
-## The master `sandbox-e2e` job (2026-11-30, #1432 to #1449)
+## The master `sandbox-e2e` job (2026-11-30, #1432 to #1455)
 
 The job failed 17 tests after pull request #1427. The same 17 failed before it
 (run 46365492222), so #1427 did not cause them. #1427 made the runner devices
@@ -693,6 +693,9 @@ usable and added a start report, and the report showed the real causes.
   (#1448). It uses `/root`.
 - The serve watchdog counted the shared test-pool wait as a hang (#1449). The
   bound now starts after the set-up.
+- `serve_with_acceptor` left each accepted connection blocking (#1455). An idle
+  keep-alive read held a pool worker and starved the `run` stream. The accepted
+  connection is now non-blocking.
 - `clone_file` had no sparse copy (#1434). A snapshot of a sparse image wrote
   its full size on ext4. The copy now uses `SEEK_DATA` and `SEEK_HOLE`.
 - The `path_escape` test asserted the rule before #1154 (#1435). It now keeps
