@@ -19,7 +19,13 @@ The [shared crate review](https://github.com/ewe-studios/ewe_platform/commit/4df
 Its existing guest and renderer suites passed 38 tests. The guest returned `42`.
 The named update reached `1` from `0`. The sibling remained **Entries**.
 The runtime, wire, traits, and theme snippets use the selected cached library builds.
-The [transport and graphics review](https://github.com/ewe-studios/ewe_platform/commit/97417f790) covers the three package manuals for those layers.
+The [transport and graphics review](https://github.com/ewe-studios/ewe_platform/commit/97417f790) covers three other manuals.
+Prior Linux jobs passed the linked [HTTP full-view check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944278),
+[ConnectRPC delivery checks](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944033),
+and [graphics extent check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944085).
+Those jobs used revision `436f3321`. The reviewed crate source and tests match that revision.
+The graphics job skipped hardware compute. That example needs a graphics adapter.
+Review the other transport and graphics snippets against public source.
 
 ## Starter checks on macOS
 
