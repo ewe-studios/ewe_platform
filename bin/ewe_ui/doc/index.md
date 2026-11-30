@@ -1,5 +1,7 @@
 # Ewe UI command manual
 
+## Choose your first target
+
 Use the Ewe user interface (UI) command to make a project for web, Android, or iOS.
 Choose where a mobile project runs its Rust actions. It can use a server or run them on the device.
 

@@ -34,7 +34,7 @@ features:
 
 Give an application developer a path from the `ewe_ui` command or a crate to a working screen.
 Give a caller lower-level examples for the public interfaces that support that screen.
-Give a contributor a map from those interfaces to the code, tests, and points for extension.
+Show contributors which code to change and how to check it with a working example.
 
 The names and paths use the workspace manifests. The native core package is `foundation_ui_native`.
 The package map covers the CLI, WebAssembly infrastructure, browser UI, and related framework crates.
@@ -50,7 +50,7 @@ Use the [desktop renderer decision](../92-desktop-renderer-decision/requirements
 | --- | --- | --- |
 | Application developer | Choose a host and build a first screen. | A starter shows a label and displays the result of an action. |
 | Library caller | Use a public interface at a lower level. | The caller has feature flags, imports, prerequisites, and a checkable result. |
-| Contributor | Extend a component, transport, or host integration. | The manual identifies the owning source, contract, extension point, and tests. |
+| Contributor | Extend a component, transport, or host integration. | The manual identifies the source, rules, place for changes, and steps to check them. |
 | Application developer | Recover from a missing build input or unsupported selection. | The guide identifies the failing step and gives a supported path. |
 
 ## Feature index

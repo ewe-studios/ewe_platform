@@ -26,7 +26,7 @@ See [transport and event types](../../src/host.rs).
 ## Receive an update or a resource
 
 Attach a `FrameListener` so the host receives any later frames sent through `push_ops`.
-Check [native core tests](../../tests/core_tests.rs) for replies, listener delivery, and invalid frame examples.
+The listener receives the frame after the core writes it. Check the core's return value for a write or transport error. [Core source](../../src/core.rs)
 Enable `app` to send changes from local signals with `CoreSink`.
 Read packaged files through [the host resource adapter](../../src/resources.rs) and the [resource manual](../../../foundation_resources/doc/usage/index.md).
 

@@ -20,7 +20,8 @@ The [resource adapter](../../src/resources.rs) reads through a host-supplied fil
 - When you change a transport, check replies, later frames, invalid frames, and errors from the host function.
 - When you change a file reader, check the chunks and errors the caller receives.
 
-Use the [binding commands](../../README.md#generate-and-check-bindings), [native action tests](../../tests/core_tests.rs), and [resource tests](../../tests/resource_tests.rs).
+Regenerate the bindings after changing the Rust interface. [Binding commands](../../README.md#generate-and-check-bindings)
+Rebuild the on-device application and check its first frame and a later update. [On-device walkthrough](../getting-started/index.md#change-an-on-device-todo-screen)
 Use the [operations manuals](../../../../bin/ewe_ui/docs/README.md) for platform build and publishing procedures.
 
 [Native core manual](../index.md)

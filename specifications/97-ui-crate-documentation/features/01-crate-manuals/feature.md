@@ -101,7 +101,7 @@ Name the package's own mechanisms and the result they give a developer. Preserve
 Follow the purpose with a small application code sample. Link to the Todo caller or another direct consumer.
 Give the inputs and explain how the example calls the crate and uses its result.
 List the manual files and direct section links under `Doc` in each readme.
-Give a first operation that a reader can run and observe. Use tests as additional evidence.
+Give a first operation that a reader can run and observe. Keep checks that use test files in the verification record.
 The manual index lists intended readers, supported targets, feature selection, and the route to each topic.
 Put each group of topics below its directory.
 Use descriptive page names. Add a short index entry for each page.
@@ -111,7 +111,7 @@ Link to useful existing pages in place. Keep stable links when a later edit move
 ### Package ownership and topic map
 
 The starter column gives the first exercise. The other columns give the topics below `usage/` and `internals/`.
-Each source link identifies the owning entry point. Check the matching `Cargo.toml` and `tests/` before writing.
+Each source link identifies the owning entry point. Use the manifest and verified behavior when you write.
 
 | Package and source owner | Getting started | Direct use | Code flow and extension |
 | --- | --- | --- | --- |
@@ -119,9 +119,9 @@ Each source link identifies the owning entry point. Check the matching `Cargo.to
 | [`foundation_ui_project`](../../../../backends/foundation_ui_project/src/application.rs) | Generate and inspect a project with `Application`. | Load and validate `ewe-ui.toml`. Select `Target`, `Host`, and `LocalTasks`. | Template staging, validation, and mobile output. Edit the owning templates and run generator checks. |
 | [`foundation_ui_native`](../../../../backends/foundation_ui_native/src/lib.rs) | Start a screen with a native core and choose server or on-device actions. | Build with `NativeCoreBuilder`. Attach host callbacks. Select `app`, `storage`, or `tasks` where needed. | Core, host bridge, command flow, event delivery, resources, graphics, and binding generation. Trace an action and a frame to the renderer. |
 | [`foundation_wasm`](../../../../backends/foundation_wasm/src/lib.rs) | Build and load one small guest with its host. | Use the host boundary, memory, scheduling, frame and stream interfaces, or `WasmBinGenerator`. | Host imports, ownership of guest buffers, scheduling and retry, and binary entry generation. Document host gates before adding an operation. |
-| [`foundation_wasm_ui`](../../../../backends/foundation_wasm_ui/src/lib.rs) | Mount a Rust view in the browser. | Use `App`, `RuntimeBuilder`, scoped signals, event bindings, and the instruction receiver. Apply a named update and receive a live frame. | Mount and disposal, browser action host, renderer, frame translation, and package hooks. Locate the browser and Rust checks for a new operation. |
+| [`foundation_wasm_ui`](../../../../backends/foundation_wasm_ui/src/lib.rs) | Mount a Rust view in the browser. | Use `App`, `RuntimeBuilder`, scoped signals, event bindings, and the instruction receiver. Apply a named update and receive a live frame. | Mount and disposal, browser action host, renderer, frame translation, and package hooks. Run the browser flow for a new operation. |
 | [`foundation_ui_runtime`](../../../../backends/foundation_ui_runtime/src/lib.rs) | Define and run a shared counter action. | Register an action, decode its input, and update a view with `Target` and `place`. | Action macros, registry, dispatch, state, view compilation, and host feature selection. Add an action or adapter through its current contract. |
-| [`foundation_ui_traits`](../../../../backends/foundation_ui_traits/src/lib.rs) | Construct or return an `Html` value. | Compose template parts, properties, and slots with the public conversion traits. | Template types and platform types. Change a template conversion with checks in the macro and consumer crates. |
+| [`foundation_ui_traits`](../../../../backends/foundation_ui_traits/src/lib.rs) | Construct or return an `Html` value. | Compose template parts, properties, and slots with the public conversion traits. | Template types and platform types. Change a template conversion and try it from a template and a component. |
 | [`foundation_ui_components`](../../../../backends/foundation_ui_components/src/lib.rs) | Build a form from components. | Use configuration and slots. Connect field state, focus, and accessibility behavior. | Component and behavior machinery. Extend a component within shared conventions and update catalog evidence. |
 | [`foundation_ui_wire`](../../../../backends/foundation_ui_wire/src/lib.rs) | Write and read a frame for one view update. | Use the frame builder, reader, limits, vocabulary, and the `reference` feature. | Generated schema, framing, limits, message order, and fixtures. Regenerate and verify a schema change in the owning code. |
 | [`foundation_ui_http`](../../../../backends/foundation_ui_http/src/lib.rs) | Serve a view from a route. | Use `serve_view`, `ActionRegistryRouteHandler`, `ActionRequestPolicy`, and `ActionSocketRoute`. | Response delivery, streamed bodies, action dispatch, event delivery, and live stream. Extend the route while preserving request policy and limits. |

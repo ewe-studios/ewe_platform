@@ -18,8 +18,8 @@ Cargo runs the task from the application directory.
 - Change the owning template in the [project crate](../../../../backends/foundation_ui_project/doc/internals/index.md). Keep project validation in that crate.
 - Keep the task name and result when you change how tasks run. Check help, an argument with spaces, and a task error.
 
-Use the [application contract tests](../../tests/application.rs) and the [local task test](../../tests/local.py).
-The [web test](../../tests/web.py) covers the generated package output.
+Generate FieldNotes and inspect `ewe-ui.toml` and the browser output. [FieldNotes walkthrough](../getting-started/index.md)
+Use a label with spaces to check that a local task receives one argument. [Local task walkthrough](../usage/index.md#add-a-local-task)
 Use the [operations manuals](../../docs/README.md) for build, run, and release steps.
 
 [Command manual](../index.md)

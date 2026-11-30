@@ -38,7 +38,7 @@ async fn show_title(root: PathBuf) -> Result<(), ResourceError> {
 
 For the file containing `FieldNotes` with no final line break, the example prints `[70, 105, 101, 108, 100, 78, 111, 116, 101, 115]`.
 If the file does not exist, `open` returns `ResourceError::Missing`. Handle errors from later reads too.
-Use the [runtime tests](../../tests/runtime.rs) to check chunk sizes and read failures.
+To set the chunk size for a native reader, use `ReadConfig::with_chunk_bytes`. [Reader code](../../src/runtime.rs)
 
 Browser code can use `BrowserResources` with the `browser-bindings` feature.
 The native framework uses an installed [host resource source](../../../foundation_ui_native/src/resources.rs) to read packaged assets.

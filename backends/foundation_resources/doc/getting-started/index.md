@@ -90,6 +90,6 @@ See [the Todo build](../../../../examples/ui_todo/build.rs), [its resource decla
 
 Use a separate destination for each target. The resource target `desktop` selects a file layout.
 See the [application generator manual](../../../../bin/ewe_ui/doc/index.md) for project targets.
-For an additional check, the [staging test](../../tests/bundler.rs) exercises all four resource targets.
+Check that the output directory contains the expected named files for each target you select.
 
 [Resource manual](../index.md)

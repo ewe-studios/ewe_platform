@@ -25,7 +25,7 @@ Repeat the preparation for the same package and build mode. Keep the Cargo targe
 - Add a reader to the host context. Return errors when the reader opens a file or reads a later chunk.
 - Add launch artwork through the [native launch asset settings](../../README.md#native-launch-assets).
 
-Use the [bundler tests](../../tests/bundler.rs), [staging tests](../../tests/staging.rs), and [runtime tests](../../tests/runtime.rs).
+Build and run the title example to check the path from the declared name to the bytes read by the program. [Resource walkthrough](../getting-started/index.md)
 Use the [Todo build script](../../../../examples/ui_todo/build.rs) as the browser and mobile packaging reference.
 
 [Resource manual](../index.md)

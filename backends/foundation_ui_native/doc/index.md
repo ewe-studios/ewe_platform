@@ -11,6 +11,8 @@ A render frame tells the renderer how to change the screen.
 | [Code and extension](internals/index.md) | Trace actions, bindings, and resource reads. |
 | [Package readme](../README.md) | Read the Rust examples and find the binding commands. |
 
+## Select native core features
+
 The default build has the native action core.
 Enable `app` to send updates from local signals. Enable `storage` for native storage or `tasks` for build commands.
 See the [feature declarations](../Cargo.toml) for the dependency selection.

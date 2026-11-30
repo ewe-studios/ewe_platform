@@ -8,7 +8,19 @@ When an application needs a new check, I can add a named task to the same comman
 
 ### Give an application its own command
 
-Todo puts its commands in a manifest, a file that describes the project. This entry names the task package and the input it needs.
+The Todo application registers `seed-starter` in its Rust task package.
+
+```rust
+let mut set = TaskSet::new("ui_todo_tasks").with_namespace("todo");
+set.add(
+    "seed-starter",
+    "Add one Todo through the server action endpoint",
+    |ctx, args: Seed| async move { seed::run(&ctx, &args.url).await },
+)?;
+```
+
+Todo puts its commands in a manifest, a file that describes the project.
+This entry names the Rust task package and the input it needs.
 
 ```toml
 [tasks]

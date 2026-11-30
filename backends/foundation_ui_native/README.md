@@ -103,7 +103,6 @@ Run these commands from the workspace root.
 ```sh
 native-task task run native:bindings:generate --out target/native-ui/bindings
 native-task task run native:bindings:generate --check --out target/native-ui/bindings
-cargo test --profile uat -p foundation_ui_native --features app
 cargo check --profile uat -p foundation_ui_native --lib --target aarch64-apple-ios
 cargo check --profile uat -p foundation_ui_native --lib --target aarch64-linux-android
 ```
@@ -113,11 +112,10 @@ When you omit the output directory in a check, the generator creates the files t
 Use bindings and a native library from the same revision in each app.
 Import Swift types from `EweCore` and Kotlin types from `io.github.ewe_studios.ewe.core`.
 
-## Fixtures and wire messages
+## Send and read wire messages
 
-The remote action test checks that the returned frame matches every byte in `frame_ops_counter.bin`.
-Other cases build messages with the generated types to check native commands, browser operations, and invalid replies.
-See the [native acceptance tests](tests/core_tests.rs) and the [wire message and fixture guide](../foundation_ui_wire/README.md).
+The transport sends each action frame to the host. The reply can update the view or ask the host to run a native command.
+Use the [wire manual](../foundation_ui_wire/doc/usage/index.md) to read a frame and check its message kind.
 
 ## Create a core for one screen
 

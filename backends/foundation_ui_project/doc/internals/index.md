@@ -19,7 +19,7 @@ The version table lists the Rust packages that new applications use. [Versions](
 - Generate a web project, a mobile project, and a combined project. Check that a second run preserves the existing destination.
 - When you add a target, update the settings, the checks, the template, and the command options together.
 
-Use the [application contract tests](../../../../bin/ewe_ui/tests/application.rs) to check the project declaration and generated files.
-Use the [web and package tests](../../../../bin/ewe_ui/tests/web.py) to check consumer output.
+Run the project tool and read the written declaration. [Generator walkthrough](../getting-started/index.md)
+Build and open the generated web project to see that the new files work together. [Browser walkthrough](../../../../bin/ewe_ui/doc/getting-started/index.md#build-and-open-the-application)
 
 [Project generator manual](../index.md)

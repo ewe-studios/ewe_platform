@@ -1,5 +1,7 @@
 # Project generator manual
 
+## Choose a project target
+
 Add this Rust package to a tool that makes or reads Ewe projects.
 The same generator serves the command-line interface (CLI). It supports web, Android, and iOS with its default build.
 

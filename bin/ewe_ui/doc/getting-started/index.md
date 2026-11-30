@@ -51,7 +51,7 @@ On Windows, use `py -3` in place of `python3`.
 Open [the preview](http://127.0.0.1:8080/). The **FieldNotes** heading and the count `0` appear.
 Click **Increment** after the button becomes available. The count changes to `2`. A second click changes it to `4`.
 
-The [browser starter test](../../tests/web.py) also checks that dependency preparation works online and offline.
+Once the required downloads are cached, use `ewe_ui build --target web --offline` to rebuild before you open the page again.
 
 ## Follow the generated files
 

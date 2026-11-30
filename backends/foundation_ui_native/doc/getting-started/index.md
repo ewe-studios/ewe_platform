@@ -22,7 +22,7 @@ Use the [view and action route guide](../../../foundation_ui_http/doc/usage/inde
 Set the initial route and action names in the generated host to match your service.
 Edit `android/app/src/main/kotlin/ewe/starter/MainActivity.kt` or `ios/App/App.swift`.
 
-### Use the Todo service as a fixture
+### Try the Todo service
 
 Use Todo to try the starter with a service that already provides the first view and refresh action. [Todo service](../../../../examples/ui_todo/README.md#run-the-example)
 From the repository root, prepare the browser files before you build the server.
