@@ -610,6 +610,15 @@ pub(super) fn commands(
     if pkg.recipe == Some(GroupRecipe::CargoDirectory) {
         return cargo_directory_commands(root, pkg, s, profile, os, step);
     }
+    // The wasm group workspaces build and lint on every host. Their `test`
+    // step is off, so the host that selects them runs these commands as a
+    // build step (issue #1461).
+    if pkg.recipe == Some(GroupRecipe::ExampleApplications) {
+        return example_commands(root, pkg, profile, step);
+    }
+    if pkg.recipe == Some(GroupRecipe::SandboxWorker) {
+        return Ok(sandbox_worker_commands(root, pkg, step));
+    }
     if matches!(os, "macos" | "windows") {
         if step == "test" {
             for run in s.platform_runs(os).unwrap_or(&[]) {
@@ -617,12 +626,6 @@ pub(super) fn commands(
             }
         }
         return Ok(out);
-    }
-    if pkg.recipe == Some(GroupRecipe::ExampleApplications) {
-        return example_commands(root, pkg, profile, step);
-    }
-    if pkg.recipe == Some(GroupRecipe::SandboxWorker) {
-        return Ok(sandbox_worker_commands(root, pkg, step));
     }
     match step {
         "fmt" => out.push(cargo(&["fmt", "-p", name, "--check"])),
