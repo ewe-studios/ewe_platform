@@ -1251,3 +1251,23 @@ wire forwarded the model snapshots and the page appended each event.
   passes. `cargo check --manifest-path infrastructure/sandbox_worker/Cargo.toml
   --target wasm32-unknown-unknown` passes, so the wasm host still has the
   provider.
+
+
+## Status sweep (2026-11-30)
+
+Features 00 to 06 and 10 are complete. The evidence is in the closed issues, the workstream
+documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
+
+| Feature | Evidence |
+|---|---|
+| 00 live proof | Five demo rows answer; exec and evidence work on the container rows |
+| 01 DST fidelity | #908 closed; the DST suites pass |
+| 02 sandbox follow-ups | All ten issues closed |
+| 03 GCP KMS over gRPC | The live AWS and GCP KMS proof passed 4 of 4 |
+| 04 live cloud resources | The same proof created and destroyed the resources |
+| 05 connectrpc auth layering | #1107 and #756 closed |
+| 06 Cloudflare demo | The six-row matrix is live; #1409 and #1221 record local-runtime limits |
+| 10 host-boundary record writes | The `RecordWriter` and `HostSpawn` seams are on master |
+
+Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
+(registrar supervision).

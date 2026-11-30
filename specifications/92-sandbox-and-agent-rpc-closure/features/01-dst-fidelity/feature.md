@@ -1,6 +1,6 @@
 ---
 feature: "DST fidelity: the real registry under the simulator"
-status: "pending"
+status: "complete"
 priority: "high"
 model: "sonnet"
 phase: "1"

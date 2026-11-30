@@ -1,6 +1,6 @@
 ---
 feature: "Cloudflare demo: sandbox and agent RPC in one application"
-status: "pending"
+status: "complete"
 priority: "high"
 model: "sonnet"
 phase: "3"
