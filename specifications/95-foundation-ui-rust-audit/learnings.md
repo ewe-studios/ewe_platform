@@ -28,3 +28,10 @@ The task keeps the two concrete types and registers the waker with both signals.
 The Mach kernel rewrites a message header and its descriptors when it delivers the message.
 The sender sets outgoing rights before forwarding that message.
 The native regression checks a large receive buffer and two transfers of one shared memory region.
+
+A library-only lint can pass while an integration test uses invalid narrowing casts.
+The hosted package job lints all targets. The ConnectRPC test uses the same wire helpers as generated messages.
+
+A child can close its private input pipe before the parent writes configuration.
+The task needs the child exit status to distinguish a remote connection failure.
+A successful child still reports the failed input write.

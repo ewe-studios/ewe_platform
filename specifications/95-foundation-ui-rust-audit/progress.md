@@ -75,3 +75,28 @@ It records 131 direct passes and three additional hosted lint passes across 38 p
 All four standalone check and lint pairs pass. The Feature 12 WebAssembly check also passes.
 The Linux preload check and lint remain open.
 [Linux preload issue 1237](https://github.com/ewe-studios/ewe_platform/issues/1237)
+
+## Pull request audit replay
+
+The pull request audit at `beef6f5b` reports strict test-target and runner failures.
+The pull request audit is [46299906053](https://github.com/ewe-studios/ewe_platform/actions/runs/46299906053).
+The master audit at `8104e902` is [46334328602](https://github.com/ewe-studios/ewe_platform/actions/runs/46334328602).
+Master also reports the reference planner failure and the virtual file system readiness lint.
+The branch already corrects readiness. Master commit `b785bf46b` corrects the older lifetime errors.
+
+The Linux package job runs the exact preload check and strict lint for the remaining two rows.
+The Todo package job prepares its browser receipt before it starts each host build phase.
+[Shared target issue 1396](https://github.com/ewe-studios/ewe_platform/issues/1396)
+
+The latest failure triage continues in the related issues.
+[Reference planner 1417](https://github.com/ewe-studios/ewe_platform/issues/1417)
+[Standalone formatting 1418](https://github.com/ewe-studios/ewe_platform/issues/1418)
+[Process exit status 1419](https://github.com/ewe-studios/ewe_platform/issues/1419)
+[ConnectRPC fixture 1420](https://github.com/ewe-studios/ewe_platform/issues/1420)
+
+The standalone formatting check and the ConnectRPC all-target strict lint pass.
+The process suite passes all 16 tests. The guest runner passes all four Secure Shell fixture tests.
+The CI reference planner passes all 41 affected tests.
+The full Python suite passes 153 of 154 tests. The inherited agent clock guard accounts for the remaining failure. [Issue 1180](https://github.com/ewe-studios/ewe_platform/issues/1180)
+The manifest contract schema and consumer copies pass after the merge.
+The workflow passes Actionlint. The CI package passes strict all-target lint.
