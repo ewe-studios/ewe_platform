@@ -68,6 +68,56 @@ pub mod syscall_nr {
     pub const OPENAT2: i64 = 437;
     pub const FACCESSAT2: i64 = 439;
     pub const STATX: i64 = 332;
+
+    /// The name of a syscall that this backend handles, for the trace.
+    #[must_use]
+    pub fn name(nr: i64) -> Option<&'static str> {
+        Some(match nr {
+            READ => "read",
+            WRITE => "write",
+            OPEN => "open",
+            CLOSE => "close",
+            STAT => "stat",
+            FSTAT => "fstat",
+            LSTAT => "lstat",
+            LSEEK => "lseek",
+            PREAD64 => "pread64",
+            PWRITE64 => "pwrite64",
+            ACCESS => "access",
+            DUP => "dup",
+            DUP2 => "dup2",
+            FORK => "fork",
+            VFORK => "vfork",
+            EXECVE => "execve",
+            CHMOD => "chmod",
+            FCHMOD => "fchmod",
+            TRUNCATE => "truncate",
+            FTRUNCATE => "ftruncate",
+            RENAME => "rename",
+            MKDIR => "mkdir",
+            RMDIR => "rmdir",
+            CREAT => "creat",
+            UNLINK => "unlink",
+            SYMLINK => "symlink",
+            READLINK => "readlink",
+            GETDENTS64 => "getdents64",
+            OPENAT => "openat",
+            MKDIRAT => "mkdirat",
+            FCHMODAT => "fchmodat",
+            FACCESSAT => "faccessat",
+            NEWFSTATAT => "newfstatat",
+            UNLINKAT => "unlinkat",
+            RENAMEAT => "renameat",
+            RENAMEAT2 => "renameat2",
+            READLINKAT => "readlinkat",
+            SYMLINKAT => "symlinkat",
+            DUP3 => "dup3",
+            OPENAT2 => "openat2",
+            FACCESSAT2 => "faccessat2",
+            STATX => "statx",
+            _ => return None,
+        })
+    }
 }
 
 // Re-export DynFs from shared — it's also available via crate::shared::vfs::dynfs
@@ -88,26 +138,65 @@ pub trait SyscallInterceptor: Send + Sync {
 pub struct InterceptorHandle {
     pub child_pid: u32,
     join_handle: std::thread::JoinHandle<VfsResult<i32>>,
+    /// The filesystem syscalls that the tracer saw, oldest first. A bounded
+    /// diagnostic ring, read when a test fails.
+    syscalls: Arc<std::sync::Mutex<std::collections::VecDeque<String>>>,
 }
 
 impl InterceptorHandle {
-    pub fn new(child_pid: u32, join_handle: std::thread::JoinHandle<VfsResult<i32>>) -> Self {
+    pub fn new(
+        child_pid: u32,
+        join_handle: std::thread::JoinHandle<VfsResult<i32>>,
+        syscalls: Arc<std::sync::Mutex<std::collections::VecDeque<String>>>,
+    ) -> Self {
         Self {
             child_pid,
             join_handle,
+            syscalls,
         }
     }
 
     pub fn wait(self) -> VfsResult<i32> {
-        self.join_handle.join().unwrap_or_else(|_| {
+        self.wait_traced().0
+    }
+
+    /// Wait for the child and return the filesystem syscalls the tracer saw.
+    ///
+    /// Use it in a test failure so the report holds the whole trace, including
+    /// the events before the child exits.
+    #[must_use]
+    pub fn wait_traced(self) -> (VfsResult<i32>, Vec<String>) {
+        let Self {
+            join_handle,
+            syscalls,
+            ..
+        } = self;
+        let status = join_handle.join().unwrap_or_else(|_| {
             Err(ErrorTrace::new(VfsError::Backend {
                 message: "interceptor thread panicked".into(),
             }))
-        })
+        });
+        let trace = syscalls
+            .lock()
+            .map(|trace| trace.iter().cloned().collect())
+            .unwrap_or_default();
+        (status, trace)
     }
 
     pub fn pid(&self) -> u32 {
         self.child_pid
+    }
+
+    /// The filesystem syscalls that the tracer saw, oldest first.
+    ///
+    /// The tracer keeps at most its configured count. Use the result in a test
+    /// failure message; the trace names the last syscall before a lost event.
+    #[must_use]
+    pub fn syscalls(&self) -> Vec<String> {
+        self.syscalls
+            .lock()
+            .map(|trace| trace.iter().cloned().collect())
+            .unwrap_or_default()
     }
 }
 

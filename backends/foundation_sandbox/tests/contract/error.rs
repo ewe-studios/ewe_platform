@@ -31,6 +31,7 @@ fn host_report() -> HostReport {
 fn every_error(text: &str, number: u64, data: &[u8]) -> Vec<SandboxError> {
     vec![
         SandboxError::HostNotConfigured,
+        SandboxError::LocalContainerPortLimit,
         SandboxError::NoDriver {
             reports: vec![host_report()],
         },
@@ -161,6 +162,7 @@ fn error_code_table() {
             SandboxError::NotFound { .. } => Code::NotFound,
             SandboxError::SandboxStopped
             | SandboxError::HostNotConfigured
+            | SandboxError::LocalContainerPortLimit
             | SandboxError::NoDriver { .. }
             | SandboxError::DriverUnavailable { .. }
             | SandboxError::BinaryNotFound { .. }

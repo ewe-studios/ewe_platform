@@ -62,10 +62,19 @@ echo "✓ $count wasm-bindgen cases passed on the Deno host"
 
 [tasks."test:wasm-bindgen:netio"]
 alias = "test-wasm-bindgen-netio"
-description = "foundation_netio's wasm suite on the Deno host: the streaming body, the exchange client, SSE and WebSocket (spec 85 T6). Needs the mise-pinned deno + wasm-bindgen."
+description = "foundation_netio's Deno wasm target: the streaming body against the Deno echo server (`globalThis.__FWT_BASE_URL__`), issue #1346."
 run = """
 mise install aqua:denoland/deno github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-deno ./backends/foundation_netio --features wasm-fetch
+cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-deno ./backends/foundation_netio --features wasm-fetch --test wasm_deno
+"""
+
+[tasks."test:wasm-bindgen:netio:web"]
+alias = "test-wasm-bindgen-netio-web"
+description = "foundation_netio's browser wasm target: SSE, provider SSE, WebSocket and exchange cases in headless Chromium, issue #1346."
+depends = ["test:browsers:chromium"]
+run = """
+mise install github:wasm-bindgen/wasm-bindgen
+cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-web ./backends/foundation_netio --features wasm-fetch --test wasm_browser --headless
 """
 
 [tasks."test:wasm-bindgen:connectrpc"]

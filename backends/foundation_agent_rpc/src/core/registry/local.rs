@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
-use foundation_ai::agentic::{AgentConfig, AgentSession, KvMemoryStore, MemoryStore};
+use foundation_ai::agentic::{AgentConfig, AgentSession, KvMemoryStore, MemoryStore, TextDelivery};
 use foundation_ai::types::SessionId;
 use foundation_compact::time::unix_millis;
 use foundation_context::env::Env;
@@ -32,7 +32,7 @@ use crate::core::registry::{
     decode_page_token, encode_page_token, Caller, InstanceInfo, InstanceRegistry, InstanceSpec,
     Page, Scope, TurnEventStream,
 };
-use crate::core::turn::{guarded_turn, TurnShutdown};
+use crate::core::turn::{guarded_turn_with, TurnShutdown};
 use crate::error::{AgentRpcError, AgentRpcResult};
 
 /// Makes the two stores of a new session.
@@ -85,6 +85,8 @@ where
     busy: AtomicBool,
     turns: AtomicU64,
     created_unix_ms: u64,
+    /// How `ChatStream` sends the text of this instance.
+    text_delivery: TextDelivery,
 }
 
 impl<D, M> Clone for InstanceHandle<D, M>
@@ -133,6 +135,12 @@ where
     #[must_use]
     pub fn session(&self) -> &AgentSession<D, M> {
         &self.inner.session
+    }
+
+    /// How `ChatStream` sends the text of this instance.
+    #[must_use]
+    pub fn text_delivery(&self) -> TextDelivery {
+        self.inner.text_delivery
     }
 
     /// A snapshot for the wire.
@@ -405,6 +413,7 @@ impl<S: SessionStores> LocalInstanceRegistry<S> {
                 busy: AtomicBool::new(false),
                 turns: AtomicU64::new(info.turns),
                 created_unix_ms: info.created_unix_ms,
+                text_delivery: spec.text_delivery,
             }),
         };
         self.table_mut().insert(key, handle);
@@ -506,6 +515,57 @@ impl<S: SessionStores> LocalInstanceRegistry<S> {
         }
         Ok(())
     }
+
+    /// Run one turn on `name` with `delivery`, or the instance's delivery when
+    /// `delivery` is `None`.
+    fn run_turn<'a>(
+        &'a self,
+        caller: &'a Caller,
+        name: &'a str,
+        prompt: String,
+        delivery: Option<TextDelivery>,
+    ) -> AgentRpcFuture<'a, TurnEventStream> {
+        Box::pin(async move {
+            if prompt.len() > self.turns.max_prompt_bytes {
+                return Err(AgentRpcError::InvalidArgument(format!(
+                    "the prompt is {} bytes; the limit is {}",
+                    prompt.len(),
+                    self.turns.max_prompt_bytes
+                ))
+                .into());
+            }
+            let instance = {
+                let table = self.table();
+                table
+                    .get(&(caller.scope.clone(), name.to_string()))
+                    .cloned()
+                    .ok_or_else(|| AgentRpcError::InstanceNotFound(name.to_string()))?
+            };
+            let delivery = delivery.unwrap_or_else(|| instance.text_delivery());
+            let guard = instance.begin_turn()?;
+            let active = self.activity.enter();
+            let turn = instance
+                .session()
+                .run_turn_stream(prompt)
+                .map_err(|error| AgentRpcError::Inference(error.to_string()))?;
+            let events = turn.events();
+            // The single-threaded DST build has a `!Send` event stream; wrap it
+            // so the generated service trait accepts it. See `DstSendStream`.
+            #[cfg(all(feature = "dst", not(any(feature = "multi", feature = "worker"))))]
+            let events = crate::core::turn::DstSendStream::new(events);
+            let session = instance.session().clone();
+            let abort: Arc<dyn Fn() + Send + Sync> = Arc::new(move || session.abort());
+            Ok(guarded_turn_with(
+                events,
+                (guard, active),
+                abort,
+                self.shutdown.clone(),
+                self.ctx.clone(),
+                &self.turns,
+                delivery,
+            ))
+        })
+    }
 }
 
 impl<S: SessionStores> InstanceRegistry for LocalInstanceRegistry<S> {
@@ -531,6 +591,7 @@ impl<S: SessionStores> InstanceRegistry for LocalInstanceRegistry<S> {
                     turns: AtomicU64::new(0),
                     created_unix_ms: u64::try_from(unix_millis(self.ctx.clock().wall_now()))
                         .unwrap_or(0),
+                    text_delivery: spec.text_delivery,
                 }),
             };
             let info = handle.info();
@@ -648,44 +709,17 @@ impl<S: SessionStores> InstanceRegistry for LocalInstanceRegistry<S> {
         name: &'a str,
         prompt: String,
     ) -> AgentRpcFuture<'a, TurnEventStream> {
-        Box::pin(async move {
-            if prompt.len() > self.turns.max_prompt_bytes {
-                return Err(AgentRpcError::InvalidArgument(format!(
-                    "the prompt is {} bytes; the limit is {}",
-                    prompt.len(),
-                    self.turns.max_prompt_bytes
-                ))
-                .into());
-            }
-            let instance = {
-                let table = self.table();
-                table
-                    .get(&(caller.scope.clone(), name.to_string()))
-                    .cloned()
-                    .ok_or_else(|| AgentRpcError::InstanceNotFound(name.to_string()))?
-            };
-            let guard = instance.begin_turn()?;
-            let active = self.activity.enter();
-            let turn = instance
-                .session()
-                .run_turn_stream(prompt)
-                .map_err(|error| AgentRpcError::Inference(error.to_string()))?;
-            let events = turn.events();
-            // The single-threaded DST build has a `!Send` event stream; wrap it
-            // so the generated service trait accepts it. See `DstSendStream`.
-            #[cfg(all(feature = "dst", not(any(feature = "multi", feature = "worker"))))]
-            let events = crate::core::turn::DstSendStream::new(events);
-            let session = instance.session().clone();
-            let abort: Arc<dyn Fn() + Send + Sync> = Arc::new(move || session.abort());
-            Ok(guarded_turn(
-                events,
-                (guard, active),
-                abort,
-                self.shutdown.clone(),
-                self.ctx.clone(),
-                &self.turns,
-            ))
-        })
+        self.run_turn(caller, name, prompt, None)
+    }
+
+    fn start_turn_as<'a>(
+        &'a self,
+        caller: &'a Caller,
+        name: &'a str,
+        prompt: String,
+        delivery: TextDelivery,
+    ) -> AgentRpcFuture<'a, TurnEventStream> {
+        self.run_turn(caller, name, prompt, Some(delivery))
     }
 
     fn count<'a>(&'a self, caller: &'a Caller) -> AgentRpcFuture<'a, u64> {

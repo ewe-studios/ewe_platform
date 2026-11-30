@@ -405,6 +405,8 @@ fn is_streaming_reply(headers: &[(String, String)]) -> bool {
 fn with_stream_guard(body: BoxByteStream, guard: StreamGuard) -> BoxByteStream {
     let stream = futures::stream::unfold((body, guard), |(mut body, guard)| async move {
         let item = body.next().await?;
+        // A host with no timer task keeps the sandbox alive from the chunks.
+        guard.touched().await;
         Some((item, (body, guard)))
     });
     Box::pin(crate::shared::cloudflare::SendStream::new(stream))
@@ -543,6 +545,13 @@ impl DoControlPlane {
         // The create task defers its record writes; this Durable Object flushes them
         // on its own async task, where a storage promise settles.
         manager.set_record_writer(Arc::clone(&host.record_writer));
+        // The exit watch, the timer and the failure clean-up are container
+        // promises. On this host they run on the Worker event loop, so the
+        // create task, the watcher and the clean-up wait on plain cells
+        // (#1308, #1309, #1310, #1293).
+        if let Some(spawn) = &host.host_spawn {
+            manager.set_host_spawn(Arc::clone(spawn));
+        }
         // The create task asks this host for each slave `Info` and `Prepare`
         // call. The create stream of this Durable Object drives the probe, and
         // the probe awaits the typed client. The wasm inline parking delivers
@@ -550,7 +559,10 @@ impl DoControlPlane {
         // caller is needed. The restore makes the same `Info` call.
         let caller: Arc<dyn crate::shared::control::SlaveCaller> =
             Arc::new(crate::shared::control::ClientSlaveCaller);
-        let probe = Arc::new(crate::shared::control::HostSlaveProbe::new(caller));
+        let probe = Arc::new(crate::shared::control::HostSlaveProbe::new(
+            caller,
+            ctx.clone(),
+        ));
         manager.set_slave_probe(Arc::clone(&probe) as Arc<dyn crate::shared::control::SlaveProbe>);
 
         let provider: Arc<dyn SandboxProvider> = manager.clone();
@@ -584,12 +596,10 @@ impl DoControlPlane {
                     return Err(error);
                 }
             };
-        let container_service = Arc::new(ContainerControlService::new(
-            ctx.clone(),
-            control,
-            limits.clone(),
-            calls,
-        ));
+        let container_service = Arc::new(
+            ContainerControlService::new(ctx.clone(), control, limits.clone(), calls)
+                .with_host_spawn(host.host_spawn.clone()),
+        );
         let mut router = foundation_connectrpc::Router::new();
         register_sandbox_service(&mut router, sandbox_service);
         register_container_service(&mut router, container_service);
@@ -651,6 +661,16 @@ impl DoControlPlane {
         touch_inner(&self.inner).await;
     }
 
+    /// Reaps a ready sandbox whose container stopped on its own.
+    ///
+    /// A wait on the container exit would live for the whole sandbox, and the
+    /// Worker replaces its wasm module when an instance fails. This object
+    /// therefore checks the container state on each request and each alarm
+    /// instead of watching the exit.
+    async fn reap(&self) {
+        crate::shared::control::reap_exited(&self.inner.manager.inner()).await;
+    }
+
     /// Handles one HTTP request to this DO.
     ///
     /// The head of the response returns before its stream ends. A streaming
@@ -660,6 +680,7 @@ impl DoControlPlane {
     /// idle alarm does not stop a sandbox that a stream still uses.
     pub async fn handle(&self, request: HttpRequestParts) -> HttpResponseParts {
         self.restore().await;
+        self.reap().await;
         self.touch().await;
         let parts = dispatch_streaming(
             self.inner.ctx.clone(),
@@ -706,6 +727,7 @@ impl DoControlPlane {
     /// the earlier future deadline.
     pub async fn on_alarm(&self) {
         self.restore().await;
+        self.reap().await;
         let now = created_unix_ms(&self.inner.ctx);
         let sandboxes = self.inner.manager.list().await.unwrap_or_default();
         let Some(info) = sandboxes.first() else {
@@ -780,44 +802,84 @@ impl DoControlPlane {
 
     /// A guard that keeps the sandbox alive while a response streams.
     ///
-    /// While the guard lives, a timer task touches the sandbox every
-    /// `idle_timeout / 2`.
+    /// A native host runs a timer task that touches the sandbox every
+    /// `idle_timeout / 2`. A host that installs a spawner has no such task: the
+    /// body calls [`StreamGuard::touched`] for each chunk instead, so no host
+    /// future lives for the whole stream.
     #[must_use]
     pub fn stream_guard(&self) -> StreamGuard {
-        let inner = Arc::clone(&self.inner);
         let alive = Arc::new(AtomicBool::new(true));
         let touches = Arc::new(AtomicUsize::new(0));
-        let task_alive = Arc::clone(&alive);
-        let task_touches = Arc::clone(&touches);
         let period = self.inner.host.config.idle_timeout / 2;
-        spawn_detached(async move {
+        let chunked = self.inner.host.host_spawn.is_some();
+        let guard = StreamGuard {
+            inner: chunked.then(|| Arc::clone(&self.inner)),
+            period_ms: millis(period),
+            last_touch_unix_ms: std::sync::Mutex::new(0),
+            alive: Arc::clone(&alive),
+            touches: Arc::clone(&touches),
+        };
+        if chunked {
+            return guard;
+        }
+        let inner = Arc::clone(&self.inner);
+        let touch = async move {
             loop {
-                if !task_alive.load(Ordering::SeqCst) {
+                if !alive.load(Ordering::SeqCst) {
                     return;
                 }
                 touch_inner(&inner).await;
-                task_touches.fetch_add(1, Ordering::SeqCst);
+                touches.fetch_add(1, Ordering::SeqCst);
                 let deadline = inner.ctx.clock().now() + period;
                 if wait_until(deadline, &inner.ctx).await.is_err() {
                     return;
                 }
             }
-        });
-        StreamGuard { alive, touches }
+        };
+        spawn_detached(touch);
+        guard
     }
 }
 
-/// A guard that stops the stream touch task when it is dropped.
+/// A guard that keeps a streaming sandbox alive.
 pub struct StreamGuard {
+    /// The control plane, when the body drives the touches itself.
+    inner: Option<Arc<Inner>>,
+    /// The least wait between two chunk touches.
+    period_ms: u64,
+    /// When the guard last touched the sandbox, in Unix milliseconds.
+    last_touch_unix_ms: std::sync::Mutex<u64>,
     alive: Arc<AtomicBool>,
     touches: Arc<AtomicUsize>,
 }
 
 impl StreamGuard {
-    /// How many touches the guard's task already made.
+    /// How many touches the guard already made.
     #[must_use]
     pub fn touches(&self) -> usize {
         self.touches.load(Ordering::SeqCst)
+    }
+
+    /// Touches the sandbox for one body chunk, at most once per period.
+    ///
+    /// A guard of a host that runs its own timer task does nothing here.
+    pub async fn touched(&self) {
+        let Some(inner) = &self.inner else {
+            return;
+        };
+        let now = created_unix_ms(&inner.ctx);
+        {
+            let mut last = self
+                .last_touch_unix_ms
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if now.saturating_sub(*last) < self.period_ms {
+                return;
+            }
+            *last = now;
+        }
+        touch_inner(inner).await;
+        self.touches.fetch_add(1, Ordering::SeqCst);
     }
 }
 

@@ -23,6 +23,8 @@ pub use local::{
 use std::pin::Pin;
 
 use base64::Engine;
+use buffa::EnumValue;
+use foundation_ai::agentic::TextDelivery;
 use foundation_auth::client_auth::Principal;
 use foundation_auth::fingerprint::public_fingerprint_hex;
 use futures::Stream;
@@ -123,6 +125,8 @@ pub struct InstanceSpec {
     pub max_tokens: Option<usize>,
     /// The sampling temperature.
     pub temperature: Option<f32>,
+    /// How `ChatStream` sends the assistant text of this instance.
+    pub text_delivery: TextDelivery,
 }
 
 impl InstanceSpec {
@@ -130,7 +134,8 @@ impl InstanceSpec {
     ///
     /// # Errors
     /// [`AgentRpcError::ModelSelection`] for an unknown enum number, or for a
-    /// kind that no host runs yet.
+    /// kind that no host runs yet. [`AgentRpcError::InvalidArgument`] for an
+    /// unknown text delivery.
     pub fn from_wire(req: &pb::CreateInstanceRequest) -> AgentRpcResult<Self> {
         Ok(Self {
             name: req.name.clone(),
@@ -140,7 +145,25 @@ impl InstanceSpec {
                 .max_tokens
                 .map(|tokens| usize::try_from(tokens).unwrap_or(usize::MAX)),
             temperature: req.temperature,
+            text_delivery: text_delivery_from_wire(req.text_delivery)?,
         })
+    }
+}
+
+/// Read one text delivery from the wire.
+///
+/// # Errors
+/// [`AgentRpcError::InvalidArgument`] for an unknown enum number.
+pub fn text_delivery_from_wire(value: EnumValue<pb::TextDelivery>) -> AgentRpcResult<TextDelivery> {
+    match value {
+        EnumValue::Known(
+            pb::TextDelivery::TEXT_DELIVERY_UNSPECIFIED | pb::TextDelivery::TEXT_DELIVERY_DELTA,
+        ) => Ok(TextDelivery::Delta),
+        EnumValue::Known(pb::TextDelivery::TEXT_DELIVERY_COMPLETE) => Ok(TextDelivery::Complete),
+        EnumValue::Known(pb::TextDelivery::TEXT_DELIVERY_FINAL) => Ok(TextDelivery::Final),
+        EnumValue::Unknown(number) => {
+            Err(AgentRpcError::InvalidArgument(format!("unknown text delivery {number}")).into())
+        }
     }
 }
 
@@ -248,6 +271,21 @@ pub trait InstanceRegistry: Send + Sync + 'static {
         name: &'a str,
         prompt: String,
     ) -> AgentRpcFuture<'a, TurnEventStream>;
+
+    /// Start one turn with an explicit text delivery.
+    ///
+    /// The default keeps the registry's own delivery, which is what a test
+    /// double needs. A real registry uses `delivery` for this one turn.
+    fn start_turn_as<'a>(
+        &'a self,
+        caller: &'a Caller,
+        name: &'a str,
+        prompt: String,
+        delivery: TextDelivery,
+    ) -> AgentRpcFuture<'a, TurnEventStream> {
+        let _ = delivery;
+        self.start_turn(caller, name, prompt)
+    }
 
     /// How many instances the caller's scope holds.
     fn count<'a>(&'a self, caller: &'a Caller) -> AgentRpcFuture<'a, u64>;

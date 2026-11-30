@@ -16,7 +16,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
-use foundation_ai::agentic::{TurnEvent as ModelTurnEvent, TurnSummary};
+use foundation_ai::agentic::{
+    TextDelivery, TurnDeliveryStream, TurnEvent as ModelTurnEvent, TurnSummary,
+};
 use foundation_ai::types::UserModelContent;
 use foundation_compact::{Duration, Instant};
 use foundation_context::env::timer::TimerFuture;
@@ -225,10 +227,39 @@ where
     E: Stream<Item = ModelTurnEvent> + Send + 'static,
     G: Send + Unpin + 'static,
 {
+    guarded_turn_with(
+        events,
+        guard,
+        abort,
+        shutdown,
+        ctx,
+        limits,
+        TextDelivery::Delta,
+    )
+}
+
+/// [`guarded_turn`] with the text delivery of the caller.
+///
+/// `delivery` says what the wire carries: new text only
+/// ([`TextDelivery::Delta`]), the whole text so far ([`TextDelivery::Complete`])
+/// or the final message before the terminal event ([`TextDelivery::Final`]).
+pub fn guarded_turn_with<E, G>(
+    events: E,
+    guard: G,
+    abort: Arc<dyn Fn() + Send + Sync>,
+    shutdown: TurnShutdown,
+    ctx: Ctx,
+    limits: &TurnLimits,
+    delivery: TextDelivery,
+) -> TurnEventStream
+where
+    E: Stream<Item = ModelTurnEvent> + Send + 'static,
+    G: Send + Unpin + 'static,
+{
     let start = ctx.clock().now();
     let total = limits.max_duration.map(|max| start + max);
     Box::pin(GuardedTurn {
-        events: Box::pin(events),
+        events: Box::pin(TurnDeliveryStream::new(events, delivery)),
         guard: Some(guard),
         abort,
         shutdown,
@@ -236,12 +267,14 @@ where
         idle_timeout: limits.idle_timeout,
         total_deadline: total,
         timer: None,
+        saw_text: false,
+        saw_terminal: false,
         finished: false,
     })
 }
 
 struct GuardedTurn<E, G> {
-    events: Pin<Box<E>>,
+    events: Pin<Box<TurnDeliveryStream<E>>>,
     guard: Option<G>,
     abort: Arc<dyn Fn() + Send + Sync>,
     shutdown: TurnShutdown,
@@ -249,6 +282,10 @@ struct GuardedTurn<E, G> {
     idle_timeout: Duration,
     total_deadline: Option<Instant>,
     timer: Option<TimerFuture>,
+    /// Whether a non-empty text event reached the caller.
+    saw_text: bool,
+    /// Whether a terminal event (`TurnDone` or `TurnFailed`) reached the caller.
+    saw_terminal: bool,
     finished: bool,
 }
 
@@ -275,6 +312,7 @@ where
     fn fail(&mut self, message: &str) -> pb::TurnEvent {
         (self.abort)();
         self.finish();
+        self.saw_terminal = true;
         pb::TurnEvent {
             event: Some(pb::__buffa::oneof::turn_event::Event::from(
                 pb::TurnFailed {
@@ -284,6 +322,13 @@ where
             )),
             ..Default::default()
         }
+    }
+
+    /// Finish the turn with a terminal wire event.
+    fn complete(&mut self, event: pb::TurnEvent) -> pb::TurnEvent {
+        self.finish();
+        self.saw_terminal = true;
+        event
     }
 }
 
@@ -308,19 +353,43 @@ where
             }
             match this.events.as_mut().poll_next(cx) {
                 Poll::Ready(Some(event)) => {
-                    let terminal = event.is_terminal();
-                    let wire = wire_event(event);
-                    if terminal {
-                        this.finish();
-                    } else {
-                        this.arm_timer();
+                    if let ModelTurnEvent::Text(text) = &event {
+                        this.saw_text |= !text.is_empty();
                     }
+                    if let ModelTurnEvent::Done(_) = &event {
+                        // A completed turn with no text gives the caller
+                        // nothing to show. Answer one typed failure instead
+                        // (issue #1320).
+                        if !this.saw_text {
+                            return Poll::Ready(Some(Ok(this.fail("the turn ended with no text"))));
+                        }
+                        let wire = wire_event(event).expect("a Done event maps to a wire event");
+                        return Poll::Ready(Some(Ok(this.complete(wire))));
+                    }
+                    if event.is_terminal() {
+                        let wire =
+                            wire_event(event).expect("a terminal event maps to a wire event");
+                        return Poll::Ready(Some(Ok(this.complete(wire))));
+                    }
+                    let wire = wire_event(event);
+                    this.arm_timer();
                     if let Some(wire) = wire {
                         return Poll::Ready(Some(Ok(wire)));
                     }
                     // A progress hint: keep the claim and poll again.
                 }
                 Poll::Ready(None) => {
+                    // The model stream ended without a terminal event. A
+                    // provider that answers a 0-byte 200 body does this. The
+                    // caller must still get one terminal event (issue #1320).
+                    if !this.saw_terminal {
+                        let message = if this.saw_text {
+                            "the turn ended without a terminal event"
+                        } else {
+                            "the turn ended with no text and no terminal event"
+                        };
+                        return Poll::Ready(Some(Ok(this.fail(message))));
+                    }
                     this.finish();
                     return Poll::Ready(None);
                 }

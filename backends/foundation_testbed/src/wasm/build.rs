@@ -83,7 +83,7 @@ pub fn run_for_target(
     features: Option<&str>,
     target_triple: &str,
 ) -> Result<BuildOutput> {
-    run_impl(crate_path, release, features, false, target_triple)
+    run_impl(crate_path, release, features, false, target_triple, None)
 }
 
 /// Run `cargo build --target wasm32-unknown-unknown --tests` and return the wasm output.
@@ -98,6 +98,7 @@ pub fn run_with_tests(
     crate_path: &Path,
     release: bool,
     features: Option<&str>,
+    test_target: Option<&str>,
 ) -> Result<BuildOutput> {
     run_impl(
         crate_path,
@@ -105,6 +106,7 @@ pub fn run_with_tests(
         features,
         true,
         "wasm32-unknown-unknown",
+        test_target,
     )
 }
 
@@ -114,6 +116,7 @@ fn run_impl(
     features: Option<&str>,
     include_tests: bool,
     target_triple: &str,
+    test_target: Option<&str>,
 ) -> Result<BuildOutput> {
     let cargo_toml = crate_path.join("Cargo.toml");
     let package_name = read_package_name(&cargo_toml)?;
@@ -130,6 +133,7 @@ fn run_impl(
         include_tests,
         target_triple,
         &manifest,
+        test_target,
     )?;
     if include_tests {
         candidates.retain(|path| has_wasm_bindgen_tests(path));
@@ -138,7 +142,12 @@ fn run_impl(
     candidates.dedup();
 
     match candidates.len() {
-        0 => Err(WasmTestbedError::WasmBinaryNotFound(package_name).trace()),
+        0 => Err(WasmTestbedError::WasmBinaryNotFound(
+            test_target.map_or(package_name, |target| {
+                format!("test target `{target}` produced no wasm with __wbgt_ exports")
+            }),
+        )
+        .trace()),
         1 => {
             let wasm_path = candidates.remove(0);
             info!("Built wasm: {}", wasm_path.display());
@@ -150,9 +159,7 @@ fn run_impl(
         }
         _ => Err(WasmTestbedError::AmbiguousTestArtifact {
             candidates,
-            hint:
-                "Keep one WebAssembly output for this command. For tests, use a single test target."
-                    .to_string(),
+            hint: "Use --test to select one test target.".to_string(),
         }
         .trace()),
     }
@@ -166,6 +173,7 @@ fn run_cargo(
     include_tests: bool,
     target_triple: &str,
     manifest: &Path,
+    test_target: Option<&str>,
 ) -> Result<Vec<PathBuf>> {
     which::which("cargo").map_err(|_| WasmTestbedError::CargoNotFound.trace())?;
 
@@ -175,7 +183,11 @@ fn run_cargo(
     cmd.arg("build").arg("--target").arg(target_triple);
 
     if include_tests {
-        cmd.arg("--tests");
+        if let Some(target) = test_target {
+            cmd.arg("--test").arg(target);
+        } else {
+            cmd.arg("--tests");
+        }
     }
 
     // wasm32 targets can't use native default features (ssl, multi, wire-native, etc.).

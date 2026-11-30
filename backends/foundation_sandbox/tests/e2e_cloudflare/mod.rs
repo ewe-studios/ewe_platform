@@ -87,16 +87,20 @@ fn skip(name: &str) -> bool {
 /// Prints the reason and returns `true` when this run may not keep two
 /// containers in one Worker.
 ///
-/// Issue #1221 tracks the tests that start a second container in one Worker. A
-/// run with the `dual-container` feature opts in; every other run skips the
-/// test and keeps the local end-to-end run clean.
+/// Issue #1221 tracks the tests that start a second container in one Worker.
+/// The local runtime refuses a port that another Durable Object made, with
+/// "I/O type: `TcpPortState`". That text becomes
+/// `SandboxError::LocalContainerPortLimit`, not a retryable error. A run with
+/// the `dual-container` feature opts in; every other run skips the test and
+/// keeps the local end-to-end run clean.
 fn skip_without_dual_container(name: &str) -> bool {
     if cfg!(feature = "dual-container") {
         return false;
     }
     println!(
-        "{name}: needs two containers in one Worker; tracked by issue #1221; build with \
-         the dual-container feature to run it; this test returns"
+        "{name}: needs two containers in one Worker; the local runtime refuses the port of the \
+         second one with `TcpPortState` (issue #1221); build with the dual-container feature to \
+         run it; this test returns"
     );
     true
 }

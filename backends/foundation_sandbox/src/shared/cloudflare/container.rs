@@ -14,7 +14,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use futures::StreamExt;
 
-use crate::shared::cloudflare::{CloudflareHost, ContainerStart, PortError};
+use crate::shared::cloudflare::{port_fetch_error, CloudflareHost, ContainerStart};
 use crate::shared::command::{Command, ExecEvent, ExitStatus, StdinMode};
 use crate::shared::container::{
     ContainerCapabilities, ContainerControl, ContainerHandle, ContainerId, ContainerInfo,
@@ -245,11 +245,12 @@ impl DoContainerOps {
         if self.destroyed.load(std::sync::atomic::Ordering::SeqCst) {
             return ContainerStatus::Stopped;
         }
-        if self.host.container.running() {
-            ContainerStatus::Running
-        } else {
-            ContainerStatus::Stopped
-        }
+        // A host that cannot read the state answers `None`. Report "starting",
+        // so no caller reaps a container from a failed read.
+        self.host
+            .container
+            .status()
+            .unwrap_or(ContainerStatus::Starting)
     }
 
     /// Refuses a call on a container that this handle already destroyed.
@@ -293,7 +294,7 @@ impl ContainerOps for DoContainerOps {
             container
                 .fetch(port, request)
                 .await
-                .map_err(|error| port_error(&error))
+                .map_err(|error| port_fetch_error(&error))
         })
     }
 
@@ -303,6 +304,7 @@ impl ContainerOps for DoContainerOps {
         let connector = Arc::clone(&self.connector);
         let ctx = self.ctx.clone();
         let limits = self.limits.clone();
+        let spawn = self.host.host_spawn.clone();
         send_box(async move {
             live?;
             let Some(endpoint) = endpoint else {
@@ -313,7 +315,8 @@ impl ContainerOps for DoContainerOps {
             };
             let transport = connector.connect(&ctx, &endpoint, &limits)?;
             let client = SlaveClient::new(ctx.clone(), transport, limits.clone())?;
-            crate::shared::control::exec_session(ctx, limits, Arc::new(client), command).await
+            crate::shared::control::exec_session(ctx, limits, Arc::new(client), command, spawn)
+                .await
         })
     }
 
@@ -383,15 +386,6 @@ impl ContainerOps for DoContainerOps {
             Ok(Vec::new())
         })
     }
-}
-
-/// A port error as a sandbox error.
-fn port_error(error: &PortError) -> ErrorTrace<SandboxError> {
-    SandboxError::Rpc {
-        code: "unavailable".to_string(),
-        message: error.to_string(),
-    }
-    .into()
 }
 
 /// The remote client of one container over the internal `ContainerService`.

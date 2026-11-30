@@ -98,12 +98,10 @@ fn restore_starts_a_slept_container() {
     let info: SandboxInfo = serde_json::from_slice(&body).expect("the info is JSON");
     assert_eq!(info.state, SandboxState::Ready);
     assert_eq!(h.container.start_count(), 1);
-    assert_eq!(
-        h.storage
-            .value(foundation_sandbox::shared::cloudflare::store::SANDBOX_KEY)
-            .is_some(),
-        true
-    );
+    assert!(h
+        .storage
+        .value(foundation_sandbox::shared::cloudflare::store::SANDBOX_KEY)
+        .is_some());
 }
 
 #[test]

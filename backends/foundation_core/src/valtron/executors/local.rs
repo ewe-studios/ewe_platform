@@ -704,6 +704,21 @@ impl<T> NotifyRecvIter<T> {
     pub fn block_recv(&self, timeout: time::Duration) -> Option<NotificationItem<T>> {
         self.queue.wait_for_item(timeout, &self.ctx)
     }
+
+    /// Take an item without waiting.
+    ///
+    /// WHY: a task poll must not block a worker while a child task is still
+    /// producing (issue #1392). [`block_recv`](Self::block_recv) waits for up to
+    /// its timeout, which the operating system can stretch under load. This
+    /// answers at once, so the caller can yield and let the executor park.
+    #[must_use]
+    pub fn try_recv(&self) -> Option<NotificationItem<T>> {
+        match self.queue.pop() {
+            Ok(value) => Some(NotificationItem::Ready(value)),
+            Err(PopError::Empty) => Some(NotificationItem::None),
+            Err(PopError::Closed) => None,
+        }
+    }
 }
 
 /// `NotifyRecvIterator` provides an Iterator interface over `NotifyRecvIter`.
@@ -739,6 +754,12 @@ impl<T> NotifyRecvIterator<T> {
     #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
+    }
+
+    /// Take an item without waiting. See [`NotifyRecvIter::try_recv`].
+    #[must_use]
+    pub fn try_next(&mut self) -> Option<NotificationItem<T>> {
+        self.0.try_recv()
     }
 }
 

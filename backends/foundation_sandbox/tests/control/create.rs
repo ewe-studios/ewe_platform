@@ -269,7 +269,7 @@ fn substrate_early_exit_never_succeeds_reports_the_exit() {
         2,
         "the retry stops at the configured attempt count"
     );
-    assert!(substrate.op_count(SubstrateOp::Kill) == 0);
+    assert_eq!(substrate.op_count(SubstrateOp::Kill), 0);
     assert!(substrate.op_count(SubstrateOp::Cleanup) >= 1);
     assert!(support::block_on(manager.list()).expect("list").is_empty());
 }

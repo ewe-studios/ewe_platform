@@ -15,7 +15,7 @@ use futures::future::{select, select_all, Either};
 
 use crate::shared::control::handle::LocalSandboxOps;
 use crate::shared::control::manager::{apply_default_limits, choose_driver, Inner};
-use crate::shared::control::probe::{ProbeCall, SlaveProbe};
+use crate::shared::control::probe::{ProbeCall, SlaveProbe, Waited};
 use crate::shared::control::record::{created_unix_ms, lifetime_deadline, SandboxRecord};
 use crate::shared::control::slave_client::SlaveClient;
 use crate::shared::control::stop::{kill_record, spawn_detached, start_watcher};
@@ -441,9 +441,15 @@ impl CreateGuard {
         };
         if let Some(record) = record {
             let inner = Arc::clone(&self.inner);
-            spawn_detached(async move {
+            let kill = async move {
                 let _ = kill_record(inner, record).await;
-            });
+            };
+            // The kill and its record removal are host input/output. On a host
+            // they run on its coroutine; a native host runs them on the pool.
+            match self.inner.host_spawn() {
+                Some(spawn) => spawn.spawn(Box::pin(kill)),
+                None => spawn_detached(kill),
+            }
         }
     }
 
@@ -922,9 +928,73 @@ enum Wait {
     Cancelled,
 }
 
+/// The readiness candidate of the host wait.
+fn waited_to_wait(waited: Waited) -> Wait {
+    match waited {
+        Waited::Info(info) => Wait::Info(info),
+        Waited::Exit(exit) => Wait::Exit(exit),
+        Waited::Deadline => Wait::Deadline,
+    }
+}
+
+/// One `log_tail` call: through the host probe, or on this task for a native
+/// host that has no foreign promise.
+async fn substrate_log_tail(
+    probe: Option<Arc<dyn SlaveProbe>>,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
+    handle: &Arc<dyn SubstrateHandle>,
+    max: usize,
+) -> Vec<u8> {
+    if let Some(probe) = probe {
+        probe.log_tail(Arc::clone(handle), max).await
+    } else {
+        let handle = Arc::clone(handle);
+        crate::shared::control::run_on_host(
+            spawn.as_ref(),
+            async move { handle.log_tail(max).await },
+        )
+        .await
+    }
+}
+
+/// One `restart` call, through the host probe when there is one.
+async fn substrate_restart(
+    probe: Option<Arc<dyn SlaveProbe>>,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
+    handle: &Arc<dyn SubstrateHandle>,
+) -> SandboxResult<bool> {
+    if let Some(probe) = probe {
+        probe.restart(Arc::clone(handle)).await
+    } else {
+        let handle = Arc::clone(handle);
+        crate::shared::control::run_on_host(spawn.as_ref(), async move { handle.restart().await })
+            .await
+    }
+}
+
+/// Waits until `deadline`: through the host probe, or on this task for a host
+/// that has no foreign timer.
+async fn sleep_until(
+    probe: Option<Arc<dyn SlaveProbe>>,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
+    ctx: &Ctx,
+    deadline: Instant,
+) -> SandboxResult<()> {
+    if let Some(probe) = probe {
+        probe.sleep(deadline).await
+    } else {
+        let ctx = ctx.clone();
+        crate::shared::control::run_on_host(spawn.as_ref(), async move {
+            wait_until(deadline, &ctx).await
+        })
+        .await
+    }
+}
+
 #[allow(
     clippy::too_many_arguments,
-    reason = "one transition carries the state fields that the design names"
+    clippy::too_many_lines,
+    reason = "one transition carries the state fields and the step order that the design names"
 )]
 async fn await_slave(
     ctx: Ctx,
@@ -944,30 +1014,44 @@ async fn await_slave(
     let left = deadline.saturating_duration_since(now);
     let timeout = left.min(spec.limits.rpc_timeout);
     let info_client = Arc::clone(&client);
-    let info = call_info(
-        task.probe.as_ref(),
-        info_client,
-        &substrate.endpoint,
-        timeout,
-    );
-    let exit_handle = Arc::clone(&substrate.handle);
-    let timer_ctx = ctx.clone();
     let cancel_guard = Arc::clone(&task.guard);
-    let futures: Vec<Pin<Box<dyn Future<Output = Wait> + Send>>> = vec![
-        Box::pin(async move { Wait::Info(info.await) }),
-        Box::pin(async move { Wait::Exit(exit_handle.exited().await) }),
-        Box::pin(async move {
-            cancel_guard.cancelled().await;
-            Wait::Cancelled
-        }),
-        Box::pin(async move {
-            match wait_until(deadline, &timer_ctx).await {
-                Ok(()) => Wait::Deadline,
-                Err(error) => Wait::Timer(Err(error)),
-            }
-        }),
-    ];
-    let (candidate, _index, _rest) = select_all(futures).await;
+    let spawn = task.inner.host_spawn();
+    let candidate = if let Some(probe) = task.probe.clone() {
+        // The host runs the slave call, the container exit and the boot timer
+        // together on the create request's own coroutine. No detached host
+        // future survives the request (#1308, #1310).
+        let call = ProbeCall {
+            client: info_client,
+            endpoint: substrate.endpoint.clone(),
+            timeout,
+        };
+        let waited = probe.await_slave(call, Arc::clone(&substrate.handle), deadline);
+        let cancel = async move { cancel_guard.cancelled().await };
+        match select(waited, Box::pin(cancel)).await {
+            Either::Left((waited, _cancel)) => waited_to_wait(waited),
+            Either::Right(((), _waited)) => Wait::Cancelled,
+        }
+    } else {
+        let info = call_info(None, info_client, &substrate.endpoint, timeout);
+        let exit_handle = Arc::clone(&substrate.handle);
+        let timer_ctx = ctx.clone();
+        let futures: Vec<Pin<Box<dyn Future<Output = Wait> + Send>>> = vec![
+            Box::pin(async move { Wait::Info(info.await) }),
+            Box::pin(async move { Wait::Exit(exit_handle.exited().await) }),
+            Box::pin(async move {
+                cancel_guard.cancelled().await;
+                Wait::Cancelled
+            }),
+            Box::pin(async move {
+                match wait_until(deadline, &timer_ctx).await {
+                    Ok(()) => Wait::Deadline,
+                    Err(error) => Wait::Timer(Err(error)),
+                }
+            }),
+        ];
+        let (candidate, _index, _rest) = select_all(futures).await;
+        candidate
+    };
     match candidate {
         Wait::Info(Ok(info)) => {
             let status = if task.progress(CreateProgress::SlaveConnected) {
@@ -997,7 +1081,14 @@ async fn await_slave(
                     Duration::from_millis(5),
                     Duration::from_millis(100),
                 );
-                if let Err(error) = wait_until(ctx.clock().now() + backoff, &ctx).await {
+                let slept = sleep_until(
+                    task.probe.clone(),
+                    task.inner.host_spawn(),
+                    &ctx,
+                    ctx.clock().now() + backoff,
+                )
+                .await;
+                if let Err(error) = slept {
                     return fail(task, error.current_context().clone()).await;
                 }
                 (
@@ -1026,11 +1117,15 @@ async fn await_slave(
             // signalled or forced exit is a real failure and is reported at
             // once.
             let early = exit.code.is_none() && exit.signal.is_none() && !exit.forced;
+            let max_log = spec.limits.max_error_message;
             if early && restarts < spec.limits.start_retry_attempts {
-                let log_tail = substrate
-                    .handle
-                    .log_tail(spec.limits.max_error_message)
-                    .await;
+                let log_tail = substrate_log_tail(
+                    task.probe.clone(),
+                    task.inner.host_spawn(),
+                    &substrate.handle,
+                    max_log,
+                )
+                .await;
                 tracing::warn!(
                     restarts,
                     log_tail = %String::from_utf8_lossy(&log_tail),
@@ -1041,10 +1136,23 @@ async fn await_slave(
                     spec.limits.start_retry_backoff,
                     spec.limits.boot_timeout,
                 );
-                if let Err(error) = wait_until(ctx.clock().now() + backoff, &ctx).await {
+                let slept = sleep_until(
+                    task.probe.clone(),
+                    task.inner.host_spawn(),
+                    &ctx,
+                    ctx.clock().now() + backoff,
+                )
+                .await;
+                if let Err(error) = slept {
                     return fail(task, error.current_context().clone()).await;
                 }
-                match substrate.handle.restart().await {
+                match substrate_restart(
+                    task.probe.clone(),
+                    task.inner.host_spawn(),
+                    &substrate.handle,
+                )
+                .await
+                {
                     Ok(true) => {
                         // The new start gets a fresh readiness window.
                         let next_deadline = ctx.clock().now() + spec.limits.boot_timeout;
@@ -1069,12 +1177,21 @@ async fn await_slave(
                     }
                 }
             }
-            let log_tail = substrate
-                .handle
-                .log_tail(spec.limits.max_error_message)
-                .await;
+            let log_tail = substrate_log_tail(
+                task.probe.clone(),
+                task.inner.host_spawn(),
+                &substrate.handle,
+                max_log,
+            )
+            .await;
             let error = substrate.handle.exit_error(&exit, log_tail);
-            let _ = substrate.handle.cleanup().await;
+            // The clean-up is a host promise. On a host it runs there; this task
+            // reports the typed error without waiting for it (#1309).
+            let cleanup_handle = Arc::clone(&substrate.handle);
+            crate::shared::control::detach_or_await(spawn.as_ref(), async move {
+                let _ = cleanup_handle.cleanup().await;
+            })
+            .await;
             fail_without_kill(task, error).await
         }
         Wait::Cancelled => stopped(task),
@@ -1112,7 +1229,13 @@ async fn boot_timeout(
         .record
         .as_ref()
         .map_or_else(SandboxLimits::default, |record| record.spec.limits.clone());
-    let log_tail = substrate.log_tail(limits.max_error_message).await;
+    let log_tail = substrate_log_tail(
+        task.probe.clone(),
+        task.inner.host_spawn(),
+        substrate,
+        limits.max_error_message,
+    )
+    .await;
     let error = SandboxError::BootTimeout {
         stage: stage.to_string(),
         log_tail,
@@ -1214,8 +1337,14 @@ async fn fail(task: CreateTask, error: SandboxError) -> (CreateTask, Status) {
             .substrate
             .clone();
         if let Some(substrate) = substrate {
-            let _ = substrate.kill().await;
-            let _ = substrate.cleanup().await;
+            // The kill and the cleanup are host promises. On a host they run
+            // there, so the create reports its typed error at once (#1309).
+            let spawn = task.inner.host_spawn();
+            crate::shared::control::detach_or_await(spawn.as_ref(), async move {
+                let _ = substrate.kill().await;
+                let _ = substrate.cleanup().await;
+            })
+            .await;
         }
         task.inner.remove(&record.id);
         remove_record(&task.inner, task.owns_record, record.id.clone()).await;
@@ -1238,7 +1367,11 @@ async fn fail_without_kill(task: CreateTask, error: SandboxError) -> (CreateTask
             .substrate
             .clone();
         if let Some(substrate) = substrate {
-            let _ = substrate.cleanup().await;
+            let spawn = task.inner.host_spawn();
+            crate::shared::control::detach_or_await(spawn.as_ref(), async move {
+                let _ = substrate.cleanup().await;
+            })
+            .await;
         }
         task.inner.remove(&record.id);
         remove_record(&task.inner, task.owns_record, record.id.clone()).await;

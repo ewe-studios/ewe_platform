@@ -456,7 +456,7 @@ impl ConnectionHandler {
                 tracing::trace!(
                     client_ip = %self.client_ip,
                     method = %req.method,
-                    path = %req.request_url.url,
+                    path = %req.request_url.path(),
                     should_close = should_close,
                     "Idle: received request, transitioning to CheckExpect"
                 );
@@ -660,7 +660,7 @@ impl ConnectionHandler {
                 tracing::trace!(
                     client_ip = %self.client_ip,
                     method = %req.method,
-                    path = %req.request_url.url,
+                    path = %req.request_url.path(),
                     "Expect: 100-continue with no body, skipping to Processing"
                 );
                 self.state = Some(HandlerState::Processing { req, should_close });
@@ -689,7 +689,7 @@ impl ConnectionHandler {
         tracing::trace!(
             client_ip = %self.client_ip,
             method = %req.method,
-            path = %req.request_url.url,
+            path = %req.request_url.path(),
             "No Expect: 100-continue, transitioning to Processing"
         );
         self.state = Some(HandlerState::Processing { req, should_close });
@@ -901,7 +901,7 @@ impl ConnectionHandler {
         tracing::trace!(
             client_ip = %self.client_ip,
             method = %req.method,
-            path = %req.request_url.url,
+            path = %req.request_url.path(),
             "Processing: entering middleware chain"
         );
 

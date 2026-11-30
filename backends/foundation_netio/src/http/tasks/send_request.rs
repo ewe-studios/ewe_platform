@@ -271,7 +271,7 @@ where
                 None => unreachable!("Task state must never get here"),
             },
             SendRequestState::Connecting(mut recv_iter) => {
-                let next_value = recv_iter.next();
+                let next_value = recv_iter.try_next();
 
                 self.0 = Some(SendRequestState::Connecting(recv_iter));
 
@@ -558,7 +558,7 @@ where
                 }
             },
             SendRequestState::Reading(mut intro_recv) => {
-                let next_value = intro_recv.next();
+                let next_value = intro_recv.try_next();
 
                 tracing::debug!(
                     "SendRequestTask::Reading: Gotten next state from iterator, is_some={}",

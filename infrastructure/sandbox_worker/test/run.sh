@@ -60,6 +60,17 @@ fi
 
 cd "${WORKER_DIR}"
 
+# Use the pinned `wrangler` on the path when there is one. The CI job installs
+# the version of `ci/sandbox.toml`, but `npx` can pick another cached one, and a
+# different runtime version answers the container tests differently.
+if [ -n "${WRANGLER_BIN:-}" ]; then
+    WRANGLER=("${WRANGLER_BIN}")
+elif command -v wrangler >/dev/null 2>&1; then
+    WRANGLER=("$(command -v wrangler)")
+else
+    WRANGLER=(npx wrangler)
+fi
+
 WRANGLER_PID=""
 MODEL_PID=""
 
@@ -90,7 +101,7 @@ start_wrangler() {
     # Ask the worker build and cargo for plain output. The readiness check
     # strips colour codes too, because a tool may ignore these variables.
     CARGO_TERM_COLOR=never NO_COLOR=1 CLICOLOR=0 \
-        npx wrangler dev --local --port "${WORKER_PORT}" --persist-to "${STATE_DIR}" \
+        "${WRANGLER[@]}" dev --local --port "${WORKER_PORT}" --persist-to "${STATE_DIR}" \
         >>"${log}" 2>&1 &
     WRANGLER_PID=$!
 

@@ -1478,6 +1478,26 @@ where
     pub fn new(task_iterator: NotifyRecvIterator<TaskStatus<T::Ready, T::Pending>>) -> Self {
         Self(Some(task_iterator))
     }
+
+    /// Take the child's next status without waiting.
+    ///
+    /// An empty child queue returns [`TaskStatus::Wait`], so the caller yields
+    /// to its executor instead of blocking the worker for the child's wait
+    /// cycle (issue #1392).
+    pub fn try_next(&mut self) -> Option<TaskStatus<T::Ready, T::Pending>> {
+        let mut task_iterator = self.0.take()?;
+        match task_iterator.try_next() {
+            Some(NotificationItem::Ready(status)) => {
+                self.0.replace(task_iterator);
+                Some(status)
+            }
+            Some(NotificationItem::None) => {
+                self.0.replace(task_iterator);
+                Some(TaskStatus::Wait)
+            }
+            None => None,
+        }
+    }
 }
 
 // This is safe to send since it contains a type `NotifyRecvIterator`

@@ -436,6 +436,9 @@ clippy-runs = ["", "gguf", "--no-default-features --features model"]
 [packages.foundation_agent_rpc_dst]
 # The deterministic simulation tests open no socket, read no real clock and
 # use no SQLite, so they run on Linux, macOS and Windows.
+# The `""` run builds `foundation_ai` with `testing-mock` and no `multi`, so it
+# also checks that the Worker AI binding provider stays gated out of a native
+# build with no thread pool (issue #1383).
 runs = [""]
 clippy-deny-warnings = true
 

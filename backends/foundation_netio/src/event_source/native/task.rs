@@ -33,7 +33,9 @@ use foundation_core::extensions::result_ext::SendableBoxedError;
 use foundation_core::url::Uri;
 use foundation_core::valtron::{TaskIterator, TaskStatus};
 use std::io::Write;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::time::Instant;
 use tracing::{debug, error, info, instrument, trace, warn};
 
@@ -92,6 +94,8 @@ pub enum EventSourceCloseReason {
     HttpStatus(u16),
     /// A configured frame cap or body cap was exceeded. Not retried.
     FrameTooLarge,
+    /// The consumer dropped its handle; the socket is shut down.
+    Cancelled,
 }
 
 /// Classify a stream error as a deterministic failure that a retry cannot fix.
@@ -228,6 +232,10 @@ where
     timeout_calculator: TimeoutCalculator, // Timeout calculator for dynamic timeouts
     frame_limits: FrameLimits,
     max_body_size: Option<u64>,
+    /// Set when the consumer drops its handle (issue #1345).
+    cancel: Option<Arc<AtomicBool>>,
+    /// The live connection, recorded so the guard can shut it down.
+    connection_slot: Option<Arc<Mutex<Option<HttpClientConnection>>>>,
 }
 
 impl<R> EventSourceTask<R>
@@ -281,7 +289,24 @@ where
             timeout_calculator: TimeoutCalculator::default(),
             frame_limits: FrameLimits::default(),
             max_body_size: None,
+            cancel: None,
+            connection_slot: None,
         })
+    }
+
+    /// Register the consumer's cancellation token and connection slot.
+    ///
+    /// The task stops on its next poll after the token is set. The slot lets
+    /// the guard shut the socket down so a parked read ends at once.
+    #[must_use]
+    pub fn with_cancel(
+        mut self,
+        cancel: Arc<AtomicBool>,
+        connection_slot: Arc<Mutex<Option<HttpClientConnection>>>,
+    ) -> Self {
+        self.cancel = Some(cancel);
+        self.connection_slot = Some(connection_slot);
+        self
     }
 
     /// Connect to an SSE endpoint using an existing connection pool.
@@ -331,6 +356,8 @@ where
             timeout_calculator: TimeoutCalculator::default(),
             frame_limits: FrameLimits::default(),
             max_body_size: None,
+            cancel: None,
+            connection_slot: None,
         })
     }
 
@@ -464,6 +491,15 @@ where
     // Long by design: one match over every event-source state.
     #[allow(clippy::too_many_lines)]
     fn next_status(&mut self, ctx: Ctx) -> Option<TaskStatus<Self::Ready, Self::Pending>> {
+        if self
+            .cancel
+            .as_ref()
+            .is_some_and(|token| token.load(Ordering::SeqCst))
+        {
+            self.state = Some(EventSourceState::Closed(EventSourceCloseReason::Cancelled));
+            return None;
+        }
+
         let state = self.state.take()?;
 
         match state {
@@ -557,6 +593,14 @@ where
                     state = "Connecting",
                     "Connection established, sending request"
                 );
+
+                // Let the consumer's guard shut this socket down (issue #1345).
+                if let Some(slot) = &self.connection_slot {
+                    *slot
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                        Some(connection.clone());
+                }
 
                 // Clone the stream for response reading (keeps connection handle for pool return)
                 // clone_stream() returns SharedByteBufferStream<RawStream>

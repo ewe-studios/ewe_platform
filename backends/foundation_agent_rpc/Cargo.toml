@@ -109,6 +109,9 @@ tracing-test = { version = "0.2.5", features = ["no-env-filter"] }
 tempfile = "3"
 # Deterministic Ed25519 client keys for the enrollment tests (spec 81 format).
 ed25519-compact = { version = "2.3", default-features = false, features = ["std", "pem"] }
+# `FakeKms` proves the archive envelope (spec 83 feature 08, K4) with no live
+# key management service. The features merge with the normal dependency.
+foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false, features = ["secret", "testing"] }
 
 [features]
 default = ["candle", "multi"]
@@ -301,6 +304,12 @@ name = "handler_tests"
 path = "tests/handler_tests.rs"
 required-features = ["multi"]
 
+# The wire turn stream sends the new suffix of a snapshot, not the snapshot.
+[[test]]
+name = "turn_text_delta_tests"
+path = "tests/turn_text_delta_tests.rs"
+required-features = ["multi"]
+
 [[test]]
 name = "model_catalog_tests"
 path = "tests/model_catalog_tests.rs"
@@ -321,6 +330,12 @@ required-features = ["multi"]
 [[test]]
 name = "archive_tests"
 path = "tests/archive_tests.rs"
+required-features = ["multi"]
+
+# A guarded turn always ends with one terminal event (issue #1320).
+[[test]]
+name = "turn_terminal_tests"
+path = "tests/turn_terminal_tests.rs"
 required-features = ["multi"]
 
 # The CORS answer (spec 83 feature 05, section 6.5).

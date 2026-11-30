@@ -45,25 +45,61 @@ impl TaskProcess for FakeProcess {
                         .await.map_err(TaskError::operation)?;
                 }
                 if command.program == "cargo" {
-                    let after = |flag| {
-                        command
-                            .args
-                            .iter()
-                            .skip_while(|arg| *arg != flag)
-                            .nth(1)
-                            .expect("Cargo argument")
-                    };
                     assert!(!command.args.iter().any(|flag| flag == "-o"));
-                    let directory = std::path::PathBuf::from(after("--target-dir"));
-                    let package = after("-p").to_string_lossy();
-                    for triple in ["aarch64-linux-android", "x86_64-linux-android"] {
-                        let release = directory.join(triple).join("release");
+                    let first = command
+                        .args
+                        .first()
+                        .map(|arg| arg.to_string_lossy().into_owned());
+                    if first.as_deref() == Some("metadata") {
+                        let root = command.cwd.as_ref().expect("Cargo directory");
+                        let event = serde_json::json!({"target_directory": root});
+                        output
+                            .write(OutputStream::Stdout, event.to_string().as_bytes())
+                            .await
+                            .map_err(TaskError::operation)?;
+                    } else if first.as_deref() == Some("ndk-env") {
+                        // Cargo NDK reports the toolchain environment that the
+                        // direct Cargo build uses.
+                        output
+                            .write(
+                                OutputStream::Stdout,
+                                br#"{
+                                    "PATH": "/tools",
+                                    "CLANG_PATH": "/ndk/llvm/bin/clang",
+                                    "CFLAGS_aarch64-linux-android": "--target=aarch64-linux-android26",
+                                    "CFLAGS_x86_64-linux-android": "--target=x86_64-linux-android26"
+                                }"#,
+                            )
+                            .await
+                            .map_err(TaskError::operation)?;
+                    } else {
+                        let after = |flag| {
+                            command
+                                .args
+                                .iter()
+                                .skip_while(|arg| *arg != flag)
+                                .nth(1)
+                                .expect("Cargo argument")
+                        };
+                        assert!(!command.args.iter().any(|flag| flag == "--target-dir"));
+                        let directory = command.cwd.as_ref().expect("Cargo directory");
+                        let package = after("-p").to_string_lossy().into_owned();
+                        let triple = after("--target").to_string_lossy().into_owned();
+                        let release = directory.join(&triple).join("release");
                         std::fs::create_dir_all(&release).map_err(TaskError::operation)?;
-                        std::fs::write(
-                            release.join(format!("lib{package}.so")),
-                            package.as_bytes(),
-                        )
-                        .map_err(TaskError::operation)?;
+                        let artifact = release.join(format!("lib{package}.so"));
+                        std::fs::write(&artifact, package.as_bytes())
+                            .map_err(TaskError::operation)?;
+                        // Cargo names each artifact in its JSON messages.
+                        let event = serde_json::json!({
+                            "reason": "compiler-artifact",
+                            "target": { "name": package },
+                            "filenames": [artifact],
+                        });
+                        output
+                            .write(OutputStream::Stdout, format!("{event}\n").as_bytes())
+                            .await
+                            .map_err(TaskError::operation)?;
                     }
                 }
             }
@@ -120,20 +156,29 @@ fn android_build_installs_two_abis_for_the_binding_and_todo() {
     let calls = process.0.lock().unwrap();
     let builds = calls
         .iter()
-        .filter(|call| call.program == "cargo")
+        .filter(|call| {
+            call.program == "cargo"
+                && call
+                    .args
+                    .first()
+                    .is_some_and(|arg| arg.to_string_lossy() == "build")
+        })
         .collect::<Vec<_>>();
-    assert_eq!(builds.len(), 2);
+    assert_eq!(builds.len(), 4, "two libraries for two architectures");
     let ndk = Path::new("/android home").join("ndk/123");
     for call in &builds {
-        assert!(call.env.iter().any(|(key, value)| key == "ANDROID_NDK_HOME"
-            && value
-                .as_ref()
-                .is_some_and(|value| Path::new(value).components().eq(ndk.components()))));
+        assert!(call.env.iter().any(|(key, value)| {
+            key == "ANDROID_NDK_HOME"
+                && value
+                    .as_ref()
+                    .is_some_and(|value| Path::new(value).components().eq(ndk.components()))
+        }));
     }
-    assert!(builds[1]
-        .args
+    let todo = builds
         .iter()
-        .any(|arg| arg == "--no-default-features"));
+        .filter(|call| call.args.iter().any(|arg| arg == "--no-default-features"))
+        .count();
+    assert_eq!(todo, 2, "the Todo library for two architectures");
     for abi in ["arm64-v8a", "x86_64"] {
         assert_eq!(
             std::fs::read(
@@ -179,8 +224,9 @@ fn todo_runner_preserves_both_starter_aliases() {
             .filter(|task| task.get_name() == name);
         let task = found.next().expect("starter alias");
         assert!(found.next().is_none());
-        assert!(task
-            .get_arguments()
-            .any(|argument| argument.get_long() == Some(option)));
+        assert!(
+            task.get_arguments()
+                .any(|argument| argument.get_long() == Some(option))
+        );
     }
 }

@@ -632,12 +632,19 @@ impl<R: DnsResolver + Clone + Default + Send + Sync + 'static> HttpClient for Na
             task = task.with_body(req.body);
         }
 
+        // Keep a cancellation guard with the consumer: its drop shuts the
+        // socket down so the spawned task ends (issue #1345).
+        let cancellation = crate::event_source::native::cancel::SseCancellation::new();
+        task = task.with_cancel(cancellation.token(), cancellation.connection_slot());
+
         let driven = execute(task, None)
             .map_err(|e| HttpClientError::Reason(format!("SSE executor error: {e}")))?;
 
         let mapped = driven.map_pending(map_progress);
         let future_stream = mapped.into_pure_future_stream();
-        Ok(Box::pin(future_stream))
+        Ok(Box::pin(
+            crate::event_source::native::cancel::GuardedSseStream::new(future_stream, cancellation),
+        ))
     }
 
     fn send(&self, req: PreparedRequest) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
@@ -662,11 +669,18 @@ impl<R: DnsResolver + Clone + Default + Send + Sync + 'static> HttpClient for Na
             task = task.with_body(req.body);
         }
 
+        // Keep a cancellation guard with the consumer: its drop shuts the
+        // socket down so the spawned task ends (issue #1345).
+        let cancellation = crate::event_source::native::cancel::SseCancellation::new();
+        task = task.with_cancel(cancellation.token(), cancellation.connection_slot());
+
         let driven = execute(task, None)
             .map_err(|e| HttpClientError::Reason(format!("SSE executor error: {e}")))?;
 
         let mapped = driven.map_pending(map_progress);
-        Ok(Box::new(mapped))
+        Ok(Box::new(
+            crate::event_source::native::cancel::GuardedSseIterator::new(mapped, cancellation),
+        ))
     }
 
     fn open_exchange(&self, req: PreparedRequest) -> HttpExchangeClientTask {

@@ -362,6 +362,12 @@ Configuration output can report whether a token exists without printing its valu
 Cargo NDK checks dependency artifacts when its output directory option is set. A dependency can declare a shared library but produce only a Rust library.
 Stage the declared application library from each completed target build. Keep the framework library in its Android library package.
 
+Cargo NDK 4.1.2 reads Cargo's artifact messages and does not print the artifact events again.
+A caller that asks it for JSON artifacts receives none, even after a successful build.
+Ask Cargo NDK for its environment with `cargo ndk-env --json`, then build each Android target with Cargo directly.
+Cargo NDK hides its linker inputs from that report. Pass the Clang path, the target flag and the 16 KiB page flag to its linker wrapper.
+Issue #1407 records the regression and the fix.
+
 Android can report a successful activity start while another application owns the focused window.
 Under load, Android can report a timeout before the requested window appears.
 Check the exact activity name until the configured deadline. Treat an application error dialog as a launch failure.
