@@ -365,10 +365,6 @@ reason = "67 pedantic warnings; clear them and delete this override (#441)"
 # `sse_provider_tests` needs no local backend, so both runs execute the
 # provider and catalog SSE turn suite.
 runs = ["testing", "--no-default-features --features testing"]
-# The `target_vendor = "apple"` code is the Candle Metal backend and the llama.cpp
-# Metal choice. Both need an Apple GPU, which the macOS runner does not give.
-macos-tests = "none"
-macos-reason = "Apple-vendor code is the Candle Metal and llama.cpp Metal backends; they need an Apple GPU and model downloads."
 timeout-minutes = 90
 # Wasm gate (spec 83 00-foundation): the agentic layer + cloud providers must
 # compile to wasm32 with no local (llamacpp/candle) backends.
@@ -377,8 +373,6 @@ wasm-runs = ["--no-default-features"]
 
 [packages.foundation_core]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-macos-tests = "none"
-macos-reason = "Known bug on macOS: #522: timing tests fail on the slower runner (waits return early or late). Remove this opt-out when the issue is fixed."
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #522: timing tests fail on the slower runner (waits return early or late). Remove this opt-out when the issue is fixed."
 # valtron has two executors chosen at compile time: the single-threaded one
@@ -599,8 +593,6 @@ wasm-runs = [
 
 [packages.foundation_netio]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-macos-tests = "none"
-macos-reason = "Known bug on macOS: #485: the blackhole connect test needs a full listen backlog to hang a connect, and macOS accepts it; #530: a quic poll parks after reading datagrams. Remove this opt-out when the issue is fixed."
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #521: socket timeouts and DNS block a worker (os error 10060 and 10053). Remove this opt-out when the issue is fixed."
 # `quic` adds the QUIC, HTTP/3 and WebTransport suites (tests/quic, tests/http3,
@@ -715,8 +707,6 @@ container-options = "--security-opt seccomp=unconfined"
 
 [packages.foundation_proxy]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-macos-tests = "none"
-macos-reason = "Known bug on macOS: #523: the h3 CPU test reads /proc/self/task, which macOS does not have. Remove this opt-out when the issue is fixed."
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
 # `quic` adds the HTTP/3 front end (F19) and its suites (tests/h3_*). No run
@@ -770,9 +760,7 @@ runs = ["", "docker-tests"]
 [packages.foundation_registrar]
 # The Docker discovery and the end-to-end target need a Docker daemon; systemd
 # discovery needs `systemctl` and cgroup metrics need `/sys/fs/cgroup`. The
-# GitHub macOS and Windows runners have none of them.
-macos-tests = "none"
-macos-reason = "Docker discovery, systemd discovery and cgroup metrics need Linux tools: /var/run/docker.sock, systemctl and /sys/fs/cgroup."
+# GitHub Windows runner has none of them.
 windows-tests = "none"
 windows-reason = "Docker discovery, systemd discovery and cgroup metrics need Linux tools: /var/run/docker.sock, systemctl and /sys/fs/cgroup."
 # The end-to-end run skips itself when no Docker daemon answers.
@@ -792,8 +780,6 @@ clippy-deny-warnings = true
 
 [packages.foundation_connectrpc]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
-macos-tests = "none"
-macos-reason = "Known bug on macOS: #466: the blackhole dial test needs a full listen backlog to hang a connect, and macOS accepts it. Remove this opt-out when the issue is fixed."
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
 # `h3` adds the HTTP/3 suites (tests/h3_*), which no run compiled before.
@@ -817,9 +803,8 @@ macos-runs = ["", "device"]
 # Example workspaces
 
 [packages.sandbox_worker]
-macos-tests = "none"
 windows-tests = "none"
-reason = "The sandbox Worker is a wasm32-only workspace; its checks run on the Linux Cloudflare job."
+reason = "The sandbox Worker is a wasm32-only workspace; the Windows runner has no wrangler."
 fmt = "enforce"
 build = "enforce"
 clippy = "enforce"
@@ -827,9 +812,8 @@ test = "off"
 wasm = "off"
 
 [packages.examples]
-macos-tests = "none"
 windows-tests = "none"
-reason = "The wasm32 example workspaces need the wasm32-unknown-unknown target and wrangler, which only the Linux CI image has."
+reason = "The wasm32 example workspaces need the wasm32-unknown-unknown target and wrangler. The Windows runner has no wrangler."
 # The `examples/cf-*` directories are self-contained wasm32 workspaces excluded
 # from the main workspace, so cargo metadata never lists them. The synthetic
 # `examples` package (see the Rust example recipe) compiles each
