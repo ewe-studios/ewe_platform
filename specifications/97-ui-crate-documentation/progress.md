@@ -14,6 +14,6 @@
 - The [verification record](VERIFICATION.md) gives current output and links to prior platform runs.
 - Feature 01 is complete. The audit confirms all 14 worked operations and source links.
 - Both Android checkout starters show `0`, then `1` after Refresh or Increment.
-- The generated iOS server starter loads its initial count.
-- Feature 02 remains open. The iOS Refresh and Increment results still need current evidence.
+- The generated iOS server starter shows `1`. Refresh updates it to `2` after a second Todo is saved.
+- Feature 02 remains open. The iOS on-device Increment result still needs current evidence.
 - Repeat the public registry builds after the release in issue 1440.

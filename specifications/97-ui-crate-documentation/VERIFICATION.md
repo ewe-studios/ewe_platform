@@ -12,8 +12,8 @@
 
 - Check all 14 package paths against their Cargo manifests. Follow each readme to the manual index, the starter, and the direct-use guide.
 - Check relative links, headings, and whitespace in the full documentation change.
-  The integrated check covers 71 Markdown files and 725 relative links.
-  It follows 137 `Doc` links and checks 62 published pages for test links and test commands.
+  The integrated check covers 72 Markdown files and 733 relative links.
+  It follows 138 `Doc` links and checks 62 published pages for test links and test commands.
 - Compare feature names and host choices to the public interfaces on master.
 - Verify one second-level `Why` heading and one Rust application excerpt in each readme.
 - Follow each `Doc` link to its page or section. Keep test commands and links in the verification record.
@@ -130,11 +130,14 @@ Those records use the revisions and devices named there.
 | Case | Status | Evidence or remaining check |
 | --- | --- | --- |
 | A1. Open the browser starter | Pass with the documented checkout dependency | The unmodified counter displays `0` and changes to `1` in Chrome. |
-| A2. Run a native starter through a server | Android passes. iOS has partial evidence. | Android API 36 displays `0` until **Refresh** shows `1`. The iPhone 17 simulator on iOS 27.0 loads the count and shows `1`. Verify **Refresh** on iOS. |
+| A2. Run a native starter through a server | Pass on Android and iOS | Android API 36 shows `0` until **Refresh** shows `1`. On iOS 27.0, a second Todo leaves the count at `1` until **Refresh** shows `2`. |
 | A3. Run a native starter on the device | Android passes. iOS remains open. | The checkout-backed app opens at `0` on Android API 36. **Increment** changes it to `1`. Verify the visible action result on iOS. |
 | A4. Inspect a small update | Pass | The named count changes to `1`. The sibling stays **Entries**. |
 | A5. Recover from a missing receipt | Pass | The first host check fails. Preparation writes the receipt. The retry builds and starts Todo. Both routes return status 200. |
 | A6. Discover a local task | Pass | Task help describes the input. The task prints `Notebook` and succeeds. |
+
+The iPhone 17 run uses Xcode 27.2 and the cached, checksum-verified Swift package at version `0.1.2`.
+The screen test taps **Refresh**. The server records the action request, and the screen shows the new count.
 
 The documented checkout paths give a runnable web starter and both Android starters. [Server-backed Android](../../backends/foundation_ui_native/doc/getting-started/index.md#use-checkout-resources-on-android) · [On-device Android](../../backends/foundation_ui_native/doc/getting-started/index.md#build-the-on-device-android-starter-from-a-checkout)
 Repeat the public-registry builds when the crate becomes available.

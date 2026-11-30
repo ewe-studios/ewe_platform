@@ -6,7 +6,8 @@ Run the application on an Android emulator or an iOS simulator.
 
 Both generated projects need the versions in their Cargo files.
 The registry build needs `foundation_resources` version `0.2.0`, which is pending release. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
-While that version is pending, try Android with checkout dependencies. [Server-backed](#use-checkout-resources-on-android) · [On-device](#build-the-on-device-android-starter-from-a-checkout)
+While that version is pending, try the documented checkout paths.
+[Server-backed Android](#use-checkout-resources-on-android) · [On-device Android](#build-the-on-device-android-starter-from-a-checkout) · [Server-backed iOS](#use-checkout-resources-on-ios)
 The [native Todo hosts](#follow-a-full-example) also exercise both host choices from the repository checkout.
 
 ## Server-backed screen
@@ -75,6 +76,50 @@ adb -s EMULATOR_SERIAL shell am start -S -n com.example.fieldnotes.remote/.MainA
 
 The build uses the checkout resource crate. The build profile settings select the same resource build as the repository.
 Start Todo on port 8180 and follow the [count check](#run-and-check-the-screen).
+
+### Use checkout resources on iOS
+
+Add the [resource patch](#use-checkout-resources-on-android) to `FieldNotesRemote/application/Cargo.toml`.
+The generated Xcode project uses the published EweUI Swift package at version `0.1.2`.
+From `FieldNotesRemote`, build the simulator app and list the booted simulators.
+
+```sh
+EWE_RESOURCE_CARGO_PROFILE=uat CARGO_PROFILE_UAT_INHERITS=dev \
+  ewe_ui build --target ios
+xcrun simctl list devices booted
+```
+
+When a public package download stalls, use the same Swift release source and its verified framework archive from a local cache.
+Use Xcode to replace the remote EweUI package reference with that local package.
+Keep the EweUI library product on the app target.
+The Swift package uses the extracted framework at `.build-inputs/EweCoreFFI.xcframework`.
+Check the archive against the checksum in the release's `Package.swift` before you extract it.
+[Swift 0.1.2 release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2)
+
+If the first build prepared the resources, you can reuse them.
+In `FieldNotesRemote/ios`, run Xcode with those prepared inputs.
+
+```sh
+inputs="$PWD/build/resource-inputs/debug/uat"
+export EWE_PREPARED_RESOURCE_DIRECTORY="$(cat "$inputs/payload-path")"
+export EWE_PREPARED_LAUNCH_DIRECTORY="$inputs/launch"
+xcodebuild -project FieldNotesRemote.xcodeproj -scheme FieldNotesRemote \
+  -configuration Debug -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath "$PWD/build-verified" -clonedSourcePackagesDirPath "$PWD/build/SourcePackages" \
+  EWE_UI_NATIVE_PREPARED=YES 'ARCHS=$(NATIVE_ARCH_ACTUAL)' build
+```
+
+Use `build-verified` for the manual build or `build` for the standard build.
+From `FieldNotesRemote/ios`, install the app and launch it with the service address.
+Replace `SIMULATOR_ID` with the identifier of the booted simulator.
+
+```sh
+xcrun simctl install SIMULATOR_ID build-verified/Build/Products/Debug-iphonesimulator/FieldNotesRemote.app
+SIMCTL_CHILD_EWE_SERVER=http://127.0.0.1:8080 \
+  xcrun simctl launch SIMULATOR_ID com.example.fieldnotes.remote
+```
+
+Use the address where Todo listens and follow the [count check](#run-and-check-the-screen).
 
 ### Set another endpoint
 

@@ -140,6 +140,7 @@ The provider returns the sender. The core uses that sender for later actions.
   - [Try the Todo service](doc/getting-started/index.md#try-the-todo-service)
   - [Run and check the screen](doc/getting-started/index.md#run-and-check-the-screen)
   - [Use checkout resources on Android](doc/getting-started/index.md#use-checkout-resources-on-android)
+  - [Use checkout resources on iOS](doc/getting-started/index.md#use-checkout-resources-on-ios)
   - [Set another endpoint](doc/getting-started/index.md#set-another-endpoint)
   - [On-device screen](doc/getting-started/index.md#on-device-screen)
   - [Build the on-device Android starter from a checkout](doc/getting-started/index.md#build-the-on-device-android-starter-from-a-checkout)
