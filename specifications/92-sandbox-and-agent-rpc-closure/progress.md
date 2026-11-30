@@ -1274,7 +1274,9 @@ tests. It pulls `origin/master` at `8104e9028` and keeps the central target
   two imports hung. `ScriptedSlave::with_repeating_shutdown_exit` exits the reused
   substrate at every stop. The new test
   `control::stop::stop_two_sandboxes_on_a_reused_substrate` is red before the change and
-  green after it. The two-import image tests pass in 0.11 seconds.
+  green after it. The two-import image tests pass in 0.11 seconds. The `testing` (231) and
+  `cli,testing` (237) sets also pass after the change, because they compile the changed
+  test helper.
 
 ### Pre-existing and recorded
 
