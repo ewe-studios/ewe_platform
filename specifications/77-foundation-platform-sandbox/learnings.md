@@ -1937,3 +1937,36 @@ gave `/sysfs`, which does not exist. The mount failed with `ENOENT`, and every
 **Rule.** A bind mount names `/proc`, `/sys` and `/dev`. A fake-mount test can
 encode a wrong source and still pass, because it never calls the kernel. The
 end-to-end run is the proof for a mount call.
+
+## 36. A guest program path resolves inside the root (2026-11-30)
+
+`check_executable` joined the guest program path to the host root and opened it
+there. An absolute link inside the guest, such as Alpine's
+`/bin/echo -> /bin/busybox`, resolved against the **host** root. The program
+then looked missing, and a link that existed on the host was accepted even when
+it left the guest root. The `e2e_ext4_root` test reported `program not found:
+echo` for a file that the Alpine image holds.
+
+**Rule.** Resolve a guest program with `openat2` and `RESOLVE_IN_ROOT`, as the
+file calls do. A host open of a guest path is a path escape, not a check.
+
+## 37. The generated API can be newer than the pinned server (2026-11-30)
+
+The `NetworkInterface` type comes from the Firecracker 1.19 development OpenAPI
+document. Firecracker 1.15.0, the pinned and minimum release, answered
+`unknown field 'mtu'` with status 400. The driver set the optional `mtu`.
+
+**Rule.** Set an optional API field only when the minimum supported server
+knows it. The helper sets the TAP MTU, and the guest interface keeps the
+default, so the field adds nothing for this release.
+
+## 38. A watchdog must not time the shared test-pool wait (2026-11-30)
+
+The serve test watchdog started before its body took the process-wide test
+pool. Another test can hold that pool for its thread's life, so the serve test
+waited for the gate. The 30 s bound fired and exited the whole test binary. The
+job failed on a wait, not on a hang.
+
+**Rule.** Start the bound after the body signals that its set-up ended, and
+name the test in the message. A watchdog that counts a shared wait reports the
+wrong fault.
