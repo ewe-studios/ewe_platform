@@ -49,17 +49,14 @@ pub const DEFAULT_LOCK_TIMEOUT_SECONDS: u64 = 600;
 /// The exit code when the locks cannot be taken in time.
 const LOCK_TIMEOUT_EXIT: u8 = 97;
 
-/// Return true when the runner starts this binary as the rustdoc wrapper.
+/// Return true when Cargo starts this binary as the rustdoc wrapper.
 ///
-/// The environment variable alone is not enough: a test child inherits it, and
-/// a nested `foundation-ci` call must still run its own subcommand. Cargo
-/// starts rustdoc with `--crate-name`, `--crate-type` or `--test`, or with
-/// `-vV` for its version. Require one of those arguments.
+/// The arguments decide, not the environment: a test child inherits the
+/// environment, and a nested `foundation-ci` call must still run its own
+/// subcommand. Cargo starts rustdoc with `--crate-name`, `--crate-type` or
+/// `--test`, or with `-vV` for its version.
 #[must_use]
 pub fn is_wrapper_invocation() -> bool {
-    if env::var_os(REAL_RUSTDOC).is_none_or(|value| value.is_empty()) {
-        return false;
-    }
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     looks_like_rustdoc(&args)
 }
@@ -74,7 +71,9 @@ pub fn looks_like_rustdoc(args: &[OsString]) -> bool {
 
 /// Run as the doctest rustdoc wrapper. Returns the process exit code.
 pub fn run_entry() -> ExitCode {
-    let real = env::var_os(REAL_RUSTDOC).unwrap_or_default();
+    let real = env::var_os(REAL_RUSTDOC)
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(toolchain_rustdoc);
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     if !is_doc_test(&args) {
         return run_rustdoc(&real, &args);
@@ -96,6 +95,24 @@ pub fn run_entry() -> ExitCode {
 #[must_use]
 pub fn is_doc_test(args: &[OsString]) -> bool {
     args.iter().any(|arg| arg == "--test")
+}
+
+/// The rustdoc of the selected toolchain. Cargo starts the wrapper with the
+/// pinned toolchain, so `rustup which rustdoc` names the same binary. The
+/// runner normally passes the path in [`REAL_RUSTDOC`], so this is a fallback.
+fn toolchain_rustdoc() -> OsString {
+    let output = Command::new("rustup").args(["which", "rustdoc"]).output();
+    if let Ok(output) = output {
+        if output.status.success() {
+            if let Ok(text) = String::from_utf8(output.stdout) {
+                let text = text.trim();
+                if !text.is_empty() {
+                    return text.into();
+                }
+            }
+        }
+    }
+    OsString::from("rustdoc")
 }
 
 fn run_rustdoc(real: &OsStr, args: &[OsString]) -> ExitCode {
