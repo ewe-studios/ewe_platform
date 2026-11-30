@@ -12,7 +12,7 @@
 
 - Check all 14 package paths against their Cargo manifests. Follow each readme to the manual index, the starter, and the direct-use guide.
 - Check relative links, headings, and whitespace in the full documentation change.
-  The integrated check covers 71 Markdown files and 679 relative links.
+  The integrated check covers 71 Markdown files and 717 relative links.
   It follows 135 `Doc` links and checks 62 published pages for test links and test commands.
 - Compare feature names and host choices to the public interfaces on master.
 - Verify one second-level `Why` heading and one Rust application excerpt in each readme.
@@ -58,6 +58,28 @@ Read the worked programs in the [view route manual](../../backends/foundation_ui
 [Connect manual](../../backends/foundation_ui_connectrpc/doc/getting-started/index.md),
 and [graphics manual](../../backends/foundation_ui_gpu/doc/getting-started/index.md).
 
+## Direct-use audit
+
+Each package has a worked operation and a source link. The source link identifies the caller or public interface.
+The native guide describes both device paths. The fresh device results belong to the starter acceptance checks.
+
+| Package | Worked operation | Source |
+| --- | --- | --- |
+| `ewe_ui` | [Print a label from a local task](../../bin/ewe_ui/doc/usage/index.md#add-a-local-task) | [Local task runner](../../bin/ewe_ui/src/local.rs) |
+| `foundation_ui_project` | [Generate and reload a web project](../../backends/foundation_ui_project/doc/usage/index.md) | [Project methods](../../backends/foundation_ui_project/src/application.rs) |
+| `foundation_ui_native` | [Create a remote core and send an action](../../backends/foundation_ui_native/README.md#start-the-core) | [Core and frame calls](../../backends/foundation_ui_native/src/core.rs) |
+| `foundation_wasm` | [Call a guest and read its result](../../backends/foundation_wasm/doc/getting-started/index.md#read-a-returned-number) | [Host runtime](../../backends/foundation_wasm/src/host_runtime.rs) |
+| `foundation_wasm_ui` | [Mount a counter and update its text](../../backends/foundation_wasm_ui/doc/getting-started/index.md#mount-a-local-counter) | [Application methods](../../backends/foundation_wasm_ui/src/app.rs) |
+| `foundation_ui_runtime` | [Replace a count by name](../../backends/foundation_ui_runtime/doc/getting-started/index.md#replace-one-named-count) | [View placement](../../backends/foundation_ui_runtime/src/view/render.rs) |
+| `foundation_ui_traits` | [Convert strings and numbers to view children](../../backends/foundation_ui_traits/doc/getting-started/index.md#return-a-short-text-tree) | [Markup conversions](../../backends/foundation_ui_traits/src/html.rs) |
+| `foundation_ui_components` | [Mount a field with a label](../../backends/foundation_ui_components/doc/getting-started/index.md#mount-a-labeled-field) | [Field state](../../backends/foundation_ui_components/src/field_state.rs) |
+| `foundation_ui_wire` | [Write and read a named operation](../../backends/foundation_ui_wire/doc/getting-started/index.md#write-and-read-a-named-operation) | [Frame example](../../backends/foundation_ui_wire/examples/frame_writer.rs) |
+| `foundation_ui_http` | [Write a view reply](../../backends/foundation_ui_http/doc/usage/index.md#write-a-response-before-starting-a-server) | [View request and writer](../../backends/foundation_ui_http/src/response.rs) |
+| `foundation_ui_connectrpc` | [Send an action hello](../../backends/foundation_ui_connectrpc/doc/usage/index.md#send-a-hello-on-a-configured-client) | [Public Connect interface](../../backends/foundation_ui_connectrpc/src/lib.rs) |
+| `foundation_ui_gpu` | [Run a compute job](../../backends/foundation_ui_gpu/doc/getting-started/index.md#submit-compute-work-from-a-native-host) | [Graphics service](../../backends/foundation_ui_gpu/src/lib.rs) |
+| `foundation_theme` | [Print styles from a small theme](../../backends/foundation_theme/doc/getting-started/index.md#build-a-small-theme) | [Theme outputs](../../backends/foundation_theme/src/lib.rs) |
+| `foundation_resources` | [Stream a named resource](../../backends/foundation_resources/doc/usage/index.md#stream-one-file) | [Resource reader](../../backends/foundation_resources/src/runtime.rs) |
+
 ## Starter checks on macOS
 
 | Check | Method | Result |
@@ -99,8 +121,17 @@ The [Todo preparation change](https://github.com/ewe-studios/ewe_platform/pull/1
 The [Specification 69 platform records](../completed/69-foundation-ui-v2/progress.md) record server-backed refresh and on-device runs.
 Those records use the revisions and devices named there.
 
-## Open checks
+## Starter acceptance status
 
-- Run the unmodified web starter after the release in issue 1440.
-- Repeat both FieldNotes mobile host paths on Android and iOS after the resource release.
-- Record any manual examples that still need a fresh compilation.
+| Case | Status | Evidence or remaining check |
+| --- | --- | --- |
+| A1. Open the browser starter | Pass with the documented checkout dependency | The unmodified counter displays `0` and changes to `1` in Chrome. |
+| A2. Run a native starter through a server | Open | Verify native refresh on Android and iOS. An endpoint response alone does not show the native screen result. |
+| A3. Run a native starter on the device | Open | Verify the local action changes the count on Android and iOS. A build alone does not show what the screen displays. |
+| A4. Inspect a small update | Pass | The named count changes to `1`. The sibling stays **Entries**. |
+| A5. Recover from a missing receipt | Partial | The isolated retry passes `cargo check`. Verify a full rebuild and launch after that same preparation. |
+| A6. Discover a local task | Pass | Task help describes the input. The task prints `Notebook` and succeeds. |
+
+The documented checkout path gives a runnable web starter. Repeat the public-registry build when the crate becomes available.
+The required public crate version blocks generated native projects before packaging. A checkout build can still prove the separate device cases.
+[Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)

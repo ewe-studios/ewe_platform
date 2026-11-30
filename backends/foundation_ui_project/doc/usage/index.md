@@ -25,6 +25,7 @@ fn generate_web(parent: &Path) -> Result<(), Box<dyn std::error::Error + Send + 
 
 The function writes `FieldNotes/ewe-ui.toml` and the web files.
 Run it again with the same directory. It reports that the project already exists.
+See the [public project methods](../../src/application.rs) or run the [complete project tool](../getting-started/index.md#write-a-project-command).
 
 ## Select a host and read local tasks
 

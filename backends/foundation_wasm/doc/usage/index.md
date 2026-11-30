@@ -6,6 +6,7 @@
 
 Check [supported targets](../../docs/wasm-target-matrix.md) before you enable an import.
 For a web guest, use the [JavaScript host module](../../runtime/foundation-wasm.js). Initialize one runtime per guest instance.
+Run the [guest call](../getting-started/index.md#read-a-returned-number) to pass `21` to the guest and read `42`.
 For WASI, use the [host module](../../src/wasi_host.rs) and the matching preview feature.
 
 ## Send a message or a stream

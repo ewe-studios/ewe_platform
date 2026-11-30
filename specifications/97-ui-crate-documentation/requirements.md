@@ -7,10 +7,10 @@ has_features: true
 has_fundamentals: false
 builds_on: "specifications/completed/69-foundation-ui-v2"
 features:
-  completed: 0
-  uncompleted: 2
+  completed: 1
+  uncompleted: 1
   total: 2
-  completion_percentage: 0%
+  completion_percentage: 50%
 ---
 
 # Specification 97. Ewe user interface crate documentation

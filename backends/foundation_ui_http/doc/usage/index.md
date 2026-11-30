@@ -23,6 +23,7 @@ fn write_view(
 
 The writer sends one encoded view frame to the output. Read it with the wire crate when you need the decoded view.
 In a route, send it through the connection writer.
+See the [view request and writer](../../src/response.rs) or run the [view server](../getting-started/index.md#serve-a-view-over-http).
 
 ## Serve actions and live updates
 

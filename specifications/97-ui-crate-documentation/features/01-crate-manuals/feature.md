@@ -1,16 +1,16 @@
 ---
 feature: "Crate manuals"
 description: "Define first-use and direct-use guides for each package in scope."
-status: "in-progress"
+status: "completed"
 approved: 2026-11-30
 priority: "medium"
 created: 2026-11-30
 last_updated: 2026-11-30
 tasks:
-  completed: 3
-  uncompleted: 1
+  completed: 4
+  uncompleted: 0
   total: 4
-  completion_percentage: 75%
+  completion_percentage: 100%
 ---
 
 # Feature 01. Crate manuals
@@ -195,11 +195,12 @@ done
 Check each changed relative link and heading link against the repository tree.
 From each readme, open every topic route and return to its index.
 Run each copyable use example with its documented inputs. Record the command, target, features, and result.
-Use the checks in [Feature 02](../02-starter-walkthroughs/feature.md) for the starter routes.
+See the [direct-use audit](../../VERIFICATION.md#direct-use-audit) for the worked examples and their source.
+Use the checks in [Feature 02](../02-starter-walkthroughs/feature.md) for device and browser walkthroughs.
 
 ## Done when
 
 - [x] All fourteen manuals have the required routes.
-- [ ] Every package has a direct-use example with a public source link.
+- [x] Every package has a direct-use example with a public source link.
 - [x] Existing operations and scenarios keep a single documented owner.
 - [x] Target, feature, and source links pass verification.

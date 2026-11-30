@@ -188,8 +188,9 @@ Verify Android and iOS with a supported device, emulator or simulator for each i
 Record the command, host, tool versions, Cargo feature recipe, and observed output for each run.
 Use the host tools when they are available. Record a pending check if its host tools are unavailable.
 A build result and a device run have separate records.
+If a required package stops a build, record the blocked check. Keep its acceptance case open until the expected result is visible.
 The Todo browser setup is the current command source for receipt preparation.
-The operating manuals omit that step. [Issue 1429](https://github.com/ewe-studios/ewe_platform/issues/1429).
+The operating manuals link to Todo browser preparation before the host build. [Issue 1429](https://github.com/ewe-studios/ewe_platform/issues/1429)
 
 ## Done when
 

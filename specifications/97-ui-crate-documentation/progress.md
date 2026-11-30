@@ -12,4 +12,6 @@
 - The checkout browser test builds online and offline. The browser count reaches `1`.
 - The public crate pin blocks generated web and mobile builds. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
 - The [verification record](VERIFICATION.md) gives current output and links to prior platform runs.
-- Next, repeat the public registry web build after the release. Repeat the native device checks after the same release.
+- Feature 01 is complete. The audit confirms all 14 worked operations and source links.
+- Feature 02 remains open. The required device results and the full receipt recovery run still need current evidence.
+- Repeat the public registry builds after the release in issue 1440.
