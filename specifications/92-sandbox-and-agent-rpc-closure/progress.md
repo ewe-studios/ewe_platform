@@ -1291,6 +1291,7 @@ The integration tests pass unless the row says otherwise. The doc-test phase of 
 | foundation_tasks | `install,scripts` | 27 pass |
 | foundation_netio | `""` | 1289 pass |
 | foundation_ci | `""` | 42 pass |
+| foundation_ci | `cloudflare-objects` | 43 pass |
 | foundation_agent_rpc_dst | `""` (own workspace) | 4 pass |
 
 | Wasm check | Result |
@@ -1305,4 +1306,12 @@ The integration tests pass unless the row says otherwise. The doc-test phase of 
 | foundation_nativeapis `--no-default-features --features vfs-object-wasm` | pass |
 | foundation_netio `""` | pass |
 
-The remaining sets and the two example builds are recorded in the final report of the sweep.
+| Example build for wasm32 | Result |
+|---|---|
+| cf-sandbox-demo | pass |
+| cf-agent-rpc | pass |
+
+The two example builds ran with `CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm`. The mise shell
+sets the dev profile to Cranelift, which has no wasm32 backend, so the plain command fails
+with "Support for this target has not been implemented yet". `cargo check` is unaffected
+because it emits metadata only. This is a local environment gap, not an example defect.

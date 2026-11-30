@@ -817,3 +817,8 @@ drives the future and its `wake` reaches the same consumer. A detached
   integration tests pass. The cause is the pinned toolchain's split
   metadata, not the crate. This is open issue #1394 (low). It is not
   specific to the spec 92 crates.
+- **The dev profile on Cranelift cannot build wasm.** A local `cargo build --target
+  wasm32-unknown-unknown` in the examples fails with "Support for this target has not been
+  implemented yet". The mise shell sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`, and
+  Cranelift has no wasm backend. `cargo check` still passes because it emits metadata only.
+  The example build with `CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm` passes.
