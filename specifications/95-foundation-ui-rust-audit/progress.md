@@ -133,3 +133,8 @@ The focused guard test and all-target HTTP object-store lint pass on macOS.
 The workflow checks both exact preload commands before the all-target lint.
 Actionlint passes. The exact Linux results remain open.
 [Guard scope issue 1431](https://github.com/ewe-studios/ewe_platform/issues/1431)
+
+The Linux Todo job at `436f3321` passes build, Clippy, and test.
+The runner prepares browser assets for all three phases.
+The job records all 25 executable tests and a successful Rustdoc phase with zero documentation tests.
+[Linux Todo job](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629946826)
