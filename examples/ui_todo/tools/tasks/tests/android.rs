@@ -50,7 +50,14 @@ impl TaskProcess for FakeProcess {
                         .args
                         .first()
                         .map(|arg| arg.to_string_lossy().into_owned());
-                    if first.as_deref() == Some("ndk-env") {
+                    if first.as_deref() == Some("metadata") {
+                        let root = command.cwd.as_ref().expect("Cargo directory");
+                        let event = serde_json::json!({"target_directory": root});
+                        output
+                            .write(OutputStream::Stdout, event.to_string().as_bytes())
+                            .await
+                            .map_err(TaskError::operation)?;
+                    } else if first.as_deref() == Some("ndk-env") {
                         // Cargo NDK reports the toolchain environment that the
                         // direct Cargo build uses.
                         output
@@ -74,7 +81,8 @@ impl TaskProcess for FakeProcess {
                                 .nth(1)
                                 .expect("Cargo argument")
                         };
-                        let directory = std::path::PathBuf::from(after("--target-dir"));
+                        assert!(!command.args.iter().any(|flag| flag == "--target-dir"));
+                        let directory = command.cwd.as_ref().expect("Cargo directory");
                         let package = after("-p").to_string_lossy().into_owned();
                         let triple = after("--target").to_string_lossy().into_owned();
                         let release = directory.join(&triple).join("release");
@@ -159,10 +167,13 @@ fn android_build_installs_two_abis_for_the_binding_and_todo() {
     assert_eq!(builds.len(), 4, "two libraries for two architectures");
     let ndk = Path::new("/android home").join("ndk/123");
     for call in &builds {
-        assert!(call.env.iter().any(|(key, value)| key == "ANDROID_NDK_HOME"
-            && value
-                .as_ref()
-                .is_some_and(|value| Path::new(value).components().eq(ndk.components()))));
+        assert_eq!(call.args.iter().filter(|arg| *arg == "--lib").count(), 1);
+        assert!(call.env.iter().any(|(key, value)| {
+            key == "ANDROID_NDK_HOME"
+                && value
+                    .as_ref()
+                    .is_some_and(|value| Path::new(value).components().eq(ndk.components()))
+        }));
     }
     let todo = builds
         .iter()

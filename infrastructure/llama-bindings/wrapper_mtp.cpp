@@ -236,7 +236,15 @@ extern "C" int32_t ewe_mtp_begin(ewe_mtp *        h,
 
         // The MTP speculator enables the target and draft embeddings itself.
         // Evaluate the prompt (all but the last token) on the target.
-        if (llama_decode(h->ctx_tgt, llama_batch_get_one(inp.data(), (int32_t) inp.size() - 1)) != 0) {
+        const auto prefix_size = inp.size() - 1;
+        if (prefix_size == 0 || prefix_size > llama_n_batch(h->ctx_tgt)) {
+            return -1;
+        }
+        h->batch.clear();
+        for (llama_pos pos = 0; pos < h->n_prompt_tokens - 1; ++pos) {
+            h->batch.add(inp[pos], pos, 0, pos == h->n_prompt_tokens - 2);
+        }
+        if (llama_process(h->ctx_tgt, LLAMA_PROCESS_TYPE_DECODE, h->batch.get()) != 0) {
             return -1;
         }
 

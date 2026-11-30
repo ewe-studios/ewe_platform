@@ -1,16 +1,16 @@
 ---
 description: "Run repository and package tasks through a shared Rust command runner."
-status: approved
+status: "in-progress"
 approved: 2026-11-22
 created: 2026-11-22
 has_features: true
 has_fundamentals: false
-related_specs: ["69-foundation-ui-v2", "84-context-injection", "91-windows-resource-staging"]
+related_specs: ["specifications/completed/69-foundation-ui-v2", "84-context-injection", "91-windows-resource-staging"]
 tasks:
-  completed: 0
-  uncompleted: 5
+  completed: 5
+  uncompleted: 0
   total: 5
-  completion_percentage: "0%"
+  completion_percentage: "100%"
 ---
 
 # Specification 90. Foundation tasks
@@ -54,10 +54,10 @@ The deployment package exposes a clap command tree and a dispatcher. Its standal
 The new runner generalizes this arrangement. [Command tree](../../backends/foundation_deployment_platform/src/cli/mod.rs) · [Executable](../../backends/foundation_deployment_platform/src/bin/testbed.rs)
 
 The Android build installs two processor targets and can also build the todo application libraries.
-The Apple build checks its archive contents and calculates a Swift package checksum. [Android build](../../scripts/ui_native/build-android.sh) · [Apple build](../../scripts/ui_native/build-ios.sh)
+The Apple build checks its archive contents and calculates a Swift package checksum. [Android build](../../backends/foundation_ui_native/src/tasks/android.rs) · [Apple build](../../backends/foundation_ui_native/src/tasks/apple.rs)
 
 Release preparation checks the source revision, builds both packages, and stages their files.
-Publication checks digests, release tags, and a Maven Central deployment receipt. [Preparation](../../scripts/ui_native/release/prepare.sh) · [Publication](../../scripts/ui_native/release/publish.py)
+Publication checks digests, release tags, and a Maven Central deployment receipt. [Preparation](../../backends/foundation_ui_native/src/tasks/release.rs) · [Publication](../../backends/foundation_ui_native/src/tasks/publish.rs)
 
 ## Architecture
 
@@ -485,8 +485,13 @@ cargo run -p ewe_platform --bin ewe_platform -- generate --help
 
 ## Implementation checklist
 
-- [ ] Implement the registry, process backend, and entry attribute. Move every enabled platform command to its registered task.
+- [x] Implement the registry, process backend, and entry attribute. Move every enabled platform command to its registered task.
 - [ ] Implement directory discovery and verify incremental builds, diagnostics, and platform execution.
-- [ ] Port native UI tasks, verify release parity, and inventory the remaining repository migrations with owners.
+- [x] Port native UI tasks, verify release parity, and inventory the remaining repository migrations with owners.
+
+The five counters above cover the five feature plans.
+[Specification 96](../96-windows-task-verification/requirements.md) owns the remaining native Windows task and guest runner evidence.
+The remaining caller checks stay in the [migration inventory](migration.md#remaining-caller-changes).
+The [current review](progress.md#current-acceptance-review) records each feature and the open gates.
 
 Approval covers the design and checklist. Review each release migration against its existing callers and acceptance tests.

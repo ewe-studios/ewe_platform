@@ -1,5 +1,52 @@
 # Specification 90 progress
 
+## Current acceptance review
+
+| Feature | Verified result |
+| --- | --- |
+| 1. Shared JavaScript build | Independent checkouts produce identical readable and minified files. Both pass browser parity. Check mode preserves edited files, and Cargo rebuilds after a transitive input changes. |
+| 2. Build hook installation | Temporary Cargo consumers build with both providers. The installer tests check custom paths, existing code, repeated installation, file conflicts, and rollback. |
+| 3. Application resources | Browser, iPhone, and Android read the same installed Todo resource digest. The moved development server reads live edits. The moved release server reads embedded bytes. Concurrent Gradle and Xcode builds contain the expected bytes. |
+| 4. Browser runtime package | All three runtime entry forms pass independent browser tests. The public 0.1.13 archive matches the locked digest. An empty-cache installation and public starter browser build pass. |
+| 5. Application command | The installed command exercises the keyboard wizard and matches the explicit arguments. The public generator checks the on-device Rust targets. Generated applications build, launch, and reach the configured server. The earlier local on-device applications launch and increment. |
+
+The five feature plans have acceptance evidence. Keep the specification active for the shared runner and migration gates.
+The discovery and process tests pass on Linux and macOS. Specification 96 owns native Windows task execution.
+[Task runner issue 699](https://github.com/ewe-studios/ewe_platform/issues/699)
+
+Specification 91 owns the deferred native Windows resource staging check.
+The current migration review checks release package selection, guest prerequisites, and existing caller behavior.
+The local User Acceptance Testing (UAT) run passes 42 continuous integration tests and 20 task tests.
+The separate Rustdoc run passes. The first combined run fails in Rustdoc on dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+The generic hosted archive install and the native macOS guest checks remain open.
+The legacy Wasm aliases give migration help. Manual publication requires an explicit package selection. Google Cloud generation passes the 303-input dry run and an independent consumer test.
+[Windows resource staging](../91-windows-resource-staging/requirements.md) · [Remaining callers](migration.md#remaining-caller-changes)
+
+The owner approves the shared Cargo target plan.
+The WebAssembly (Wasm) testbed passes the browser and WASI checks with the shared target.
+The native task suite passes 42 tests.
+The generated on-device starter builds with `ewe_ui build --target android` and `ewe_ui build --target ios`.
+The Android package contains both architectures with bytes that match the shared Cargo output.
+The Android package and iPhone simulator application contain the exact source title bytes.
+Both builds use local registry archives for the new Rust release and public native packages at 0.1.2.
+The native crate creates no project-local Cargo target directory.
+A version-only generated browser project builds in both profiles using the local registry.
+Changing one setting renames the Wasm file and its address. Failed preparation preserves the prior output.
+The Todo server Cargo check and strict Clippy check pass with the prepared browser receipt.
+The new resource release uses a separate compatibility series. The native starter keeps its published runtime and context versions.
+The public command needs a separate aligned native task release.
+[Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
+
+The legacy Make and mise test alias defect remains separately tracked. [Issue 1406](https://github.com/ewe-studios/ewe_platform/issues/1406)
+
+The generated App Intents warning remains tracked separately.
+The local example and test dependency proposal awaits owner approval.
+[Generated warning issue 1371](https://github.com/ewe-studios/ewe_platform/issues/1371)
+
+The Todo Android task regression checks one Cargo library selector for both libraries and both architectures.
+The two Todo task tests pass with the shared target. [Android task regression](https://github.com/ewe-studios/ewe_platform/issues/1411)
+The browser and mobile resource feature sets pass strict Clippy checks.
+
 ## Browser runtime first publication
 
 The owner approves publication of `@ewe-studios/foundation-wasm-ui@0.1.13`.
@@ -776,3 +823,17 @@ The public release includes the generator, resource package, and native Rust pac
 [Generator 0.1.0](https://crates.io/crates/foundation_ui_project/0.1.0)
 [Resources 0.1.4](https://crates.io/crates/foundation_resources/0.1.4)
 [Native Rust 0.1.5](https://crates.io/crates/foundation_ui_native/0.1.5)
+
+### Verify the default Linux release archive
+
+The hosted verification-only job passes at `b3a463db4` on the published default image.
+It builds seven packages and checks the archive checksum before extraction into an empty directory.
+Six executables answer their help command. The protocol compiler generates source, and Keychain serves its configuration.
+The run uploads no artifacts and skips publication and release attachment. [Hosted verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46291237381/job/141435096098)
+
+### Run Durable conformance with the configured Cargo target
+
+The hosted Durable gate passes at `d0769beb45` with the configured Cargo target.
+It passes 53 live object-store tests, 338 reference server cases, and 267 reference client cases.
+The two upstream client skips remain. The local encoding coverage and both cross-direction tests pass.
+[Hosted Durable conformance](https://github.com/ewe-studios/ewe_platform/actions/runs/46349270553/job/141618947518)

@@ -30,11 +30,8 @@ class TaskCallers(unittest.TestCase):
                 recipe = re.search(rf"(?m)^{make_name}:\n((?:\t[^\n]*\n)+)", make)
                 self.assertIsNotNone(recipe)
                 prefix = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:"
-                suffix = " $(PACKAGES)" if task == "publish" else ""
+                suffix = " $(PACKAGES) $(PUBLISH_FLAGS)" if task == "publish" else ""
                 self.assertEqual(recipe[1].strip().removeprefix("@"), prefix + task + suffix)
                 expected = "build-wasm-matrix" if task == "build-wasm" else task
                 command = mise[mise_name]["run"].split()
-                packages = []
-                if task == "publish":
-                    packages = re.search(r"(?m)^PACKAGES = (.+)$", make)[1].split()
-                self.assertEqual(command, (prefix + expected).split() + packages)
+                self.assertEqual(command, (prefix + expected).split())

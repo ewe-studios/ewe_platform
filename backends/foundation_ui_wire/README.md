@@ -64,7 +64,7 @@ The renderer stores those bytes on the target and returns the triggering node’
 The writer checks that the attachment has a vector within the configured byte limit. The vector can contain any signer output.
 The host uses the request signer to verify the returned bytes. Structural frame verification only checks the wire.
 The `EWS1` functions serve callers that explicitly choose that envelope.
-[Action input](schema/action.fbs) · [Shared vocabulary](schema/common.fbs) · [Runtime routing design](../../specifications/69-foundation-ui-v2/features/10-web-action-manager/feature.md)
+[Action input](schema/action.fbs) · [Shared vocabulary](schema/common.fbs) · [Runtime routing design](../../specifications/completed/69-foundation-ui-v2/features/10-web-action-manager/feature.md)
 
 An **operation** is a typed instruction in a reply. The schema defines 33 operation forms.
 

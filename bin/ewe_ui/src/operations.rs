@@ -2,7 +2,10 @@ use crate::{Application, Target};
 use clap::Args;
 use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
 use foundation_ui_native::tasks::project;
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 #[derive(Args)]
 struct Build {
@@ -16,6 +19,45 @@ struct Build {
     #[arg(long)]
     offline: bool,
 }
+#[derive(Args)]
+struct BrowserPrepare {
+    /// Application Cargo manifest beside browser.toml.
+    #[arg(long)]
+    manifest_path: PathBuf,
+    /// Build optimized browser assets for a release.
+    #[arg(long)]
+    release: bool,
+    /// Use cached Cargo and npm dependencies.
+    #[arg(long)]
+    offline: bool,
+}
+
+async fn prepare_browser(
+    manifest: PathBuf,
+    release: bool,
+    offline: bool,
+) -> Result<PathBuf, TaskError> {
+    blocking::unblock(move || {
+        foundation_resources::package::prepare_browser(&manifest, release, offline)
+    })
+    .await
+    .map_err(TaskError::operation)
+}
+
+async fn browser_project(
+    ctx: &TaskContext,
+    manifest: &Path,
+    destination: &Path,
+    release: bool,
+    offline: bool,
+) -> TaskResult {
+    if manifest.with_file_name("browser.toml").is_file() {
+        prepare_browser(manifest.to_owned(), release, offline).await?;
+    }
+    foundation_wasm_ui::tasks::application::build(ctx, manifest, destination, release, offline)
+        .await
+}
+
 #[derive(Args)]
 struct Prepare {
     /// Native platform declared in ewe-ui.toml.
@@ -87,7 +129,7 @@ async fn build(ctx: TaskContext, args: Build) -> TaskResult {
     let artifact = if args.target == Target::Web {
         let web = dir.0.join("web");
         let dest = web.join("dist");
-        foundation_wasm_ui::tasks::application::build(
+        browser_project(
             &ctx,
             &web.join("Cargo.toml"),
             &dest,
@@ -168,6 +210,16 @@ pub fn register(set: &mut TaskSet) -> TaskResult {
             project::prepare(&ctx, &root.0, &app, args.target.into(), args.release).await
         },
     )?;
+    set.add(
+        "browser-prepare",
+        "Prepare browser assets before the host Cargo build",
+        |_, args: BrowserPrepare| async move {
+            let receipt = prepare_browser(args.manifest_path, args.release, args.offline).await?;
+            println!("{}", receipt.display());
+            Ok(())
+        },
+    )?;
+    set.expose("browser-prepare", &["browser-prepare"])?;
     set.add(
         "build",
         "Build the selected target into the application output directory",

@@ -29,6 +29,7 @@ tasks:
 A maintainer builds an application with a renamed icon. The staged directory must contain the new icon and preserve user files.
 This specification owns native Windows verification of the [Specification 90 resource contract](../90-foundation-tasks/features/03-platform-resource-manager/feature.md).
 Specification 90 retains the product requirements. The project currently has no Windows VM available for this run.
+[Specification 96](../96-windows-task-verification/requirements.md) owns the separate Windows task and guest runner checks.
 
 Resume when a maintainer has access to a working Windows VM with these prerequisites:
 

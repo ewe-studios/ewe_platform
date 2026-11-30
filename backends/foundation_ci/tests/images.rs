@@ -881,6 +881,7 @@ printf '<%s>' "$@" >> calls
 case "$*" in
   *pgrep*) exit 44 ;;
   *'tail -30'*) echo 'runner crashed at once' ;;
+  *nohup*) cat >/dev/null ;;
   *) exit 0 ;;
 esac
 "#,

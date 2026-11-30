@@ -426,9 +426,10 @@ mod binding {
 }"#,
     );
 
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
         .current_dir(root.join("core"))
-        .env_remove("CARGO_TARGET_DIR")
+        .env("CARGO_TARGET_DIR", target)
         .args(["run", "tiny-core", "--step", "test", "--profile", "dev"])
         .output()
         .unwrap();
@@ -437,7 +438,9 @@ mod binding {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(String::from_utf8_lossy(&output.stdout).contains("binding::generated_binding ... ok"));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("binding::generated_binding ... ok"));
+    assert!(stdout.contains(&format!("tiny-core: target dir {}\n", target.display())));
 }
 
 #[test]
@@ -654,7 +657,7 @@ fn release_archive_builds_outside_the_checkout_and_skips_private_members() {
     write(
         root,
         "core/Cargo.toml",
-        "[package]\nname='infrastructure_llama_bindings'\nversion='0.1.0'\nedition='2021'\n",
+        "[package]\nname='infrastructure_llama_bindings'\nversion='0.0.0-ci-fixture'\nedition='2021'\n",
     );
     write(
         root,
@@ -666,11 +669,12 @@ fn release_archive_builds_outside_the_checkout_and_skips_private_members() {
         "app/Cargo.toml",
         "[package]\nname='tiny-app'\nversion='0.1.0'\nedition='2021'\npublish=false\n",
     );
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
         .current_dir(root)
         .env("LLAMA_DIR", "workspace-only")
         .env("CARGO_NET_OFFLINE", "true")
-        .env("CARGO_TARGET_DIR", root.join("build output"))
+        .env("CARGO_TARGET_DIR", target)
         .arg("package-workspace")
         .output()
         .unwrap();
@@ -680,8 +684,8 @@ fn release_archive_builds_outside_the_checkout_and_skips_private_members() {
         String::from_utf8_lossy(&result.stderr)
     );
     assert!(String::from_utf8_lossy(&result.stdout).contains("packaged 1 publishable crates"));
-    assert!(root
-        .join("build output/package/infrastructure_llama_bindings-0.1.0.crate")
+    assert!(target
+        .join("package/infrastructure_llama_bindings-0.0.0-ci-fixture.crate")
         .is_file());
 }
 

@@ -1,3 +1,5 @@
+#[cfg(all(target_os = "macos", feature = "ipc"))]
+mod macos_messages;
 #[cfg(feature = "ipc")]
 mod memory_registry;
 #[cfg(feature = "ipc")]

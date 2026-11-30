@@ -74,7 +74,7 @@ fn workspace_paths_cross_directories_without_manifests() {
 
 #[test]
 fn workspace_paths_respect_explicit_membership_and_standalone_packages() {
-    use std::{env, fs, path::Path, process::Command};
+    use std::{fs, path::Path, process::Command};
 
     let fixture = tempfile::Builder::new()
         .prefix("asset workspace ")
@@ -133,8 +133,7 @@ inherits = "dev"
         )
         .expect("fixture main");
 
-        let target = env::var_os("CARGO_TARGET_DIR")
-            .map_or_else(|| repo.join("target"), |target| repo.join(target));
+        let target = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap();
         let status = Command::new(env!("CARGO"))
             .current_dir(&package)
             .args(["run", "--offline", "--profile", "uat", "--target-dir"])

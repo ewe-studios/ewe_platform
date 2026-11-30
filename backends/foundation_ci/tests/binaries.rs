@@ -6,10 +6,10 @@ fn release_binary_archive_uses_cargo_artifacts_and_verifies_the_checksum() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("Cargo.toml"),"[package]\nname='release-fixture'\nversion='1.0.0'\nedition='2021'\n[[bin]]\nname='external-name'\npath='src/main.rs'\n").unwrap();
+    fs::write(root.join("Cargo.toml"),"[package]\nname='release-fixture'\nversion='1.0.0'\nedition='2021'\n[features]\ncli=[]\n[[bin]]\nname='external-name'\npath='src/main.rs'\nrequired-features=['cli']\n").unwrap();
     fs::write(
         root.join("src/main.rs"),
-        "fn main(){println!(\"binary fixture\");}",
+        "const _: () = assert!(cfg!(feature = \"cli\")); fn main(){println!(\"binary fixture\");}",
     )
     .unwrap();
     let status = Command::new("cargo")
@@ -21,7 +21,10 @@ fn release_binary_archive_uses_cargo_artifacts_and_verifies_the_checksum() {
     let run = |packages: &str| {
         Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
             .current_dir(root)
-            .env("CARGO_TARGET_DIR", root.join("custom target"))
+            .env(
+                "CARGO_TARGET_DIR",
+                Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap(),
+            )
             .env("GITHUB_OUTPUT", root.join("output"))
             .args([
                 "release-binaries",

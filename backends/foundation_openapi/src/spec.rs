@@ -144,6 +144,12 @@ pub struct PathItem {
 pub struct Operation {
     #[serde(default, rename = "operationId")]
     pub operation_id: Option<String>,
+    /// Discovery resource-name expansion used on the wire.
+    #[serde(default, rename = "x-ewe-discovery-path")]
+    pub discovery_path: Option<String>,
+    /// Ordered path variables for the Discovery wire path.
+    #[serde(default, rename = "x-ewe-discovery-path-parameters")]
+    pub discovery_path_parameters: Vec<String>,
     #[serde(default)]
     pub summary: Option<String>,
     #[serde(default)]

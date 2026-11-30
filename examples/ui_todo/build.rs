@@ -18,16 +18,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if targets.web() {
         let web = resources.web()?;
         #[cfg(feature = "server")]
-        let web = web
-            .with_browser(std::path::Path::new("web/app.js"))
-            .with_page(std::path::Path::new("web/index.html"))
-            .with_module_path("module.wasm")
-            .with_connect()
-            .with_resources()
-            .with_companion("mathalley-web", "mathalley");
+        web.build_browser_from_manifest()?;
         #[cfg(not(feature = "server"))]
-        let web = web.with_dev_preview(false);
-        web.build()?;
+        web.with_dev_preview(false).build()?;
     }
     if targets.android() {
         let android = resources.android()?;

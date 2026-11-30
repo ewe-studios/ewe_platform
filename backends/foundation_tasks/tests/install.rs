@@ -1,6 +1,6 @@
 //! The build hook installer works with ordinary Cargo consumers.
 use foundation_tasks::install::{install, Capability};
-use std::{fs, process::Command};
+use std::{fs, path::Path, process::Command};
 
 #[test]
 fn new_consumer_builds_checks_and_tracks_inputs() {
@@ -54,7 +54,10 @@ fn new_consumer_builds_checks_and_tracks_inputs() {
         let output = Command::new(env!("CARGO"))
             .args(["run", "--offline", "--quiet"])
             .current_dir(root)
-            .env("CARGO_TARGET_DIR", root.join("target"))
+            .env(
+                "CARGO_TARGET_DIR",
+                Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap(),
+            )
             .output()
             .unwrap();
         assert!(

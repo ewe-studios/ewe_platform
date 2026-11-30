@@ -8,12 +8,7 @@ fn main() -> std::io::Result<()> {
     resources.merge_resource_env()?;
     resources.generated("title.txt", app_identity::TITLE)?;
     if resources.selected_targets()?.web() {
-        let web = resources
-            .web()?
-            .with_browser(std::path::Path::new("client/app.js"))
-            .with_module_path("module.wasm")
-            .with_npm_runtime(std::path::Path::new("package-lock.json"));
-        web.build()?;
+        resources.web()?.build_browser_from_manifest()?;
     }
     Ok(())
 }

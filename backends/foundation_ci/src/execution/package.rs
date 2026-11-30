@@ -139,7 +139,7 @@ async fn isolated(ctx: &TaskContext, member: &Member, target: &Path) -> TaskResu
     let mut cargo = ProcessCommand::new("cargo")
         .args(["check", "--lib"])
         .current_dir(temp.path().join(name))
-        .env("CARGO_TARGET_DIR", temp.path().join("target"));
+        .env("CARGO_TARGET_DIR", target);
     for key in [
         "LLAMA_DIR",
         "TOOLS_DIR",

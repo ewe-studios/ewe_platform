@@ -284,6 +284,12 @@ jobs:
       - name: clippy
         run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step clippy ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
+      - name: Check the Linux preload feature
+        if: matrix.package == 'foundation_nativeapis'
+        run: |
+          cargo check --locked --profile uat -p foundation_nativeapis --features vfs-preload
+          cargo clippy --locked --profile uat -p foundation_nativeapis --features vfs-preload --no-deps -- -D warnings
+
       - name: io_uring probe
         # Record whether the kernel and the container's seccomp profile allow
         # `io_uring_setup` before the package tests fail with EWE_REQUIRE_IO_URING=1.
@@ -1247,7 +1253,9 @@ jobs:
           echo "WASM_BINDGEN=$(mise which wasm-bindgen)" >> "$GITHUB_ENV"
 
       - name: Build
-        run: cargo build --profile uat --workspace
+        run: |
+          cargo run --locked --profile uat -p ewe_ui -- browser-prepare --manifest-path examples/ui_todo/Cargo.toml
+          cargo build --profile uat --workspace
 
       - name: Check the iOS target
         # The job uses Xcode 26.2, so the check runs against the iPhoneOS 26.2
