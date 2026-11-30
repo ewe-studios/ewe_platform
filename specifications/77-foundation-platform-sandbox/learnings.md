@@ -2027,38 +2027,38 @@ end-to-end test had its own copy of the check; run 46446221354 failed it
 (`e2e_kill_parent_kills_vm`) because that copy still read only `kill(pid, 0)`
 and counted the zombie of the killed virtual machine.
 
-## 43. A TAP device checks the capability of the namespace owner (2026-11-30)
+## 43. A user namespace gives the TAP its capability (2026-11-30)
 
-The guest network made its TAP device in a user and network namespace. The
-owner reported that the plain continuous integration (CI) runner user does not
-pass the kernel's `CAP_NET_ADMIN` check for the TAP creation. The helper's
-first step now tries a network namespace alone. That call needs
-`CAP_SYS_ADMIN` in the current user namespace, so it succeeds for a root helper
-or one with file capabilities. The new network namespace belongs to the caller's
-user namespace, and the helper holds `CAP_NET_ADMIN` there. The unprivileged
-user and network namespace stays as the fallback, so a user with no privileges
-keeps the old path.
+The owner reported that the plain continuous integration (CI) runner user does
+not pass the kernel's `CAP_NET_ADMIN` check for the TAP creation. The first
+attempt granted file capabilities to the helper and made the network namespace
+alone. Run 46472307405 proved that path wrong: the helper answered
+`make the private namespaces: Permission denied (os error 13)`, because a
+process that holds a capability may not create a user namespace
+(`unshare(CLONE_NEWUSER)` answers `EPERM`). The workflow's own check had already
+proved that an unprivileged user and network namespace works on the runner.
 
-**Rule.** A privileged helper must use its granted capability. Do not always
-enter a user namespace: inside it the TAP check sees the new user namespace
-only. The CI grants the file capabilities with `sudo setcap` on the helper and
-prints `getcap`.
+**The final design.** The helper runs as the plain runner user with no file
+capability. It makes a user namespace and a network namespace together; inside
+them it is root and holds `CAP_NET_ADMIN` and `CAP_NET_RAW`, which covers the
+TAP device, the packet socket and Firecracker, whose exec has no file
+capability. A root helper makes the network namespace alone; a container that
+denies `CLONE_NEWNET` to its root falls back to the user namespace.
 
-**A child must not carry the file capability.** The helper starts Firecracker
-as another program. The `exec` of a binary that has associated capabilities
-clears the parent-death signal (see `PR_SET_PDEATHSIG`), so a Firecracker that
-the runner granted `cap_net_admin` outlives its parent: run 46446221354 failed
-`e2e_kill_parent_kills_vm` for that reason. The helper does not pass the
-capability on. A non-root helper enters a user namespace, where both it and
-Firecracker are root and hold `CAP_NET_ADMIN`; the exec of that path has no file
-capability, so the parent-death signal stays. A root helper needs no grant for
-the child: the child is root.
+**Rule.** Do not grant a file capability to a program that makes a user
+namespace. The user namespace gives the capability, and the grant blocks the
+namespace.
 
-**The helper sets its own parent-death signal.** The helper binary has file
-capabilities, so its own `exec` cleared the signal that the spawner set. The
-driver passes `--parent <pid>`; the helper calls `prctl(PR_SET_PDEATHSIG)` again
-and checks `getppid()` against the given process, so a control plane that dies
-still ends the VM.
+**A child must not carry a file capability either.** The `exec` of a binary
+that has associated capabilities clears the parent-death signal (see
+`PR_SET_PDEATHSIG`), so a Firecracker that the runner granted `cap_net_admin`
+outlives its parent: run 46446221354 failed `e2e_kill_parent_kills_vm` for that
+reason. The CI grants no capability to the Firecracker program.
+
+**The helper confirms its parent-death signal.** The driver passes
+`--parent <pid>`; the helper calls `prctl(PR_SET_PDEATHSIG)` and checks
+`getppid()` against that process. An exec of a binary without file capabilities
+keeps the signal, and the call keeps the guarantee if a caller ever grants one.
 
 **Logs.** The helper inherited the guest console as its standard error, so a
 refused step and the guest kernel wrote to one file in one stream. The helper

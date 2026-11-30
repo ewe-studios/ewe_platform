@@ -707,16 +707,15 @@ usable and added a start report, and the report showed the real causes.
   its full size on ext4. The copy now uses `SEEK_DATA` and `SEEK_HOLE`.
 - The `path_escape` test asserted the rule before #1154 (#1435). It now keeps
   the escape cases and proves that a relative path joins the work directory.
-- The guest-network helper checked `CAP_NET_ADMIN` in a user namespace, and the
-  owner reported that the plain runner user does not pass the check
-  (2026-11-30). `make_namespace` now makes the network namespace alone when the
-  helper is root or has file capabilities, so the check sees the capability in
-  the user namespace that owns the network namespace. The unprivileged user
-  namespace stays as the fallback. The workflow builds the helper, grants
-  `cap_sys_admin,cap_net_admin,cap_net_raw+ep` with `setcap`, and prints
-  `getcap`. The helper's standard error now goes to `helper.log`, apart from the
-  guest console, and the test prints it on failure with the console head and
-  tail.
+- The guest-network helper needs `CAP_NET_ADMIN` for the TAP creation. A file
+  capability on the helper blocks `unshare(CLONE_NEWUSER)` with `EPERM` (run
+  46472307405), so the helper now runs as the plain runner user, makes a user
+  and network namespace and holds the capability as root inside them. A root
+  helper makes the network namespace alone; a container that denies it falls
+  back to the user namespace. The workflow grants no capability to the helper
+  and fails if one is present. The helper's standard error goes to `helper.log`,
+  apart from the guest console, and the test prints it on failure with the
+  console head and tail.
 - The unpack commit had no limit. It removed the session from the map at its
   start, so the idle sweeper could not end it, and a child that never exits held
   the caller for ever (rule 8). The commit now races the child result against
@@ -753,13 +752,19 @@ Run 46456829031 failed the same three tests with more detail:
   counters and its address table before and after the connection.
 - `e2e_kill_parent_kills_vm`: the virtual machine was genuinely alive. The
   Firecracker program had a file capability, and the `exec` of a binary that has
-  one clears the parent-death signal. The workflow grants the capability to the
-  helper only; the helper sets its own parent-death signal again from
+  one clears the parent-death signal. The workflow grants no capability to the
+  Firecracker program; the helper sets its own parent-death signal from
   `--parent`, and a non-root helper gives Firecracker the capability as root in
   its user namespace.
 - `slave::unpack::unpack_writes_park_on_a_slow_reader`: all commits were at
   stage 1 with the children asleep in `read`; the input readiness registration
   kept the pipe end open. The commit drops it before the wait.
+
+Run 46472307405 passed 369 and failed 1: `e2e_host_network`. The helper answered
+`make the private namespaces: Permission denied` because the workflow's file
+capability blocked `unshare(CLONE_NEWUSER)`. The workflow no longer grants a
+capability to the helper, and it fails if one is present; the user namespace
+gives the capability instead.
 
 The pull request is #1436.
 

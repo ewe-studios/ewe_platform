@@ -221,16 +221,14 @@ jobs:
         run: |
           set -euo pipefail
           features="cli testing slave docker firecracker"
-          # Build first, then grant the capability, then run. A TAP device
-          # checks CAP_NET_ADMIN in the user namespace that owns the network
-          # namespace, and the owner reported that the plain runner user does
-          # not pass it (2026-11-30). The helper receives the three capabilities
-          # that make the private network namespace, the TAP device and the
-          # packet socket. Do not grant a capability to the Firecracker program:
-          # the exec of a binary that has associated capabilities clears the
-          # parent-death signal, and `e2e_kill_parent_kills_vm` then sees a VM
-          # that outlives its parent. A non-root helper gives Firecracker the
-          # capability as root inside its user namespace instead.
+          # The helper runs as the plain runner user, with no file capability.
+          # A process that holds a capability may not create a user namespace:
+          # `unshare(CLONE_NEWUSER)` answers EPERM (run 46472307405). The helper
+          # makes a user and a network namespace instead, where it is root and
+          # holds CAP_NET_ADMIN and CAP_NET_RAW; that covers the TAP device, the
+          # packet socket and Firecracker itself. Do not grant a capability to
+          # the Firecracker program either: the exec of a binary that has
+          # associated capabilities clears the parent-death signal.
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat --no-run
           helper=target/uat/agent-fc-net
@@ -242,7 +240,11 @@ jobs:
             echo "the agent-fc-net helper is missing: the guest network test cannot pass" >&2
             exit 1
           fi
-          sudo setcap cap_sys_admin,cap_net_admin,cap_net_raw+ep "$helper"
-          getcap "$helper"
+          # The helper must have no file capability: the capability check above
+          # is what fails otherwise.
+          if getcap "$helper" | grep -q .; then
+            echo "the agent-fc-net helper carries a capability; the user namespace cannot start" >&2
+            exit 1
+          fi
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat -- --nocapture

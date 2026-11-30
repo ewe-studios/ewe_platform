@@ -1013,11 +1013,13 @@ fn step_context(step: &str, error: &std::io::Error) -> std::io::Error {
 fn helper_main() -> std::io::Result<i32> {
     let parsed = HelperArgs::parse(std::env::args().skip(1).collect())
         .map_err(|error| step_context("parse the arguments", &error))?;
-    // The helper binary has file capabilities, and the exec of a binary that
-    // has associated capabilities clears the parent-death signal. Set it again
-    // for this process, so a control plane that dies ends the VM. Then check
-    // that the parent is still the one that started this process: a parent that
-    // died before the call leaves no one to send the signal.
+    // Set the parent-death signal for this process, so a control plane that
+    // dies ends the VM. An exec of a binary without file capabilities keeps
+    // the signal that the spawner set; this call also keeps the guarantee if a
+    // caller grants the helper a capability (the CI grants none: a process
+    // that holds one may not create a user namespace). The parent check names
+    // the process that started the helper: a parent that died before the call
+    // leaves no one to send the signal.
     // SAFETY: `prctl` takes scalar arguments only.
     if unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) } != 0 {
         return Err(step_context(
@@ -1057,17 +1059,20 @@ fn helper_main() -> std::io::Result<i32> {
 
 /// Make a private network namespace for the TAP device and Firecracker.
 ///
-/// A root helper makes the network namespace in its own user namespace. It
-/// holds `CAP_NET_ADMIN` there, which is the check the TAP creation makes.
+/// The normal path runs as the plain runner user, with no file capability. The
+/// helper makes a user namespace and a network namespace together. Inside them
+/// it is root, so it holds `CAP_NET_ADMIN` and `CAP_NET_RAW`: the TAP creation
+/// and the packet socket pass, and Firecracker, which inherits the same
+/// namespaces, attaches the TAP as root too. No exec in this path carries a
+/// file capability, so the parent-death signal survives.
 ///
-/// Any other helper makes a user namespace as well. Inside it the helper is
-/// root, so it holds `CAP_NET_ADMIN` and `CAP_NET_RAW` over the network
-/// namespace it makes at the same time, and so does Firecracker, which runs as
-/// root inside the same user namespace. That is why this path does not use the
-/// file capabilities of a non-root helper: the exec of a binary that has
-/// associated capabilities clears the parent-death signal, and the VM would
-/// outlive its control plane. The capability grant still covers a root helper
-/// and the TAP check it makes.
+/// A root helper makes the network namespace alone and needs no user
+/// namespace. A container may deny `CLONE_NEWNET` to its root; the user
+/// namespace below is then the fallback.
+///
+/// Do not grant a file capability to this program: a process that holds one
+/// may not create a user namespace, and `unshare(CLONE_NEWUSER)` answers
+/// `EPERM`.
 fn make_namespace() -> std::io::Result<()> {
     // SAFETY: `geteuid` reads the process credential only.
     if unsafe { libc::geteuid() } == 0 {
