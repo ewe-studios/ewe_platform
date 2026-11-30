@@ -443,6 +443,56 @@ mod binding {
     assert!(stdout.contains(&format!("tiny-core: target dir {}\n", target.display())));
 }
 
+#[cfg(unix)]
+#[test]
+fn browser_preparation_matches_the_selected_cargo_profile() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\nbrowser-preparation=true\n",
+    );
+    write(
+        root,
+        "cargo",
+        "#!/bin/sh\ncase \"$1\" in\n  run) echo 'prepared browser assets';;\n  test) echo 'ran host tests';;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n",
+    );
+    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    let current_path = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(root.to_path_buf()).chain(std::env::split_paths(&current_path)),
+    )
+    .unwrap();
+
+    for (profile, compact) in [("uat", false), ("release", true), ("agent", true)] {
+        let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .current_dir(root)
+            .env("PATH", &path)
+            .env("TEST_CARGO", env!("CARGO"))
+            .env_remove("GITHUB_ACTIONS")
+            .args(["run", "tiny-core", "--step", "test", "--profile", profile])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let preparation: Vec<_> = stdout
+            .lines()
+            .filter(|line| line.starts_with("$ cargo run"))
+            .collect();
+        assert_eq!(preparation.len(), 1, "{stdout}");
+        assert!(preparation[0].contains("browser-prepare --manifest-path"));
+        assert_eq!(preparation[0].ends_with(" --release"), compact, "{stdout}");
+        let preparation = stdout
+            .find("prepared browser assets")
+            .expect("preparation ran");
+        let tests = stdout.find("ran host tests").expect("host tests ran");
+        assert!(preparation < tests, "{stdout}");
+    }
+}
+
 #[test]
 fn source_guard_checks_production_code_and_its_allowlist() {
     let dir = fixture();

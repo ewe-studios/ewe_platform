@@ -35,6 +35,9 @@ pub(super) fn prepare_browser(profile: &str, manifest: &Path) -> CommandStep {
         "--manifest-path",
     ]);
     step.cmd = step.cmd.arg(manifest);
+    if matches!(profile, "release" | "agent") {
+        step.cmd = step.cmd.arg("--release");
+    }
     step
 }
 fn test(name: &str, profile: &str, run: &str, args: &[String]) -> Result<CommandStep, TaskError> {
