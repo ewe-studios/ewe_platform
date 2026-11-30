@@ -1386,7 +1386,10 @@ pub fn network_interface(plan: &FcPlan) -> Option<NetworkInterface> {
         iface_id: network.interface.clone(),
         host_dev_name: network.tap.clone(),
         guest_mac: Some(network.guest_mac_address()),
-        mtu: Some(i64::try_from(network.mtu).unwrap_or(i64::MAX)),
+        // Firecracker 1.15.0, the pinned and minimum version, rejects an
+        // unknown `mtu` field. The helper sets the TAP MTU, and the guest
+        // interface keeps the 1500 byte default, so the request leaves it
+        // unset.
         ..NetworkInterface::default()
     })
 }
