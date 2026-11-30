@@ -1,5 +1,7 @@
 # foundation_theme
 
+[Manual](doc/index.md)
+
 Design-token themes + the single CSS generator shared by the `theme!{}` macro,
 the `#[derive(ThemeTokens)]` form, and the runtime `Theme` builder — plus
 **generative palette & Bézier-curve helpers** to make a designer's life joyous.

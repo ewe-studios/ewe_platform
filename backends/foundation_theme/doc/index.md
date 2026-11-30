@@ -1,0 +1,15 @@
+# Design tokens for web and native
+
+Use this crate to resolve design tokens and generate matching theme outputs.
+
+## Targets and features
+
+The default build works without the Rust standard library and generates Cascading Style Sheets (CSS). Enable `native-manifest` for a native JavaScript Object Notation (JSON) manifest. See the [manifest](../Cargo.toml).
+
+## Topics
+
+- [Getting started](getting-started/index.md) runs a small example.
+- [Usage](usage/index.md) describes public interfaces and host responsibilities.
+- [Internals](internals/index.md) follows the implementation and identifies checks for changes.
+
+[Crate readme](../README.md) · [Shared build storage](../../../docs/build-storage.md)

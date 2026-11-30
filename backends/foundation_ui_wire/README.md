@@ -1,5 +1,7 @@
 # foundation_ui_wire
 
+[Manual](doc/index.md)
+
 `foundation_ui_wire` is the binary contract for Foundation user interface (UI) requests and updates.
 Use it to send an event to application logic, return view changes, or exchange data with a renderer.
 The crate provides generated types, Rust readers that verify received bytes, and writers for frames and the optional `EWS1` state envelope.

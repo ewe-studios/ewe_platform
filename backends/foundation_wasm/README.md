@@ -1,5 +1,7 @@
 # Foundation WASM
 
+[Manual](doc/index.md)
+
 A WASM-compatible runtime implementation providing JavaScript interoperability and memory management for `foundation_nostd`.
 
 ## Overview

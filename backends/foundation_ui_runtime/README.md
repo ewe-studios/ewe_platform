@@ -1,5 +1,7 @@
 # User interface state signers
 
+[Manual](doc/index.md)
+
 A host installs a signer in its context at startup. A component can sign its serialized state with that context.
 The renderer stores the resulting bytes on the marked control and returns them on submit.
 The host verifies the returned bytes before decoding the component state.

@@ -1,5 +1,7 @@
 # foundation_wasm_ui
 
+[Manual](doc/index.md)
+
 Build reactive web interfaces in Rust. Templates queue generated operations.
 Each successful flush sends one EWF1 frame. The browser applies its operations in order.
 
