@@ -109,7 +109,8 @@ Its Todo and Linux preload results remain open.
 
 The macOS CI runner selects the shared target and prepares the Todo browser receipt before host tests.
 Four WebAssembly package builds complete and the debug receipt is present.
-The host tests wait for the shared target lock.
+All 25 executable host tests pass. Rustdoc fails at the existing pinned macOS toolchain issue.
+[Toolchain issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
 
 The CI runner prepares compact browser assets for the release and agent Cargo profiles.
 The agent profile inherits release. The user acceptance test profile inherits development.
