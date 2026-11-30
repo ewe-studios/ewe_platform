@@ -930,6 +930,11 @@ struct ScriptedInner {
     /// sandboxes registers one substrate per sandbox, so a `Shutdown` for one
     /// sandbox never ends another one.
     shutdown_exits: Mutex<VecDeque<Arc<SimSubstrate>>>,
+    /// The substrate that every `Shutdown` exits after the queue is empty.
+    ///
+    /// A driver with [`SimDriver::with_fresh_substrate`] reuses one substrate
+    /// and resets it at each launch, so it needs an exit for each stop.
+    shutdown_exit_always: Mutex<Option<Arc<SimSubstrate>>>,
     shutdown_count: Mutex<usize>,
     info_pending: AtomicBool,
     /// How many `Info` calls stay pending before the default answer.
@@ -971,6 +976,7 @@ impl ScriptedSlave {
                 read_chunks: Mutex::new(VecDeque::new()),
                 shutdown_grace: Mutex::new(None),
                 shutdown_exits: Mutex::new(VecDeque::new()),
+                shutdown_exit_always: Mutex::new(None),
                 shutdown_count: Mutex::new(0),
                 info_pending: AtomicBool::new(false),
                 info_pending_calls: AtomicUsize::new(0),
@@ -1197,6 +1203,20 @@ impl ScriptedSlave {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push_back(substrate);
+    }
+
+    /// Exits `substrate` on every `Shutdown`, not only the first.
+    ///
+    /// WHY: a driver with [`SimDriver::with_fresh_substrate`] reuses one
+    /// substrate and resets it at each launch. A test that stops more than one
+    /// sandbox on that driver then needs an exit for each stop. A queued exit
+    /// is used first; this one applies after the queue is empty.
+    pub fn with_repeating_shutdown_exit(&self, substrate: Arc<SimSubstrate>) {
+        *self
+            .inner
+            .shutdown_exit_always
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(substrate);
     }
 
     /// Every call that the slave received.
@@ -1622,7 +1642,14 @@ impl SlaveService for ScriptedSlave {
             .shutdown_exits
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .pop_front();
+            .pop_front()
+            .or_else(|| {
+                self.inner
+                    .shutdown_exit_always
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone()
+            });
         if let Some(substrate) = substrate {
             substrate.exit_now(SubstrateExit {
                 code: Some(0),

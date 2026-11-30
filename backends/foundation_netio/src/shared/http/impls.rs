@@ -5822,7 +5822,45 @@ pub struct SimpleSseIterator<T: std::io::Read + Send + Sync>(
     SimpleHeaders,
     crate::event_source::shared::SseParser<T>,
     super::framing::FrameLimits,
+    SseByteCap,
 );
+
+/// The whole-body byte cap of one SSE iterator (issue #1348).
+///
+/// WHY: the cap must not come from an extra buffered `Read` layer. That layer
+/// asks its inner stream for a full buffer, so the inner `read_size` reads one
+/// reset too far and drops the error because data is available. The next read
+/// then looks like a clean end of stream, and the reconnecting task never
+/// retries (issues #1252 and #1413).
+///
+/// WHAT: counts the bytes the parser consumes and fails once they pass the
+/// cap. The event itself is buffered by `buffer_until`, so memory stays bounded
+/// by `max_sse_event` plus one read batch.
+struct SseByteCap {
+    limit: Option<u64>,
+    consumed: u64,
+}
+
+impl SseByteCap {
+    const fn new(limit: Option<u64>) -> Self {
+        Self { limit, consumed: 0 }
+    }
+
+    /// Add the bytes of one parsed event and fail when the total passes the cap.
+    fn charge(&mut self, bytes: u64) -> Result<(), SendableBoxedError> {
+        self.consumed = self.consumed.saturating_add(bytes);
+        let Some(limit) = self.limit else {
+            return Ok(());
+        };
+        if self.consumed > limit {
+            let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+            return Err(Box::new(
+                HttpReaderError::BodyContentSizeIsGreaterThanLimit(limit),
+            ));
+        }
+        Ok(())
+    }
+}
 
 /// A `Read` view over a chunked body iterator that strips the chunk framing.
 ///
@@ -5892,7 +5930,15 @@ impl<T: std::io::Read + Send + Sync> Clone for SimpleSseIterator<T> {
     fn clone(&self) -> Self {
         // SseParser cannot be cloned, so we create a new one with the same stream
         // This is a limitation - SSE streams cannot be truly cloned
-        Self(self.0.clone(), self.1.clone_stream(), self.2)
+        Self(
+            self.0.clone(),
+            self.1.clone_stream(),
+            self.2,
+            SseByteCap {
+                limit: self.3.limit,
+                consumed: self.3.consumed,
+            },
+        )
     }
 }
 
@@ -5901,13 +5947,25 @@ impl<T: std::io::Read + Send + Sync> SimpleSseIterator<T> {
     #[must_use]
     pub fn new(headers: SimpleHeaders, stream: SharedByteBufferStream<T>) -> Self {
         let parser = crate::event_source::shared::SseParser::new(stream);
-        Self(headers, parser, SimpleHttpBody::default().4)
+        Self(
+            headers,
+            parser,
+            SimpleHttpBody::default().4,
+            SseByteCap::new(None),
+        )
     }
 
     /// Cap each event at `limits.max_sse_event`.
     #[must_use]
     pub fn with_limits(mut self, limits: super::framing::FrameLimits) -> Self {
         self.2 = limits;
+        self
+    }
+
+    /// Cap the whole body at `limit` bytes, counted as the parser consumes it.
+    #[must_use]
+    fn with_byte_cap(mut self, limit: Option<u64>) -> Self {
+        self.3 = SseByteCap::new(limit);
         self
     }
 }
@@ -5935,8 +5993,18 @@ impl<T: std::io::Read + Send + Sync> Iterator for SimpleSseIterator<T> {
                 ));
             }
         }
-        match self.1.parse_next() {
+        // The bytes the event occupies are the unconsumed bytes before the
+        // parse minus the unconsumed bytes after it. Count them so the
+        // whole-body cap needs no extra buffered layer (issues #1252, #1413).
+        let buffered_before = self.1.stream().do_ref(|reader| reader.remaining());
+        let parsed = self.1.parse_next();
+        let buffered_after = self.1.stream().do_ref(|reader| reader.remaining());
+        let consumed = buffered_before.saturating_sub(buffered_after);
+        match parsed {
             Ok(Some(result)) => {
+                if let Err(error) = self.3.charge(u64::try_from(consumed).unwrap_or(u64::MAX)) {
+                    return Some(Err(error));
+                }
                 tracing::trace!("SseIterator::next: got event");
                 Some(Ok(result))
             }
@@ -6216,49 +6284,6 @@ impl Default for SimpleHttpBody {
     }
 }
 
-/// Counts the bytes read from a response body and fails once they pass the
-/// configured whole-body cap.
-///
-/// WHY: `max_body_size` must apply to every body kind, including a
-/// server-sent event stream. Without this wrapper a stream body had no byte
-/// cap at all, so a server could grow the client's memory without bound.
-struct BodyByteCapReader<R> {
-    inner: R,
-    remaining: Option<u64>,
-    limit: u64,
-}
-
-impl<R> BodyByteCapReader<R> {
-    fn new(inner: R, limit: Option<u64>) -> Self {
-        Self {
-            inner,
-            remaining: limit,
-            limit: limit.unwrap_or(0),
-        }
-    }
-}
-
-impl<R: std::io::Read> std::io::Read for BodyByteCapReader<R> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let n = self.inner.read(buf)?;
-        if n == 0 {
-            return Ok(0);
-        }
-        if let Some(remaining) = self.remaining {
-            if (n as u64) > remaining {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::InvalidData,
-                    HttpReaderError::BodyContentSizeIsGreaterThanLimit(
-                        usize::try_from(self.limit).unwrap_or(usize::MAX),
-                    ),
-                ));
-            }
-            self.remaining = Some(remaining - n as u64);
-        }
-        Ok(n)
-    }
-}
-
 impl SimpleHttpBody {
     /// Creates a new `SimpleHttpBody` with explicit configuration.
     ///
@@ -6345,29 +6370,23 @@ impl SimpleHttpBody {
 
     /// Extract an SSE body, applying `max_body_size` when one is configured.
     ///
-    /// The uncapped path passes the transport stream straight to the parser.
-    /// An extra buffered layer there would absorb a reset that arrives with the
-    /// last data bytes (issue #1252). Only a caller that sets a cap pays for
-    /// the counting layer, and it needs that layer to enforce the cap.
+    /// The transport stream passes straight to the parser, capped or not. A
+    /// counting `Read` layer would absorb a reset that arrives with the last
+    /// data bytes (issues #1252 and #1413), so the cap is counted by the
+    /// iterator instead.
     fn extract_sse<T: std::io::Read + Send + Sync + 'static>(
         &self,
         headers: SimpleHeaders,
         stream: SharedByteBufferStream<T>,
     ) -> Result<SendSafeBody, SendableBoxedError> {
-        match self.0 {
-            None => self.extract_sse_body(headers, stream),
-            Some(limit) => {
-                let capped =
-                    SharedByteBufferStream::rwrite(BodyByteCapReader::new(stream, Some(limit)));
-                self.extract_sse_body(headers, capped)
-            }
-        }
+        self.extract_sse_body(headers, stream, self.0)
     }
 
     fn extract_sse_body<S: std::io::Read + Send + Sync + 'static>(
         &self,
         headers: SimpleHeaders,
         stream: SharedByteBufferStream<S>,
+        byte_cap: Option<u64>,
     ) -> Result<SendSafeBody, SendableBoxedError> {
         tracing::trace!(
             "SseBody: returning SSE body iterator with headers={:?}",
@@ -6429,18 +6448,26 @@ impl SimpleHttpBody {
                     let reader =
                         ChunkedBodyReader::new(transfer_encoding, headers, stream, self.2, self.4);
                     let buffered = SharedByteBufferStream::rwrite(reader);
-                    Box::new(SimpleSseIterator::new(parser_headers, buffered).with_limits(self.4))
+                    Box::new(
+                        SimpleSseIterator::new(parser_headers, buffered)
+                            .with_limits(self.4)
+                            .with_byte_cap(byte_cap),
+                    )
                 } else {
                     match framed_len {
                         Some(len) => {
                             let bounded =
                                 SharedByteBufferStream::rwrite(std::io::Read::take(stream, len));
                             Box::new(
-                                SimpleSseIterator::new(parser_headers, bounded).with_limits(self.4),
+                                SimpleSseIterator::new(parser_headers, bounded)
+                                    .with_limits(self.4)
+                                    .with_byte_cap(byte_cap),
                             )
                         }
                         None => Box::new(
-                            SimpleSseIterator::new(parser_headers, stream).with_limits(self.4),
+                            SimpleSseIterator::new(parser_headers, stream)
+                                .with_limits(self.4)
+                                .with_byte_cap(byte_cap),
                         ),
                     }
                 }
@@ -6466,7 +6493,11 @@ impl SimpleHttpBody {
                 };
                 let decoded = super::decompression::decoding_stream(de_framed, &decoding, &self.5)?;
                 let buffered = SharedByteBufferStream::rwrite(decoded);
-                Box::new(SimpleSseIterator::new(parser_headers, buffered).with_limits(self.4))
+                Box::new(
+                    SimpleSseIterator::new(parser_headers, buffered)
+                        .with_limits(self.4)
+                        .with_byte_cap(byte_cap),
+                )
             }
         };
         Ok(SendSafeBody::SseStream(Some(sse_iterator)))

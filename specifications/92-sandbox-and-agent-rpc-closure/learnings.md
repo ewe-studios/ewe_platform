@@ -796,3 +796,43 @@ drives the future and its `wake` reaches the same consumer. A detached
   is not `Sync`, so a `Send` stream fails. The provider is wasm-only in
   practice and native tests use `multi`, so the gate is
   `any(feature = "multi", target_family = "wasm")`.
+
+## The master sweep finds two netio regressions (2026-11-30)
+
+- **A cap layer above the transport can swallow a reset.** The
+  `max_body_size` cap wrapped the SSE transport in a second
+  `SharedByteBufferStream`. The inner `read_size` then filled the outer
+  buffer, read one reset past the last data byte, and dropped the error
+  because data was available. The next read looked like a clean end of
+  stream, so the reconnecting task did not retry (#1413). The iterator
+  now counts the parsed bytes, so the transport stream passes straight to
+  the parser.
+- **A global tracing dispatcher races a parallel test.** The URL trace
+  test installed a global default subscriber. A parallel test could set
+  one first, and the install then aborted before the redaction check
+  (#1414). A scoped `tracing::subscriber::with_default` subscriber with
+  an in-memory sink removes the shared state.
+- **Doc tests fail on the pinned macOS toolchain.** Every package test
+  command ends with E0463 from the doc-test process, while the
+  integration tests pass. The cause is the pinned toolchain's split
+  metadata, not the crate. This is open issue #1394 (low). It is not
+  specific to the spec 92 crates.
+- **The dev profile on Cranelift cannot build wasm.** A local `cargo build --target
+  wasm32-unknown-unknown` in the examples fails with "Support for this target has not been
+  implemented yet". The mise shell sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`, and
+  Cranelift has no wasm backend. `cargo check` still passes because it emits metadata only.
+  The example build with `CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm` passes.
+- **A driver that resets its substrate needs a shutdown exit for each stop.**
+  The images harness builds `SimDriver::with_fresh_substrate` and registers one
+  `with_shutdown_exit(driver.substrate())`. The driver reuses one substrate and
+  resets it at each launch. The first stop popped the one queued exit. The
+  second stop found no exit, and the grace timer ran on the frozen simulated
+  clock, so the stop never returned. A test with two imports then hung with all
+  valtron workers parked (#1426). A slave used with a reused substrate registers
+  a repeating exit with `with_repeating_shutdown_exit`. A test that hangs on a
+  simulated clock gives no error stack; compare the test thread walk with the
+  parked workers and check which `await` has no wake.
+- **A one-import test can pass while a two-import test hangs.** The leak or the
+  missing signal often needs a second cycle. The shared-layer test, the blob
+  cache tests and the one-import test prove this: only the tests with two
+  imports hung.

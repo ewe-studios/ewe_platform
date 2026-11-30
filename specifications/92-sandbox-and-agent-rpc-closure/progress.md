@@ -1252,6 +1252,119 @@ wire forwarded the model snapshots and the page appended each event.
   --target wasm32-unknown-unknown` passes, so the wasm host still has the
   provider.
 
+## The master sweep (2026-11-30)
+
+The branch `fix/master-greens` runs the spec 92 crate test sets on macOS and fixes the red
+tests. It pulls `origin/master` at `8104e9028` and keeps the central target
+`/Volumes/Outside/cargo-target`. It runs the macOS `runs` or `macos-runs` sets with
+`--profile uat`, the wasm checks, and the wasm32 builds of the two examples.
+
+### Fixes landed
+
+- #1413 (medium, closed): the SSE whole-body cap no longer adds a buffered layer, so a peer
+  reset after a parsed event stays an error. The test
+  `sse_reset_after_data_is_an_error_not_end_of_stream` is red on master and green now. The
+  full `foundation_netio_tests` target passes 1289 tests.
+- #1414 (medium, closed): the URL trace test uses a scoped subscriber, so a parallel test
+  cannot make the global install abort. The test and its three redaction assertions pass.
+- #1426 (high, closed): the images test harness built a driver with
+  `with_fresh_substrate`. The driver reuses one simulated substrate and resets it at each
+  launch, but the scripted slave had one shutdown exit. The first stop used it; the second
+  stop waited for the shutdown grace on the frozen simulated clock, so an image test with
+  two imports hung. `ScriptedSlave::with_repeating_shutdown_exit` exits the reused
+  substrate at every stop. The new test
+  `control::stop::stop_two_sandboxes_on_a_reused_substrate` is red before the change and
+  green after it. The two-import image tests pass in 0.11 seconds. The `testing` (231) and
+  `cli,testing` (237) sets also pass after the change, because they compile the changed
+  test helper.
+
+### Pre-existing and recorded
+
+- #1394 (low, open): every `cargo test` on this macOS host ends its doc-test phase with
+  E0463, while the integration tests pass. The cause is the pinned toolchain's split
+  metadata, not the crates of spec 92. The sweep records the exact gap and does not change
+  the code.
+- #530 (medium, open): the `foundation_netio` quic run parks after datagrams on macOS. The
+  `macos-tests = "none"` opt-out names it.
+
+### Results
+
+The integration tests pass unless the row says otherwise. The doc-test phase of each native
+`cargo test` fails with #1394, so a native command exits 101 while its tests pass.
+
+| Crate | Set | Result |
+|---|---|---|
+| foundation_tasks | `""` | 22 pass |
+| foundation_tasks | `install,scripts` | 27 pass |
+| foundation_netio | `""` | 1380 pass (doc-tests also passed) |
+| foundation_netio | `quic` | 1540 pass (doc-tests also passed; #530 did not reproduce) |
+| foundation_nativeapis | `""` | 55 pass |
+| foundation_nativeapis | `fd` | 55 pass |
+| foundation_nativeapis | `watcher-macos` | 55 pass |
+| foundation_nativeapis | `netstack` | 62 pass |
+| foundation_nativeapis | `netstack,tap` | 63 pass |
+| foundation_nativeapis | `vfs-native,vfs-ipc` | 301 pass (includes `durable_file_vfs`) |
+| foundation_nativeapis | `vfs-object-http` | 244 pass |
+| foundation_sandbox | `""` | 85 pass (43 ignored) |
+| foundation_sandbox | `testing` | 231 pass (43 ignored) |
+| foundation_sandbox | `cli,testing` | 237 pass (43 ignored) |
+| foundation_sandbox | `cloudflare,testing` | 347 pass (43 ignored) |
+| foundation_sandbox | `libkrun,libkrun-runner,testing` | 254 pass (43 ignored) |
+| foundation_sandbox | `images,docker,testing,slave` | 325 pass (43 ignored) |
+| foundation_sandbox | `images,docker,testing,slave,cli` | 337 pass (43 ignored) |
+| foundation_ci | `""` | 42 pass |
+| foundation_ci | `cloudflare-objects` | 43 pass |
+| foundation_agent_rpc_dst | `""` (own workspace) | 4 pass |
+| foundation_agent_rpc | `""` | 168 pass |
+| foundation_agent_rpc | `gguf` | 173 pass (doc-tests also passed) |
+| foundation_ui_native | `""` | 11 pass |
+| foundation_ui_native | `app` | 13 pass |
+| foundation_ui_native | `tasks` | 42 pass (the doc-test phase also passed) |
+| foundation_ai | `--no-default-features --features testing` | 729 pass |
+| foundation_ai | `testing` | 2182 pass (doc-tests also passed) |
+| foundation_http | `""` | 251 pass (doc-tests also passed) |
+| foundation_http | `multi,quic` | 254 pass (doc-tests also passed) |
+
+| Wasm check | Result |
+|---|---|
+| foundation_sandbox `""` | pass |
+| foundation_sandbox `--no-default-features` | pass |
+| foundation_sandbox `--no-default-features --features control,cloudflare` | pass |
+| foundation_ai `--no-default-features` | pass |
+| foundation_http `--no-default-features --features wasm` | pass |
+| foundation_nativeapis `""` | pass |
+| foundation_nativeapis `--no-default-features --features vfs,vfs-search` | pass |
+| foundation_nativeapis `--no-default-features --features vfs-object-wasm` | pass |
+| foundation_netio `""` | pass |
+
+| Example build for wasm32 | Result |
+|---|---|
+| cf-sandbox-demo | pass |
+| cf-agent-rpc | pass |
+
+The two example builds ran with `CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm`. The mise shell
+sets the dev profile to Cranelift, which has no wasm32 backend, so the plain command fails
+with "Support for this target has not been implemented yet". `cargo check` is unaffected
+because it emits metadata only. This is a local environment gap, not an example defect.
+
+### The nested lockfile check
+
+`cargo run --locked --profile uat -p foundation_ci -- check-lockfiles` exits 0. It checks
+the 39 nested workspaces that carry a tracked `Cargo.lock`. Nine tracked nested manifests
+carry no lockfile, so `cargo metadata --locked` refuses to create one:
+`crates/channels`, `crates/domain`, `crates/watch_utils`, `crates/watchers`,
+`backends/foundation_jsonschema/fuzz`, and four Tauri or platform examples. The CI check
+starts from tracked `Cargo.lock` files, so it skips them. This is the intended shape for a
+library or example workspace with no lockfile, not a failure.
+
+The Linux master run that filed #1413 to #1416 shows the same crates green apart from
+those themes. Earlier in this sweep these sets waited on the shared `uat` lock:
+`foundation_ui_native` (`tasks`), `foundation_http` (`""`, `multi,quic`),
+`foundation_netio` (`quic`), the seven macOS sets of `foundation_nativeapis` and
+`foundation_sandbox`, `foundation_ai` (`testing`), and `foundation_agent_rpc` (`gguf`).
+Another agent's `cargo test -p ui_todo` (spec 69) held that lock for more than 25 minutes.
+The queue cleared and every set in the table above now runs on this host. The shared target
+stayed at 96 per cent with about 40 GiB free.
 
 ## Status sweep (2026-11-30)
 

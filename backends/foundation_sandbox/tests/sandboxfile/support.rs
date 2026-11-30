@@ -166,7 +166,7 @@ impl Harness {
             .with_fresh_substrate(),
         );
         let slave = Arc::new(ScriptedSlave::new());
-        slave.with_shutdown_exit(driver.substrate());
+        slave.with_repeating_shutdown_exit(driver.substrate());
         let cache = directory.join("cache");
         let config = HostConfig {
             state_dir: directory.join("state"),
