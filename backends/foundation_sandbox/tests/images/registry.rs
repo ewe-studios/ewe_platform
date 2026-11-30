@@ -189,7 +189,7 @@ impl Harness {
         let (ctx, _clock) = crate::control::support::ctx(seed);
         let driver = Arc::new(SimDriver::new(DriverId::Firecracker).with_fresh_substrate());
         let slave = Arc::new(ScriptedSlave::new());
-        slave.with_shutdown_exit(driver.substrate());
+        slave.with_repeating_shutdown_exit(driver.substrate());
         let fs = FakeHostFs::new();
         fs.insert_file("/bin/agent-slave", b"slave");
         fs.insert_file("/bin/mkfs.ext4", b"mkfs");

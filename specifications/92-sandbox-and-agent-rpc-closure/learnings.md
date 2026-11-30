@@ -822,3 +822,17 @@ drives the future and its `wake` reaches the same consumer. A detached
   implemented yet". The mise shell sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`, and
   Cranelift has no wasm backend. `cargo check` still passes because it emits metadata only.
   The example build with `CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm` passes.
+- **A driver that resets its substrate needs a shutdown exit for each stop.**
+  The images harness builds `SimDriver::with_fresh_substrate` and registers one
+  `with_shutdown_exit(driver.substrate())`. The driver reuses one substrate and
+  resets it at each launch. The first stop popped the one queued exit. The
+  second stop found no exit, and the grace timer ran on the frozen simulated
+  clock, so the stop never returned. A test with two imports then hung with all
+  valtron workers parked (#1426). A slave used with a reused substrate registers
+  a repeating exit with `with_repeating_shutdown_exit`. A test that hangs on a
+  simulated clock gives no error stack; compare the test thread walk with the
+  parked workers and check which `await` has no wake.
+- **A one-import test can pass while a two-import test hangs.** The leak or the
+  missing signal often needs a second cycle. The shared-layer test, the blob
+  cache tests and the one-import test prove this: only the tests with two
+  imports hung.

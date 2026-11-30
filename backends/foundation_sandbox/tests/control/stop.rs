@@ -74,6 +74,26 @@ fn stop_twice() {
 }
 
 #[test]
+fn stop_two_sandboxes_on_a_reused_substrate() {
+    let _serial = support::serial();
+    let (ctx, _clock) = support::ctx(44);
+    let slave = Arc::new(ScriptedSlave::new());
+    let driver = Arc::new(SimDriver::new(support::driver_id()).with_fresh_substrate());
+    // The driver resets its one substrate at each launch, so every stop needs
+    // an exit of its own. Without it the second stop waits for the grace on
+    // the simulated clock and never returns.
+    slave.with_repeating_shutdown_exit(driver.substrate());
+    let (manager, _store) = support::simple_manager(ctx, driver, Arc::clone(&slave));
+    let first = support::block_on(manager.create(spec())).expect("first create");
+    let first_report = support::block_on(first.stop()).expect("first stop");
+    assert!(!first_report.killed);
+    let second = support::block_on(manager.create(spec())).expect("second create");
+    let second_report = support::block_on(second.stop()).expect("second stop");
+    assert!(!second_report.killed);
+    assert_eq!(slave.call_count("shutdown"), 2);
+}
+
+#[test]
 fn stop_when_slave_gone() {
     let _serial = support::serial();
     let (ctx, clock) = support::ctx(43);

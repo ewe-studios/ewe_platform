@@ -1267,6 +1267,14 @@ tests. It pulls `origin/master` at `8104e9028` and keeps the central target
   full `foundation_netio_tests` target passes 1289 tests.
 - #1414 (medium, closed): the URL trace test uses a scoped subscriber, so a parallel test
   cannot make the global install abort. The test and its three redaction assertions pass.
+- #1426 (high, closed): the images test harness built a driver with
+  `with_fresh_substrate`. The driver reuses one simulated substrate and resets it at each
+  launch, but the scripted slave had one shutdown exit. The first stop used it; the second
+  stop waited for the shutdown grace on the frozen simulated clock, so an image test with
+  two imports hung. `ScriptedSlave::with_repeating_shutdown_exit` exits the reused
+  substrate at every stop. The new test
+  `control::stop::stop_two_sandboxes_on_a_reused_substrate` is red before the change and
+  green after it. The two-import image tests pass in 0.11 seconds.
 
 ### Pre-existing and recorded
 
@@ -1295,6 +1303,13 @@ The integration tests pass unless the row says otherwise. The doc-test phase of 
 | foundation_nativeapis | `netstack,tap` | 63 pass |
 | foundation_nativeapis | `vfs-native,vfs-ipc` | 301 pass (includes `durable_file_vfs`) |
 | foundation_nativeapis | `vfs-object-http` | 244 pass |
+| foundation_sandbox | `""` | 85 pass (43 ignored) |
+| foundation_sandbox | `testing` | 231 pass (43 ignored) |
+| foundation_sandbox | `cli,testing` | 237 pass (43 ignored) |
+| foundation_sandbox | `cloudflare,testing` | 347 pass (43 ignored) |
+| foundation_sandbox | `libkrun,libkrun-runner,testing` | 254 pass (43 ignored) |
+| foundation_sandbox | `images,docker,testing,slave` | 325 pass (43 ignored) |
+| foundation_sandbox | `images,docker,testing,slave,cli` | 337 pass (43 ignored) |
 | foundation_ci | `""` | 42 pass |
 | foundation_ci | `cloudflare-objects` | 43 pass |
 | foundation_agent_rpc_dst | `""` (own workspace) | 4 pass |
@@ -1331,12 +1346,13 @@ with "Support for this target has not been implemented yet". `cargo check` is un
 because it emits metadata only. This is a local environment gap, not an example defect.
 
 The Linux master run that filed #1413 to #1416 shows the same crates green apart from
-those themes. At the last update of this sweep, these sets still waited on the shared `uat`
-lock: `foundation_ui_native` (`tasks`), `foundation_http` (`""`, `multi,quic`),
+those themes. Earlier in this sweep these sets waited on the shared `uat` lock:
+`foundation_ui_native` (`tasks`), `foundation_http` (`""`, `multi,quic`),
 `foundation_netio` (`quic`), the seven macOS sets of `foundation_nativeapis` and
 `foundation_sandbox`, `foundation_ai` (`testing`), and `foundation_agent_rpc` (`gguf`).
-Another agent's `cargo test -p ui_todo` (spec 69) held that lock for more than 25 minutes
-and kept the queue. The shared target was at 96 per cent with about 40 GiB free.
+Another agent's `cargo test -p ui_todo` (spec 69) held that lock for more than 25 minutes.
+The queue cleared and every set in the table above now runs on this host. The shared target
+stayed at 96 per cent with about 40 GiB free.
 
 ## Status sweep (2026-11-30)
 
