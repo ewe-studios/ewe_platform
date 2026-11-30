@@ -4,6 +4,10 @@ Create `FieldNotesRemote` and `FieldNotesLocal` with the [FieldNotes generator c
 Install the [Android or iOS build tools](../../../../bin/ewe_ui/docs/operations/building.md).
 Use a simulator or emulator for this walkthrough.
 
+Both generated host choices need the crate versions in their manifests.
+The public registry build currently stops at the `foundation_resources` version `0.2.0`. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
+While that version is pending, use the [native Todo hosts](#follow-a-full-example) from the repository checkout to exercise the same host choices.
+
 ## Server-backed screen
 
 ### Configure the application service
@@ -67,7 +71,6 @@ and [iOS host template](../../../../backends/foundation_ui_project/templates/ios
 ## On-device screen
 
 From `FieldNotesLocal`, repeat the commands above for your device.
-The generated native project also uses version pins. See the [release issue](https://github.com/ewe-studios/ewe_platform/issues/1440) if Cargo cannot resolve the resource crate.
 For a manual Xcode or Gradle build, stage the Rust library and bindings first.
 Use the [native preparation commands](../../../../bin/ewe_ui/docs/operations/building.md#build-generated-targets).
 
