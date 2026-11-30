@@ -184,8 +184,11 @@ above are from those reruns.
 | foundation_registrar | Docker discovery, systemd discovery and cgroup metrics need Linux tools: /var/run/docker.sock, systemctl and /sys/fs/cgroup. |
 | sandbox_worker | The sandbox Worker is a wasm32-only workspace. Its checks run on the Linux Cloudflare job. |
 
-## Fix in this run
+## Findings from this run
 
-- #1451 (`severity: high`): `foundation_deployment_platform` `docker_macro_tests`
-  connected before the Docker-published port was ready. The declarations now
-  wait for the port. The package passes on rerun (289 s).
+- #1451 (`severity: high`, fixed): `foundation_deployment_platform`
+  `docker_macro_tests` connected before the Docker-published port was ready.
+  The declarations now wait for the port. The package passes on rerun (289 s).
+- #1452 (`severity: medium`, open): transient doctest `E0463` in the shared
+  target; each affected package passed a rerun.
+- #1454 (`severity: low`, open): the Docker provider test is always ignored.

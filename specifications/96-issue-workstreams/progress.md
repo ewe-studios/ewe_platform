@@ -25,7 +25,7 @@ Branch `fix/local-full-green` ran `foundation-ci run` for all 141 entries on
 macOS. Every package that can run on this host passed. Eight packages have no
 macOS runs. The pull request lists each one with its reason.
 
-Two findings:
+Three findings:
 
 - #1451 (`severity: high`, fixed): the Docker macro tests of
   `foundation_deployment_platform` connected before the Docker-published port
@@ -33,6 +33,9 @@ Two findings:
 - #1452 (`severity: medium`, open): a local doctest step fails with `E0463`
   when another worktree builds in the shared target. Each affected package
   passed a rerun with the target free.
+- #1454 (`severity: low`, open): the Docker provider test of
+  `foundation_deployment_platform` is always ignored, so the synchronous
+  `Provider` path has no test run.
 
 The full result table is in the pull request.
 
