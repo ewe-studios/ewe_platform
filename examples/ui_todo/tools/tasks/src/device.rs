@@ -28,6 +28,23 @@ where
 }
 
 pub(super) async fn host(ctx: &TaskContext, root: &Path) -> Result<PathBuf, TaskError> {
+    let devices = &ctx.require::<NativeBuildEnv>()?.devices;
+    // Both the server and the data fixture use the same prepared browser files.
+    if devices.get("EWE_TODO_BIN").is_none() || devices.get("EWE_TODO_DATA_BIN").is_none() {
+        ctx.exec(ProcessCommand::new("cargo").current_dir(root).args([
+            "run",
+            "--locked",
+            "--profile",
+            "uat",
+            "-p",
+            "ewe_ui",
+            "--",
+            "browser-prepare",
+            "--manifest-path",
+            "examples/ui_todo/Cargo.toml",
+        ]))
+        .await?;
+    }
     host_binary(ctx, root, "EWE_TODO_BIN", "--bin", "ui_todo").await
 }
 

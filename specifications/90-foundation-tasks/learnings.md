@@ -63,6 +63,11 @@ Write dependency paths as Tom's Obvious, Minimal Language (TOML) strings in the 
 TOML quoting preserves backslashes and spaces when Cargo reads the fixture.
 Keep receipt generation separate from the prepared file copy step.
 
+The Android and iPhone device tasks build the same two Todo host executables.
+The default Todo features require the prepared browser files.
+Run browser preparation before either host build. Skip preparation when both executable overrides are set.
+[Todo device preparation issue](https://github.com/ewe-studios/ewe_platform/issues/1423)
+
 ## 2026-11-22
 
 Cargo builds the current command as `ewe_platform`. Its help text uses `platform`.

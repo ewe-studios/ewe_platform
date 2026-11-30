@@ -45,7 +45,11 @@ The local example and test dependency proposal awaits owner approval.
 
 The Todo Android task regression checks one Cargo library selector for both libraries and both architectures.
 The two Todo task tests pass with the shared target. [Android task regression](https://github.com/ewe-studios/ewe_platform/issues/1411)
+The repository Android build passes for both libraries and architectures.
+All six staged copies match their Cargo outputs.
 The browser and mobile resource feature sets pass strict Clippy checks.
+The shared Android and iPhone device task prepares the Todo browser files before it builds the host.
+The Todo server and data fixture build with that receipt in the shared Cargo target. [Todo device preparation issue](https://github.com/ewe-studios/ewe_platform/issues/1423)
 
 ## Browser runtime first publication
 
