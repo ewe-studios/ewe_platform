@@ -180,7 +180,10 @@ fn rpc_parity_uds() {
         let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
         let server = serve(ctx.clone(), control, bound, None);
 
-        let limits = SandboxLimits::default();
+        // The stop waits for the substrate exit on a shared continuous
+        // integration (CI) runner. The five-second default call deadline is
+        // too short there, as in `rpc_error_variants`.
+        let limits = SandboxLimits::default().with_rpc_timeout(Duration::from_secs(60));
         ready();
         let client = SandboxRpcClient::connect(
             ctx.clone(),

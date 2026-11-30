@@ -367,6 +367,10 @@ fn e2e_host_network() {
     ));
     let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
     spec.network = NetworkMode::Host;
+    // The guest's bash connection and the relay need more than the five-second
+    // default call deadline on a shared continuous integration (CI) runner.
+    // The in-process server allows a minute.
+    spec.limits = spec.limits.with_rpc_timeout(Duration::from_secs(60));
     let sandbox = create_spec(&host, &manager, spec);
 
     // The guest interface exists, and it carries the configured address.
