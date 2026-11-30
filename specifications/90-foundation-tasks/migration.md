@@ -1,6 +1,6 @@
 # Task migration inventory
 
-| Owner | Current callers | Task entry |
+| Owner | Initial callers | Task entry |
 |---|---|---|
 | Native package | `scripts/ui_native/build-android.sh`, `build-ios.sh`, and native release preparation | `native:build-android`, `native:build-ios` |
 | Native bindings | `generate-bindings.sh`, `sync-android.sh`, and `sync-ios.sh` | `native:bindings:generate`, `native:bindings:sync-android`, `native:bindings:sync-ios` |
@@ -12,7 +12,7 @@
 | Continuous integration | `scripts/ci`, `ci/packages.toml`, and workflow entry points under `.github/workflows` | Build and verification task sets |
 
 The central `platform` executable and the package's `native-task` executable register the same native task set.
-Existing workflow script paths identify callers that still need migration.
+The table identifies the original callers. The checks below record current paths.
 
 ## Task ownership for builds and deployments
 
@@ -124,11 +124,154 @@ Make and mise dispatch those operations to the same task set.
 
 ### Remaining caller changes
 
-1. Verify the CUDA archive and the complete release package selection. The default Linux image built a real plugin archive and verified it with protoc.
-2. Verify release installation on a clean hosted runner. Local tests cover cached release tools, new tags, and partial dispatch failures.
-3. Supply a verified first-stage tool for fresh guests. A new guest starts without Cargo or a repository checkout.
-4. Verify guest command execution and runner startup on native Windows and macOS guests. Local fixtures cover the task behavior.
-5. Migrate the remaining generators and supported legacy WebAssembly builds. Issue #792 tracks the fixture decision. Issue #794 tracks the Google Cloud input format.
-6. Select the supported manual publication packages. Issue #793 tracks the retired package names. Verify guest tests on supported hosts.
+| Gate | Current evidence | Remaining work |
+| --- | --- | --- |
+| Linux release archives | The published default image builds seven packages and installs eight executables from one verified archive on a clean hosted runner. | Complete. [Hosted verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46291237381/job/141435096098) |
+| Graphics processor archive | The release workflow has an optional CUDA selection. The owner defers its hosted dispatch and uploads. | Keep hardware execution and publication deferred. |
+| Guest first stage | The workflow installs the pinned task runner on the host. A fresh local install exposes both guest command entries. Local fixtures cover guest commands and runner startup. | Verify a clean guest without Cargo or a checkout. Confirm whether the first-stage tool belongs on the host or in the guest image. |
+| Native guest execution | The last selected macOS job waits 24 hours and cancels without a runner or job steps. The repository and organization runner lists are empty. The current Windows guest reaches Boot Manager and never answers SSH. | Run the macOS guest commands and just-in-time runner on the configured Apple hardware host. [macOS guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/42348938551/job/128335944571) · [Specification 96](../96-windows-task-verification/requirements.md#fresh-guest-checks) |
+| Legacy WebAssembly fixtures | The old aliases keep their names and point to current build or test commands. The checked-in demo remains available through `assets:wat`. | Complete. All six Make and four mise entries report the migration command. |
+| Manual Cargo publishing | Make and mise forward the explicit package list to the typed task. The task validates all supplied packages before it starts Cargo. | Complete. Both wrappers forward names and dry-run arguments. The typed validation test passes. |
+| Google Cloud generation | The converter preserves nested Google Discovery methods and response schema references. The generator registers the output modules and package features. | Complete. The real dry run covers 303 inputs. An independent consumer passes an encoded path and reads typed response bytes. |
 
-The owner approves Feature 4. Its public release requires a tagged crate and registry credentials. Specification 91 owns deferred native Windows resource tests.
+[Historical release job](https://github.com/ewe-studios/ewe_platform/actions/runs/45747262239/job/139671154700) · [Legacy fixtures #792](https://github.com/ewe-studios/ewe_platform/issues/792) · [Publication inputs #793](https://github.com/ewe-studios/ewe_platform/issues/793) · [Google Cloud inputs #794](https://github.com/ewe-studios/ewe_platform/issues/794)
+
+#### Nonwriting checks
+
+Run the Foundation Tasks and continuous integration packages with the shared User Acceptance Testing (UAT) target directory.
+
+```sh
+CARGO_TARGET_DIR=/Volumes/Outside/cargo-target cargo test --locked --profile uat -p foundation_ci -p foundation_tasks --tests
+CARGO_TARGET_DIR=/Volumes/Outside/cargo-target cargo test --locked --profile uat -p foundation_ci -p foundation_tasks --doc
+```
+
+The macOS run passes 42 continuous integration tests and 20 task tests.
+The separate Rustdoc run passes. The first combined run fails in Rustdoc with missing dependency metadata. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+
+- Install the host runner into an empty directory with `cargo install --locked --offline --profile uat --path backends/foundation_ci --root <directory>`.
+  Run `foundation-ci --help` and both guest task help commands from that directory.
+- Run `cargo metadata --locked --offline --no-deps --format-version 1`. Check the default and CUDA package selections from `.github/workflows/release.yaml`.
+- Run `cargo metadata --offline --no-deps --format-version 1 --manifest-path examples/intro/Cargo.toml`. Cargo rejects the old example workspace path.
+- Run `foundation-ci task run workspace:publish foundations_ext --dry-run`. The task reports an invalid package selection and exits with status 1.
+- Run `bash -n scripts/gen_gcp_apis.sh` and `bash -n scripts/gen_all_gcp.sh`. The shell accepts both wrappers.
+- Run `genapi generate gcp --features --dry-run`. The command analyzes all 303 inputs without writing output.
+- Run `genapi generate gcp --spec abusiveexperiencereport --output-dir <consumer>/src/providers --features`.
+  Build the consumer with `--features gcp`. Verify that its client keeps the encoded path and reads the response into `SiteSummaryResponse`.
+
+Public browser package installation and both public Native UI starter jobs pass.
+The generic binary installation has separate hosted evidence below.
+[Hosted starter verification](https://github.com/ewe-studios/ewe_platform/actions/runs/46265566561)
+
+Specification 91 owns native Windows resource staging.
+
+#### Archive verification and remaining guest checks
+
+1. Add a verification-only selection to the generic release workflow. Use a pinned, published default image by digest.
+2. Build the seven default packages on a clean hosted runner. Use the same archive task as a release.
+3. Extract every archive into a fresh directory. Verify its checksum and run each executable through its public entry point.
+4. Disable image publication, CUDA jobs, artifact upload, and release attachment for that selection. Keep publication behavior for the existing release events.
+5. Decide where the first-stage tool runs. The current host task can run an explicit command through the guest's preinstalled shell.
+6. Check readiness and run that command in the guest's temporary directory before the host transfers a checkout. The guest needs no Cargo.
+7. If the tool must run in the guest, add a pinned executable through the existing image provisioner. Verify its provenance and checksum.
+8. On a configured macOS guest, verify command exit status and just-in-time runner startup, exit, and cleanup in separate runs.
+
+The verification job at `b3a463db4` uses the approved published image digest.
+The checksum passes. The job runs six help commands, a protocol compiler probe, and a Keychain configuration request.
+All five image, distribution, and release attachment jobs are skipped. The run lists zero uploaded artifacts.
+[Verification job](https://github.com/ewe-studios/ewe_platform/actions/runs/46291237381/job/141435096098)
+The guest tool placement remains an owner decision.
+[Current hosted guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/46263493070)
+
+The legacy WebAssembly commands select old artifacts. The current test and build tasks have separate contracts.
+A diagnostic can point to `foundation-ci run wasm-tests` and `workspace:build-wasm-matrix`.
+Restoring the old outputs requires an isolated fixture manifest and the supported JavaScript runtime.
+
+The manual publication wrappers can forward an explicit selection to `workspace:publish`.
+The owner chooses explicit input. The typed task validates the complete list before it starts publication.
+
+### Proposed shared Cargo target for application builds
+
+Reuse the caller's Cargo configuration for local builds. Keep generated files and package staging in their current output directories.
+A staging directory contains files for the final package. It is not a Cargo target directory.
+When the caller has no target override, Cargo selects its normal configured directory.
+
+| Entry | Current call and target selection |
+| --- | --- |
+| Todo server and generated browser application | Each host build script calls `ResourceBundler::web().with_browser(...).build()`. The browser producer compiles the application and its companion packages in `OUT_DIR/browser-target`. This is a separate Cargo target root even when the parent directory is in the shared target. |
+| Generated Android and Apple applications | Native project preparation calls `project::libraries::{android,apple}`. Host bindings and every cross-compile force the library crate's `target` directory. |
+| Framework Android package | `native:build-android` and native release preparation call `android::build_at`. It clears Cargo's environment and forces a new temporary target directory for each library. |
+| WebAssembly testbed | Browser, WebAssembly System Interface (WASI), and binding test commands call `wasm::build`. It guesses a workspace or crate directory and forces its `target` subdirectory. |
+
+The generated direct native scripts already accept `CARGO_TARGET_DIR`. Make their artifact lookup use Cargo's reported paths too.
+Check the Android and Apple resource preparation paths separately. Their Cargo commands already inherit the caller's target setting.
+
+#### Browser preparation
+
+```mermaid
+sequenceDiagram
+    participant Task as Application task
+    participant Cargo
+    participant Script as Host build script
+    Task->>Cargo: Build browser variants
+    Cargo-->>Task: Report current artifacts
+    Note over Task: Bundle and write receipt
+    Task->>Cargo: Build host with receipt
+    Cargo->>Script: Stage resources
+    Script-->>Cargo: Report staged output
+```
+
+The application task finishes all browser compilation before Cargo starts the host build script.
+
+1. Run browser preparation before the server Cargo command. A top-level application task owns both steps in order.
+2. Compile the application and companion variants with their current features and WebAssembly target. Use the caller's Cargo configuration.
+3. Collect each Cargo artifact before building another variant of that package. Generate bindings and collect dependency inputs.
+4. Finish the browser bundle in a temporary stage. Verify its files before publishing the receipt atomically.
+5. Give the host build script a receipt for the package and profile. Check inputs, tool versions, target, features, and output digests.
+6. Import the verified bundle through the existing resource stage. Keep the release embed and development file behavior.
+7. Keep the public resource bundler APIs. Add a preparation entry and a receipt input. Define the direct Cargo behavior before changing existing calls.
+
+An outer Cargo build waits for its build script. A child Cargo command can wait for a lock that the outer invocation owns.
+Cargo also uses different lock scopes for different invocations. A passing build with two profiles does not establish that every supported profile can share the same root.
+The build script must do no Cargo compilation after this change. A profile change or lock-file removal is unsafe as a general solution.
+
+Existing Todo documentation starts the server with plain `cargo run`. Fresh direct Cargo currently prepares browser code from source.
+The task can preserve the resulting server and browser outputs. A direct Cargo invocation can consume a valid receipt.
+Without a receipt, a supported direct invocation must report the exact preparation command to run first.
+This changes the fresh direct Cargo entry. Existing projects pinned to the earlier resource release keep their current build hook.
+Retain direct resource-only and WebAssembly cross-compile behavior. Check third-party public resource bundler callers before finalizing compatibility.
+
+#### Native and testbed artifact selection
+
+- Remove the forced target paths. Pass the target override explicitly through commands that clear their environment.
+- Use Cargo's reported package, target, and artifact filenames. Require the expected library or executable for each requested architecture and profile.
+- Read the Android Native Development Kit (NDK) environment with `cargo ndk-env`. Use Cargo directly to receive its artifact messages.
+- Lock native preparation for the shared target while it stages named Cargo outputs. Stage each Apple slice and Android library before the next build.
+- Keep Gradle, Xcode, and the generated scripts as supported entry points. Keep generated native output paths and resource receipt behavior.
+- Verify entry points launched by `cargo run` when the caller and the invoked build use the same profile.
+- Scope the WebAssembly fallback to files that the requested compilation can prove it produced. A shared dependency directory can contain stale artifacts.
+- Preserve the testbed's missing-artifact and multiple-test-target errors. Check the browser, bindings, and WASI commands with distinct build outputs.
+
+#### Acceptance checks
+
+- Run all product commands with the configured shared target. Trace each child Cargo command and its reported output directory.
+- Run Todo and a newly generated browser project from an empty preparation directory. Check fresh and repeated builds, changed inputs, and receipt rejection.
+- Compare development bundle files and release embedded bytes with the current output. Verify the application and companion modules each load.
+- Build native debug and release variants through both framework commands and the direct Gradle or Xcode commands. Compare the staged native and resource files.
+- Run WebAssembly browser and WASI tests with unrelated artifacts present in the shared directory. Test two outputs so ambiguity remains an error.
+- Verify that failed preparation leaves the last complete output usable and reports the failure to the caller.
+
+The owner approves this design. Todo uses the prepared receipt for a direct Cargo server build.
+The browser testbed and WebAssembly System Interface (WASI) smoke test use the shared target.
+The native task suite passes on macOS. The standalone scripts stage artifact paths that contain spaces.
+The generated browser project passes debug and release builds using the local registry.
+The resource change uses the next compatibility series, `foundation_resources-v0.2.0`.
+The generated project uses `foundation_ui_project-v0.1.1`.
+Published native starters keep their Native UI 0.1.5 runtime and context 0.0.4.
+The new resource crate remains a build dependency in their shared application package.
+The older Native UI crate uses the 0.1 resource series for its runtime.
+
+The future `ewe_ui-v0.1.1` release also needs the updated native task crate.
+Its Rust packages must use one context version where they exchange typed values.
+Check the native runtime, graphics, Connect transport, and WebAssembly package graph before that release.
+Verify the complete graph in a local registry first. Existing public releases remain immutable.
+The public command release needs a separate approval.

@@ -177,6 +177,11 @@ impl EndpointExtractor {
             param_path.clone_from(&path_params);
         }
 
+        let path = operation.discovery_path.as_deref().unwrap_or(path);
+        if operation.discovery_path.is_some() {
+            param_path.clone_from(&operation.discovery_path_parameters);
+        }
+
         // A shared request body is named with a `$ref` (the Cloudflare Worker
         // upload does this), so resolve it first.
         let request_body = self.resolve_request_body(operation.request_body.as_ref());

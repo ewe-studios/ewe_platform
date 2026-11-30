@@ -1179,11 +1179,17 @@ fn main() {
         shim.cpp(true)
             .std("c++17")
             .file("wrapper_chat.cpp")
-            .file("wrapper_mtp.cpp")
-            .include(llama_src.join("common"))
-            .include(llama_src.join("vendor"))
-            .include(llama_src.join("include"))
-            .include(llama_src.join("ggml/include"));
+            .file("wrapper_mtp.cpp");
+        let compiler = shim.get_compiler();
+        // Mark third-party headers as system headers. Keep warnings for the shims.
+        for directory in ["common", "vendor", "include", "ggml/include"] {
+            let path = llama_src.join(directory);
+            if compiler.is_like_msvc() {
+                shim.include(path);
+            } else {
+                shim.flag("-isystem").flag(path);
+            }
+        }
         shim.compile("ewe_shim");
     }
 

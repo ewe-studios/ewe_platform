@@ -21,6 +21,22 @@ fn flags(spec: &str) -> Result<Vec<String>, TaskError> {
 fn cargo(args: &[&str]) -> CommandStep {
     CommandStep::new("cargo", args.iter().copied())
 }
+
+pub(super) fn prepare_browser(profile: &str, manifest: &Path) -> CommandStep {
+    let mut step = cargo(&[
+        "run",
+        "--locked",
+        "--profile",
+        profile,
+        "-p",
+        "ewe_ui",
+        "--",
+        "browser-prepare",
+        "--manifest-path",
+    ]);
+    step.cmd = step.cmd.arg(manifest);
+    step
+}
 fn test(name: &str, profile: &str, run: &str, args: &[String]) -> Result<CommandStep, TaskError> {
     let mut cmd = cargo(&["test", "--profile", profile, "-p", name, "--no-fail-fast"]);
     cmd.cmd = cmd
@@ -274,28 +290,35 @@ fn wasm_suite(
             ],
             true,
         ));
-        for name in ["bindgen-deno", "bindgen-web"] {
-            let mut c = wasm_runner(
-                profile,
-                "wasm",
-                &[
-                    "test",
-                    name,
-                    "backends/foundation_testbed/integration/bindgen_failing_case",
-                    "--filter",
-                    "b_fails",
-                ],
-                true,
-            );
-            if name == "bindgen-web" {
-                c.cmd = c.cmd.arg("--headless");
-            }
-            c.expected_failure = Some(String::new());
-            out.push(c);
-        }
+        out.extend(wasm_expected_failures(profile));
     }
     out
 }
+
+fn wasm_expected_failures(profile: &str) -> Vec<CommandStep> {
+    let mut out = Vec::new();
+    for name in ["bindgen-deno", "bindgen-web"] {
+        let mut c = wasm_runner(
+            profile,
+            "wasm",
+            &[
+                "test",
+                name,
+                "backends/foundation_testbed/integration/bindgen_failing_case",
+                "--filter",
+                "b_fails",
+            ],
+            true,
+        );
+        if name == "bindgen-web" {
+            c.cmd = c.cmd.arg("--headless");
+        }
+        c.expected_failure = Some(String::new());
+        out.push(c);
+    }
+    out
+}
+
 fn example_commands(
     root: &Path,
     pkg: &Package,

@@ -43,53 +43,107 @@ impl TaskProcess for BuildTools {
                     .map(|args| PathBuf::from(args[1]))
             };
             let release = args.contains(&"--release");
-            if args.first() == Some(&"ndk") {
+            if args.first() == Some(&"metadata") {
+                let root = cmd.cwd.as_ref().unwrap().join("fixture-cargo-artifacts");
+                let report = serde_json::json!({"target_directory": root});
+                output
+                    .write(
+                        foundation_tasks::OutputStream::Stdout,
+                        report.to_string().as_bytes(),
+                    )
+                    .await
+                    .map_err(TaskError::operation)?;
+            } else if args.first() == Some(&"ndk-env") {
+                assert!(args.contains(&"--json"));
+                output
+                    .write(
+                        foundation_tasks::OutputStream::Stdout,
+                        br#"{
+                    "CARGO_NDK_SYSROOT_TARGET":"fixture","CLANG_PATH":"fixture-clang",
+                    "CFLAGS_armv7-linux-androideabi":"--target=fixture",
+                    "CFLAGS_aarch64-linux-android":"--target=fixture",
+                    "CFLAGS_i686-linux-android":"--target=fixture",
+                    "CFLAGS_x86_64-linux-android":"--target=fixture"
+                }"#,
+                    )
+                    .await
+                    .map_err(TaskError::operation)?;
+            } else if let Some(triple) = after("--target") {
                 if self.fail_native {
                     return Err(TaskError::operation("Android fixture build failed"));
                 }
-                assert!(!args.contains(&"-o"));
+                assert!(!args.contains(&"--target-dir"));
                 assert!(cmd
                     .env
                     .iter()
                     .any(|(key, value)| key == "CARGO_NDK_OUTPUT_PATH" && value.is_none()));
-                let root = after("--target-dir").unwrap();
-                let package = after("-p").map_or_else(
-                    || "counter_app".to_string(),
-                    |path| path.to_string_lossy().into_owned(),
-                );
-                for triple in [
-                    "armv7-linux-androideabi",
-                    "aarch64-linux-android",
-                    "i686-linux-android",
-                    "x86_64-linux-android",
-                ] {
-                    let dir = root
-                        .join(triple)
-                        .join(if release { "release" } else { "debug" });
-                    fs::create_dir_all(&dir).map_err(TaskError::operation)?;
-                    let profile = if release { "release" } else { "debug" };
-                    let artifact = dir.join(format!("lib{package}.so"));
-                    fs::write(&artifact, format!("{triple}/{profile}"))
-                        .map_err(TaskError::operation)?;
-                    fs::write(dir.join("libdependency.rlib"), b"dependency")
-                        .map_err(TaskError::operation)?;
-                    // Cargo names each artifact in its JSON messages.
-                    let event = serde_json::json!({
-                        "reason": "compiler-artifact",
-                        "target": { "name": package },
-                        "filenames": [artifact],
-                    });
-                    output
-                        .write(OutputStream::Stdout, format!("{event}\n").as_bytes())
-                        .await
-                        .map_err(TaskError::operation)?;
-                }
+                assert!(!args.contains(&"-o"));
+                assert!(cmd.env.iter().any(|(key, value)| {
+                    key == "CARGO_NDK_SYSROOT_TARGET"
+                        && value.as_deref() == Some(std::ffi::OsStr::new("fixture"))
+                }));
+                let triple = triple.to_str().unwrap();
+                let abi = match triple {
+                    "armv7-linux-androideabi" => "armeabi-v7a",
+                    "aarch64-linux-android" => "arm64-v8a",
+                    "i686-linux-android" => "x86",
+                    "x86_64-linux-android" => "x86_64",
+                    _ => panic!("unexpected Android architecture"),
+                };
+                let profile = if release { "release" } else { "debug" };
+                let dir = cmd
+                    .cwd
+                    .as_ref()
+                    .unwrap()
+                    .join("fixture-reported")
+                    .join(abi)
+                    .join(profile);
+                fs::create_dir_all(&dir).map_err(TaskError::operation)?;
+                let library = dir.join("libcounter_app.so");
+                fs::write(&library, format!("{triple}/{profile}")).map_err(TaskError::operation)?;
+                fs::write(dir.join("libdependency.rlib"), b"dependency")
+                    .map_err(TaskError::operation)?;
+                let report = serde_json::json!({
+                    "reason": "compiler-artifact", "target": {"name": "counter_app"},
+                    "filenames": [library]
+                });
+                output
+                    .write(
+                        foundation_tasks::OutputStream::Stdout,
+                        format!("{report}\n").as_bytes(),
+                    )
+                    .await
+                    .map_err(TaskError::operation)?;
             } else if let Some(generated) = after("--out-dir") {
                 fs::create_dir_all(&generated).map_err(TaskError::operation)?;
                 fs::write(generated.join("Counter.kt"), b"binding")
                     .map_err(TaskError::operation)?;
             } else {
                 assert!(args.contains(&"bindgen"));
+                assert!(!args.contains(&"--target-dir"));
+                let (name, executable, filenames) = if args.contains(&"--bin") {
+                    ("uniffi-bindgen", Some("/shared/uniffi-bindgen"), Vec::new())
+                } else {
+                    (
+                        "counter_app",
+                        None,
+                        vec![format!(
+                            "/shared/libcounter_app{}",
+                            std::env::consts::DLL_SUFFIX
+                        )],
+                    )
+                };
+                let report = serde_json::json!({
+                    "reason": "compiler-artifact", "target": {"name": name},
+                    "executable": executable, "filenames": filenames,
+                });
+                output
+                    .write(
+                        foundation_tasks::OutputStream::Stdout,
+                        format!("{report}\n").as_bytes(),
+                    )
+                    .await
+                    .map_err(TaskError::operation)?;
             }
             Ok(())
         })
@@ -97,16 +151,6 @@ impl TaskProcess for BuildTools {
 }
 
 fn staged(root: &Path, release: bool, build_type_staging: bool, fail_native: bool) -> TaskResult {
-    staged_with_target(root, release, build_type_staging, fail_native, None)
-}
-
-fn staged_with_target(
-    root: &Path,
-    release: bool,
-    build_type_staging: bool,
-    fail_native: bool,
-    cargo_target_dir: Option<PathBuf>,
-) -> TaskResult {
     let root = root.to_owned();
     let ctx = Ctx::host();
     let env = if build_type_staging {
@@ -114,10 +158,7 @@ fn staged_with_target(
     } else {
         NativeBuildEnv::new(root.clone())
     };
-    ctx.store(
-        env.with_host_directories(root.as_os_str().to_owned(), root.join("locks"))
-            .with_cargo_target_dir(cargo_target_dir),
-    );
+    ctx.store(env.with_host_directories(root.as_os_str().to_owned(), root.join("locks")));
     let tools = Arc::new(BuildTools { fail_native });
     ctx.store(TaskEnv {
         process: tools.clone(),
@@ -179,43 +220,6 @@ fn application_stages_its_own_shared_library_for_each_android_architecture() {
                 format!("{triple}/{}", if release { "release" } else { "debug" })
             );
         }
-    }
-}
-
-#[test]
-fn application_builds_share_the_configured_cargo_target() {
-    // Two application builds and one configured target: every command writes
-    // to that target, and no project-local target appears.
-    let root = tempfile::tempdir().unwrap();
-    let module = root.path().join("android/app");
-    fs::create_dir_all(&module).unwrap();
-    let shared = root.path().join("shared-target");
-    for release in [false, true] {
-        staged_with_target(root.path(), release, false, false, Some(shared.clone())).unwrap();
-        for abi in ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"] {
-            assert!(
-                module
-                    .join("generated/jniLibs")
-                    .join(abi)
-                    .join("libcounter_app.so")
-                    .is_file(),
-                "the {abi} library is installed from the shared target"
-            );
-        }
-    }
-    assert!(
-        !root.path().join("native-core/target").exists(),
-        "the build must not create a project-local Cargo target"
-    );
-    for profile in ["debug", "release"] {
-        assert!(
-            shared
-                .join("aarch64-linux-android")
-                .join(profile)
-                .join("libcounter_app.so")
-                .is_file(),
-            "the {profile} artifact lives in the configured target"
-        );
     }
 }
 

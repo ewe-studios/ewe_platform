@@ -162,7 +162,7 @@ impl BusController {
         let Some(remote) = remote else { return false };
 
         // Decode ConnectMessage
-        let Ok(payload) = decode::<ConnectMessage>(encoded_msg.payload_data) else {
+        let Ok(payload) = decode::<ConnectMessage>(encoded_msg.payload()) else {
             let _ = Message::new(
                 encoded_msg.selector.clone(),
                 ConnectMessageAck::ErrVersion(version()),

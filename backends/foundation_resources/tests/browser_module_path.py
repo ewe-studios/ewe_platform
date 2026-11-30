@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -19,13 +20,24 @@ chrome = args.chrome or shutil.which("chromium") or shutil.which("google-chrome"
 if not chrome:
     parser.error("Supply --chrome or set CHROME_BIN")
 crate = Path(__file__).resolve().parents[1]
+workspace = crate.parents[1]
+cargo_target = Path(json.loads(subprocess.check_output(
+    ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"],
+    cwd=workspace,
+))["target_directory"]).resolve()
+if sys.platform == "darwin" and Path("/Volumes/Outside/cargo-target").is_dir():
+    shared_target = Path("/Volumes/Outside/cargo-target").resolve()
+    if cargo_target != shared_target or (
+        args.target_dir is not None and args.target_dir.resolve() != shared_target
+    ):
+        parser.error(f"Use the shared local Cargo target {shared_target}")
 requested = "assets/modules/application.wasm"
 
 
 def run():
     with tempfile.TemporaryDirectory(dir=args.temp_dir) as tmp:
         project = Path(tmp)
-        target = args.target_dir.resolve() if args.target_dir else project / "target"
+        target = args.target_dir.resolve() if args.target_dir else cargo_target
         for name in ["src", "web"]:
             (project / name).mkdir()
         (project / "Cargo.toml").write_text(f"""

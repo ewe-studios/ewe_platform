@@ -54,8 +54,10 @@ impl MemNetwork {
         Self {
             handler: Arc::new(router.into_handler()),
             ctx,
-            chunk_bytes: NonZeroUsize::new(DEFAULT_MEM_CHUNK_BYTES)
-                .expect("the default chunk size is positive"),
+            chunk_bytes: const {
+                NonZeroUsize::new(DEFAULT_MEM_CHUNK_BYTES)
+                    .expect("the default chunk size is positive")
+            },
         }
     }
 

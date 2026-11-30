@@ -605,13 +605,20 @@ async fn run_child(
     } = child;
     let result = {
         let joined = async {
-            try_join3(
+            let (_, _, input_result) = try_join3(
                 drain(stdout, OutputStream::Stdout, output.as_ref()),
                 drain(stderr, OutputStream::Stderr, output.as_ref()),
-                async { input.recv().await.map_err(io::Error::other)? },
+                async {
+                    let result = input.recv().await.map_err(io::Error::other)?;
+                    match result {
+                        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(Err(error)),
+                        result => result.map(Ok),
+                    }
+                },
             )
             .await?;
-            observed.recv().await.map_err(io::Error::other)
+            observed.recv().await.map_err(io::Error::other)?;
+            Ok(input_result)
         };
         let cancellation = cancellation.cancelled();
         futures_util::pin_mut!(joined, cancellation);
@@ -621,9 +628,9 @@ async fn run_child(
         }
     };
     let outcome = match result {
-        Ok(()) => {
+        Ok(input_result) => {
             owner.finish();
-            Ok(())
+            Ok(input_result)
         }
         Err(error) => with_cleanup(error, owner.terminate().map_err(fail)),
     };
@@ -633,12 +640,12 @@ async fn run_child(
         .map_err(io::Error::other)
         .and_then(|status| status)
         .map_err(fail);
-    let status = match outcome {
-        Ok(()) => reaped?,
+    let (status, input_result) = match outcome {
+        Ok(input_result) => (reaped?, input_result),
         Err(error) => return with_cleanup(error, reaped.map(drop)),
     };
     if status.success() {
-        return Ok(());
+        return input_result.map_err(fail);
     }
     #[cfg(unix)]
     {
@@ -832,7 +839,7 @@ fn cleanup_error(source: TaskError, cleanup: TaskResult) -> TaskError {
     }
 }
 
-fn with_cleanup(source: TaskError, cleanup: TaskResult) -> TaskResult {
+fn with_cleanup<T>(source: TaskError, cleanup: TaskResult) -> Result<T, TaskError> {
     match cleanup {
         Ok(()) => Err(source),
         Err(cleanup) => Err(TaskError::Cleanup {

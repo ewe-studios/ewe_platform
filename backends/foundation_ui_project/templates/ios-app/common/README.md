@@ -4,6 +4,7 @@ Open `{{ PROJECT_NAME }}.xcodeproj` in Xcode. Select an iPhone simulator and the
 {% if HOST == "on-device" %}
 Install Rust and Xcode. Add the Rust targets before the first build.
 On an Intel Mac, use `x86_64-apple-ios` for the simulator.
+{% if not COMPOSED %}The library build script uses Python 3 to read Cargo artifact messages.{% endif %}
 
 ```sh
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim

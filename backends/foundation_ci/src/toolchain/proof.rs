@@ -1,12 +1,17 @@
 //! Build and type-check the foreign language bindings from the fixture crate.
 use super::versions;
-use crate::CiEnvironment;
+use crate::{
+    workspace::{capture, cargo_target_directory},
+    CiEnvironment,
+};
 use clap::{Args, ValueEnum};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use regex::Regex;
+use serde::Deserialize;
 use std::{
     ffi::OsStr,
     fs,
+    io::{BufRead, BufReader},
     path::{Path, PathBuf},
 };
 
@@ -26,6 +31,8 @@ struct Host<'a> {
     dir: &'a Path,
     developer: Option<&'a OsStr>,
     rust: &'a str,
+    bindgen: PathBuf,
+    library: PathBuf,
 }
 impl Host<'_> {
     fn command(&self, program: impl AsRef<OsStr>) -> ProcessCommand {
@@ -49,20 +56,68 @@ impl Host<'_> {
     async fn generate(&self, language: &str) -> TaskResult {
         self.ctx
             .exec(
-                self.command(self.dir.join("target/debug/uniffi-bindgen"))
-                    .args([
-                        "generate",
-                        "--library",
-                        "target/debug/libuniffi_proof.dylib",
-                        "--language",
-                        language,
-                        "--out-dir",
-                        language,
-                        "--no-format",
-                    ]),
+                self.command(&self.bindgen)
+                    .args(["generate", "--library"])
+                    .arg(&self.library)
+                    .args(["--language", language, "--out-dir", language, "--no-format"]),
             )
             .await
     }
+}
+
+#[derive(Deserialize)]
+struct BuildMessage {
+    reason: String,
+    executable: Option<PathBuf>,
+    #[serde(default)]
+    filenames: Vec<PathBuf>,
+}
+
+async fn build(
+    ctx: &TaskContext,
+    root: &Path,
+    dir: &Path,
+    rust: &str,
+    developer: Option<&OsStr>,
+) -> Result<(PathBuf, PathBuf), TaskError> {
+    let target = cargo_target_directory(ctx, root).await?;
+    let mut command = ProcessCommand::new("cargo")
+        .current_dir(dir)
+        .env("RUSTUP_TOOLCHAIN", rust)
+        .env("CARGO_TARGET_DIR", &target)
+        .env_remove("CARGO_PROFILE_DEV_CODEGEN_BACKEND")
+        .args([
+            "build",
+            "--locked",
+            "--message-format=json-render-diagnostics",
+        ]);
+    if let Some(developer) = developer {
+        command = command.env("DEVELOPER_DIR", developer);
+    }
+    let output = capture(ctx, command).await?;
+    let mut bindgen = None;
+    let mut library = None;
+    for line in BufReader::new(output).lines() {
+        let message: BuildMessage = serde_json::from_str(&line.map_err(TaskError::operation)?)
+            .map_err(TaskError::operation)?;
+        if message.reason != "compiler-artifact" {
+            continue;
+        }
+        if let Some(path) = message
+            .executable
+            .filter(|path| path.file_name() == Some(OsStr::new("uniffi-bindgen")))
+        {
+            bindgen = Some(path);
+        }
+        for path in message.filenames {
+            if path.file_name() == Some(OsStr::new("libuniffi_proof.dylib")) {
+                library = Some(path);
+            }
+        }
+    }
+    bindgen
+        .zip(library)
+        .ok_or_else(|| TaskError::operation("Cargo did not report both proof artifacts"))
 }
 
 fn artifact(path: &Path) -> TaskResult {
@@ -255,18 +310,15 @@ pub(super) async fn run(ctx: TaskContext, args: Proof) -> TaskResult {
     for name in ["Cargo.lock", "Cargo.toml", "src/lib.rs", "src/bindgen.rs"] {
         fs::copy(fixture.join(name), dir.join(name)).map_err(TaskError::operation)?;
     }
+    let (bindgen, library) = build(&ctx, root, dir, &rust, developer.as_deref()).await?;
     let host = Host {
         ctx: &ctx,
         dir,
         developer: developer.as_deref(),
         rust: &rust,
+        bindgen,
+        library,
     };
-    ctx.exec(
-        host.command("cargo")
-            .env_remove("CARGO_PROFILE_DEV_CODEGEN_BACKEND")
-            .args(["build", "--locked", "--target-dir", "target"]),
-    )
-    .await?;
     let sdk = host
         .value(
             "xcrun",
@@ -305,7 +357,7 @@ pub(super) async fn run(ctx: TaskContext, args: Proof) -> TaskResult {
     if args.scope == Scope::Full {
         report.push(format!("Kotlin: {}", kotlin(&host, root).await?));
         record(
-            &root.join("specifications/69-foundation-ui-v2/learnings.md"),
+            &root.join("specifications/completed/69-foundation-ui-v2/learnings.md"),
             &report,
         )?;
     }

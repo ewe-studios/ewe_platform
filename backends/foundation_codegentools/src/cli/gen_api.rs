@@ -168,6 +168,54 @@ fn generate_parent_mod_rs(provider: &str, output_dir: &Path) -> Result<(), Boxed
     Ok(())
 }
 
+/// Register the generated cloud services in their Cargo package.
+fn publish_gcp_hierarchy(output_dir: &Path, cargo_toml: &Path) -> Result<(), BoxedError> {
+    use std::fmt::Write as _;
+    let provider_dir = output_dir.join("gcp");
+    let mut modules = BTreeSet::new();
+    for entry in std::fs::read_dir(&provider_dir)? {
+        let entry = entry?;
+        if entry.path().join("generated/mod.rs").is_file() {
+            let name = entry.file_name();
+            let name = name.to_str().ok_or("Invalid Google Cloud module name")?;
+            modules.insert(name.to_owned());
+        }
+    }
+    if modules.is_empty() {
+        return Err("No generated Google Cloud modules".into());
+    }
+    let mut source = String::from("//! Generated Google Cloud service modules.\n\n");
+    let mut entries = toml_edit::Array::new();
+    for module in &modules {
+        let feature = format!("gcp_{module}");
+        writeln!(source, "#[cfg(feature = \"{feature}\")]")?;
+        writeln!(source, "pub mod {module};")?;
+        entries.push(feature.as_str());
+    }
+
+    let mut manifest = std::fs::read_to_string(cargo_toml)?.parse::<toml_edit::DocumentMut>()?;
+    let features = manifest["features"]
+        .as_table_like_mut()
+        .ok_or("Missing [features] in the generated consumer manifest")?;
+    for name in ["gcp", "gcp_all"] {
+        features.insert(name, toml_edit::value(entries.clone()));
+    }
+
+    let providers = output_dir.join("mod.rs");
+    let mut root = match std::fs::read_to_string(&providers) {
+        Ok(existing) => existing,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error.into()),
+    };
+    if !root.lines().any(|line| line.trim() == "pub mod gcp;") {
+        root.push_str("\n#[cfg(feature = \"gcp\")]\npub mod gcp;\n");
+    }
+    std::fs::write(provider_dir.join("mod.rs"), source)?;
+    std::fs::write(providers, root)?;
+    std::fs::write(cargo_toml, manifest.to_string())?;
+    Ok(())
+}
+
 /// Convert camelCase to `snake_case`.
 fn camel_to_snake(name: &str) -> String {
     let mut result = String::new();
@@ -1190,7 +1238,7 @@ pub fn run_subcommand(name: &str, arguments: &clap::ArgMatches) -> Result<(), Bo
             // the generator (`update_cargo_toml`), which keeps the manifest's
             // comments and hand-written entries; running this over them again
             // dropped both (Docker lost `dep:tar` from its `docker` feature).
-            if is_multi_spec_provider {
+            if is_multi_spec_provider && provider != "gcp" {
                 generate_parent_mod_rs(provider, &generated_dir)?;
             }
             // For split-out crates, the Cargo.toml is at crate_root;
@@ -1203,7 +1251,9 @@ pub fn run_subcommand(name: &str, arguments: &clap::ArgMatches) -> Result<(), Bo
                     |p| p.join("Cargo.toml"),
                 )
             };
-            if is_multi_spec_provider {
+            if provider == "gcp" && is_multi_spec_provider {
+                publish_gcp_hierarchy(&output_dir, &cargo_toml_path)?;
+            } else if is_multi_spec_provider {
                 fix_hierarchical_features(
                     provider,
                     &generated_dir,

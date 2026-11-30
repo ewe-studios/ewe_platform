@@ -6,18 +6,19 @@ The example binds to a loopback address. Restart it with the same database to re
 
 ## Run the example
 
-Install the WebAssembly target for the repository toolchain. Start the server with Cargo.
-The build script sets the public browser binary path with `with_module_path("module.wasm")`.
-Change that path in `build.rs` to stage the binary and update its browser address.
+Install the WebAssembly target for the repository toolchain. Prepare the browser bundle before you start the server.
+The default public browser binary path is `module.wasm`. Set `module_path` in `browser.toml` to update it.
 
 ```sh
 rustup target add wasm32-unknown-unknown
+cargo run --locked --profile uat -p ewe_ui -- browser-prepare --manifest-path examples/ui_todo/Cargo.toml
 cargo run --profile uat -p ui_todo
 ```
 
 Open `http://127.0.0.1:8180`. Pass another loopback address after `--` to use a different port.
 
-Cargo builds the browser module, its bindings, and the application script before it builds the server.
+The preparation command builds the browser module, its bindings, and the application script.
+Run it again after browser inputs change. Use `--release` when preparing a release server.
 Move the development executable and its sibling `public` directory together.
 The release executable embeds the same resources.
 

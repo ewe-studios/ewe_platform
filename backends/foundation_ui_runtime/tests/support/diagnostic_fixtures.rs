@@ -10,8 +10,10 @@ pub(super) fn run_in_workspace(test: &str) -> bool {
     let status = Command::new(env!("CARGO"))
         .args(["run", "--locked", "--profile", "uat", "--manifest-path"])
         .arg(repository.join("scripts/diagnostic-fixtures/Cargo.toml"))
-        .arg("--target-dir")
-        .arg(Path::new(env!("CARGO_TARGET_TMPDIR")).join("diagnostic-fixtures"))
+        .env(
+            "CARGO_TARGET_DIR",
+            Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap(),
+        )
         .args([
             "--",
             env!("CARGO_MANIFEST_DIR"),

@@ -1,6 +1,6 @@
 ---
 feature: "Remove the foundation_auth dependency from foundation_connectrpc"
-status: "pending"
+status: "complete"
 priority: "high"
 model: "sonnet"
 phase: "2"

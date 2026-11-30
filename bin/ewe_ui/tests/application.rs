@@ -55,8 +55,8 @@ fn assert_resource_builds(root: &Path, mask: u8) {
         .any(|line| line == format!("foundation_resources = \"{version}\"")));
     if mask & 1 != 0 {
         let web_build = std::fs::read_to_string(root.join("web/build.rs")).unwrap();
-        assert!(web_build.contains(".with_browser("));
-        assert!(web_build.contains("web.build()"));
+        assert!(web_build.contains(".build_browser_from_manifest()"));
+        assert!(root.join("web/browser.toml").is_file());
         let web_manifest = std::fs::read_to_string(root.join("web/Cargo.toml")).unwrap();
         assert!(web_manifest.contains(r#"web = ["dep:app_identity", "dep:wasm-bindgen"]"#));
         assert!(web_manifest.contains(
@@ -126,6 +126,7 @@ fn compose_every_selection_and_share_native_inputs() {
                 .unwrap();
             assert!(native_source.starts_with(r#"{ version = "="#));
             assert!(native_source.ends_with('"'));
+            assert!(core.contains(r#"foundation_context = { version = "=0.0.4" }"#));
             assert!(!core.contains("git ="));
             assert!(!core.contains("foundation_resources"));
         }
@@ -435,4 +436,48 @@ fn public_starter_tasks_each_have_one_command() {
             1
         );
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn pinned_browser_project_uses_its_existing_cargo_hook() {
+    use std::{fs, os::unix::fs::PermissionsExt, process::Command};
+
+    let directory = tempfile::tempdir().unwrap();
+    assert!(cli(
+        directory.path(),
+        &["new", "--name", "PinnedBrowser", "--target", "web"],
+    )
+    .status
+    .success());
+    let root = directory.path().join("PinnedBrowser");
+    fs::remove_file(root.join("web/browser.toml")).unwrap();
+    let tools = root.join("tools");
+    fs::create_dir(&tools).unwrap();
+    let cargo = tools.join("cargo");
+    fs::write(
+        &cargo,
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$EWE_TEST_CARGO_ARGS\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let record = root.join("cargo-args");
+    let output = Command::new(env!("CARGO_BIN_EXE_ewe_ui"))
+        .args(["build", "--target", "web", "--offline"])
+        .current_dir(&root)
+        .env("PATH", &tools)
+        .env("EWE_TEST_CARGO_ARGS", &record)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let args = fs::read_to_string(record).unwrap();
+    assert!(
+        args.starts_with("build\n--lib\n--manifest-path\n"),
+        "{args}"
+    );
+    assert!(args.ends_with("web/Cargo.toml\n--offline\n"), "{args}");
 }

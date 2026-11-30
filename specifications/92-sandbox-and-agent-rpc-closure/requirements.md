@@ -10,6 +10,11 @@ Defence Industries Association of Europe (ASD), the owner of the STE standard AS
 Status: **draft**, owner direction 2026-11-27. Features 08 and 09 plan the rename, the layering
 and the registrar supervision (2026-11-28).
 
+Features 00 to 06 and 10 are **complete** (2026-11-30). Feature 07 waits on #1223. Features 08
+and 09 are not implemented: the crate rename, the model code removal and the registrar
+supervision are the remaining work. The workstreams of the completed features live in
+[`specifications/96-issue-workstreams/`](../96-issue-workstreams/README.md).
+
 ## 1. Goal
 
 Turn "implemented" into "proven and clean" for spec 77 (the sandbox) and spec 83 (agent RPC).

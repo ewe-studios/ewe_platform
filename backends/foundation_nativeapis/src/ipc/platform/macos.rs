@@ -1,11 +1,12 @@
+//! Interprocess communication on macOS uses Mach ports and the kqueue event queue.
+//! Bootstrap services register and find the message bus.
+
 use foundation_context::Ctx;
 use foundation_core::type_uuid::TypeUuid;
-/// macOS IPC transport — Mach ports with mach_msg, kqueue IO multiplexing.
-///
-/// Uses mach ports for communication and bootstrap_register/bootstrap_look_up for bus discovery.
 use std::{
     ffi::CString,
     io, mem,
+    ops::Range,
     os::unix::prelude::{AsRawFd, FromRawFd, OwnedFd},
     ptr, slice,
     sync::{
@@ -47,41 +48,42 @@ mod mach_sys {
     pub const MACH_PORT_RIGHT_SEND: u32 = 0;
     pub const MACH_PORT_QLIMIT_MAX: u32 = 1024;
     pub const MACH_PORT_LIMITS_INFO: u32 = 1;
+    pub const MACH_MSG_TYPE_PORT_SEND: u8 = 17;
     pub const MACH_MSG_TYPE_COPY_SEND: u8 = 19;
     pub const MACH_MSG_TYPE_MAKE_SEND: u8 = 20;
-    pub const MACH_MSGH_BITS_COMPLEX: u32 = 0x80000000;
+    pub const MACH_MSGH_BITS_COMPLEX: u32 = 0x8000_0000;
     pub const MACH_PORT_NULL: mach_port_t = 0;
     pub const MACH_MSG_PORT_DESCRIPTOR: u8 = 0;
     pub const MACH_SEND_MSG: i32 = 1;
     pub const MACH_RCV_MSG: i32 = 2;
     pub const MACH_RCV_LARGE: i32 = 4;
     pub const MACH_RCV_TIMEOUT: i32 = 0x100;
-    pub const MACH_RCV_TOO_LARGE: kern_return_t = 0x10004004;
+    pub const MACH_RCV_TOO_LARGE: kern_return_t = 0x1000_4004;
     pub const MACH_MSG_SUCCESS: kern_return_t = 0;
-    pub const MACH_RCV_TIMED_OUT: kern_return_t = 0x10004003;
-    pub const MACH_RCV_PORT_DIED: kern_return_t = 0x10004009;
-    pub const MACH_SEND_NO_BUFFER: kern_return_t = 0x1000000d;
+    pub const MACH_RCV_TIMED_OUT: kern_return_t = 0x1000_4003;
+    pub const MACH_RCV_PORT_DIED: kern_return_t = 0x1000_4009;
+    pub const MACH_SEND_NO_BUFFER: kern_return_t = 0x1000_000d;
     pub const BOOTSTRAP_SUCCESS: kern_return_t = 0;
     pub const BOOTSTRAP_UNKNOWN_SERVICE: kern_return_t = 1102;
     pub const BOOTSTRAP_NOT_PRIVILEGED: kern_return_t = 1100;
     pub const BOOTSTRAP_NAME_IN_USE: kern_return_t = 1101;
-    pub const TASK_BOOTSTRAP_PORT: u32 = 4;
+    pub const TASK_BOOTSTRAP_PORT: i32 = 4;
     pub const VM_FLAGS_ANYWHERE: i32 = 0x0001;
     pub const VM_PROT_READ: vm_prot_t = 0x01;
     pub const VM_PROT_WRITE: vm_prot_t = 0x02;
     pub const VM_PROT_DEFAULT: vm_prot_t = VM_PROT_READ | VM_PROT_WRITE;
-    pub const MAP_MEM_NAMED_CREATE: vm_prot_t = 0x020000;
+    pub const MAP_MEM_NAMED_CREATE: vm_prot_t = 0x0002_0000;
     pub const VM_INHERIT_NONE: vm_inherit_t = 2;
 
     #[repr(C)]
     #[derive(Default)]
     pub struct mach_msg_header_t {
-        pub msgh_bits: mach_msg_bits_t,
-        pub msgh_size: mach_msg_size_t,
-        pub msgh_remote_port: mach_port_t,
-        pub msgh_local_port: mach_port_t,
-        pub msgh_reserved: mach_msg_size_t,
-        pub msgh_id: mach_msg_id_t,
+        pub bits: mach_msg_bits_t,
+        pub size: mach_msg_size_t,
+        pub remote_port: mach_port_t,
+        pub local_port: mach_port_t,
+        pub reserved: mach_msg_size_t,
+        pub id: mach_msg_id_t,
     }
 
     #[repr(C)]
@@ -154,6 +156,7 @@ mod mach_sys {
             notify: mach_port_t,
         ) -> kern_return_t;
         pub fn mach_msg_send(msg: *mut mach_msg_header_t) -> kern_return_t;
+        pub fn mach_msg_destroy(msg: *mut mach_msg_header_t);
         pub fn mach_make_memory_entry_64(
             task: mach_port_t,
             size: *mut u64,
@@ -232,6 +235,11 @@ impl MachPort {
         }
     }
 
+    /// Take ownership of a Mach port send right.
+    ///
+    /// # Safety
+    /// The caller must own a send right for this port in the current task.
+    #[must_use]
     pub unsafe fn from_raw(port: mach_sys::mach_port_t) -> Self {
         Self {
             port,
@@ -239,12 +247,18 @@ impl MachPort {
         }
     }
 
+    /// Transfer this wrapper’s Mach port rights to the caller.
+    ///
+    /// # Safety
+    /// The caller must release or transfer every right owned by this wrapper.
+    #[must_use]
     pub unsafe fn into_raw(self) -> mach_sys::mach_port_t {
         let raw = self.as_raw();
         mem::forget(self);
         raw
     }
 
+    #[must_use]
     pub fn as_raw(&self) -> mach_sys::mach_port_t {
         self.port
     }
@@ -274,19 +288,25 @@ pub struct Remote {
 }
 
 impl Remote {
+    #[must_use]
     pub fn new(fd: MachPort) -> Self {
         Self { port: fd }
     }
 
+    #[must_use]
     pub fn lock(&self) -> RemoteLock<'_> {
         RemoteLock { port: &self.port }
     }
 
+    #[must_use]
     pub fn is_dead(&self) -> bool {
         let mut ty = 0;
         unsafe {
-            let r =
-                mach_sys::mach_port_type(mach_sys::mach_task_self(), self.port.as_raw(), &mut ty);
+            let r = mach_sys::mach_port_type(
+                mach_sys::mach_task_self(),
+                self.port.as_raw(),
+                &raw mut ty,
+            );
             if r != mach_sys::KERN_SUCCESS {
                 return true;
             }
@@ -300,6 +320,7 @@ pub struct RemoteLock<'a> {
 }
 
 impl RemoteLock<'_> {
+    #[must_use]
     pub fn as_raw(&self) -> mach_sys::mach_port_t {
         self.port.as_raw()
     }
@@ -314,13 +335,13 @@ unsafe fn init() {
         let mut up = 0;
         let mut r = mach_sys::task_get_special_port(
             mach_sys::mach_task_self(),
-            mach_sys::TASK_BOOTSTRAP_PORT as i32,
+            mach_sys::TASK_BOOTSTRAP_PORT,
             ptr::addr_of_mut!(BOOTSTRAP_PORT_ROOT),
         );
         assert_eq!(r, mach_sys::BOOTSTRAP_SUCCESS);
 
         loop {
-            r = mach_sys::bootstrap_parent(BOOTSTRAP_PORT_ROOT, &mut up);
+            r = mach_sys::bootstrap_parent(BOOTSTRAP_PORT_ROOT, &raw mut up);
             if r != mach_sys::BOOTSTRAP_SUCCESS {
                 break;
             }
@@ -353,7 +374,7 @@ pub(crate) fn look_up(
         let r = mach_sys::bootstrap_look_up(
             get_bootstrap_port_root(),
             identifier.as_ptr(),
-            &mut remote,
+            &raw mut remote,
         );
 
         match r {
@@ -380,7 +401,7 @@ pub(crate) fn look_up(
                 let encoded_msg = io_hub.recv(Some(Duration::from_secs(2)), Some(&remote), ctx)?;
                 let ack = crate::ipc::ConnectMessageAck::decode(
                     encoded_msg.selector.uuid,
-                    encoded_msg.payload_data,
+                    encoded_msg.payload(),
                 )?;
 
                 match ack {
@@ -436,7 +457,7 @@ impl MachPort {
             let mut r = mach_sys::mach_port_allocate(
                 mach_sys::mach_task_self(),
                 mach_sys::MACH_PORT_RIGHT_RECEIVE,
-                &mut local,
+                &raw mut local,
             );
             assert_eq!(r, mach_sys::KERN_SUCCESS);
 
@@ -444,7 +465,7 @@ impl MachPort {
                 mach_sys::mach_task_self(),
                 local,
                 local,
-                mach_sys::MACH_MSG_TYPE_MAKE_SEND as mach_sys::mach_msg_type_name_t,
+                u32::from(mach_sys::MACH_MSG_TYPE_MAKE_SEND),
             );
             assert_eq!(r, mach_sys::KERN_SUCCESS);
 
@@ -455,7 +476,7 @@ impl MachPort {
                 mach_sys::mach_task_self(),
                 local,
                 mach_sys::MACH_PORT_LIMITS_INFO,
-                &mut limits as *mut _ as _,
+                &raw mut limits,
                 1,
             );
             assert_eq!(r, mach_sys::KERN_SUCCESS);
@@ -489,64 +510,54 @@ impl Pipe {
         }
     }
 
-    fn read(&mut self) -> Option<Vec<u8>> {
-        match self.status {
-            PipeStatus::Readable => {}
-            PipeStatus::Pending | PipeStatus::Offline => return None,
+    fn read(&mut self) -> Option<Vec<u32>> {
+        if self.status != PipeStatus::Readable {
+            return None;
         }
 
-        let mut mach_msg: Vec<u8> = Vec::with_capacity(
-            mem::size_of::<BaseMessage>() + mem::size_of::<mach_sys::mach_msg_trailer_t>() + 64,
-        );
+        let trailer_size = mem::size_of::<mach_sys::mach_msg_trailer_t>();
+        let mut mach_msg = vec![0; word_count(mem::size_of::<BaseMessage>() + trailer_size + 64)];
         let option = mach_sys::MACH_RCV_MSG | mach_sys::MACH_RCV_LARGE | mach_sys::MACH_RCV_TIMEOUT;
-
-        unsafe {
-            loop {
-                let header_ptr = mach_msg.as_mut_ptr() as *mut BaseMessage;
-                (*header_ptr).header.msgh_local_port = 0;
-                (*header_ptr).header.msgh_size = 0;
-                (*header_ptr).header.msgh_bits = 0;
-                (*header_ptr).header.msgh_remote_port = 0;
-                (*header_ptr).header.msgh_reserved = 0;
-                (*header_ptr).header.msgh_id = 0;
-
-                let r = mach_sys::mach_msg(
-                    header_ptr as *mut _,
+        loop {
+            let header = mach_msg.as_mut_ptr().cast::<mach_sys::mach_msg_header_t>();
+            let Ok(receive_size) = u32::try_from(mem::size_of_val(mach_msg.as_slice())) else {
+                self.status = PipeStatus::Offline;
+                return None;
+            };
+            // The word buffer is initialized, aligned, and large enough for the header.
+            let status = unsafe {
+                header.write(mach_sys::mach_msg_header_t::default());
+                mach_sys::mach_msg(
+                    header,
                     option,
                     0,
-                    mach_msg.capacity() as _,
+                    receive_size,
                     self.port.as_raw(),
                     0,
                     mach_sys::MACH_PORT_NULL,
-                );
-
-                match r {
-                    mach_sys::MACH_RCV_TOO_LARGE => {
-                        mach_msg.reserve(
-                            (*header_ptr).header.msgh_size as usize
-                                + mem::size_of::<mach_sys::mach_msg_trailer_t>(),
-                        );
-                        continue;
-                    }
-                    mach_sys::MACH_MSG_SUCCESS => {
-                        break Some(mach_msg);
-                    }
-                    mach_sys::MACH_RCV_TIMED_OUT => {
-                        self.status = PipeStatus::Pending;
-                        break None;
-                    }
-                    mach_sys::MACH_RCV_PORT_DIED => {
-                        self.status = PipeStatus::Offline;
-                        break None;
-                    }
-                    _ => {
-                        self.status = PipeStatus::Offline;
-                        break None;
-                    }
+                )
+            };
+            match status {
+                mach_sys::MACH_RCV_TOO_LARGE => {
+                    let size = unsafe { (*header).size } as usize + trailer_size;
+                    mach_msg.resize(word_count(size), 0);
+                }
+                mach_sys::MACH_MSG_SUCCESS => return Some(mach_msg),
+                mach_sys::MACH_RCV_TIMED_OUT => {
+                    self.status = PipeStatus::Pending;
+                    return None;
+                }
+                _ => {
+                    self.status = PipeStatus::Offline;
+                    return None;
                 }
             }
         }
     }
+}
+
+fn word_count(bytes: usize) -> usize {
+    bytes.div_ceil(mem::size_of::<u32>())
 }
 
 #[repr(C)]
@@ -558,13 +569,24 @@ struct BaseMessage {
 
 pub(crate) struct EncodedMessage {
     pub selector: Selector,
-    pub payload_data: &'static [u8],
-    mach_msg: Vec<u8>,
+    payload_range: Range<usize>,
+    mach_msg: Vec<u32>,
     pub objects: Vec<MachPort>,
     pub memory_regions: Vec<MemoryRegion>,
 }
 
 impl EncodedMessage {
+    pub(crate) fn payload(&self) -> &[u8] {
+        // The message owns initialized words. The range points into those bytes.
+        let bytes = unsafe {
+            slice::from_raw_parts(
+                self.mach_msg.as_ptr().cast::<u8>(),
+                mem::size_of_val(self.mach_msg.as_slice()),
+            )
+        };
+        &bytes[self.payload_range.clone()]
+    }
+
     pub fn extract_remote(&mut self) -> Option<Remote> {
         debug_assert_eq!(
             self.selector.uuid,
@@ -576,10 +598,23 @@ impl EncodedMessage {
 
     pub fn send(&mut self, remote: &Remote) -> Result<(), Error> {
         unsafe {
-            let header_ptr = self.mach_msg.as_mut_ptr() as *mut mach_sys::mach_msg_header_t;
-            (*header_ptr).msgh_remote_port = remote.port.as_raw();
+            let header_ptr = self
+                .mach_msg
+                .as_mut_ptr()
+                .cast::<mach_sys::mach_msg_header_t>();
+            let header = &mut *header_ptr;
+            // The kernel rewrites the receive header. Set the outgoing send rights.
+            header.bits = mach_msgh_bits_set(
+                mach_sys::MACH_MSG_TYPE_COPY_SEND,
+                0,
+                0,
+                header.bits & mach_sys::MACH_MSGH_BITS_COMPLEX,
+            );
+            header.remote_port = remote.port.as_raw();
+            header.local_port = mach_sys::MACH_PORT_NULL;
+            header.reserved = 0;
 
-            for r in self.memory_regions.iter() {
+            for r in &self.memory_regions {
                 let _ = r.ref_count_inner(1);
             }
 
@@ -590,7 +625,7 @@ impl EncodedMessage {
                 } else if r == mach_sys::MACH_SEND_NO_BUFFER {
                     std::thread::sleep(Duration::from_millis(200));
                 } else {
-                    for r in self.memory_regions.iter() {
+                    for r in &self.memory_regions {
                         let _ = r.ref_count_inner(-1);
                     }
                     break if remote.is_dead() {
@@ -603,152 +638,197 @@ impl EncodedMessage {
         }
     }
 
-    fn new(mut mach_msg: Vec<u8>) -> Result<Self, Error> {
-        unsafe {
-            let base_ptr = mach_msg.as_mut_ptr() as *mut BaseMessage;
-            let mut descriptor_ptr =
-                base_ptr.offset(1) as *mut mach_sys::mach_msg_port_descriptor_t;
-            let mut objects = Vec::with_capacity((*base_ptr).body.msgh_descriptor_count as _);
-
-            for _ in 0..(*base_ptr).body.msgh_descriptor_count {
-                objects.push(MachPort::from_raw((*descriptor_ptr).name));
-                descriptor_ptr = descriptor_ptr.offset(1);
-            }
-
-            let version_ptr = descriptor_ptr as *mut u32;
-            let [magic, major, minor, patch]: [u8; 4] = u32::to_ne_bytes(*version_ptr);
-            let remote_version = Version::from_parts(major, minor, patch);
-            if magic != 0xFF {
-                return Err(Error::VersionMismatch(Version::new(), None));
-            }
-            if !version().compatible(remote_version) {
-                return Err(Error::VersionMismatch(remote_version, None));
-            }
-
-            let selector_size_ptr = version_ptr.offset(1);
-            let selector_ptr = selector_size_ptr.offset(1) as *const u8;
-            let selector: Selector =
-                decode(slice::from_raw_parts(selector_ptr, *selector_size_ptr as _))?;
-
-            let memory_regions: Vec<_> = objects
-                .drain((objects.len() - selector.memory_region_count as usize)..)
-                .map(|obj| {
-                    let r = MemoryRegion::from_object(obj);
-                    let _ = r.ref_count_inner(-1);
-                    r
-                })
-                .collect();
-
-            let payload_size_ptr =
-                selector_ptr.offset((*selector_size_ptr).align4() as _) as *const u32;
-            Ok(Self {
-                selector,
-                payload_data: slice::from_raw_parts(
-                    payload_size_ptr.offset(1) as *const u8,
-                    *payload_size_ptr as _,
-                ),
-                mach_msg,
-                objects,
-                memory_regions,
-            })
+    fn new(mut mach_msg: Vec<u32>) -> Result<Self, Error> {
+        let invalid_message = || io::Error::new(io::ErrorKind::InvalidData, "invalid Mach message");
+        let base_size = mem::size_of::<BaseMessage>();
+        let valid_len = mem::size_of_val(mach_msg.as_slice());
+        if valid_len < base_size {
+            return Err(invalid_message().into());
         }
+
+        // The kernel fills the aligned word buffer. All Mach header fields are integers.
+        let base = unsafe { &*mach_msg.as_ptr().cast::<BaseMessage>() };
+        let msg_size = base.header.size as usize;
+        let has_descriptors = base.header.bits & mach_sys::MACH_MSGH_BITS_COMPLEX != 0;
+        let count = base.body.msgh_descriptor_count as usize;
+        let descriptor_size = mem::size_of::<mach_sys::mach_msg_port_descriptor_t>();
+        let data_start = base_size + count * descriptor_size;
+        if msg_size > valid_len {
+            return Err(invalid_message().into());
+        }
+        if data_start > msg_size || (!has_descriptors && count != 0) {
+            // Return the rights of a kernel-delivered message we cannot decode.
+            unsafe { mach_sys::mach_msg_destroy(mach_msg.as_mut_ptr().cast()) };
+            return Err(invalid_message().into());
+        }
+
+        let descriptors = unsafe {
+            slice::from_raw_parts_mut(
+                mach_msg
+                    .as_mut_ptr()
+                    .add(word_count(base_size))
+                    .cast::<mach_sys::mach_msg_port_descriptor_t>(),
+                count,
+            )
+        };
+        if descriptors.iter().any(|descriptor| {
+            descriptor.type_ != mach_sys::MACH_MSG_PORT_DESCRIPTOR
+                || descriptor.disposition != mach_sys::MACH_MSG_TYPE_PORT_SEND
+        }) {
+            unsafe { mach_sys::mach_msg_destroy(mach_msg.as_mut_ptr().cast()) };
+            return Err(invalid_message().into());
+        }
+        let mut objects = Vec::with_capacity(count);
+        for descriptor in descriptors {
+            objects.push(unsafe { MachPort::from_raw(descriptor.name) });
+            // Forwarding the message must keep the wrapper's send right owned.
+            descriptor.disposition = mach_sys::MACH_MSG_TYPE_COPY_SEND;
+        }
+
+        // The message buffer includes the header and the entire payload.
+        let data = unsafe {
+            slice::from_raw_parts(
+                mach_msg.as_ptr().cast::<u8>().add(data_start),
+                msg_size - data_start,
+            )
+        };
+        let [magic, major, minor, patch]: [u8; 4] = read_word(data, 0)?;
+        let remote_version = Version::from_parts(major, minor, patch);
+        if magic != 0xFF {
+            return Err(Error::VersionMismatch(Version::new(), None));
+        }
+        if !version().compatible(remote_version) {
+            return Err(Error::VersionMismatch(remote_version, None));
+        }
+
+        let selector_size = u32::from_ne_bytes(read_word(data, 4)?) as usize;
+        let selector_bytes = data.get(8..8 + selector_size).ok_or_else(invalid_message)?;
+        let selector: Selector = decode(selector_bytes)?;
+
+        let first_region = objects
+            .len()
+            .checked_sub(usize::from(selector.memory_region_count))
+            .ok_or_else(invalid_message)?;
+        let memory_regions = objects
+            .drain(first_region..)
+            .map(|obj| {
+                let r = MemoryRegion::from_object(obj);
+                let _ = r.ref_count_inner(-1);
+                r
+            })
+            .collect();
+
+        let payload_offset = 8 + selector_size.align4();
+        let payload_size = u32::from_ne_bytes(read_word(data, payload_offset)?) as usize;
+        let payload_start = payload_offset + 4;
+        data.get(payload_start..payload_start + payload_size)
+            .ok_or_else(invalid_message)?;
+        let payload_start = data_start + payload_start;
+        Ok(Self {
+            selector,
+            payload_range: payload_start..payload_start + payload_size,
+            mach_msg,
+            objects,
+            memory_regions,
+        })
     }
+}
+
+fn read_word(data: &[u8], offset: usize) -> io::Result<[u8; 4]> {
+    data.get(offset..offset + 4)
+        .and_then(|bytes| bytes.try_into().ok())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "incomplete Mach message word"))
+}
+
+fn wire_len(size: usize) -> u32 {
+    u32::try_from(size).expect("Mach message size must fit in 32 bits")
 }
 
 #[inline]
 fn mach_msgh_bits_set(remote: u8, local: u8, _voucher: u8, other: u32) -> u32 {
-    ((remote as u32) & 0x1f) | (((local as u32) & 0x1f) << 8) | other
+    (u32::from(remote) & 0x1f) | ((u32::from(local) & 0x1f) << 8) | other
 }
 
 impl<T: MessageBox> Message<T> {
-    fn encode_inner(&self) -> (&'static [u8], Vec<u8>) {
+    fn encode_inner(&self) -> (Range<usize>, Vec<u32>) {
         let selector_data =
             bincode::serde::encode_to_vec(&self.selector, bincode::config::standard())
                 .expect("selector encode");
         let payload_data = self.payload.encode().expect("payload encode");
 
         let object_count = self.objects.len() + self.memory_regions.len();
-        let descriptors_size =
-            object_count * mem::size_of::<mach_sys::mach_msg_port_descriptor_t>();
-        let data_size = 4 /* version */ + 4 /* selector_size */ + selector_data.len().align4()
-            + 4 /* payload_size */ + payload_data.len().align4();
-        let total = mem::size_of::<BaseMessage>() + descriptors_size + data_size;
-
-        let mut buf: Vec<u8> = Vec::with_capacity(total);
-        buf.resize(total, 0);
-
-        unsafe {
-            let base_ptr = buf.as_mut_ptr() as *mut BaseMessage;
-
-            let bits = if object_count > 0 {
-                mach_msgh_bits_set(
+        let descriptor_size = mem::size_of::<mach_sys::mach_msg_port_descriptor_t>();
+        let data_start = mem::size_of::<BaseMessage>() + object_count * descriptor_size;
+        let payload_offset = data_start + 8 + selector_data.len().align4();
+        let payload_start = payload_offset + 4;
+        let total = payload_start + payload_data.len().align4();
+        let size = wire_len(total);
+        let mut buf = vec![0_u32; word_count(total)];
+        let base = BaseMessage {
+            header: mach_sys::mach_msg_header_t {
+                bits: mach_msgh_bits_set(
                     mach_sys::MACH_MSG_TYPE_COPY_SEND,
                     0,
                     0,
-                    mach_sys::MACH_MSGH_BITS_COMPLEX,
-                )
-            } else {
-                mach_msgh_bits_set(mach_sys::MACH_MSG_TYPE_COPY_SEND, 0, 0, 0)
-            };
-            (*base_ptr).header.msgh_bits = bits;
-            (*base_ptr).header.msgh_size = total as u32;
-            (*base_ptr).body.msgh_descriptor_count = object_count as u32;
-
-            let mut desc_ptr = base_ptr.offset(1) as *mut mach_sys::mach_msg_port_descriptor_t;
-            for obj in &self.objects {
-                (*desc_ptr).name = obj.as_raw();
-                (*desc_ptr).disposition = mach_sys::MACH_MSG_TYPE_COPY_SEND;
-                (*desc_ptr).type_ = mach_sys::MACH_MSG_PORT_DESCRIPTOR;
-                desc_ptr = desc_ptr.offset(1);
-            }
-            for mr in &self.memory_regions {
-                (*desc_ptr).name = mr.object().as_raw();
-                (*desc_ptr).disposition = mach_sys::MACH_MSG_TYPE_COPY_SEND;
-                (*desc_ptr).type_ = mach_sys::MACH_MSG_PORT_DESCRIPTOR;
-                desc_ptr = desc_ptr.offset(1);
-            }
-
-            let data_ptr = desc_ptr as *mut u8;
-            let version_ptr = data_ptr as *mut u32;
-            let v = crate::ipc::version::version();
-            *version_ptr = u32::from_ne_bytes([0xFF, v.major(), v.minor(), v.patch()]);
-
-            let selector_size_ptr = version_ptr.offset(1);
-            *selector_size_ptr = selector_data.len() as u32;
-            let selector_dst = selector_size_ptr.offset(1) as *mut u8;
-            ptr::copy_nonoverlapping(selector_data.as_ptr(), selector_dst, selector_data.len());
-
-            let payload_size_ptr =
-                selector_dst.offset(selector_data.len().align4() as _) as *mut u32;
-            *payload_size_ptr = payload_data.len() as u32;
-            let payload_dst = payload_size_ptr.offset(1) as *mut u8;
-            ptr::copy_nonoverlapping(payload_data.as_ptr(), payload_dst, payload_data.len());
-        }
-
-        let payload_ref: &'static [u8] = unsafe {
-            let base_ptr = buf.as_ptr() as *const BaseMessage;
-            let desc_end = (base_ptr.offset(1) as *const mach_sys::mach_msg_port_descriptor_t)
-                .offset(object_count as _) as *const u8;
-            let version_ptr = desc_end as *const u32;
-            let selector_size_ptr = version_ptr.offset(1);
-            let selector_ptr = selector_size_ptr.offset(1) as *const u8;
-            let payload_size_ptr =
-                selector_ptr.offset((*selector_size_ptr).align4() as _) as *const u32;
-            slice::from_raw_parts(
-                payload_size_ptr.offset(1) as *const u8,
-                *payload_size_ptr as usize,
-            )
+                    if object_count == 0 {
+                        0
+                    } else {
+                        mach_sys::MACH_MSGH_BITS_COMPLEX
+                    },
+                ),
+                size,
+                ..Default::default()
+            },
+            body: mach_sys::mach_msg_body_t {
+                msgh_descriptor_count: wire_len(object_count),
+            },
         };
 
-        (payload_ref, buf)
+        // The buffer is aligned for the Mach header and the following port descriptors.
+        unsafe {
+            let base_ptr = buf.as_mut_ptr().cast::<BaseMessage>();
+            base_ptr.write(base);
+            let desc_ptr = base_ptr
+                .add(1)
+                .cast::<mach_sys::mach_msg_port_descriptor_t>();
+            let objects = self
+                .objects
+                .iter()
+                .chain(self.memory_regions.iter().map(MemoryRegion::object));
+            for (index, object) in objects.enumerate() {
+                desc_ptr
+                    .add(index)
+                    .write(mach_sys::mach_msg_port_descriptor_t {
+                        name: object.as_raw(),
+                        pad1: 0,
+                        pad2: 0,
+                        disposition: mach_sys::MACH_MSG_TYPE_COPY_SEND,
+                        type_: mach_sys::MACH_MSG_PORT_DESCRIPTOR,
+                    });
+            }
+        }
+
+        // The buffer is initialized. Byte slices preserve the wire format and its padding.
+        let bytes = unsafe { slice::from_raw_parts_mut(buf.as_mut_ptr().cast::<u8>(), total) };
+        let v = version();
+        bytes[data_start..data_start + 4].copy_from_slice(&[0xFF, v.major(), v.minor(), v.patch()]);
+        bytes[data_start + 4..data_start + 8]
+            .copy_from_slice(&wire_len(selector_data.len()).to_ne_bytes());
+        bytes[data_start + 8..data_start + 8 + selector_data.len()].copy_from_slice(&selector_data);
+        bytes[payload_offset..payload_start]
+            .copy_from_slice(&wire_len(payload_data.len()).to_ne_bytes());
+        let payload = payload_start..payload_start + payload_data.len();
+        bytes[payload.clone()].copy_from_slice(&payload_data);
+        (payload, buf)
     }
 
     pub(crate) fn into_encoded(mut self) -> EncodedMessage {
-        self.selector.memory_region_count = self.memory_regions.len() as u16;
-        let (payload_data, mach_msg) = self.encode_inner();
+        self.selector.memory_region_count = u16::try_from(self.memory_regions.len())
+            .expect("a Mach message carries at most 65535 memory regions");
+        let (payload_range, mach_msg) = self.encode_inner();
         EncodedMessage {
             selector: self.selector,
-            payload_data,
+            payload_range,
             mach_msg,
             objects: self.objects,
             memory_regions: self.memory_regions,
@@ -881,7 +961,14 @@ impl IoMultiplexing {
                 data: 0,
                 udata: ptr::null_mut(),
             };
-            let r = libc::kevent(fd.as_raw_fd(), &event, 1, ptr::null_mut(), 0, ptr::null());
+            let r = libc::kevent(
+                fd.as_raw_fd(),
+                &raw const event,
+                1,
+                ptr::null_mut(),
+                0,
+                ptr::null(),
+            );
             assert_ne!(r, -1);
 
             Self {
@@ -903,7 +990,7 @@ impl IoMultiplexing {
             };
             libc::kevent(
                 self.fd.as_raw_fd(),
-                &event,
+                &raw const event,
                 1,
                 ptr::null_mut(),
                 0,
@@ -918,26 +1005,26 @@ impl IoMultiplexing {
             tv_nsec: 0,
         };
         if let Some(timeout) = timeout {
-            tmout.tv_sec = timeout.as_secs() as _;
-            tmout.tv_nsec = timeout.subsec_nanos() as _;
+            tmout.tv_sec = i64::try_from(timeout.as_secs()).unwrap_or(i64::MAX);
+            tmout.tv_nsec = i64::from(timeout.subsec_nanos());
         }
         unsafe {
             let n = libc::kevent(
                 self.fd.as_raw_fd(),
                 ptr::null(),
                 0,
-                receiver.as_mut_ptr() as _,
-                receiver.capacity() as _,
+                receiver.as_mut_ptr(),
+                i32::try_from(receiver.capacity()).unwrap_or(i32::MAX),
                 if timeout.is_some() {
-                    &tmout
+                    &raw const tmout
                 } else {
                     ptr::null()
                 },
             );
-            if n < 0 {
-                receiver.clear();
+            if let Ok(count) = usize::try_from(n) {
+                receiver.set_len(count);
             } else {
-                receiver.set_len(n as _);
+                receiver.clear();
             }
         }
     }
@@ -954,7 +1041,7 @@ impl IoMultiplexing {
             };
             libc::kevent(
                 self.fd.as_raw_fd(),
-                &event,
+                &raw const event,
                 1,
                 ptr::null_mut(),
                 0,
@@ -972,10 +1059,10 @@ impl MemoryRegion {
         unsafe {
             let r = mach_sys::mach_make_memory_entry_64(
                 mach_sys::mach_task_self(),
-                &mut alloc_size,
+                &raw mut alloc_size,
                 0,
                 mach_sys::MAP_MEM_NAMED_CREATE | mach_sys::VM_PROT_DEFAULT,
-                &mut port,
+                &raw mut port,
                 mach_sys::MACH_PORT_NULL,
             );
             if r != mach_sys::KERN_SUCCESS || alloc_size < size as u64 {
@@ -996,7 +1083,7 @@ impl crate::ipc::platform::MappedRegion {
         let r = unsafe {
             mach_sys::vm_map(
                 mach_sys::mach_task_self(),
-                &mut address,
+                &raw mut address,
                 aligned_size,
                 0,
                 mach_sys::VM_FLAGS_ANYWHERE,
@@ -1008,10 +1095,10 @@ impl crate::ipc::platform::MappedRegion {
                 mach_sys::VM_INHERIT_NONE,
             )
         };
-        if r != mach_sys::KERN_SUCCESS {
-            Err(Error::MemoryRegionMapping)
-        } else {
+        if r == mach_sys::KERN_SUCCESS {
             Ok(address as *mut u8)
+        } else {
+            Err(Error::MemoryRegionMapping)
         }
     }
 

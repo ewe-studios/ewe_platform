@@ -38,6 +38,8 @@ struct Member {
 struct Target {
     name: String,
     kind: Vec<String>,
+    #[serde(default, rename = "required-features")]
+    required_features: Vec<String>,
 }
 impl Target {
     fn binary(&self) -> bool {
@@ -61,11 +63,16 @@ pub(super) fn register(set: &mut TaskSet) -> TaskResult {
     set.expose("release-binaries", &["release-binaries"])
 }
 
+struct ReleaseTargets {
+    binaries: BTreeMap<String, String>,
+    features: BTreeSet<String>,
+}
+
 async fn targets(
     ctx: &TaskContext,
     root: &Path,
     packages: &BTreeSet<String>,
-) -> Result<BTreeMap<String, String>, TaskError> {
+) -> Result<ReleaseTargets, TaskError> {
     let file = capture(
         ctx,
         ProcessCommand::new("cargo")
@@ -77,9 +84,16 @@ async fn targets(
         serde_json::from_reader(BufReader::new(file)).map_err(TaskError::operation)?;
     let mut found = BTreeSet::new();
     let mut binaries = BTreeMap::new();
+    let mut features = BTreeSet::new();
     for member in meta.packages.iter().filter(|p| packages.contains(&p.name)) {
         let count = binaries.len();
         for target in member.targets.iter().filter(|t| t.binary()) {
+            features.extend(
+                target
+                    .required_features
+                    .iter()
+                    .map(|feature| format!("{}/{feature}", member.name)),
+            );
             if binaries
                 .insert(target.name.clone(), member.id.clone())
                 .is_some()
@@ -103,7 +117,7 @@ async fn targets(
             "Unknown release package {missing}"
         )));
     }
-    Ok(binaries)
+    Ok(ReleaseTargets { binaries, features })
 }
 async fn collect(
     ctx: &TaskContext,
@@ -113,7 +127,10 @@ async fn collect(
     cuda: bool,
     platform: &str,
 ) -> TaskResult {
-    let mut expected = targets(ctx, root, packages).await?;
+    let ReleaseTargets {
+        binaries: mut expected,
+        mut features,
+    } = targets(ctx, root, packages).await?;
     let mut cmd = ProcessCommand::new("cargo")
         .args([
             "build",
@@ -126,7 +143,10 @@ async fn collect(
         ])
         .current_dir(root);
     if cuda {
-        cmd = cmd.args(["--features", "foundation_ai/cuda"]);
+        features.insert("foundation_ai/cuda".into());
+    }
+    for feature in features {
+        cmd = cmd.arg("--features").arg(feature);
     }
     for name in packages {
         cmd = cmd.arg("-p").arg(name);

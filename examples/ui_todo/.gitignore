@@ -1,0 +1,4 @@
+*.sqlite
+*.sqlite*
+
+.ewe-browser/

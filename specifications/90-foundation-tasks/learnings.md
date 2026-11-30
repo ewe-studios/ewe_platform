@@ -1,5 +1,68 @@
 # Specification 90 learnings
 
+## Acceptance evidence scopes
+
+The generated application checks cover three distinct paths.
+Fresh public dependency resolution covers the on-device Rust targets.
+Earlier simulator and emulator runs prove that the local on-device applications launch and increment.
+The fresh public server applications prove that both native hosts reach the configured endpoint.
+Use these results for their separate acceptance cases.
+
+The five feature plans have evidence. Specification 96 owns the native Windows process gate.
+
+## Release and guest migration evidence
+
+Cargo metadata confirms that the seven default release packages and two optional CUDA packages have executable targets.
+An earlier hosted release failed when its copy step looked for a fixed executable path.
+The current archive test uses the executable paths that Cargo reports and checks the archive checksum.
+
+The guest workflow installs its task runner on the host.
+The guest uses its preinstalled shell for remote commands.
+A fresh local host install exposes both guest task commands outside the repository.
+The local SSH fixtures check command and runner behavior. A fresh macOS guest still needs its own check.
+The first combined run finds dependency archives and separate metadata files. Rustdoc still reports missing crates.
+The later isolated Rustdoc run passes for both crates.
+The integration tests pass before Rustdoc starts. [Issue 1394](https://github.com/ewe-studios/ewe_platform/issues/1394)
+
+The old WebAssembly aliases select removed fixtures. The current build and test entries have different outputs.
+The publishing task rejects removed package names before it calls Cargo publish.
+The Google Cloud wrappers propagate input validation errors before they change files.
+Google Discovery uses a distinct expanded path for each operation. Multiple methods can share one resource-name template.
+Use the expanded path to identify the operation. Keep the original template for the request.
+The unversioned Developer Knowledge input contained a server error. The versioned Discovery endpoint returns the four methods.
+[Google Developer Knowledge reference](https://developers.google.com/knowledge/reference/rest)
+[Current caller review](migration.md#remaining-caller-changes)
+
+A browser build script compiles WebAssembly in its own Cargo target root.
+Moving the child Cargo command into the parent target can make it wait for its parent.
+The application task performs browser compilation before the host Cargo invocation.
+The host stages a verified receipt after preparation. It holds no browser producer lock.
+The local registry makes the renamed module available in debug and release.
+An invalid module name leaves the prior dist tree unchanged.
+The published Native UI crate exchanges values from context 0.0.4.
+Resources from the new workspace use context 0.0.5. Cargo treats those value types as different.
+A new resource compatibility series keeps the older native runtime's dependency in its original range.
+The native starter selects the context version that matches its runtime.
+Cargo NDK 4.1.2 can build a mixed library and fail to copy the shared object.
+The wrapper consumes Cargo's artifact messages and its environment report omits the linker inputs.
+Read its toolchain environment. Pass the reported Clang path and target flag to the launcher.
+Build each Android architecture directly with Cargo.
+[Cargo NDK 4.1.2 linker launcher](https://github.com/bbqsrc/cargo-ndk/blob/v4.1.2/src/bin/cargo-ndk.rs)
+A shared lock keeps concurrent native preparation from copying another project's named output.
+Compare the Android package libraries against Cargo's output for both architectures.
+Compare the title inside each native package against the original asset.
+These checks cover the normal Gradle and Xcode package commands for the generated on-device starter.
+[Shared target proposal](migration.md#proposed-shared-cargo-target-for-application-builds)
+
+The repository Todo task already selects Cargo's library target.
+The shared Android command also selects it when it reads Cargo artifact messages.
+Preserve the caller's library selection and pass one selector to Cargo for each architecture.
+[Android task regression](https://github.com/ewe-studios/ewe_platform/issues/1411)
+
+Write dependency paths as Tom's Obvious, Minimal Language (TOML) strings in the external test fixture.
+TOML quoting preserves backslashes and spaces when Cargo reads the fixture.
+Keep receipt generation separate from the prepared file copy step.
+
 ## 2026-11-22
 
 Cargo builds the current command as `ewe_platform`. Its help text uses `platform`.
@@ -529,3 +592,16 @@ Publish the user interface (UI) runtime after Authentication to preserve the rel
 The two protected-route tests verify session binding and reject invalid sessions before page access.
 The root lock still selects a yanked executor version.
 Cargo reports that warning during archive verification. [Issue 1365](https://github.com/ewe-studios/ewe_platform/issues/1365)
+
+### Features required by release executables
+
+Cargo metadata lists executable targets even when their required features are disabled.
+Enable each selected target’s package-qualified features before building the archive.
+The hosted check extracts the archive into a clean directory and exercises all eight executables. [Issue 1403](https://github.com/ewe-studios/ewe_platform/issues/1403)
+
+### Resolve the configured Cargo target before running conformance
+
+The old Durable script references a target variable after its assignment is removed.
+The server never starts, so all reference requests fail with a refused connection.
+Use Cargo metadata to resolve the configured build directory and build both examples with the same profile.
+Check the server process and its response before starting the reference suites. [Issue 1412](https://github.com/ewe-studios/ewe_platform/issues/1412)

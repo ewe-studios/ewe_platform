@@ -1,6 +1,6 @@
 ---
 feature: "GCP KMS over gRPC, tested on localgcp"
-status: "pending"
+status: "complete"
 priority: "high"
 model: "sonnet"
 phase: "1"

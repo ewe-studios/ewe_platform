@@ -28,12 +28,13 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 use foundation_core::synca::mpp::{Receiver, ReceiverError};
 use foundation_core::valtron::{execute, GenericResult};
-use foundation_core::valtron::{DrivenStreamIterator, EventReadiness, TaskIterator, TaskStatus};
+use foundation_core::valtron::{
+    DrivenStreamIterator, EventReadiness, ReadinessWaker, TaskIterator, TaskStatus,
+};
 
 use crate::shared::vfs::{AsyncVfsFileSystem, ObservableFs, VfsEvent};
 
 use super::broadcaster::Broadcaster as EventBroadcaster;
-use super::stop_signal::CompositeReadiness;
 use super::StopSignal;
 
 /// Readiness indicator for VFS events.
@@ -54,6 +55,23 @@ impl VfsEventReadiness {
 impl EventReadiness for VfsEventReadiness {
     fn is_ready(&self, _dur: Option<std::time::Duration>) -> bool {
         !self.receiver.is_empty()
+    }
+}
+
+struct VfsTaskReadiness {
+    events: VfsEventReadiness,
+    stop: StopSignal,
+}
+
+impl EventReadiness for VfsTaskReadiness {
+    fn is_ready(&self, dur: Option<std::time::Duration>) -> bool {
+        self.events.is_ready(dur) || self.stop.is_ready(dur)
+    }
+
+    fn register(&self, waker: &ReadinessWaker) -> bool {
+        let events_wake = self.events.register(waker);
+        let stop_wakes = self.stop.register(waker);
+        events_wake && stop_wakes
     }
 }
 
@@ -115,10 +133,10 @@ impl VfsTask {
     }
 
     fn make_depends(&self) -> TaskStatus<VfsEvent, ()> {
-        TaskStatus::Depends(Arc::new(CompositeReadiness::new(
-            Arc::new(VfsEventReadiness::new(self.receiver.clone())),
-            Arc::new(self.stop.clone()),
-        )))
+        TaskStatus::Depends(Arc::new(VfsTaskReadiness {
+            events: VfsEventReadiness::new(self.receiver.clone()),
+            stop: self.stop.clone(),
+        }))
     }
 }
 

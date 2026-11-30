@@ -49,8 +49,8 @@ class MacosRuns(unittest.TestCase):
 
     def test_default_macos_runs_drop_linux_only_feature_sets(self):
         s = settings_for(self.ci, "foundation_deployment_platform")
-        self.assertEqual(s.runs, ["", "vms"])
-        self.assertEqual(s.macos_runs, [""])
+        self.assertEqual(s.runs, ["", "vms", "sandbox"])
+        self.assertEqual(s.macos_runs, ["", "sandbox"])
 
     def test_a_package_with_only_linux_only_runs_has_no_macos_test(self):
         config = tomllib.loads(CONFIG.read_text())

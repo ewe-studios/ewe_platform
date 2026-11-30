@@ -66,6 +66,8 @@ pub enum PipelineError {
         /// What the crate pinned.
         pinned: String,
     },
+    /// A Google Discovery document could not be converted.
+    Discovery(String),
     /// The transformed spec is still not canonical — a transform did not do its job.
     NotCanonical(Vec<crate::transform::NotCanonical>),
     /// Our own transforms left a `$ref` pointing at something that is not there.
@@ -104,6 +106,7 @@ impl std::fmt::Display for PipelineError {
                 f,
                 "this crate pins spec version {pinned}, but the spec declares no info.version"
             ),
+            Self::Discovery(error) => write!(f, "Cannot normalize Discovery input: {error}"),
             Self::NotCanonical(issues) => {
                 writeln!(f, "the spec is not canonical after transforms:")?;
                 for issue in issues.iter().take(10) {
@@ -239,6 +242,9 @@ impl Pipeline {
                 source,
             })?;
 
+        if spec["discoveryVersion"].as_str().is_some() {
+            spec = crate::discovery::canonical(&spec).map_err(PipelineError::Discovery)?;
+        }
         self.verify_spec_version(&spec)?;
 
         for path in &self.overlays {

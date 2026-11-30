@@ -4,10 +4,11 @@ Install Java 17 and the Android development kit. Use an Android emulator or conn
 {% if HOST == "on-device" %}
 Install the Android Native Development Kit (NDK) and set `ANDROID_NDK_HOME` to its directory.
 Install Rust and build the application library.
+{% if not COMPOSED %}Install Python 3 for the library build script.{% endif %}
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
-cargo install cargo-ndk --locked
+cargo install cargo-ndk --version 4.1.2 --locked
 {% if COMPOSED %}cd ..
 ewe_ui build --target android{% else %}./build-rust.sh{% endif %}
 ```

@@ -26,21 +26,6 @@ CONFIG_PATH = ROOT / "ci" / "packages.toml"
 IN_GITHUB = bool(os.environ.get("GITHUB_ACTIONS"))
 
 
-def target_dir() -> str:
-    """The cargo target directory for this worktree.
-
-    Parallel worktrees must not share one ``CARGO_TARGET_DIR``. They build
-    crates with the same hashes and overwrite each other's artifacts mid-run.
-    Use ``<repo>/target`` by default. When ``CARGO_TARGET_DIR`` is set, use
-    ``<CARGO_TARGET_DIR>/<checkout-name>`` instead, where ``<checkout-name>``
-    is the basename of the repository root. Each worktree has its own checkout
-    name, so its target directory stays separate.
-    """
-    base = os.environ.get("CARGO_TARGET_DIR")
-    if base:
-        return str(Path(base) / ROOT.name)
-    return str(ROOT / "target")
-
 # Crates whose build compiles the `tools/llama.cpp` submodule.
 LLAMA_CRATES = {"infrastructure_llama_bindings", "infrastructure_llama_cpp"}
 
@@ -291,6 +276,18 @@ def load_workspace() -> dict[str, Package]:
         dir="specifications/completed/78-manifest-contract",
         needs_llama=False,
     )
+
+    # Groups with a standalone Cargo workspace have no root metadata entry.
+    groups = tomllib.loads(CONFIG_PATH.read_text()).get("groups", {})
+    for name, group in groups.items():
+        if name not in packages:
+            packages[name] = Package(
+                name=name,
+                dir=group["directory"],
+                needs_llama=any(
+                    packages[member].needs_llama for member in group.get("build-members", [])
+                ),
+            )
 
     # A gate is a named check outside the matrix (see `[gates]` in
     # ci/packages.toml). It owns no directory; the packages and paths in its
@@ -1191,10 +1188,8 @@ def run_package(
     # On macOS and Windows the package's `<platform>-env` replaces `env`.
     package_env = s.platform_env(platform)
     env = {**package_env, **os.environ}
-    env["CARGO_TARGET_DIR"] = target_dir()
     if package_env:
         print(f"{name}: env " + " ".join(f"{k}={v}" for k, v in sorted(package_env.items())), flush=True)
-    print(f"{name}: target dir {env['CARGO_TARGET_DIR']}", flush=True)
     # One message per failed or timed-out command. Used for the summary below.
     failures: list[str] = []
     # Kept failure lines per failure note, printed under it in the summary.
@@ -1293,7 +1288,7 @@ def run_many(
     """Run several packages in turn with one target directory (one shard job).
 
     It does not stop at the first failure. Dependencies that two packages share
-    build once, because every package uses the same CARGO_TARGET_DIR. It ends
+    build once, because every package uses the same Cargo target. It ends
     with one summary block that lists each failed package, its failed commands
     and their failure lines. Return 1 when any package failed.
     """

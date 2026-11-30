@@ -186,6 +186,15 @@ impl<'a> BrowserPackage<'a> {
         )))
     }
 
+    /// Prepare assets for a later host build with the same browser settings.
+    /// # Errors
+    /// Returns an error for invalid settings, failed tools, or invalid artifacts.
+    #[cfg(feature = "browser-package")]
+    pub fn prepare(&self, manifest: &Path, release: bool, offline: bool) -> io::Result<PathBuf> {
+        self.validate_browser()?;
+        browser::prepare(self, manifest, release, offline)
+    }
+
     fn validate_browser(&self) -> io::Result<()> {
         ResourceName::new(self.module_path).map_err(io::Error::other)?;
         for script in ["bundle.js", "bundle.min.js"] {
@@ -244,6 +253,73 @@ impl<'a> BrowserPackage<'a> {
         }
         Ok(())
     }
+}
+
+#[cfg(feature = "browser-package")]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrowserSettings {
+    entry: PathBuf,
+    feature: Option<String>,
+    module_path: Option<String>,
+    #[serde(default)]
+    connect: bool,
+    #[serde(default)]
+    resources: bool,
+    #[serde(default)]
+    companions: Vec<[String; 2]>,
+    npm_lock: Option<PathBuf>,
+    page: Option<PathBuf>,
+    asset_directory: Option<String>,
+    service_base: Option<String>,
+}
+
+#[cfg(feature = "browser-package")]
+impl BrowserSettings {
+    fn read(path: &Path) -> io::Result<Self> {
+        toml::from_str(&fs::read_to_string(path)?).map_err(io::Error::other)
+    }
+
+    fn package(&self) -> BrowserPackage<'_> {
+        let mut package = BrowserPackage::new(&self.entry)
+            .with_feature(self.feature.as_deref().unwrap_or("web"))
+            .with_module_path(self.module_path.as_deref().unwrap_or("module.wasm"))
+            .with_asset_directory(self.asset_directory.as_deref().unwrap_or("pkg"))
+            .with_service_base(self.service_base.as_deref().unwrap_or("./"));
+        package.connect = self.connect;
+        package.resources = self.resources;
+        package.page = self.page.as_deref();
+        package.npm_lock = self.npm_lock.as_deref();
+        for [feature, directory] in &self.companions {
+            package = package.with_companion(feature, directory);
+        }
+        package
+    }
+}
+
+/// Prepare the browser bundle before starting the host Cargo build.
+///
+/// Settings come from `browser.toml` beside the application manifest.
+/// # Errors
+/// Returns an error for invalid settings, failed tools, or invalid artifacts.
+#[cfg(feature = "browser-package")]
+pub fn prepare_browser(manifest: &Path, release: bool, offline: bool) -> io::Result<PathBuf> {
+    let settings = BrowserSettings::read(&manifest.with_file_name("browser.toml"))?;
+    settings.package().prepare(manifest, release, offline)
+}
+
+#[cfg(feature = "browser-package")]
+pub(crate) fn stage_browser(target: TargetBundler<'_>) -> io::Result<Staged> {
+    let directory = env::var_os("CARGO_MANIFEST_DIR")
+        .ok_or_else(|| io::Error::other("Cargo did not set CARGO_MANIFEST_DIR"))?;
+    let manifest = PathBuf::from(directory).join("browser.toml");
+    println!("cargo:rerun-if-changed={}", manifest.display());
+    let settings = BrowserSettings::read(&manifest)?;
+    WebBundler {
+        target,
+        browser: settings.package(),
+    }
+    .build()
 }
 
 /// Configure browser producers for an explicit web target.

@@ -34,6 +34,13 @@ pub(crate) use self::windows::{
     look_up, page_mask, register, EncodedMessage, IoHub, IoMultiplexing, Remote,
 };
 
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+impl EncodedMessage {
+    pub(crate) fn payload(&self) -> &[u8] {
+        self.payload_data
+    }
+}
+
 mod bus_controller_impl;
 pub(crate) use bus_controller_impl::BusController;
 

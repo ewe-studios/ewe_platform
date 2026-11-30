@@ -29,6 +29,7 @@
 
 pub mod api_catalog;
 pub mod classifier;
+mod discovery;
 pub mod endpoint;
 pub mod extractor;
 pub mod normalizer;

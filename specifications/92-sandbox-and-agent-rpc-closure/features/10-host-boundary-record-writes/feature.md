@@ -1,6 +1,6 @@
 ---
 feature: "Record writes at the host boundary"
-status: "pending"
+status: "complete"
 priority: "high"
 model: "sonnet"
 phase: "1"

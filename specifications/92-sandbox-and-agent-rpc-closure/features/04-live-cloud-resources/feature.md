@@ -1,6 +1,6 @@
 ---
 feature: "Live cloud resources with the cloud CLI"
-status: "pending"
+status: "complete"
 priority: "high"
 model: "sonnet"
 phase: "2"

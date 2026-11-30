@@ -52,10 +52,10 @@ class WindowsRuns(unittest.TestCase):
         self.assertEqual(len(self.ci.commands("foundation_signals", s, "uat", "windows")["test"]), len(s.runs))
 
     def test_default_windows_runs_drop_linux_only_feature_sets(self):
-        # foundation_deployment_platform runs ["", "vms"]; `vms` is Linux-only.
+        # The deployment platform has a Linux-only `vms` recipe.
         # It opts out of Windows today (#531), so check the same default on macOS.
         s = settings_for(self.ci, "foundation_deployment_platform")
-        self.assertEqual(s.macos_runs, [""])
+        self.assertEqual(s.macos_runs, ["", "sandbox"])
         self.assertTrue(s.windows_opt_out.strip())
 
     def test_the_synthetic_packages_opt_out_with_a_reason(self):
