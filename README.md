@@ -8,18 +8,15 @@ I worked through many of the original designs by hand. Later, AI helped me revis
 
 One alpha label for the whole platform feels wrong to me. Many crates are stable and useful on their own. Other parts are still changing. Check the crate you plan to use for its current interface and supported targets.
 
-## Native mobile libraries
-
-Applications use the [Swift package](mobile/ios/README.md) or [Kotlin library](mobile/android/README.md) to render controls and deliver events to Rust.
-Each platform has a [Todo Server and Todo On Device example](examples/ui_todo/README.md#native-screens).
-Todo On Device runs its first render and every action inside the app process.
-
 ## Cargo packages
 
-This directory covers the Cargo packages under `backends/` and `infrastructure/`. Each link opens the package manifest. Open the parent directory for its readme when one is available. The generated clients and verification fixtures have separate lists below.
+Choose a starting point for what you want to build.
 
-For an application, start with the [Ewe UI command guide](bin/ewe_ui/README.md) and its [build](bin/ewe_ui/docs/operations/building.md) and [run](bin/ewe_ui/docs/operations/running.md) instructions.
-For the shared rendering stack, start with the [browser runtime readme](backends/foundation_wasm_ui/README.md) or the [native runtime readme](backends/foundation_ui_native/README.md).
+- **Use a Rust library.** Find a crate in the list below. Each link opens its Cargo manifest. Open the crate directory for its readme.
+- **Start a Rust application.** Rust defines the application behavior. Create a project with the [Ewe UI command guide](bin/ewe_ui/README.md). Follow the [build](bin/ewe_ui/docs/operations/building.md) and [run](bin/ewe_ui/docs/operations/running.md) guides.
+- **Connect a platform host.** Use the [browser runtime](backends/foundation_wasm_ui/README.md) or the [native runtime](backends/foundation_ui_native/README.md). For mobile integration, see the [Swift package](mobile/ios/README.md) and [Kotlin library](mobile/android/README.md).
+
+The list covers packages under `backends/` and `infrastructure/`. Generated clients and verification fixtures appear in separate lists below.
 
 ### Runtime and Rust foundations
 
