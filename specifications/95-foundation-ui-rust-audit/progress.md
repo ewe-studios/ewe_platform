@@ -100,3 +100,17 @@ The CI reference planner passes all 41 affected tests.
 The full Python suite passes 153 of 154 tests. The inherited agent clock guard accounts for the remaining failure. [Issue 1180](https://github.com/ewe-studios/ewe_platform/issues/1180)
 The manifest contract schema and consumer copies pass after the merge.
 The workflow passes Actionlint. The CI package passes strict all-target lint.
+
+Pull request 1384 merges at `10250ad42`.
+The earlier Linux CI package job passes both variants with 42 and 43 integration tests.
+[CI package job](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629930458)
+The merged audit is [46355917545](https://github.com/ewe-studios/ewe_platform/actions/runs/46355917545).
+Its Todo and Linux preload results remain open.
+
+The macOS CI runner selects the shared target and prepares the Todo browser receipt before host tests.
+Four WebAssembly package builds complete and the debug receipt is present.
+The host tests wait for the shared target lock.
+
+The CI runner prepares compact browser assets for the release and agent Cargo profiles.
+The agent profile inherits release. The user acceptance test profile inherits development.
+A CLI fixture passes for all three profiles. It checks the receipt option and preparation order.
