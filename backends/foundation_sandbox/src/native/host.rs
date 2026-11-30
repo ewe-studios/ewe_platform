@@ -311,6 +311,15 @@ impl HostFs for NativeFs {
 /// The operating system error of the seek, the read or the write. A file
 /// system without extent reporting also gives an error.
 fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    use std::os::fd::AsRawFd as _;
+
+    // `SEEK_DATA` and `SEEK_HOLE` are 3 and 4 on Linux and macOS.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    const SEEK_DATA: libc::c_int = 3;
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    const SEEK_HOLE: libc::c_int = 4;
+
     let mut source = File::open(from)?;
     let size = source.metadata()?.len();
     let mut target = OpenOptions::new()
@@ -321,11 +330,6 @@ fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
     target.set_len(size)?;
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
-        use std::os::fd::AsRawFd as _;
-
-        // `SEEK_DATA` and `SEEK_HOLE` are 3 and 4 on Linux and macOS.
-        const SEEK_DATA: libc::c_int = 3;
-        const SEEK_HOLE: libc::c_int = 4;
         let too_large = || {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
