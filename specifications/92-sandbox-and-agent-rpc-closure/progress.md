@@ -1322,6 +1322,8 @@ those themes. At the last update of this sweep, these sets still waited on the s
 lock: `foundation_ui_native` (`tasks`), `foundation_http` (`""`, `multi,quic`),
 `foundation_netio` (`quic`), the seven macOS sets of `foundation_nativeapis` and
 `foundation_sandbox`, `foundation_ai` (`testing`), and `foundation_agent_rpc` (`gguf`).
+Another agent's `cargo test -p ui_todo` (spec 69) held that lock for more than 25 minutes
+and kept the queue. The shared target was at 96 per cent with about 40 GiB free.
 
 ## Status sweep (2026-11-30)
 
