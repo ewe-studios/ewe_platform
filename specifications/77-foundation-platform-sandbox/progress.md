@@ -727,8 +727,23 @@ usable and added a start report, and the report showed the real causes.
   state instead of consuming the call deadline.
 
 The last run was 46435675997: 368 passed and 2 failed (`e2e_host_network`
-and `unpack_writes_park_on_a_slow_reader`). Run 46446074016 measures the two
+and `unpack_writes_park_on_a_slow_reader`). Run 46446074016 measured the two
 changes above.
+
+Run 46446221354 passed 367 and failed 3:
+
+- `e2e_host_network` ran the guest command. The guest had `eth0`, the default
+  route and the on-link route, and an empty ARP table, so the link sent no
+  answer. The command ended at its 15 s limit.
+- `e2e_kill_parent_kills_vm` counted the zombie of the killed virtual machine.
+  The test now reads `/proc/<pid>/stat` like `native_host` does.
+- `unpack_writes_park_on_a_slow_reader`: all eight commits were at stage 1, all
+  eight children were asleep in `read`, and the test process held no input
+  descriptor. The input readiness registration keeps the pipe end referenced;
+  the commit now drops it before it waits.
+
+The service thread now writes `network.log` with the frame counts, and the test
+prints it with the helper log and the console.
 
 The pull request is #1436.
 

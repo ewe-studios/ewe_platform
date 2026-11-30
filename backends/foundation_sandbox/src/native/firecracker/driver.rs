@@ -806,7 +806,12 @@ async fn spawn(
             extra_fds: vec![(FRAME_DESCRIPTOR, child_fd)],
         };
         match host.processes.spawn(spec) {
-            Ok(child) => match NetworkRuntime::start(config, frames, &ctx) {
+            Ok(child) => match NetworkRuntime::start(
+                config,
+                frames,
+                &ctx,
+                Some(plan.run_dir.join("network.log")),
+            ) {
                 Ok(runtime) => (Arc::from(child), Some(runtime)),
                 Err(error) => {
                     let _ = child.signal(libc::SIGKILL);

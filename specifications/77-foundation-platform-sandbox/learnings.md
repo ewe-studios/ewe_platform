@@ -2022,7 +2022,10 @@ runner's init reaps it, so the failure was local and in the continuous
 integration (CI) container only.
 
 **Rule.** Read `/proc/<pid>/stat` and treat state `Z` as ended before the
-`kill` check. A live check must not count an unreaped entry.
+`kill` check. A live check must not count an unreaped entry. The Firecracker
+end-to-end test had its own copy of the check; run 46446221354 failed it
+(`e2e_kill_parent_kills_vm`) because that copy still read only `kill(pid, 0)`
+and counted the zombie of the killed virtual machine.
 
 ## 43. A TAP device checks the capability of the namespace owner (2026-11-30)
 
@@ -2065,7 +2068,36 @@ collection's sweeper would have applied. A test that waits for the step prints a
 test-only stage number, the child kernel state and the child pipes, so a slow
 child and a lost wake are different reports.
 
-**Open.** The runner reports all eight writers with every byte sent and no
-writer ended at 30 s. The local run ends in 3.2 s. The next run prints the stage
-and the child state to name the difference. The code no longer contains an
-unbounded wait on the child.
+**Measured (run 46446221354).** All eight commits were at stage 1, after the
+session left the map and the input end was dropped. All eight children were in
+state `S` with their own input and output pipes open. The test process held no
+descriptor to any child input. The selector registration of the input end keeps
+a reference to the pipe file, and the child sees no end of file while it lives.
+The commit now drops the input readiness before it waits for the result.
+
+**Rule (2).** A pipe end is open while any reference to its file remains. Drop
+the selector registration of the end that closes, not only its descriptor.
+
+## 45. The guest network needs a frame count (2026-11-30)
+
+Run 46446221354 ran the host-network command instead of waiting on the call
+deadline. The guest printed its state:
+
+- `eth0` and `lo` exist.
+- The default route goes through 169.254.169.1 on `eth0`.
+- The on-link route is 169.254.169.0/30 on `eth0`.
+- The address-resolution-protocol (ARP) table is empty.
+
+The command then reached its 15 s limit. The guest had the address and the
+route, so the kernel sent ARP requests, and it received no answer. The control
+plane's stack answers ARP in the in-memory Ethernet test, so this is the real
+frame path: the helper, the frame channel or the stack.
+
+**Fix (diagnosis).** The service thread writes `network.log` with
+`frames_in`, `frames_out` and `accepted` whenever a count changes. A failed
+link then names its stage: no frame from the guest, no frame to the guest, or
+frames with no accepted connection. The test prints this log, the helper log,
+the console head and tail and the VMM log before its asserts.
+
+**Rule.** A two-process link needs a counter on each crossing. A console alone
+cannot say whether the guest sent a frame.

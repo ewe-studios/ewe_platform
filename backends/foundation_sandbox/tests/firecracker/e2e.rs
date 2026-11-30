@@ -171,7 +171,7 @@ fn print_start_failure(host: &SandboxHost, error: &SandboxError) {
 /// runner refused (a TAP device, an `AF_PACKET` socket or the program start).
 fn print_sandbox_logs(host: &SandboxHost, id: &foundation_sandbox::shared::ids::SandboxId) {
     let dir = host.config.state_dir.join(id.as_str());
-    for name in ["helper.log", "console.log", "vmm.log"] {
+    for name in ["helper.log", "network.log", "console.log", "vmm.log"] {
         let path = dir.join(name);
         match std::fs::read(&path) {
             Ok(bytes) => {
@@ -319,6 +319,10 @@ fn e2e_no_network() {
 /// without them prints the probe report and returns, and `EWE_SANDBOX_E2E_REQUIRED=1`
 /// turns that skip into a failure.
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the test sets up the server, the driver and the guest link as one story"
+)]
 fn e2e_host_network() {
     use std::io::{Read as _, Write as _};
     use std::net::{SocketAddr, TcpListener};
@@ -432,6 +436,12 @@ fn e2e_host_network() {
     };
     let reply = String::from_utf8_lossy(&output.stdout);
     let errors = String::from_utf8_lossy(&output.stderr);
+    // The guest printed its route and address-resolution-protocol (ARP) table,
+    // so a missing reply is about the link. The logs say which side sent no
+    // frame.
+    if !reply.contains("fcnet!") {
+        print_sandbox_logs(&host, sandbox.id());
+    }
     assert!(
         reply.split_whitespace().any(|name| name == "eth0"),
         "the guest has eth0: {reply} / {errors}"
@@ -631,7 +641,22 @@ fn wait_for_pid(ctx: &Ctx, path: &std::path::Path) -> u32 {
     }
 }
 
+/// Whether a process with `pid` exists.
+///
+/// A zombie has ended; only its unreaped entry remains. An init or a subreaper
+/// that does not reap an orphan keeps that entry, and `kill(pid, 0)` still
+/// succeeds, so the kernel state decides first.
 fn process_exists(pid: u32) -> bool {
+    if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        if let Some(state) = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().next())
+        {
+            if state == "Z" {
+                return false;
+            }
+        }
+    }
     let Ok(pid) = libc::pid_t::try_from(pid) else {
         return false;
     };

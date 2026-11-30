@@ -29,7 +29,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::os::fd::{AsRawFd as _, FromRawFd as _};
 use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::CommandExt as _;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -316,6 +316,33 @@ impl GuestNetworkConfig {
 // The control-plane side
 // ---------------------------------------------------------------------------
 
+/// Counts of one guest link, so a failure report names how far a frame went.
+///
+/// The service thread writes `frames_in`, `frames_out` and `accepted` to the
+/// run directory when they change. A guest that resolves no address shows
+/// `frames_in=0` (its frames never reached the control plane), `frames_out=0`
+/// (the stack answered nothing) or both above zero with no `accepted` (the
+/// stack answered and the guest ignored it).
+#[derive(Debug, Default)]
+pub struct NetworkCounters {
+    frames_in: AtomicU64,
+    frames_out: AtomicU64,
+    accepted: AtomicU64,
+}
+
+impl NetworkCounters {
+    /// The three counts: frames from the guest, frames to the guest and accepted
+    /// relay connections.
+    #[must_use]
+    pub fn snapshot(&self) -> (u64, u64, u64) {
+        (
+            self.frames_in.load(Ordering::Relaxed),
+            self.frames_out.load(Ordering::Relaxed),
+            self.accepted.load(Ordering::Relaxed),
+        )
+    }
+}
+
 /// One running guest link: the stack, the relays and their thread.
 pub struct NetworkRuntime {
     stop: Arc<AtomicBool>,
@@ -344,6 +371,7 @@ impl NetworkRuntime {
         config: &GuestNetworkConfig,
         frames: UnixDatagram,
         ctx: &Ctx,
+        stats: Option<std::path::PathBuf>,
     ) -> SandboxResult<Self> {
         frames
             .set_nonblocking(true)
@@ -351,6 +379,7 @@ impl NetworkRuntime {
                 op: "set the frame channel non-blocking".to_string(),
                 message: error.to_string(),
             })?;
+        let counters = Arc::new(NetworkCounters::default());
         let stack_config = NetStackConfig::new(IpAddr::V4(config.host_ip), config.prefix_len)
             .with_ethernet(config.host_mac)
             .with_mtu(config.mtu);
@@ -360,6 +389,7 @@ impl NetworkRuntime {
                 // The stack sends frames of its own MTU; the receive buffer holds the
                 // largest frame that the guest can send.
                 mtu: MAX_FRAME_BYTES.saturating_sub(ETHERNET_HEADER_LEN),
+                counters: Arc::clone(&counters),
             },
             stack_config,
             config.max_frames_per_service,
@@ -414,6 +444,8 @@ impl NetworkRuntime {
                     thread_ctx,
                     thread_stop,
                     live,
+                    counters,
+                    stats,
                 );
             })
             .map_err(|error| SandboxError::Io {
@@ -441,6 +473,7 @@ impl Drop for NetworkRuntime {
 struct SocketFrames {
     socket: UnixDatagram,
     mtu: usize,
+    counters: Arc<NetworkCounters>,
 }
 
 impl FrameIo for SocketFrames {
@@ -451,12 +484,18 @@ impl FrameIo for SocketFrames {
                 std::io::ErrorKind::ConnectionAborted,
                 "the guest network helper closed the frame channel",
             )),
+            Ok(len) => {
+                self.counters.frames_in.fetch_add(1, Ordering::Relaxed);
+                Ok(len)
+            }
             other => other,
         }
     }
 
     fn write_frame(&mut self, frame: &[u8]) -> std::io::Result<usize> {
-        self.socket.send(frame)
+        let sent = self.socket.send(frame)?;
+        self.counters.frames_out.fetch_add(1, Ordering::Relaxed);
+        Ok(sent)
     }
 
     fn mtu(&self) -> usize {
@@ -522,7 +561,8 @@ impl UdpRelay {
 /// Service the frame channel and every relay until `stop` is set.
 #[allow(
     clippy::needless_pass_by_value,
-    reason = "the network thread owns the poll handles and the config; a borrow cannot cross into it"
+    clippy::too_many_arguments,
+    reason = "the network thread owns the poll handles, the config, the counters and the stats path; a borrow cannot cross into it"
 )]
 fn service_loop(
     mut plane: TapDataPlane<SocketFrames>,
@@ -532,9 +572,12 @@ fn service_loop(
     ctx: Ctx,
     stop: Arc<AtomicBool>,
     live: Arc<AtomicUsize>,
+    counters: Arc<NetworkCounters>,
+    stats: Option<std::path::PathBuf>,
 ) {
     let channel_fd = plane.io().socket.as_raw_fd();
     let mut buffer = vec![0u8; config.relay_buffer_bytes];
+    let mut reported = (u64::MAX, u64::MAX, u64::MAX);
     while !stop.load(Ordering::SeqCst) {
         // Answer the guest on every configured port.
         for (listener, host) in &mut listeners {
@@ -542,6 +585,7 @@ fn service_loop(
                 let Ok(stream) = listener.accept() else {
                     break;
                 };
+                counters.accepted.fetch_add(1, Ordering::Relaxed);
                 if live.load(Ordering::SeqCst) >= config.max_connections {
                     drop(stream);
                     continue;
@@ -557,6 +601,20 @@ fn service_loop(
         if let Err(error) = plane.service(now) {
             tracing::debug!(error = %error, "the guest network stopped");
             break;
+        }
+
+        // A failed link shows its stage in the run directory: no frame from the
+        // guest, no frame to it, or frames with no accepted connection.
+        let snapshot = counters.snapshot();
+        if snapshot != reported {
+            reported = snapshot;
+            if let Some(path) = &stats {
+                let text = format!(
+                    "frames_in={} frames_out={} accepted={}\n",
+                    snapshot.0, snapshot.1, snapshot.2
+                );
+                let _ = std::fs::write(path, text);
+            }
         }
 
         let poll_ms = i32::try_from(config.poll_interval.as_millis()).unwrap_or(i32::MAX);

@@ -97,7 +97,14 @@ struct Session {
     /// The write end of the child's standard input, non-blocking.
     stdin: Option<Arc<OwnedFd>>,
     /// Write readiness of `stdin`, on while bytes are queued.
-    stdin_ready: Arc<FdReadiness>,
+    ///
+    /// The reactor holds this descriptor in its selector. A pipe end stays
+    /// open while any reference to its file remains, so the end of the input
+    /// drops this registration before it waits for the child. Otherwise the
+    /// child never sees end of file (the continuous integration runner showed
+    /// eight children asleep in `read` with no descriptor in the test
+    /// process).
+    stdin_ready: Option<Arc<FdReadiness>>,
     /// The read end of the child's standard output, non-blocking.
     stdout: Arc<OwnedFd>,
     /// Read readiness of `stdout`.
@@ -295,7 +302,7 @@ impl UnpackSessions {
             Session {
                 child,
                 stdin: Some(stdin),
-                stdin_ready,
+                stdin_ready: Some(stdin_ready),
                 stdout,
                 stdout_ready,
                 sequence: Sequence::new(),
@@ -332,9 +339,9 @@ impl UnpackSessions {
                 SequenceCheck::Apply => {}
             }
             session.last_use = self.ctx.clock().now();
-            let (Some(stdin), readiness) = (
+            let (Some(stdin), Some(readiness)) = (
                 session.stdin.as_ref().map(Arc::clone),
-                Arc::clone(&session.stdin_ready),
+                session.stdin_ready.as_ref().map(Arc::clone),
             ) else {
                 return Err(SandboxError::Io {
                     op: "write the unpack chunk".to_string(),
@@ -406,8 +413,12 @@ impl UnpackSessions {
                 format!("the unpack size {size} is not the stream size {next}"),
             ));
         }
-        // Close the write end, so the child reads the end of its input.
+        // Close the write end, so the child reads the end of its input, and
+        // drop the selector registration too: the reactor keeps a reference to
+        // the descriptor's file, and a pipe end stays open while a reference
+        // remains. Without this drop the child waits in `read` for ever.
         drop(session.stdin.take());
+        drop(session.stdin_ready.take());
         self.stage(&upload_id, 1);
         // The idle timeout bounds the wait for the child result. The session is
         // already out of the map, so the idle sweeper cannot end it: without
