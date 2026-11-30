@@ -1,8 +1,9 @@
 # Getting started
 
 Build a Rust view and apply its updates in the browser.
-The local example runs Rust in WebAssembly (Wasm). The server example sends view operations over HTTP.
+The local example runs Rust in WebAssembly (Wasm). The server example sends view operations over Hypertext Transfer Protocol (HTTP).
 The browser runtime applies each operation to the document.
+Use the local project in Mode 1 to run the Rust snippets in this guide.
 
 ## 1. Hello world
 
@@ -15,10 +16,11 @@ use foundation_wasm_ui::{html, App};
 let app = App::new();
 let (ctx, receiver) = app.context();
 
-let _ui = html! { ctx, receiver,
+let view = html! { ctx, receiver,
     <div class="greeting"><h1>"Hello, world"</h1></div>
 };
-app.stabilize();   // builds the nodes and flushes them to JS as operations
+app.mount(view);
+app.stabilize().expect("mount the greeting");
 ```
 
 The runtime sends the queued operations as one frame.
@@ -32,13 +34,14 @@ setter writes, **only that slot** re-renders (one `SetText`, no diffing).
 ```rust
 let (count, set_count) = ctx.signal(0i64);
 
-let _ui = html! { ctx, receiver,
+let view = html! { ctx, receiver,
     <p class="count">"Count: " {count.get()}</p>
 };
-app.stabilize();          // first paint: "Count: 0"
+app.mount(view);
+app.stabilize().expect("mount count 0");
 
 set_count.set(1);
-app.stabilize();          // exactly one SetText("1") — nothing else re-runs
+app.stabilize().expect("show count 1");
 ```
 
 Writes coalesce: several `set()`s before a `stabilize()` flush once, glitch-free.
@@ -85,12 +88,12 @@ let _ui = html! { ctx, receiver,
 };
 ```
 
-**(b) `ctx.callback`** — use a callback for events that carry no value (clicks,
-load/error). It registers a closure and returns a `Callback`:
+Use `ctx.callback` for events such as a click. It registers a closure and returns a `Callback`.
 
 ```rust
 let (count, set_count) = ctx.signal(0i64);
-let inc = ctx.callback(move |_event| set_count.set(count.get() + 1));
+let click_count = count.clone();
+let inc = ctx.callback(move |_event| set_count.set(click_count.get() + 1));
 let _ui = html! { ctx, receiver, <button primal:onclick={inc}>"+1"</button> };
 ```
 
@@ -157,11 +160,16 @@ use foundation_wasm_ui::{html, SharedInstructionReceiver};
 
 fn counter(ctx: &Context, rcv: &SharedInstructionReceiver) -> Html {
     let (count, set_count) = ctx.signal(0i64);
-    let inc = ctx.callback(move |_| set_count.set(count.get() + 1));
+    let click_count = count.clone();
+    let inc = ctx.callback(move |_| set_count.set(click_count.get() + 1));
     html! { ctx, rcv, <button primal:onclick={inc}>"Count: " {count.get()}</button> }
 }
 
-let _ui = html! { ctx, receiver, <div>{counter(&ctx, &receiver)}</div> };
+let view = html! { ctx, receiver,
+    <div><Fragment>{counter(&ctx, &receiver)}</Fragment></div>
+};
+app.mount(view);
+app.stabilize().expect("mount the counter");
 ```
 
 For ready-made headless primitives (button, dialog, select, field, …), use
@@ -177,81 +185,118 @@ above is the same for both; only the delivery path changes.
 
 ### Mode 1: WASM in the browser (client-side)
 
-Your Rust compiles to `.wasm`, loaded by the browser. The `App` runs directly in
-the WASM sandbox — `stabilize()` flushes generated operations to the JS runtime, which
-applies them to the live DOM. **No `<mount-stream>` needed.** The WASM binary
-talks straight to `foundation-wasm-ui.js`.
+The browser loads your compiled Rust module. The Rust application mounts one counter.
+The runtime sends each update to the browser's frame reader.
 
-**The HTML page:**
+#### Create the local project
+
+Run these commands from the framework checkout. Use the new directory that the commands print.
+
+```sh
+framework="$PWD"
+project="$(mktemp -d)" && cd "$project" && mkdir src site && {
+  cp "$framework/rust-toolchain.toml" .
+  cp "$framework"/backends/foundation_wasm_ui/runtimes/*.js site/
+  cp "$framework/backends/foundation_wasm/runtime/foundation-wasm.js" site/
+  cat > Cargo.toml <<EOF
+[package]
+name = "myapp"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.uat]
+inherits = "release"
+
+[dependencies]
+foundation_signals = { path = "$framework/backends/foundation_signals" }
+foundation_ui_traits = { path = "$framework/backends/foundation_ui_traits" }
+foundation_wasm = { path = "$framework/backends/foundation_wasm", features = ["web"] }
+foundation_wasm_ui = { path = "$framework/backends/foundation_wasm_ui" }
+EOF
+  printf 'Project directory %s\n' "$project"
+}
+```
+
+#### Mount the counter from Rust
+
+Save this as `src/lib.rs`. The host calls the exported function `myapp` once.
+
+```rust
+use std::cell::RefCell;
+
+use foundation_wasm_ui::{html, install_app_bridge, App};
+
+thread_local! {
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn myapp() {
+    let app = App::new();
+    install_app_bridge(&app);
+    let (ctx, receiver) = app.context();
+
+    let (count, set_count) = ctx.signal(0i64);
+    let click_count = count.clone();
+    let inc = ctx.callback(move |_| set_count.set(click_count.get() + 1));
+    app.mount(html! { ctx, receiver,
+        <button id="local-count" primal:onclick={inc}>"Count: " {count.get()}</button>
+    });
+    app.stabilize().expect("mount the local counter");
+    APP.replace(Some(app));
+}
+```
+
+The count slot reads the original getter. The callback owns the cloned getter.
+The event bridge connects browser clicks to the Rust callback. The thread-local variable keeps the application alive after `myapp` returns.
+
+#### Load the module in the page
+
+Save this as `site/index.html`. The page installs the frame reader before it calls the Rust export.
 
 ```html
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My App</title>
+  <meta charset="utf-8">
+  <title>Local counter</title>
 </head>
 <body>
   <script type="module">
-    // The generated init() wrapper fetches the WASM, instantiates it, and wires
-    // the EWF1 frame reader for the live document.
-    import { init } from './myapp.js';
+    import { FoundationWasm } from "./foundation-wasm.js";
+    import * as ui from "./foundation-wasm-ui.js";
+    import { installFrameRuntime } from "./foundation-ui-frames.js";
 
-    await init();   // ← fetches .wasm, boots runtime, wires DOM, runs Rust entrypoint
+    const host = new FoundationWasm();
+    const dom = new ui.DomHeap({ window, document });
+    const abi = { ...host.web_abi, ...ui.domAbi(host, dom) };
+    const response = await fetch("./myapp.wasm");
+    if (!response.ok) throw new Error("Cannot load myapp.wasm: " + response.status);
+    const { instance } = await WebAssembly.instantiateStreaming(response, { abi });
+    host.init(instance);
+    installFrameRuntime(ui);
+    ui.registerWasmApp(host);
+    instance.exports.myapp();
   </script>
 </body>
 </html>
 ```
 
-**The Rust entrypoint** (`src/lib.rs`):
+Build and serve the example from its project directory.
 
-```rust
-use foundation_wasm_ui::{html, App};
-use foundation_macros::wasm_bin;
-
-// The #[wasm_bin] attribute marks this as a main-thread WASM entrypoint.
-// ewe-wasm-bundle generates the JS wrapper that calls `myapp()`.
-#[wasm_bin]
-pub fn myapp() {
-    let app = App::new();
-    let (ctx, receiver) = app.context();
-
-    let (count, set_count) = ctx.signal(0i64);
-    let inc = ctx.callback(move |_| set_count.set(count.get() + 1));
-
-    // mount() appends the tree to <body> — no <mount-stream> needed,
-    // the WASM runtime applies operations directly to the live document.
-    app.mount(html! { ctx, receiver,
-        <button primal:onclick={inc}>"Count: " {count.get()}</button>
-    });
-    app.stabilize();
-}
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --profile uat --target wasm32-unknown-unknown
+target="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+cp "$target/wasm32-unknown-unknown/uat/myapp.wasm" site/
+python3 -m http.server 8182 --bind 127.0.0.1 --directory site
 ```
 
-**What files the browser needs:**
-
-| File | Where it comes from | Purpose |
-|------|---------------------|---------|
-| `index.html` | you write it | Bootstrap page |
-| `myapp.wasm` | `ewe-wasm-bundle build` output | Your compiled Rust |
-| `myapp.js` | generated by `ewe-wasm-bundle` | WASM loader + `init()` |
-| `foundation-wasm-ui.js` | `backends/foundation_wasm_ui/runtimes/` or `embedded` module | DOM runtime (applicator, events, `registerWasmApp`) |
-| `foundation-wasm.js` | `backends/foundation_wasm/runtime/` or `embedded` module | Core ABI (memory, transport, `FoundationWasm`) |
-
-Serve them all from the same directory (or adjust paths). The bundler copies the
-runtime assets automatically.
-
-**How `init()` works:**
-
-The generated wrapper handles the full boot sequence:
-1. Fetches `myapp.wasm` and instantiates it with `FoundationWasm`'s `web_abi`
-2. Binds the WASM instance to the runtime (`rt.init(instance)`)
-3. Installs the EWF1 frame reader and connects it to WebAssembly
-4. Calls your Rust entrypoint (`instance.exports.myapp()`)
-
-Each successful flush from `App::new()` sends one bare EWF1 frame.
-The wrapper installs the reader before the Rust entry point runs.
+Open [the local counter](http://127.0.0.1:8182/). The button shows **Count: 0**.
+Click the button once. It shows **Count: 1**.
 
 ### Mode 2: Native server streams to the browser (fullstack)
 
@@ -265,11 +310,10 @@ Run these commands from the framework checkout. Choose a new directory for the e
 
 ```sh
 framework="$PWD"
-mkdir -p /path/to/tea-mounts/src /path/to/tea-mounts/site
-cd /path/to/tea-mounts
-cp "$framework/rust-toolchain.toml" .
-cp "$framework"/backends/foundation_wasm_ui/runtimes/*.js site/
-cat > Cargo.toml <<EOF
+project="$(mktemp -d)" && cd "$project" && mkdir src site && {
+  cp "$framework/rust-toolchain.toml" .
+  cp "$framework"/backends/foundation_wasm_ui/runtimes/*.js site/
+  cat > Cargo.toml <<EOF
 [package]
 name = "tea-mounts"
 version = "0.1.0"
@@ -285,6 +329,8 @@ foundation_ui_runtime = { path = "$framework/backends/foundation_ui_runtime" }
 foundation_ui_traits = { path = "$framework/backends/foundation_ui_traits" }
 foundation_wasm_ui = { path = "$framework/backends/foundation_wasm_ui" }
 EOF
+  printf 'Project directory %s\n' "$project"
+}
 ```
 
 #### Add the page

@@ -224,11 +224,6 @@ frames.receive(builder.asUint8Array());
 Only `AttachState` writes the reserved `primal::state` attribute. It copies the signer's bytes to the specified element.
 The browser uses unpadded base64url so the attribute can carry any byte sequence.
 
-The browser test applies the shared operations as individual rows and as one column batch.
-It compares the resulting nodes, properties and registry entries.
-The suite also checks all message forms and the receiving view.
-See the [legacy parity record](../../specifications/completed/69-foundation-ui-v2/features/12-legacy-wire-retirement/feature.md#verification-record).
-
 [Wire format and Rust writer](../foundation_ui_wire/README.md) · [frame application guide](docs/server-and-protocols.md)
 
 ### Dispose a local Rust scope when a frame removes its node
