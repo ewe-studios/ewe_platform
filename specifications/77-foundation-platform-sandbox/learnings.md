@@ -1924,3 +1924,16 @@ code 1 before `exec`, and the probe read empty output.
 **Rule.** Read the parent PID before the fork and compare the child's `getppid`
 with it. A different parent means the parent died before the parent-death
 signal was set. Never use PID 1 as the marker of a dead parent.
+
+## 35. A bind mount names the mounted path, not the file system type (2026-11-30)
+
+The guest root set-up bind-mounted the kernel file systems with sources
+`"proc"`, `"sysfs"` and `"dev"`. A bind mount needs the mounted source path.
+`proc` and `dev` resolved under the guest working directory `/`, but `sysfs`
+gave `/sysfs`, which does not exist. The mount failed with `ENOENT`, and every
+`Prepare` failed with `root_setup_failed: kernel file system mount at
+/run/ewe/root/sys`.
+
+**Rule.** A bind mount names `/proc`, `/sys` and `/dev`. A fake-mount test can
+encode a wrong source and still pass, because it never calls the kernel. The
+end-to-end run is the proof for a mount call.
