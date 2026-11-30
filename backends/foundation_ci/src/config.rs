@@ -31,6 +31,8 @@ pub struct Settings {
     /// Retain up to 8 KiB per diagnostic line by default.
     pub failure_line_bytes: usize,
     pub timeout_minutes: usize,
+    /// The longest a doc-test waits for Cargo's build-unit locks, in seconds.
+    pub rustdoc_lock_timeout_seconds: u64,
     pub container_options: String,
     pub env: BTreeMap<String, String>,
     pub wasm_expect_error: Option<ExpectedError>,
@@ -60,6 +62,7 @@ impl Default for Settings {
             failure_lines: 200,
             failure_line_bytes: 8192,
             timeout_minutes: 60,
+            rustdoc_lock_timeout_seconds: crate::rustdoc_lock::DEFAULT_LOCK_TIMEOUT_SECONDS,
             container_options: String::new(),
             env: BTreeMap::new(),
             wasm_expect_error: None,

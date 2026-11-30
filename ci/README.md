@@ -66,6 +66,15 @@ make ci-package PACKAGE=foundation_ai STEP=test
 The toolchain is pinned in `rust-toolchain.toml`. Bump it deliberately, and
 run the affected packages when you do.
 
+A doc-test runs `rustdoc --test` after the build phase, when Cargo has released
+its build locks. Cargo takes the build-directory lock exclusively for a build,
+so a second worktree can replace the `--extern` files that rustdoc reads. For
+the test step, the runner sets `RUSTDOC` to itself. The wrapper holds a shared
+lock on the build directory and an exclusive lock on each build unit while
+rustdoc runs. A concurrent build in the shared target then waits instead of
+replacing the inputs. The wait is bounded by `rustdoc-lock-timeout-seconds` in
+`[defaults]` (600 seconds). See `foundation_ci::rustdoc_lock`.
+
 To run exactly what CI runs, in the same environment, use the image:
 
 ```sh

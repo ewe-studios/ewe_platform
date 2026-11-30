@@ -486,6 +486,7 @@ impl PackageRun<'_> {
         &self,
         command: ProcessCommand,
         deny: bool,
+        step: &str,
     ) -> Result<(ProcessCommand, String), TaskError> {
         let mut cmd = command.current_dir(&self.ws.command_root);
         for (key, value) in self.settings.platform_env(self.os) {
@@ -495,6 +496,9 @@ impl PackageRun<'_> {
         }
         if deny {
             cmd = cmd.env("RUSTFLAGS", "-D warnings");
+        }
+        if step == "test" {
+            cmd = self.wrap_doctest_rustdoc(cmd)?;
         }
         let label = shlex::try_join(
             std::iter::once(&cmd.program)
@@ -508,6 +512,52 @@ impl PackageRun<'_> {
         Ok((cmd, label))
     }
 
+    /// Point `rustdoc` at this binary, so a doc-test holds the Cargo
+    /// build-directory and build-unit locks while it reads its inputs. See
+    /// [`crate::rustdoc_lock`].
+    fn wrap_doctest_rustdoc(&self, cmd: ProcessCommand) -> Result<ProcessCommand, TaskError> {
+        use crate::rustdoc_lock::{LOCK_TIMEOUT, REAL_RUSTDOC};
+        let wrapper = std::env::current_exe().map_err(TaskError::operation)?;
+        Ok(cmd
+            .env("RUSTDOC", wrapper)
+            .env(REAL_RUSTDOC, self.real_rustdoc()?)
+            .env(
+                LOCK_TIMEOUT,
+                self.settings.rustdoc_lock_timeout_seconds.to_string(),
+            ))
+    }
+
+    /// The rustdoc that the wrapper must run. A runner that already resolved
+    /// the real rustdoc wins, so a nested run does not wrap the wrapper. Then
+    /// the caller's `RUSTDOC`, unless it points at this binary. Otherwise ask
+    /// the pinned toolchain.
+    fn real_rustdoc(&self) -> Result<std::ffi::OsString, TaskError> {
+        use crate::rustdoc_lock::{resolve_real_rustdoc, REAL_RUSTDOC};
+        let wrapper = std::env::current_exe().map_err(TaskError::operation)?;
+        if let Some(value) = resolve_real_rustdoc(
+            self.env.get(REAL_RUSTDOC),
+            self.env.get("RUSTDOC"),
+            &wrapper,
+        ) {
+            return Ok(value);
+        }
+        let output = std::process::Command::new("rustup")
+            .args(["which", "rustdoc"])
+            .current_dir(&self.ws.root)
+            .output();
+        if let Ok(output) = output {
+            if output.status.success() {
+                if let Ok(text) = String::from_utf8(output.stdout) {
+                    let text = text.trim();
+                    if !text.is_empty() {
+                        return Ok(text.into());
+                    }
+                }
+            }
+        }
+        Ok("rustdoc".into())
+    }
+
     async fn run_command(
         &self,
         entry: CommandStep,
@@ -515,7 +565,7 @@ impl PackageRun<'_> {
         mode: &str,
         deadline: std::time::Instant,
     ) -> Result<(Option<Report>, bool), TaskError> {
-        let (cmd, label) = self.prepare_command(entry.cmd, entry.deny)?;
+        let (cmd, label) = self.prepare_command(entry.cmd, entry.deny, step)?;
         if self.github {
             println!("::group::{step}: {label}");
         } else {
