@@ -13,7 +13,7 @@ For WASI, use the [host module](../../src/wasi_host.rs) and the matching preview
 A transport envelope holds the message header and payload. The protocol identifier selects the handler that interprets the payload.
 Keep bytes borrowed from guest memory inside the handler call. Copy bytes that must survive host acknowledgement.
 For a sequence of chunks, use the [stream API](../../src/stream.rs). Keep the stream identifier and sequence with each send.
-See the [stream example](../../integration/test/f28-stream-e2e.test.js) for chunk delivery and completion.
+See the [guest stream operations](../../src/stream.rs) for chunk delivery and completion.
 
 Use the [scheduling guide](../../docs/cooperative-scheduling-and-retry.md) when an operation waits or needs a retry.
 A host message can carry a user interface frame. The [wire manual](../../../foundation_ui_wire/doc/index.md) defines that payload.
@@ -22,4 +22,4 @@ A host message can carry a user interface frame. The [wire manual](../../../foun
 
 Use `WasmBinGenerator::new` to discover a crate's Wasm entry points.
 Inspect `plan()` before you write files. Use `generate()` to apply the plan.
-See the [public generator](../../src/build_tools/mod.rs) and [generator examples](../../tests/build_tools_tests.rs).
+See the [public generator](../../src/build_tools/mod.rs).

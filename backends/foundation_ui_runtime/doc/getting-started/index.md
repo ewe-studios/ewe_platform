@@ -17,6 +17,27 @@ Declare a label and a named child in your view. Keep the same name on each repla
 Add direct dependencies on `foundation_context`, `foundation_ui_runtime`, `foundation_ui_traits`, and `foundation_ui_wire`. The template macro uses the traits crate.
 Enable `action-server` for `foundation_ui_runtime` in this example.
 
+Create a directory for the example. Copy the framework checkout's `rust-toolchain.toml` into it.
+Replace `/path/to/ewe_platform` with your checkout location. Save this manifest as `Cargo.toml`.
+
+```toml
+[package]
+name = "first-ui-runtime"
+version = "0.1.0"
+edition = "2024"
+
+[profile.uat]
+inherits = "dev"
+
+[dependencies]
+foundation_context = { path = "/path/to/ewe_platform/backends/foundation_context" }
+foundation_ui_runtime = { path = "/path/to/ewe_platform/backends/foundation_ui_runtime", features = ["action-server"] }
+foundation_ui_traits = { path = "/path/to/ewe_platform/backends/foundation_ui_traits" }
+foundation_ui_wire = { path = "/path/to/ewe_platform/backends/foundation_ui_wire" }
+```
+
+Save this program as `src/main.rs`.
+
 ```rust
 use foundation_context::Ctx;
 use foundation_ui_runtime::action::{prepare_messages, ActionResult, Context, Interaction};
@@ -83,11 +104,4 @@ The leading `#` selects a portable element identifier. A plain string uses the b
 The swap targets `entry-count` in the receiving view. The separate label stays in place.
 [Named target implementation](../../src/view/render.rs) · [Todo update](../../../../examples/ui_todo/src/shared/mod.rs)
 
-Enable `action-server` for a server adapter. The integration tests exercise the same public registry, dispatcher and placement calls.
-
-```sh
-cargo test --locked --profile uat -p foundation_ui_runtime --features action-server --test integration view_macro_tests
-```
-
-Check that the selector case recognizes portable names and that the dispatcher returns both placement operations in one frame.
-[Template and dispatch checks](../../tests/view_macro_tests.rs)
+Run `cargo run --profile uat`. The program exits successfully when the only queued swap updates `entry-count` to `1`.

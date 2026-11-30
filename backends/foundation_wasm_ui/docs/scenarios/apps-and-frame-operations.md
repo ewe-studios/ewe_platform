@@ -1,47 +1,29 @@
 # Application setup and frame operations
 
-Run these commands from the repository root.
-
-```sh
-cargo test --locked --profile uat -p foundation_wasm_ui --test app_tests --test theme_tests --test html_macro_tests
-node --test backends/foundation_wasm_ui/integration/test/retired-operations.test.js
-```
-
-Run the complete JavaScript suite from a clean checkout. The script builds the dynamic WebAssembly module before the tests start.
-
-```sh
-bash backends/foundation_wasm_ui/integration/test-all.sh
-```
+Follow the [browser application guide](../getting-started.md) to mount a Rust view.
+For a server-owned view, run the [item router](../getting-started.md#mode-2-native-server-streams-to-the-browser-fullstack).
+The router sends one complete snapshot and can send later frames on a separate feed.
 
 ## Install a theme before building content
 
-The [theme fixture](../../tests/theme_tests.rs) uses `theme!` and installs the result on the app.
-It checks the CSS in the app, the generated tokens, and the queued instructions for the document head.
+Pass the generated theme to the application before you mount its first view.
+The browser uses its stylesheet when the view appears.
+See [theme setup](../theming.md) and the [shared Todo theme](../../../../examples/ui_todo/src/theme.rs).
 
 ## Mount content before a script
 
-The [mount fixture](../../tests/app_tests.rs) mounts content first and a script second.
-It checks that the two frames append to the body in the same order.
-A separate test verifies that a mounted element uses the reserved body target.
+Create named elements before a script reads them. Put a scoped script inside its owner.
+The island in the [complete item example](../getting-started.md#add-the-page) reads its local badge when the island connects.
+It changes the badge from **Local label** to **Island ready**.
 
 ## Toggle a signal from a button
 
-The [button fixture](../../tests/html_macro_tests.rs) gets the callback identifier from the rendered operation.
-It sends two clicks without a value and checks both signal states.
+Read the signal in the slot that shows its value. Bind the button to a setter.
+Call the normal application flush to send the resulting text change.
+See the [event and signal guide](../reactivity-and-events.md) for the mounting code.
 
 ## Preserve the effect of retired operations
 
-[The frame test](../../integration/test/retired-operations.test.js) uses the 19 current binary fixtures.
-It checks the document structure, text, attributes, event listeners, style, and node registry.
-It also checks that the current frame reports no errors.
-
-The [expected results](../../integration/fixtures/frames/legacy-operation-snapshots.json) come from the old applicator at the parent of `dd15675cf`.
-The [old parity test](https://github.com/ewe-studios/ewe_platform/blob/f7cdbdb498c0b19d71c064a6964db93442a9655d/backends/foundation_wasm_ui/integration/test/frames-parity.test.js) passes all 19 operation cases before export.
-The current test compares the active wire results to those snapshots.
-The repository does not need the retired encoder or frame files to run the test.
-
-The retired Arrow, JSON, and columnar formats have their own parser and layout tests.
-Those layouts do not apply to the current frame format.
-The [wire fixtures](../../../foundation_ui_wire/tests/fixtures_tests.rs) cover current operation forms and malformed input.
-The [frame application tests](../../integration/test/frames-apply.test.js) cover current shared rows and columns.
-The old size benchmarks measure an obsolete encoder comparison.
+Send the current shared operations for element creation, placement, text, properties, and events.
+Send table data through the data fields. Render operations use the current binary frame, not the retired operation representations.
+Inspect the [wire writer example](../../../foundation_ui_wire/examples/frame_writer.rs) and [frame reader](../../runtimes/foundation-ui-frames.js).

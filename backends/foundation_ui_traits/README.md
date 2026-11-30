@@ -199,9 +199,7 @@ it exists only for codegen, not for hand-written use.
 ## Verify the public types
 
 ```sh
-cargo test -p foundation_ui_traits --profile uat
 cargo run -p foundation_wasm_ui --profile uat --example protocol_migration
 ```
 
-The first command checks markup, names and the removal of the old operation type.
-The second shows a host that writes and reads a frame through the current protocol.
+This example shows a host that writes and reads a frame through the current protocol.

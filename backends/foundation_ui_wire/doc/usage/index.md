@@ -7,7 +7,7 @@
 Build a `MessageT` for each step in order. Select `ClientCaps` for the web or native receiver.
 Use `StreamSequencer` to generate the next header and set the request acknowledgement.
 Pass a `WriterConfig` to `write_messages`. Inspect the report for removed or replaced operations.
-[Writer](../../src/writer/mod.rs) · [Writer round trips](../../tests/writer_roundtrip_tests.rs)
+[Writer](../../src/writer/mod.rs) · [public writer example](../../examples/frame_writer.rs)
 
 Use the [vocabulary example](../../examples/vocabulary.rs) to inspect the accepted property types and shared or web forms.
 Use a portable selector for a shared named placement. Write the selector kind and its text into `TargetSelectorT`.

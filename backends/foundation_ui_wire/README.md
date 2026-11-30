@@ -160,7 +160,7 @@ html! {
 A `ColumnarBatch` carries multiple shared operations in parallel vectors. Each row uses the numeric tag from `UiOperation`.
 The writer aligns numeric columns to eight-byte boundaries in the frame.
 Use `create_aligned_vector` when you build these vectors directly with a FlatBuffers builder.
-The [operation schema](schema/ops.fbs) gives the exact field layout and union order. The [fixture writer](tests/fixtures_tests.rs) builds a three-row batch.
+The [operation schema](schema/ops.fbs) gives the exact field layout and union order. The [frame schema](schema/frame.fbs) defines the containing message.
 
 ## Write an update for a client
 
@@ -181,8 +181,6 @@ It checks the text reply, the batch sequence, the alignment and the decoded rows
 
 ```sh
 cargo run --locked -p foundation_ui_wire --profile uat --example frame_writer
-cargo test --locked -p foundation_ui_wire --profile uat --test integration fixtures_match_built_values
-mise run ui-wire:test-ts
 ```
 
 ## Write a wire message by hand
@@ -282,32 +280,12 @@ A borrowed operation preserves an unfamiliar numeric tag. Its known typed access
 Unpacking maps it to the empty union member (`NONE`). Other known fields in the same message remain readable.
 Append new fields and union members. Preserve released field positions and numeric tags.
 
-## Write and update fixtures
+## Check a written frame
 
-A **fixture** is a checked-in binary with known inputs and expected fields. Rust writes the bytes. TypeScript reads those same files through the bundled browser module.
-
-| Fixture files in [fixtures/](fixtures/) | What they exercise |
-|---|---|
-| `frame_ops_counter.bin`, `frame_ops_all_forms.bin` | One text change and the 31 original operation forms. |
-| `frame_columnar_3rows.bin`, `frame_data_table.bin` | Aligned numeric vectors and typed application data. |
-| `frame_error.bin`, `frame_state_expired.bin`, `caps_actions.bin` | Action failure, expired state and advertised server actions. |
-| `action_increment.bin`, `hello_web.bin`, `state_counter.bin` | Action with embedded state, stream handshake and the separate state envelope. |
-| `state_counter_custom.json`, `frame_state_custom.bin`, `action_increment_custom.bin` | A custom signer’s JSON wrapper, identical attachments on nodes 40 and 42, and the exact bytes returned by node 42. |
-| `frame_unknown_op.bin` | An unknown tag alongside a valid operation payload. |
-
-1. Add a deterministic value and filename to [fixtures_tests.rs](tests/fixtures_tests.rs). Use generated types and explicit identifiers.
-2. Call `finish_frame` to write a frame. Call `finish_signed_state` for an `EWS1` sample.
-   Use the signer for other state formats. Use the aligned builder for columnar data.
-3. Add assertions in [fixtures.test.mjs](tests/ts/fixtures.test.mjs) for the decoded fields. Use JavaScript `bigint` for 64-bit integer assertions.
-4. Write the fixture files once. Inspect the changed filenames. Run the tests again with updates off.
-
-```bash
-UPDATE_FIXTURES=1 cargo test -p foundation_ui_wire --profile uat --test integration fixtures_match_built_values
-cargo test -p foundation_ui_wire --profile uat
-mise run ui-wire:test-ts
-```
-
-Ordinary Rust runs compare the rebuilt bytes with the recorded bytes. Commit the fixtures and both sets of assertions together.
+Start with the [public writer example](examples/frame_writer.rs). It builds a reply, reads it back, and checks the text, header, and alignment.
+Use `finish_frame` for application frames. Use `finish_signed_state` for the separate `EWS1` format.
+Compare expected values through the typed read methods before you connect a new renderer.
+See the [operation schema](schema/ops.fbs) for the order and type of each field.
 
 ## Generate bindings after a schema change
 
@@ -342,31 +320,17 @@ The example validates a padding value against vocabulary version 1.
 It converts a text update to a shared form and an attribute update to a web form.
 It then checks each form against the native and web mount surfaces.
 
-Regenerate the JavaScript vocabulary after a change to its Rust tables. Run all vocabulary tests to check the result.
+Regenerate the JavaScript vocabulary after a change to its Rust tables. Check the generated module syntax.
 
 ```sh
-UPDATE_FIXTURES=1 cargo test -p foundation_ui_wire --profile uat --test integration vocab_js_tests::js_file_matches_tables
-cargo test -p foundation_ui_wire --profile uat --test integration vocab_
 node --check backends/foundation_wasm_ui/runtimes/foundation-ui-vocab.js
 ```
 
-## Native renderer fixtures
+## Inspect a native renderer operation
 
-The `reference` feature enables a Rust node store for conformance tests.
-The Swift and Kotlin renderer tests read the same files from `fixtures/native/`.
-Each binary input has an expected node tree, reports, commands and state length in a JSON file.
-Compare parsed JSON values so object key order does not affect the result.
-
-The tree fixture renders a stack, a label, and a button with signed state.
-Its columnar counterpart uses the same rows. Both must produce the same tree.
-Apply the mixed, replacement, and behaviour fixtures after the tree. Apply the unknown-kind fixture to an empty store.
-
-```sh
-cargo test -p foundation_ui_wire --features reference --profile uat reference_tests
-```
-
-To update the snapshots after an intentional change, set `UPDATE_FIXTURES=1` for this command.
-Review the JSON and commit the binary inputs with their snapshots.
+The `reference` feature provides a Rust tree that can apply native operations. Use it to inspect the resulting structure and reports.
+Apply shared row and column forms in their message order. Both forms should produce the same tree.
+See the [reference reader](src/reference) and [writer example](examples/frame_writer.rs).
 
 ### Construct a text update by hand
 
@@ -421,7 +385,7 @@ Use `StreamFrameWriter::raw(writer)` for an initial view.
 
 Vocabulary 9 adds an optional `ActionInput.json` byte vector. It carries UTF-8 JavaScript Object Notation (JSON).
 Set `value` for text. A quoted text value keeps its quotes. Missing text becomes the empty string for a text handler.
-For a structured request, omit `value` and set `json`. The [structured request fixture](fixtures/action_structured.bin) uses this payload.
+For a structured request, omit `value` and set `json`. The payload contains the input fields encoded as bytes.
 
 ```json
 {"list":{"id":7},"title":"Buy milk"}
@@ -441,6 +405,4 @@ WebSocket carries the request on the open socket. Other live transports send an 
 Version 11 adds a shared text property named `ID`.
 Placement uses `Id` for one name, `TypedId` for a tag and name, and `View` for a registered view.
 The `Receiving` selector appends to the receiving view. A `FullView` placement replaces that view's contents.
-The captured count frame in `fixtures/native/portable_count.bin` comes from the running Todo Server.
-The browser, iOS, and Android tests apply these same bytes. To update the capture, build the example server.
-Then run `UPDATE_FIXTURES=1 node --test examples/ui_todo/tests/shared-connections.test.mjs`.
+Run the [Todo server](../../examples/ui_todo/README.md#run-the-example) and request `/open-count`. The route sends the same shared view format to browser and mobile renderers.

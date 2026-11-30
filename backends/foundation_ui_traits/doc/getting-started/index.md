@@ -15,6 +15,24 @@ Use the following smaller example to construct a tree directly without a rendere
 
 Use `IntoHtml` to turn values into the tree a component or view returns.
 
+Create a directory for the example. Copy the framework checkout's `rust-toolchain.toml` into it.
+Replace `/path/to/ewe_platform` with your checkout location. Save this manifest as `Cargo.toml`.
+
+```toml
+[package]
+name = "first-ui-traits"
+version = "0.1.0"
+edition = "2024"
+
+[profile.uat]
+inherits = "dev"
+
+[dependencies]
+foundation_ui_traits = { path = "/path/to/ewe_platform/backends/foundation_ui_traits" }
+```
+
+Save this program as `src/main.rs`.
+
 ```rust
 use foundation_ui_traits::{Html, IntoHtml};
 
@@ -31,11 +49,5 @@ fn main() {
 ```
 
 A vector becomes a tagless group. A numeric child becomes text.
-Run the conversion and serialization examples from the repository root.
 
-```sh
-cargo test --locked --profile uat -p foundation_ui_traits --test html_tests
-cargo test --locked --profile uat -p foundation_ui_traits --test markup_tests
-```
-
-Check the [conversion cases](../../tests/html_tests.rs) and [serialized markup cases](../../tests/markup_tests.rs).
+Run `cargo run --profile uat`. The program exits successfully when the group contains `Field notes` and `2`.

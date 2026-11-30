@@ -16,6 +16,24 @@ The sample below lets you inspect the stylesheet before you package it.
 
 Define one color in light and dark appearance. Add a spacing token and inspect the generated declaration.
 
+Create a directory for the example. Copy the framework checkout's `rust-toolchain.toml` into it.
+Replace `/path/to/ewe_platform` with your checkout location. Save this manifest as `Cargo.toml`.
+
+```toml
+[package]
+name = "first-theme"
+version = "0.1.0"
+edition = "2024"
+
+[profile.uat]
+inherits = "dev"
+
+[dependencies]
+foundation_theme = { path = "/path/to/ewe_platform/backends/foundation_theme" }
+```
+
+Save this program as `src/main.rs`.
+
 ```rust
 use foundation_theme::Theme;
 
@@ -31,11 +49,5 @@ fn main() {
 ```
 
 Add the output as a stylesheet or pass the theme to `App::theme` in the browser runtime.
-Run the [theme cases](../../tests/theme_tests.rs) from the repository root.
 
-```sh
-cargo test --locked --profile uat -p foundation_theme --test theme_tests
-cargo test --locked --profile uat -p foundation_theme --features native-manifest --test theme_tests native_manifest_uses_the_same_tokens_in_both_appearances
-```
-
-The first command checks web properties, utilities, and dark values. The second checks the matching native color and spacing entries.
+Run `cargo run --profile uat`. The stylesheet contains `--color-primary: #3b82f6;` and `--spacing-md: 16px;`.

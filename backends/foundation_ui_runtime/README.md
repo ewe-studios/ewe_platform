@@ -102,7 +102,7 @@ Use `from_key_ring` to issue with the current key and accept a previous key duri
 Use separate keys for separate purposes. `Ctx::try_host()` reports an error when it cannot obtain entropy.
 Choose the compact WebAssembly host backend that matches the embedding application. Fixed seeds are for tests.
 
-The [protected-route tests](tests/protected_route_tests.rs) show session lookup and signing on separate page and submit requests.
+Use the [request context](src/action/context.rs) for separate page and submit requests.
 
 ## Format and verification
 
@@ -113,15 +113,6 @@ The older `EWS1` fixtures remain readable through the wire crate’s independent
 
 A signed row identifier tells the handler which row to load. The application checks current permissions and decides whether stale state is acceptable.
 The signer can also protect a complete counter value when the application chooses that policy.
-
-The [application signer test](tests/signer_context_tests.rs) signs a readable counter in a JSON wrapper.
-Its [shared fixture](../foundation_ui_wire/fixtures/state_counter_custom.json) contains the exact bytes used in the wire tests.
-
-```sh
-cargo test -p foundation_ui_runtime -p foundation_ui_wire --profile uat
-cargo test -p foundation_compact --features crypto-chacha --profile uat
-node --test backends/foundation_compact/tests/wasm_hosts/crypto.test.mjs
-```
 
 ## Register and run an action
 
@@ -261,10 +252,10 @@ Use `view::mount` to attach a pure tree below an existing parent.
 use foundation_ui_runtime::{html_add, html_remove};
 use foundation_ui_runtime::action::{ActionResult, Context};
 
-fn update_rows(ctx: &Context, list: u32, old_row: u32) -> ActionResult {
+fn update_rows(ctx: &Context) -> ActionResult {
     let out = ctx.receiver();
-    html_remove! { old_row, ctx, out }?;
-    html_add! { list, ctx, out, <Text>Buy milk</Text> }?;
+    html_remove! { "#old-row", ctx, out }?;
+    html_add! { "#todo-list", ctx, out, <Text id="milk-row">Buy milk</Text> }?;
     Ok(())
 }
 ```
@@ -284,7 +275,7 @@ Install a `view::TokenTable` in the context when templates use named color or fo
 Build one dispatcher at startup. Pass the caller’s context on each request.
 The hello reply advertises callable server actions for the client’s surface. Keep the accepted connection for that stream.
 
-This example sends a hello followed by a stateless action. The action returns the `MessagePack` value `true` to node 42.
+This transport adapter sends a hello followed by a stateless action. The renderer supplies the triggering node handle. The action returns the `MessagePack` value `true` to that control.
 
 ```rust
 use std::sync::Arc;
@@ -313,8 +304,7 @@ fn encode(request: FrameRequestT, stream: u64, sequence: u64) -> Vec<u8> {
     finish_frame(&frame).unwrap()
 }
 
-#[foundation_core::valtron::valtron]
-async fn main() {
+async fn dispatch_confirm(trigger: u32) {
     let ctx = Ctx::try_host().unwrap();
     let mut registry = ActionRegistry::new();
     registry.register(confirm).unwrap();
@@ -335,7 +325,7 @@ async fn main() {
 
     let mut action = ActionRequestT::default();
     action.action = Some("server:confirm".into());
-    action.node_id = 42;
+    action.node_id = trigger;
     let mut request = FrameRequestT::default();
     request.action = Some(Box::new(action));
     let input = encode(request, connection.stream_id(), 1);
@@ -343,7 +333,7 @@ async fn main() {
     let frame = read_frame(&reply, &WireLimits::default()).unwrap();
     let result = frame.kind_as_frame_message().unwrap();
     assert_eq!(result.ack(), 1);
-    assert_eq!(result.messages().unwrap().get(0).data().unwrap().target_node(), 42);
+    assert_eq!(result.messages().unwrap().get(0).data().unwrap().target_node(), trigger);
 }
 ```
 
@@ -355,8 +345,10 @@ A persistent host can keep one context and use its own table of component roots 
 ```rust
 # use std::sync::Arc;
 # use foundation_ui_runtime::{action::{ActionRegistry, Origin}, dispatch::DispatcherBuilder};
-# fn build(registry: Arc<ActionRegistry>) -> foundation_ui_runtime::dispatch::Dispatcher {
-let bindings = [("confirm", 42, 40), ("confirm", 82, 80)];
+# fn build(
+#     registry: Arc<ActionRegistry>,
+#     bindings: Vec<(&'static str, u32, u32)>,
+# ) -> foundation_ui_runtime::dispatch::Dispatcher {
 DispatcherBuilder::new(Origin::Server, registry)
     .render_target(move |_, action, trigger| {
         bindings.iter().find(|&&(name, node, _)| name == action && node == trigger)
@@ -366,11 +358,11 @@ DispatcherBuilder::new(Origin::Server, registry)
 # }
 ```
 
-Here each tuple contains an action name, a triggering node and the root that the host rendered for it.
+The renderer provides each triggering handle and root handle. The transport adapter associates them with the action name.
 
 For independent requests, use `Connection::stateless(caps, surface, stream_id)`. A negotiated connection also checks request order.
 A local host can give its dispatcher and context to `LocalDispatcher` and install that transport on the action manager.
-The [replica test](tests/dispatch_tests.rs) sends a signed counter between two independently configured hosts.
+The replica test sends a signed counter between two independently configured hosts.
 
 ### Select one branch
 
@@ -405,8 +397,8 @@ assert_eq!(state, 3);
 assert!(tree.tag.is_some());
 ~~~
 
-A full view needs no target. When later actions address a region by number, use `view::anchor(id, tree)` for that region.
-Use identifiers above two. Reserve each stable identifier once within a mounted tree.
+A full view uses the receiving mount. Set an `id` such as `id="todo-list"` on a region that later actions update.
+Use `Target::from("#todo-list")` to select it.
 
 ## Connect a Rust application to a server
 

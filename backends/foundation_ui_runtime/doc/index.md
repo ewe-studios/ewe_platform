@@ -4,7 +4,7 @@ An action is a named handler for an application event. Use this crate to registe
 
 ## Targets and features
 
-Enable `action-server`, `action-browser`, or `action-mobile` for the selected host. A declaration without an explicit origin uses the enabled action feature to choose its origin. Check the [action coverage](../tests/action_macro_tests.rs).
+Enable `action-server`, `action-browser`, or `action-mobile` for the selected host. A declaration without an explicit origin uses the enabled action feature to choose its origin. Check the [action registry](../src/action/registry.rs).
 
 ## Topics
 

@@ -129,12 +129,6 @@ Pass later binary replies to `manager.receive(bytes)`.
 A compiled host action uses `WasmActionTransport`. Install its completion import before creating the WebAssembly instance.
 Forward `env.ewe_ui_action_done(call, slot)` to `transport.complete(call, slot)`. Call `transport.close()` when the instance shuts down.
 
-Run the shared route vectors and transport checks from the repository root.
-
-```sh
-node --test backends/foundation_wasm_ui/integration/test/actions-*.test.js
-```
-
 ### Run a Rust action in a browser
 
 The application supplies its request context, registered actions, connection and executor seed.
@@ -235,11 +229,7 @@ It compares the resulting nodes, properties and registry entries.
 The suite also checks all message forms and the receiving view.
 See the [legacy parity record](../../specifications/completed/69-foundation-ui-v2/features/12-legacy-wire-retirement/feature.md#verification-record).
 
-```sh
-mise run ui-web:test
-```
-
-[Wire format and Rust writer](../foundation_ui_wire/README.md) · [Browser fixtures](./integration/fixtures/frames)
+[Wire format and Rust writer](../foundation_ui_wire/README.md) · [frame application guide](docs/server-and-protocols.md)
 
 ### Dispose a local Rust scope when a frame removes its node
 
@@ -314,7 +304,7 @@ The receive method takes a borrowed byte slice and returns `HandleResult`. Inspe
 The host releases the memory slot after it consumes the frame. Server callbacks receive owned bytes.
 
 Run the [custom transport example](examples/protocol_migration.rs) to build both interfaces and read the generated text update.
-The [external consumer](tests/fixtures/renamed_reactive) checks pure and reactive templates with renamed dependencies.
+Use the [template reference](docs/html-macro.md) for the pure and reactive forms.
 
 ```sh
 cargo run -p foundation_wasm_ui --example protocol_migration
