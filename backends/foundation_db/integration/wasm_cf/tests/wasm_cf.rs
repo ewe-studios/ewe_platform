@@ -352,8 +352,7 @@ async fn r2_put_blob_stream_uploads_twenty_mib_in_parts() {
         }
     }));
 
-    let store = R2WasmStorage::new(r2("BUCKET"), &unique("r2stream"))
-        .with_part_size(PART);
+    let store = R2WasmStorage::new(r2("BUCKET"), &unique("r2stream")).with_part_size(PART);
     store
         .put_blob_stream("parts", None, chunks)
         .await
