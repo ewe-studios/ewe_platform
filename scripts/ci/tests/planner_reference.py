@@ -277,6 +277,18 @@ def load_workspace() -> dict[str, Package]:
         needs_llama=False,
     )
 
+    # Groups with a standalone Cargo workspace have no root metadata entry.
+    groups = tomllib.loads(CONFIG_PATH.read_text()).get("groups", {})
+    for name, group in groups.items():
+        if name not in packages:
+            packages[name] = Package(
+                name=name,
+                dir=group["directory"],
+                needs_llama=any(
+                    packages[member].needs_llama for member in group.get("build-members", [])
+                ),
+            )
+
     # A gate is a named check outside the matrix (see `[gates]` in
     # ci/packages.toml). It owns no directory; the packages and paths in its
     # section select it.
