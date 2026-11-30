@@ -796,9 +796,8 @@ macos-runs = ["", "device"]
 # Example workspaces
 
 [packages.sandbox_worker]
-macos-tests = "none"
 windows-tests = "none"
-reason = "The sandbox Worker is a wasm32-only workspace; its checks run on the Linux Cloudflare job."
+reason = "The sandbox Worker is a wasm32-only workspace; the Windows runner has no wrangler."
 fmt = "enforce"
 build = "enforce"
 clippy = "enforce"
