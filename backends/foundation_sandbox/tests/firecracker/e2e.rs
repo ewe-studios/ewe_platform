@@ -19,6 +19,7 @@ use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxHandle, SandboxManager, SandboxProvider,
 };
 use foundation_sandbox::shared::driver::SandboxDriver;
+use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::spec::{GuestArch, NetworkMode, RootFs, RootMode, SandboxSpec};
 
@@ -29,7 +30,21 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     let effects = env::system(&ctx).ok()?;
     ctx.store(effects);
     let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+    // The guest network helper is a binary of this package. Cargo gives its
+    // path to an integration test as `CARGO_BIN_EXE_<name>`. The build puts it
+    // outside the test binary's directory, so the sibling rule alone does not
+    // find it. A value in the environment still wins.
+    let config = HostConfig::discover(
+        |name| {
+            std::env::var(name).ok().or_else(|| match name {
+                "EWE_FIRECRACKER_NET" => {
+                    option_env!("CARGO_BIN_EXE_agent-fc-net").map(ToString::to_string)
+                }
+                _ => None,
+            })
+        },
+        &exe_dir,
+    );
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
     let report = crate::pool::block_on(FirecrackerDriver::new().probe(ctx.clone()));
@@ -71,11 +86,82 @@ fn manager(ctx: &Ctx, host: &SandboxHost) -> Arc<SandboxManager> {
 }
 
 /// Creates one sandbox with the CI image.
-fn create(manager: &SandboxManager, rootfs: &std::path::Path) -> SandboxHandle {
-    crate::pool::block_on(manager.create(SandboxSpec::new(RootFs::SquashfsImage(
-        rootfs.to_path_buf(),
-    ))))
-    .expect("the sandbox starts")
+fn create(host: &SandboxHost, manager: &SandboxManager, rootfs: &std::path::Path) -> SandboxHandle {
+    create_spec(
+        host,
+        manager,
+        SandboxSpec::new(RootFs::SquashfsImage(rootfs.to_path_buf())),
+    )
+}
+
+/// Creates one sandbox, and prints why the start failed.
+///
+/// A failed launch removes its run directory (invariant I5). The error holds
+/// the last bytes of `console.log` and `vmm.log`, so this function prints them
+/// with the state directory and the two host devices. It then panics with the
+/// error, as the test expects.
+fn create_spec(host: &SandboxHost, manager: &SandboxManager, spec: SandboxSpec) -> SandboxHandle {
+    match crate::pool::block_on(manager.create(spec)) {
+        Ok(sandbox) => sandbox,
+        Err(error) => {
+            print_start_failure(host, error.current_context());
+            panic!("the sandbox starts: {error}");
+        }
+    }
+}
+
+/// Prints the substrate log tail and the host state of a failed start.
+fn print_start_failure(host: &SandboxHost, error: &SandboxError) {
+    eprintln!("--- the sandbox did not start ---");
+    match error {
+        SandboxError::SubstrateExited { code, log_tail } => {
+            eprintln!("the substrate exited with code {code:?}");
+            eprintln!("--- console.log and vmm.log tail ---");
+            eprintln!("{}", String::from_utf8_lossy(log_tail));
+            eprintln!("--- end of the log tail ---");
+        }
+        SandboxError::BootTimeout { stage, log_tail } => {
+            eprintln!("the boot timed out at stage {stage}");
+            eprintln!("--- console.log and vmm.log tail ---");
+            eprintln!("{}", String::from_utf8_lossy(log_tail));
+            eprintln!("--- end of the log tail ---");
+        }
+        other => eprintln!("the start failed before a boot stage: {other:?}"),
+    }
+    eprintln!(
+        "--- the state directory {} ---",
+        host.config.state_dir.display()
+    );
+    match std::fs::read_dir(&host.config.state_dir) {
+        Ok(entries) => {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                eprintln!("{}", path.display());
+                if let Ok(files) = std::fs::read_dir(&path) {
+                    for file in files.flatten() {
+                        eprintln!("  {}", file.path().display());
+                    }
+                }
+            }
+        }
+        Err(error) => eprintln!("cannot list the state directory: {error}"),
+    }
+    eprintln!("--- the host devices ---");
+    for path in ["/dev/kvm", "/dev/net/tun"] {
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) => {
+                use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+                eprintln!(
+                    "{path}: mode {:o}, uid {}, gid {}",
+                    metadata.permissions().mode(),
+                    metadata.uid(),
+                    metadata.gid()
+                );
+            }
+            Err(error) => eprintln!("{path}: {error}"),
+        }
+    }
+    eprintln!("--- end of the start report ---");
 }
 
 #[test]
@@ -85,7 +171,7 @@ fn e2e_command() {
     };
     let rootfs = ci_rootfs(&ctx, &host);
     let manager = manager(&ctx, &host);
-    let sandbox = create(&manager, &rootfs);
+    let sandbox = create(&host, &manager, &rootfs);
     let output = crate::pool::block_on(sandbox.run(Command::new(["echo", "hello"])))
         .expect("the command runs");
     assert_eq!(output.stdout, b"hello\n");
@@ -100,7 +186,7 @@ fn e2e_slave_is_pid1() {
     };
     let rootfs = ci_rootfs(&ctx, &host);
     let manager = manager(&ctx, &host);
-    let sandbox = create(&manager, &rootfs);
+    let sandbox = create(&host, &manager, &rootfs);
     let info = sandbox.info();
     let slave = info.slave.expect("the slave answered");
     assert!(slave.is_pid1, "the slave is the first process");
@@ -121,7 +207,7 @@ fn e2e_image_not_changed() {
     let rootfs = ci_rootfs(&ctx, &host);
     let before = sha256_hex(&std::fs::read(&rootfs).expect("the image"));
     let manager = manager(&ctx, &host);
-    let sandbox = create(&manager, &rootfs);
+    let sandbox = create(&host, &manager, &rootfs);
     crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "echo x > /root/f"])))
         .expect("the command runs");
     crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
@@ -136,8 +222,8 @@ fn e2e_two_sandboxes_one_image() {
     };
     let rootfs = ci_rootfs(&ctx, &host);
     let manager = manager(&ctx, &host);
-    let first = create(&manager, &rootfs);
-    let second = create(&manager, &rootfs);
+    let first = create(&host, &manager, &rootfs);
+    let second = create(&host, &manager, &rootfs);
     crate::pool::block_on(first.run(Command::new(["sh", "-c", "touch /tmp/a"])))
         .expect("the first writes");
     let output = crate::pool::block_on(second.run(Command::new(["sh", "-c", "test ! -e /tmp/a"])))
@@ -160,7 +246,7 @@ fn e2e_readonly_mode() {
     let manager = manager(&ctx, &host);
     let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
     spec.root_mode = RootMode::ReadOnly;
-    let sandbox = crate::pool::block_on(manager.create(spec)).expect("the sandbox starts");
+    let sandbox = create_spec(&host, &manager, spec);
     let denied = crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "touch /etc/x"])))
         .expect("the command runs");
     assert_ne!(denied.status.exit_code(), Some(0), "/etc is read-only");
@@ -182,7 +268,7 @@ fn e2e_no_network() {
     };
     let rootfs = ci_rootfs(&ctx, &host);
     let manager = manager(&ctx, &host);
-    let sandbox = create(&manager, &rootfs);
+    let sandbox = create(&host, &manager, &rootfs);
     let output =
         crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "ls /sys/class/net"])))
             .expect("the command runs");
@@ -277,7 +363,7 @@ fn e2e_host_network() {
     ));
     let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
     spec.network = NetworkMode::Host;
-    let sandbox = crate::pool::block_on(manager.create(spec)).expect("the network sandbox starts");
+    let sandbox = create_spec(&host, &manager, spec);
 
     // The guest interface exists, and it carries the configured address.
     let interfaces =
@@ -358,7 +444,7 @@ fn e2e_stop_is_clean() {
     };
     let rootfs = ci_rootfs(&ctx, &host);
     let manager = manager(&ctx, &host);
-    let sandbox = create(&manager, &rootfs);
+    let sandbox = create(&host, &manager, &rootfs);
     let id = sandbox.id().clone();
     let report = crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
     assert!(!report.killed, "the guest powered itself off");
@@ -376,7 +462,7 @@ fn e2e_boot_time() {
     let rootfs = ci_rootfs(&ctx, &host);
     let manager = manager(&ctx, &host);
     let started = ctx.clock().now();
-    let sandbox = create(&manager, &rootfs);
+    let sandbox = create(&host, &manager, &rootfs);
     let elapsed = ctx.clock().now().saturating_duration_since(started);
     eprintln!("boot time: {} ms", elapsed.as_millis());
     assert!(
@@ -412,9 +498,11 @@ fn e2e_ext4_root() {
         .expect("mkfs.ext4 runs");
     assert!(status.success(), "mkfs.ext4 makes the image");
     let manager = manager(&ctx, &host);
-    let sandbox =
-        crate::pool::block_on(manager.create(SandboxSpec::new(RootFs::Ext4Image(image.clone()))))
-            .expect("the ext4 sandbox starts");
+    let sandbox = create_spec(
+        &host,
+        &manager,
+        SandboxSpec::new(RootFs::Ext4Image(image.clone())),
+    );
     let output = crate::pool::block_on(sandbox.run(Command::new(["echo", "ext4"])))
         .expect("the command runs");
     assert_eq!(output.stdout, b"ext4\n");
@@ -467,7 +555,7 @@ fn kill_parent_helper() {
     };
     let rootfs = ci_rootfs(&ctx, &host);
     let manager = manager(&ctx, &host);
-    let sandbox = create(&manager, &rootfs);
+    let sandbox = create(&host, &manager, &rootfs);
     let firecracker_pid = std::fs::read_to_string(
         host.config
             .state_dir
