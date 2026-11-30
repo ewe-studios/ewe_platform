@@ -142,7 +142,11 @@ async fn drains_both_pipes_in_bounded_chunks_and_preserves_exit_code() {
     );
     let output = Arc::new(Memory::default());
     let error = process
-        .run(fixture("pipes"), output.clone(), Cancellation::new())
+        .run(
+            fixture("pipes").private_input(vec![0; 4 * 1024 * 1024]),
+            output.clone(),
+            Cancellation::new(),
+        )
         .await
         .unwrap_err();
     assert_eq!(error.exit_code(), 7);
