@@ -1276,9 +1276,6 @@ tests. It pulls `origin/master` at `8104e9028` and keeps the central target
   the code.
 - #530 (medium, open): the `foundation_netio` quic run parks after datagrams on macOS. The
   `macos-tests = "none"` opt-out names it.
-- #1392 (medium, open): a loaded host can push one blocking response-head poll past the
-  100 ms warning line. The parking test measures a single poll and can fail under the
-  concurrent-agent load of this sweep.
 
 ### Results
 
