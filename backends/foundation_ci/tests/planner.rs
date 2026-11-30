@@ -80,6 +80,65 @@ fn plan_writes_counts_and_respects_platform_settings() {
     assert_eq!(mac["include"][0]["packages"], "tiny-app tiny-core");
     assert_eq!(mac["include"][0]["weight"], 2);
 }
+
+/// A wasm group package sets `test = "off"` because its checks are the recipe
+/// build and clippy steps. The shard must still select it, so the macOS job
+/// runs those steps (issue #1461). A plain `test = "off"` package stays out.
+#[test]
+fn plan_selects_a_wasm_group_with_test_off_for_the_build() {
+    let f = fixture();
+    let root = f.path();
+    write(
+        root,
+        "ci/packages.toml",
+        "[defaults]\nmacos-shards=1\n\
+         [packages.tiny-core]\n\
+         [packages.tiny-app]\n\
+         [groups.wasm-group]\ndirectory='wasm-group'\nrecipe='example-applications'\nbuild-members=[]\n\
+         [packages.wasm-group]\ntest='off'\nfmt='off'\nclippy='off'\nbuild='enforce'\n\
+         windows-tests='none'\nwindows-reason='needs the Windows wasm toolchain'\n\
+         [groups.contract]\ndirectory='contract'\nrecipe='manifest-contract'\nbuild-members=[]\n\
+         [packages.contract]\ntest='off'\n",
+    );
+    fs::create_dir_all(root.join("wasm-group")).unwrap();
+    fs::create_dir_all(root.join("contract")).unwrap();
+    let result = command(
+        root,
+        env!("CARGO_BIN_EXE_foundation-ci"),
+        &[
+            "plan",
+            "--packages",
+            "tiny-core,tiny-app,wasm-group,contract",
+        ],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let output = fs::read_to_string(root.join("output")).unwrap();
+    let keys: std::collections::BTreeMap<_, _> =
+        output.lines().map(|l| l.split_once('=').unwrap()).collect();
+    let mac: serde_json::Value = serde_json::from_str(keys["macos-matrix"]).unwrap();
+    let packages = mac["include"][0]["packages"].as_str().unwrap();
+    assert!(
+        packages.split_whitespace().any(|p| p == "wasm-group"),
+        "macOS shard must select the wasm group, got {packages}"
+    );
+    assert!(
+        !packages.split_whitespace().any(|p| p == "contract"),
+        "a plain test=off package must stay out, got {packages}"
+    );
+    assert_eq!(mac["include"][0]["wasm-packages"], "wasm-group");
+
+    let win: serde_json::Value = serde_json::from_str(keys["windows-matrix"]).unwrap();
+    assert!(
+        win["include"][0]["wasm-packages"]
+            .as_str()
+            .is_none_or(str::is_empty),
+        "a windows-tests opt-out must keep the wasm group out of the Windows matrix"
+    );
+}
 #[test]
 fn affected_selects_the_consumer_and_excludes_prose() {
     let f = fixture();

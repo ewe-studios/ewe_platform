@@ -19,6 +19,9 @@ name: "Audit: Checks & Tests"
 # package on a macOS and a Windows runner. A package opts out with
 # `macos-tests = "none"` / `windows-tests = "none"` and a reason in
 # ci/packages.toml. The plan step fails when an opt-out has no reason.
+# A macOS shard also runs the build steps of the wasm group packages
+# (`examples`, `sandbox_worker`), which have `test = "off"` because their
+# checks are the recipe build and clippy steps.
 #
 # Pull requests test only what they affect, on all three operating systems. A
 # push to master tests what the merge affected (against the commit before the
@@ -701,6 +704,34 @@ jobs:
       - name: test
         # On a macOS host, ci.py runs only the test step, with the macOS runs.
         run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+
+      - name: Install the wasm group tools
+        # The `examples` and `sandbox_worker` shards run their recipe build and
+        # clippy steps. They need the wasm-bindgen CLI and wrangler, as the Linux
+        # image has them (issue #1461). Both are pinned in mise.toml.
+        if: matrix['wasm-packages'] != ''
+        shell: bash
+        env:
+          MISE_LOCKED: "1"
+        run: |
+          command -v mise >/dev/null || brew install mise
+          mise trust --yes mise.toml
+          mise install --locked --yes github:wasm-bindgen/wasm-bindgen
+          bindgen="$(mise which wasm-bindgen)"
+          echo "WASM_BINDGEN=$bindgen" >> "$GITHUB_ENV"
+          echo "$(dirname "$bindgen")" >> "$GITHUB_PATH"
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('mise.toml', 'rb'))['env']['WRANGLER_VERSION'])")
+          npm install --global --prefix "$RUNNER_TEMP/wasm-tools" "wrangler@$version"
+          echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/wasm-tools/bin/wrangler" --version
+
+      - name: wasm group build checks
+        # `examples` and `sandbox_worker` set `test = "off"`; their checks are
+        # the recipe fmt, build and clippy steps. On a macOS host the runner
+        # would otherwise run only the test step, so run these packages' full
+        # steps here. The plan lists them in `wasm-packages` (issue #1461).
+        if: matrix['wasm-packages'] != ''
+        run: cargo run --locked --profile uat -p foundation_ci -- run-many ${{ matrix['wasm-packages'] }}
 
   windows-test:
     name: Windows ${{ matrix.shard }}

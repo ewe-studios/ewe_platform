@@ -1,5 +1,5 @@
 //! List packages, explain changes, and write matrices for workflow jobs.
-use crate::{CiEnvironment, Workspace};
+use crate::{CiEnvironment, GroupRecipe, Workspace};
 use clap::Args;
 use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Serialize;
@@ -107,9 +107,27 @@ struct Shard {
     label: String,
     index: usize,
     packages: String,
+    /// The wasm group packages in this shard (`examples`, `sandbox_worker`).
+    ///
+    /// Their `test` step is off, but their recipe build and clippy steps run on
+    /// every host. The macOS job runs those steps for this list (issue #1461).
+    #[serde(rename = "wasm-packages")]
+    wasm_packages: String,
     weight: usize,
     timeout: usize,
     llama: bool,
+}
+/// Whether a package is a wasm group workspace.
+///
+/// These packages set `test = "off"`, because their checks are the recipe
+/// build and clippy steps. Those steps run on every host, so a shard selects
+/// them for their build even when a normal `test = "off"` package is left out
+/// (issue #1461).
+fn is_wasm_group(ws: &Workspace, name: &str) -> bool {
+    matches!(
+        ws.packages[name].recipe,
+        Some(GroupRecipe::ExampleApplications | GroupRecipe::SandboxWorker)
+    )
 }
 fn shards(
     ws: &Workspace,
@@ -121,7 +139,7 @@ fn shards(
         .filter_map(|e| {
             let s = &ws.settings[e.package];
             let runs = s.platform_runs(os)?;
-            (s.test != "off").then_some((e, runs.len()))
+            (s.test != "off" || is_wasm_group(ws, e.package)).then_some((e, runs.len()))
         })
         .collect();
     items.sort_by_key(|(e, w)| (Reverse(*w), e.package));
@@ -149,6 +167,12 @@ fn shards(
                     index: i + 1,
                     packages: group
                         .iter()
+                        .map(|e| e.package)
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                    wasm_packages: group
+                        .iter()
+                        .filter(|e| is_wasm_group(ws, e.package))
                         .map(|e| e.package)
                         .collect::<Vec<_>>()
                         .join(" "),
