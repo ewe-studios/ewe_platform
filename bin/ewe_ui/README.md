@@ -6,14 +6,38 @@ I want a clear path from an empty directory to a running application.
 The wizard helps me choose a target, and the build and run commands give the team the same steps to follow.
 When an application needs a new check, I can add a named task to the same command.
 
+### Give an application its own command
+
+Todo puts its commands in a manifest, a file that describes the project. This entry names the task package and the input it needs.
+
+```toml
+[tasks]
+manifest = "tools/tasks/Cargo.toml"
+namespace = "todo"
+
+[[tasks.commands]]
+name = "seed-starter"
+description = "Add one Todo through the action endpoint"
+
+[[tasks.commands.arguments]]
+name = "url"
+kind = "positional"
+required = true
+description = "Todo server URL"
+```
+
+The command passes the address to the task as one value. The task sends the request that adds a record.
+Start the Todo server. Then run `ewe_ui task run todo:seed-starter http://127.0.0.1:8180/` from `examples/ui_todo`.
+Reload the Todo page. The list contains the new entry. [Task declaration](../../examples/ui_todo/ewe-ui.toml) · [Rust task registration](../../examples/ui_todo/tools/tasks/src/lib.rs)
+
 [Open the crate manual](doc/index.md).
 
-[Operations manuals](docs/README.md) cover running, building, and publishing.
+Use the [operations manuals](docs/README.md) to build, run, or publish a project.
 
-Run `ewe_ui new` in a terminal. Enter the application name and select its targets.
-Use the arrow keys to move. Press Space to select a target. Press Escape to cancel.
+Run `ewe_ui new` to open the wizard. Enter a name and choose the platforms for the application.
+Move with the arrow keys. Press Space to select a platform. Press Escape to cancel.
 
-Use complete arguments in automation.
+Give all arguments on the command line when a script creates the project.
 
 ```sh
 ewe_ui new --name FieldNotes --target web --target android --target ios --app-id com.example.fieldnotes --host server --output .
@@ -24,20 +48,20 @@ ewe_ui devices list --target android
 ewe_ui devices list --target ios
 ```
 
-The application directory contains one `application` crate and one directory for each selected target.
-The `ewe-ui.toml` manifest records the application identity, shared directory, and native project settings.
-The on-device host also generates one Rust library for both mobile targets.
+The generator writes shared Rust code in `application` and makes a directory for each platform you select.
+It records the name, shared directory, and mobile settings in `ewe-ui.toml`.
+If you choose the on-device host, the generator adds a Rust library for the mobile platforms.
 
 ## Build and run
 
-- Web needs Cargo, its WebAssembly target, the wasm-bindgen tools, and npm. The web build writes `web/dist`.
-- Android needs the Android software development kit, Java, and the generated Gradle wrapper.
-- iOS needs Xcode on macOS. Install the target simulator runtime in Xcode.
-- On-device projects need the selected Rust targets. Android also needs the native development kit and cargo-ndk.
+- For the web, install Cargo, the WebAssembly target, the wasm-bindgen tools, and npm. Find the output in `web/dist`.
+- For Android, install the Android software development kit and Java. Use the Gradle command in the generated project.
+- For iOS, install Xcode on macOS. Add the iOS version that the simulator needs.
+- For an on-device project, install the Rust targets for your platforms. On Android, install the native development kit and cargo-ndk.
 
-Run `ewe_ui build --target android` to build a debug application package.
-Run `ewe_ui build --target ios` to build for the iOS simulator.
-Supply a device identifier from the device list when you start or run the application.
+Use `ewe_ui build --target android` to make a debug Android package.
+Use `ewe_ui build --target ios` to make an iOS simulator build.
+When you start a device or run an application, use its identifier from the device list.
 
 ```sh
 ewe_ui devices start --target android --device DEVICE_ID
@@ -46,14 +70,14 @@ ewe_ui run --target ios --device SIMULATOR_ID
 ewe_ui task run native:build-ios --help
 ```
 
-For a signed Android release, set `EWE_ANDROID_KEYSTORE`, `EWE_ANDROID_STORE_PASSWORD`, `EWE_ANDROID_KEY_ALIAS`, and `EWE_ANDROID_KEY_PASSWORD`.
+To sign an Android release, set `EWE_ANDROID_KEYSTORE`, `EWE_ANDROID_STORE_PASSWORD`, `EWE_ANDROID_KEY_ALIAS`, and `EWE_ANDROID_KEY_PASSWORD`.
 Then run `ewe_ui build --target android --release`.
 
 ## Add an application task
 
-Create a Rust package with a library and a thin executable under `tools/tasks`.
-The library exports a `foundation_tasks::TaskSet`. Its executable registers the set with a `TaskRunner`.
-Declare the same namespace, commands, and arguments in the application manifest.
+Put a Rust library and a small Rust program in `tools/tasks`.
+The library returns a `foundation_tasks::TaskSet`, a group of commands. The program adds that group to a `TaskRunner`.
+Use the same group name, commands, and inputs in the project manifest.
 
 ```toml
 [tasks]
@@ -70,10 +94,10 @@ description = "Record identifier"
 required = true
 ```
 
-An argument accepts a long option by default. Set `kind` to `flag` or `positional` when needed.
-Set `repeat = true` for a repeated option or final positional argument.
-The executable runs from the application root. Each argument reaches Cargo as a separate value.
-The command returns the task's exit status.
+An input uses a named option by default. Set `kind` to `flag` for a switch or `positional` for an unnamed value.
+Use `repeat = true` to accept multiple values for an option or for the last positional input.
+The task starts in the application directory. Cargo gets each input as a separate value.
+The task's exit status is also the command's exit status.
 
 ```sh
 ewe_ui task list
@@ -81,4 +105,4 @@ ewe_ui task run fieldnotes:check-record --record example
 ewe_ui help --llm
 ```
 
-The guide includes all registered commands, options, and application tasks.
+The help output lists the available commands and their options. It also lists the tasks for the current application.

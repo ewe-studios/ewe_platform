@@ -1,23 +1,23 @@
 # How project generation works
 
-1. `Application::new` fills in the platform defaults and validates the plan.
-2. `Application::generate` builds a complete project in a staging directory.
-3. The project generator copies the selected templates and supplies their names, targets, and host settings.
-4. The generator writes `ewe-ui.toml` and publishes the completed directory.
-5. Later operations use `Application::load` to read and validate that declaration.
+1. `Application::new` fills in default settings for each target. It checks the proposed project.
+2. `Application::generate` begins writing files in a temporary directory.
+3. The generator fills the selected templates with the project's name, platforms, and host settings.
+4. It writes `ewe-ui.toml` and moves the complete project into place.
+5. Commands call `Application::load` to read and check that file.
 
-The destination must be absent. A second generation reports an error and preserves the first project.
-The [project model](../../src/application.rs) owns validation and publication.
-The [mobile helper](../../src/mobile.rs) owns mobile identifier validation and executable permissions.
-The crate [build script](../../build.rs) and [templates](../../templates) form the generator inputs.
-Cargo package versions for the templates are in [the version table](../../rust-versions.toml).
+Choose an unused destination. If you generate the same project again, the command reports the existing files and leaves them in place.
+The project model checks settings and moves completed files. [Project model](../../src/application.rs)
+The mobile code checks identifiers and sets executable permissions. [Mobile helper](../../src/mobile.rs)
+The crate build includes the template files. [Build script](../../build.rs) · [Templates](../../templates)
+The version table lists the Rust packages that new applications use. [Versions](../../rust-versions.toml)
 
 ## Extend a template
 
-- Change the smallest template that owns the output. Common Android and iOS templates serve both native host choices.
-- Preserve the files and names that the command and the native build read from `ewe-ui.toml`.
-- Verify web-only, single mobile, and combined target generation. Check that an existing destination survives a failed repeat.
-- Change the target model, validation, template, and command together if an approved feature adds a target.
+- Edit the template that writes the file you need. Android and iOS each share some files across both host choices.
+- Keep the names and paths that the command and build read from `ewe-ui.toml`.
+- Generate a web project, a mobile project, and a combined project. Check that a second run preserves the existing destination.
+- When you add a target, update the settings, the checks, the template, and the command options together.
 
 Use the [application contract tests](../../../../bin/ewe_ui/tests/application.rs) to check the project declaration and generated files.
 Use the [web and package tests](../../../../bin/ewe_ui/tests/web.py) to check consumer output.

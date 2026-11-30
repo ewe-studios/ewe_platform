@@ -1,23 +1,22 @@
 # How the Ewe UI command works
 
-A task is a named command and its argument rules. A task set gives a group of commands one namespace.
-A namespace keeps application task names separate from built-in commands.
+A task is a command with a name and a list of inputs. A task set puts commands in one group.
+The namespace is the group name that appears before the colon in a task command.
 
-1. The entry point registers the main commands, native tasks, and browser tasks. [Entry point](../../src/main.rs)
-2. The generator builds a project description from command options or the terminal wizard. [Wizard](../../src/wizard.rs)
-3. The project crate validates the description and creates the files. [Project source](../../../../backends/foundation_ui_project/src/application.rs)
-4. Build and device operations load the manifest and select the platform command. [Operations](../../src/operations.rs)
-5. Local task discovery loads the declared task package and copies its arguments to the child process. [Local tasks](../../src/local.rs)
+1. The main function adds the public commands and the tasks for native and browser builds. [Entry point](../../src/main.rs)
+2. The command reads the project settings from arguments or prompts in the wizard. [Wizard](../../src/wizard.rs)
+3. The project library checks the settings and writes the files. [Project source](../../../../backends/foundation_ui_project/src/application.rs)
+4. Build and device commands read the project file and choose the program for the requested platform. [Operations](../../src/operations.rs)
+5. The local task loader reads the task package path. It forwards the inputs when Cargo runs the task. [Local tasks](../../src/local.rs)
 
-The loader resolves the task manifest relative to the current application directory.
-It checks that the resolved `Cargo.toml` stays inside the application.
-The child uses the application root as its working directory.
+The loader looks for the task's `Cargo.toml` inside the current application. It rejects paths outside that directory.
+Cargo runs the task from the application directory.
 
 ## Extend a command or template
 
-- Add a command and its typed arguments in the operation that owns it. Check the public help and an invalid argument before running the command.
+- Add the new command and its argument types where the other commands for that operation live. Check help and an invalid argument.
 - Change the owning template in the [project crate](../../../../backends/foundation_ui_project/doc/internals/index.md). Keep project validation in that crate.
-- Preserve namespace and exit status behavior when you change local dispatch. Check help, arguments with spaces, and one task failure.
+- Keep the task name and result when you change how tasks run. Check help, an argument with spaces, and a task error.
 
 Use the [application contract tests](../../tests/application.rs) and the [local task test](../../tests/local.py).
 The [web test](../../tests/web.py) covers the generated package output.

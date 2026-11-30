@@ -69,6 +69,9 @@ A starter uses neutral labels and values. The Todo example supplies source and s
 
 Must have a browser starter, a native starter with each host choice, and a short direct-use path.
 Must give separate instructions for mobile device setup and browser package preparation.
+Give the reader code or files to write and a command to run a first operation.
+Explain the upstream caller and what uses the result.
+Give an observable application result before any automated test command.
 Use public APIs for every copyable example. Keep numeric node allocation in framework code.
 Keep the desktop example as a linked check and name the desktop generator proposal separately.
 

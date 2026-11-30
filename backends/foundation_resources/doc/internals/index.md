@@ -1,18 +1,18 @@
 # How resource packaging works
 
-1. The [bundler](../../src/bundler.rs) reads the manifest and selects the target and inputs.
-2. The [stager](../../src/build.rs) maps stable resource names to staged files and records the target.
-3. The application embeds or copies the staged files into the host package.
-4. The host installs a [resource reader](../../src/runtime.rs). The reader opens each name and returns chunks or a read error.
+1. The build reads the resource file list and chooses the files for the target. [Manifest reader](../../src/bundler.rs)
+2. It copies the selected files, keeps their declared names, and records the target. [File staging](../../src/build.rs)
+3. The package puts the prepared files in its bundle or includes them in its binary.
+4. The host supplies a reader. This reader opens a name and gives the caller chunks or a read error. [Resource reader](../../src/runtime.rs)
 
-Build and runtime code share the resource name rules. Use forward slashes for names within the package.
-Changing a target must preserve the resource names that callers use.
+The build and reader use the same rules for resource names. Use forward slashes inside a name.
+Keep names stable when you change the files for a target.
 
 ## Browser preparation and validation
 
-The [browser package code](../../src/package/browser.rs) prepares each browser artifact before the outer Cargo build.
-It selects browser Cargo features with defaults disabled. The preparation stores the files and prints the receipt path.
-It uses the selected package's canonical path, build mode, tool versions, options, and file checksums to identify the result.
+Prepare browser files before Cargo builds the host. Preparation uses the browser features and turns off default features.
+It records the project path, build type, tool versions, and options in a receipt.
+The receipt also records a checksum for each file so the build can detect changes. [Browser preparation code](../../src/package/browser.rs)
 
 `build_browser_from_manifest()` reads the receipt and checks the inputs and output artifacts.
 A missing or changed receipt produces an error with a preparation command.
@@ -20,9 +20,9 @@ Repeat the preparation for the same package and build mode. Keep the Cargo targe
 
 ## Extend a producer or reader
 
-- Register producer files under stable names. Keep each target's staging destination separate.
-- Keep the receipt valid across preparation and consumption. Check changed inputs, changed artifacts, and the development and release modes.
-- Install a new reader in the host context. Return open errors and later read errors to the caller.
+- Give files from a new build tool stable names. Put the files for each target in their own directory.
+- Verify that the build reads a new receipt. Check both build modes and the errors for changed inputs or outputs.
+- Add a reader to the host context. Return errors when the reader opens a file or reads a later chunk.
 - Add launch artwork through the [native launch asset settings](../../README.md#native-launch-assets).
 
 Use the [bundler tests](../../tests/bundler.rs), [staging tests](../../tests/staging.rs), and [runtime tests](../../tests/runtime.rs).

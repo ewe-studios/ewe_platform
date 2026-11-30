@@ -1,7 +1,7 @@
 # Use the project generator from Rust
 
-Add `foundation_ui_project` to a native Rust package. This example uses the default feature selection.
-Pass an existing, writable parent directory in which `FieldNotes` is absent.
+Add `foundation_ui_project` to a native Rust package with the default Cargo options.
+Give this function a directory you can write to. The directory must have no `FieldNotes` entry.
 
 ```rust
 use foundation_ui_project::application::{Application, Host, Target};
@@ -23,18 +23,17 @@ fn generate_web(parent: &Path) -> Result<(), Box<dyn std::error::Error + Send + 
 }
 ```
 
-The function creates `FieldNotes/ewe-ui.toml` and a browser project.
-Call it again with the same parent to see an error for an existing destination.
+The function writes `FieldNotes/ewe-ui.toml` and the web files.
+Run it again with the same directory. It reports that the project already exists.
 
 ## Select a host and read local tasks
 
-For Android or iOS, include the selected `Target` and give `Application::new` a mobile application identifier.
-Use `Host::Server` for a renderer that sends its actions to a server.
-Use `Host::OnDevice` for a renderer that calls a compiled Rust core.
-The [native starter](../../../../backends/foundation_ui_native/doc/getting-started/index.md) runs both host choices.
+To build for Android or iOS, include its `Target` and give `Application::new` a mobile application identifier.
+Choose `Host::Server` to send actions to a server. Choose `Host::OnDevice` to run actions in the native app.
+Follow both options in the [native starter guide](../../../../backends/foundation_ui_native/doc/getting-started/index.md).
 
-An existing project can use `LocalTasks::discover(root)` to read its optional task metadata.
-A project without that declaration returns `Ok(None)`.
+Call `LocalTasks::discover(root)` to read the commands for an existing project.
+If the project does not declare commands, the function returns `Ok(None)`.
 Use the [command's task guide](../../../../bin/ewe_ui/doc/usage/index.md#add-a-local-task) for the manifest and the matching Rust task.
 
 [Project generator manual](../index.md)

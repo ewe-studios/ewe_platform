@@ -6,43 +6,65 @@ I use the native core to give Android and iOS screens a common action and update
 The core gives Swift and Kotlin a common interface to Rust actions.
 I can choose to run an action on the device or send it to a service through the application's transport.
 
-[Open the crate manual](doc/index.md).
+### Ask the local core for a first screen
 
-The native user interface (UI) core runs compiled Rust actions and sends remote actions through an application transport.
-Unified Foreign Function Interface (`UniFFI`) generates Swift and Kotlin bindings from the same compiled library.
-One call carries one complete frame. A host can keep a socket open and receive later frames separately.
+The Swift and Kotlin apps use generated bindings, which let native code call this Rust function.
 
-## Start the core
-
-Use the remote factory in an app that gets its actions from a server. Declare the server action names at startup.
-The transport supplies network access, credentials, a request timeout and any explicit retry policy.
-A request or reply is an unprefixed EWF1 buffer. EWF1 is the wire identifier.
-Remove the four-byte transport length when reading a length-prefixed HTTP response.
-
-```swift
-import EweCore
-import Foundation
-
-func save(transport: HostTransport, event: EventInput) async throws -> Data? {
-    let core = try NativeCore.remote(platform: .ios, names: ["save"], transport: transport)
-    let hello = core.hello()
-    if let caps = try await transport.send(request: hello) {
-        try core.applyCapsFrame(frame: caps)
-    }
-    return try await core.trigger(reference: "server:save", event: event)
+```rust
+#[uniffi::export]
+pub async fn initial_todo_frame(core: Arc<NativeCore>) -> Result<Vec<u8>, CoreError> {
+    core.trigger("host:initialize_todos".into(), EventInput::receiving_view())
+        .await?
+        .ok_or_else(|| CoreError::Write {
+            detail: "Missing initial todo frame".into(),
+        })
 }
 ```
 
-A Kotlin app uses the same remote factory. The generated `trigger` method suspends while the action runs.
-Pass the event supplied by the renderer. Both hosts use the state bytes on the event's own node. Unmarked nodes send an empty byte array.
-A successful socket handoff returns no immediate frame. The host routes later messages through its renderer.
-The core validates incoming message frames and rejects web operations before returning an immediate reply.
+The host passes its core to the function. The request selects the view that receives the update.
+The core runs the action and sends back a frame, a message that describes the first screen.
+[Rust bridge](../../examples/ui_todo/src/mobile.rs) · [Android caller](../../examples/ui_todo/android/todo_on_device/app/src/main/kotlin/ewe/todo/local/MainActivity.kt)
+
+[Open the crate manual](doc/index.md).
+
+The native user interface (UI) core runs Rust actions and can send actions to a server.
+Unified Foreign Function Interface (UniFFI) generates Swift and Kotlin code that calls the compiled Rust library.
+Each call carries a full message. A host can also keep a socket open to receive later messages.
+
+## Start the core
+
+Create a remote core when the server runs your actions. Give the core the action names at startup.
+The transport sends the messages. It also supplies credentials and sets the allowed wait and retry rules.
+Pass one EWF1 frame to or from the core. EWF1 identifies the message format.
+When the Hypertext Transfer Protocol (HTTP) response includes a four-byte length, remove that length before passing the frame.
+
+```rust
+use foundation_ui_native::{CoreError, EventInput, HostTransport, NativeCore, NativePlatform};
+use std::sync::Arc;
+
+async fn save(
+    transport: Arc<dyn HostTransport>,
+    event: EventInput,
+) -> Result<Option<Vec<u8>>, CoreError> {
+    let core = NativeCore::remote(NativePlatform::Ios, vec!["save".into()], transport.clone())?;
+    let caps = transport.send(core.hello()).await?.ok_or_else(|| CoreError::Transport {
+        detail: "Missing server capabilities".into(),
+    })?;
+    core.apply_caps_frame(caps)?;
+    core.trigger("server:save".into(), event).await
+}
+```
+
+The platform apps use the same factory and exchange. See the [Swift host](../../mobile/ios/Sources/EweUI/ServerScreen.swift) and [Kotlin host](../../mobile/android/ui/src/main/kotlin/ewe/ui/compose/EweHost.kt).
+Pass the event from the renderer. Use the bytes on the control that produced the event. Use empty bytes if that control has no state.
+If the socket accepts the request, the action can return its frame later. The host gives that frame to the renderer.
+The core checks received frames and rejects operations that require a browser.
 
 ## Run local Rust actions
 
-An application Rust crate registers its actions and exposes its core factory to Swift or Kotlin.
-Install the signer and the render target in the host context before constructing the core.
-Use the same signer and binding policy to render the page and handle its actions.
+Register the Rust actions and make the core factory available to Swift or Kotlin.
+Before creating the core, install the signer and render settings in the context. The context holds services shared by the screen and its actions.
+Use the same signer and binding rules when you build the screen and handle its events.
 
 ```rust
 use std::sync::Arc;
@@ -69,11 +91,10 @@ fn create(ctx: Ctx, key: [u8; 32]) -> Result<Arc<NativeCore>, Box<dyn std::error
 }
 ```
 
-`command::open_url` and `command::share` carry one named text argument.
-The host decides which operating system command to run.
-Install a `FrameListener` before local Rust logic calls `push_ops`.
-Each successful push gets one sequence number. Failed writes and absent listeners consume no number.
-The optional `app` feature supplies `CoreSink` for local signals.
+The open and share commands each pass a named text value. The native host chooses which system operation to run.
+Attach a `FrameListener` before calling `push_ops` to send a later message.
+The core assigns the next sequence number when the push succeeds.
+Enable `app` to use `CoreSink` for updates that come from local signals.
 
 ## Generate and check bindings
 
@@ -87,20 +108,20 @@ cargo check --profile uat -p foundation_ui_native --lib --target aarch64-apple-i
 cargo check --profile uat -p foundation_ui_native --lib --target aarch64-linux-android
 ```
 
-The generator writes Swift to `swift/` and Kotlin to `kotlin/` under the output directory.
-A check without an output directory compares two fresh generations.
-The sibling Swift and Kotlin packages consume these bindings and the native library built from the same revision.
-The runtime types use the Swift module `EweCore` and the Kotlin package `io.github.ewe_studios.ewe.core`.
+Find the Swift files in `swift/` and the Kotlin files in `kotlin/` below the output directory.
+When you omit the output directory in a check, the generator creates the files two times and compares them.
+Use bindings and a native library from the same revision in each app.
+Import Swift types from `EweCore` and Kotlin types from `io.github.ewe_studios.ewe.core`.
 
 ## Fixtures and wire messages
 
-The remote action test uses `frame_ops_counter.bin` as the transport reply and compares all returned bytes.
-The tests build additional messages with the generated Rust tables. They include mobile commands, behaviours, nested web operations and invalid replies.
+The remote action test checks that the returned frame matches every byte in `frame_ops_counter.bin`.
+Other cases build messages with the generated types to check native commands, browser operations, and invalid replies.
 See the [native acceptance tests](tests/core_tests.rs) and the [wire message and fixture guide](../foundation_ui_wire/README.md).
 
 ## Create a core for one screen
 
-The builder owns the registered actions and the prepared context. An on-device screen calls `build()` directly.
+Give the builder the action registry and the application's context. Call `build()` to finish the core for an on-device screen.
 
 ```rust,ignore
 let core = NativeCore::builder(platform, ctx, registry)
@@ -108,5 +129,5 @@ let core = NativeCore::builder(platform, ctx, registry)
     .build();
 ```
 
-For a named service, use `with_service(&provider, service).await?` in place of `with_host_transport(sender)`.
-The provider selects the native sender once. The core keeps that sender for subsequent actions.
+To look up a named service, call `with_service(&provider, service).await?`.
+The provider returns the sender. The core uses that sender for later actions.

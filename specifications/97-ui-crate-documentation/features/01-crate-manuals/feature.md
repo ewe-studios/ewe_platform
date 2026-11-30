@@ -98,6 +98,10 @@ The readme gives the package purpose and the manual entry link.
 Add a second-level `Why` section near the start of each readme.
 Use the owner's first-person voice to explain how this package helps deliver an application.
 Name the package's own mechanisms and the result they give a developer. Preserve existing sections and links.
+Follow the purpose with a small application code sample. Link to the Todo caller or another direct consumer.
+Give the inputs and explain how the example calls the crate and uses its result.
+List the manual files and direct section links under `Doc` in each readme.
+Give a first operation that a reader can run and observe. Use tests as additional evidence.
 The manual index lists intended readers, supported targets, feature selection, and the route to each topic.
 Put each group of topics below its directory.
 Use descriptive page names. Add a short index entry for each page.

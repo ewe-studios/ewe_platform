@@ -1,31 +1,31 @@
 # Run a native FieldNotes starter
 
-Create `FieldNotesRemote` and `FieldNotesLocal` with the [FieldNotes generator commands](../../../../bin/ewe_ui/doc/getting-started/index.md#choose-a-mobile-host).
-Install the [Android or iOS build tools](../../../../bin/ewe_ui/docs/operations/building.md).
-Use a simulator or emulator for this walkthrough.
+Make both FieldNotes projects before you choose a device. [FieldNotes generator commands](../../../../bin/ewe_ui/doc/getting-started/index.md#choose-a-mobile-host).
+Install the build tools for your platform. [Android and iOS build tools](../../../../bin/ewe_ui/docs/operations/building.md).
+Run the application on an Android emulator or an iOS simulator.
 
-Both generated host choices need the crate versions in their manifests.
-The public registry build currently stops at the `foundation_resources` version `0.2.0`. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
+Both generated projects need the versions in their Cargo files.
+The registry build needs `foundation_resources` version `0.2.0`, which is pending release. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
 While that version is pending, use the [native Todo hosts](#follow-a-full-example) from the repository checkout to exercise the same host choices.
 
 ## Server-backed screen
 
 ### Configure the application service
 
-The generated screen uses Hypertext Transfer Protocol (HTTP).
-It posts a capability request and action events to `/action`. It loads the initial view from `GET /open-count`.
+The generated screen exchanges messages with its server through Hypertext Transfer Protocol (HTTP).
+It sends the first settings request and action events to `/action`. It reads the first view with `GET /open-count`.
 The action registry exposes `refresh_count`. The initial view binds its **Refresh** control to `server:refresh_count`.
 
 For your application, mount a view handler and an action registry in your server.
-The handler returns a full view frame. The action registry answers capability requests and returns action frames.
+The view handler returns a message that describes the whole screen. The action route answers settings requests and returns updates.
 Use the [view and action route guide](../../../foundation_ui_http/doc/usage/index.md).
 Set the initial route and action names in the generated host to match your service.
 Edit `android/app/src/main/kotlin/ewe/starter/MainActivity.kt` or `ios/App/App.swift`.
 
 ### Use the Todo service as a fixture
 
-The [Todo service](../../../../examples/ui_todo/README.md#run-the-example) supplies the expected initial view and refresh action.
-Prepare its browser files from the repository root before building the server.
+Use Todo to try the starter with a service that already provides the first view and refresh action. [Todo service](../../../../examples/ui_todo/README.md#run-the-example)
+From the repository root, prepare the browser files before you build the server.
 Start it with `--store` and a new database path. Use the address for your target.
 
 | Target | Service address on the computer | Default address in the starter |
@@ -35,7 +35,7 @@ Start it with `--store` and a new database path. Use the address for your target
 
 ### Run and check the screen
 
-From `FieldNotesRemote`, list the device and run the project.
+Open `FieldNotesRemote`. List devices and run the project on the platform you select.
 
 ```sh
 ewe_ui devices list --target android
@@ -44,8 +44,8 @@ ewe_ui devices list --target ios
 ewe_ui run --target ios --device SIMULATOR_ID
 ```
 
-Use only the commands for your platform. Replace the identifier with the device list's first column.
-The screen loads the open count from `/open-count`. Confirm the initial count is `0`.
+Take the device identifier from the first column of the list.
+The first screen loads from `/open-count` and shows `0`.
 From the Todo browser page, add one entry. Tap **Refresh** on the native screen.
 The `server:refresh_count` action returns the new count of `1`.
 
@@ -54,8 +54,8 @@ The `server:refresh_count` action returns the new count of `1`.
 On iOS, set `EWE_SERVER` in the Xcode scheme environment and run from that scheme.
 The generated debug settings permit plain HTTP to `127.0.0.1`. Use secure HTTP for other addresses.
 
-On Android, the default launch from `ewe_ui run` does not take a service address.
-After the command installs the app, use the Android Debug Bridge (ADB) to launch it with the `server` string extra.
+On Android, `ewe_ui run` launches with the default address. Run it first to install the app.
+For another address, use the Android Debug Bridge (ADB) and pass the address in the `server` launch argument.
 
 ```sh
 adb devices
@@ -70,13 +70,52 @@ and [iOS host template](../../../../backends/foundation_ui_project/templates/ios
 
 ## On-device screen
 
-From `FieldNotesLocal`, repeat the commands above for your device.
-For a manual Xcode or Gradle build, stage the Rust library and bindings first.
+Open `FieldNotesLocal`. Use the same device list and run commands for your platform.
+If you build directly in Xcode or Gradle, prepare the Rust library and binding files first.
 Use the [native preparation commands](../../../../bin/ewe_ui/docs/operations/building.md#build-generated-targets).
 
 Open the local screen. Tap **Increment** and check that the count changes from `0` to `1`.
 The Rust entry is `native-core/src/lib.rs`. The native host calls its compiled library.
 The local counter can run with the server stopped.
+
+## Change an on-device Todo screen
+
+Use this exercise in the Ewe checkout while the FieldNotes release is pending.
+The Android and iOS Todo hosts call `create_local_todo_core` and pass `initial_todo_frame` to the renderer.
+The Rust bridge registers actions and creates the device's local store.
+The initial frame calls `host:initialize_todos` for the receiving view. Later taps run actions through that same core.
+[Rust bridge](../../../../examples/ui_todo/src/mobile.rs) · [Android host](../../../../examples/ui_todo/android/todo_on_device/app/src/main/kotlin/ewe/todo/local/MainActivity.kt) · [iOS host](../../../../examples/ui_todo/ios/todo_on_device/App/App.swift)
+
+In [the shared Todo view](../../../../examples/ui_todo/src/shared/mod.rs), replace `open_count_label` with this function.
+
+```rust
+pub(crate) fn open_count_label(count: usize) -> String {
+    let unit = if count == 1 { "note" } else { "notes" };
+    format!("{count} open {unit}")
+}
+```
+
+The local action supplies the current count. The view puts the text in the element named `open-count`.
+The core sends that part of the view to the host in a render frame.
+Keep the element name so later actions can update the same footer.
+
+### Run the on-device change on Android
+
+Follow the [Android build steps](../../../../examples/ui_todo/android/README.md#build) from the repository root.
+They stage the changed Rust library, assemble the application, and install it on your emulator.
+Start the on-device app with `adb shell am start -n ewe.todo.local/.MainActivity`.
+
+### Run the on-device change on iOS
+
+From the repository root, run `native-task task run native:todo:prepare-ios`.
+Open `examples/ui_todo/ios/todo_on_device/TodoOnDevice.xcodeproj` in Xcode.
+Select an iPhone simulator and run the `TodoOnDevice` scheme.
+
+### Check the result
+
+Open the on-device app with the server stopped. The empty list shows **0 open notes**.
+Tap **Add**, enter a title, then tap **Add** in the sheet. The footer changes to **1 open note**.
+The host renders the frame from the Rust core. The record stays in the local store for this app session.
 
 ## Follow a full example
 

@@ -47,6 +47,9 @@ Review the other transport and graphics snippets against public source.
 | Undeclared target | Run `ewe_ui build --target android` from the web-only project. | The command reported `Undeclared target android`. |
 | Web with public dependencies | Run `ewe_ui build --target web` with and without `--offline`. | Both runs failed to resolve `foundation_resources = "=0.2.0"`. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440) tracks the release. |
 | Web with checkout dependencies | Run the [checkout-backed test](../../bin/ewe_ui/doc/getting-started/index.md#check-the-starter-with-checkout-dependencies) with Google Chrome. | The online and offline builds made the same files. Chromium clicked **Increment** and reached `1`. |
+| Change the generated application | Edit the shared Rust counter. Add the single checkout path to `web/Cargo.toml`. Build and open FieldNotes. | Chrome reaches `4` after two clicks. The browser loads the script and WebAssembly binary. |
+| Generate from a Rust program | Copy the project tool files and run `cargo run -- ./generated`. | The program prints the project name and manifest path. The manifest declares `web` and the `application` directory. |
+| Stage and read a resource | Copy the resource app. Run it with two different titles in `assets/title.txt`. | The program prints `FieldNotes`, then `Garden Notes` after the input changes. |
 | Task discovery and output | Copy the [task files](../../bin/ewe_ui/doc/usage/index.md#add-a-local-task), then run task list, help, and `notes:show Notebook`. | The list and help matched the declarations. The task printed `Notebook` and exited zero. |
 | Server-backed source endpoint | Run the existing Todo server with a new database. Read `/open-count` before and after the seed task. | Both replies were EWF1 frames for the named output. The reply changed after the seed. |
 | Android and iOS device checks | List devices. Run `ewe_ui build --target android` and `ewe_ui build --target ios` for both generated projects. | Device listing passed. All four builds stopped before packaging with status 101. Cargo could not resolve the resource crate pin. |
@@ -56,6 +59,7 @@ Review the other transport and graphics snippets against public source.
 The task run uses the shared Cargo target. The standalone task uses stable Cargo without the checkout's development compiler setting.
 The checkout web test uses local package paths and the published browser runtime package.
 The iOS check uses Xcode 27.2. The Android check uses emulator 37.3.10.
+The written on-device Todo change still needs a fresh run on each mobile platform.
 The build uses `wasm32-unknown-unknown` with the browser feature selected. [Browser build source](../../backends/foundation_resources/src/package/browser.rs)
 
 For the Todo receipt check, use a source copy of revision `c1db98c17` with the shared local Cargo target.

@@ -6,7 +6,24 @@ When I start a product, I want the team to have a project it can read and extend
 One validated declaration selects the shared code, the web or mobile templates, and the native host settings.
 The generator writes a complete project tree, and later build commands can read the same declaration.
 
-This package validates an Ewe application declaration and writes a starter for the selected targets.
-It also reads declarations from projects that already exist.
+### Give the generator a project plan
+
+The `ewe_ui new` command reads the name, platforms, and mobile settings. It passes these values to the project generator.
+
+```rust
+Application::new(
+    name,
+    args.target.into_iter().collect(),
+    args.app_id,
+    args.host.unwrap_or_default(),
+)
+```
+
+After validation, the command calls `generate` to write the files and `ewe-ui.toml`.
+Later, build commands read that file to find which platforms the project supports.
+[Command caller](../../bin/ewe_ui/src/main.rs) · [Project model](src/application.rs)
+
+An application declaration describes the project and its platforms.
+Use this package to check a new declaration, write the first project files, or load a declaration from disk.
 
 [Open the crate manual](doc/index.md).

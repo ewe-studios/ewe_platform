@@ -2,21 +2,21 @@
 
 ## Select build inputs
 
-Use `path` for package-relative files. Use `generated` for bytes registered by the build script or for files in Cargo's output directory.
-Call `generated()` before building any target that uses the file.
-Use `build_with_files()` when a custom producer returns named output paths.
+Use `path` for a file that exists inside the package. Use `generated` for a file or bytes that the build script supplies.
+Register those bytes with `generated()` before you build a target that needs them.
+Call `build_with_files()` when another tool writes files and gives you their paths.
 See the [build example](../../README.md#build-the-package) for manifest and environment options.
 
-For a browser package, declare the browser entry and page in `browser.toml`.
-A server build with prepared browser files needs the `browser-package` build feature.
+In `browser.toml`, list the script that starts the browser and the page it uses.
+Enable `browser-package` when the server build includes prepared browser files.
 Use [browser preparation](../../../../bin/ewe_ui/doc/usage/index.md#prepare-a-browser-package) to create the receipt before the host build.
 Add `server` for resource delivery routes. Add `mobile-launch` for launcher and splash files.
 
 ## Stream one file
 
-Enable the default `runtime` feature and add `foundation_context` and `futures-util` to a native Rust example.
-Pass the path to the staged directory from the [first example](../getting-started/index.md).
-An asynchronous caller can await this function.
+Keep the default `runtime` feature. Add the `foundation_context` and `futures-util` dependencies to your Rust package.
+Pass the directory with the prepared files to this function. [First example](../getting-started/index.md)
+Call the function with `.await` from an asynchronous caller.
 
 ```rust
 use foundation_context::Ctx;
@@ -37,7 +37,7 @@ async fn show_title(root: PathBuf) -> Result<(), ResourceError> {
 ```
 
 For the file containing `FieldNotes` with no final line break, the example prints `[70, 105, 101, 108, 100, 78, 111, 116, 101, 115]`.
-Open a missing name to get `ResourceError::Missing`. A read error can also arrive after a successful open.
+If the file does not exist, `open` returns `ResourceError::Missing`. Handle errors from later reads too.
 Use the [runtime tests](../../tests/runtime.rs) to check chunk sizes and read failures.
 
 Browser code can use `BrowserResources` with the `browser-bindings` feature.

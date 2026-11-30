@@ -9,9 +9,38 @@ ewe_ui new --name FieldNotes --target web --output .
 cd FieldNotes
 ```
 
-The generated manifest pins `foundation_resources` to `0.2.0`. If Cargo cannot resolve that version, use the checkout test below.
-The public registry has an open [release issue](https://github.com/ewe-studios/ewe_platform/issues/1440).
-After the pin is available, build and serve from `FieldNotes`.
+## Change the counter
+
+Replace the `increment` function in `application/src/lib.rs` with this function.
+
+```rust
+pub fn increment(value: u32) -> u32 {
+    value.saturating_add(2)
+}
+```
+
+The shared crate owns the count rule. The browser export calls it through the generated bindings.
+The page gives that export its current count when you click **Increment**.
+The browser script puts the return value in the page's output element.
+
+## Check the starter with checkout dependencies
+
+The generated `web/Cargo.toml` pins `foundation_resources` to `0.2.0`.
+The public registry still lacks that version. [Release issue](https://github.com/ewe-studios/ewe_platform/issues/1440)
+
+While the release is pending, use the repository checkout that built this `ewe_ui` command.
+Add this table to the end of `FieldNotes/web/Cargo.toml`. Substitute the absolute path to your checkout.
+
+```toml
+[patch.crates-io]
+foundation_resources = { path = "/path/to/ewe_platform/backends/foundation_resources" }
+```
+
+This setting supplies the exact build dependency from the checkout. It keeps the starter's browser and application code in your project.
+
+## Build and open the application
+
+Run these commands from `FieldNotes`.
 
 ```sh
 ewe_ui build --target web
@@ -20,20 +49,9 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web/dist
 
 On Windows, use `py -3` in place of `python3`.
 Open [the preview](http://127.0.0.1:8080/). The **FieldNotes** heading and the count `0` appear.
-Click **Increment** after the button becomes available. The count changes to `1`.
+Click **Increment** after the button becomes available. The count changes to `2`. A second click changes it to `4`.
 
-## Check the starter with checkout dependencies
-
-Use the checkout that built your `ewe_ui` command. Install Python 3 and Chromium or Google Chrome.
-Set `chromium` to the executable path. Run this command from the repository root.
-
-```sh
-python3 bin/ewe_ui/tests/web.py "$(command -v ewe_ui)" "$chromium" --workspace "$PWD"
-```
-
-The test generates its own FieldNotes tree and uses the checkout's Rust packages.
-It builds the package online and offline, compares the output files, and checks that the counter reaches `1` in the browser.
-Use the [build instructions](../../docs/operations/building.md) for the required browser and Rust tools.
+The [browser starter test](../../tests/web.py) also checks that dependency preparation works online and offline.
 
 ## Follow the generated files
 
@@ -43,7 +61,7 @@ Use the [build instructions](../../docs/operations/building.md) for the required
 4. Open `web/src/lib.rs`. The WebAssembly (Wasm) export calls the shared function.
 5. Open `web/browser.toml`, `web/resources.toml`, and `web/build.rs`. They select browser inputs and stage the output.
 
-The build prints the path to `web/dist`. See [browser build inputs](../usage/index.md#prepare-a-browser-package).
+The build prints the path to `web/dist`. The preview serves the staged page, the script, and the Wasm module from that directory. See [browser build inputs](../usage/index.md#prepare-a-browser-package).
 Use the [named update exercise](#apply-a-named-update) to send a framework update to a specific element.
 
 ## Choose a mobile host

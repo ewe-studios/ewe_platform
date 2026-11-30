@@ -2,7 +2,7 @@
 
 ## Read command options
 
-From the generated project root, run these commands.
+Open the generated project's main directory. Run these commands.
 
 ```sh
 ewe_ui --help
@@ -10,26 +10,26 @@ ewe_ui browser-prepare --help
 ewe_ui task list
 ```
 
-The first command lists the top-level commands. The second shows the manifest path and build mode options.
-The third lists task names for the current project. For the full command inventory, run `ewe_ui help --llm`.
+The first command lists the main commands. The second shows which project file and build type you can select.
+The third lists commands from the project. Run `ewe_ui help --llm` to see the complete list of command options.
 
 ## Prepare a browser package
 
-`ewe_ui build --target web` prepares the generated project's browser inputs before it stages `web/dist`.
-For a Cargo application such as Todo, run preparation from the workspace root before building the server.
+For a generated web project, the build command prepares the browser files and writes `web/dist`.
+For an application with its own Cargo server, prepare the browser files first. Run preparation from the repository root.
 Follow the [Todo preparation and start commands](../../../../examples/ui_todo/README.md#run-the-example).
-Preparation prints the path to the receipt. A receipt records the input settings and the locations of the prepared files.
+The preparation command prints the receipt path. The receipt is a file that records the inputs and prepared browser files.
 
-If the build prints a missing, invalid, or changed receipt error, run preparation again for the same package and mode.
-Use `--release` for a release browser package and the matching server build.
+If the receipt is missing or out of date, prepare the same package again with the same build options.
+For a release package, pass `--release` to preparation and to the server build.
 See [receipt validation](../../../../backends/foundation_resources/doc/internals/index.md#browser-preparation-and-validation) for the build inputs.
 Use [Cargo storage](../../../../docs/build-storage.md) to find the configured build target and wait for its lock.
 
 ## Add a local task
 
-The example prints one label from a task named `notes:show`.
-From the generated `FieldNotes` directory, create a Rust package in `tools/tasks` with the following files.
-The command uses Cargo to run that package. Give Cargo access to the package registry or use cached dependencies.
+Add a command named `notes:show` to the generated `FieldNotes` project. It takes one label and prints it.
+In the project, create a Rust package at `tools/tasks` with these files.
+Cargo runs this package when you invoke the task. It loads dependencies from its cache or the package registry.
 
 `tools/tasks/Cargo.toml`
 
@@ -80,7 +80,7 @@ async fn main(mut runner: TaskRunner) -> TaskResult {
 }
 ```
 
-Add these tables to the end of `ewe-ui.toml`.
+Put this task description at the end of `ewe-ui.toml`.
 
 ```toml
 [tasks]
@@ -106,8 +106,8 @@ ewe_ui task run notes:show --help
 ewe_ui task run notes:show Notebook
 ```
 
-The list shows `notes:show`. Help shows the required positional label. The last command prints `Notebook` and exits with status zero.
-The command forwards each input to the task package as a separate argument.
+The list contains `notes:show`. The help explains that you must give a label.
+The last command prints `Notebook` and succeeds. The runner passes each value to the Rust task as its own argument.
 See the [Todo task registry](../../../../examples/ui_todo/tools/tasks/src/lib.rs) for a working group of build and device tasks.
 See the [task library guide](../../../../backends/foundation_tasks/README.md) for additional task types.
 
