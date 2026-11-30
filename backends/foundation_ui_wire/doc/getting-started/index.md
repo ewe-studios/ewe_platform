@@ -22,6 +22,24 @@ Use the following in-memory example to build and inspect a named update before y
 Use the public writer to encode one reply and the reader to verify it.
 The transport must supply the complete frame boundary. This small example keeps one frame in memory.
 
+Create a directory for the example. Copy the framework checkout's `rust-toolchain.toml` into it.
+Replace `/path/to/ewe_platform` with your checkout location. Save this manifest as `Cargo.toml`.
+
+```toml
+[package]
+name = "named-wire-update"
+version = "0.1.0"
+edition = "2024"
+
+[profile.uat]
+inherits = "dev"
+
+[dependencies]
+foundation_ui_wire = { path = "/path/to/ewe_platform/backends/foundation_ui_wire" }
+```
+
+Save the following code as `src/main.rs`.
+
 ```rust
 use foundation_ui_wire::writer::{write_messages, ClientCaps, StreamSequencer, WriterConfig};
 use foundation_ui_wire::{
@@ -65,6 +83,8 @@ fn main() {
     println!("Decoded Remove for entry-count.");
 }
 ```
+
+Run `cargo run --profile uat` in the example directory. It prints `Decoded Remove for entry-count.`
 
 This example defines the operation and checks its decoded name. A renderer applies it to the receiving view.
 Run the checked-in [frame writer](../../examples/frame_writer.rs) from the repository root for text and columnar examples.

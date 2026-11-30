@@ -19,6 +19,27 @@ Use the [host runtime module](../../runtime/foundation-wasm.js) to provide the i
 The same guest can register a host function, call it with a typed argument, and return its result.
 Here the function doubles an integer.
 
+Create a directory for the guest. Copy the framework checkout's `rust-toolchain.toml` into it.
+Replace `/path/to/ewe_platform` with your checkout location. Save this manifest as `Cargo.toml`.
+
+```toml
+[package]
+name = "first-wasm-guest"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.uat]
+inherits = "release"
+
+[dependencies]
+foundation_wasm = { path = "/path/to/ewe_platform/backends/foundation_wasm", features = ["web"] }
+```
+
+Save the following export as `src/lib.rs`.
+
 ```rust
 use foundation_wasm::abi::web::{invoke_as_i32, register_function};
 use foundation_wasm::Params;
@@ -30,5 +51,28 @@ pub extern "C" fn roundtrip_i32(input: i32) -> i32 {
 }
 ```
 
-Compile this export for `wasm32-unknown-unknown` with the `web` feature of `foundation_wasm`.
-Pass the compiled module to the [WasmLoader](../../runtime/foundation-wasm.js). After `await loader.loadURL(url)`, call `loader.module.instance.exports.roundtrip_i32(21)`. The result is `42`.
+Build the guest and copy its output from Cargo's configured target directory.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --profile uat --target wasm32-unknown-unknown
+target="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+cp "$target/wasm32-unknown-unknown/uat/first_wasm_guest.wasm" .
+cp /path/to/ewe_platform/backends/foundation_wasm/runtime/foundation-wasm.js foundation-wasm.mjs
+```
+
+Save this Node.js host as `host.mjs`.
+
+```js
+import { readFileSync } from "node:fs";
+import { FoundationWasm } from "./foundation-wasm.mjs";
+
+const host = new FoundationWasm();
+const bytes = readFileSync(new URL("./first_wasm_guest.wasm", import.meta.url));
+const { instance } = await WebAssembly.instantiate(bytes, { abi: host.web_abi });
+host.init(instance);
+console.log(instance.exports.roundtrip_i32(21));
+```
+
+Run `node host.mjs`. The guest calls the registered host function and prints `42`.
+See the [host runtime](../../runtime/foundation-wasm.js) for memory ownership and imports.
