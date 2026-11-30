@@ -22,6 +22,18 @@ fn cargo(args: &[&str]) -> CommandStep {
     CommandStep::new("cargo", args.iter().copied())
 }
 
+/// Force the LLVM codegen backend for a wasm build.
+///
+/// WHY: the mise environment sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`
+/// for fast native builds. Cranelift cannot emit wasm32, so a wasm build that
+/// inherits it fails with "Support for this target has not been implemented
+/// yet" (issue #1462). The GitHub runner and the Linux image do not set it, so
+/// the command sets LLVM itself and no host can break the check.
+fn wasm_llvm(mut step: CommandStep) -> CommandStep {
+    step.cmd = step.cmd.env("CARGO_PROFILE_DEV_CODEGEN_BACKEND", "llvm");
+    step
+}
+
 pub(super) fn prepare_browser(profile: &str, manifest: &Path) -> CommandStep {
     let mut step = cargo(&[
         "run",
@@ -351,7 +363,7 @@ fn example_commands(
                 "--manifest-path",
             ]);
             c.cmd = c.cmd.arg(path);
-            out.push(c);
+            out.push(wasm_llvm(c));
         }
         for member in &pkg.build_members {
             out.push(cargo(&["build", "--profile", profile, "-p", member]));
@@ -463,14 +475,14 @@ fn sandbox_worker_commands(root: &Path, pkg: &Package, step: &str) -> Vec<Comman
     let mut out = Vec::new();
     match step {
         "fmt" => out.push(cargo(&["fmt", "--manifest-path", &manifest, "--check"])),
-        "build" => out.push(cargo(&[
+        "build" => out.push(wasm_llvm(cargo(&[
             "check",
             "--target",
             "wasm32-unknown-unknown",
             "--manifest-path",
             &manifest,
-        ])),
-        "clippy" => out.push(cargo(&[
+        ]))),
+        "clippy" => out.push(wasm_llvm(cargo(&[
             "clippy",
             "--target",
             "wasm32-unknown-unknown",
@@ -481,7 +493,7 @@ fn sandbox_worker_commands(root: &Path, pkg: &Package, step: &str) -> Vec<Comman
             "--",
             "-D",
             "warnings",
-        ])),
+        ]))),
         _ => {}
     }
     out
