@@ -21,6 +21,22 @@ fn flags(spec: &str) -> Result<Vec<String>, TaskError> {
 fn cargo(args: &[&str]) -> CommandStep {
     CommandStep::new("cargo", args.iter().copied())
 }
+
+pub(super) fn prepare_browser(profile: &str, manifest: &Path) -> CommandStep {
+    let mut step = cargo(&[
+        "run",
+        "--locked",
+        "--profile",
+        profile,
+        "-p",
+        "ewe_ui",
+        "--",
+        "browser-prepare",
+        "--manifest-path",
+    ]);
+    step.cmd = step.cmd.arg(manifest);
+    step
+}
 fn test(name: &str, profile: &str, run: &str, args: &[String]) -> Result<CommandStep, TaskError> {
     let mut cmd = cargo(&["test", "--profile", profile, "-p", name, "--no-fail-fast"]);
     cmd.cmd = cmd

@@ -426,6 +426,7 @@ impl PackageRun<'_> {
             self.ws.target_directory.display()
         );
         let mut reports = Vec::new();
+        let mut prepare_browser = self.settings.browser_preparation;
         for step in steps {
             let mode = match step.as_str() {
                 "fmt" => &self.settings.fmt,
@@ -437,7 +438,7 @@ impl PackageRun<'_> {
             if mode == "off" {
                 continue;
             }
-            for entry in recipes::commands(
+            let commands = recipes::commands(
                 &self.ws.root,
                 &self.ws.packages[self.name],
                 self.settings,
@@ -446,7 +447,29 @@ impl PackageRun<'_> {
                 step,
                 self.env,
                 self.group,
-            )? {
+            )?;
+            if prepare_browser
+                && !commands.is_empty()
+                && matches!(step.as_str(), "build" | "clippy" | "test")
+            {
+                let pkg = &self.ws.packages[self.name];
+                let entry = recipes::prepare_browser(
+                    self.profile,
+                    &self.ws.root.join(&pkg.dir).join("Cargo.toml"),
+                );
+                let (report, expired) = self
+                    .run_command(entry, "browser-prepare", "enforce", deadline)
+                    .await?;
+                if let Some(report) = report {
+                    reports.push(report);
+                    return Ok(reports);
+                }
+                if expired {
+                    return Ok(reports);
+                }
+                prepare_browser = false;
+            }
+            for entry in commands {
                 let (report, expired) = self.run_command(entry, step, mode, deadline).await?;
                 if let Some(report) = report {
                     reports.push(report);

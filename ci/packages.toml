@@ -448,6 +448,9 @@ clippy-deny-warnings = true
 # (ewe-studios/ewe_platform#49).
 runs = ["", "--no-default-features"]
 
+[packages.ui_todo]
+browser-preparation = true
+
 [packages.foundation_signals]
 # The reactive graph is `no_std + alloc` (the wasm UI crates use it that way);
 # test that configuration too (ewe-studios/ewe_platform#51, #52).
