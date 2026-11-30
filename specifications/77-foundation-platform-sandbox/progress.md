@@ -745,6 +745,22 @@ Run 46446221354 passed 367 and failed 3:
 The service thread now writes `network.log` with the frame counts, and the test
 prints it with the helper log and the console.
 
+Run 46456829031 failed the same three tests with more detail:
+
+- `e2e_host_network`: `frames_in=13 frames_out=1 accepted=0`. The guest sent
+  frames, the stack wrote one back and no connection was accepted. The logs now
+  keep the first frames in each direction, and the guest prints six interface
+  counters and its address table before and after the connection.
+- `e2e_kill_parent_kills_vm`: the virtual machine was genuinely alive. The
+  Firecracker program had a file capability, and the `exec` of a binary that has
+  one clears the parent-death signal. The workflow grants the capability to the
+  helper only; the helper sets its own parent-death signal again from
+  `--parent`, and a non-root helper gives Firecracker the capability as root in
+  its user namespace.
+- `slave::unpack::unpack_writes_park_on_a_slow_reader`: all commits were at
+  stage 1 with the children asleep in `read`; the input readiness registration
+  kept the pipe end open. The commit drops it before the wait.
+
 The pull request is #1436.
 
 ## In progress

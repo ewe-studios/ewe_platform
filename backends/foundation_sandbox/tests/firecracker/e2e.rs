@@ -414,11 +414,17 @@ fn e2e_host_network() {
     // has a time limit: a dead link must end the command with the state that
     // it printed, not consume the whole call deadline. One command runs all
     // the checks, because a network-enabled guest answered only one call on
-    // the continuous integration (CI) runner (issue #1457).
+    // the continuous integration (CI) runner (issue #1457). The six interface
+    // counters before and after the connection say whether the guest received
+    // any frame at all; the address table after it says whether it accepted the
+    // reply.
+    let counters = "for f in tx_packets rx_packets tx_errors rx_errors tx_dropped rx_dropped; \
+                    do printf '%s=' \"$f\"; cat /sys/class/net/eth0/statistics/$f; done";
     let script = format!(
-        "ls /sys/class/net; cat /proc/net/route; cat /proc/net/arp; \
+        "ls /sys/class/net; cat /proc/net/route; cat /proc/net/arp; {counters}; \
          timeout 15 bash -c 'exec 3<>/dev/tcp/{}/{}; \
-         printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'",
+         printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'; \
+         echo after-the-connect; cat /proc/net/arp; {counters}",
         config.host_ip, port
     );
     let output = match crate::pool::block_on(sandbox.run(Command::new([

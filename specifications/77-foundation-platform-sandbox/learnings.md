@@ -2044,11 +2044,21 @@ enter a user namespace: inside it the TAP check sees the new user namespace
 only. The CI grants the file capabilities with `sudo setcap` on the helper and
 prints `getcap`.
 
-**A child does not inherit the file capability.** The helper starts
-Firecracker as another program, and capabilities do not pass across `exec`
-without the ambient set. The TAP attach also checks `CAP_NET_ADMIN`, so the CI
-grants `cap_net_admin` to the Firecracker program as well. A root helper needs
-no grant for the child: the child is root.
+**A child must not carry the file capability.** The helper starts Firecracker
+as another program. The `exec` of a binary that has associated capabilities
+clears the parent-death signal (see `PR_SET_PDEATHSIG`), so a Firecracker that
+the runner granted `cap_net_admin` outlives its parent: run 46446221354 failed
+`e2e_kill_parent_kills_vm` for that reason. The helper does not pass the
+capability on. A non-root helper enters a user namespace, where both it and
+Firecracker are root and hold `CAP_NET_ADMIN`; the exec of that path has no file
+capability, so the parent-death signal stays. A root helper needs no grant for
+the child: the child is root.
+
+**The helper sets its own parent-death signal.** The helper binary has file
+capabilities, so its own `exec` cleared the signal that the spawner set. The
+driver passes `--parent <pid>`; the helper calls `prctl(PR_SET_PDEATHSIG)` again
+and checks `getppid()` against the given process, so a control plane that dies
+still ends the VM.
 
 **Logs.** The helper inherited the guest console as its standard error, so a
 refused step and the guest kernel wrote to one file in one stream. The helper
@@ -2101,3 +2111,22 @@ the console head and tail and the VMM log before its asserts.
 
 **Rule.** A two-process link needs a counter on each crossing. A console alone
 cannot say whether the guest sent a frame.
+
+## 46. One ARP reply is not a working link (2026-11-30)
+
+Run 46456829031 measured the guest link: `frames_in=13`, `frames_out=1` and
+`accepted=0`. The guest sent thirteen frames, the stack wrote one frame back and
+no relay connection was accepted. The guest's address table was empty before the
+connection, so that print alone does not say whether it accepted the reply.
+
+The failure report now keeps the first four frames of each direction with both
+media access control (MAC) addresses, the EtherType and the address resolution
+protocol (ARP) operation and protocol addresses. The helper also writes its
+first guest frame and its first host frame to `helper.log`, so the two sides of
+the frame channel are separate reports. The host-network test prints six
+interface counters and the address table before and after the connection: a
+received frame moves `rx_packets`, and an accepted reply fills the address
+table.
+
+**Rule (2).** Count the frames on both sides of every process boundary. One
+count on the control-plane side cannot tell a lost frame from an unanswered one.

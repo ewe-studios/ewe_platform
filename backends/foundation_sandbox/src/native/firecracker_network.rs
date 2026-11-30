@@ -24,6 +24,7 @@
 //! by its own thread handle and kills the helper by its saved process handle; it never
 //! runs a command such as `pkill`.
 
+use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::os::fd::{AsRawFd as _, FromRawFd as _};
@@ -307,6 +308,10 @@ impl GuestNetworkConfig {
             self.mtu.to_string(),
             "--poll".to_string(),
             self.poll_interval.as_millis().to_string(),
+            // The parent-death signal names the process that started the helper.
+            // The helper sets it again after its own exec (see `helper_main`).
+            "--parent".to_string(),
+            std::process::id().to_string(),
             "--".to_string(),
         ]
     }
@@ -322,13 +327,20 @@ impl GuestNetworkConfig {
 /// run directory when they change. A guest that resolves no address shows
 /// `frames_in=0` (its frames never reached the control plane), `frames_out=0`
 /// (the stack answered nothing) or both above zero with no `accepted` (the
-/// stack answered and the guest ignored it).
+/// stack answered and the guest ignored it). The first frames in each direction
+/// carry their media access control (MAC) addresses and their address
+/// resolution protocol (ARP) fields.
 #[derive(Debug, Default)]
 pub struct NetworkCounters {
     frames_in: AtomicU64,
     frames_out: AtomicU64,
     accepted: AtomicU64,
+    first_in: std::sync::Mutex<Vec<String>>,
+    first_out: std::sync::Mutex<Vec<String>>,
 }
+
+/// How many frames of each direction the failure report keeps.
+const FIRST_FRAMES: usize = 4;
 
 impl NetworkCounters {
     /// The three counts: frames from the guest, frames to the guest and accepted
@@ -341,6 +353,87 @@ impl NetworkCounters {
             self.accepted.load(Ordering::Relaxed),
         )
     }
+
+    fn record_in(&self, frame: &[u8]) {
+        record_frame(&self.first_in, frame);
+    }
+
+    fn record_out(&self, frame: &[u8]) {
+        record_frame(&self.first_out, frame);
+    }
+
+    fn first_frames(&self) -> (Vec<String>, Vec<String>) {
+        let inbound = self
+            .first_in
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let outbound = self
+            .first_out
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        (inbound, outbound)
+    }
+}
+
+/// Keeps the first [`FIRST_FRAMES`] summaries of one direction.
+fn record_frame(slot: &std::sync::Mutex<Vec<String>>, frame: &[u8]) {
+    let mut frames = slot
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if frames.len() < FIRST_FRAMES {
+        frames.push(describe_ethernet_frame(frame));
+    }
+}
+
+/// One Ethernet frame as one line: both MAC addresses, the type and, for ARP,
+/// the operation and the protocol addresses.
+#[must_use]
+pub fn describe_ethernet_frame(frame: &[u8]) -> String {
+    if frame.len() < 14 {
+        return format!("{} bytes (short)", frame.len());
+    }
+    let mut text = format!(
+        "dst={} src={} type=0x{:02x}{:02x}",
+        mac_text(&frame[0..6]),
+        mac_text(&frame[6..12]),
+        frame[12],
+        frame[13]
+    );
+    if frame[12] == 0x08 && frame[13] == 0x06 && frame.len() >= 42 {
+        let arp = &frame[14..];
+        let operation = u16::from_be_bytes([arp[6], arp[7]]);
+        let _ = write!(
+            text,
+            " arp op={operation} sha={} spa={} tha={} tpa={}",
+            mac_text(&arp[8..14]),
+            ipv4_text(&arp[14..18]),
+            mac_text(&arp[18..24]),
+            ipv4_text(&arp[24..28])
+        );
+    }
+    text
+}
+
+/// A MAC address as six hexadecimal pairs.
+fn mac_text(bytes: &[u8]) -> String {
+    let mut text = String::with_capacity(17);
+    for (index, byte) in bytes.iter().take(6).enumerate() {
+        if index > 0 {
+            text.push(':');
+        }
+        let _ = write!(text, "{byte:02x}");
+    }
+    text
+}
+
+/// An IPv4 address as four decimal octets.
+fn ipv4_text(bytes: &[u8]) -> String {
+    if bytes.len() < 4 {
+        return "?".to_string();
+    }
+    format!("{}.{}.{}.{}", bytes[0], bytes[1], bytes[2], bytes[3])
 }
 
 /// One running guest link: the stack, the relays and their thread.
@@ -486,6 +579,7 @@ impl FrameIo for SocketFrames {
             )),
             Ok(len) => {
                 self.counters.frames_in.fetch_add(1, Ordering::Relaxed);
+                self.counters.record_in(&buf[..len]);
                 Ok(len)
             }
             other => other,
@@ -495,6 +589,7 @@ impl FrameIo for SocketFrames {
     fn write_frame(&mut self, frame: &[u8]) -> std::io::Result<usize> {
         let sent = self.socket.send(frame)?;
         self.counters.frames_out.fetch_add(1, Ordering::Relaxed);
+        self.counters.record_out(frame);
         Ok(sent)
     }
 
@@ -604,15 +699,23 @@ fn service_loop(
         }
 
         // A failed link shows its stage in the run directory: no frame from the
-        // guest, no frame to it, or frames with no accepted connection.
+        // guest, no frame to it, or frames with no accepted connection. The
+        // first frames carry their MAC addresses and their ARP fields.
         let snapshot = counters.snapshot();
         if snapshot != reported {
             reported = snapshot;
             if let Some(path) = &stats {
-                let text = format!(
+                let (first_in, first_out) = counters.first_frames();
+                let mut text = format!(
                     "frames_in={} frames_out={} accepted={}\n",
                     snapshot.0, snapshot.1, snapshot.2
                 );
+                for (index, frame) in first_in.iter().enumerate() {
+                    let _ = writeln!(text, "in[{index}]={frame}");
+                }
+                for (index, frame) in first_out.iter().enumerate() {
+                    let _ = writeln!(text, "out[{index}]={frame}");
+                }
                 let _ = std::fs::write(path, text);
             }
         }
@@ -811,19 +914,24 @@ struct HelperArgs {
     mtu: u32,
     /// The longest wait between two frame checks, in milliseconds.
     poll_ms: i32,
+    /// The process that started the helper, for the parent-death signal.
+    parent: libc::pid_t,
     program: String,
     program_args: Vec<String>,
 }
 
 impl HelperArgs {
-    /// Parse `--tap <name> --mtu <n> --poll <ms> -- <program> <args...>`.
+    /// Parse `--tap <name> --mtu <n> --poll <ms> --parent <pid> -- <program> <args...>`.
     fn parse(mut args: Vec<String>) -> std::io::Result<Self> {
         let mut tap = None;
         let mut mtu = None;
         let mut poll_ms = None;
+        let mut parent = None;
         loop {
             let Some(argument) = args.first().cloned() else {
-                return Err(invalid("the helper needs --tap, --mtu and --poll"));
+                return Err(invalid(
+                    "the helper needs --tap, --mtu, --poll and --parent",
+                ));
             };
             args.remove(0);
             match argument.as_str() {
@@ -859,6 +967,18 @@ impl HelperArgs {
                     poll_ms =
                         Some(i32::try_from(millis).map_err(|_| invalid("--poll is too large"))?);
                 }
+                "--parent" => {
+                    let value = args
+                        .first()
+                        .cloned()
+                        .ok_or_else(|| invalid("--parent needs a process identifier"))?;
+                    args.remove(0);
+                    parent = Some(
+                        value
+                            .parse::<libc::pid_t>()
+                            .map_err(|_| invalid("--parent is not a process identifier"))?,
+                    );
+                }
                 "--" => break,
                 other => {
                     return Err(invalid_owned(format!("unknown helper argument {other}")));
@@ -874,6 +994,7 @@ impl HelperArgs {
             tap: tap.ok_or_else(|| invalid("the helper needs --tap"))?,
             mtu: mtu.ok_or_else(|| invalid("the helper needs --mtu"))?,
             poll_ms: poll_ms.ok_or_else(|| invalid("the helper needs --poll"))?,
+            parent: parent.ok_or_else(|| invalid("the helper needs --parent"))?,
             program,
             program_args: args,
         })
@@ -892,6 +1013,24 @@ fn step_context(step: &str, error: &std::io::Error) -> std::io::Error {
 fn helper_main() -> std::io::Result<i32> {
     let parsed = HelperArgs::parse(std::env::args().skip(1).collect())
         .map_err(|error| step_context("parse the arguments", &error))?;
+    // The helper binary has file capabilities, and the exec of a binary that
+    // has associated capabilities clears the parent-death signal. Set it again
+    // for this process, so a control plane that dies ends the VM. Then check
+    // that the parent is still the one that started this process: a parent that
+    // died before the call leaves no one to send the signal.
+    // SAFETY: `prctl` takes scalar arguments only.
+    if unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) } != 0 {
+        return Err(step_context(
+            "set the parent-death signal",
+            &std::io::Error::last_os_error(),
+        ));
+    }
+    // SAFETY: `getppid` reads the process identifier only.
+    if unsafe { libc::getppid() } != parsed.parent {
+        return Err(std::io::Error::other(
+            "the control plane died before the helper started",
+        ));
+    }
     make_namespace().map_err(|error| step_context("make the private namespaces", &error))?;
     create_tap(&parsed.tap, parsed.mtu)
         .map_err(|error| step_context("make the TAP device", &error))?;
@@ -918,23 +1057,29 @@ fn helper_main() -> std::io::Result<i32> {
 
 /// Make a private network namespace for the TAP device and Firecracker.
 ///
-/// A privileged helper makes the network namespace in its own user namespace.
-/// The caller grants the capability when it starts the helper: a root helper,
-/// or one with file capabilities (`CAP_SYS_ADMIN`, `CAP_NET_ADMIN`,
-/// `CAP_NET_RAW`), passes this path. The TAP creation then sees
-/// `CAP_NET_ADMIN` in the user namespace that owns the network namespace. That
-/// is the check the kernel makes, and a plain runner user does not pass it on
-/// the continuous integration (CI) runner (owner report, 2026-11-30).
+/// A root helper makes the network namespace in its own user namespace. It
+/// holds `CAP_NET_ADMIN` there, which is the check the TAP creation makes.
 ///
-/// An unprivileged helper falls back to a user namespace. The new user
-/// namespace gives it `CAP_NET_ADMIN` and `CAP_NET_RAW` over the network
-/// namespace that it makes at the same time. The helper has one thread here.
+/// Any other helper makes a user namespace as well. Inside it the helper is
+/// root, so it holds `CAP_NET_ADMIN` and `CAP_NET_RAW` over the network
+/// namespace it makes at the same time, and so does Firecracker, which runs as
+/// root inside the same user namespace. That is why this path does not use the
+/// file capabilities of a non-root helper: the exec of a binary that has
+/// associated capabilities clears the parent-death signal, and the VM would
+/// outlive its control plane. The capability grant still covers a root helper
+/// and the TAP check it makes.
 fn make_namespace() -> std::io::Result<()> {
-    // The network namespace alone needs `CAP_SYS_ADMIN` in the current user
-    // namespace. A root helper or one with file capabilities has it.
-    // SAFETY: the flag is valid for `unshare`.
-    if unsafe { libc::unshare(libc::CLONE_NEWNET) } == 0 {
-        return Ok(());
+    // SAFETY: `geteuid` reads the process credential only.
+    if unsafe { libc::geteuid() } == 0 {
+        // A root helper needs no user namespace: it already holds
+        // `CAP_NET_ADMIN` in the user namespace that owns the new network
+        // namespace.
+        // SAFETY: the flag is valid for `unshare`.
+        if unsafe { libc::unshare(libc::CLONE_NEWNET) } == 0 {
+            return Ok(());
+        }
+        // A container may deny the network namespace to its root (no
+        // `CAP_SYS_ADMIN`). The user namespace below is still available.
     }
     // Read the host user identifier before the `unshare` call. A new user
     // namespace has no identifier map yet, so `geteuid` then reports the
@@ -1159,6 +1304,9 @@ fn pump_frames(
     poll_ms: i32,
 ) -> std::io::Result<i32> {
     let mut buffer = vec![0u8; MAX_FRAME_BYTES];
+    // One line per direction names how far the first frame of each way went.
+    let mut logged_guest = false;
+    let mut logged_host = false;
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(exit_code(status));
@@ -1212,6 +1360,13 @@ fn pump_frames(
                 if source.sll_pkttype != outgoing {
                     let len = usize::try_from(len)
                         .map_err(|_| invalid("a frame has a negative length"))?;
+                    if !logged_guest {
+                        logged_guest = true;
+                        eprintln!(
+                            "agent-fc-net: first guest frame {}",
+                            describe_ethernet_frame(&buffer[..len])
+                        );
+                    }
                     match frames.send(&buffer[..len]) {
                         Ok(_) => {}
                         // A full channel drops the frame; Ethernet is lossy and the
@@ -1235,7 +1390,16 @@ fn pump_frames(
                     let _ = child.wait();
                     return Ok(0);
                 }
-                Ok(len) => send_frame(packet, &buffer[..len], interface)?,
+                Ok(len) => {
+                    if !logged_host {
+                        logged_host = true;
+                        eprintln!(
+                            "agent-fc-net: first host frame {}",
+                            describe_ethernet_frame(&buffer[..len])
+                        );
+                    }
+                    send_frame(packet, &buffer[..len], interface)?;
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
                 Err(error) => return Err(error),
             }
@@ -1244,12 +1408,22 @@ fn pump_frames(
 }
 
 /// Send one frame to the TAP holder through the packet socket.
+///
+/// The frame carries its own Ethernet header. The address names the frame's
+/// protocol and destination, so the kernel needs no guess: an `ETH_P_ALL`
+/// protocol or an empty destination is not a valid transmit request.
 fn send_frame(fd: libc::c_int, frame: &[u8], interface: i32) -> std::io::Result<()> {
+    if frame.len() < 14 {
+        return Err(invalid("a frame is shorter than an Ethernet header"));
+    }
     let mut address: libc::sockaddr_ll = unsafe { std::mem::zeroed() };
     address.sll_family = libc::c_ushort::try_from(libc::AF_PACKET)
         .map_err(|_| invalid("the packet family does not fit"))?;
-    address.sll_protocol = 0x0003_u16.to_be();
+    // The protocol field is in network byte order, like the frame's type.
+    address.sll_protocol = u16::from_be_bytes([frame[12], frame[13]]).to_be();
     address.sll_ifindex = interface;
+    address.sll_halen = 6;
+    address.sll_addr[..6].copy_from_slice(&frame[..6]);
     let address_len = libc::socklen_t::try_from(std::mem::size_of::<libc::sockaddr_ll>())
         .map_err(|_| invalid("the address length does not fit"))?;
     // SAFETY: the frame and the address are valid for the call.

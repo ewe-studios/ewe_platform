@@ -221,16 +221,16 @@ jobs:
         run: |
           set -euo pipefail
           features="cli testing slave docker firecracker"
-          # Build first, then grant the capabilities, then run. A TAP device
+          # Build first, then grant the capability, then run. A TAP device
           # checks CAP_NET_ADMIN in the user namespace that owns the network
           # namespace, and the owner reported that the plain runner user does
           # not pass it (2026-11-30). The helper receives the three capabilities
           # that make the private network namespace, the TAP device and the
-          # packet socket. Firecracker receives CAP_NET_ADMIN for its own TAP
-          # attach: capabilities do not pass across exec, and the helper starts
-          # Firecracker as another program. With these grants the helper uses the
-          # network namespace alone; without them it falls back to a user
-          # namespace.
+          # packet socket. Do not grant a capability to the Firecracker program:
+          # the exec of a binary that has associated capabilities clears the
+          # parent-death signal, and `e2e_kill_parent_kills_vm` then sees a VM
+          # that outlives its parent. A non-root helper gives Firecracker the
+          # capability as root inside its user namespace instead.
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat --no-run
           helper=target/uat/agent-fc-net
@@ -244,7 +244,5 @@ jobs:
           fi
           sudo setcap cap_sys_admin,cap_net_admin,cap_net_raw+ep "$helper"
           getcap "$helper"
-          sudo setcap cap_net_admin+ep "$(command -v firecracker)"
-          getcap "$(command -v firecracker)"
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat -- --nocapture
