@@ -663,6 +663,29 @@ container creates passed: the first in 3 s, the next two in 4 s. All 20 steps
 passed, 0 failed. The script deleted the Worker and its container and proved
 that nothing remains.
 
+## The master `sandbox-e2e` job (2026-11-30, #1432 to #1439)
+
+The job failed 17 tests after pull request #1427. The same 17 failed before it
+(run 46365492222), so #1427 did not cause them. #1427 made the runner devices
+usable and added a start report, and the report showed the real causes.
+
+- The slave read `/proc/cmdline` before `/proc` was mounted (#1432). Every
+  microVM exited with `no listen address`. `pid1::mount_kernel_file_systems` is
+  now a separate step that the command-line parser calls first.
+- `agent-fc-net` mapped the overflow identifier 65534 (#1433). The uid map
+  write returned `EPERM`. The helper now reads the identifiers before the
+  `unshare` call, and its errors name the failed step.
+- A child of a PID 1 slave exited at once (#1439). The parent-death guard read
+  parent PID 1 as a dead parent, so the nested control plane could not start
+  Firecracker. The guard now compares the child's parent with the process that
+  spawned it.
+- `clone_file` had no sparse copy (#1434). A snapshot of a sparse image wrote
+  its full size on ext4. The copy now uses `SEEK_DATA` and `SEEK_HOLE`.
+- The `path_escape` test asserted the rule before #1154 (#1435). It now keeps
+  the escape cases and proves that a relative path joins the work directory.
+
+The pull request is #1436.
+
 ## In progress
 
 Feature 06 is pull request #881. Feature 07 is pull request #901, after a fix round for

@@ -826,36 +826,36 @@ impl HelperArgs {
 ///
 /// The helper reports one line on standard error. The name of the step says
 /// which call the runner refused; the number alone is ambiguous.
-fn step_context(step: &str, error: std::io::Error) -> std::io::Error {
+fn step_context(step: &str, error: &std::io::Error) -> std::io::Error {
     std::io::Error::new(error.kind(), format!("{step}: {error}"))
 }
 
 /// The body of the helper.
 fn helper_main() -> std::io::Result<i32> {
     let parsed = HelperArgs::parse(std::env::args().skip(1).collect())
-        .map_err(|error| step_context("parse the arguments", error))?;
-    make_namespace().map_err(|error| step_context("make the private namespaces", error))?;
+        .map_err(|error| step_context("parse the arguments", &error))?;
+    make_namespace().map_err(|error| step_context("make the private namespaces", &error))?;
     create_tap(&parsed.tap, parsed.mtu)
-        .map_err(|error| step_context("make the TAP device", error))?;
+        .map_err(|error| step_context("make the TAP device", &error))?;
     let (packet, interface) = open_packet_socket(&parsed.tap)
-        .map_err(|error| step_context("open the packet socket", error))?;
+        .map_err(|error| step_context("open the packet socket", &error))?;
     // SAFETY: descriptor 3 is the frame channel that the control plane passed.
     let frames = unsafe { UnixDatagram::from_raw_fd(FRAME_DESCRIPTOR) };
     frames
         .set_nonblocking(true)
-        .map_err(|error| step_context("make the frame channel non-blocking", error))?;
+        .map_err(|error| step_context("make the frame channel non-blocking", &error))?;
     // The program after `--` must not inherit the channel.
     // SAFETY: the descriptor is open and owned by this process.
     if unsafe { libc::fcntl(frames.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
         return Err(step_context(
             "close the frame channel on exec",
-            std::io::Error::last_os_error(),
+            &std::io::Error::last_os_error(),
         ));
     }
     let mut child = spawn_program(&parsed.program, &parsed.program_args)
-        .map_err(|error| step_context("start Firecracker", error))?;
+        .map_err(|error| step_context("start Firecracker", &error))?;
     pump_frames(packet, interface, &frames, &mut child, parsed.poll_ms)
-        .map_err(|error| step_context("copy the frames", error))
+        .map_err(|error| step_context("copy the frames", &error))
 }
 
 /// Make a private user and network namespace, and map this user into it.

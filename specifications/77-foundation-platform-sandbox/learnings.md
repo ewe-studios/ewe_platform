@@ -1860,3 +1860,67 @@ retry budget is shared with the readiness wait through
 `SubstrateHandle::start_restarts`, so the phases do not each spend a full
 budget. Each attempt gets its own boot window; the old single create deadline
 must not consume the retry of the next start.
+
+## 30. A guest must mount `/proc` before it reads the kernel command line (2026-11-30)
+
+The master `sandbox-e2e` job failed every Firecracker test with `the substrate
+exited during the start (code Some(0))`. The console log ended with
+`agent-slave: no listen address` and `Kernel panic - not syncing: Attempted to
+kill init`. The slave runs as process identifier (PID) 1, reads
+`/proc/cmdline` to find `ewe.listen=vsock:1024`, and exits with code 64 before
+its boot duties mounted `/proc`. The initramfs holds empty `proc`, `sys`, `dev`
+and `run` directories, so the read failed.
+
+**Rule.** Resolve a value from the kernel command line after the kernel file
+systems are mounted. The mount must be idempotent: `EBUSY` and `EEXIST` are
+finished steps. A container skips the mount, because its runtime mounted the
+file systems and a second `/dev` mount hides the container devices.
+
+## 31. A user namespace maps the identifier from before the unshare (2026-11-30)
+
+`agent-fc-net` read `geteuid` and `getegid` after
+`unshare(CLONE_NEWUSER | CLONE_NEWNET)`, and wrote `0 65534 1` to
+`/proc/self/uid_map`. A new user namespace has no map, so the getters report
+the unmapped value 65534. The kernel refuses that map with `EPERM`, because an
+unprivileged caller may map only its own host identifier. The guest network
+never started. The whole report was `Operation not permitted (os error 1)`.
+
+**Rule.** Read the identifiers before the `unshare` call. Name the failed step
+in each helper error; a bare error number cannot say which call was refused.
+
+## 32. A copy chain must include the copy it documents (2026-11-30)
+
+`HostFs::clone_file` documents "a reflink, then a sparse copy, then a plain
+copy". The native implementation had the reflink and the plain copy only. On
+ext4 a reflink fails, so a snapshot of a sparse 4 MiB image wrote 8192 blocks
+instead of 8. A bytes-equal test cannot see a missing middle step; a block
+count can.
+
+**Rule.** `SEEK_DATA` and `SEEK_HOLE` report the data extents. Copy each extent
+and keep the target length. A file system that cannot report extents gives an
+error, and the plain copy follows.
+
+## 33. A behaviour change must update every test that asserts the old rule (2026-11-30)
+
+Issue #1154 made a relative guest path join the work directory and added a
+contract test. The `path_escape` test still asserted `BadRequest` for the path
+`relative`. The resolver now gives a path under the work directory, so the file
+call answers `NotFound`. The test failed in the same job.
+
+**Rule.** A contract change must search the test tree for the old assertion in
+the same change. A test name such as `path_escape` can hide a second rule
+inside it.
+
+## 34. A PID 1 parent is alive, not dead (2026-11-30)
+
+The nested parent container's control probe reported `firecracker: false` with
+"`/usr/local/bin/firecracker did not print a version`". The program exists, and
+it prints its version in a plain container. The parent-death guard in
+`spawn_process` and in `agent-fc-net` exited every child when `getppid`
+returned 1. In a micro virtual machine (VM) and in a container the slave is
+process identifier (PID) 1, so a live parent has PID 1. The child exited with
+code 1 before `exec`, and the probe read empty output.
+
+**Rule.** Read the parent PID before the fork and compare the child's `getppid`
+with it. A different parent means the parent died before the parent-death
+signal was set. Never use PID 1 as the marker of a dead parent.
