@@ -3,9 +3,11 @@
 Branch `fix/local-full-green`, from master `206d2b294`.
 Host: macOS (aarch64), Docker 29.8.2 (OrbStack), central target `/Volumes/Outside/cargo-target`.
 
-On macOS, `foundation-ci run` executes the test step only. The fmt, build, clippy
-and wasm steps belong to the Linux jobs. The `wasm-tests` group runs its wasm
-suite on macOS, and `manifest-contract` runs its Python checks.
+On macOS, `foundation-ci run` executes the test step for the standard packages.
+The fmt, build, clippy and wasm steps belong to the Linux jobs. Three groups use
+their own recipe on macOS: the `foundation_agent_rpc_dst` cargo-directory group
+runs fmt, build, clippy and test; `wasm-tests` runs the wasm suite;
+`manifest-contract` runs its Python checks.
 
 Command for each entry:
 
