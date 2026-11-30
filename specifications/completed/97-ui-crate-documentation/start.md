@@ -2,5 +2,5 @@
 
 1. Read the [requirements](requirements.md).
 2. Read the [progress](progress.md), [learnings](learnings.md), and [verification](VERIFICATION.md).
-3. Select a feature from the requirements and open its `start.md`.
-4. Obtain explicit owner approval before work on the manuals.
+3. Read the [completion report](REPORT.md) and [handoff](summary.md).
+4. Select a feature from the requirements and open its `start.md`.

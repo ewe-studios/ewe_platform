@@ -15,5 +15,7 @@
 - Feature 01 is complete. The audit confirms all 14 worked operations and source links.
 - Both Android checkout starters show `0`, then `1` after Refresh or Increment.
 - The generated iOS server starter shows `1`. Refresh updates it to `2` after a second Todo is saved.
-- Feature 02 remains open. The iOS on-device Increment result still needs current evidence.
+- The generated iOS on-device starter shows `0`. Increment changes it to `1` with the Todo server stopped.
+- Feature 02 is complete. All six scenarios pass with the documented setup.
+- Specification 97 is complete. Both features and all eight tasks are complete. [Completion report](REPORT.md)
 - Repeat the public registry builds after the release in issue 1440.

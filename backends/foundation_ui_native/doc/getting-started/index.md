@@ -7,7 +7,7 @@ Run the application on an Android emulator or an iOS simulator.
 Both generated projects need the versions in their Cargo files.
 The registry build needs `foundation_resources` version `0.2.0`, which is pending release. [Issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440)
 While that version is pending, try the documented checkout paths.
-[Server-backed Android](#use-checkout-resources-on-android) · [On-device Android](#build-the-on-device-android-starter-from-a-checkout) · [Server-backed iOS](#use-checkout-resources-on-ios)
+[Server-backed Android](#use-checkout-resources-on-android) · [On-device Android](#build-the-on-device-android-starter-from-a-checkout) · [Server-backed iOS](#use-checkout-resources-on-ios) · [On-device iOS](#build-the-on-device-ios-starter-from-a-checkout)
 The [native Todo hosts](#follow-a-full-example) also exercise both host choices from the repository checkout.
 
 ## Server-backed screen
@@ -175,6 +175,30 @@ adb -s EMULATOR_SERIAL shell am start -S -n com.example.fieldnotes.local/.MainAc
 ```
 
 Gradle prepares the local Rust library and resources. The installed screen shows `0`. **Increment** changes it to `1`.
+
+### Build the on-device iOS starter from a checkout
+
+Use the same [checkout dependency changes as Android](#build-the-on-device-android-starter-from-a-checkout) in the two Cargo manifests.
+If you need the Swift package cache, use the [same published package and verified archive](#use-checkout-resources-on-ios).
+Set the local package reference in `FieldNotesLocal.xcodeproj`.
+
+The checkout's development settings can select Cranelift, a compiler backend.
+Cranelift cannot build the simulator library on this host. Select the LLVM backend for this build. [Issue 1458](https://github.com/ewe-studios/ewe_platform/issues/1458)
+Use the [checkout Rust toolchain](../../../../rust-toolchain.toml) in your shell.
+From `FieldNotesLocal`, run the build and simulator commands.
+Omit the compiler backend setting if your shell already uses LLVM.
+You can set `CARGO_NET_OFFLINE=true` after Cargo has all dependencies in its cache.
+
+```sh
+CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm EWE_RESOURCE_CARGO_PROFILE=uat \
+  CARGO_PROFILE_UAT_INHERITS=dev ewe_ui build --target ios
+xcrun simctl list devices booted
+xcrun simctl install SIMULATOR_ID ios/build/Build/Products/Debug-iphonesimulator/FieldNotesLocal.app
+xcrun simctl launch SIMULATOR_ID com.example.fieldnotes.local
+```
+
+Use a booted simulator identifier. The build puts the Rust library and Swift bindings in `ios/generated`.
+The installed screen starts at `0`. Tap **Increment** and check that it shows `1`.
 
 ## Change an on-device Todo screen
 

@@ -1,16 +1,16 @@
 ---
 description: "Define crate manuals and starter walkthroughs for the Ewe user interface stack."
-status: "in-progress"
+status: "complete"
 priority: "medium"
 created: 2026-11-30
 has_features: true
 has_fundamentals: false
 builds_on: "specifications/completed/69-foundation-ui-v2"
 features:
-  completed: 1
-  uncompleted: 1
+  completed: 2
+  uncompleted: 0
   total: 2
-  completion_percentage: 50%
+  completion_percentage: 100%
 ---
 
 # Specification 97. Ewe user interface crate documentation
@@ -42,7 +42,7 @@ The map identifies shared dependencies that keep their own guides.
 
 This specification plans documentation. The implementation scope is crate documentation and verified examples in that documentation.
 Keep the public interfaces, package formats, supported hosts, and release procedures as they are.
-Use the [desktop renderer decision](../92-desktop-renderer-decision/requirements.md) to describe the status of desktop work.
+Use the [desktop renderer decision](../../92-desktop-renderer-decision/requirements.md) to describe the status of desktop work.
 
 ## Stories
 
@@ -77,7 +77,7 @@ Each crate index links to topic pages and to the material that already owns a pr
 
 The crate manuals own package-specific guidance. Operations manuals own tool setup, build and device commands, and release procedures.
 Example documentation owns its application data, advanced examples, and scenario transcripts.
-See the [operations index](../../bin/ewe_ui/docs/README.md) and the [Todo walkthrough](../../examples/ui_todo/README.md).
+See the [operations index](../../../bin/ewe_ui/docs/README.md) and the [Todo walkthrough](../../../examples/ui_todo/README.md).
 
 ## Planning sequence
 
