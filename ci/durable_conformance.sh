@@ -21,6 +21,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
 PORT="${DURABLE_CONFORMANCE_PORT:-4437}"
 SERVER_URL="http://127.0.0.1:${PORT}"
 # The pinned wrangler version for the Durable Object driver. `mise.toml` sets
@@ -58,8 +59,10 @@ cleanup() {
 trap cleanup EXIT
 
 echo "== build =="
-cargo build -p foundation_http --features multi --example durable_server
-cargo build -p foundation_netio --features multi --example durable_client_adapter
+TARGET_DIR="$(cargo metadata --locked --no-deps --format-version 1 |
+  node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(0, "utf8")).target_directory)')"
+cargo build --locked --profile uat -p foundation_http --features multi --example durable_server
+cargo build --locked --profile uat -p foundation_netio --features multi --example durable_client_adapter
 
 echo "== live S3 =="
 if [ -n "${EWE_S3_ENDPOINT:-}" ]; then
@@ -76,15 +79,24 @@ echo "== server conformance =="
 # hangs (issue #1246), the last "durable sse ... ended" line names the stuck
 # step (read, data write, control write or flush). Only our crate logs.
 DURABLE_ADDR="127.0.0.1:${PORT}" DURABLE_LOG="foundation_http=debug" \
-  "$TARGET_DIR/debug/examples/durable_server" &
+  "$TARGET_DIR/uat/examples/durable_server" &
 SERVER_PID=$!
 
+ready=0
 for _ in $(seq 1 100); do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    break
+  fi
   if curl -s -o /dev/null "${SERVER_URL}/__conformance_probe"; then
+    ready=1
     break
   fi
   sleep 0.1
 done
+if [ "$ready" != 1 ]; then
+  echo "FAIL: the conformance server did not start on ${SERVER_URL}" >&2
+  exit 1
+fi
 
 if ! (
   cd "$TMP"
@@ -121,7 +133,7 @@ if ! (
   cd "$TMP"
   npm install --silent @durable-streams/client-conformance-tests@0.2.13
   npx @durable-streams/client-conformance-tests \
-    --run "$TARGET_DIR/debug/examples/durable_client_adapter"
+    --run "$TARGET_DIR/uat/examples/durable_client_adapter"
 ) 2>&1 | tee "$CLIENT_LOG"; then
   echo "FAIL: the client conformance suite reported a failure" >&2
   exit 1
