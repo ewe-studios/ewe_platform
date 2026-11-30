@@ -82,6 +82,12 @@
 #                             that, so jobs queue and do not stampede.
 #   test-args       = [...]   passed after `--` to the test binaries
 #   timeout-minutes = N       per-package job timeout
+#   rustdoc-lock-timeout-seconds = N
+#                             the longest a doc-test waits for the Cargo
+#                             build-unit locks that keep a concurrent build in
+#                             another worktree from replacing its inputs
+#                             (default 600). The runner sets `RUSTDOC` to its
+#                             rustdoc wrapper for this wait.
 #   failure-lines = N         failed-test lines kept per command for the end-of-run
 #                             summary (default 200)
 #   reason          = "why"   shown next to report-only failures
@@ -143,6 +149,11 @@ test = "enforce"
 wasm = "off"
 runs = [""]
 timeout-minutes = 60
+# A doc-test holds the Cargo build-unit locks while it reads its inputs, so a
+# concurrent build in another worktree cannot replace them. This is the longest
+# wait for those locks. 600 seconds matches nginx proxy_read_timeout; a healthy
+# lock wait is milliseconds, and the package timeout still bounds the job.
+rustdoc-lock-timeout-seconds = 600
 # Features that build only on Linux. Every package is also tested on macOS and
 # Windows; those jobs skip each `runs` entry that turns on one of these.
 #   uring                         io_uring (Linux kernel interface)
