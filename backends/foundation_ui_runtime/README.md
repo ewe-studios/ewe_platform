@@ -1,5 +1,11 @@
 # User interface state signers
 
+## Why
+
+I want to define what an application action does in one place.
+The registry and dispatcher take the event to its handler. The handler can verify state and update a named part of the view.
+That gives me a path to test the action from the event to the reply.
+
 [Manual](doc/index.md)
 
 A host installs a signer in its context at startup. A component can sign its serialized state with that context.

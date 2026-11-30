@@ -95,6 +95,9 @@ Keep generated code, protocol schemas, package metadata, and runtime source outs
 ```
 
 The readme gives the package purpose and the manual entry link.
+Add a second-level `Why` section near the start of each readme.
+Use the owner's first-person voice to explain how this package helps deliver an application.
+Name the package's own mechanisms and the result they give a developer. Preserve existing sections and links.
 The manual index lists intended readers, supported targets, feature selection, and the route to each topic.
 Put each group of topics below its directory.
 Use descriptive page names. Add a short index entry for each page.

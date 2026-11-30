@@ -1,5 +1,11 @@
 # foundation_ui_components
 
+## Why
+
+When I put together a form or dialog, I start with controls whose behavior I can reuse.
+The component functions give me configurable slots, state, and rules for focus and keyboard input.
+I can give each product its own visual treatment and keep those interaction rules consistent.
+
 [Manual](doc/index.md)
 
 Headless, composable UI components for [`foundation_wasm_ui`](../foundation_wasm_ui/README.md).

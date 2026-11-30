@@ -1,5 +1,11 @@
 # Local graphics
 
+## Why
+
+I use a host graphics service to give drawing and computation a defined place in the application.
+The host owns the graphics device and its queue. An action can submit work and draw to a view or read back a result.
+I can follow the same service boundary when I add a drawing surface or a compute job.
+
 [Crate manual](doc/index.md)
 
 A graphics processing unit (GPU) runs computation and draws images. The host owns this optional service.

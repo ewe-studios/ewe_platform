@@ -1,5 +1,11 @@
 # Create an Ewe user interface application
 
+## Why
+
+I want a clear path from an empty directory to a running application.
+The wizard helps me choose a target, and the build and run commands give the team the same steps to follow.
+When an application needs a new check, I can add a named task to the same command.
+
 [Open the crate manual](doc/index.md).
 
 [Operations manuals](docs/README.md) cover running, building, and publishing.

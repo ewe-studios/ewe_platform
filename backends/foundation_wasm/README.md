@@ -1,5 +1,11 @@
 # Foundation WASM
 
+## Why
+
+When I deliver Rust code as WebAssembly (Wasm), I need a clear boundary between the guest and its host.
+This crate gives the host and guest a way to exchange messages, manage temporary memory, and schedule work.
+I can check the host and its required imports before I add browser-specific behavior.
+
 [Manual](doc/index.md)
 
 A WASM-compatible runtime implementation providing JavaScript interoperability and memory management for `foundation_nostd`.

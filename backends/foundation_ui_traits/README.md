@@ -1,5 +1,11 @@
 # foundation_ui_traits
 
+## Why
+
+I treat markup as a shared description so a template and a reusable component can work together.
+`Html`, `IntoHtml`, and the template parts give them a shared description of elements, text, attributes, and events.
+I can compose a view and give the same description to a renderer.
+
 [Manual](doc/index.md)
 
 This crate defines the markup tree, names and reactive parts for the Ewe user interface (UI).

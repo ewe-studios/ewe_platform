@@ -1,5 +1,11 @@
 # foundation_theme
 
+## Why
+
+I define a product's colors and spacing as shared design values.
+The theme gives those values names and produces browser styles or a native theme manifest.
+I can change a palette or a token and check which values each host receives.
+
 [Manual](doc/index.md)
 
 Design-token themes + the single CSS generator shared by the `theme!{}` macro,

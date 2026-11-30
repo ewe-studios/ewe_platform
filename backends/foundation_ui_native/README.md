@@ -1,5 +1,11 @@
 # Native UI core
 
+## Why
+
+I use the native core to give Android and iOS screens a common action and update flow.
+The core gives Swift and Kotlin a common interface to Rust actions.
+I can choose to run an action on the device or send it to a service through the application's transport.
+
 [Open the crate manual](doc/index.md).
 
 The native user interface (UI) core runs compiled Rust actions and sends remote actions through an application transport.

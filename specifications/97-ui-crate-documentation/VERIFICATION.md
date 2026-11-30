@@ -14,6 +14,7 @@
 - Check relative links, headings, and whitespace in the full documentation change.
   The integrated check covers 81 Markdown files and 574 relative links.
 - Compare feature names and host choices to the public interfaces on master.
+- Verify one second-level `Why` heading in each readme and check that the previous readme text remains.
 - Use source links in the manuals for extension owners, contract checks, and supported targets.
 
 The [shared crate review](https://github.com/ewe-studios/ewe_platform/commit/4dfe05f96) covers the Wasm guest and browser crates, runtime, wire, traits, components, and theme.
@@ -28,7 +29,14 @@ Prior Linux jobs passed the linked [HTTP full-view check](https://github.com/ewe
 [ConnectRPC delivery checks](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944033),
 and [graphics extent check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944085).
 Those jobs used revision `436f3321`. The reviewed crate source and tests match that revision.
-The graphics job skipped hardware compute. That example needs a graphics adapter.
+The Linux graphics job skipped hardware compute.
+A separate macOS run passes `compute_without_a_view` on an Apple M5 graphics adapter with Metal.
+
+```sh
+cargo test --locked --profile uat -p foundation_ui_gpu --test integration compute_without_a_view -- --ignored --nocapture
+```
+
+The run reports one pass and zero ignored tests.
 Review the other transport and graphics snippets against public source.
 
 ## Starter checks on macOS

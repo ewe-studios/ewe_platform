@@ -1,5 +1,11 @@
 # Application resources
 
+## Why
+
+I give each resource a stable name so the application can open it on any supported target.
+The manifest declares the inputs, and the build stages them for the selected package.
+Each host supplies its own reader, so I can use the same resource call while it streams the bytes.
+
 [Open the crate manual](doc/index.md).
 
 A resource is a packaged file with a stable relative name.

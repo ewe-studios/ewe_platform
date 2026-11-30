@@ -2,6 +2,7 @@
 
 - The owner approves implementation on 30 November 2026.
 - All 14 packages have a readme route, index, and three groups of topics.
+- All 14 readmes explain how their package helps deliver an application in the owner's voice.
 - The FieldNotes guides cover the web starter, the mobile host choices, the named update, and a local task.
 - The Todo operations manuals link to browser preparation before server build and run.
 - The isolated Todo check fails without the receipt and passes after preparation.

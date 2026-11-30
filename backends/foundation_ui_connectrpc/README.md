@@ -1,5 +1,11 @@
 # Foundation UI over Connect
 
+## Why
+
+I want service calls to have a typed contract while the application controls its network session.
+The Connect adapter gives the team a way to carry application requests and user interface actions.
+I can use that boundary from Swift, Kotlin, or the browser and check the replies against the service definition.
+
 [Crate manual](doc/index.md)
 
 Connect is a remote procedure call (RPC) protocol. An application defines its messages and procedures in Protocol Buffers (Protobuf).

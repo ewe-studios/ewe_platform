@@ -14,3 +14,4 @@
 - Portable runtime element updates use a selector that begins with `#`. The markup declares the name without that prefix.
 - The Android and iOS starter defaults use different Todo server ports. Read the configured native template before you give a command.
 - The isolated Todo check confirms the same host check succeeds after preparation with a matching debug receipt.
+- The graphics compute example uses Metal on the Apple M5 test host and runs without a view.

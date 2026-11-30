@@ -1,5 +1,11 @@
 # foundation_ui_wire
 
+## Why
+
+I use one frame contract so the renderer and the application agree on the meaning of their messages.
+The generated frame types, writer, and reader define how events and updates cross that boundary.
+I can check a frame in isolation and use the same contract in a browser or native host.
+
 [Manual](doc/index.md)
 
 `foundation_ui_wire` is the binary contract for Foundation user interface (UI) requests and updates.

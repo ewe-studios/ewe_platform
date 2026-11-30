@@ -1,5 +1,11 @@
 # Foundation view routes
 
+## Why
+
+I use a server route to show how a user interface request becomes an initial view or an update.
+The view handler and action route give me a place to install application services and return a frame.
+I can also use the live delivery path when the server needs to send later changes.
+
 [Crate manual](doc/index.md)
 
 This crate serves a Foundation view over the Hypertext Transfer Protocol (HTTP).

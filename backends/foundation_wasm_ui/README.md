@@ -1,5 +1,11 @@
 # foundation_wasm_ui
 
+## Why
+
+I use this crate to take a Rust web screen from a template to a browser update.
+Signals track the values that change, and the renderer applies the resulting operations in frame order.
+I can follow the same flow when I add a view or connect it to a service.
+
 [Manual](doc/index.md)
 
 Build reactive web interfaces in Rust. Templates queue generated operations.
