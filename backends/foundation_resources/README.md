@@ -1,5 +1,7 @@
 # Application resources
 
+[Open the crate manual](doc/index.md).
+
 A resource is a packaged file with a stable relative name.
 The build script stages each resource before the host packages it.
 Application code opens the same name in web, Apple mobile, Android, and desktop packages.

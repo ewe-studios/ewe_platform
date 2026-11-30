@@ -1,5 +1,7 @@
 # Native UI core
 
+[Open the crate manual](doc/index.md).
+
 The native user interface (UI) core runs compiled Rust actions and sends remote actions through an application transport.
 Unified Foreign Function Interface (`UniFFI`) generates Swift and Kotlin bindings from the same compiled library.
 One call carries one complete frame. A host can keep a socket open and receive later frames separately.
@@ -15,20 +17,18 @@ Remove the four-byte transport length when reading a length-prefixed HTTP respon
 import EweCore
 import Foundation
 
-func save(transport: HostTransport, signedRow: Data) async throws -> Data? {
+func save(transport: HostTransport, event: EventInput) async throws -> Data? {
     let core = try NativeCore.remote(platform: .ios, names: ["save"], transport: transport)
     let hello = core.hello()
     if let caps = try await transport.send(request: hello) {
         try core.applyCapsFrame(frame: caps)
     }
-    let input = EventInput(nodeId: 42, eventName: "tap", value: "", checked: false,
-                          parentNode: 40, state: signedRow)
-    return try await core.trigger(reference: "server:save", event: input)
+    return try await core.trigger(reference: "server:save", event: event)
 }
 ```
 
 A Kotlin app uses the same remote factory. The generated `trigger` method suspends while the action runs.
-Both hosts use the state bytes on the event's own node. Unmarked nodes send an empty byte array.
+Pass the event supplied by the renderer. Both hosts use the state bytes on the event's own node. Unmarked nodes send an empty byte array.
 A successful socket handoff returns no immediate frame. The host routes later messages through its renderer.
 The core validates incoming message frames and rejects web operations before returning an immediate reply.
 

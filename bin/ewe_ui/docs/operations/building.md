@@ -45,6 +45,9 @@ Use the checkout's `native-task` command for framework builds.
 
 ## Build and validate the Todo example
 
+[Prepare the Todo browser bundle](../../../../examples/ui_todo/README.md#run-the-example) before the first server build.
+Match the development or release mode. Prepare the bundle again when browser inputs change.
+
 From the repository root, build the example server. Run the browser test recipe when the browser test tools are available.
 
 ```sh
