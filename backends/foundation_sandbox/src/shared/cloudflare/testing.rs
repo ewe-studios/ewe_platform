@@ -89,8 +89,13 @@ pub struct FakeContainer {
     /// How many `start` calls arrived, including the failed ones.
     start_attempts: AtomicUsize,
     start_error: Mutex<Option<String>>,
+    /// Whether the next refused start leaves the container reporting that it
+    /// runs, as the local runtime does for an already running container.
+    start_error_running: AtomicBool,
     destroy_count: AtomicUsize,
     destroy_error: Mutex<Option<String>>,
+    /// Whether `destroy` never settles, as a lost host promise does.
+    destroy_pending: AtomicBool,
     signal: Mutex<Option<i32>>,
     exit: Flag,
     /// How many starts report an immediate exit.
@@ -112,8 +117,10 @@ impl FakeContainer {
             start_count: AtomicUsize::new(0),
             start_attempts: AtomicUsize::new(0),
             start_error: Mutex::new(None),
+            start_error_running: AtomicBool::new(false),
             destroy_count: AtomicUsize::new(0),
             destroy_error: Mutex::new(None),
+            destroy_pending: AtomicBool::new(false),
             signal: Mutex::new(None),
             exit: Flag::default(),
             early_exits: AtomicUsize::new(0),
@@ -185,6 +192,16 @@ impl FakeContainer {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(message.into());
     }
 
+    /// Makes the next start fail with `message` while the container reports
+    /// that it runs.
+    ///
+    /// The local `wrangler dev` runtime refuses a start on a container that
+    /// already runs, and its `running` getter then reports that state.
+    pub fn fail_next_start_while_running(&self, message: impl Into<String>) {
+        self.start_error_running.store(true, Ordering::SeqCst);
+        self.fail_next_start(message);
+    }
+
     /// Makes the next destroy fail with `message`.
     pub fn fail_next_destroy(&self, message: impl Into<String>) {
         *self
@@ -220,10 +237,28 @@ impl FakeContainer {
         self.destroy_count.load(Ordering::SeqCst)
     }
 
+    /// Makes `destroy` never settle, as a host promise whose wake is lost does.
+    ///
+    /// A valtron task that awaits it parks for ever. A host task that runs it
+    /// can be shown to be separate from the task.
+    pub fn set_destroy_pending(&self) {
+        self.destroy_pending.store(true, Ordering::SeqCst);
+    }
+
     /// Makes `running` panic, as the Cloudflare host does after a container
     /// stopped: it throws `Critical error` instead of answering `false`.
     pub fn panic_on_running(&self) {
         self.running_panics.store(true, Ordering::SeqCst);
+    }
+
+    /// Stops the container on its own, as a crash does.
+    ///
+    /// The exit wait completes and the container no longer runs. The handle is
+    /// not destroyed, so a control plane that finds a stopped container can
+    /// reap it.
+    pub fn stop_running(&self) {
+        self.running.store(false, Ordering::SeqCst);
+        self.exit.complete();
     }
 
     /// The last signal, when one arrived.
@@ -279,6 +314,9 @@ impl ContainerApi for FakeContainer {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
         {
+            if self.start_error_running.swap(false, Ordering::SeqCst) {
+                self.running.store(true, Ordering::SeqCst);
+            }
             return Err(SandboxError::SubstrateApi { status: 0, message }.into());
         }
         *self
@@ -307,6 +345,9 @@ impl ContainerApi for FakeContainer {
 
     fn destroy(&self) -> BoxFuture<'_, SandboxResult<()>> {
         self.destroy_count.fetch_add(1, Ordering::SeqCst);
+        if self.destroy_pending.load(Ordering::SeqCst) {
+            return Box::pin(std::future::pending());
+        }
         let error = self
             .destroy_error
             .lock()
@@ -972,6 +1013,7 @@ pub fn host(
         index,
         service,
         record_writer,
+        host_spawn: None,
         config: Arc::new(config),
     }
 }

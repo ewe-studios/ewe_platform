@@ -34,7 +34,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_http::shared::app::HttpApp;
 use foundation_http::wasm::bridge::cf::CfHttpApp;
 use foundation_http::wasm::serve_cf::CfServe;
-use crate::core::archive::HistoryArchive;
+use crate::core::archive::{archive_sealer_from_key, decode_archive_kek, HistoryArchive};
 use crate::core::model::{Device, ModelKind, ModelRequest};
 use crate::core::registry::{
     CreateHookFn, DestroyHookFn, InstanceInfo, InstanceRegistry, InstanceSpec,
@@ -230,6 +230,7 @@ impl AgentInstanceObject {
 /// Build the parts of one Durable Object.
 async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcResult<AgentInner> {
     let config = WorkerHostConfig::from_bindings(env)?;
+    install_archive_sealer(env, &ctx, &config);
     let sql = DoSqlStore::new(
         Arc::new(WorkerDoSql::new(state.storage().sql())),
         "agent_rpc",
@@ -249,12 +250,23 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
              temperature REAL, \
              created_ms INTEGER NOT NULL, \
              turns INTEGER NOT NULL, \
+             text_delivery TEXT NOT NULL DEFAULT 'delta', \
              PRIMARY KEY (scope, name))"
         ),
         &[],
     )
     .await
     .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+    // An older table has no delivery column. Add it; a duplicate column error
+    // means the table is already current.
+    let _ = sql
+        .execute(
+            &format!(
+                "ALTER TABLE {INSTANCE_TABLE} ADD COLUMN text_delivery TEXT NOT NULL DEFAULT 'delta'"
+            ),
+            &[],
+        )
+        .await;
 
     let catalog = crate::host::worker::entry::build_catalog(env, &config, &ctx).await?;
 
@@ -319,7 +331,7 @@ fn create_hook(sql: DoSqlStore) -> CreateHookFn {
             let sql_text = format!(
                 "INSERT INTO {INSTANCE_TABLE} \
                  (scope, name, model, session_id, system_prompt, max_tokens, temperature, \
-                  created_ms, turns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                  created_ms, turns, text_delivery) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             sql.execute(
                 &sql_text,
@@ -333,6 +345,7 @@ fn create_hook(sql: DoSqlStore) -> CreateHookFn {
                     optional_real(spec.temperature),
                     DataValue::Integer(i64::try_from(info.created_unix_ms).unwrap_or(0)),
                     DataValue::Integer(i64::try_from(info.turns).unwrap_or(0)),
+                    DataValue::Text(spec.text_delivery.as_str().to_string()),
                 ],
             )
             .await
@@ -382,6 +395,47 @@ fn destroy_hook(sql: DoSqlStore, archive: Option<Arc<HistoryArchive>>) -> Destro
     })
 }
 
+/// Inject the archive sealer from the Worker secret that names the key.
+///
+/// A missing or malformed secret leaves the context without a sealer. The
+/// archive then answers `AgentRpcError::ArchiveSealerMissing`; it never writes
+/// plain records. The error names the secret, never a value.
+fn install_archive_sealer(env: &worker::Env, ctx: &Ctx, config: &WorkerHostConfig) {
+    if !config.archive.enabled {
+        return;
+    }
+    let Some(bundle) = ctx.env() else {
+        worker::console_error!(
+            "the archive has no effect bundle; the host cannot seal an archive"
+        );
+        return;
+    };
+    let secret = match env.secret(&config.archive_kek_secret) {
+        Ok(secret) => secret,
+        Err(_) => {
+            worker::console_error!(
+                "the Worker secret {} is missing; the history archive has no sealer",
+                config.archive_kek_secret
+            );
+            return;
+        }
+    };
+    let Some(key) = decode_archive_kek(&secret.to_string()) else {
+        worker::console_error!(
+            "the Worker secret {} is not a 32-byte key in hex or base64; \
+             the history archive has no sealer",
+            config.archive_kek_secret
+        );
+        return;
+    };
+    let kek_id = config
+        .archive_kek_id
+        .clone()
+        .unwrap_or_else(|| config.archive_kek_secret.clone());
+    let sealer = archive_sealer_from_key(&kek_id, key, bundle.as_ref().clone());
+    ctx.insert(Arc::new(sealer));
+}
+
 /// The archive target, when the archive is on and the R2 binding exists.
 fn archive_target(
     env: &worker::Env,
@@ -413,7 +467,7 @@ async fn restore_instances(inner: &AgentInner, subject: &str) -> AgentRpcResult<
         .query(
             &format!(
                 "SELECT name, model, session_id, system_prompt, max_tokens, temperature, \
-                 created_ms, turns FROM {INSTANCE_TABLE} WHERE scope = ?"
+                 created_ms, turns, text_delivery FROM {INSTANCE_TABLE} WHERE scope = ?"
             ),
             &[DataValue::Text(caller.scope.as_key().to_string())],
         )
@@ -456,6 +510,15 @@ async fn restore_instances(inner: &AgentInner, subject: &str) -> AgentRpcResult<
                 .ok()
                 .flatten()
                 .map(temperature_to_f32),
+            text_delivery: match row
+                .get_by_name::<String>("text_delivery")
+                .unwrap_or_else(|_| "delta".to_string())
+                .as_str()
+            {
+                "complete" => foundation_ai::agentic::TextDelivery::Complete,
+                "final" => foundation_ai::agentic::TextDelivery::Final,
+                _ => foundation_ai::agentic::TextDelivery::Delta,
+            },
         };
         let info = InstanceInfo {
             name,

@@ -96,6 +96,10 @@ pub struct BindgenArgs {
     /// Path to the Cargo crate containing `#[wasm_bindgen_test]` cases
     pub crate_path: PathBuf,
 
+    /// Build and run one `[[test]]` target of the crate (the artifact selector)
+    #[arg(long)]
+    pub test: Option<String>,
+
     /// Build in release mode (default: debug)
     #[arg(long)]
     pub release: bool,
@@ -169,6 +173,13 @@ pub struct TestArgs {
     /// threads or the filesystem abort the module, so scope the run.
     #[arg(long)]
     pub filter: Option<String>,
+
+    /// Build and run one `[[test]]` target of the crate
+    ///
+    /// A crate with two wasm test targets builds two artifacts. This selects
+    /// the target name so the runner knows which artifact to use.
+    #[arg(long)]
+    pub test: Option<String>,
 }
 
 /// Test mode for the `test` subcommand.

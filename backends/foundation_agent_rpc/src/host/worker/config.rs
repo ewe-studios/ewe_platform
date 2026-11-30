@@ -65,6 +65,13 @@ pub struct WorkerHostConfig {
     pub enrollment: Option<WorkerEnrollment>,
     /// The history archive limits. Default [`ArchiveConfig::default`].
     pub archive: crate::core::archive::ArchiveConfig,
+    /// The Worker secret that holds the archive key encryption key (KEK).
+    /// Var `AGENT_RPC_ARCHIVE_KEK_SECRET`. Default
+    /// [`DEFAULT_ARCHIVE_KEK_SECRET`](crate::core::archive::DEFAULT_ARCHIVE_KEK_SECRET).
+    pub archive_kek_secret: String,
+    /// The key identifier (ID) of the archive KEK, for rotation. Var
+    /// `AGENT_RPC_ARCHIVE_KEK_ID`. Default: the secret name.
+    pub archive_kek_id: Option<String>,
     /// The model id of a Worker `AI` binding, when this host serves one.
     /// Var `AGENT_RPC_BINDING_MODEL`. Default `None`.
     pub binding_model: Option<String>,
@@ -92,6 +99,8 @@ impl Default for WorkerHostConfig {
             max_header_bytes: DEFAULT_MAX_HEADER_BYTES,
             enrollment: None,
             archive: crate::core::archive::ArchiveConfig::default(),
+            archive_kek_secret: crate::core::archive::DEFAULT_ARCHIVE_KEK_SECRET.to_string(),
+            archive_kek_id: None,
             binding_model: None,
             binding_name: "workers-ai-binding".to_string(),
             ai_binding: "AI".to_string(),
@@ -181,6 +190,9 @@ impl WorkerHostConfig {
                 .unwrap_or_else(|| "workers-ai-binding".to_string()),
             ai_binding: optional_var(bindings, "AGENT_RPC_AI_BINDING")
                 .unwrap_or_else(|| "AI".to_string()),
+            archive_kek_secret: optional_var(bindings, "AGENT_RPC_ARCHIVE_KEK_SECRET")
+                .unwrap_or_else(|| crate::core::archive::DEFAULT_ARCHIVE_KEK_SECRET.to_string()),
+            archive_kek_id: optional_var(bindings, crate::core::archive::ARCHIVE_KEK_ID_VAR),
             ..Self::default()
         })
     }

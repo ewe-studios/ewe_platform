@@ -107,29 +107,7 @@ impl TaskProcess for FakeProcess {
                         .await.map_err(TaskError::operation)?;
                 }
                 if command.program == "cargo" {
-                    let after = |flag| {
-                        command
-                            .args
-                            .iter()
-                            .skip_while(|arg| *arg != flag)
-                            .nth(1)
-                            .expect("Cargo argument")
-                    };
-                    let directory = std::path::PathBuf::from(after("--target-dir"));
-                    let package = after("-p").to_string_lossy();
-                    if matches!(self.1, Fixture::Artifacts) {
-                        for triple in ["aarch64-linux-android", "x86_64-linux-android"] {
-                            let release = directory.join(triple).join("release");
-                            std::fs::create_dir_all(&release).map_err(TaskError::operation)?;
-                            std::fs::write(
-                                release.join(format!("lib{package}.so")),
-                                package.as_bytes(),
-                            )
-                            .map_err(TaskError::operation)?;
-                            std::fs::write(release.join("libdependency.so"), b"dependency")
-                                .map_err(TaskError::operation)?;
-                        }
-                    }
+                    self.cargo(&command, output.as_ref()).await?;
                 }
             }
             self.0.lock().unwrap().push(command);
@@ -138,16 +116,87 @@ impl TaskProcess for FakeProcess {
     }
 }
 
+impl FakeProcess {
+    /// Answer one Cargo command: the NDK environment report or a build.
+    async fn cargo(&self, command: &ProcessCommand, output: &dyn TaskOutput) -> TaskResult {
+        let first = command
+            .args
+            .first()
+            .map(|arg| arg.to_string_lossy().into_owned());
+        if first.as_deref() == Some("ndk-env") {
+            // Cargo NDK reports the toolchain environment that the direct
+            // Cargo build uses.
+            output
+                .write(OutputStream::Stdout, NDK_ENVIRONMENT)
+                .await
+                .map_err(TaskError::operation)?;
+            return Ok(());
+        }
+        let after = |flag| {
+            command
+                .args
+                .iter()
+                .skip_while(|arg| *arg != flag)
+                .nth(1)
+                .expect("Cargo argument")
+        };
+        let directory = std::path::PathBuf::from(after("--target-dir"));
+        let package = after("-p").to_string_lossy().into_owned();
+        let triple = after("--target").to_string_lossy().into_owned();
+        let release = directory.join(&triple).join("release");
+        let artifact = release.join(format!("lib{package}.so"));
+        if matches!(self.1, Fixture::Artifacts) {
+            std::fs::create_dir_all(&release).map_err(TaskError::operation)?;
+            std::fs::write(&artifact, package.as_bytes()).map_err(TaskError::operation)?;
+            std::fs::write(release.join("libdependency.so"), b"dependency")
+                .map_err(TaskError::operation)?;
+        }
+        if matches!(self.1, Fixture::Artifacts | Fixture::MissingArtifact) {
+            // Cargo names each artifact, as it does with
+            // `--message-format=json-render-diagnostics`.
+            let event = serde_json::json!({
+                "reason": "compiler-artifact",
+                "target": { "name": package },
+                "filenames": [artifact],
+            });
+            output
+                .write(OutputStream::Stdout, format!("{event}\n").as_bytes())
+                .await
+                .map_err(TaskError::operation)?;
+        }
+        Ok(())
+    }
+}
+
+/// The environment that `cargo ndk-env --json` reports for both architectures.
+const NDK_ENVIRONMENT: &[u8] = br#"{
+    "PATH": "/tools",
+    "CLANG_PATH": "/ndk/llvm/bin/clang",
+    "CFLAGS_aarch64-linux-android": "--target=aarch64-linux-android26",
+    "CFLAGS_x86_64-linux-android": "--target=x86_64-linux-android26"
+}"#;
+
 fn command(
     root: &Path,
     argv: &[&str],
     process: Arc<FakeProcess>,
     output: Arc<Capture>,
 ) -> TaskResult {
+    command_with_target(root, argv, process, output, None)
+}
+
+fn command_with_target(
+    root: &Path,
+    argv: &[&str],
+    process: Arc<FakeProcess>,
+    output: Arc<Capture>,
+    cargo_target_dir: Option<std::path::PathBuf>,
+) -> TaskResult {
     let ctx = Ctx::host();
     ctx.store(
         NativeBuildEnv::new(root.into())
-            .with_host_directories(root.as_os_str().to_owned(), root.join("temporary files")),
+            .with_host_directories(root.as_os_str().to_owned(), root.join("temporary files"))
+            .with_cargo_target_dir(cargo_target_dir),
     );
     ctx.store(TaskEnv {
         process,
@@ -179,10 +228,26 @@ fn android_build_stages_only_the_requested_library_for_each_abi() {
     )
     .unwrap();
     let calls = process.0.lock().unwrap();
+    assert!(
+        calls.iter().any(|call| {
+            call.program == "cargo"
+                && call
+                    .args
+                    .first()
+                    .is_some_and(|arg| arg.to_string_lossy() == "ndk-env")
+        }),
+        "the task reads the Cargo NDK environment"
+    );
     let build = calls
         .iter()
-        .find(|call| call.program == "cargo")
-        .expect("Cargo invocation");
+        .find(|call| {
+            call.program == "cargo"
+                && call
+                    .args
+                    .first()
+                    .is_some_and(|arg| arg.to_string_lossy() == "build")
+        })
+        .expect("Cargo build invocation");
     let args = build
         .args
         .iter()
@@ -207,6 +272,65 @@ fn android_build_stages_only_the_requested_library_for_each_abi() {
         );
         assert!(!directory.join("libdependency.so").exists());
     }
+}
+
+#[test]
+fn android_build_uses_the_configured_cargo_target() {
+    // One configured target serves the framework build. The build must not
+    // create its own private target after it clears the child environment.
+    let root = android_root();
+    let shared = root.path().join("shared cargo target");
+    let process = Arc::new(FakeProcess(Mutex::default(), Fixture::Artifacts));
+    command_with_target(
+        root.path(),
+        &["native-task", "task", "run", "native:build-android"],
+        process.clone(),
+        Arc::new(Capture::default()),
+        Some(shared.clone()),
+    )
+    .unwrap();
+    let calls = process.0.lock().unwrap();
+    let builds = calls
+        .iter()
+        .filter(|call| {
+            call.program == "cargo"
+                && call
+                    .args
+                    .first()
+                    .is_some_and(|arg| arg.to_string_lossy() == "build")
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(builds.len(), 2, "one Cargo build per Android architecture");
+    for build in builds {
+        let target = build
+            .args
+            .iter()
+            .skip_while(|arg| *arg != "--target-dir")
+            .nth(1)
+            .expect("--target-dir argument");
+        assert_eq!(
+            std::path::Path::new(target),
+            shared.as_path(),
+            "the build uses the configured Cargo target"
+        );
+    }
+    drop(calls);
+    for abi in ["arm64-v8a", "x86_64"] {
+        let directory = root
+            .path()
+            .join("mobile/android/binding/src/main/jniLibs")
+            .join(abi);
+        assert_eq!(
+            std::fs::read(directory.join("libfoundation_ui_native.so")).unwrap(),
+            b"foundation_ui_native"
+        );
+    }
+    assert!(
+        shared
+            .join("aarch64-linux-android/release/libfoundation_ui_native.so")
+            .is_file(),
+        "the artifact lives in the configured target"
+    );
 }
 
 #[test]

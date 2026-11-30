@@ -318,23 +318,35 @@ Model research for when the path lands:
 A slave `--model` mode is the wrong design. `foundation_ai` owns models and
 `foundation_ai_agentrpc` owns instances and turns.
 
-## A lost wake hangs the nested stop test (2026-11-28)
+## The nested stop hang was a fixture, not a lost wake (2026-11-29, #1281)
 
-`control::nested::stop_parent_stops_children` hangs in about 10 to 15 percent of
-runs. Seven of 60 runs hung on native macOS; every one stopped at that test
-with no result line. A `sample` stack of a hung process shows the test thread
-parked in `futures_executor` `block_on`, every `valtron-worker` idle in
-`ThreadYielder::wait_once`, and the timer thread waiting with no due deadline.
-No task is queued, so the in-memory transport lost a wake: the response push
-did not reach the client waker.
+`control::nested::stop_parent_stops_children` hung in about 10 to 15 percent of
+runs. A `sample` stack of a hung process showed the test thread parked in
+`futures_executor` `block_on`, every `valtron-worker` idle, and no task queued.
+That looked like a lost wake in the in-memory transport. A trace of the stop
+ends the guess.
 
-The stop has no second deadline. Its grace timer runs on the simulated clock,
-and this test never advances that clock, so a lost wake waits forever. This is
-why the hang does not fail with a timeout.
+The test gave the two inner sandboxes one shared `ScriptedSlave`. A `Shutdown`
+request names no sandbox, so the fixture exited the next queued substrate, in
+call order. The two child stops run in parallel, so the call order need not
+match the launch order: one sandbox's `Shutdown` exited the other sandbox's
+substrate. The watcher of the second sandbox then failed its record, its stop
+returned early and sent no `Shutdown`, and the first sandbox's substrate never
+exited. The first sandbox waited on it, and the grace timer runs on the
+simulated clock, which the test never advances. The hang needed no lost wake.
 
-Issue #1281 tracks the lost wake. `stop_parent_stops_children` and
-`nested_terminate_kills_after_the_outer_grace` carry `#[ignore]` until it is
-fixed; the nested filter then passed 60 of 60 runs.
+The fix gives each per-launch sandbox its own substrate, slave and endpoint
+(`SimDriver::with_substrate_per_launch`), and a routed connector
+(`in_memory_routed_connector`) sends each endpoint to that sandbox's slave. A
+`Shutdown` now exits the sandbox that sent it. 300 of 300 runs of the single
+test and 80 of 80 runs of the nested filter pass.
+
+`nested_terminate_kills_after_the_outer_grace` failed for a second reason. Its
+50 ms deadline is already due (the recording timer answers short waits at
+once), but `select` polled the inner stop first, so a stop that answered in the
+same poll won. `NestedHandle::terminate` now polls the deadline first: when the
+grace has gone by, the kill is the safe answer, and the result is repeatable.
+Both tests are unignored.
 
 The `dual-container` probe also showed that `wrangler` 4.144.0 starts one
 container per Durable Object and serves each over its own transmission control
@@ -753,3 +765,34 @@ drives the future and its `wake` reaches the same consumer. A detached
   create error and the chat error now both reach the page.
 - **A container start can fail once.** `the substrate exited during the start`
   is transient. The live script retries the row once.
+
+## The text delivery of a row (2026-11-29)
+
+- **A snapshot is provider data, not a client shape.** Some HTTP providers
+  re-send the text so far; local backends send new text. The library owns the
+  rule that turns both into one shape, and the client chooses the shape.
+- **Complete needs event boundaries.** A raw byte stream cannot carry them:
+  the network may join or split events. A Complete row sends one JSON line per
+  turn event, so the page can replace on each event.
+- **Store the shape with the instance.** The create call sends it, the
+  registry keeps it, and `ChatStream` uses it for every turn. The unary `Chat`
+  reads deltas, because it collects the answer itself.
+- **Name the instance with the shape in the demo.** An existing instance keeps
+  its stored shape, so a mode change must create a new instance; the demo uses
+  `<sandbox>-<shape>`.
+- **The page reads the shape from the row.** The header and the tab metadata
+  carry it. The page never hard-codes append or replace.
+- **The DO SQL table needs a migration.** `CREATE TABLE IF NOT EXISTS` does not
+  add a column to an existing table; a best-effort `ALTER TABLE ... ADD COLUMN`
+  gives an older table the Delta default.
+- **The framing header is part of the contract.** A Complete row sends one JSON
+  line per event. The row chat route must send `x-ewe-text-framing: json-lines`
+  with the delivery header. Without it, the page reads the JSON text as the
+  answer. The live proof found the missing header on the row route; both the
+  row route and the direct DO route set it now.
+- **A Worker-only provider must not compile in the native no-thread build.**
+  The `AI` binding provider drives a `worker::Ai` future on the valtron pool.
+  On native without `multi`, the driven iterator holds a `WakeRegistry` that
+  is not `Sync`, so a `Send` stream fails. The provider is wasm-only in
+  practice and native tests use `multi`, so the gate is
+  `any(feature = "multi", target_family = "wasm")`.

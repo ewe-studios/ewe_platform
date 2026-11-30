@@ -29,6 +29,53 @@ use crate::shared::{BoxByteStream, BoxFuture};
 /// on its own async task, where a `worker::Storage` promise settles.
 pub type WorkerRecordWriter = StoreRecordWriter;
 
+/// Runs one host input/output future on this Worker's event loop.
+///
+/// A container promise settles only on the host coroutine. A valtron task parks
+/// on a queue wake that the promise never sends, so it hands the future here
+/// and waits on a plain in-process cell (#1308, #1309, #1310).
+///
+/// The future is registered with the Durable Object's `waitUntil`, not with a
+/// bare `spawn_local`. workers-rs replaces the wasm module when an instance
+/// fails, and a detached `spawn_local` closure from the old instance then
+/// throws "Cannot invoke closure from previous WASM instance". The runtime owns
+/// a `waitUntil` promise, so a host future cannot outlive its instance.
+struct WorkerHostSpawn {
+    state: SendWrapper<JsValue>,
+}
+
+impl WorkerHostSpawn {
+    /// A spawner over one Durable Object state.
+    fn new(state: &worker::State) -> Self {
+        Self {
+            state: SendWrapper::new(
+                <worker::worker_sys::DurableObjectState as AsRef<JsValue>>::as_ref(state.as_raw())
+                    .clone(),
+            ),
+        }
+    }
+}
+
+impl crate::shared::control::HostSpawn for WorkerHostSpawn {
+    fn spawn(&self, future: crate::shared::BoxFuture<'static, ()>) {
+        let state: worker::worker_sys::DurableObjectState = self.state.clone().unchecked_into();
+        let promise =
+            worker::js_sys::futures::future_to_promise(std::panic::AssertUnwindSafe(async move {
+                future.await;
+                Ok(worker::wasm_bindgen::JsValue::UNDEFINED)
+            }));
+        if let Err(error) = state.wait_until(&promise) {
+            tracing::warn!(?error, "the host future was not registered with waitUntil");
+        }
+    }
+
+    fn reaps_exits(&self) -> bool {
+        // A wait on the container exit would live for the whole sandbox. The
+        // Durable Object finds a stopped container on its next request instead.
+        true
+    }
+}
+
 /// A futures stream whose `worker` value asserts `Send` on wasm.
 struct WasmSendStream<S>(SendWrapper<S>);
 
@@ -50,22 +97,30 @@ where
     }
 }
 
-/// One worker error as a sandbox error.
-fn worker_error(error: worker::Error) -> foundation_errstacks::ErrorTrace<SandboxError> {
-    SandboxError::Io {
-        op: "cloudflare".to_string(),
-        message: error.to_string(),
+/// One worker error as a sandbox error, with the operation that failed.
+fn worker_error(
+    op: &str,
+) -> impl Fn(worker::Error) -> foundation_errstacks::ErrorTrace<SandboxError> + use<'_> {
+    move |error| {
+        SandboxError::Io {
+            op: op.to_string(),
+            message: error.to_string(),
+        }
+        .into()
     }
-    .into()
 }
 
-/// One JavaScript error as a sandbox error.
-fn js_error(error: JsValue) -> foundation_errstacks::ErrorTrace<SandboxError> {
-    SandboxError::Io {
-        op: "cloudflare".to_string(),
-        message: format!("{error:?}"),
+/// One JavaScript error as a sandbox error, with the operation that failed.
+fn js_error(
+    op: &str,
+) -> impl Fn(JsValue) -> foundation_errstacks::ErrorTrace<SandboxError> + use<'_> {
+    move |error| {
+        SandboxError::Io {
+            op: op.to_string(),
+            message: describe_js(&error),
+        }
+        .into()
     }
-    .into()
 }
 
 /// `ContainerApi` over the Durable Object's `worker::Container`.
@@ -104,16 +159,75 @@ impl WorkerContainer {
     }
 
     /// The container of this Durable Object, made in the current call.
+    ///
+    /// The `container` getter of the Durable Object state can throw. An
+    /// exception that leaves wasm makes workers-rs replace the wasm module,
+    /// and every closure of the old module is then stale. The getter is
+    /// therefore read through `Reflect`, so a throwing host reads as "no
+    /// container" and never aborts the module.
     fn container(&self) -> Option<worker::Container> {
         let state: worker::worker_sys::DurableObjectState = self.state.clone().unchecked_into();
-        state.container().map(worker::Container::from)
+        match worker::js_sys::Reflect::get(&state, &JsValue::from_str("container")) {
+            Ok(value) if !value.is_undefined() && !value.is_null() => {
+                // The getter answered a value, so it is the container of this
+                // state. `unchecked_from_js` is the same wrap that the
+                // wasm-bindgen getter makes; `dyn_into` would run a class check
+                // that the local runtime does not answer.
+                let inner: worker::worker_sys::Container =
+                    worker::wasm_bindgen::JsCast::unchecked_from_js(value);
+                Some(worker::Container::from(inner))
+            }
+            Ok(_value) => None,
+            Err(error) => {
+                worker::console_warn!(
+                    "the Durable Object container is not readable: {}",
+                    describe_js(&error)
+                );
+                None
+            }
+        }
     }
+}
+
+/// One JavaScript error as text, for a console line.
+fn describe_js(value: &JsValue) -> String {
+    if let Some(error) = value.dyn_ref::<worker::js_sys::Error>() {
+        return format!(
+            "{}: {}",
+            String::from(error.name()),
+            String::from(error.message())
+        );
+    }
+    format!("{value:?}")
 }
 
 impl ContainerApi for WorkerContainer {
     fn running(&self) -> bool {
-        self.container()
-            .is_some_and(|container| container.running())
+        self.status() == Some(crate::shared::container::ContainerStatus::Running)
+    }
+
+    fn status(&self) -> Option<crate::shared::container::ContainerStatus> {
+        use crate::shared::container::ContainerStatus;
+        let container = self.container()?;
+        // The `running` getter can throw while the local runtime reaps a
+        // container. A throwing getter must not abort the wasm module, so the
+        // value is read through `Reflect`. A throw is "unknown", never
+        // "stopped": a control plane must not reap a live sandbox from it.
+        let container: JsValue = container.into();
+        match worker::js_sys::Reflect::get(&container, &JsValue::from_str("running")) {
+            Ok(value) => Some(match value.as_bool() {
+                Some(true) => ContainerStatus::Running,
+                Some(false) => ContainerStatus::Stopped,
+                None => ContainerStatus::Starting,
+            }),
+            Err(error) => {
+                worker::console_warn!(
+                    "the container running state is not readable: {}",
+                    describe_js(&error)
+                );
+                None
+            }
+        }
     }
 
     fn start(&self, options: ContainerStart) -> SandboxResult<()> {
@@ -141,7 +255,10 @@ impl ContainerApi for WorkerContainer {
             let Some(container) = self.container() else {
                 return Ok(());
             };
-            container.destroy(None).await.map_err(worker_error)
+            container
+                .destroy(None)
+                .await
+                .map_err(worker_error("cloudflare container destroy"))
         }))
     }
 
@@ -149,7 +266,9 @@ impl ContainerApi for WorkerContainer {
         let Some(container) = self.container() else {
             return Err(SandboxError::HostNotConfigured.into());
         };
-        container.signal(signo).map_err(worker_error)
+        container
+            .signal(signo)
+            .map_err(worker_error("cloudflare container signal"))
     }
 
     fn wait_for_exit(&self) -> BoxFuture<'_, SandboxResult<()>> {
@@ -158,7 +277,10 @@ impl ContainerApi for WorkerContainer {
             let Some(container) = self.container() else {
                 return Ok(());
             };
-            container.wait_for_exit().await.map_err(worker_error)
+            container
+                .wait_for_exit()
+                .await
+                .map_err(worker_error("cloudflare container wait"))
         }))
     }
 
@@ -173,9 +295,9 @@ impl ContainerApi for WorkerContainer {
                     "the Durable Object has no container".to_string(),
                 ));
             };
-            let fetcher = container
-                .get_tcp_port(port)
-                .map_err(|error| PortError::Other(error.to_string()))?;
+            let fetcher = container.get_tcp_port(port).map_err(|error| {
+                port_error_from_text(&error.to_string(), self.max_error_message)
+            })?;
             let headers = worker::Headers::new();
             for (name, value) in &request.headers {
                 headers
@@ -228,13 +350,26 @@ impl ContainerApi for WorkerContainer {
 }
 
 /// `DoStorage` over the Durable Object's `worker::Storage`.
-pub struct WorkerStorage(SendWrapper<worker::Storage>);
+pub struct WorkerStorage {
+    inner: SendWrapper<worker::Storage>,
+    tag: SendWrapper<String>,
+}
 
 impl WorkerStorage {
     /// The adapter over one worker storage.
     #[must_use]
     pub fn new(storage: worker::Storage) -> Self {
-        Self(SendWrapper::new(storage))
+        Self::with_tag(storage, String::new())
+    }
+
+    /// The adapter over one worker storage, with the object identifier in its
+    /// error lines.
+    #[must_use]
+    pub fn with_tag(storage: worker::Storage, tag: impl Into<String>) -> Self {
+        Self {
+            inner: SendWrapper::new(storage),
+            tag: SendWrapper::new(tag.into()),
+        }
     }
 }
 
@@ -242,25 +377,37 @@ impl DoStorage for WorkerStorage {
     fn get(&self, key: &str) -> BoxFuture<'_, SandboxResult<Option<Vec<u8>>>> {
         let key = key.to_string();
         Box::pin(SendWrapper::new(async move {
-            self.0.get::<Vec<u8>>(&key).await.map_err(worker_error)
+            self.inner
+                .get::<Vec<u8>>(&key)
+                .await
+                .map_err(worker_error("cloudflare storage get"))
         }))
     }
 
     fn put(&self, key: &str, value: Vec<u8>) -> BoxFuture<'_, SandboxResult<()>> {
         let key = key.to_string();
         Box::pin(SendWrapper::new(async move {
-            self.0.put(&key, value).await.map_err(worker_error)
+            self.inner
+                .put(&key, value)
+                .await
+                .map_err(worker_error("cloudflare storage put"))
         }))
     }
 
     fn delete(&self, key: &str) -> BoxFuture<'_, SandboxResult<()>> {
         let key = key.to_string();
         Box::pin(SendWrapper::new(async move {
-            self.0
+            self.inner
                 .delete(&key)
                 .await
                 .map(|_removed| ())
-                .map_err(worker_error)
+                .map_err(|error| {
+                    worker::console_error!(
+                        "the storage delete of {key} in {} failed: {error}",
+                        self.tag.as_str()
+                    );
+                    worker_error("cloudflare storage delete")(error)
+                })
         }))
     }
 }
@@ -283,11 +430,11 @@ impl DoAlarm for WorkerAlarm {
             let promise = self
                 .0
                 .set_alarm(date, worker::js_sys::Object::new())
-                .map_err(js_error)?;
+                .map_err(js_error("cloudflare alarm"))?;
             JsFuture::from(promise)
                 .await
                 .map(|_value| ())
-                .map_err(js_error)
+                .map_err(js_error("cloudflare alarm"))
         }))
     }
 
@@ -296,11 +443,11 @@ impl DoAlarm for WorkerAlarm {
             let promise = self
                 .0
                 .delete_alarm(worker::js_sys::Object::new())
-                .map_err(js_error)?;
+                .map_err(js_error("cloudflare alarm"))?;
             JsFuture::from(promise)
                 .await
                 .map(|_value| ())
-                .map_err(js_error)
+                .map_err(js_error("cloudflare alarm"))
         }))
     }
 }
@@ -316,13 +463,25 @@ impl CloudflareHost {
         index: Arc<dyn SandboxIndex>,
         config: CloudflareConfig,
     ) -> SandboxResult<Self> {
-        if state.container().is_none() {
+        let container = Arc::new(WorkerContainer::new_with_max_error_message(
+            state,
+            config.max_error_message,
+        ));
+        // A container getter that throws reads as "no container". The typed
+        // error below names the missing binding; a throw here must not abort the
+        // wasm module.
+        if container.container().is_none() {
             return Err(foundation_errstacks::ErrorTrace::new(
                 SandboxError::HostNotConfigured,
             ));
         }
-        let storage: Arc<dyn DoStorage> = Arc::new(WorkerStorage::new(state.storage()));
-        let raw_storage = state.as_raw().storage().map_err(js_error)?;
+        let tag = state.id().to_string();
+        let storage: Arc<dyn DoStorage> =
+            Arc::new(WorkerStorage::with_tag(state.storage(), tag.clone()));
+        let raw_storage = state
+            .as_raw()
+            .storage()
+            .map_err(js_error("cloudflare storage"))?;
         let alarm: Arc<dyn DoAlarm> = Arc::new(WorkerAlarm::new(raw_storage));
         let store: Arc<dyn RecordStore> = Arc::new(DoRecordStore::new(
             Arc::clone(&storage),
@@ -331,15 +490,13 @@ impl CloudflareHost {
         ));
         let record_writer: Arc<dyn RecordWriter> = Arc::new(WorkerRecordWriter::new(store));
         Ok(Self {
-            container: Arc::new(WorkerContainer::new_with_max_error_message(
-                state,
-                config.max_error_message,
-            )),
+            container,
             storage,
             alarm,
             index,
             service: None,
             record_writer,
+            host_spawn: Some(Arc::new(WorkerHostSpawn::new(state))),
             config: Arc::new(config),
         })
     }
@@ -390,10 +547,15 @@ impl ModelClient for WorkerModelClient {
         Box::pin(SendWrapper::new(async move {
             match request.backend {
                 ModelBackend::CloudflareAi { model } => {
-                    let ai = self.env.ai(&self.ai_binding).map_err(worker_error)?;
+                    let ai = self
+                        .env
+                        .ai(&self.ai_binding)
+                        .map_err(worker_error("cloudflare ai binding"))?;
                     let input = serde_json::json!({ "prompt": request.prompt });
-                    let output: serde_json::Value =
-                        ai.run(&model, input).await.map_err(worker_error)?;
+                    let output: serde_json::Value = ai
+                        .run(&model, input)
+                        .await
+                        .map_err(worker_error("cloudflare ai run"))?;
                     let text = output
                         .get("response")
                         .and_then(serde_json::Value::as_str)
@@ -409,10 +571,10 @@ impl ModelClient for WorkerModelClient {
                     let headers = worker::Headers::new();
                     headers
                         .set("content-type", "application/json")
-                        .map_err(worker_error)?;
+                        .map_err(worker_error("cloudflare model headers"))?;
                     headers
                         .set("authorization", &format!("Bearer {}", key.expose()))
-                        .map_err(worker_error)?;
+                        .map_err(worker_error("cloudflare model headers"))?;
                     let body = serde_json::json!({
                         "model": model,
                         "messages": [{ "role": "user", "content": request.prompt }],
@@ -424,12 +586,12 @@ impl ModelClient for WorkerModelClient {
                     init.with_headers(headers);
                     init.with_body(Some(JsValue::from_str(&body.to_string())));
                     let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
-                    let worker_request =
-                        worker::Request::new_with_init(&url, &init).map_err(worker_error)?;
+                    let worker_request = worker::Request::new_with_init(&url, &init)
+                        .map_err(worker_error("cloudflare model request"))?;
                     let mut response = worker::Fetch::Request(worker_request)
                         .send()
                         .await
-                        .map_err(worker_error)?;
+                        .map_err(worker_error("cloudflare model send"))?;
                     let status = response.status_code();
                     if !(200..300).contains(&status) {
                         return Err(foundation_errstacks::ErrorTrace::new(SandboxError::Rpc {
@@ -437,12 +599,14 @@ impl ModelClient for WorkerModelClient {
                             message: format!("the model API answered status {status}"),
                         }));
                     }
-                    let mut stream = response.stream().map_err(worker_error)?;
+                    let mut stream = response
+                        .stream()
+                        .map_err(worker_error("cloudflare model stream"))?;
                     let mut buffer = Vec::new();
                     let mut answer = Vec::new();
                     let mut saw_event = false;
                     while let Some(chunk) = stream.next().await {
-                        let chunk = chunk.map_err(worker_error)?;
+                        let chunk = chunk.map_err(worker_error("cloudflare model chunk"))?;
                         buffer.extend_from_slice(&chunk);
                         while let Some(end) = buffer.iter().position(|byte| *byte == b'\n') {
                             let line = String::from_utf8_lossy(&buffer[..end]).trim().to_string();
@@ -475,8 +639,12 @@ impl ModelClient for WorkerModelClient {
                         return Ok(answer);
                     }
                     // The provider ignored `stream`; read the one JSON message.
-                    let value: serde_json::Value = serde_json::from_slice(&buffer)
-                        .map_err(|error| worker_error(worker::Error::SerdeJsonError(error)))?;
+                    let value: serde_json::Value =
+                        serde_json::from_slice(&buffer).map_err(|error| {
+                            worker_error("cloudflare model json")(worker::Error::SerdeJsonError(
+                                error,
+                            ))
+                        })?;
                     let text = value
                         .get("choices")
                         .and_then(|choices| choices.get(0))

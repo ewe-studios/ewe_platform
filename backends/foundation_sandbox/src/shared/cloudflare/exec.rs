@@ -16,7 +16,9 @@ use std::task::{Context, Poll};
 use foundation_errstacks::ErrorTrace;
 use futures::{Stream, StreamExt};
 
-use crate::shared::cloudflare::{ContainerApi, PortError, PortRequest, ServiceBinding};
+use crate::shared::cloudflare::{
+    port_fetch_error, ContainerApi, PortError, PortRequest, ServiceBinding,
+};
 use crate::shared::container::PortResponse;
 use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -134,7 +136,7 @@ impl DirectExecFileCalls {
                 .container
                 .fetch(*port, request)
                 .await
-                .map_err(|error| port_error(&error)),
+                .map_err(|error| port_fetch_error(&error)),
             SlaveEndpoint::CloudflareDo { binding, name } => {
                 let Some(service) = &self.service else {
                     return Err(ErrorTrace::new(SandboxError::InvalidSpec {
@@ -146,7 +148,7 @@ impl DirectExecFileCalls {
                 service
                     .fetch(binding, name, request)
                     .await
-                    .map_err(|error| port_error(&error))
+                    .map_err(|error| port_fetch_error(&error))
             }
             other => Err(ErrorTrace::new(SandboxError::InvalidSpec {
                 field: "endpoint".to_string(),
@@ -176,7 +178,7 @@ impl DirectExecFileCalls {
                 SlaveEndpoint::CloudflarePort { port } => container
                     .fetch(port, request)
                     .await
-                    .map_err(|error| port_error(&error))?,
+                    .map_err(|error| port_fetch_error(&error))?,
                 SlaveEndpoint::CloudflareDo { binding, name } => {
                     let Some(service) = service else {
                         return Err(ErrorTrace::new(SandboxError::InvalidSpec {
@@ -188,7 +190,7 @@ impl DirectExecFileCalls {
                     service
                         .fetch(&binding, &name, request)
                         .await
-                        .map_err(|error| port_error(&error))?
+                        .map_err(|error| port_fetch_error(&error))?
                 }
                 other => {
                     return Err(ErrorTrace::new(SandboxError::InvalidSpec {
@@ -413,15 +415,6 @@ fn connect_envelope(body: &[u8]) -> Vec<u8> {
     envelope.extend_from_slice(&(u32::try_from(body.len()).unwrap_or(u32::MAX)).to_be_bytes());
     envelope.extend_from_slice(body);
     envelope
-}
-
-/// One failed port fetch as a retryable slave error.
-fn port_error(error: &PortError) -> ErrorTrace<SandboxError> {
-    SandboxError::Rpc {
-        code: "unavailable".to_string(),
-        message: error.to_string(),
-    }
-    .into()
 }
 
 /// Parses the Connect frames of one streamed response.

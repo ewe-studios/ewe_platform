@@ -176,6 +176,16 @@ impl Harness {
         self
     }
 
+    /// The same harness with a host spawner, as a Worker installs one.
+    #[must_use]
+    pub fn with_host_spawn(
+        mut self,
+        spawn: Arc<dyn foundation_sandbox::shared::control::HostSpawn>,
+    ) -> Self {
+        self.host.host_spawn = Some(spawn);
+        self
+    }
+
     /// The sandbox identifier that the harness uses.
     #[must_use]
     pub fn id(&self) -> foundation_sandbox::shared::ids::SandboxId {
@@ -240,5 +250,88 @@ pub fn error_of<T>(
     match result {
         Ok(_) => panic!("{context}: the call succeeded and should have failed"),
         Err(error) => error.current_context().clone(),
+    }
+}
+
+/// A host spawner that records each future that a task hands to the host.
+///
+/// A non-driving spawner keeps the futures and never polls them, as a host
+/// promise whose wake is lost behaves. A driving spawner runs each future on
+/// its own thread, as the Worker event loop does. A test asserts that the task
+/// handed the future to the host instead of awaiting it itself.
+pub struct FakeHostSpawn {
+    count: std::sync::atomic::AtomicUsize,
+    futures: Mutex<Vec<foundation_sandbox::shared::BoxFuture<'static, ()>>>,
+    drive: bool,
+    reaps: bool,
+}
+
+impl FakeHostSpawn {
+    /// A spawner that keeps each future and does not poll it.
+    #[must_use]
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            count: std::sync::atomic::AtomicUsize::new(0),
+            futures: Mutex::new(Vec::new()),
+            drive: false,
+            reaps: false,
+        })
+    }
+
+    /// A spawner that runs each future on its own thread.
+    #[must_use]
+    pub fn driving() -> Arc<Self> {
+        Arc::new(Self {
+            count: std::sync::atomic::AtomicUsize::new(0),
+            futures: Mutex::new(Vec::new()),
+            drive: true,
+            reaps: false,
+        })
+    }
+
+    /// A spawner of a host that finds a stopped substrate on each request.
+    ///
+    /// The control plane then starts no exit watcher; it reaps instead.
+    #[must_use]
+    pub fn reaping() -> Arc<Self> {
+        Arc::new(Self {
+            count: std::sync::atomic::AtomicUsize::new(0),
+            futures: Mutex::new(Vec::new()),
+            drive: true,
+            reaps: true,
+        })
+    }
+
+    /// How many futures the tasks handed to the host.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.count.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// How many futures wait for a host that does not drive them.
+    #[must_use]
+    pub fn pending(&self) -> usize {
+        self.futures
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
+    }
+}
+
+impl foundation_sandbox::shared::control::HostSpawn for FakeHostSpawn {
+    fn reaps_exits(&self) -> bool {
+        self.reaps
+    }
+
+    fn spawn(&self, future: foundation_sandbox::shared::BoxFuture<'static, ()>) {
+        self.count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if self.drive {
+            std::thread::spawn(move || futures::executor::block_on(future));
+        } else {
+            self.futures
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(future);
+        }
     }
 }

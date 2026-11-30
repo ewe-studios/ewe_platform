@@ -2,7 +2,7 @@
 //!
 //! | Tab | Path | How |
 //! |---|---|---|
-//! | 1, 3 | Cloudflare Workers AI | The `AI` binding of the Worker; no key in the page |
+//! | 1, 3 | Cloudflare Workers AI | The `AI` binding, as an `AiBinding` adapter over `foundation_ai` |
 //! | 2 | OpenRouter | An `AgentSession` turn over a `RemoteCatalog` model |
 //!
 //! A path whose secret or binding is absent answers a message that names the
@@ -10,8 +10,11 @@
 //!
 //! The OpenRouter turn holds no hand-written HTTP: `RemoteCatalog` builds the
 //! OpenAI-compatible provider, and the agent session consumes its streaming
-//! turn. The Workers AI tab keeps the `AI` binding because `foundation_ai` has
-//! no provider for a Worker binding; issue #1359 records that gap.
+//! turn. The Workers AI turn is the same `AgentSession` over a
+//! [`BindingAiProvider`]: the `AI` binding enters only as the small
+//! [`WorkerAiBinding`] adapter, and the turn itself goes through
+//! `foundation_ai` (issue #1369). That adapter is the only demo code that
+//! names the Worker AI type or obtains the binding.
 //!
 //! A third path, an agent-rpc container host that serves a GGUF file, waits for
 //! issue #1276.
@@ -128,8 +131,25 @@ fn openrouter_address(base: &str) -> String {
 }
 
 /// The small [`AiBinding`] adapter over one `worker::Ai`.
+///
+/// It is the only code in the demo that names the `worker::Ai` type or calls
+/// `env.ai()`. The adapter holds the binding so the turn above can stay on the
+/// `foundation_ai` types.
 struct WorkerAiBinding {
     ai: worker::Ai,
+}
+
+impl WorkerAiBinding {
+    /// The adapter over the named binding of `env`.
+    ///
+    /// # Errors
+    /// A message that names the missing binding.
+    fn from_env(env: &Env, binding: &str) -> Result<Self, String> {
+        let ai = env
+            .ai(binding)
+            .map_err(|error| format!("the {binding} binding is absent: {error}"))?;
+        Ok(Self { ai })
+    }
 }
 
 #[async_trait::async_trait]
@@ -161,11 +181,9 @@ pub async fn workers_ai_turn(
     config: &DemoConfig,
     prompt: &str,
 ) -> Result<Response, String> {
-    let ai = env
-        .ai(&config.ai_binding)
-        .map_err(|error| format!("the {} binding is absent: {error}", config.ai_binding))?;
+    let ai = WorkerAiBinding::from_env(env, &config.ai_binding)?;
     let ctx = crate::ctx();
-    let provider = BindingAiProvider::new(Arc::new(WorkerAiBinding { ai }), ctx.clone());
+    let provider = BindingAiProvider::new(Arc::new(ai), ctx.clone());
     let router = ProviderRouter::single(Box::new(RoutableProviderBox::new(provider)));
     let model_id = ModelId::Name(config.workers_ai_model.clone(), None);
     let session = AgentSession::builder(router, ctx)

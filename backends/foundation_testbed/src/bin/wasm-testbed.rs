@@ -193,7 +193,12 @@ fn run_test(args: &cli::TestArgs) -> Result<(), ErrorTrace<WasmTestbedError>> {
                  (decision 031 / feature 14)"
             );
             // Bindgen modes: need --tests for #[wasm_bindgen_test] exports
-            let build = build::run_with_tests(&crate_path, args.release, args.features.as_deref())?;
+            let build = build::run_with_tests(
+                &crate_path,
+                args.release,
+                args.features.as_deref(),
+                args.test.as_deref(),
+            )?;
             match args.mode {
                 Mode::BindgenWeb => {
                     run_bindgen_web(

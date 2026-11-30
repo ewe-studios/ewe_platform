@@ -219,6 +219,7 @@ fn planner(
         index: Arc::clone(&harness.host.index),
         service: None,
         record_writer: writer,
+        host_spawn: None,
         config: Arc::clone(&harness.host.config),
     };
     block_on(DoControlPlane::open(

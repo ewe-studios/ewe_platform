@@ -8,7 +8,8 @@ use foundation_sandbox::shared::cloudflare::driver::{
 };
 use foundation_sandbox::shared::cloudflare::transport::PortConnector;
 use foundation_sandbox::shared::cloudflare::{
-    port_error_from_text, CloudflareConfig, ContainerApi, ModelBackend, ModelConfig, PortError,
+    port_error_from_text, port_fetch_error, CloudflareConfig, ContainerApi, ModelBackend,
+    ModelConfig, PortError,
 };
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::SandboxState;
@@ -214,6 +215,62 @@ fn not_listening_text_match() {
         port_error_from_text("internal error", 64 * 1024),
         PortError::Other(_)
     ));
+}
+
+/// The local `wrangler dev` runtime rejects a port of another Durable Object.
+/// The text becomes the typed limit of issue #1221, not a generic error.
+#[test]
+fn port_owner_mismatch_text_match() {
+    let runtime = "Error: Cannot perform I/O on behalf of a different Durable Object. \
+                   A Durable Object can only perform I/O on its own state. (I/O type: TcpPortState)";
+    assert!(
+        matches!(
+            port_error_from_text(runtime, 64 * 1024),
+            PortError::PortOwnerMismatch(_)
+        ),
+        "the runtime text names the local limit"
+    );
+    assert!(
+        matches!(
+            port_error_from_text("error: TcpPortState", 64 * 1024),
+            PortError::PortOwnerMismatch(_)
+        ),
+        "the runtime type name alone also names the limit"
+    );
+}
+
+/// The typed limit reaches the caller, so a later local runtime change is
+/// visible as this variant and not as a retryable `unavailable`.
+#[test]
+fn port_owner_mismatch_maps_to_the_typed_limit() {
+    let owner = PortError::PortOwnerMismatch("TcpPortState".to_string());
+    let error = port_fetch_error(&owner).current_context().clone();
+    assert!(
+        matches!(error, SandboxError::LocalContainerPortLimit),
+        "the owner mismatch is the local limit, got {error:?}"
+    );
+    let other = port_fetch_error(&PortError::NotListening)
+        .current_context()
+        .clone();
+    assert!(
+        matches!(other, SandboxError::Rpc { .. }),
+        "a transient port error stays retryable, got {other:?}"
+    );
+}
+
+/// The remote path carries the same limit: a Worker transports the runtime
+/// text as one Connect `unavailable`, and the client names the limit.
+#[test]
+fn remote_port_owner_mismatch_is_the_typed_limit() {
+    use foundation_connectrpc::ConnectError;
+    let error = SandboxError::from_connect(&ConnectError::unavailable(
+        "transport connect failure: Error: Cannot perform I/O on behalf of a different \
+         Durable Object (I/O type: TcpPortState)",
+    ));
+    assert!(
+        matches!(error, SandboxError::LocalContainerPortLimit),
+        "the remote text names the local limit, got {error:?}"
+    );
 }
 
 #[test]
@@ -517,4 +574,29 @@ fn launch_restarts_a_start_error() {
         "the failed start and its retry both reached the platform"
     );
     assert_eq!(h.container.start_count(), 1);
+}
+
+/// A start that answers "already running" meets the goal of the start.
+///
+/// The local `wrangler dev` container runtime can refuse a start with
+/// "already running" for a container that its `running` getter does not report.
+/// The launch continues to the settle window instead of failing or retrying.
+#[test]
+fn launch_accepts_an_already_running_container() {
+    let h = Harness::new(73, true, false);
+    h.container.fail_next_start_while_running(
+        "Error: start() cannot be called on a container that is already running.",
+    );
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+
+    let (_progresses, result) = launch_result(&driver, &h, spec());
+    assert!(
+        result.expect("a launch result").is_ok(),
+        "the launch accepts an already running container"
+    );
+    assert_eq!(
+        h.container.start_attempts(),
+        1,
+        "the launch makes no second start"
+    );
 }
