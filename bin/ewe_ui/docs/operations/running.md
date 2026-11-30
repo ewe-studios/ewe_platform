@@ -47,6 +47,7 @@ For a server host, also check that the device can reach the service address in t
 ## Serve a generated web build
 
 Install Python 3. From the generated project root, build the web target and start a loopback preview server.
+If Cargo cannot resolve a pinned crate, [check the starter with checkout dependencies](../../doc/getting-started/index.md#check-the-starter-with-checkout-dependencies).
 
 ```sh
 ewe_ui build --target web
@@ -57,6 +58,9 @@ On Windows, use `py -3` in place of `python3`.
 Open the preview in your browser. [Local web preview](http://127.0.0.1:8080/)
 
 ## Run the shared Todo example
+
+[Prepare the Todo browser bundle](../../../../examples/ui_todo/README.md#run-the-example) before the first server build.
+Match the development or release mode. Prepare the bundle again when browser inputs change.
 
 From the repository root, start the example server on the loopback interface with a separate database.
 Use the first block in Bash or Zsh. Use the second block in PowerShell.
