@@ -163,6 +163,16 @@ The `sandbox-cloudflare` job stays red until #1221 is decided. The suite needs m
 one container in one `wrangler dev` process, and the local runtime refuses the port of
 every container after the first. The production runtime is not affected.
 
+The typed limit landed on `fix/ws-sandbox` (2026-11-29, #1221). `port_error_from_text`
+now names the runtime rule: a Durable Object may only perform input/output on its own
+state, and the port is an `TcpPortState`. The text becomes `PortError::PortOwnerMismatch`
+and then `SandboxError::LocalContainerPortLimit`, so a create fails fast with the limit
+instead of retrying to a boot timeout. The worker adapter reads the port error from
+`get_tcp_port` through the same rule. Tests: `port_owner_mismatch_text_match`,
+`port_owner_mismatch_maps_to_the_typed_limit` and
+`remote_port_owner_mismatch_is_the_typed_limit`. The local e2e tests still skip without
+the `dual-container` feature, and the upstream report holds the reproduction.
+
 A native boundary test also caught that `shared/control/service.rs` read `boot_timeout`
 directly. `SandboxLimits::create_deadline()` gives the value, and the remote client reads
 that accessor.
@@ -517,14 +527,25 @@ image are deleted. The persistent `ewe-sandbox-demo` is untouched.
 `EWE_DEMO_NAME`, so it overwrites the persistent demo. A preview deploy writes
 its own `wrangler.preview.toml`, as `test/live.sh` does.
 
-## The nested stop hang (2026-11-28)
+## The nested stop hang (2026-11-28, root cause 2026-11-29, #1281)
 
 `control::nested::stop_parent_stops_children` hung in 7 of 60 native runs. A
-`sample` stack shows the test thread parked in `futures_executor` `block_on`
-with every `valtron-worker` idle: the in-memory transport lost a wake. The two
-flaky tests carry `#[ignore]` and **#1281** (`severity: high`, open) tracks the
-fix. The nested filter passed 60 of 60 runs with the ignores. See
-`learnings.md`.
+`sample` stack showed the test thread parked in `futures_executor` `block_on`
+with every `valtron-worker` idle, so the first reading was a lost wake. A trace
+of the stop showed the real cause: the two inner sandboxes shared one
+`ScriptedSlave`, whose `Shutdown` handler exited the next queued substrate in
+call order. The parallel child stops could send `Shutdown` out of launch order,
+so one sandbox exited the other one's substrate, the other record failed, and
+the first substrate never exited. The grace timer runs on the frozen simulated
+clock, so nothing bounded the wait.
+
+The fix gives each per-launch sandbox its own substrate, slave and endpoint
+(`SimDriver::with_substrate_per_launch` with `in_memory_routed_connector`), so a
+`Shutdown` exits the sandbox that sent it. `NestedHandle::terminate` now polls
+the deadline before the inner stop, so the already-due 50 ms grace wins the
+`select` in `nested_terminate_kills_after_the_outer_grace`. Both tests are
+unignored. Proof: 300 of 300 runs of the single test and 80 of 80 runs of the
+nested filter pass. See `learnings.md`.
 
 The Linux reactor check passed in the CI image: 3, 1 and 2 tests passed, with
 one doc test ignored, and `REACTOR_EXIT=0`. The connectrpc auth check passed:
@@ -1173,3 +1194,60 @@ One transient defect: the first Workers AI container create answered
 `created` in 2 s. The live script now retries a row once on that text.
 
 The five rows are left running.
+
+The Workers AI rows already reach the model through `foundation_ai`: the DO host
+builds the binding provider in `entry.rs`, and the Worker path runs an
+`AgentSession` over `BindingAiProvider`. The live table above is the proof, and
+#1369 closes with it. On `fix/ws-sandbox` the last direct binding call moved
+into the `WorkerAiBinding` adapter, so `grep` finds `env.ai(` and `worker::Ai`
+only in that adapter. The demo passes `cargo check` for
+`wasm32-unknown-unknown`.
+
+## The text delivery of a row (2026-11-29)
+
+The OpenRouter + DO row showed cumulative text ("HHi ther...") because the
+wire forwarded the model snapshots and the page appended each event.
+
+- `foundation_ai`: `TextDelivery::{Delta, Complete, Final}` and
+  `TurnStream::into_text_messages(delivery)`. `into_text_stream` is the Delta
+  shortcut. `TurnDeliveryStream` applies the same rule to the raw event stream,
+  so tool calls and retracts stay visible.
+- `foundation_agent_rpc`: `CreateInstanceRequest.text_delivery`; the instance
+  stores it; `ChatStream` uses it. The unary `Chat` always reads deltas. The
+  Durable Object stores the shape in its SQL table and adds the column to an
+  older table with a default.
+- The demo: the OpenRouter + DO row requests Complete and its page tab
+  replaces. The other rows request Delta and append. The shape reaches the page
+  in `x-ewe-text-delivery`; a Complete row sends one JSON line per event, so the
+  page sees the event boundary. The instance name carries the shape, so a mode
+  change starts a new instance.
+- Tests: `turn_text_delta_tests` 5 pass (Delta, Complete, Final, delta chunks,
+  retract); the `foundation_ai` `text_*` suite passes 34; the agent-rpc
+  regressions pass (connect_stream 4, connect_unary 4, handler 11,
+  native_shutdown 2).
+- Live (2026-11-29, `https://ewe-sandbox-demo.trinoxf.workers.dev`):
+  - OpenRouter + DO (`9b319b8ab07b`): 200, responder `sandbox-2`, model
+    `google/gemma-3-27b-it`, OpenRouter, `https://openrouter.ai/api/v1`,
+    HTTPS, delivery `complete`, framing `json-lines`, 4 events. The answer
+    reads once: `one two three four five`.
+  - Workers AI + DO (`90b4295059ca`): 200, responder `sandbox-3`, model
+    `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Workers AI, `binding AI`,
+    HTTPS, delivery `delta`, framing `json-lines`, 1 event. The answer:
+    `One two three four five`.
+  - The bounded `wrangler tail` ended with status 200 and held no
+    `exceededCpu`.
+
+### #1383: the dst build of the Worker AI binding provider
+
+- The `foundation_ai` Worker `AI` binding provider (`AiBinding`,
+  `BindingAiConfig`, `BindingAiProvider`, `BindingAiModel`,
+  `BindingAnswerStream`) and the imports only it uses are gated with
+  `#[cfg(any(feature = "multi", target_family = "wasm"))]`. The wasm host and
+  the native `multi` tests keep the provider; the native no-`multi` dst build
+  drops it.
+- `ci/packages.toml` records that the dst `""` run builds `foundation_ai` with
+  `testing-mock` and no `multi`, so the gate is checked.
+- `cargo check --manifest-path backends/foundation_agent_rpc_dst/Cargo.toml`
+  passes. `cargo check --manifest-path infrastructure/sandbox_worker/Cargo.toml
+  --target wasm32-unknown-unknown` passes, so the wasm host still has the
+  provider.

@@ -1,4 +1,4 @@
-use super::{output::query, NativeBuildEnv};
+use super::{output, NativeBuildEnv};
 use clap::Args;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use std::{
@@ -6,6 +6,15 @@ use std::{
     ffi::OsString,
     path::{Path, PathBuf},
 };
+
+/// The Android API level that every native library links against.
+const ANDROID_PLATFORM: &str = "26";
+
+/// The two Android architectures the framework stages.
+const ARCHITECTURES: [(&str, &str); 2] = [
+    ("arm64-v8a", "aarch64-linux-android"),
+    ("x86_64", "x86_64-linux-android"),
+];
 
 #[derive(Args)]
 pub(super) struct BuildAndroid {}
@@ -39,6 +48,19 @@ pub(super) async fn build(ctx: TaskContext, _: BuildAndroid) -> TaskResult {
 /// Returns a tool or artifact staging error.
 pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) -> TaskResult {
     let environment = read_environment(ctx, root).await?;
+    // Read the configured Cargo output directory before the child environment
+    // is cleared. One absolute value serves every library and application, so
+    // the builds share a configured target and create no project-local one.
+    let configured = ctx
+        .require::<NativeBuildEnv>()?
+        .cargo_target_dir()
+        .map(|dir| {
+            if dir.is_absolute() {
+                dir.to_owned()
+            } else {
+                root.join(dir)
+            }
+        });
     ctx.exec(ProcessCommand::new("mise").current_dir(root).args([
         "exec",
         "--",
@@ -53,11 +75,13 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
         .await
         .map_err(TaskError::operation)?;
     for (index, library) in packages.iter().enumerate() {
-        let source = stage.path().join(index.to_string());
-        compile(
+        let target = configured
+            .clone()
+            .unwrap_or_else(|| stage.path().join(index.to_string()));
+        let artifacts = compile(
             ctx,
             root,
-            &source,
+            &target,
             library.package,
             library.arguments,
             &environment,
@@ -71,7 +95,7 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
         let name = library.library.to_owned();
         blocking::unblock(move || {
             for target in destinations {
-                install(&source, &target, &name)?;
+                install(&artifacts, &target, &name)?;
             }
             Ok::<(), TaskError>(())
         })
@@ -86,7 +110,7 @@ async fn read_environment(
     ctx: &TaskContext,
     root: &Path,
 ) -> Result<Vec<(OsString, OsString)>, TaskError> {
-    let bytes = query(
+    let bytes = output::query(
         ctx,
         ProcessCommand::new("mise")
             .current_dir(root)
@@ -125,45 +149,107 @@ async fn compile(
     package: &str,
     flags: &[&str],
     environment: &[(OsString, OsString)],
-) -> TaskResult {
-    let mut command = ProcessCommand::new("cargo")
-        .current_dir(root)
-        .env_clear()
-        .env_remove("CARGO_NDK_OUTPUT_PATH")
-        .args(["ndk", "--platform", "26", "-t", "arm64-v8a", "-t", "x86_64"])
+) -> Result<Vec<PathBuf>, TaskError> {
+    let mut artifacts = Vec::new();
+    for (abi, triple) in ARCHITECTURES {
+        let mut base = ProcessCommand::new("cargo")
+            .current_dir(root)
+            .env_clear()
+            .env_remove("CARGO_NDK_OUTPUT_PATH");
+        for (name, value) in environment {
+            base = base.env(name, value);
+        }
+        let command = cargo_for_abi(ctx, base, target, package, flags, abi, triple).await?;
+        // The compiler names every artifact, so a configured target directory
+        // does not change how the library is found.
+        artifacts.extend(output::artifacts(ctx, command, package, &[".so"]).await?);
+    }
+    Ok(artifacts)
+}
+
+/// Build the Cargo command for one Android architecture.
+///
+/// Cargo NDK 4.1.2 reads Cargo's artifact messages and never prints the
+/// artifact events again. Ask it for the NDK toolchain environment instead,
+/// then run Cargo directly so the artifact messages reach the task.
+async fn cargo_for_abi(
+    ctx: &TaskContext,
+    base: ProcessCommand,
+    target: &Path,
+    package: &str,
+    flags: &[&str],
+    abi: &str,
+    triple: &str,
+) -> Result<ProcessCommand, TaskError> {
+    let bytes = output::query(
+        ctx,
+        base.clone().args([
+            "ndk-env",
+            "--platform",
+            ANDROID_PLATFORM,
+            "-t",
+            abi,
+            "--json",
+        ]),
+    )
+    .await?;
+    let settings: BTreeMap<String, String> =
+        serde_json::from_slice(&bytes).map_err(TaskError::operation)?;
+    // Cargo NDK acts as the linker and keeps its private inputs out of the
+    // environment report. Pass back the Clang binary and target it needs, and
+    // the 16 KiB page alignment it applies to each 64-bit NDK 27 output.
+    let clang = settings
+        .get("CLANG_PATH")
+        .ok_or_else(|| TaskError::operation("Cargo NDK did not report CLANG_PATH"))?;
+    let flag_key = format!("CFLAGS_{triple}");
+    let clang_target = settings
+        .get(&flag_key)
+        .ok_or_else(|| TaskError::operation(format!("Cargo NDK did not report {flag_key}")))?;
+    let mut command = base
+        .env("_CARGO_NDK_LINK_CLANG", clang)
+        .env("_CARGO_NDK_LINK_TARGET", clang_target)
+        .env("_CARGO_NDK_LDFLAGS", "-Wl,-z,max-page-size=16384")
         .args([
             "build",
             "--locked",
             "-p",
             package,
             "--release",
+            "--target",
+            triple,
             "--target-dir",
         ])
         .arg(target)
+        .arg("--message-format=json-render-diagnostics")
         .args(flags.iter().copied());
-    for (name, value) in environment {
+    for (name, value) in settings {
         command = command.env(name, value);
     }
-    ctx.exec(command).await
+    Ok(command)
 }
 
-fn install(source: &Path, output: &Path, library: &str) -> TaskResult {
+fn install(artifacts: &[PathBuf], output: &Path, library: &str) -> TaskResult {
     let name = format!("lib{library}.so");
     let libraries = [
         "foundation_ui_native",
         "foundation_nativeapis",
         "foundation_ui_connectrpc",
     ];
-    for (abi, triple) in [
-        ("arm64-v8a", "aarch64-linux-android"),
-        ("x86_64", "x86_64-linux-android"),
-    ] {
+    for (abi, triple) in ARCHITECTURES {
+        let artifact = artifacts
+            .iter()
+            .find(|path| {
+                path.components()
+                    .any(|component| component.as_os_str().to_str() == Some(triple))
+            })
+            .ok_or_else(|| {
+                TaskError::operation(format!("Cargo produced no {triple} library for {library}"))
+            })?;
         let destination = output.join(abi);
         std::fs::create_dir_all(&destination).map_err(TaskError::operation)?;
-        let artifact = source.join(triple).join("release").join(&name);
         let mut temporary =
             tempfile::NamedTempFile::new_in(&destination).map_err(TaskError::operation)?;
-        let mut input = std::fs::File::open(&artifact).map_err(|error| {
+        let mut input = std::fs::File::open(artifact).map_err(|error| {
             TaskError::operation(format!(
                 "Missing Android library {}: {error}",
                 artifact.display()

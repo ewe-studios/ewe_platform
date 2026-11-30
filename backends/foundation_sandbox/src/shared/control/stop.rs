@@ -279,6 +279,15 @@ async fn finish(inner: &Arc<Inner>, record: &Arc<SandboxRecord>, report: ExitRep
 
 /// Watches a ready sandbox: a substrate exit moves it to `Failed`, then
 /// `Stopped`, and cleans up.
+///
+/// The exit promise and the cleanup settle on the host coroutine. On a host
+/// that installs a spawner the watch runs there; a native host runs it on the
+/// shared executor, where its own store and substrate settle.
+///
+/// A host that reaps the exit itself (see [`HostSpawn::reaps_exits`]) starts no
+/// watch: it calls [`reap_exited`] on each request and each alarm instead.
+///
+/// [`HostSpawn::reaps_exits`]: crate::shared::control::HostSpawn::reaps_exits
 pub fn start_watcher(inner: Arc<Inner>, record: Arc<SandboxRecord>) {
     let substrate = {
         let state = record
@@ -290,40 +299,107 @@ pub fn start_watcher(inner: Arc<Inner>, record: Arc<SandboxRecord>) {
     let Some(substrate) = substrate else {
         return;
     };
-    spawn_detached(async move {
-        let exit = substrate.exited().await;
-        {
-            let mut state = record
+    let spawn = inner.host_spawn();
+    if spawn.as_ref().is_some_and(|spawn| spawn.reaps_exits()) {
+        return;
+    }
+    let watch = async move { watch_ready(inner, record, substrate).await };
+    match spawn {
+        Some(spawn) => spawn.spawn(Box::pin(watch)),
+        None => spawn_detached(watch),
+    }
+}
+
+/// Reaps every ready sandbox whose substrate stopped on its own.
+///
+/// A host with [`reaps_exits`](crate::shared::control::HostSpawn::reaps_exits)
+/// calls this method on each request and each alarm, because it cannot keep a
+/// long-lived exit watch. A sandbox that is not ready, that has no substrate,
+/// or whose container state the host cannot read, is left alone.
+pub async fn reap_exited(inner: &Arc<Inner>) {
+    for record in inner.records() {
+        let (ready, substrate) = {
+            let state = record
                 .state
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if state.state != SandboxState::Ready {
-                return;
-            }
-            state.state = SandboxState::Failed;
-        }
-        inner.persist(&record).await;
-        let cleanup = substrate.cleanup().await;
-        let report = ExitReport {
-            substrate_exit_code: exit.code,
-            killed: false,
+            (state.state == SandboxState::Ready, state.substrate.clone())
         };
-        {
-            let mut state = record
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            state.exit = Some(report);
-            state.state = SandboxState::Stopped;
+        if !ready {
+            continue;
         }
-        inner.remove(&record.id);
-        inner.remember_exit(record.id.clone(), report);
-        record.stop.complete(report);
-        if let Err(error) = inner.store.remove(&record.id).await {
-            tracing::warn!(error = %error, id = %record.id, "the record store did not remove the failed record");
+        let Some(substrate) = substrate else {
+            continue;
+        };
+        let Some(container) = substrate.container() else {
+            continue;
+        };
+        let status = container.info().status;
+        if !matches!(
+            status,
+            crate::shared::container::ContainerStatus::Stopped
+                | crate::shared::container::ContainerStatus::Failed
+        ) {
+            continue;
         }
-        if let Err(error) = cleanup {
-            tracing::warn!(error = %error, id = %record.id, "the driver could not clean up a failed sandbox");
+        let exit = SubstrateExit {
+            code: None,
+            signal: None,
+            forced: false,
+        };
+        fail_ready(inner, &record, &substrate, exit).await;
+    }
+}
+
+/// One ready-sandbox watch. Its store input/output runs where the caller runs.
+async fn watch_ready(
+    inner: Arc<Inner>,
+    record: Arc<SandboxRecord>,
+    substrate: Arc<dyn SubstrateHandle>,
+) {
+    let exit = substrate.exited().await;
+    fail_ready(&inner, &record, &substrate, exit).await;
+}
+
+/// Moves a ready sandbox that exited to `Failed`, then `Stopped`, and cleans
+/// up.
+async fn fail_ready(
+    inner: &Arc<Inner>,
+    record: &Arc<SandboxRecord>,
+    substrate: &Arc<dyn SubstrateHandle>,
+    exit: SubstrateExit,
+) {
+    {
+        let mut state = record
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.state != SandboxState::Ready {
+            return;
         }
-    });
+        state.state = SandboxState::Failed;
+    }
+    inner.persist(record).await;
+    let cleanup = substrate.cleanup().await;
+    let report = ExitReport {
+        substrate_exit_code: exit.code,
+        killed: false,
+    };
+    {
+        let mut state = record
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.exit = Some(report);
+        state.state = SandboxState::Stopped;
+    }
+    inner.remove(&record.id);
+    inner.remember_exit(record.id.clone(), report);
+    record.stop.complete(report);
+    if let Err(error) = inner.store.remove(&record.id).await {
+        tracing::warn!(error = %error, id = %record.id, "the record store did not remove the failed record");
+    }
+    if let Err(error) = cleanup {
+        tracing::warn!(error = %error, id = %record.id, "the driver could not clean up a failed sandbox");
+    }
 }

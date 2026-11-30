@@ -37,6 +37,8 @@ pub mod create;
 #[cfg(feature = "control")]
 pub mod handle;
 #[cfg(feature = "control")]
+pub mod host;
+#[cfg(feature = "control")]
 pub mod manager;
 #[cfg(feature = "control")]
 pub mod probe;
@@ -57,6 +59,8 @@ pub use handle::{
     RemoteSandboxOps, ScopedCalls,
 };
 #[cfg(feature = "control")]
+pub use host::{detach_or_await, run_on_host, HostCell, HostSpawn};
+#[cfg(feature = "control")]
 pub use manager::{DropPolicy, ManagerConfig, SandboxIdPolicy, SandboxManager};
 #[cfg(feature = "control")]
 pub use probe::{
@@ -73,7 +77,7 @@ pub use service::{authorize, ControlService, DisabledControl, SandboxRpcClient};
 #[cfg(feature = "control")]
 pub use slave_client::SlaveClient;
 #[cfg(feature = "control")]
-pub use stop::{kill_record, spawn_detached, start_watcher, stop_record};
+pub use stop::{kill_record, reap_exited, spawn_detached, start_watcher, stop_record};
 
 /// Waits until `deadline` on the timer of the injected environment.
 ///

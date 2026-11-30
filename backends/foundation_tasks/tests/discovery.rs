@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::{fs, path::Path, process::Command};
 
 const TASK: &str = "
@@ -9,9 +10,38 @@ pub(super) struct Arguments {}
 pub(super) async fn task(_: TaskContext, _: Arguments) -> TaskResult { Ok(()) }
 ";
 
+/// The cargo that starts the child project on the workspace toolchain.
+///
+/// `env!("CARGO")` is the toolchain binary. When it runs outside rustup it
+/// resolves `rustc` from `PATH`, which can be a stable compiler: the workspace
+/// `CARGO_PROFILE_*_CODEGEN_BACKEND` then adds `-Z codegen-backend` and the
+/// stable compiler rejects it (issue #1399). The rustup proxy selects the same
+/// `rust-toolchain.toml` (the child runs in this crate's directory), so it uses
+/// the matching nightly and its own `rustc`.
+fn child_cargo() -> PathBuf {
+    for home in [
+        std::env::var_os("CARGO_HOME"),
+        std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cargo").into_os_string()),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let proxy = PathBuf::from(home).join("bin/cargo");
+        if proxy.is_file() {
+            return proxy;
+        }
+    }
+    PathBuf::from(env!("CARGO"))
+}
+
 fn cargo(manifest: &Path) -> std::process::Output {
-    Command::new(env!("CARGO"))
+    Command::new(child_cargo())
         .current_dir(env!("CARGO_MANIFEST_DIR"))
+        // A child build is a normal user build. The workspace's dev-only
+        // codegen backend knobs belong to this test's own build.
+        .env_remove("CARGO_UNSTABLE_CODEGEN_BACKEND")
+        .env_remove("CARGO_PROFILE_DEV_CODEGEN_BACKEND")
+        .env_remove("CARGO_PROFILE_UAT_CODEGEN_BACKEND")
         .args(["run", "--offline", "--quiet", "--manifest-path"])
         .arg(manifest)
         .args(["--", "task", "ls"])

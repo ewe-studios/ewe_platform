@@ -39,8 +39,8 @@ use foundation_ai::types::{ModelId, ProviderRouter, RoutableProviderBox};
 use crate::core::cors::CorsConfig;
 use crate::core::local::local_auth_info;
 use crate::core::model::{
-    AgentRpcFuture, Device, KindSupport, LoadState, ModelCapabilities, ModelDescriptor, ModelHandle,
-    ModelKind, ModelCatalog, ModelRequest, RemoteCatalog,
+    AgentRpcFuture, Device, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
+    ModelDescriptor, ModelHandle, ModelKind, ModelRequest, RemoteCatalog,
 };
 use crate::core::registry::{InMemoryStores, InstanceRegistry, LocalInstanceRegistry};
 use crate::core::service::AgentRpcService;

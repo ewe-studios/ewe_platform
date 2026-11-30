@@ -638,6 +638,25 @@ jobs:
         # command is a no-op when the target is present.
         run: rustup target add wasm32-unknown-unknown
 
+      - name: Install the pinned wasm tools for the wasm suite
+        # Issues #1346 and #1349: the macOS wasm shard runs the owned browser
+        # cases and both netio targets. The browser target needs the wasm-bindgen
+        # CLI; the Deno target needs Deno. Both are pinned in mise.wasm.toml.
+        if: contains(format(' {0} ', matrix.packages), ' wasm-tests ')
+        shell: bash
+        env:
+          MISE_LOCKED: "1"
+        run: |
+          command -v mise >/dev/null || brew install mise
+          mise trust --yes mise.toml
+          mise install --locked --yes aqua:denoland/deno github:wasm-bindgen/wasm-bindgen
+          bindgen="$(mise which wasm-bindgen)"
+          deno="$(mise which deno)"
+          echo "WASM_BINDGEN=$bindgen" >> "$GITHUB_ENV"
+          echo "DENO=$deno" >> "$GITHUB_ENV"
+          echo "$(dirname "$bindgen")" >> "$GITHUB_PATH"
+          echo "$(dirname "$deno")" >> "$GITHUB_PATH"
+
       - &todo-test-tool-manager
         name: Set up the Todo test tool manager
         if: contains(format(' {0} ', matrix.packages), ' ui_todo ')

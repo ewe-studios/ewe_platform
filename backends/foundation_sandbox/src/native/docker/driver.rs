@@ -432,7 +432,7 @@ impl SandboxDriver for DockerDriver {
             launch: DockerLaunch::Prepare {
                 ctx,
                 id,
-                spec,
+                spec: Box::new(spec),
                 deadline,
             },
             guard: DockerLaunchGuard::new(),
@@ -537,8 +537,9 @@ pub enum DockerLaunch {
         ctx: Ctx,
         /// The sandbox identifier.
         id: SandboxId,
-        /// The caller's spec.
-        spec: SandboxSpec,
+        /// The caller's spec. Boxed, because it is much larger than the other
+        /// fields of this one-step state machine.
+        spec: Box<SandboxSpec>,
         /// The one deadline of the create.
         deadline: Instant,
     },
@@ -647,7 +648,7 @@ pub async fn docker_launch(
             id,
             spec,
             deadline,
-        } => prepare(&state, &ctx, id, spec, deadline).await,
+        } => prepare(&state, &ctx, id, *spec, deadline).await,
         DockerLaunch::Pull {
             ctx,
             plan,

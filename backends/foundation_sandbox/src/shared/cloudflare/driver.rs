@@ -154,6 +154,19 @@ fn start_backoff(attempts: u32, base: Duration, cap: Duration) -> Duration {
     base.saturating_mul(factor).min(cap)
 }
 
+/// Whether the runtime refused a start because the container already runs.
+///
+/// The local `wrangler dev` container runtime can answer `start()` with
+/// "already running" for a container that its `running` getter does not report.
+/// A container that already runs meets the goal of the start, so the create
+/// continues to its settle window instead of failing.
+fn is_already_running(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> bool {
+    matches!(
+        error.current_context(),
+        SandboxError::SubstrateApi { message, .. } if message.contains("already running")
+    )
+}
+
 /// One run of the container launch.
 pub struct LaunchRun {
     ctx: Ctx,
@@ -181,8 +194,16 @@ fn reject_spec(spec: &SandboxSpec, config: &CloudflareConfig) -> Option<SandboxE
 }
 
 /// The state machine of one container launch.
+///
+/// The transition never awaits, so it is a sync `#[task]` (`StateTask`). The
+/// async form only added an `unused_async` lint.
 #[task]
-async fn launch_container(
+#[allow(
+    clippy::too_many_lines,
+    clippy::needless_pass_by_value,
+    reason = "the #[task] macro needs `ctx: Ctx` by value, and one state machine keeps the start, retry and exit order visible"
+)]
+fn launch_container(
     ctx: Ctx,
     mut run: LaunchRun,
 ) -> Option<(
@@ -222,35 +243,51 @@ async fn launch_container(
                 enable_internet: spec.network == NetworkMode::Host,
                 env: Vec::new(),
             };
-            if let Err(error) = run.host.container.start(start) {
-                // A cold container can refuse the start. Retry it with the
-                // configured backoff before the create gives up (issue #1378).
-                if attempts < spec.limits.start_retry_attempts {
-                    let backoff = start_backoff(
-                        attempts,
-                        spec.limits.start_retry_backoff,
-                        spec.limits.boot_timeout,
-                    );
+            match run.host.container.start(start) {
+                // A container that already runs meets the goal of the start.
+                //
+                // The local `wrangler dev` runtime can refuse a start with
+                // "already running" for a container whose `running` getter it
+                // does not answer (#ISSUE). The create continues to the settle
+                // window, where the slave answers.
+                Err(error) if is_already_running(&error) => {
                     tracing::warn!(
-                        attempts,
                         error = %error,
-                        "the container start failed; starting it again"
+                        "the container already runs; the start needs no work"
                     );
-                    run.state = LaunchState::Start {
-                        spec,
-                        created_unix_ms,
-                        attempts: attempts.saturating_add(1),
-                    };
-                    return Some((run, TaskStatus::Delayed(backoff)));
                 }
-                return Some((
-                    run,
-                    TaskStatus::Ready(Err(SandboxError::SubstrateApi {
-                        status: 0,
-                        message: error.to_string(),
+                Err(error) => {
+                    // A cold container can refuse the start. Retry it with the
+                    // configured backoff before the create gives up (issue
+                    // #1378).
+                    if attempts < spec.limits.start_retry_attempts {
+                        let backoff = start_backoff(
+                            attempts,
+                            spec.limits.start_retry_backoff,
+                            spec.limits.boot_timeout,
+                        );
+                        tracing::warn!(
+                            attempts,
+                            error = %error,
+                            "the container start failed; starting it again"
+                        );
+                        run.state = LaunchState::Start {
+                            spec,
+                            created_unix_ms,
+                            attempts: attempts.saturating_add(1),
+                        };
+                        return Some((run, TaskStatus::Delayed(backoff)));
                     }
-                    .into())),
-                ));
+                    return Some((
+                        run,
+                        TaskStatus::Ready(Err(SandboxError::SubstrateApi {
+                            status: 0,
+                            message: error.to_string(),
+                        }
+                        .into())),
+                    ));
+                }
+                Ok(()) => {}
             }
             // Give the container the settle window to report an immediate
             // exit. `Delayed` yields to the executor without a timer future,

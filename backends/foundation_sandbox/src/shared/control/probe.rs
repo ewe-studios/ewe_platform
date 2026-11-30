@@ -10,13 +10,17 @@
 //! the create task asks, the host acts, and the task never awaits a host
 //! promise.
 
+use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
 use std::time::Duration;
 
+use foundation_compact::Instant;
+use foundation_context::Ctx;
+
 use crate::shared::control::SlaveClient;
-use crate::shared::driver::SlaveEndpoint;
+use crate::shared::driver::{SlaveEndpoint, SubstrateExit, SubstrateHandle};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::rpc::messages::{PrepareRequest, PrepareResponse, SlaveInfo};
 use crate::shared::BoxFuture;
@@ -38,6 +42,39 @@ pub enum ProbeRequest {
     Info(ProbeCall),
     /// The create task prepares the guest.
     Prepare(ProbeCall, PrepareRequest),
+    /// The create task waits for the first of the slave answer, the substrate
+    /// exit and the deadline. The host runs all three on its own coroutine
+    /// (#1308, #1310).
+    Await {
+        /// The readiness call.
+        info: ProbeCall,
+        /// The substrate whose exit ends the wait.
+        exit: Arc<dyn SubstrateHandle>,
+        /// The boot deadline.
+        deadline: Instant,
+    },
+    /// The create task waits on the host timer, for the retry back-off
+    /// (#1310).
+    Sleep(Instant),
+    /// The create task reads the last log bytes of the substrate.
+    LogTail {
+        /// The substrate.
+        handle: Arc<dyn SubstrateHandle>,
+        /// The most bytes to read.
+        max: usize,
+    },
+    /// The create task starts the substrate again after an early exit.
+    Restart(Arc<dyn SubstrateHandle>),
+}
+
+/// The first event of an [`ProbeRequest::Await`].
+pub enum Waited {
+    /// The slave answered.
+    Info(SandboxResult<SlaveInfo>),
+    /// The substrate exited.
+    Exit(SubstrateExit),
+    /// The deadline passed.
+    Deadline,
 }
 
 /// The answer of one [`ProbeRequest`].
@@ -46,6 +83,14 @@ pub enum ProbeAnswer {
     Info(SandboxResult<SlaveInfo>),
     /// The answer of a `Prepare` call.
     Prepare(SandboxResult<PrepareResponse>),
+    /// The first event of an `Await` request.
+    Waited(Waited),
+    /// The answer of a `Sleep` request.
+    Slept(SandboxResult<()>),
+    /// The answer of a `LogTail` request.
+    LogTail(Vec<u8>),
+    /// The answer of a `Restart` request.
+    Restarted(SandboxResult<bool>),
 }
 
 /// Runs a slave call where its promise settles.
@@ -106,6 +151,25 @@ pub trait SlaveProbe: Send + Sync + 'static {
         request: PrepareRequest,
     ) -> BoxFuture<'static, SandboxResult<PrepareResponse>>;
 
+    /// Asks the host to wait for the first of the slave answer, the substrate
+    /// exit and the deadline.
+    fn await_slave(
+        &self,
+        info: ProbeCall,
+        exit: Arc<dyn SubstrateHandle>,
+        deadline: Instant,
+    ) -> BoxFuture<'static, Waited>;
+
+    /// Asks the host to sleep until `deadline`.
+    fn sleep(&self, deadline: Instant) -> BoxFuture<'static, SandboxResult<()>>;
+
+    /// Asks the host for the last log bytes of the substrate.
+    fn log_tail(&self, handle: Arc<dyn SubstrateHandle>, max: usize)
+        -> BoxFuture<'static, Vec<u8>>;
+
+    /// Asks the host to start the substrate again after an early exit.
+    fn restart(&self, handle: Arc<dyn SubstrateHandle>) -> BoxFuture<'static, SandboxResult<bool>>;
+
     /// Takes the pending request, if the create task asked for a call.
     fn take(&self) -> Option<ProbeRequest>;
 
@@ -143,17 +207,19 @@ struct ProbeState {
 /// and runs it through its [`SlaveCaller`].
 pub struct HostSlaveProbe {
     caller: Arc<dyn SlaveCaller>,
+    ctx: Ctx,
     state: Arc<Mutex<ProbeState>>,
     dispatched: AtomicUsize,
     served: AtomicUsize,
 }
 
 impl HostSlaveProbe {
-    /// A probe over one caller.
+    /// A probe over one caller and the context of the host timer.
     #[must_use]
-    pub fn new(caller: Arc<dyn SlaveCaller>) -> Self {
+    pub fn new(caller: Arc<dyn SlaveCaller>, ctx: Ctx) -> Self {
         Self {
             caller,
+            ctx,
             state: Arc::new(Mutex::new(ProbeState::default())),
             dispatched: AtomicUsize::new(0),
             served: AtomicUsize::new(0),
@@ -192,7 +258,7 @@ impl SlaveProbe for HostSlaveProbe {
         Box::pin(async move {
             match await_answer(&state, &mut request).await {
                 ProbeAnswer::Info(result) => result,
-                ProbeAnswer::Prepare(_) => Err(mismatched_answer("Info")),
+                _ => Err(mismatched_answer("Info")),
             }
         })
     }
@@ -207,7 +273,64 @@ impl SlaveProbe for HostSlaveProbe {
         Box::pin(async move {
             match await_answer(&state, &mut request).await {
                 ProbeAnswer::Prepare(result) => result,
-                ProbeAnswer::Info(_) => Err(mismatched_answer("Prepare")),
+                _ => Err(mismatched_answer("Prepare")),
+            }
+        })
+    }
+
+    fn await_slave(
+        &self,
+        info: ProbeCall,
+        exit: Arc<dyn SubstrateHandle>,
+        deadline: Instant,
+    ) -> BoxFuture<'static, Waited> {
+        let mut request = Some(ProbeRequest::Await {
+            info,
+            exit,
+            deadline,
+        });
+        let state = Arc::clone(&self.state);
+        Box::pin(async move {
+            match await_answer(&state, &mut request).await {
+                ProbeAnswer::Waited(waited) => waited,
+                _ => Waited::Info(Err(mismatched_answer("Await"))),
+            }
+        })
+    }
+
+    fn sleep(&self, deadline: Instant) -> BoxFuture<'static, SandboxResult<()>> {
+        let mut request = Some(ProbeRequest::Sleep(deadline));
+        let state = Arc::clone(&self.state);
+        Box::pin(async move {
+            match await_answer(&state, &mut request).await {
+                ProbeAnswer::Slept(result) => result,
+                _ => Err(mismatched_answer("Sleep")),
+            }
+        })
+    }
+
+    fn log_tail(
+        &self,
+        handle: Arc<dyn SubstrateHandle>,
+        max: usize,
+    ) -> BoxFuture<'static, Vec<u8>> {
+        let mut request = Some(ProbeRequest::LogTail { handle, max });
+        let state = Arc::clone(&self.state);
+        Box::pin(async move {
+            match await_answer(&state, &mut request).await {
+                ProbeAnswer::LogTail(bytes) => bytes,
+                _ => Vec::new(),
+            }
+        })
+    }
+
+    fn restart(&self, handle: Arc<dyn SubstrateHandle>) -> BoxFuture<'static, SandboxResult<bool>> {
+        let mut request = Some(ProbeRequest::Restart(handle));
+        let state = Arc::clone(&self.state);
+        Box::pin(async move {
+            match await_answer(&state, &mut request).await {
+                ProbeAnswer::Restarted(result) => result,
+                _ => Err(mismatched_answer("Restart")),
             }
         })
     }
@@ -222,12 +345,42 @@ impl SlaveProbe for HostSlaveProbe {
 
     fn run(&self, request: ProbeRequest) -> BoxFuture<'static, ProbeAnswer> {
         let caller = Arc::clone(&self.caller);
+        let ctx = self.ctx.clone();
         Box::pin(async move {
             match request {
                 ProbeRequest::Info(call) => ProbeAnswer::Info(caller.info(call).await),
                 ProbeRequest::Prepare(call, request) => {
                     ProbeAnswer::Prepare(caller.prepare(call, request).await)
                 }
+                ProbeRequest::Await {
+                    info,
+                    exit,
+                    deadline,
+                } => {
+                    // Run the slave call, the substrate exit and the timer
+                    // together on this host coroutine. No detached future
+                    // survives the create request.
+                    let info: Pin<Box<dyn std::future::Future<Output = Waited> + Send>> =
+                        Box::pin(async move { Waited::Info(caller.info(info).await) });
+                    let exit: Pin<Box<dyn std::future::Future<Output = Waited> + Send>> =
+                        Box::pin(async move { Waited::Exit(exit.exited().await) });
+                    let sleep_ctx = ctx.clone();
+                    let timer: Pin<Box<dyn std::future::Future<Output = Waited> + Send>> =
+                        Box::pin(async move {
+                            let _ = crate::shared::control::wait_until(deadline, &sleep_ctx).await;
+                            Waited::Deadline
+                        });
+                    let (first, _index, _rest) =
+                        futures::future::select_all(vec![info, exit, timer]).await;
+                    ProbeAnswer::Waited(first)
+                }
+                ProbeRequest::Sleep(deadline) => {
+                    ProbeAnswer::Slept(crate::shared::control::wait_until(deadline, &ctx).await)
+                }
+                ProbeRequest::LogTail { handle, max } => {
+                    ProbeAnswer::LogTail(handle.log_tail(max).await)
+                }
+                ProbeRequest::Restart(handle) => ProbeAnswer::Restarted(handle.restart().await),
             }
         })
     }

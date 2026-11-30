@@ -104,7 +104,7 @@ pub fn run_for_target(
     features: Option<&str>,
     target_triple: &str,
 ) -> Result<BuildOutput> {
-    run_impl(crate_path, release, features, false, target_triple)
+    run_impl(crate_path, release, features, false, target_triple, None)
 }
 
 /// Run `cargo build --target wasm32-unknown-unknown --tests` and return the wasm output.
@@ -119,6 +119,7 @@ pub fn run_with_tests(
     crate_path: &Path,
     release: bool,
     features: Option<&str>,
+    test_target: Option<&str>,
 ) -> Result<BuildOutput> {
     run_impl(
         crate_path,
@@ -126,6 +127,7 @@ pub fn run_with_tests(
         features,
         true,
         "wasm32-unknown-unknown",
+        test_target,
     )
 }
 
@@ -135,15 +137,22 @@ fn run_impl(
     features: Option<&str>,
     include_tests: bool,
     target_triple: &str,
+    test_target: Option<&str>,
 ) -> Result<BuildOutput> {
     let cargo_toml = crate_path.join("Cargo.toml");
     let package_name = read_package_name(&cargo_toml)?;
 
     let profile = if release { "release" } else { "debug" };
 
-    // Determine target directory: workspace members use workspace root's target.
-    let target_dir = find_workspace_root(crate_path)
-        .map_or_else(|| crate_path.join("target"), |root| root.join("target"));
+    // Determine target directory. An explicit `CARGO_TARGET_DIR` wins, so a
+    // machine with one central build directory does not get a second target
+    // under the worktree (the machine config cannot be seen from here). A
+    // workspace member otherwise uses the workspace root's target.
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| find_workspace_root(crate_path).map(|root| root.join("target")))
+        .unwrap_or_else(|| crate_path.join("target"));
 
     let artifacts = run_cargo(
         crate_path,
@@ -152,6 +161,7 @@ fn run_impl(
         include_tests,
         target_triple,
         &target_dir,
+        test_target,
     )?;
 
     // Collect every artifact cargo reported that answers the request. For a
@@ -203,6 +213,20 @@ fn run_impl(
             if has_wasm_bindgen_tests(&path) && !candidates.contains(&path) {
                 candidates.push(path);
             }
+        }
+    }
+
+    if let Some(target) = test_target {
+        let prefix = format!("{}-", target.replace('-', "_"));
+        candidates.retain(|path| {
+            path.file_stem()
+                .is_some_and(|stem| stem.to_string_lossy().starts_with(&prefix))
+        });
+        if candidates.is_empty() {
+            return Err(WasmTestbedError::WasmBinaryNotFound(format!(
+                "test target `{target}` produced no wasm with __wbgt_ exports"
+            ))
+            .trace());
         }
     }
 
@@ -266,6 +290,7 @@ fn run_cargo(
     include_tests: bool,
     target_triple: &str,
     target_dir: &Path,
+    test_target: Option<&str>,
 ) -> Result<Vec<(PathBuf, bool)>> {
     which::which("cargo").map_err(|_| WasmTestbedError::CargoNotFound.trace())?;
 
@@ -279,7 +304,13 @@ fn run_cargo(
         .arg(target_dir);
 
     if include_tests {
-        cmd.arg("--tests");
+        // One named target is an explicit selection; `--tests` would ask for
+        // every test target instead.
+        if let Some(target) = test_target {
+            cmd.arg("--test").arg(target);
+        } else {
+            cmd.arg("--tests");
+        }
     }
 
     // wasm32 targets can't use native default features (ssl, multi, wire-native, etc.).

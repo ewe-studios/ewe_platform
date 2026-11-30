@@ -477,16 +477,14 @@ impl StoredMeta {
 }
 
 impl foundation_core::durable::DurableStreamVfs for FileVfs {
-    #[tracing::instrument(
-        level = "info",
-        skip_all,
-        fields(
+    fn create<'a>(&'a self, name: &StreamName, meta: VfsMeta) -> VfsFuture<'a, bool> {
+        let span = tracing::info_span!(
+            "create",
             stream = %name.as_str(),
             closed = meta.closed,
             fork = meta.fork.is_some(),
-        )
-    )]
-    fn create(&self, name: &StreamName, meta: VfsMeta) -> VfsFuture<'_, bool> {
+        );
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -546,15 +544,19 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
             }
             Ok(true)
         })();
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(
-        level = "debug",
-        skip_all,
-        fields(stream = %name.as_str(), bytes = bytes.len())
-    )]
-    fn append(&self, name: &StreamName, bytes: &[u8]) -> VfsFuture<'_, VfsOffset> {
+    fn append<'a>(&'a self, name: &StreamName, bytes: &[u8]) -> VfsFuture<'a, VfsOffset> {
+        let span = tracing::debug_span!(
+            "append",
+            stream = %name.as_str(),
+            bytes = bytes.len(),
+        );
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -576,25 +578,26 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
         if result.is_ok() {
             self.notify(name);
         }
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(
-        level = "debug",
-        skip_all,
-        fields(
-            stream = %name.as_str(),
-            bytes = bytes.len(),
-            expected_version = expected_version,
-        )
-    )]
-    fn append_with_meta(
-        &self,
+    fn append_with_meta<'a>(
+        &'a self,
         name: &StreamName,
         bytes: &[u8],
         meta: VfsMeta,
         expected_version: u64,
-    ) -> VfsFuture<'_, VfsOffset> {
+    ) -> VfsFuture<'a, VfsOffset> {
+        let span = tracing::debug_span!(
+            "append_with_meta",
+            stream = %name.as_str(),
+            bytes = bytes.len(),
+            expected_version = expected_version,
+        );
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -621,15 +624,25 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
         if result.is_ok() {
             self.notify(name);
         }
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(
-        level = "debug",
-        skip_all,
-        fields(stream = %name.as_str(), offset = ?at, limit_bytes = limit)
-    )]
-    fn read_at(&self, name: &StreamName, at: &VfsOffset, limit: usize) -> VfsFuture<'_, Vec<u8>> {
+    fn read_at<'a>(
+        &'a self,
+        name: &StreamName,
+        at: &VfsOffset,
+        limit: usize,
+    ) -> VfsFuture<'a, Vec<u8>> {
+        let span = tracing::debug_span!(
+            "read_at",
+            stream = %name.as_str(),
+            offset = ?at,
+            limit_bytes = limit,
+        );
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -644,25 +657,33 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
             }
             self.read_chain(name, at.0, limit, 0)
         })();
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(level = "debug", skip_all, fields(stream = %name.as_str()))]
-    fn meta(&self, name: &StreamName) -> VfsFuture<'_, VfsMeta> {
+    fn meta<'a>(&'a self, name: &StreamName) -> VfsFuture<'a, VfsMeta> {
+        let span = tracing::debug_span!("meta", stream = %name.as_str());
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let result = self.read_meta(name);
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(
-        level = "debug",
-        skip_all,
-        fields(stream = %name.as_str(), now_ms = now_ms)
-    )]
-    fn touch(&self, name: &StreamName, now_ms: i64) -> VfsFuture<'_, ()> {
+    fn touch<'a>(&'a self, name: &StreamName, now_ms: i64) -> VfsFuture<'a, ()> {
+        let span = tracing::debug_span!(
+            "touch",
+            stream = %name.as_str(),
+            now_ms = now_ms,
+        );
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -675,15 +696,19 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
             stored.last_access_ms = now_ms;
             self.write_meta(name, &stored)
         })();
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(
-        level = "debug",
-        skip_all,
-        fields(stream = %name.as_str(), at = ?at)
-    )]
-    fn trim(&self, name: &StreamName, at: VfsOffset) -> VfsFuture<'_, ()> {
+    fn trim<'a>(&'a self, name: &StreamName, at: VfsOffset) -> VfsFuture<'a, ()> {
+        let span = tracing::debug_span!(
+            "trim",
+            stream = %name.as_str(),
+            at = ?at,
+        );
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -697,11 +722,15 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
             stored.version = stored.version.saturating_add(1);
             self.write_meta(name, &stored)
         })();
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(level = "info", skip_all, fields(stream = %name.as_str()))]
-    fn close(&self, name: &StreamName) -> VfsFuture<'_, ()> {
+    fn close<'a>(&'a self, name: &StreamName) -> VfsFuture<'a, ()> {
+        let span = tracing::info_span!("close", stream = %name.as_str());
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -718,11 +747,15 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
         if result.is_ok() {
             self.notify(name);
         }
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(level = "info", skip_all, fields(stream = %name.as_str()))]
-    fn remove(&self, name: &StreamName) -> VfsFuture<'_, bool> {
+    fn remove<'a>(&'a self, name: &StreamName) -> VfsFuture<'a, bool> {
+        let span = tracing::info_span!("remove", stream = %name.as_str());
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -761,11 +794,15 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
                 self.forget_notifier(name);
             }
         }
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
-    #[tracing::instrument(level = "debug", skip_all, fields(prefix = %prefix.as_str()))]
-    fn list(&self, prefix: &StreamName) -> VfsFuture<'_, Vec<VfsEntry>> {
+    fn list<'a>(&'a self, prefix: &StreamName) -> VfsFuture<'a, Vec<VfsEntry>> {
+        let span = tracing::debug_span!("list", prefix = %prefix.as_str());
+        let _entered = span.enter();
         let _guard = self
             .lock
             .lock()
@@ -797,7 +834,10 @@ impl foundation_core::durable::DurableStreamVfs for FileVfs {
             }
             Ok(entries)
         })();
-        Box::pin(async move { result })
+        Box::pin(tracing::Instrument::instrument(
+            async move { result },
+            span.clone(),
+        ))
     }
 
     fn notifier(&self, name: &StreamName) -> Option<NotifierRef> {

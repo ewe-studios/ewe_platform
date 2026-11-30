@@ -43,6 +43,10 @@ pub struct NativeBuildEnv {
     home: Option<OsString>,
     temporary_dir: PathBuf,
     android_build_type_staging: bool,
+    /// The Cargo output directory from the host setting. `None` keeps each
+    /// build's own default. A relative value resolves against the manifest
+    /// directory at use, so every child command sees one absolute path.
+    cargo_target_dir: Option<PathBuf>,
     resource_cargo_profile: Option<String>,
     resource_destination: Option<PathBuf>,
     resource_payload: Option<OsString>,
@@ -68,6 +72,7 @@ impl NativeBuildEnv {
             home: None,
             temporary_dir: PathBuf::from("/tmp"),
             android_build_type_staging: false,
+            cargo_target_dir: None,
             resource_cargo_profile: None,
             resource_destination: None,
             resource_payload: None,
@@ -89,6 +94,9 @@ impl NativeBuildEnv {
         env.temporary_dir = std::env::temp_dir();
         env.android_build_type_staging =
             std::env::var_os("EWE_ANDROID_BUILD_TYPE_STAGING").is_some_and(|value| value == "1");
+        env.cargo_target_dir = std::env::var_os("CARGO_TARGET_DIR")
+            .map(PathBuf::from)
+            .filter(|path| !path.as_os_str().is_empty());
         env.resource_cargo_profile = std::env::var("EWE_RESOURCE_CARGO_PROFILE").ok();
         env.resource_destination = std::env::var_os("EWE_RESOURCE_DEST").map(PathBuf::from);
         env.resource_payload = std::env::var_os("EWE_RESOURCE_PAYLOAD");
@@ -167,6 +175,36 @@ impl NativeBuildEnv {
         self.home = Some(home);
         self.temporary_dir = temporary;
         self
+    }
+
+    /// Set the Cargo output directory. `None` keeps each build's own default.
+    ///
+    /// A host reads this from `CARGO_TARGET_DIR`; a test sets it directly.
+    #[must_use]
+    pub fn with_cargo_target_dir(mut self, directory: Option<PathBuf>) -> Self {
+        self.cargo_target_dir = directory.filter(|path| !path.as_os_str().is_empty());
+        self
+    }
+
+    /// The configured Cargo output directory, when the host set one.
+    #[must_use]
+    pub fn cargo_target_dir(&self) -> Option<&Path> {
+        self.cargo_target_dir.as_deref()
+    }
+
+    /// The Cargo output directory for a build whose manifest directory is
+    /// `manifest`.
+    ///
+    /// A relative configured value resolves against `manifest`, so every child
+    /// command sees one absolute path even though the commands run in
+    /// different directories. Otherwise the default `<manifest>/target` applies.
+    #[must_use]
+    pub fn target_dir(&self, manifest: &Path) -> PathBuf {
+        match &self.cargo_target_dir {
+            Some(directory) if directory.is_absolute() => directory.clone(),
+            Some(directory) => manifest.join(directory),
+            None => manifest.join("target"),
+        }
     }
 
     pub fn apple_command(&self, root: &Path, program: impl Into<OsString>) -> ProcessCommand {

@@ -18,7 +18,8 @@
 //! - [`LimitedBatchStreamReader`] — like `BatchStreamReader` but with byte cap
 //! - [`EOFStreamReader`] — reads until EOF via iterator, exposes `Data::Retry`
 //! - [`LimitedEOFStreamReader`] — reads until EOF with max size enforcement
-//! - [`DataBytesIterator`] — backward compat: absorbs retries, yields `Vec<u8>`
+//! - [`DataBytesUntilBlock`] — yields `Vec<u8>`, reports `Data::Retry` at once
+//! - [`DataBytesIterator`] — deprecated: absorbs retries, yields `Vec<u8>`
 //!
 //! # HOW
 //!
@@ -519,11 +520,21 @@ use std::marker::PhantomData;
 /// WHAT: Wraps `Iterator<Item=Result<Data, E>>` and loops on `Data::Retry`.
 ///
 /// HOW: Transforms `Data::Bytes` into `Vec<u8>`, filters `Data::Retry`.
+///
+/// # Deprecated
+///
+/// It absorbs `Data::Retry`, so on a non-blocking source (the wasm HTTP body)
+/// one call can loop until the JavaScript event loop runs — which it cannot,
+/// because the loop never returns. Use [`DataBytesUntilBlock`], or
+/// `foundation_netio::shared::client::body_reader::collect_data_until_block`
+/// for a body (issue #1375).
+#[deprecated(note = "absorbs Data::Retry and can spin on wasm; use DataBytesUntilBlock")]
 pub struct DataBytesIterator<I, E> {
     inner: I,
     _marker: PhantomData<E>,
 }
 
+#[allow(deprecated)]
 impl<I, E> DataBytesIterator<I, E> {
     /// Wrap a `Data`-exposing iterator into a `Vec<u8>`-yielding iterator.
     ///
@@ -537,6 +548,7 @@ impl<I, E> DataBytesIterator<I, E> {
     }
 }
 
+#[allow(deprecated)]
 impl<I, E> Iterator for DataBytesIterator<I, E>
 where
     I: Iterator<Item = Result<Data, E>>,
@@ -555,10 +567,80 @@ where
     }
 }
 
+/// Why a [`DataBytesUntilBlock`] chunk is not available.
+#[derive(Debug)]
+pub enum DataBytesError<E> {
+    /// The source has no chunk yet (`Data::Retry`). Poll again later.
+    WouldBlock,
+    /// The source's own error.
+    Source(E),
+}
+
+impl<E: core::fmt::Display> core::fmt::Display for DataBytesError<E> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::WouldBlock => write!(f, "the source has no chunk yet"),
+            Self::Source(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl<E: std::error::Error + 'static> std::error::Error for DataBytesError<E> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WouldBlock => None,
+            Self::Source(error) => Some(error),
+        }
+    }
+}
+
+/// A retry-safe wrapper over `Iterator<Item = Result<Data, E>>`.
+///
+/// WHY: [`DataBytesIterator`] absorbs `Data::Retry` in a loop. On a
+/// non-blocking source (a wasm response body) the retry repeats until the
+/// JavaScript event loop runs, and the loop never returns (issue #1375).
+///
+/// WHAT: Turns `Data::Bytes` into `Vec<u8>` and reports `Data::Retry` at once
+/// as [`DataBytesError::WouldBlock`], so the caller decides when to poll again.
+///
+/// HOW: One inner `next()` per call. It never loops.
+pub struct DataBytesUntilBlock<I, E> {
+    inner: I,
+    _marker: PhantomData<E>,
+}
+
+impl<I, E> DataBytesUntilBlock<I, E> {
+    /// Wrap a `Data`-exposing iterator.
+    #[must_use]
+    pub fn new(inner: I) -> Self {
+        Self {
+            inner,
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<I, E> Iterator for DataBytesUntilBlock<I, E>
+where
+    I: Iterator<Item = Result<Data, E>>,
+{
+    type Item = Result<Vec<u8>, DataBytesError<E>>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self.inner.next()? {
+            Ok(Data::Bytes(bytes)) => Some(Ok(bytes)),
+            Ok(Data::Retry) => Some(Err(DataBytesError::WouldBlock)),
+            Err(error) => Some(Err(DataBytesError::Source(error))),
+        }
+    }
+}
+
 /// WHY: Convenience extension trait for converting `Data`-exposing iterators
 /// to `Vec<u8>`-yielding iterators via `.into_bytes()`.
 ///
 /// WHAT: Extension trait implemented for all `Iterator<Item=Result<Data, E>>`.
+#[deprecated(note = "absorbs Data::Retry and can spin on wasm; use DataBytesUntilBlock")]
+#[allow(deprecated)]
 pub trait IntoDataBytes<E> {
     fn into_bytes(self) -> DataBytesIterator<Self, E>
     where
@@ -568,6 +650,7 @@ pub trait IntoDataBytes<E> {
     }
 }
 
+#[allow(deprecated)]
 impl<I, E> IntoDataBytes<E> for I where I: Iterator<Item = Result<Data, E>> {}
 
 // ---------------------------------------------------------------------------

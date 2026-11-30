@@ -160,6 +160,9 @@ pub struct Inner {
     /// Wraps the typed calls of a ready record for a host that must make them
     /// directly. `None` keeps the typed client.
     calls_factory: Mutex<Option<Arc<dyn crate::shared::control::CallsFactory>>>,
+    /// Runs a host input/output future on the host coroutine. `None` when the
+    /// caller awaits it itself, as a native host does.
+    host_spawn: Mutex<Option<Arc<dyn crate::shared::control::HostSpawn>>>,
     entries: Mutex<HashMap<SandboxId, Arc<SandboxRecord>>>,
     stopped: Mutex<Vec<(SandboxId, ExitReport)>>,
     restored: AtomicBool,
@@ -195,6 +198,26 @@ impl Inner {
     #[must_use]
     pub fn slave_probe(&self) -> Option<Arc<dyn crate::shared::control::SlaveProbe>> {
         self.slave_probe
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Sets the spawner that runs a host input/output future on the host
+    /// coroutine.
+    pub fn set_host_spawn(&self, spawn: Arc<dyn crate::shared::control::HostSpawn>) {
+        *self
+            .host_spawn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(spawn);
+    }
+
+    /// The spawner that runs a host input/output future on the host coroutine.
+    ///
+    /// `None` on a host with no foreign promise, as every native host is.
+    #[must_use]
+    pub fn host_spawn(&self) -> Option<Arc<dyn crate::shared::control::HostSpawn>> {
+        self.host_spawn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
@@ -383,6 +406,7 @@ impl SandboxManager {
                 slave_probe: Mutex::new(None),
                 slave_caller: Mutex::new(None),
                 calls_factory: Mutex::new(None),
+                host_spawn: Mutex::new(None),
                 entries: Mutex::new(HashMap::new()),
                 stopped: Mutex::new(Vec::new()),
                 restored: AtomicBool::new(false),
@@ -419,6 +443,7 @@ impl SandboxManager {
             slave_probe: Mutex::new(None),
             slave_caller: Mutex::new(None),
             calls_factory: Mutex::new(None),
+            host_spawn: Mutex::new(None),
             entries: Mutex::new(HashMap::new()),
             stopped: Mutex::new(Vec::new()),
             restored: AtomicBool::new(false),
@@ -690,6 +715,14 @@ impl SandboxManager {
         self.inner.set_slave_probe(probe);
     }
 
+    /// Sets the spawner that runs a host input/output future on the host
+    /// coroutine.
+    ///
+    /// A native host installs none and awaits the future itself.
+    pub fn set_host_spawn(&self, spawn: Arc<dyn crate::shared::control::HostSpawn>) {
+        self.inner.set_host_spawn(spawn);
+    }
+
     /// Sets the caller that runs a slave call on the host, for a restore that
     /// the host must make itself.
     pub fn set_slave_caller(&self, caller: Arc<dyn SlaveCaller>) {
@@ -738,9 +771,15 @@ impl Drop for SandboxManager {
         }
         for record in self.inner.records() {
             let inner = Arc::clone(&self.inner);
-            spawn_detached(async move {
+            let kill = async move {
                 let _ = kill_record(inner, record).await;
-            });
+            };
+            // The kill and its record removal are host input/output. On a host
+            // they run on its coroutine; a native host runs them on the pool.
+            match self.inner.host_spawn() {
+                Some(spawn) => spawn.spawn(Box::pin(kill)),
+                None => spawn_detached(kill),
+            }
         }
     }
 }

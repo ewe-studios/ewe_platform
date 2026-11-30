@@ -23,6 +23,8 @@ use crate::shared::http::{SendSafeBody, SimpleHeader, SimpleMethod, TryClone};
 use foundation_context::Ctx;
 use foundation_core::retries::{ExponentialBackoffDecider, RetryDecider, RetryState};
 use foundation_core::valtron::{TaskIterator, TaskSpread, TaskStatus};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tracing::{debug, error, info, instrument, trace, warn};
 
@@ -100,6 +102,10 @@ pub struct ReconnectingEventSourceTask<R: DnsResolver + Clone + Send + 'static> 
     retry_state: RetryState,
     backoff: ExponentialBackoffDecider,
     start_time: Option<Instant>, // Track when first connection started
+    /// Set when the consumer drops its handle (issue #1345).
+    cancel: Option<Arc<AtomicBool>>,
+    /// Shared with the inner task so the guard can shut the socket down.
+    connection_slot: Option<Arc<Mutex<Option<crate::http::HttpClientConnection>>>>,
 }
 
 impl<R> ReconnectingEventSourceTask<R>
@@ -151,7 +157,21 @@ where
                 Some(Duration::from_secs(30)),
             ),
             start_time: None,
+            cancel: None,
+            connection_slot: None,
         })
+    }
+
+    /// Register the consumer's cancellation token and connection slot.
+    #[must_use]
+    pub fn with_cancel(
+        mut self,
+        cancel: Arc<AtomicBool>,
+        connection_slot: Arc<Mutex<Option<crate::http::HttpClientConnection>>>,
+    ) -> Self {
+        self.cancel = Some(cancel);
+        self.connection_slot = Some(connection_slot);
+        self
     }
 
     /// Set the maximum number of reconnection attempts.
@@ -256,6 +276,9 @@ where
     /// replayed and so apply only to the first connection.
     fn create_inner_task(&mut self) -> Option<EventSourceTask<R>> {
         let mut task = EventSourceTask::connect(self.resolver.clone(), &self.config.url).ok()?;
+        if let (Some(cancel), Some(slot)) = (&self.cancel, &self.connection_slot) {
+            task = task.with_cancel(Arc::clone(cancel), Arc::clone(slot));
+        }
 
         // Apply method (preserved across reconnections)
         task = task.with_method(self.config.method.clone());
@@ -336,6 +359,15 @@ where
     // Long by design: one match over every reconnect/parse state.
     #[allow(clippy::too_many_lines)]
     fn next_status(&mut self, ctx: Ctx) -> Option<TaskStatus<Self::Ready, Self::Pending>> {
+        if self
+            .cancel
+            .as_ref()
+            .is_some_and(|token| token.load(Ordering::SeqCst))
+        {
+            self.state = Some(ReconnectingState::Exhausted);
+            return None;
+        }
+
         // The reconnect budget starts at the first poll and runs on the engine
         // clock, so a simulated clock controls it.
         let now = ctx.clock().now();

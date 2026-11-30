@@ -13,8 +13,8 @@ use std::time::Duration;
 use foundation_context::Ctx;
 use foundation_core::valtron::SimulatedClock;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, in_memory_dual_connector, CountingStore, ScriptedSlave, SimDriver,
-    SimSubstrate, SubstrateOp,
+    in_memory_connector, in_memory_dual_connector, in_memory_routed_connector, CountingStore,
+    ScriptedSlave, SimDriver, SimSubstrate, SubstrateOp,
 };
 use foundation_sandbox::shared::control::{
     ControlService, ManagerConfig, SandboxManager, SandboxProvider, SandboxState,
@@ -77,10 +77,18 @@ fn setup_with(
     if !per_launch {
         inner_slave.with_shutdown_exit(Arc::clone(&inner_substrate));
     }
+    // A real slave is one sandbox. A test with several live inner sandboxes
+    // gives each launch its own slave and endpoint, so a `Shutdown` exits the
+    // sandbox that sent it and no other one.
+    let inner_connector = if per_launch {
+        in_memory_routed_connector(Arc::clone(&inner_driver))
+    } else {
+        in_memory_connector(Arc::clone(&inner_slave))
+    };
     let inner = Arc::new(SandboxManager::new(
         ctx.clone(),
         vec![Arc::clone(&inner_driver) as Arc<dyn SandboxDriver>],
-        in_memory_connector(Arc::clone(&inner_slave)),
+        inner_connector,
         Arc::new(CountingStore::new()),
         ManagerConfig::default(),
     ));
@@ -248,7 +256,6 @@ fn nested_parent_not_ready() {
 }
 
 /// I3: stopping the parent stops its children first.
-#[ignore = "hangs about 10% of runs on a lost wake; issue #1281"]
 #[test]
 fn stop_parent_stops_children() {
     let _serial = support::serial();
@@ -262,22 +269,21 @@ fn stop_parent_stops_children() {
             foundation_sandbox::shared::control::SandboxState::Ready
         );
     }
-    // One slave serves both inner sandboxes. Give each sandbox its own
-    // substrate, so the stop of one child does not end the other one before
-    // its own `Shutdown` arrives.
-    setup
-        .inner_slave
-        .with_shutdown_exits(setup.inner_driver.substrates());
+    // Each inner sandbox has its own substrate and its own slave, so a
+    // `Shutdown` exits the sandbox that sent it. The driver's stop of one
+    // child leaves the other one running until its own `Shutdown` arrives.
     let report = support::block_on(setup.outer.stop(parent)).expect("the parent stops");
     assert!(!report.killed);
     assert!(support::block_on(setup.outer.list())
         .expect("list")
         .is_empty());
-    assert_eq!(
-        setup.inner_slave.call_count("shutdown"),
-        2,
-        "both inner sandboxes got Shutdown"
-    );
+    let shutdowns: usize = setup
+        .inner_driver
+        .launched_slaves()
+        .iter()
+        .map(|slave| slave.call_count("shutdown"))
+        .sum();
+    assert_eq!(shutdowns, 2, "both inner sandboxes got Shutdown");
     assert_eq!(
         setup.parent_slave.call_count("shutdown"),
         1,
@@ -413,13 +419,14 @@ fn nested_terminate_waits_within_the_outer_grace() {
 }
 
 /// A child that outlasts the outer grace is killed.
-#[ignore = "the 50 ms deadline can lose the select to the inner stop; issue #1281"]
 #[test]
 fn nested_terminate_kills_after_the_outer_grace() {
     let _serial = support::serial();
     // The recording timer answers any short wait at once, so the 50 ms deadline
-    // reaches the child before its own stop does. The forced report is the
-    // outer kill branch: the inner stop alone reports `killed: false`.
+    // is already due on the first poll. `terminate` polls the deadline before
+    // the inner stop, so the deadline wins the `select` even when the in-memory
+    // transport could answer the stop in the same poll. The forced report is
+    // the outer kill branch: the inner stop alone reports `killed: false`.
     let (ctx, clock, _timer) = support::recording_ctx(40);
     let setup = setup_with(ctx, clock, true, false, false);
     let parent = create_parent(&setup);

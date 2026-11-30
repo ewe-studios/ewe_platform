@@ -3,6 +3,7 @@
 use crate::netcap::ConnectionContext;
 use crate::shared::client::body_reader::{is_would_block, AsyncSendSafeBody, ReadWakeSource};
 use crate::shared::client::CompressionConfig;
+use crate::shared::client::StringBodyError;
 use crate::shared::http::errors::{
     ChunkStateError, Http11RenderError, HttpReaderError, LineFeedError, Result, SimpleHttpError,
     SimpleHttpResult, SimpleRequestError, StringHandlingError,
@@ -15,7 +16,7 @@ use foundation_core::io::ioutils::{self, ByteBufferPointer, SharedByteBufferStre
 use foundation_core::io::readers::EOFStreamReader;
 use foundation_core::io::readers::LimitedBatchStreamReader;
 use foundation_core::io::readers::LimitedEOFStreamReader;
-use foundation_core::io::readers::{BatchReader, Data, DataBytesIterator};
+use foundation_core::io::readers::{BatchReader, Data, DataBytesError, DataBytesUntilBlock};
 use foundation_core::io::ubytes;
 use foundation_core::url::Uri;
 use foundation_core::valtron::{
@@ -461,7 +462,16 @@ impl From<SendSafeBody> for SimpleBody {
             SendSafeBody::Bytes(b) => Self::Bytes(b),
             SendSafeBody::Stream(iter) => {
                 let bytes_iter = iter.map(|i| {
-                    let wrapped = DataBytesIterator::new(i);
+                    // Report a retry at once instead of looping in one poll
+                    // (issue #1375).
+                    let wrapped = DataBytesUntilBlock::new(i).map(|chunk| {
+                        chunk.map_err(|error| -> BoxedError {
+                            match error {
+                                DataBytesError::WouldBlock => Box::new(StringBodyError::WouldBlock),
+                                DataBytesError::Source(error) => error,
+                            }
+                        })
+                    });
                     Box::new(wrapped) as VecBoxedIterator<BoxedError>
                 });
                 Self::Stream(bytes_iter)
@@ -1494,6 +1504,19 @@ impl SimpleUrl {
         }
     }
 
+    /// The path portion of the request target: everything before the first `?`.
+    ///
+    /// Use this for a log line. The full `url` carries the query string, and a
+    /// query can hold a token (issue #1390).
+    #[must_use]
+    pub fn path(&self) -> &str {
+        Self::path_of(&self.url)
+    }
+
+    fn path_of(url: &str) -> &str {
+        url.split_once('?').map_or(url, |(path, _)| path)
+    }
+
     /// `url_with_query` is used when parsing a url with queries
     /// e.g service.com/path/{param1}/{param2}?key=value&..
     /// this will extract these out into the `SimpleUrl` constructs.
@@ -1513,12 +1536,17 @@ impl SimpleUrl {
         let matcher = Self::capture_path_pattern(&request_url_str);
         let queries = Self::capture_query_hashmap(&request_url_str);
 
+        // Log the path and the query keys, never a query value: a query can
+        // hold a token (issue #1390).
+        let query_keys: Option<Vec<&str>> = queries
+            .as_ref()
+            .map(|query| query.keys().map(String::as_str).collect());
         tracing::trace!(
-            "request_url_str: {:?}, params={:?}, matcher={:?}, queries={:?}",
-            request_url_str,
+            "request_path: {:?}, params={:?}, matcher={:?}, query_keys={:?}",
+            Self::path_of(&request_url_str),
             params,
             matcher,
-            queries
+            query_keys
         );
 
         Self {
@@ -6329,10 +6357,8 @@ impl SimpleHttpBody {
         match self.0 {
             None => self.extract_sse_body(headers, stream),
             Some(limit) => {
-                let capped = SharedByteBufferStream::rwrite(BodyByteCapReader::new(
-                    stream,
-                    Some(limit),
-                ));
+                let capped =
+                    SharedByteBufferStream::rwrite(BodyByteCapReader::new(stream, Some(limit)));
                 self.extract_sse_body(headers, capped)
             }
         }

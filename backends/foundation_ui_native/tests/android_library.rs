@@ -28,7 +28,7 @@ impl TaskProcess for BuildTools {
     fn run(
         &self,
         cmd: ProcessCommand,
-        _: Arc<dyn TaskOutput>,
+        output: Arc<dyn TaskOutput>,
         _: Cancellation,
     ) -> BoxFuture<'_, TaskResult> {
         Box::pin(async move {
@@ -53,6 +53,10 @@ impl TaskProcess for BuildTools {
                     .iter()
                     .any(|(key, value)| key == "CARGO_NDK_OUTPUT_PATH" && value.is_none()));
                 let root = after("--target-dir").unwrap();
+                let package = after("-p").map_or_else(
+                    || "counter_app".to_string(),
+                    |path| path.to_string_lossy().into_owned(),
+                );
                 for triple in [
                     "armv7-linux-androideabi",
                     "aarch64-linux-android",
@@ -64,9 +68,20 @@ impl TaskProcess for BuildTools {
                         .join(if release { "release" } else { "debug" });
                     fs::create_dir_all(&dir).map_err(TaskError::operation)?;
                     let profile = if release { "release" } else { "debug" };
-                    fs::write(dir.join("libcounter_app.so"), format!("{triple}/{profile}"))
+                    let artifact = dir.join(format!("lib{package}.so"));
+                    fs::write(&artifact, format!("{triple}/{profile}"))
                         .map_err(TaskError::operation)?;
                     fs::write(dir.join("libdependency.rlib"), b"dependency")
+                        .map_err(TaskError::operation)?;
+                    // Cargo names each artifact in its JSON messages.
+                    let event = serde_json::json!({
+                        "reason": "compiler-artifact",
+                        "target": { "name": package },
+                        "filenames": [artifact],
+                    });
+                    output
+                        .write(OutputStream::Stdout, format!("{event}\n").as_bytes())
+                        .await
                         .map_err(TaskError::operation)?;
                 }
             } else if let Some(generated) = after("--out-dir") {
@@ -82,6 +97,16 @@ impl TaskProcess for BuildTools {
 }
 
 fn staged(root: &Path, release: bool, build_type_staging: bool, fail_native: bool) -> TaskResult {
+    staged_with_target(root, release, build_type_staging, fail_native, None)
+}
+
+fn staged_with_target(
+    root: &Path,
+    release: bool,
+    build_type_staging: bool,
+    fail_native: bool,
+    cargo_target_dir: Option<PathBuf>,
+) -> TaskResult {
     let root = root.to_owned();
     let ctx = Ctx::host();
     let env = if build_type_staging {
@@ -89,7 +114,10 @@ fn staged(root: &Path, release: bool, build_type_staging: bool, fail_native: boo
     } else {
         NativeBuildEnv::new(root.clone())
     };
-    ctx.store(env.with_host_directories(root.as_os_str().to_owned(), root.join("locks")));
+    ctx.store(
+        env.with_host_directories(root.as_os_str().to_owned(), root.join("locks"))
+            .with_cargo_target_dir(cargo_target_dir),
+    );
     let tools = Arc::new(BuildTools { fail_native });
     ctx.store(TaskEnv {
         process: tools.clone(),
@@ -151,6 +179,43 @@ fn application_stages_its_own_shared_library_for_each_android_architecture() {
                 format!("{triple}/{}", if release { "release" } else { "debug" })
             );
         }
+    }
+}
+
+#[test]
+fn application_builds_share_the_configured_cargo_target() {
+    // Two application builds and one configured target: every command writes
+    // to that target, and no project-local target appears.
+    let root = tempfile::tempdir().unwrap();
+    let module = root.path().join("android/app");
+    fs::create_dir_all(&module).unwrap();
+    let shared = root.path().join("shared-target");
+    for release in [false, true] {
+        staged_with_target(root.path(), release, false, false, Some(shared.clone())).unwrap();
+        for abi in ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"] {
+            assert!(
+                module
+                    .join("generated/jniLibs")
+                    .join(abi)
+                    .join("libcounter_app.so")
+                    .is_file(),
+                "the {abi} library is installed from the shared target"
+            );
+        }
+    }
+    assert!(
+        !root.path().join("native-core/target").exists(),
+        "the build must not create a project-local Cargo target"
+    );
+    for profile in ["debug", "release"] {
+        assert!(
+            shared
+                .join("aarch64-linux-android")
+                .join(profile)
+                .join("libcounter_app.so")
+                .is_file(),
+            "the {profile} artifact lives in the configured target"
+        );
     }
 }
 

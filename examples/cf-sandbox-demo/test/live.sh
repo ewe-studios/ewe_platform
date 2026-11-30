@@ -153,12 +153,39 @@ chat_turn() {
         -X POST "${URL}/api/sandboxes/${id}/chat" \
         -H "content-type: application/json" --data-binary "@${body}") || REPLY_CODE="000"
     rm -f "${body}"
-    REPLY_BODY="$(cat "${LOG_DIR}/chat-body.txt")"
     REPLY_PATH="$(header_value x-ewe-model-path)"
     REPLY_NAME="$(header_value x-ewe-sandbox-name)"
     REPLY_SERVICE="$(header_value x-ewe-model-service)"
     REPLY_ADDRESS="$(header_value x-ewe-model-address)"
     REPLY_PROTOCOL="$(header_value x-ewe-model-protocol)"
+    REPLY_DELIVERY="$(header_value x-ewe-text-delivery)"
+    REPLY_FRAMING="$(header_value x-ewe-text-framing)"
+    # Apply the delivery that the row chose: a complete row replaces the text
+    # on each event, and a delta row appends it. The framing says whether the
+    # body holds one JSON line per event or raw text.
+    REPLY_BODY="$(REPLY_DELIVERY="${REPLY_DELIVERY:-delta}" \
+        REPLY_FRAMING="${REPLY_FRAMING:-text}" \
+        python3 -c '
+import json, os, sys
+
+mode = os.environ.get("REPLY_DELIVERY", "delta")
+framing = os.environ.get("REPLY_FRAMING", "text")
+raw = sys.stdin.read()
+if framing == "json-lines":
+    text = ""
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            value = json.loads(line).get("text", "")
+        except ValueError:
+            continue
+        text = value if mode in ("complete", "final") else text + value
+    sys.stdout.write(text)
+else:
+    sys.stdout.write(raw)
+' < "${LOG_DIR}/chat-body.txt")"
 }
 
 # One response header value, without the carriage return.
@@ -412,8 +439,9 @@ while IFS=$'\t' read -r name id model_path deployment; do
     if [ "${REPLY_CODE}" = "200" ] && [ "${REPLY_NAME}" = "${name}" ] \
         && [ "${REPLY_PATH}" = "${model_path}" ] \
         && [ -n "${REPLY_SERVICE}" ] && [ -n "${REPLY_ADDRESS}" ] && [ -n "${REPLY_PROTOCOL}" ] \
+        && [ -n "${REPLY_DELIVERY}" ] \
         && [ -n "$(printf '%s' "${REPLY_BODY}" | tr -d '[:space:]')" ]; then
-        pass "${name} ${model_path} ${deployment}: ${REPLY_SERVICE} ${REPLY_ADDRESS} ${REPLY_PROTOCOL}: $(printf '%s' "${REPLY_BODY}" | head -c 120)"
+        pass "${name} ${model_path} ${deployment}: ${REPLY_SERVICE} ${REPLY_ADDRESS} ${REPLY_PROTOCOL} delivery ${REPLY_DELIVERY}: $(printf '%s' "${REPLY_BODY}" | head -c 120)"
     else
         fail "${name} ${model_path} ${deployment} chat (status ${REPLY_CODE}, name ${REPLY_NAME:-none}, path ${REPLY_PATH:-none}): $(printf '%s' "${REPLY_BODY}" | head -c 300)"
     fi

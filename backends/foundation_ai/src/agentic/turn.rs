@@ -11,7 +11,9 @@
 //! [`Answer`] is the text-only result of `AgentSession::ask`. [`TurnStream`]
 //! is the raw valtron stream (for composing inside valtron tasks) plus its
 //! async views: [`TurnStream::events`] ([`TurnEvent`]s) and
-//! [`TurnStream::into_text_stream`] (new text only).
+//! [`TurnStream::into_text_messages`] (text in a [`TextDelivery`] shape:
+//! new text, the complete text so far, or the final message;
+//! [`TurnStream::into_text_stream`] is the delta shortcut).
 //!
 //! HOW: async by default. Every consumer view waits by parking on the model
 //! stream, so the same code runs natively and on wasm (where a synchronous
@@ -635,31 +637,114 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> TurnStream<D, M> {
         }
     }
 
-    /// The assistant's text as an async stream of [`TurnTextEvent`]s: the
-    /// **new** text a chat UI appends, then the terminal `Done` or `Failed`.
+    /// The assistant's text as an async stream of [`TurnTextEvent`]s with
+    /// [`TextDelivery::Delta`]: the **new** text a chat UI appends, then the
+    /// terminal `Done` or `Failed`.
     ///
-    /// Each text chunk follows the turn's text rule ([`Turn::text`]): a chunk
-    /// that extends the text shown so far is a snapshot (the HTTP backends) and
-    /// only its new suffix is yielded; any other chunk is a delta (the local
-    /// backends) and is yielded whole. Empty chunks are skipped. The stream
-    /// always ends with the turn's terminal event, so a consumer can tell
-    /// success (`Done`) from failure (`Failed`).
+    /// See [`into_text_messages`](Self::into_text_messages) for the rule.
     #[must_use]
     pub fn into_text_stream(self) -> TurnTextStream<D, M> {
+        self.into_text_messages(TextDelivery::Delta)
+    }
+
+    /// The assistant's text as an async stream of [`TurnTextEvent`]s, in
+    /// `delivery`.
+    ///
+    /// Each text chunk follows the turn's text rule ([`Turn::text`]): a chunk
+    /// that extends the text shown so far is a snapshot (the HTTP backends),
+    /// and any other chunk is a delta (the local backends). The delivery says
+    /// what the client receives:
+    ///
+    /// - [`TextDelivery::Delta`]: only the new text, to append.
+    /// - [`TextDelivery::Complete`]: the whole text so far; each event
+    ///   replaces what the client holds.
+    /// - [`TextDelivery::Final`]: one text event with the whole message, just
+    ///   before the terminal event.
+    ///
+    /// The stream always ends with the turn's terminal event, so a consumer
+    /// can tell success (`Done`) from failure (`Failed`). A tool call or a
+    /// retract ends the current text, so a later chunk starts a new one.
+    #[must_use]
+    pub fn into_text_messages(self, delivery: TextDelivery) -> TurnTextStream<D, M> {
         TurnTextStream {
             events: self.events(),
-            shown: String::new(),
+            delivery,
+            tail: TextTail::default(),
+            pending: VecDeque::new(),
         }
     }
 }
 
-/// One item of [`TurnStream::into_text_stream`]: new assistant text, or the
+/// How a chat client receives assistant text from one turn.
+///
+/// The model decides whether a text chunk is a snapshot (an HTTP provider
+/// re-sends the text so far) or a delta (a local backend sends only new text).
+/// [`TextTail`] turns both into the one shape that the delivery names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextDelivery {
+    /// New text only. A chat UI appends each event (the default).
+    #[default]
+    Delta,
+    /// The whole text so far. A chat UI replaces its text on each event.
+    Complete,
+    /// One text event with the whole message, just before the terminal event.
+    Final,
+}
+
+impl TextDelivery {
+    /// The wire name, for a log or a record.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Delta => "delta",
+            Self::Complete => "complete",
+            Self::Final => "final",
+        }
+    }
+}
+
+/// The assistant text shown so far, and the snapshot-or-delta rule.
+///
+/// A chunk that starts with the text shown so far is a snapshot, so only its
+/// new suffix is new. Any other chunk is a delta and is new whole. A tool
+/// call or a retract clears the text, as [`Turn::text`] does.
+#[derive(Debug, Default)]
+struct TextTail {
+    shown: String,
+}
+
+impl TextTail {
+    /// The new text of one chunk.
+    fn delta(&mut self, chunk: &str) -> String {
+        if !self.shown.is_empty() && chunk.starts_with(self.shown.as_str()) {
+            let suffix = chunk[self.shown.len()..].to_string();
+            self.shown = chunk.to_string();
+            suffix
+        } else {
+            self.shown.push_str(chunk);
+            chunk.to_string()
+        }
+    }
+
+    /// The whole text shown so far.
+    fn shown(&self) -> &str {
+        &self.shown
+    }
+
+    /// Starts a new run of text.
+    fn clear(&mut self) {
+        self.shown.clear();
+    }
+}
+
+/// One item of [`TurnStream::into_text_messages`]: assistant text, or the
 /// turn's terminal outcome.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum TurnTextEvent {
-    /// New assistant text to append (deltas, or snapshots reduced to their new
-    /// suffix).
+    /// Assistant text. Append it ([`TextDelivery::Delta`]), replace the shown
+    /// text with it ([`TextDelivery::Complete`]), or show it as the final
+    /// message ([`TextDelivery::Final`]).
     Text(String),
     /// Terminal: the turn completed.
     Done(TurnSummary),
@@ -667,16 +752,17 @@ pub enum TurnTextEvent {
     Failed(AgenticError),
 }
 
-/// See [`TurnStream::into_text_stream`].
+/// See [`TurnStream::into_text_messages`].
 pub struct TurnTextStream<D, M>
 where
     D: DocumentStore + 'static,
     M: MemoryStore + 'static,
 {
     events: TurnEvents<D, M>,
-    /// The text of the current run of text chunks shown so far (reset by any
-    /// other output, e.g. a tool call, as [`TurnText`] does).
-    shown: String,
+    delivery: TextDelivery,
+    tail: TextTail,
+    /// The events that `map_event` already mapped but the caller has not read.
+    pending: VecDeque<TurnTextEvent>,
 }
 
 impl<D, M> TurnTextStream<D, M>
@@ -684,29 +770,46 @@ where
     D: DocumentStore + 'static,
     M: MemoryStore + 'static,
 {
-    /// The [`TurnTextEvent`] `event` maps to, if any.
-    fn map_event(&mut self, event: TurnEvent) -> Option<TurnTextEvent> {
+    /// Map one turn event to the events of this delivery, if any.
+    fn map_event(&mut self, event: TurnEvent) {
         match event {
             TurnEvent::Text(chunk) => {
-                let new = if !self.shown.is_empty() && chunk.starts_with(self.shown.as_str()) {
-                    let suffix = chunk[self.shown.len()..].to_string();
-                    self.shown = chunk;
-                    suffix
-                } else {
-                    self.shown.push_str(&chunk);
-                    chunk
+                let delta = self.tail.delta(&chunk);
+                // A repeated snapshot adds no text, so it yields no event.
+                if delta.is_empty() {
+                    return;
+                }
+                let text = match self.delivery {
+                    TextDelivery::Delta => delta,
+                    TextDelivery::Complete => self.tail.shown().to_string(),
+                    // The final message waits for the terminal event.
+                    TextDelivery::Final => return,
                 };
-                (!new.is_empty()).then_some(TurnTextEvent::Text(new))
+                self.pending.push_back(TurnTextEvent::Text(text));
             }
-            TurnEvent::Progress(_) | TurnEvent::Thinking(_) => None,
-            TurnEvent::Done(summary) => Some(TurnTextEvent::Done(summary)),
-            TurnEvent::Failed(error) => Some(TurnTextEvent::Failed(error)),
+            TurnEvent::Progress(_) | TurnEvent::Thinking(_) => {}
+            TurnEvent::Done(summary) => {
+                self.push_final();
+                self.pending.push_back(TurnTextEvent::Done(summary));
+            }
+            TurnEvent::Failed(error) => {
+                self.push_final();
+                self.pending.push_back(TurnTextEvent::Failed(error));
+            }
             TurnEvent::ToolCall { .. }
             | TurnEvent::ToolResult { .. }
             | TurnEvent::Retract { .. } => {
-                self.shown.clear();
-                None
+                self.tail.clear();
             }
+        }
+    }
+
+    /// The one text event of [`TextDelivery::Final`], before the terminal
+    /// event. The other deliveries send their text as the chunks arrive.
+    fn push_final(&mut self) {
+        if self.delivery == TextDelivery::Final && !self.tail.shown().is_empty() {
+            self.pending
+                .push_back(TurnTextEvent::Text(self.tail.shown().to_string()));
         }
     }
 }
@@ -721,13 +824,117 @@ where
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<TurnTextEvent>> {
         let this = self.get_mut();
         loop {
+            if let Some(event) = this.pending.pop_front() {
+                return Poll::Ready(Some(event));
+            }
             match Pin::new(&mut this.events).poll_next(cx) {
-                Poll::Ready(Some(event)) => {
-                    if let Some(text) = this.map_event(event) {
-                        return Poll::Ready(Some(text));
-                    }
-                }
+                Poll::Ready(Some(event)) => this.map_event(event),
                 Poll::Ready(None) => return Poll::Ready(None),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+    }
+}
+
+/// A stream of the raw turn events with the text mapped to `delivery`.
+///
+/// It keeps every event (tool calls included) and changes only the text
+/// chunks. The RPC handler wraps its model stream with it, so a wire client
+/// receives the same text shape that [`TurnTextStream`] gives a local caller.
+pub struct TurnDeliveryStream<I> {
+    events: Pin<Box<I>>,
+    delivery: TextDelivery,
+    tail: TextTail,
+    pending: VecDeque<TurnEvent>,
+    finished: bool,
+}
+
+impl<I> TurnDeliveryStream<I> {
+    /// The events of one turn, with text in `delivery`.
+    #[must_use]
+    pub fn new(events: I, delivery: TextDelivery) -> Self {
+        Self {
+            events: Box::pin(events),
+            delivery,
+            tail: TextTail::default(),
+            pending: VecDeque::new(),
+            finished: false,
+        }
+    }
+}
+
+impl<I> TurnDeliveryStream<I>
+where
+    I: AsyncStream<Item = TurnEvent>,
+{
+    /// Map one turn event into the pending queue.
+    fn map_event(&mut self, event: TurnEvent) {
+        match event {
+            TurnEvent::Text(chunk) => {
+                let delta = self.tail.delta(&chunk);
+                if delta.is_empty() {
+                    return;
+                }
+                let text = match self.delivery {
+                    TextDelivery::Delta => delta,
+                    TextDelivery::Complete => self.tail.shown().to_string(),
+                    TextDelivery::Final => return,
+                };
+                self.pending.push_back(TurnEvent::Text(text));
+            }
+            TurnEvent::Progress(_) | TurnEvent::Thinking(_) => {
+                self.pending.push_back(event);
+            }
+            TurnEvent::Done(summary) => {
+                self.push_final();
+                self.pending.push_back(TurnEvent::Done(summary));
+                self.finished = true;
+            }
+            TurnEvent::Failed(error) => {
+                self.push_final();
+                self.pending.push_back(TurnEvent::Failed(error));
+                self.finished = true;
+            }
+            TurnEvent::ToolCall { .. }
+            | TurnEvent::ToolResult { .. }
+            | TurnEvent::Retract { .. } => {
+                self.tail.clear();
+                self.pending.push_back(event);
+            }
+        }
+    }
+
+    /// The one text event of [`TextDelivery::Final`], before the terminal
+    /// event.
+    fn push_final(&mut self) {
+        if self.delivery == TextDelivery::Final && !self.tail.shown().is_empty() {
+            self.pending
+                .push_back(TurnEvent::Text(self.tail.shown().to_string()));
+        }
+    }
+}
+
+impl<I> AsyncStream for TurnDeliveryStream<I>
+where
+    I: AsyncStream<Item = TurnEvent>,
+{
+    type Item = TurnEvent;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<TurnEvent>> {
+        let this = self.get_mut();
+        loop {
+            if let Some(event) = this.pending.pop_front() {
+                return Poll::Ready(Some(event));
+            }
+            if this.finished {
+                return Poll::Ready(None);
+            }
+            match this.events.as_mut().poll_next(cx) {
+                Poll::Ready(Some(event)) => this.map_event(event),
+                Poll::Ready(None) => {
+                    this.finished = true;
+                    return Poll::Ready(None);
+                }
                 Poll::Pending => return Poll::Pending,
             }
         }

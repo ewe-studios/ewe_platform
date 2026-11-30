@@ -583,3 +583,36 @@ fn test_single_threaded_producer_consumer_interleaved() {
     assert_eq!(produced, 10);
     assert_eq!(consumed, 10);
 }
+
+// ============================================================================
+// Issue #1392: a task poll must not wait for its child's wait cycle
+// ============================================================================
+
+/// `try_next` answers an empty child queue at once.
+///
+/// WHY: an HTTP request task pulls its child with `try_next`. The blocking
+/// `next` waits the whole wait cycle (10 ms by default) inside the poll, and
+/// the operating system can stretch that well past the slow-poll watchdog's
+/// 100 ms line under load, holding a worker (issue #1392).
+#[test]
+fn notify_recv_iterator_try_next_returns_at_once() {
+    let queue: Arc<NotifyQueue<i32>> = Arc::new(NotifyQueue::unbounded());
+    let mut receiver = NotifyRecvIterator::from_notify_queue(
+        queue,
+        Duration::from_millis(200),
+        crate::valtron::real_ctx(),
+    );
+
+    let started = Instant::now();
+    let item = receiver.try_next();
+    let elapsed = started.elapsed();
+
+    assert!(
+        matches!(item, Some(NotificationItem::None)),
+        "an empty open queue must answer None, got {item:?}"
+    );
+    assert!(
+        elapsed < Duration::from_millis(50),
+        "try_next waited {elapsed:?}; it must not wait for the wait cycle"
+    );
+}
