@@ -12,7 +12,8 @@
 
 - Check all 14 package paths against their Cargo manifests. Follow each readme to the manual index, the starter, and the direct-use guide.
 - Check relative links, headings, and whitespace in the full documentation change.
-  The integrated check covers 81 Markdown files and 574 relative links.
+  The integrated check covers 71 Markdown files and 679 relative links.
+  It follows 135 `Doc` links and checks 62 published pages for test links and test commands.
 - Compare feature names and host choices to the public interfaces on master.
 - Verify one second-level `Why` heading and one Rust application excerpt in each readme.
 - Follow each `Doc` link to its page or section. Keep test commands and links in the verification record.
@@ -28,7 +29,15 @@ The runtime uses `action-server`. The theme tests include `native-manifest`.
 The runtime, wire, traits, and theme snippets use the selected cached library builds.
 A browser run receives the HTML summary, the quantity frame, a later server update, and the local widget.
 It shows **Tea is in stock**, **Quantity: 2**, **Ready for pickup**, and **Island ready** without browser errors.
+The local browser starter also shows its greeting. Both counters change from `0` to `1`.
 See the [browser application scenarios](../../backends/foundation_wasm_ui/docs/scenarios/apps-and-frame-operations.md).
+
+The components app loads in Chrome and its label moves focus to the title field.
+Submitting `Hi` shows **Enter at least three characters.** and leaves the saved result empty.
+Submitting `Trip notes` shows **Saved: Trip notes**.
+The arrow keys move focus between tabs. Enter opens the focused panel.
+Space needs a behavior fix. [Issue 1450](https://github.com/ewe-studios/ewe_platform/issues/1450)
+See the [note form walkthrough](../../backends/foundation_ui_components/doc/getting-started/index.md).
 The [transport and graphics review](https://github.com/ewe-studios/ewe_platform/commit/97417f790) covers three other manuals.
 Prior Linux jobs passed the linked [HTTP full-view check](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944278),
 [ConnectRPC delivery checks](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629944033),

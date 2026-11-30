@@ -2,7 +2,8 @@
 
 - The owner approves implementation on 30 November 2026.
 - All 14 packages have a readme, a manual index, a starter, and a direct-use guide.
-- The owner defers separate internals pages.
+- The owner defers separate internals pages. The change removes all 14 draft directories.
+- The note form and its keyboard tabs work in Chrome. The guide uses Enter to select a tab.
 - All 14 readmes explain how their package helps deliver an application in the owner's voice.
 - The FieldNotes guides cover the web starter, the mobile host choices, the named update, and a local task.
 - The Todo operations manuals link to browser preparation before server build and run.

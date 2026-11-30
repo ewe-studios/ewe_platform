@@ -105,11 +105,17 @@ The device finishes commands that it already received.
 ## Set up the browser
 
 Build the WebAssembly (Wasm) module and its JavaScript bindings from the repository root.
+Use Python 3 to read the build directory that Cargo selects.
 
 ```sh
-cargo build --profile uat --target wasm32-unknown-unknown -p foundation_ui_gpu
-mise exec -- wasm-bindgen --target web target/wasm32-unknown-unknown/uat/foundation_ui_gpu.wasm --out-dir target/ui-gpu-web
+cargo build --locked --profile uat --target wasm32-unknown-unknown -p foundation_ui_gpu --lib
+cargo_output=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+mise exec -- wasm-bindgen --target web \
+  "$cargo_output/wasm32-unknown-unknown/uat/foundation_ui_gpu.wasm" \
+  --out-dir "$cargo_output/ui-gpu-web"
 ```
+
+On Windows, use `py -3` in place of `python3`.
 
 Use a secure browser context with WebGPU support. Pass the same graphics object to the frame renderer.
 

@@ -111,3 +111,17 @@ The browser, iOS and Android receive the same identifier. Each renderer implemen
 A component can also require web-only behaviours. The matrix records each component's complete list and native support.
 
 See the [behaviour matrix](behaviours.toml) and the [component marker example](docs/machinery.md).
+
+## Doc
+
+- [Component overview](doc/index.md)
+  - [Start building](doc/index.md#start-building)
+  - [Choose a component family](doc/index.md#choose-a-component-family)
+- [Add a field to an application](doc/getting-started/index.md)
+  - [Create the application](doc/getting-started/index.md#create-the-application)
+  - [Mount a labeled field](doc/getting-started/index.md#mount-a-labeled-field)
+  - [Load the page](doc/getting-started/index.md#load-the-page)
+- [Configure and compose controls](doc/usage/index.md)
+  - [Add keyboard tabs](doc/usage/index.md#add-keyboard-tabs)
+  - [Connect a control to state](doc/usage/index.md#connect-a-control-to-state)
+  - [Choose a submit button or a local action](doc/usage/index.md#choose-a-submit-button-or-a-local-action)
