@@ -1288,6 +1288,13 @@ The integration tests pass unless the row says otherwise. The doc-test phase of 
 | foundation_tasks | `install,scripts` | 27 pass |
 | foundation_netio | `""` | 1380 pass (doc-tests also passed) |
 | foundation_netio | `quic` | 1540 pass (doc-tests also passed; #530 did not reproduce) |
+| foundation_nativeapis | `""` | 55 pass |
+| foundation_nativeapis | `fd` | 55 pass |
+| foundation_nativeapis | `watcher-macos` | 55 pass |
+| foundation_nativeapis | `netstack` | 62 pass |
+| foundation_nativeapis | `netstack,tap` | 63 pass |
+| foundation_nativeapis | `vfs-native,vfs-ipc` | 301 pass (includes `durable_file_vfs`) |
+| foundation_nativeapis | `vfs-object-http` | 236 pass |
 | foundation_ci | `""` | 42 pass |
 | foundation_ci | `cloudflare-objects` | 43 pass |
 | foundation_agent_rpc_dst | `""` (own workspace) | 4 pass |
