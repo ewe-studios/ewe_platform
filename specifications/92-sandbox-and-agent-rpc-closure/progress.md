@@ -1296,6 +1296,7 @@ The integration tests pass unless the row says otherwise. The doc-test phase of 
 | foundation_ui_native | `app` | 13 pass |
 | foundation_ui_native | `tasks` | 42 pass (the doc-test phase also passed) |
 | foundation_ai | `--no-default-features --features testing` | 729 pass |
+| foundation_http | `""` | 251 pass (doc-tests also passed) |
 
 | Wasm check | Result |
 |---|---|
