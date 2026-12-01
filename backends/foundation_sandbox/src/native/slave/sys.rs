@@ -183,7 +183,12 @@ pub fn vsock_listen(port: u32, backlog: i32) -> io::Result<OwnedFd> {
     Ok(socket)
 }
 
-/// Accepts one connection from a listening socket, close-on-exec.
+/// Accepts one connection from a listening socket, close-on-exec and
+/// non-blocking.
+///
+/// The HTTP server expects a non-blocking connection. A blocking read would
+/// wait in a valtron worker thread, so idle keep-alive connections would hold
+/// the pool (issue #1457).
 ///
 /// # Errors
 /// The operating system error of `accept4`.
@@ -194,7 +199,7 @@ pub fn accept_stream(fd: RawFd) -> io::Result<OwnedFd> {
             fd,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
-            libc::SOCK_CLOEXEC,
+            libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
         )
     };
     if accepted < 0 {

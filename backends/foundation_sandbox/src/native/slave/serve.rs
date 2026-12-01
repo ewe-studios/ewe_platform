@@ -92,7 +92,12 @@ pub fn bind_with_mode(
             super::sys::set_mode(path, socket_mode)?;
             (Arc::new(UnixAcceptor { listener }), Some(path.clone()))
         }
-        ListenAddr::Tcp { addr } => (Arc::new(std::net::TcpListener::bind(addr)?), None),
+        ListenAddr::Tcp { addr } => (
+            Arc::new(TcpAcceptor {
+                listener: std::net::TcpListener::bind(addr)?,
+            }),
+            None,
+        ),
         ListenAddr::Vsock { port } => (Arc::new(VsockAcceptor::bind(*port)?), None),
     };
     Ok(Bound {
@@ -176,6 +181,10 @@ struct UnixAcceptor {
 impl Acceptor for UnixAcceptor {
     fn accept_connection(&self) -> io::Result<(Connection, SocketAddr)> {
         let (stream, _address) = self.listener.accept()?;
+        // The HTTP server expects a non-blocking connection. A blocking read
+        // would wait in a valtron worker thread, so idle keep-alive
+        // connections would hold the pool (issue #1457).
+        stream.set_nonblocking(true)?;
         Ok((Connection::Unix(stream), placeholder_address()))
     }
 
@@ -188,6 +197,34 @@ impl Acceptor for UnixAcceptor {
             io::ErrorKind::Unsupported,
             "a Unix domain socket has no Internet address",
         ))
+    }
+
+    fn raw_fd(&self) -> Option<std::os::fd::RawFd> {
+        Some(self.listener.as_raw_fd())
+    }
+}
+
+/// The acceptor of a Transmission Control Protocol (TCP) listener.
+struct TcpAcceptor {
+    listener: std::net::TcpListener,
+}
+
+impl Acceptor for TcpAcceptor {
+    fn accept_connection(&self) -> io::Result<(Connection, SocketAddr)> {
+        let (stream, address) = self.listener.accept()?;
+        // The HTTP server expects a non-blocking connection. A blocking read
+        // would wait in a valtron worker thread, so idle keep-alive
+        // connections would hold the pool (issue #1457).
+        stream.set_nonblocking(true)?;
+        Ok((Connection::Tcp(stream), address))
+    }
+
+    fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
+        self.listener.set_nonblocking(nonblocking)
+    }
+
+    fn local_addr(&self) -> io::Result<SocketAddr> {
+        self.listener.local_addr()
     }
 
     fn raw_fd(&self) -> Option<std::os::fd::RawFd> {
