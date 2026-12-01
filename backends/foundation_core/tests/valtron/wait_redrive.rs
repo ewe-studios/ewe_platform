@@ -182,8 +182,9 @@ impl WakeableStream for NeverReadyStream {
 }
 
 /// A driving stream that never makes progress stops after the budget: one poll
-/// makes the initial call plus exactly the budget re-polls, then it fires the
-/// waker and returns `Pending`.
+/// makes the initial call, the budget re-polls, and the park arm's
+/// register-then-recheck probe. It then registers the stream wake and returns
+/// `Pending` without waking its own consumer (#1287).
 #[test]
 fn wait_redrive_is_bounded() {
     const BUDGET: usize = 5;
@@ -203,15 +204,18 @@ fn wait_redrive_is_bounded() {
     let poll = Pin::new(&mut stream).poll_next(&mut cx);
 
     assert_eq!(poll, Poll::Pending, "an exhausted budget must park");
+    // The park arm registers the stream wake and then checks once more, so a
+    // push between the last re-poll and the registration cannot be lost. That
+    // probe is one extra call beyond the initial call and the budget.
     assert_eq!(
         calls.load(Ordering::SeqCst),
-        BUDGET + 1,
-        "one poll must make the initial call plus exactly {BUDGET} re-polls"
+        BUDGET + 2,
+        "one poll must make the initial call, the {BUDGET} budget re-polls, and one probe"
     );
     assert_eq!(
         counter.count(),
-        1,
-        "the adapter must wake itself once when the budget is spent"
+        0,
+        "a spent budget must park on the stream wake, not wake the consumer again (#1287)"
     );
     assert_eq!(
         lock(&producer_wakes).len(),

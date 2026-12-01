@@ -22,6 +22,22 @@ fn cargo(args: &[&str]) -> CommandStep {
     CommandStep::new("cargo", args.iter().copied())
 }
 
+/// Drop the caller's dev codegen-backend override for a wasm build.
+///
+/// WHY: the mise environment sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`
+/// for fast native builds. Cranelift cannot emit wasm32, so a wasm build that
+/// inherits it fails with "Support for this target has not been implemented
+/// yet" (issue #1462). Removing the override uses the default, LLVM, and needs
+/// no nightly `codegen-backend` opt-in, so it also works on a runner that does
+/// not set `CARGO_UNSTABLE_CODEGEN_BACKEND`. Setting `llvm` failed there with
+/// "config profile `dev` is not valid ... feature `codegen-backend` is
+/// required" (issue #1466). `foundation_testbed` removes the same variable for
+/// the same reason.
+fn wasm_default_codegen(mut step: CommandStep) -> CommandStep {
+    step.cmd = step.cmd.env_remove("CARGO_PROFILE_DEV_CODEGEN_BACKEND");
+    step
+}
+
 pub(super) fn prepare_browser(profile: &str, manifest: &Path) -> CommandStep {
     let mut step = cargo(&[
         "run",
@@ -351,7 +367,7 @@ fn example_commands(
                 "--manifest-path",
             ]);
             c.cmd = c.cmd.arg(path);
-            out.push(c);
+            out.push(wasm_default_codegen(c));
         }
         for member in &pkg.build_members {
             out.push(cargo(&["build", "--profile", profile, "-p", member]));
@@ -463,14 +479,14 @@ fn sandbox_worker_commands(root: &Path, pkg: &Package, step: &str) -> Vec<Comman
     let mut out = Vec::new();
     match step {
         "fmt" => out.push(cargo(&["fmt", "--manifest-path", &manifest, "--check"])),
-        "build" => out.push(cargo(&[
+        "build" => out.push(wasm_default_codegen(cargo(&[
             "check",
             "--target",
             "wasm32-unknown-unknown",
             "--manifest-path",
             &manifest,
-        ])),
-        "clippy" => out.push(cargo(&[
+        ]))),
+        "clippy" => out.push(wasm_default_codegen(cargo(&[
             "clippy",
             "--target",
             "wasm32-unknown-unknown",
@@ -481,7 +497,7 @@ fn sandbox_worker_commands(root: &Path, pkg: &Package, step: &str) -> Vec<Comman
             "--",
             "-D",
             "warnings",
-        ])),
+        ]))),
         _ => {}
     }
     out
@@ -598,6 +614,15 @@ pub(super) fn commands(
     if pkg.recipe == Some(GroupRecipe::CargoDirectory) {
         return cargo_directory_commands(root, pkg, s, profile, os, step);
     }
+    // The wasm group workspaces build and lint on every host. Their `test`
+    // step is off, so the host that selects them runs these commands as a
+    // build step (issue #1461).
+    if pkg.recipe == Some(GroupRecipe::ExampleApplications) {
+        return example_commands(root, pkg, profile, step);
+    }
+    if pkg.recipe == Some(GroupRecipe::SandboxWorker) {
+        return Ok(sandbox_worker_commands(root, pkg, step));
+    }
     if matches!(os, "macos" | "windows") {
         if step == "test" {
             for run in s.platform_runs(os).unwrap_or(&[]) {
@@ -605,12 +630,6 @@ pub(super) fn commands(
             }
         }
         return Ok(out);
-    }
-    if pkg.recipe == Some(GroupRecipe::ExampleApplications) {
-        return example_commands(root, pkg, profile, step);
-    }
-    if pkg.recipe == Some(GroupRecipe::SandboxWorker) {
-        return Ok(sandbox_worker_commands(root, pkg, step));
     }
     match step {
         "fmt" => out.push(cargo(&["fmt", "-p", name, "--check"])),

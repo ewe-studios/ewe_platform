@@ -1,5 +1,37 @@
 # foundation_ui_wire
 
+## Why
+
+I use one frame contract so the renderer and the application agree on the meaning of their messages.
+The generated frame types, writer, and reader define how events and updates cross that boundary.
+I can check a frame in isolation and use the same contract in a browser or native host.
+
+### Encode a native view update
+
+Todo's native host passes update messages through the native core. The core writes a frame for the selected renderer and verifies the bytes before it stages delivery.
+
+```rust
+use foundation_ui_wire::writer::{write_messages, ClientCaps, FrameHeader, WriterConfig};
+use foundation_ui_wire::{read_frame, MessageT};
+
+fn encode_native_update(
+    messages: Vec<MessageT>,
+    client: &ClientCaps,
+    header: FrameHeader,
+    writer: &WriterConfig,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let (bytes, _) = write_messages(messages, client, header, writer)?;
+    let frame = read_frame(&bytes, writer.wire_limits())?;
+    assert!(frame.kind_as_frame_message().is_some());
+    Ok(bytes)
+}
+```
+
+This extracts the write and verify steps from `NativeCore`. The core owns the client capabilities, delivery header, and writer limits. The reader borrows the bytes while it checks them. The native bridge passes the owned bytes to the renderer in one frame. Keep the default `std` feature for this example.
+[Native core writer and reader](../foundation_ui_native/src/core.rs) · [Todo native entry](../../examples/ui_todo/src/mobile.rs)
+
+[Manual](doc/index.md)
+
 `foundation_ui_wire` is the binary contract for Foundation user interface (UI) requests and updates.
 Use it to send an event to application logic, return view changes, or exchange data with a renderer.
 The crate provides generated types, Rust readers that verify received bytes, and writers for frames and the optional `EWS1` state envelope.
@@ -37,7 +69,7 @@ Use typed accessors for individual fields. Call `unpack()` when you need an owne
 | Client to logic | `FrameRequest.action` | Send an action reference, node identifier, event input and optional signed state bytes. |
 | Logic to client | `FrameMessage.messages` | Apply messages in list order. `ack` identifies the request sequence. Zero indicates an unsolicited update. |
 
-Choose one request field per request. Use increasing sequence numbers within a stream.
+Set one request field per request. Increase the sequence number for each request in a stream.
 Each reply message carries an operation, data, or control information. The application enforces those protocol rules after structural verification.
 
 - **Operation.** A shared, web or mobile operation changes the view. A single step can carry both web and mobile forms. Each renderer selects its form.
@@ -53,7 +85,10 @@ See the [frame schema](schema/frame.fbs), [hello schema](schema/hello.fbs) and [
 An **action** is an application-defined name that a runtime resolves. For example, the counter fixture calls `server:increment_counter`.
 The crate encodes the name as text. The application must register an implementation.
 The action protocol uses `server:name` for backend logic and `host:name` for a host handler.
-The runtime design permits a missing host handler to fall forward as `server:name` when the server advertises that name.
+For `host:name`, the action manager first looks up a declaration for the current surface. An unknown name returns `UnknownAction`.
+If the declaration has a local handler, the manager uses it.
+Without a local handler, the manager selects `server:name` only if the declaration permits either origin and the server advertises the name.
+A matching host-only declaration without a local handler returns `UnavailableOrigin`. [Action manager](../foundation_ui_runtime/src/action/manager.rs)
 
 `BindAction` associates a node event with an action. `UnbindAction` removes the association.
 The shared event vocabulary contains tap, change, submit, focus and blur.
@@ -128,7 +163,7 @@ html! {
 A `ColumnarBatch` carries multiple shared operations in parallel vectors. Each row uses the numeric tag from `UiOperation`.
 The writer aligns numeric columns to eight-byte boundaries in the frame.
 Use `create_aligned_vector` when you build these vectors directly with a FlatBuffers builder.
-The [operation schema](schema/ops.fbs) gives the exact field layout and union order. The [fixture writer](tests/fixtures_tests.rs) builds a three-row batch.
+The [operation schema](schema/ops.fbs) gives the exact field layout and union order. The [frame schema](schema/frame.fbs) defines the containing message.
 
 ## Write an update for a client
 
@@ -149,8 +184,6 @@ It checks the text reply, the batch sequence, the alignment and the decoded rows
 
 ```sh
 cargo run --locked -p foundation_ui_wire --profile uat --example frame_writer
-cargo test --locked -p foundation_ui_wire --profile uat --test integration fixtures_match_built_values
-mise run ui-wire:test-ts
 ```
 
 ## Write a wire message by hand
@@ -250,31 +283,12 @@ A borrowed operation preserves an unfamiliar numeric tag. Its known typed access
 Unpacking maps it to the empty union member (`NONE`). Other known fields in the same message remain readable.
 Append new fields and union members. Preserve released field positions and numeric tags.
 
-## Write and update fixtures
+## Check a written frame
 
-A **fixture** is a checked-in binary with known inputs and expected fields. Rust writes the bytes. TypeScript reads those same files through the bundled browser module.
-
-| Fixture files in [fixtures/](fixtures/) | What they exercise |
-|---|---|
-| `frame_ops_counter.bin`, `frame_ops_all_forms.bin` | One text change and the 31 original operation forms. |
-| `frame_columnar_3rows.bin`, `frame_data_table.bin` | Aligned numeric vectors and typed application data. |
-| `frame_error.bin`, `frame_state_expired.bin`, `caps_actions.bin` | Action failure, expired state and advertised server actions. |
-| `action_increment.bin`, `hello_web.bin`, `state_counter.bin` | Action with embedded state, stream handshake and the separate state envelope. |
-| `state_counter_custom.json`, `frame_state_custom.bin`, `action_increment_custom.bin` | A custom signer’s JSON wrapper, identical attachments on nodes 40 and 42, and the exact bytes returned by node 42. |
-| `frame_unknown_op.bin` | An unknown tag alongside a valid operation payload. |
-
-1. Add a deterministic value and filename to [fixtures_tests.rs](tests/fixtures_tests.rs). Use generated types and explicit identifiers.
-2. For a frame, call `finish_frame`. For a separate `EWS1` sample, call `finish_signed_state`. For another format, use that signer’s output. Use the aligned builder for columnar data.
-3. Add assertions in [fixtures.test.mjs](tests/ts/fixtures.test.mjs) for the decoded fields. Use JavaScript `bigint` for 64-bit integer assertions.
-4. Write the fixture files once. Inspect the changed filenames. Run the tests again with updates off.
-
-```bash
-UPDATE_FIXTURES=1 cargo test -p foundation_ui_wire --profile uat --test integration fixtures_match_built_values
-cargo test -p foundation_ui_wire --profile uat
-mise run ui-wire:test-ts
-```
-
-Ordinary Rust runs compare the rebuilt bytes with the recorded bytes. Commit the fixtures and both sets of assertions together.
+Start with the [public writer example](examples/frame_writer.rs). It builds a reply, reads it back, and checks the text, header, and alignment.
+Use `finish_frame` for application frames. Use `finish_signed_state` for the separate `EWS1` format.
+Compare expected values through the typed read methods before you connect a new renderer.
+See the [operation schema](schema/ops.fbs) for the order and type of each field.
 
 ## Generate bindings after a schema change
 
@@ -295,7 +309,7 @@ Change the schema or generator to update generated code. Rust callers can disabl
 ## Look up vocabulary and platform forms
 
 The vocabulary gives each property one value type. For example, padding takes a length.
-A peer version row gives the last property number that the peer accepts.
+A peer is another host in the exchange. Its version row gives the last property number it accepts.
 The operation union identifies the form group. Shared forms apply on both mount surfaces.
 Web forms apply on web mounts. The frame writer enforces the mount rule before it sends a frame.
 
@@ -309,31 +323,17 @@ The example validates a padding value against vocabulary version 1.
 It converts a text update to a shared form and an attribute update to a web form.
 It then checks each form against the native and web mount surfaces.
 
-Regenerate the JavaScript vocabulary after a change to its Rust tables. Run all vocabulary tests to check the result.
+Regenerate the JavaScript vocabulary after a change to its Rust tables. Check the generated module syntax.
 
 ```sh
-UPDATE_FIXTURES=1 cargo test -p foundation_ui_wire --profile uat --test integration vocab_js_tests::js_file_matches_tables
-cargo test -p foundation_ui_wire --profile uat --test integration vocab_
 node --check backends/foundation_wasm_ui/runtimes/foundation-ui-vocab.js
 ```
 
-## Native renderer fixtures
+## Inspect a native renderer operation
 
-The `reference` feature enables a Rust node store for conformance tests.
-The Swift and Kotlin renderer tests read the same files from `fixtures/native/`.
-Each binary input has an expected node tree, reports, commands and state length in a JSON file.
-Compare parsed JSON values so object key order does not affect the result.
-
-The tree fixture renders a stack, a label, and a button with signed state.
-Its columnar counterpart uses the same rows. Both must produce the same tree.
-Apply the mixed, replacement, and behaviour fixtures after the tree. Apply the unknown-kind fixture to an empty store.
-
-```sh
-cargo test -p foundation_ui_wire --features reference --profile uat reference_tests
-```
-
-To update the snapshots after an intentional change, set `UPDATE_FIXTURES=1` for this command.
-Review the JSON and commit the binary inputs with their snapshots.
+The `reference` feature provides a Rust tree that can apply native operations. Use it to inspect the resulting structure and reports.
+Apply shared row and column forms in their message order. Both forms should produce the same tree.
+See the [reference reader](src/reference) and [writer example](examples/frame_writer.rs).
 
 ### Construct a text update by hand
 
@@ -388,7 +388,7 @@ Use `StreamFrameWriter::raw(writer)` for an initial view.
 
 Vocabulary 9 adds an optional `ActionInput.json` byte vector. It carries UTF-8 JavaScript Object Notation (JSON).
 Set `value` for text. A quoted text value keeps its quotes. Missing text becomes the empty string for a text handler.
-For a structured request, omit `value` and set `json`. The [structured request fixture](fixtures/action_structured.bin) uses this payload.
+For a structured request, omit `value` and set `json`. The payload contains the input fields encoded as bytes.
 
 ```json
 {"list":{"id":7},"title":"Buy milk"}
@@ -408,6 +408,16 @@ WebSocket carries the request on the open socket. Other live transports send an 
 Version 11 adds a shared text property named `ID`.
 Placement uses `Id` for one name, `TypedId` for a tag and name, and `View` for a registered view.
 The `Receiving` selector appends to the receiving view. A `FullView` placement replaces that view's contents.
-The captured count frame in `fixtures/native/portable_count.bin` comes from the running Todo Server.
-The browser, iOS, and Android tests apply these same bytes. To update the capture, build the example server.
-Then run `UPDATE_FIXTURES=1 node --test examples/ui_todo/tests/shared-connections.test.mjs`.
+Run the [Todo server](../../examples/ui_todo/README.md#run-the-example) and request `/open-count`. The route sends the same shared view format to browser and mobile renderers.
+
+## Doc
+
+- [Frame format overview](doc/index.md)
+  - [Targets and features](doc/index.md#targets-and-features)
+  - [Topics](doc/index.md#topics)
+- [Write and read a named operation](doc/getting-started/index.md)
+  - [Use it in an application](doc/getting-started/index.md#use-it-in-an-application)
+  - [Write and read a named operation](doc/getting-started/index.md#write-and-read-a-named-operation)
+- [Write and validate messages](doc/usage/index.md)
+  - [Write for one client](doc/usage/index.md#write-for-one-client)
+  - [Read and validate](doc/usage/index.md#read-and-validate)

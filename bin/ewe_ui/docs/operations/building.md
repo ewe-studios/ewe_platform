@@ -45,24 +45,25 @@ Use the checkout's `native-task` command for framework builds.
 
 ## Build and validate the Todo example
 
-From the repository root, build the example server. Run the browser test recipe when the browser test tools are available.
+Prepare the Todo browser files before you build the server. [Todo preparation steps](../../../../examples/ui_todo/README.md#run-the-example)
+Use the same build mode for both steps. If the browser inputs change, prepare the files again.
+
+Build the example server from the repository root.
 
 ```sh
 cargo build --locked --profile uat -p ui_todo --bin ui_todo
-cargo test --profile uat -p ui_todo --features browser-tests --test todo_browser_tests
 ```
 
-From `examples/ui_todo`, use the application task commands for native hosts. Use each platform's required tools.
+Start the server and open its page in a browser. Add a Todo and check that the new row appears.
+[Start the Todo service](running.md#run-the-shared-todo-example)
+
+From `examples/ui_todo`, run the preparation commands for your native host. Use each platform's required tools.
 
 ```sh
 ewe_ui task run todo:prepare-ios
 ewe_ui task run todo:sync-android --check
 ewe_ui task run todo:build-android --with-todo
-ewe_ui task run todo:test-ios
-ewe_ui task run todo:test-android --maven /absolute/path/to/local/maven
 ```
 
-Replace the Maven path with the repository that contains the staged framework packages.
-The Android guide gives the build and staging sequence. The automated tests run both native Todo hosts on the selected platform.
-Use the browser and device checks to confirm that the application starts and handles Todo actions.
-[Todo test requirements](../../../../examples/ui_todo/README.md) · [Android build and staging sequence](../../../../examples/ui_todo/android/README.md) · [Task arguments](../../../../examples/ui_todo/ewe-ui.toml)
+Use the platform guide to build and install the application.
+[Android build and install](../../../../examples/ui_todo/android/README.md#build) · [iOS on-device application](../../../../examples/ui_todo/ios/todo_on_device/README.md) · [Task arguments](../../../../examples/ui_todo/ewe-ui.toml)

@@ -33,27 +33,20 @@ runtime assets.
 
 ## Serving without a bundler
 
-The `embedded-js` feature embeds the runtime assets in your server binary as
-`&'static str` consts — serve them with any in-memory handler (e.g.
-`foundation_http`'s `StaticAssetHandler`):
+Enable `embedded-js` to embed the runtime modules as string constants. Serve each module at its import path and use a JavaScript media type.
 
 ```rust
 # #[cfg(feature = "embedded-js")]
-use foundation_wasm_ui::embedded::{FOUNDATION_WASM_UI_JS, APACHE_ARROW_JS, FOUNDATION_WASM_JS};
+use foundation_wasm_ui::embedded::{FOUNDATION_UI_FRAMES_JS, FOUNDATION_WASM_UI_JS, FOUNDATION_WASM_JS};
 ```
 
-## Testing
+## Check the delivered page
 
-```bash
-# Rust (the dev profile uses Cranelift — test with uat):
-cargo test --profile uat -p foundation_wasm_ui
-# The JS runtime suite:
-node --test backends/foundation_wasm_ui/integration/test/
-```
+Serve the build files from the same origin as the application page.
+Open the page and use a control. Check that the browser loads the guest and updates the mounted view.
+Use the [complete item example](./getting-started.md#mode-2-native-server-streams-to-the-browser-fullstack) when the server supplies the rendering operations.
 
-`App::mock()` makes the loop assertable without a browser (see
-[internals](./internals.md#testing-the-loop)); `foundation_browser` drives a real
-Chromium (see [server & protocols](./server-and-protocols.md#live-browser-testing)).
+Serve the frame module and its imports together. Use the names and constants in the [embedded module](../src/embedded.rs).
 
 ## Current limits
 
@@ -65,5 +58,5 @@ Chromium (see [server & protocols](./server-and-protocols.md#live-browser-testin
   future work).
 
 Design history and per-feature verification live in
-[`specifications/39-foundation-wasm-ui/`](../../../specifications/39-foundation-wasm-ui/)
-and [`specifications/42-ui-component/`](../../../specifications/42-ui-component/).
+[`specifications/39-foundation-wasm-ui/`](../../../specifications/completed/39-foundation-wasm-ui/)
+and [`specifications/42-ui-component/`](../../../specifications/completed/42-ui-component/).

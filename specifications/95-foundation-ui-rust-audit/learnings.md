@@ -35,3 +35,8 @@ The hosted package job lints all targets. The ConnectRPC test uses the same wire
 A child can close its private input pipe before the parent writes configuration.
 The task needs the child exit status to distinguish a remote connection failure.
 A successful child still reports the failed input write.
+
+The single-thread executor guard has no destructor. The multi-thread guard has one.
+A lexical scope preserves teardown order for both guard types.
+The exact preload commands run before the lint of all test targets.
+A failing test lint can then leave the exact command results available for review.

@@ -1,0 +1,14 @@
+# Shared view and action runtime
+
+An action is a named handler for an application event. Use this crate to register actions, validate their inputs, and build web or mobile view updates.
+
+## Targets and features
+
+Enable `action-server`, `action-browser`, or `action-mobile` for the selected host. A declaration without an explicit origin uses the enabled action feature to choose its origin. Check the [action registry](../src/action/registry.rs).
+
+## Topics
+
+- [Getting started](getting-started/index.md) runs a small example.
+- [Usage](usage/index.md) describes public interfaces and host responsibilities.
+
+[Crate readme](../README.md) · [Shared build storage](../../../docs/build-storage.md)

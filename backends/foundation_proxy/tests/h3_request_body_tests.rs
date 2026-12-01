@@ -40,7 +40,9 @@ const FRAME_LEN: usize = 64 * 1024;
 const PEAK_LIMIT: usize = 1024 * 1024;
 /// The most times the relay may poll an idle request's stream in one second. A
 /// waker-parked relay polls when the QUIC connection moves (keep-alive and ACK
-/// traffic); a 1 ms timer would poll 1000 times.
+/// traffic); a 1 ms timer would poll 1000 times. Linux only, with the check
+/// that uses it (#523).
+#[cfg(target_os = "linux")]
 const IDLE_POLL_LIMIT: usize = 100;
 /// The hard time limit of a test.
 const TIME_LIMIT: Duration = Duration::from_secs(120);
@@ -212,6 +214,10 @@ struct Fixture {
     proxy: ProxyServer,
     request: H3Request<QuinnBidiStream>,
     /// The encoded request HEADERS frame.
+    ///
+    /// Only the Linux CPU test reads it (`#523`); the other tests send the head
+    /// through `request`.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     head: Bytes,
     deadline: Instant,
     dir: std::path::PathBuf,
@@ -370,6 +376,10 @@ fn h3_request_body_over_the_limit_gets_413() {
 }
 
 /// The CPU time this process has used, all threads.
+///
+/// Linux only: the idle CPU check reads `/proc/self/task`, which macOS does not
+/// have (#523).
+#[cfg(target_os = "linux")]
 fn process_cpu() -> Duration {
     let mut ts = libc::timespec {
         tv_sec: 0,
@@ -385,6 +395,7 @@ fn process_cpu() -> Duration {
 
 /// Hold still for one second and return the process CPU used, with the busiest
 /// threads' tick counts.
+#[cfg(target_os = "linux")]
 fn measure_idle() -> (Duration, Vec<(String, u64)>) {
     let before = process_cpu();
     let ticks_before = thread_ticks();
@@ -403,6 +414,7 @@ fn measure_idle() -> (Duration, Vec<(String, u64)>) {
 }
 
 /// Per-thread CPU ticks (user + system) from `/proc`, keyed by thread id.
+#[cfg(target_os = "linux")]
 fn thread_ticks() -> std::collections::HashMap<String, (String, u64)> {
     let mut out = std::collections::HashMap::new();
     for entry in std::fs::read_dir("/proc/self/task")
@@ -424,6 +436,14 @@ fn thread_ticks() -> std::collections::HashMap<String, (String, u64)> {
     out
 }
 
+/// WHY: an idle HTTP/3 request must not poll its stream on a timer; the relay
+/// parks on the connection waker.
+/// WHAT: one second with an idle connection, then one second with an open
+/// request, must add no measurable CPU and few stream polls.
+/// HOW: reads process and per-thread CPU from `/proc`, which Linux provides.
+/// macOS has no `/proc`, so this check is Linux only (#523). The rest of the
+/// suite runs on every Unix host.
+#[cfg(target_os = "linux")]
 #[test]
 fn h3_idle_request_uses_no_cpu() {
     let _serial = one_at_a_time();

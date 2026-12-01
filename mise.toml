@@ -1018,6 +1018,8 @@ run = 'echo "✓ WASM tests complete"'
 alias = "test-nostd-wasm-build"
 description = "Build foundation_nostd for WASM targets"
 run = """
+# Cranelift cannot emit wasm32; the mise env sets it for fast dev builds.
+export CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm
 echo "Building foundation_nostd for WASM (no_std)..."
 cargo build --package foundation_nostd --target wasm32-unknown-unknown --no-default-features
 echo "Building foundation_nostd for WASM (with std)..."
@@ -1049,6 +1051,8 @@ run = 'echo "✓ WASM tests complete"'
 [tasks."test:wasm:build"]
 description = "Build foundation_nostd for all WASM configurations"
 run = """
+# Cranelift cannot emit wasm32; the mise env sets it for fast dev builds.
+export CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm
 echo "Building foundation_nostd for WASM (no_std)..."
 cargo build --package foundation_nostd --target wasm32-unknown-unknown --no-default-features
 echo "Building foundation_nostd for WASM (with std)..."

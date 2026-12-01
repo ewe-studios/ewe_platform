@@ -6,6 +6,7 @@ mod dispatch;
 mod images;
 mod planner;
 mod release_tools;
+mod rustdoc_lock;
 
 #[cfg(feature = "cloudflare-objects")]
 mod cloudflare_objects;
