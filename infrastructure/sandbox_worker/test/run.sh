@@ -169,8 +169,7 @@ start_wrangler() {
 # Cargo prints one `---- <test> stdout ----` line for each failed test. The
 # harness reads them to rerun a test on a fresh Worker (issue #1409).
 failed_tests_in() {
-    # The self-test drives this reader; the fresh-Worker rerun fills it in.
-    :
+    sed -n 's/^---- \(.*\) stdout ----$/\1/p' "$1" | sort -u
 }
 
 # The harness self-test: the failed-test reader on a sample log.
@@ -233,13 +232,48 @@ fi
 
 export EWE_SANDBOX_WORKER_URL="${DEPLOYED_URL}"
 cd "${REPO_ROOT}"
-cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
-    e2e_cloudflare -- --nocapture --test-threads=1
+
+if [ "${LOCAL}" = "1" ]; then
+    # The local runtime binds the container input/output of an isolate to the
+    # first container Durable Object (#1409). A test that fails on that limit
+    # passes on a fresh Worker. Run the suite; rerun each failed test on its own
+    # fresh Worker.
+    suite_log="$(mktemp)"
+    set +e
+    cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
+        e2e_cloudflare -- --nocapture --test-threads=1 2>&1 | tee "${suite_log}"
+    suite_status="${PIPESTATUS[0]}"
+    set -e
+    if [ "${suite_status}" -ne 0 ]; then
+        failed_tests="$(failed_tests_in "${suite_log}")"
+        if [ -z "${failed_tests}" ]; then
+            rm -f "${suite_log}"
+            exit "${suite_status}"
+        fi
+        for test_name in ${failed_tests}; do
+            echo "rerun on a fresh Worker: ${test_name}"
+            kill "${WRANGLER_PID}" 2>/dev/null || true
+            wait "${WRANGLER_PID}" 2>/dev/null || true
+            start_wrangler
+            cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
+                "${test_name}" -- --exact --nocapture --test-threads=1
+        done
+    fi
+    rm -f "${suite_log}"
+else
+    cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
+        e2e_cloudflare -- --nocapture --test-threads=1
+fi
 
 # The restart scenario: create a sandbox, restart `wrangler dev` with the same
 # state directory, then check the exact outcome of the surviving or lost
 # sandbox (#917). It needs the local Worker, so a deploy run skips it.
 if [ "${LOCAL}" = "1" ] && [ "${KEEP_RUNNING}" = "0" ]; then
+    # The create must be the first container Durable Object of its isolate
+    # (#1409), so start a fresh Worker first.
+    kill "${WRANGLER_PID}" 2>/dev/null || true
+    wait "${WRANGLER_PID}" 2>/dev/null || true
+    start_wrangler
     restart_id_file="$(mktemp)"
     EWE_SANDBOX_RESTART_CREATE=1 \
         EWE_SANDBOX_RESTART_ID_FILE="${restart_id_file}" \
