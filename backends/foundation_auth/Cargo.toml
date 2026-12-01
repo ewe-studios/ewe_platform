@@ -13,6 +13,8 @@ keywords.workspace = true
 hex = { workspace = true, optional = true }
 foundation_core = { path = "../foundation_core", version = "0.0.24" }
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
+# The shared Signature Version 4 (SigV4) signer of the AWS KMS backend.
+foundation_infracore = { workspace = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false }
 foundation_db = { workspace = true }
 foundation_http = { path = "../foundation_http", version = "0.0.17", optional = true }
@@ -153,8 +155,9 @@ tempfile = "3"
 # code reads the injected clock instead of the real wall clock.
 foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
 foundation_testing = { path = "../foundation_testing" }
-# The KMS test-resource deployment (spec 92 feature 13).
-foundation_deployment = { path = "../foundation_deployment" }
+# The KMS test-resource deployments (spec 92 feature 13).
+foundation_deployment_aws = { workspace = true }
+foundation_deployment_gcp = { workspace = true }
 # The in-memory file system for the key-loading tests.
 foundation_nativeapis = { workspace = true, features = ["vfs"] }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }

@@ -10,7 +10,22 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The central deployment crate: the `Deployable` trait, the state store and the
+# shared KMS test types.
+foundation_deployment = { workspace = true }
+# The shared Signature Version 4 (SigV4) signer.
+foundation_infracore = { workspace = true }
+foundation_context = { workspace = true }
+foundation_db = { workspace = true }
+# `foundation_core::url::Uri` parses the endpoint.
 foundation_core = { workspace = true }
+# The HTTP client of the emulator and the live account.
+foundation_netio = { workspace = true, features = ["ssl", "multi"] }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The credentials of a deployment never sit in a plain `String`.
+zeroize = { workspace = true }
 
 # The KMS test-resource tests live in tests/kms/mod.rs.
 [[test]]

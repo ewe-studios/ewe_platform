@@ -32,14 +32,14 @@ use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::error::DeploymentError;
-use crate::provider_client::ProviderClient;
-use crate::traits::{BoxFuture, Deployable};
+use foundation_deployment::error::DeploymentError;
+use foundation_deployment::provider_client::ProviderClient;
+use foundation_deployment::providers::kms::KmsLayer;
+use foundation_deployment::traits::{BoxFuture, Deployable};
 
 use super::util::{
     free_port, hex_lower, read_error, read_text, run_process, wait_for_port,
 };
-use super::KmsLayer;
 
 /// The pinned localgcp release. It serves Cloud KMS over gRPC on the KMS port.
 const DEFAULT_RELEASE: &str = "0.6.0";
@@ -296,12 +296,8 @@ impl GcpKmsDeployment {
                 let token = live_token()?;
                 let right_id = unique_key("ewe-live-test");
                 let wrong_id = unique_key("ewe-live-test-wrong");
-                if let Err(error) = self
-                    .create_live_keys(&client.http_client, &token, &right_id, &wrong_id)
-                    .await
-                {
-                    return Err(error);
-                }
+                self.create_live_keys(&client.http_client, &token, &right_id, &wrong_id)
+                    .await?;
                 (
                     LIVE_ENDPOINT.to_string(),
                     token,
@@ -990,7 +986,7 @@ async fn rest_request(
 struct RawCodec;
 
 impl Codec for RawCodec {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "proto"
     }
 

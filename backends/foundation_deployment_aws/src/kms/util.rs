@@ -1,16 +1,16 @@
 //! Shared helpers for the KMS test-resource deployments.
 //!
-//! WHY: Both providers wait for a service, read small JSON answers and make a
-//! free local port. These steps are the same, so they live once here.
+//! WHY: The provider waits for moto, reads small JSON answers and makes a free
+//! local port.
 //!
-//! WHAT: A free-port helper, a bounded HTTP wait, a TCP wait, and small body
-//! readers that never load a whole error body.
+//! WHAT: A free-port helper, a bounded HTTP wait, and small body readers that
+//! never load a whole error body.
 //!
 //! HOW: The waits read the clock and the timer from the `Ctx` of the caller.
 //! The process calls (`docker`, `curl`, `kill`) are blocking boundaries of a
 //! deployment, never core logic.
 
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::time::Duration;
 
 use foundation_context::Ctx;
@@ -19,7 +19,7 @@ use foundation_netio::shared::client::body_reader::{
 };
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 
-use crate::error::DeploymentError;
+use foundation_deployment::error::DeploymentError;
 
 /// The most bytes of an error answer that a deployment reads (64 KiB).
 ///
@@ -36,18 +36,6 @@ pub fn free_port() -> Result<u16, DeploymentError> {
     Ok(listener.local_addr()?.port())
 }
 
-/// The lowercase hexadecimal text of `bytes`.
-#[must_use]
-pub fn hex_lower(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-
-    bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut out, byte| {
-            let _ = write!(out, "{byte:02x}");
-            out
-        })
-}
 
 /// Read a small success answer as lossy UTF-8 text.
 ///
@@ -95,36 +83,6 @@ pub async fn wait_for_http(
         if ctx.clock().now() >= deadline {
             return Err(DeploymentError::Generic(format!(
                 "the service at {url} did not answer in {}s",
-                timeout.as_secs()
-            )));
-        }
-        foundation_context::timer::sleep_for(poll, ctx).await;
-    }
-}
-
-/// Wait until the loopback port `port` accepts a TCP connection.
-///
-/// # Errors
-/// [`DeploymentError::Generic`] when the deadline passes first.
-pub async fn wait_for_port(
-    port: u16,
-    timeout: Duration,
-    poll: Duration,
-    ctx: &Ctx,
-) -> Result<(), DeploymentError> {
-    let deadline = ctx
-        .clock()
-        .now()
-        .checked_add(timeout)
-        .ok_or_else(|| DeploymentError::Generic("the readiness deadline is too far".to_string()))?;
-    let address = SocketAddr::from(([127, 0, 0, 1], port));
-    loop {
-        if TcpStream::connect_timeout(&address, Duration::from_millis(250)).is_ok() {
-            return Ok(());
-        }
-        if ctx.clock().now() >= deadline {
-            return Err(DeploymentError::Generic(format!(
-                "the service did not open port {port} in {}s",
                 timeout.as_secs()
             )));
         }

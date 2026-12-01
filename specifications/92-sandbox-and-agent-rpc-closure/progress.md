@@ -1389,13 +1389,19 @@ Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) a
 The emulator and live layers now use a `foundation_deployment` provider. A test
 never starts a service and never makes a key itself.
 
-- `providers::kms::AwsKmsDeployment` starts moto in a Docker container, makes
-  two keys with signed `SigV4` requests, and returns them as
+- `foundation_infracore::signer::SigV4` signs an AWS request. The module is
+  pure: the caller passes the request and the timestamp, and receives the
+  `Authorization` header and the signed date. One AWS documentation vector and
+  one KMS-shaped vector prove it.
+- `foundation_deployment_aws::kms::AwsKmsDeployment` starts moto in a Docker
+  container, makes two keys with the shared signer, and returns
   `AwsKmsTestResource`. `destroy` removes the container in the emulator layer,
   and schedules both keys for deletion in the live layer.
-- `providers::kms::GcpKmsDeployment` downloads the pinned localgcp release,
-  checks its sha256, starts it, and makes the key ring and two keys over gRPC.
-  The live layer uses the Cloud KMS REST API.
+- `foundation_deployment_gcp::kms::GcpKmsDeployment` downloads the pinned
+  localgcp release, checks its sha256, starts it, and makes the key ring and two
+  keys over gRPC. The live layer uses the Cloud KMS REST API.
+- `foundation_deployment` stays the central crate: the `Deployable` trait, the
+  state store, and the shared `KmsLayer` and `test_client`. It names no cloud.
 - The `foundation_auth` KMS tests consume the typed deployment. The live tests
   are behind the `kms-aws` and `kms-gcp` features. Without the feature a test
   prints its reason and returns.
@@ -1407,12 +1413,12 @@ The red step is the `kms_tests` target of `foundation_deployment` before the
 provider existed. The green step is the same target with moto and localgcp.
 
 Pull request #1489 carries the change. It also closes #1486: the localgcp
-provider now reaps the child that it started.
+provider now reaps the child that it started. It closes #1490: the SigV4 signer
+is shared from `foundation_infracore`.
 
-The red output of `cargo test -p foundation_deployment --profile uat --test kms_tests` was
-`E0432: unresolved import foundation_deployment::providers::kms`. The green run passed
-`aws_emulator_deployment_makes_and_removes_the_keys` and
-`gcp_emulator_deployment_makes_and_removes_the_keys` against moto and localgcp. The second red
-output was the missing `foundation_deployment` dependency of the test crates and the missing
-`with_credentials` and `with_token` builders. The green run passed `kms::aws_local`, the two
+The red output of the new crates was `E0432: unresolved import
+foundation_infracore::signer`, `foundation_deployment_aws::kms` and
+`foundation_deployment_gcp::kms`. The green run passed the AWS `get-vanilla`
+vector, the KMS-shaped vector, `aws_emulator_deployment_makes_and_removes_the_keys`,
+`gcp_emulator_deployment_makes_and_removes_the_keys`, `kms::aws_local`, the two
 live skip paths, and the `foundation_gcp_kms` gRPC test.

@@ -21,12 +21,12 @@ use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::error::DeploymentError;
-use crate::provider_client::ProviderClient;
-use crate::traits::{BoxFuture, Deployable};
+use foundation_deployment::error::DeploymentError;
+use foundation_deployment::provider_client::ProviderClient;
+use foundation_deployment::providers::kms::KmsLayer;
+use foundation_deployment::traits::{BoxFuture, Deployable};
 
-use super::util::{free_port, hex_lower, read_error, read_text, run_process, wait_for_http};
-use super::KmsLayer;
+use super::util::{free_port, read_error, read_text, run_process, wait_for_http};
 
 /// The default moto image, pinned by digest so a laptop run and a CI run use
 /// the same bytes. It is the image of `ci/local-services/docker-compose.yml`.
@@ -232,7 +232,7 @@ impl AwsKmsDeployment {
             Ok(key) => key,
             Err(error) => {
                 if let Some(service) = &service {
-                    let _ = self.stop_service(service);
+                    let _ = Self::stop_service(service);
                 }
                 return Err(error);
             }
@@ -244,7 +244,7 @@ impl AwsKmsDeployment {
             Ok(key) => key,
             Err(error) => {
                 if let Some(service) = &service {
-                    let _ = self.stop_service(service);
+                    let _ = Self::stop_service(service);
                 } else {
                     let _ = self
                         .schedule_deletion(&client.http_client, &endpoint, &credentials, &key_id, &ctx)
@@ -295,7 +295,7 @@ impl AwsKmsDeployment {
             return Ok(());
         };
         if let Some(service) = &state.service {
-            self.stop_service(service)?;
+            Self::stop_service(service)?;
         } else {
             let credentials = live_credentials()?;
             let http = &client.http_client;
@@ -369,7 +369,7 @@ impl AwsKmsDeployment {
         Ok((endpoint, test_credentials(), container))
     }
 
-    fn stop_service(&self, service: &ServiceState) -> Result<(), DeploymentError> {
+    fn stop_service(service: &ServiceState) -> Result<(), DeploymentError> {
         match service {
             ServiceState::Moto { container } => {
                 let output = run_process(
@@ -594,8 +594,6 @@ async fn aws_request(
     body: &str,
     ctx: &Ctx,
 ) -> Result<String, DeploymentError> {
-    use sha2::Digest as _;
-
     let uri = foundation_core::url::Uri::parse(endpoint)
         .map_err(|e| DeploymentError::Generic(format!("the AWS KMS endpoint {endpoint}: {e}")))?;
     let host_name = uri
@@ -607,47 +605,35 @@ async fn aws_request(
     };
     let url = format!("{}/", endpoint.trim_end_matches('/'));
     let now: chrono::DateTime<chrono::Utc> = ctx.clock().wall_now().into();
-    let amz_date = now.format("%Y%m%dT%H%M%SZ").to_string();
-    let date = now.format("%Y%m%d").to_string();
     let content_type = "application/x-amz-json-1.1";
-
-    let mut signed = vec![
-        ("content-type", content_type.to_string()),
-        ("host", host),
-        ("x-amz-date", amz_date.clone()),
-    ];
-    if let Some(token) = &credentials.session_token {
-        signed.push(("x-amz-security-token", token.as_str().to_string()));
-    }
-    signed.push(("x-amz-target", target.to_string()));
-    let canonical_headers = signed
-        .iter()
-        .map(|(name, value)| format!("{name}:{value}\n"))
-        .collect::<String>();
-    let signed_headers = signed
-        .iter()
-        .map(|(name, _)| *name)
-        .collect::<Vec<_>>()
-        .join(";");
-    let payload_hash = hex_lower(&sha2::Sha256::digest(body.as_bytes()));
-    let canonical_request =
-        format!("POST\n/\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}");
-    let scope = format!("{date}/{region}/kms/aws4_request");
-    let string_to_sign = format!(
-        "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
-        hex_lower(&sha2::Sha256::digest(canonical_request.as_bytes()))
-    );
-    let signature = signature(credentials.secret_key.as_str(), &date, region, &string_to_sign);
-    let authorization = format!(
-        "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed_headers}, Signature={signature}",
-        credentials.access_key.as_str()
-    );
+    let signed = foundation_infracore::signer::sign(
+        &foundation_infracore::signer::SigV4 {
+            service: "kms",
+            region,
+            host: &host,
+            method: "POST",
+            path: "/",
+            query: "",
+            headers: &[
+                ("content-type", content_type),
+                ("x-amz-target", target),
+            ],
+            body: body.as_bytes(),
+            timestamp: now,
+        },
+        &foundation_infracore::signer::Credentials {
+            access_key: credentials.access_key.as_str(),
+            secret_key: credentials.secret_key.as_str(),
+            session_token: credentials.session_token.as_deref().map(String::as_str),
+        },
+    )
+    .map_err(|e| DeploymentError::Generic(format!("the AWS KMS signature: {e}")))?;
 
     let mut request = PreparedRequestBuilder::post(&url)?
         .header("Content-Type".to_string(), content_type)
-        .header("X-Amz-Date".to_string(), amz_date)
+        .header("X-Amz-Date".to_string(), signed.amz_date)
         .header("X-Amz-Target".to_string(), target.to_string())
-        .header("Authorization".to_string(), authorization)
+        .header("Authorization".to_string(), signed.authorization)
         .body_text(body);
     if let Some(token) = &credentials.session_token {
         request = request.header("X-Amz-Security-Token".to_string(), token.as_str());
@@ -664,22 +650,4 @@ async fn aws_request(
             text.trim_end_matches('\n')
         )))
     }
-}
-
-/// The `SigV4` signature of a string-to-sign.
-fn signature(secret_key: &str, date: &str, region: &str, string_to_sign: &str) -> String {
-    use hmac::{Hmac, KeyInit as _, Mac as _};
-    use sha2::Sha256;
-
-    type HmacSha256 = Hmac<Sha256>;
-    let hmac = |key: &[u8], data: &[u8]| -> Vec<u8> {
-        let mut mac = HmacSha256::new_from_slice(key).expect("HMAC takes any key length");
-        mac.update(data);
-        mac.finalize().into_bytes().to_vec()
-    };
-    let k_date = hmac(format!("AWS4{secret_key}").as_bytes(), date.as_bytes());
-    let k_region = hmac(&k_date, region.as_bytes());
-    let k_service = hmac(&k_region, b"kms");
-    let k_signing = hmac(&k_service, b"aws4_request");
-    hex_lower(&hmac(&k_signing, string_to_sign.as_bytes()))
 }

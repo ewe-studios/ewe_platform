@@ -5178,9 +5178,11 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
- "foundation_deployment",
+ "foundation_deployment_aws",
+ "foundation_deployment_gcp",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_testing",
@@ -6218,10 +6220,8 @@ dependencies = [
  "bytes",
  "chrono",
  "derive_more",
- "flate2",
  "foundation_api_common",
  "foundation_compact",
- "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_db",
@@ -6229,26 +6229,31 @@ dependencies = [
  "foundation_netio",
  "futures-core",
  "futures-lite",
- "hmac 0.13.0",
  "http 1.5.0",
  "regex",
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "tar",
- "tempfile",
  "tracing",
  "tracing-subscriber",
  "tracing-test",
- "zeroize",
 ]
 
 [[package]]
 name = "foundation_deployment_aws"
 version = "0.0.1"
 dependencies = [
+ "chrono",
+ "foundation_context",
  "foundation_core",
+ "foundation_db",
+ "foundation_deployment",
+ "foundation_infracore",
+ "foundation_netio",
+ "serde",
+ "serde_json",
  "tempfile",
+ "zeroize",
 ]
 
 [[package]]
@@ -6375,8 +6380,20 @@ dependencies = [
 name = "foundation_deployment_gcp"
 version = "0.0.1"
 dependencies = [
+ "bytes",
+ "flate2",
+ "foundation_connectrpc",
+ "foundation_context",
  "foundation_core",
+ "foundation_db",
+ "foundation_deployment",
+ "foundation_netio",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
  "tempfile",
+ "zeroize",
 ]
 
 [[package]]
@@ -6509,7 +6526,7 @@ dependencies = [
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
- "foundation_deployment",
+ "foundation_deployment_gcp",
  "sha2 0.11.1",
  "tempfile",
 ]

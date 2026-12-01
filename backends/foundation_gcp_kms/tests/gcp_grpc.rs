@@ -12,15 +12,13 @@ use std::net::{SocketAddr, TcpStream};
 use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_auth::keystore::{
-    EnvelopeSealer, KeySealer, KeyStoreError, KmsBackend as _, SecretRef,
-};
+use foundation_auth::keystore::{EnvelopeSealer, KeySealer, KeyStoreError, SecretRef};
 use foundation_compact::crypto::SecureBytes;
 use foundation_context::Ctx;
 use foundation_core::env::Env;
 use foundation_core::valtron::valtron_test;
-use foundation_deployment::providers::kms::{test_client, GcpKmsDeployment};
-use foundation_deployment::Deployable as _;
+use foundation_deployment_gcp::kms::GcpKmsDeployment;
+use foundation_deployment_gcp::{test_client, Deployable as _};
 use foundation_gcp_kms::proto::google::cloud::kms::v1::{
     CryptoKey, GetCryptoKeyRequest,
 };
@@ -43,7 +41,7 @@ fn test_env(ctx: &Ctx) -> Env {
 
 /// A backend for the key `key_name` on the deployed emulator.
 fn backend_for(
-    deployed: &foundation_deployment::providers::kms::GcpKmsTestResource,
+    deployed: &foundation_deployment_gcp::kms::GcpKmsTestResource,
     key_name: &str,
 ) -> GcpKmsGrpcBackend {
     let config = GcpKmsGrpcConfig::new(deployed.endpoint())

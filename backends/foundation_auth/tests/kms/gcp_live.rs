@@ -16,12 +16,12 @@ use foundation_auth::keystore::kms::GcpKmsBackend;
 use foundation_auth::keystore::{EnvelopeSealer, KeySealer, KeyStoreError, SecretRef};
 use foundation_compact::crypto::SecureBytes;
 use foundation_core::valtron::valtron_test;
-use foundation_deployment::providers::kms::GcpKmsDeployment;
-use foundation_deployment::Deployable as _;
+use foundation_deployment_gcp::kms::GcpKmsDeployment;
+use foundation_deployment_gcp::Deployable as _;
 use foundation_netio::HttpClientBuilder;
 use futures_util::FutureExt as _;
 
-use crate::common::{deployment_client, test_ctx};
+use crate::common::test_ctx;
 
 /// The key encryption key (KEK) ID of both sealers. It is the same on purpose:
 /// the wrong-key case must reach the KMS, not stop at the sealer's own check.
@@ -58,7 +58,7 @@ async fn gcp_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     let location =
         std::env::var("GCP_LOCATION").unwrap_or_else(|_| "global".to_string());
     let dir = tempfile::tempdir().expect("a temporary directory");
-    let client = deployment_client(&dir);
+    let client = foundation_deployment_gcp::test_client(dir.path());
     let deployment = GcpKmsDeployment::live(project, location);
     let deployed = deployment
         .deploy(0, client.clone())

@@ -14,12 +14,12 @@ use std::time::Duration;
 use foundation_auth::keystore::kms::AwsKmsBackend;
 use foundation_auth::keystore::{EnvelopeSealer, KeySealer};
 use foundation_core::valtron::valtron_test;
-use foundation_deployment::providers::kms::AwsKmsDeployment;
-use foundation_deployment::Deployable as _;
+use foundation_deployment_aws::kms::AwsKmsDeployment;
+use foundation_deployment_aws::Deployable as _;
 use foundation_netio::HttpClientBuilder;
 use futures_util::FutureExt as _;
 
-use crate::common::{deployment_client, docker_available, test_ctx};
+use crate::common::{docker_available, test_ctx};
 
 /// The region of the emulator. moto uses the credential scope of the request.
 const REGION: &str = "us-east-1";
@@ -43,7 +43,7 @@ async fn aws_kms_local_seals_opens_and_refuses_a_wrong_key() {
         return;
     }
     let dir = tempfile::tempdir().expect("a temporary directory");
-    let client = deployment_client(&dir);
+    let client = foundation_deployment_aws::test_client(dir.path());
     let deployment = AwsKmsDeployment::emulator(REGION);
     let deployed = deployment
         .deploy(0, client.clone())

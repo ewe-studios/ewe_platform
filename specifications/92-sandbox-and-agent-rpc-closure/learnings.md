@@ -837,7 +837,19 @@ drives the future and its `wake` reaches the same consumer. A detached
   cache tests and the one-import test prove this: only the tests with two
   imports hung.
 
-## The KMS test resources belong in foundation_deployment (2026-12-01)
+## One signer, one provider crate per cloud (2026-12-01)
+
+- **A second signer is a second defect.** `foundation_auth` and the AWS
+  deployment provider each built the canonical request and the `SigV4` key
+  chain. `foundation_infracore::signer::SigV4` now holds the one definition. It
+  takes the service, region, host, method, path, query, headers, body and
+  timestamp, and returns the `Authorization` header and the signed date. The
+  `get-vanilla` vector of the AWS documentation and a KMS-shaped vector lock it.
+- **A central crate that names a cloud is not central.** `foundation_deployment`
+  keeps the `Deployable` trait, the state store and the shared KMS types. The
+  providers live in `foundation_deployment_aws` and `foundation_deployment_gcp`.
+  A consumer depends on the platform crate, and the platform crate depends on
+  the central one.
 
 - **A test that starts its own emulator hides a deployment gap.** The old moto
   test read `AWS_ENDPOINT_URL_KMS`, and the workflow started the container. The

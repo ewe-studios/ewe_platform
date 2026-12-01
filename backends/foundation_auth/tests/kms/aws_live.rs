@@ -13,12 +13,12 @@ use std::sync::Arc;
 use foundation_auth::keystore::kms::AwsKmsBackend;
 use foundation_auth::keystore::{EnvelopeSealer, KeySealer, KeyStoreError};
 use foundation_core::valtron::valtron_test;
-use foundation_deployment::providers::kms::AwsKmsDeployment;
-use foundation_deployment::Deployable as _;
+use foundation_deployment_aws::kms::AwsKmsDeployment;
+use foundation_deployment_aws::Deployable as _;
 use foundation_netio::HttpClientBuilder;
 use futures_util::FutureExt as _;
 
-use crate::common::{deployment_client, test_ctx};
+use crate::common::test_ctx;
 
 /// The key encryption key (KEK) ID of both sealers. It is the same on purpose:
 /// the wrong-key case must reach the KMS, not stop at the sealer's own check.
@@ -42,7 +42,7 @@ fn region() -> String {
 fn sealer(
     region: &str,
     key_id: &str,
-    deployed: &foundation_deployment::providers::kms::AwsKmsTestResource,
+    deployed: &foundation_deployment_aws::kms::AwsKmsTestResource,
     env: &foundation_core::env::Env,
     ctx: &foundation_context::Ctx,
 ) -> EnvelopeSealer {
@@ -68,7 +68,7 @@ async fn aws_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     }
     let region = region();
     let dir = tempfile::tempdir().expect("a temporary directory");
-    let client = deployment_client(&dir);
+    let client = foundation_deployment_aws::test_client(dir.path());
     let deployment = AwsKmsDeployment::live(region.clone());
     let deployed = deployment
         .deploy(0, client.clone())

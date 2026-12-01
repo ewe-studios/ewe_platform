@@ -6,6 +6,8 @@
 //! - `resources.rs` — (future) auto-generated resource types from the spec
 //!
 //! Note: Most providers have been moved to standalone `foundation_deployment_*` crates:
+//! - `foundation_deployment_aws` (the AWS KMS test resource)
+//! - `foundation_deployment_gcp` (the GCP Cloud KMS test resource)
 //! - `foundation_deployment_huggingface`
 //! - `foundation_deployment_cloudflare`
 //! - `foundation_deployment_flyio`

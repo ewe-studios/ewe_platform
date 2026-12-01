@@ -1,4 +1,4 @@
-//! The Signature Version 4 (SigV4) signer.
+//! The Signature Version 4 (`SigV4`) signer.
 //!
 //! The first test is the `get-vanilla` vector of the AWS documentation. The
 //! third test is the shape that the two KMS callers sign: a JSON `POST` with

@@ -10,7 +10,25 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The central deployment crate: the `Deployable` trait, the state store and the
+# shared KMS test types.
+foundation_deployment = { workspace = true }
+foundation_context = { workspace = true }
+foundation_db = { workspace = true }
+# The test runner of the emulator test.
 foundation_core = { workspace = true }
+# The HTTP client of the live account and the gRPC client of localgcp.
+foundation_netio = { workspace = true, features = ["ssl", "multi"] }
+foundation_connectrpc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The access token of a deployment never sits in a plain `String`.
+zeroize = { workspace = true }
+# The release archive of localgcp.
+sha2 = { workspace = true }
+tar = { workspace = true }
+flate2 = { workspace = true }
+bytes = "1"
 
 # The KMS test-resource tests live in tests/kms/mod.rs.
 [[test]]
