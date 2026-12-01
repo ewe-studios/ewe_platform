@@ -1281,6 +1281,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
  "futures-core",
@@ -1413,6 +1414,15 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "foundation_infracore"
+version = "0.0.1"
+dependencies = [
+ "chrono",
+ "hmac 0.13.0",
+ "sha2 0.11.1",
 ]
 
 [[package]]

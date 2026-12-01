@@ -1422,3 +1422,6 @@ foundation_infracore::signer`, `foundation_deployment_aws::kms` and
 vector, the KMS-shaped vector, `aws_emulator_deployment_makes_and_removes_the_keys`,
 `gcp_emulator_deployment_makes_and_removes_the_keys`, `kms::aws_local`, the two
 live skip paths, and the `foundation_gcp_kms` gRPC test.
+
+The KMS workflows now install the pinned protoc, as the Durable conformance job
+does. The nine nested lockfiles that depend on `foundation_auth` are regenerated.

@@ -873,3 +873,14 @@ drives the future and its `wake` reaches the same consumer. A detached
   the `Child`, so the killed localgcp stayed a zombie and `kill -0` kept succeeding. The
   provider now keeps the `Child` in a map and reaps it in `destroy`. A `Drop` on the last
   clone stops a process that a failed test left behind.
+
+- **A new shared crate makes every nested lockfile stale.** Adding
+  `foundation_infracore` to `foundation_auth` changed nine nested workspaces
+  that depend on it. `check-lockfiles` stops at the first stale lock, so one
+  failure hides the rest. Regenerate each one with `cargo metadata` in its
+  directory, as `scripts/ci/sync_release_tree.py` does, then run the task again.
+- **The pinned protoc checksum turns a corrupt download into a clear failure.**
+  The `Durable conformance` job downloaded the pinned `protoc-36.2` zip and its
+  sha256 did not match. The same step passed in `kms-gcp-local` in the same run,
+  and a fresh local download matches the pin. The guard failed closed on a
+  transient download; the step is unchanged.
