@@ -12,7 +12,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
-use std::task::{Context as TaskContext, Poll, Wake, Waker};
+use std::task::{Context as TaskContext, Poll, Waker};
 use std::time::Duration;
 
 use foundation_context::{Ctx, MonotonicClock};
@@ -33,21 +33,9 @@ const WATCHDOG: Duration = Duration::from_secs(2);
 /// A boxed producer append future.
 type AppendFuture = Pin<Box<dyn Future<Output = Result<AppendResult, ClientError>> + Send>>;
 
-/// A waker that does nothing. The test re-polls by hand.
-struct NoopWake;
-
-impl Wake for NoopWake {
-    fn wake(self: Arc<Self>) {}
-}
-
-fn noop_waker() -> Waker {
-    Arc::new(NoopWake).into()
-}
-
-/// Poll a future once with a no-op waker.
+/// Poll a future once with a no-op waker. The test re-polls by hand.
 fn poll_once(future: &mut AppendFuture) -> Poll<Result<AppendResult, ClientError>> {
-    let waker = noop_waker();
-    let mut cx = TaskContext::from_waker(&waker);
+    let mut cx = TaskContext::from_waker(Waker::noop());
     future.as_mut().poll(&mut cx)
 }
 
