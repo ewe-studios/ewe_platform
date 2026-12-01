@@ -38,7 +38,7 @@ fn repo_root() -> PathBuf {
         dir = dir
             .parent()
             .expect("the foundation_ci crate sits inside the workspace")
-            .to_owned();
+            .to_path_buf();
     }
 }
 
