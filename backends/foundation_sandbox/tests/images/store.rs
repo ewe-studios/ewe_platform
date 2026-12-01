@@ -194,3 +194,43 @@ fn snapshot_keeps_holes() {
     };
     assert_eq!(at(&source), at(&copy));
 }
+
+/// The sparse copy keeps the holes when the file system has no reflink.
+///
+/// The snapshot tries a reflink first. This test drives the path that a file
+/// system without reflink uses, so it proves the copy on a host where the
+/// reflink succeeds too (issue #1434).
+#[test]
+fn sparse_copy_keeps_holes() {
+    let (_store, dir, _ctx) = support::store("sparse");
+    let source = dir.path().join("source.ext4");
+    let size = 4 * 1024 * 1024_u64;
+    let mut file = std::fs::File::create(&source).expect("the source");
+    file.set_len(size).expect("the length");
+    file.seek(SeekFrom::Start(3 * 1024 * 1024))
+        .expect("the seek");
+    file.write_all(b"island").expect("the island");
+    file.flush().expect("the flush");
+    drop(file);
+    let copy = dir.path().join("copy.ext4");
+    match foundation_sandbox::native::host::sparse_copy_for_test(&source, &copy) {
+        Ok(()) => {}
+        // A file system that does not report data extents has no sparse copy.
+        Err(error) if error.kind() == std::io::ErrorKind::Unsupported => return,
+        Err(error) => panic!("the sparse copy: {error}"),
+    }
+    let source_blocks = std::fs::metadata(&source)
+        .expect("the source metadata")
+        .blocks();
+    let copy_blocks = std::fs::metadata(&copy)
+        .expect("the copy metadata")
+        .blocks();
+    assert!(
+        copy_blocks <= source_blocks + 2048,
+        "the sparse copy keeps the holes: source {source_blocks} blocks, copy {copy_blocks} blocks"
+    );
+    assert_eq!(
+        std::fs::read(&source).expect("the source"),
+        std::fs::read(&copy).expect("the copy")
+    );
+}
