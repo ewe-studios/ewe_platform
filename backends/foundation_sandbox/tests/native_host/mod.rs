@@ -221,14 +221,23 @@ fn wait_for_pid(path: &Path) -> u32 {
     }
 }
 
-/// Whether a process with `pid` exists.
+/// Whether a process with `pid` exists and is not a zombie.
+///
+/// `kill(pid, 0)` succeeds for a zombie, so it reports an ended process as
+/// live on a host whose init has not reaped the orphan yet (issue #1459). Read
+/// the kernel state and treat `Z` as ended.
 #[cfg(target_os = "linux")]
 fn process_exists(pid: u32) -> bool {
-    let Ok(pid) = libc::pid_t::try_from(pid) else {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
         return false;
     };
-    // SAFETY: signal 0 checks for the process and sends nothing.
-    unsafe { libc::kill(pid, 0) == 0 }
+    // The format is `pid (name) state ppid ...`, and the name can hold a space
+    // and a parenthesis, so the state follows the last `)`.
+    let Some(close) = stat.rfind(')') else {
+        return false;
+    };
+    let state = stat[close + 1..].split_whitespace().next().unwrap_or("");
+    state != "Z"
 }
 
 /// A Unix-socket HTTP server that reads a request and answers one response.
