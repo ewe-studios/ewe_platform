@@ -1406,6 +1406,9 @@ never starts a service and never makes a key itself.
 The red step is the `kms_tests` target of `foundation_deployment` before the
 provider existed. The green step is the same target with moto and localgcp.
 
+Pull request #1489 carries the change. It also closes #1486: the localgcp
+provider now reaps the child that it started.
+
 The red output of `cargo test -p foundation_deployment --profile uat --test kms_tests` was
 `E0432: unresolved import foundation_deployment::providers::kms`. The green run passed
 `aws_emulator_deployment_makes_and_removes_the_keys` and
