@@ -63,6 +63,22 @@ impl std::fmt::Display for TestEnvError {
 
 impl std::error::Error for TestEnvError {}
 
+/// The typed error for a QEMU operation on a platform without QEMU control.
+///
+/// QEMU Monitor control speaks over a Unix socket, so the `qemu_control`
+/// module is Unix-only. On other platforms the guest input and display
+/// helpers return this error instead of panicking.
+#[cfg(not(unix))]
+#[must_use]
+pub fn qemu_unavailable(container: &str, command: &str) -> TestEnvError {
+    TestEnvError::ExecFailed {
+        container: container.to_string(),
+        command: command.to_string(),
+        stderr: "QEMU control needs a Unix socket; use the Android (adb) or docker exec path"
+            .to_string(),
+    }
+}
+
 // ── Connection mode ──────────────────────────────────────────────────────
 
 #[derive(Debug, Clone)]
@@ -447,8 +463,9 @@ impl TestEnvironment {
     // ── Agentic: keyboard ───────────────────────────────────────────────
 
     /// Send a key press to the guest.
-    /// QEMU-backed (macOS/Windows): delegates to QMP/HMP monitor socket.
+    /// QEMU-backed (unix): delegates to QMP/HMP monitor socket.
     /// Android: uses `adb shell input keyevent`.
+    /// Other platforms return a typed error.
     pub fn key_press(&self, key: &str) -> Result<(), TestEnvError> {
         if self.is_android() {
             self.docker_exec
@@ -456,25 +473,36 @@ impl TestEnvironment {
             return Ok(());
         }
         // QEMU-backed: try QMP first
-        use crate::qemu_control::QemuController;
-        let ctrl = QemuController::auto();
-        let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
-            container: self.container.clone(),
-            command: "qemu_connect".into(),
-            stderr: e.to_string(),
-        })?;
-        let qk =
-            crate::qemu_control::Key::from_name(key).ok_or_else(|| TestEnvError::ExecFailed {
+        #[cfg(unix)]
+        {
+            use crate::qemu_control::QemuController;
+            let ctrl = QemuController::auto();
+            let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
                 container: self.container.clone(),
-                command: format!("key_press({key})"),
-                stderr: format!("unknown key: {key}"),
-            })?;
-        ctrl.send_key(&mut conn, qk)
-            .map_err(|e| TestEnvError::ExecFailed {
-                container: self.container.clone(),
-                command: format!("send_key({key})"),
+                command: "qemu_connect".into(),
                 stderr: e.to_string(),
-            })
+            })?;
+            let qk = crate::qemu_control::Key::from_name(key).ok_or_else(|| {
+                TestEnvError::ExecFailed {
+                    container: self.container.clone(),
+                    command: format!("key_press({key})"),
+                    stderr: format!("unknown key: {key}"),
+                }
+            })?;
+            ctrl.send_key(&mut conn, qk)
+                .map_err(|e| TestEnvError::ExecFailed {
+                    container: self.container.clone(),
+                    command: format!("send_key({key})"),
+                    stderr: e.to_string(),
+                })
+        }
+        #[cfg(not(unix))]
+        {
+            Err(qemu_unavailable(
+                &self.container,
+                &format!("key_press({key})"),
+            ))
+        }
     }
 
     /// Type text into the guest.
@@ -484,19 +512,29 @@ impl TestEnvironment {
                 .exec(&format!("adb -e shell input text '{text}'"))?;
             return Ok(());
         }
-        use crate::qemu_control::QemuController;
-        let ctrl = QemuController::auto();
-        let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
-            container: self.container.clone(),
-            command: "qemu_connect".into(),
-            stderr: e.to_string(),
-        })?;
-        ctrl.type_text(&mut conn, text)
-            .map_err(|e| TestEnvError::ExecFailed {
+        #[cfg(unix)]
+        {
+            use crate::qemu_control::QemuController;
+            let ctrl = QemuController::auto();
+            let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
                 container: self.container.clone(),
-                command: format!("type_text({text})"),
+                command: "qemu_connect".into(),
                 stderr: e.to_string(),
-            })
+            })?;
+            ctrl.type_text(&mut conn, text)
+                .map_err(|e| TestEnvError::ExecFailed {
+                    container: self.container.clone(),
+                    command: format!("type_text({text})"),
+                    stderr: e.to_string(),
+                })
+        }
+        #[cfg(not(unix))]
+        {
+            Err(qemu_unavailable(
+                &self.container,
+                &format!("type_text({text})"),
+            ))
+        }
     }
 
     /// Send a key combo (e.g. ctrl+alt+delete).
@@ -510,19 +548,29 @@ impl TestEnvironment {
                 .exec(&format!("adb -e shell input keyevent --longpress {combo}"))?;
             return Ok(());
         }
-        use crate::qemu_control::QemuController;
-        let ctrl = QemuController::auto();
-        let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
-            container: self.container.clone(),
-            command: "qemu_connect".into(),
-            stderr: e.to_string(),
-        })?;
-        ctrl.key_combo(&mut conn, modifier, keys)
-            .map_err(|e| TestEnvError::ExecFailed {
+        #[cfg(unix)]
+        {
+            use crate::qemu_control::QemuController;
+            let ctrl = QemuController::auto();
+            let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
                 container: self.container.clone(),
-                command: format!("key_combo({modifier}+{keys:?})"),
+                command: "qemu_connect".into(),
                 stderr: e.to_string(),
-            })
+            })?;
+            ctrl.key_combo(&mut conn, modifier, keys)
+                .map_err(|e| TestEnvError::ExecFailed {
+                    container: self.container.clone(),
+                    command: format!("key_combo({modifier}+{keys:?})"),
+                    stderr: e.to_string(),
+                })
+        }
+        #[cfg(not(unix))]
+        {
+            Err(qemu_unavailable(
+                &self.container,
+                &format!("key_combo({modifier}+{keys:?})"),
+            ))
+        }
     }
 
     // ── Agentic: mouse ──────────────────────────────────────────────────
@@ -537,19 +585,29 @@ impl TestEnvironment {
                 .exec(&format!("adb -e shell input tap {px} {py}"))?;
             return Ok(());
         }
-        use crate::qemu_control::QemuController;
-        let ctrl = QemuController::auto();
-        let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
-            container: self.container.clone(),
-            command: "qemu_connect".into(),
-            stderr: e.to_string(),
-        })?;
-        ctrl.mouse_move_abs(&mut conn, x, y)
-            .map_err(|e| TestEnvError::ExecFailed {
+        #[cfg(unix)]
+        {
+            use crate::qemu_control::QemuController;
+            let ctrl = QemuController::auto();
+            let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
                 container: self.container.clone(),
-                command: format!("mouse_move({x},{y})"),
+                command: "qemu_connect".into(),
                 stderr: e.to_string(),
-            })
+            })?;
+            ctrl.mouse_move_abs(&mut conn, x, y)
+                .map_err(|e| TestEnvError::ExecFailed {
+                    container: self.container.clone(),
+                    command: format!("mouse_move({x},{y})"),
+                    stderr: e.to_string(),
+                })
+        }
+        #[cfg(not(unix))]
+        {
+            Err(qemu_unavailable(
+                &self.container,
+                &format!("mouse_move({x},{y})"),
+            ))
+        }
     }
 
     /// Click at current mouse position.
@@ -581,19 +639,26 @@ impl TestEnvironment {
             return Ok(output.stdout);
         }
         // QEMU: screendump PPM → convert to PNG
-        use crate::qemu_control::QemuController;
-        let ctrl = QemuController::auto();
-        let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
-            container: self.container.clone(),
-            command: "qemu_connect".into(),
-            stderr: e.to_string(),
-        })?;
-        ctrl.screendump_png(&mut conn)
-            .map_err(|e| TestEnvError::ExecFailed {
+        #[cfg(unix)]
+        {
+            use crate::qemu_control::QemuController;
+            let ctrl = QemuController::auto();
+            let mut conn = ctrl.connect().map_err(|e| TestEnvError::ExecFailed {
                 container: self.container.clone(),
-                command: "screendump_png".into(),
+                command: "qemu_connect".into(),
                 stderr: e.to_string(),
-            })
+            })?;
+            ctrl.screendump_png(&mut conn)
+                .map_err(|e| TestEnvError::ExecFailed {
+                    container: self.container.clone(),
+                    command: "screendump_png".into(),
+                    stderr: e.to_string(),
+                })
+        }
+        #[cfg(not(unix))]
+        {
+            Err(qemu_unavailable(&self.container, "screenshot_png"))
+        }
     }
 
     // ── Agentic: launch ─────────────────────────────────────────────────
