@@ -53,13 +53,13 @@ use foundation_netio::HttpClientBuilder;
 
 use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{
-    ChildProcess, HostConfig, HostFs, ProcessExit, ProcessSpawner, ProcessSpec, SandboxHost,
-    SlaveConnector,
-};
+#[cfg(unix)]
+use crate::shared::host::{ChildProcess, ProcessExit, ProcessSpawner, ProcessSpec};
+use crate::shared::host::{HostConfig, HostFs, SandboxHost, SlaveConnector};
 use crate::shared::ids::DriverId;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::GuestArch;
+#[cfg(unix)]
 use crate::shared::BoxFuture;
 
 /// The host file system behind [`HostFs`].
@@ -323,9 +323,16 @@ fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
     {
         use std::os::fd::AsRawFd as _;
 
-        // `SEEK_DATA` and `SEEK_HOLE` are 3 and 4 on Linux and macOS.
+        // The two calls have different numbers on the two systems: Linux
+        // uses `SEEK_DATA = 3` and `SEEK_HOLE = 4`; macOS uses the reverse.
+        #[cfg(target_os = "linux")]
         const SEEK_DATA: libc::c_int = 3;
+        #[cfg(target_os = "linux")]
         const SEEK_HOLE: libc::c_int = 4;
+        #[cfg(target_os = "macos")]
+        const SEEK_DATA: libc::c_int = 4;
+        #[cfg(target_os = "macos")]
+        const SEEK_HOLE: libc::c_int = 3;
         let too_large = || {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -348,9 +355,18 @@ fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
             }
             // SAFETY: the same open descriptor and a valid extent offset.
             let hole = unsafe { libc::lseek(source.as_raw_fd(), data, SEEK_HOLE) };
-            if hole < 0 {
-                return Err(std::io::Error::last_os_error());
-            }
+            let hole = if hole < 0 {
+                let error = std::io::Error::last_os_error();
+                if error.raw_os_error() == Some(libc::ENXIO) {
+                    // macOS reports no hole after the last data extent. The
+                    // extent runs to the end of the file.
+                    libc::off_t::try_from(size).map_err(|_| too_large())?
+                } else {
+                    return Err(error);
+                }
+            } else {
+                hole
+            };
             let data = u64::try_from(data).map_err(|_| too_large())?;
             let hole = u64::try_from(hole).map_err(|_| too_large())?;
             if hole <= data {
