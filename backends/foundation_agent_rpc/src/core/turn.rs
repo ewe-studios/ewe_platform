@@ -12,9 +12,21 @@
 //! wait.
 
 use std::pin::Pin;
+#[cfg(not(feature = "loom"))]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(not(feature = "loom"))]
+use std::sync::Mutex;
 use std::task::{Context, Poll, Waker};
+
+// The `loom` feature replaces the sync primitives so the model check can
+// explore the register/fire interleavings (issue #1473). A normal build uses
+// std. It is one crate's feature, not a global `--cfg loom`, so dependencies
+// that hook loom in their own tests never build without loom.
+#[cfg(feature = "loom")]
+use loom::sync::atomic::{AtomicBool, Ordering};
+#[cfg(feature = "loom")]
+use loom::sync::Mutex;
 
 use foundation_ai::agentic::{
     TextDelivery, TurnDeliveryStream, TurnEvent as ModelTurnEvent, TurnSummary,
