@@ -429,8 +429,8 @@ impl Default for NativeProcessSpawner {
 /// virtual machine (VM) or a container, so it is not a dead parent.
 #[cfg(unix)]
 #[must_use]
-pub fn parent_is_gone(_spawner: libc::pid_t, current_parent: libc::pid_t) -> bool {
-    current_parent == 1
+pub fn parent_is_gone(spawner: libc::pid_t, current_parent: libc::pid_t) -> bool {
+    current_parent != spawner
 }
 
 #[cfg(unix)]
