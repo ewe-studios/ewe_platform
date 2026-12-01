@@ -1379,6 +1379,11 @@ pub fn vsock(plan: &FcPlan) -> Vsock {
 ///
 /// The TAP device already exists in the private namespace, so Firecracker attaches it
 /// by name.
+///
+/// The request leaves `mtu` unset. Firecracker 1.15.0, the pinned and minimum
+/// version, rejects the unknown `mtu` field with status 400 (issue #1446). The
+/// guest-network helper sets the TAP MTU, and the guest interface keeps its
+/// default.
 #[must_use]
 pub fn network_interface(plan: &FcPlan) -> Option<NetworkInterface> {
     let network = plan.network.as_ref()?;
@@ -1386,7 +1391,6 @@ pub fn network_interface(plan: &FcPlan) -> Option<NetworkInterface> {
         iface_id: network.interface.clone(),
         host_dev_name: network.tap.clone(),
         guest_mac: Some(network.guest_mac_address()),
-        mtu: Some(i64::try_from(network.mtu).unwrap_or(i64::MAX)),
         ..NetworkInterface::default()
     })
 }
