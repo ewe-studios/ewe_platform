@@ -1436,3 +1436,24 @@ The core, HTTP and CI group is done in PR #1494:
 #1491 is a new low issue: a filtered run of the publication tests fails one test under
 parallel execution. It passes with one thread and in the full suite. The other #1254 paths
 stay with #453.
+
+## Work queue after the current set (2026-12-01)
+
+The owner asked to schedule the remaining work after the current set. The order is:
+
+1. Land the open changes: PR #1436 (the demo and the sandbox end-to-end fixes), feature 15
+   (#1488, #1492, #1494), feature 13 (#1489, now with #1490) and the Cloudflare crate
+   grouping. The owner merges.
+2. Close the fixed issues when their pull requests merge: #984, #622, #1270, #1304, #1409,
+   #1432, #1433, #1439, #1443, #1445, #1446, #1455, #1457, #1463, #1478, #708, #1490 and
+   #1486.
+3. The rest of the high set: the #1254 paths in the authentication, boringtun, proxy,
+   wireguard, keychain, ui_gpu, sandbox_worker and cf-login-app crates. They stay tracked by
+   #453.
+4. Feature 14: #1223, the TLS HTTP/2 client for the agent RPC. It unblocks feature 07.
+5. Operations: #1481 (one wrangler version) and #1482 (a scheduled demo probe).
+6. The Key Management Service follow-ups: #1483, #1484, #1485 and #1487.
+7. Test hygiene: #1491 and #1493.
+8. #447 waits for an upstream release. Check it when deno or libsql updates.
+
+Features 07, 08 and 09 need the owner's explicit approval before implementation.
