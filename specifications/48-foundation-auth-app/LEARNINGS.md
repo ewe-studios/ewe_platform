@@ -78,3 +78,8 @@ New crates are ONLY:
 - Dynamic client registration — deferred
 - FedCM — browser-native, pass-through, deferred
 
+
+## Cloudflare demo review
+
+The existing Cloudflare login example uses D1 for password accounts. The social login server uses an in-memory callback store.
+The demo needs a persistent callback store and a passwordless email service.
