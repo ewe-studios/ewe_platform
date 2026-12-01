@@ -24,9 +24,11 @@
 //! non-blocking attempt avoids a deadlock with a Cargo process that holds some
 //! of the locks.
 //!
-//! LIMIT: a doc-test that starts its own Cargo build in the same target waits
-//! for the shared lock that its wrapper holds (#1463). Keep such coverage in an
-//! integration test.
+//! LIMIT: a doc-test that starts a Cargo build in the same target deadlocks
+//! against the wrapper's locks (#1463). The wrapper watches its rustdoc child.
+//! When a nested Cargo or rustc process appears, it stops the run and answers
+//! a typed error at once, before the package timeout. Move such coverage to an
+//! integration test, which the wrapper does not cover.
 
 use std::{
     collections::BTreeSet,
@@ -34,18 +36,26 @@ use std::{
     ffi::{OsStr, OsString},
     fs::{File, OpenOptions, TryLockError},
     path::{Path, PathBuf},
-    process::{Command, ExitCode},
+    process::{Command, ExitCode, ExitStatus},
     thread::sleep,
     time::{Duration, Instant},
 };
+#[cfg(unix)]
+use std::collections::HashMap;
 
 /// The real rustdoc path. The runner sets it, and its presence switches this
 /// binary into wrapper mode.
 pub const REAL_RUSTDOC: &str = "EWE_RUSTDOC_REAL";
 /// The longest wait for the build-unit locks, in seconds.
 pub const LOCK_TIMEOUT: &str = "EWE_RUSTDOC_LOCK_TIMEOUT_SECS";
+/// How often the wrapper checks its rustdoc child for a nested Cargo process,
+/// in milliseconds.
+pub const WATCH_POLL: &str = "EWE_RUSTDOC_WATCH_POLL_MS";
 /// The default lock wait when the runner does not set the timeout.
 pub const DEFAULT_LOCK_TIMEOUT_SECONDS: u64 = 600;
+/// The default nested-build poll interval, in milliseconds. Cargo reports a
+/// blocked lock within a second; 200 ms catches it well before a job timeout.
+pub const DEFAULT_WATCH_POLL_MILLIS: u64 = 200;
 /// The exit code when the locks cannot be taken in time.
 const LOCK_TIMEOUT_EXIT: u8 = 97;
 
@@ -86,7 +96,7 @@ pub fn run_entry() -> ExitCode {
             return ExitCode::from(LOCK_TIMEOUT_EXIT);
         }
     };
-    let code = run_rustdoc(&real, &args);
+    let code = run_doc_test(&real, &args);
     drop(locks);
     code
 }
@@ -117,10 +127,7 @@ fn toolchain_rustdoc() -> OsString {
 
 fn run_rustdoc(real: &OsStr, args: &[OsString]) -> ExitCode {
     match Command::new(real).args(args).status() {
-        Ok(status) => status
-            .code()
-            .and_then(|code| u8::try_from(code).ok())
-            .map_or(ExitCode::FAILURE, ExitCode::from),
+        Ok(status) => exit_code(status),
         Err(error) => {
             eprintln!(
                 "foundation-ci: cannot run rustdoc {}: {error}",
@@ -129,6 +136,165 @@ fn run_rustdoc(real: &OsStr, args: &[OsString]) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Map a child exit status to this wrapper's exit code.
+fn exit_code(status: ExitStatus) -> ExitCode {
+    status
+        .code()
+        .and_then(|code| u8::try_from(code).ok())
+        .map_or(ExitCode::FAILURE, ExitCode::from)
+}
+
+/// Run a doc-test and watch for a nested Cargo build.
+///
+/// WHY: a doc-test can start `cargo build` in the target that this wrapper
+/// locked. The nested build waits for the lock, the doc-test waits for the
+/// build, and the wrapper waits for rustdoc, so the job hangs until its
+/// timeout (issue #1463).
+///
+/// WHAT: the rustdoc child runs normally. When a nested `cargo` or `rustc`
+/// process appears under it, the wrapper stops the run and returns the lock
+/// error code with a message that names the conflict.
+///
+/// HOW: a process-table poll. The nested build is a descendant of the rustdoc
+/// child, and it stays alive while it waits for the lock, so one poll sees it.
+#[cfg(unix)]
+fn run_doc_test(real: &OsStr, args: &[OsString]) -> ExitCode {
+    let mut child = match Command::new(real).args(args).spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            eprintln!(
+                "foundation-ci: cannot run rustdoc {}: {error}",
+                Path::new(real).display()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    let poll = watch_poll();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return exit_code(status),
+            Ok(None) => {}
+            Err(error) => {
+                eprintln!("foundation-ci: cannot read the rustdoc status: {error}");
+                return ExitCode::FAILURE;
+            }
+        }
+        if let Some(table) = ProcessTable::read() {
+            if let Some((pid, name)) = table.nested_build(child.id()) {
+                let _ = kill_tree(child.id(), &table);
+                let _ = child.wait();
+                eprintln!(
+                    "foundation-ci: doc-test lock: the doc-test started a nested Cargo build \
+                     ({name}, pid {pid}) in the same target. It waits on the build inputs this \
+                     wrapper holds. Move that coverage to an integration test (issue #1463)."
+                );
+                return ExitCode::from(LOCK_TIMEOUT_EXIT);
+            }
+        }
+        sleep(poll);
+    }
+}
+
+/// Non-unix targets have no portable process table; run rustdoc directly.
+#[cfg(not(unix))]
+fn run_doc_test(real: &OsStr, args: &[OsString]) -> ExitCode {
+    run_rustdoc(real, args)
+}
+
+/// The nested-build poll interval, in milliseconds.
+fn watch_poll() -> Duration {
+    env::var(WATCH_POLL)
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|millis| *millis >= 10)
+        .map_or(
+            Duration::from_millis(DEFAULT_WATCH_POLL_MILLIS),
+            Duration::from_millis,
+        )
+}
+
+/// A snapshot of the process table: each process's parent and command.
+#[cfg(unix)]
+struct ProcessTable {
+    parent: HashMap<u32, u32>,
+    command: HashMap<u32, String>,
+}
+
+#[cfg(unix)]
+impl ProcessTable {
+    /// Read the process table from `ps`. Returns `None` when `ps` fails.
+    fn read() -> Option<Self> {
+        let output = Command::new("ps")
+            .args(["-axo", "pid=,ppid=,comm="])
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        let mut table = Self {
+            parent: HashMap::new(),
+            command: HashMap::new(),
+        };
+        for line in text.lines() {
+            let Some((pid, rest)) = line.trim_start().split_once(char::is_whitespace) else {
+                continue;
+            };
+            let Some((parent, command)) = rest.trim_start().split_once(char::is_whitespace) else {
+                continue;
+            };
+            let (Ok(pid), Ok(parent)) = (pid.parse::<u32>(), parent.parse::<u32>()) else {
+                continue;
+            };
+            table.parent.insert(pid, parent);
+            table.command.insert(pid, command.trim_start().to_owned());
+        }
+        Some(table)
+    }
+
+    /// The descendants of `root`, nearest first.
+    fn descendants(&self, root: u32) -> Vec<u32> {
+        let mut found = Vec::new();
+        let mut stack = vec![root];
+        while let Some(parent) = stack.pop() {
+            for (&pid, &ppid) in &self.parent {
+                if ppid == parent && pid != root && !found.contains(&pid) {
+                    found.push(pid);
+                    stack.push(pid);
+                }
+            }
+        }
+        found
+    }
+
+    /// The first descendant that runs Cargo or rustc.
+    fn nested_build(&self, root: u32) -> Option<(u32, String)> {
+        self.descendants(root).into_iter().find_map(|pid| {
+            let command = self.command.get(&pid)?;
+            let name = Path::new(command)
+                .file_name()
+                .and_then(OsStr::to_str)
+                .unwrap_or(command);
+            if name == "cargo" || name.starts_with("cargo-") || name == "rustc" {
+                Some((pid, command.clone()))
+            } else {
+                None
+            }
+        })
+    }
+}
+
+/// Stop the rustdoc child and every descendant it started.
+#[cfg(unix)]
+fn kill_tree(root: u32, table: &ProcessTable) -> std::io::Result<()> {
+    let mut command = Command::new("kill");
+    command.arg("-KILL");
+    for pid in table.descendants(root).into_iter().chain([root]) {
+        command.arg(pid.to_string());
+    }
+    command.status().map(|_| ())
 }
 
 /// Choose the real rustdoc from the environment.
