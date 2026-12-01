@@ -24,6 +24,8 @@ mod leak;
 #[cfg(not(target_arch = "wasm32"))]
 mod producer;
 #[cfg(not(target_arch = "wasm32"))]
+mod producer_outcomes;
+#[cfg(not(target_arch = "wasm32"))]
 mod property;
 #[cfg(not(target_arch = "wasm32"))]
 mod reader;

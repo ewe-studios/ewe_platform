@@ -376,6 +376,16 @@ impl Producer {
         self.lock().detached
     }
 
+    /// The number of completed tickets whose result no caller consumed.
+    ///
+    /// This is a diagnostic. The producer drops a completed result when its
+    /// caller is gone, so a healthy producer keeps this at zero after every
+    /// caller consumes or drops an append (issue #1478).
+    #[must_use]
+    pub fn retained_outcomes(&self) -> usize {
+        self.lock().outcomes.len()
+    }
+
     /// Append one message.
     ///
     /// The call waits at most `linger` for more appends and then sends the
