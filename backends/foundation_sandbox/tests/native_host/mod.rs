@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_core::env;
-use foundation_sandbox::native::host::{NativeConnector, NativeProcessSpawner};
+use foundation_sandbox::native::host::{parent_is_gone, NativeConnector, NativeProcessSpawner};
 use foundation_sandbox::shared::control::SlaveClient;
 use foundation_sandbox::shared::driver::SlaveEndpoint;
 use foundation_sandbox::shared::host::{HostConfig, ProcessSpawner, ProcessSpec, SlaveConnector};
@@ -56,6 +56,25 @@ fn spec(program: &str, args: &[&str], dir: &Path) -> ProcessSpec {
         kill_with_parent: true,
         extra_fds: Vec::new(),
     }
+}
+
+/// A parent at process identifier 1 is a live parent.
+///
+/// A micro virtual machine (VM) and a container start the slave as process
+/// identifier (PID) 1, so every child of the slave has parent PID 1. The
+/// parent-death guard must not read PID 1 as a dead parent (issue #1439).
+#[test]
+fn a_process_identifier_1_parent_is_alive() {
+    assert!(
+        !parent_is_gone(1, 1),
+        "a child of process identifier 1 keeps its live parent"
+    );
+    assert!(!parent_is_gone(42, 42), "an unchanged parent is alive");
+    assert!(
+        parent_is_gone(42, 1),
+        "a different parent means the spawner died"
+    );
+    assert!(parent_is_gone(42, 43));
 }
 
 #[test]

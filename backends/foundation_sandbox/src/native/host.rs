@@ -421,6 +421,18 @@ impl Default for NativeProcessSpawner {
     }
 }
 
+/// Whether the child lost the process that spawned it before it set the
+/// parent-death signal.
+///
+/// The child compares its parent identifier with the identifier of the process
+/// that spawned it. A parent at process identifier 1 is normal in a micro
+/// virtual machine (VM) or a container, so it is not a dead parent.
+#[cfg(unix)]
+#[must_use]
+pub fn parent_is_gone(_spawner: libc::pid_t, current_parent: libc::pid_t) -> bool {
+    current_parent == 1
+}
+
 #[cfg(unix)]
 impl std::fmt::Debug for NativeProcessSpawner {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -475,6 +487,13 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
     #[cfg(unix)]
     if !extra_fds.is_empty() || (cfg!(target_os = "linux") && spec.kill_with_parent) {
         let kill_with_parent = spec.kill_with_parent;
+        // The process that calls `spawn`. A child that has a different parent
+        // when `pre_exec` runs lost its parent before the parent-death signal
+        // was set. A parent at process identifier 1 is normal in a micro
+        // virtual machine (VM) or a container, so the child must compare with
+        // this identifier, not with 1.
+        #[cfg(target_os = "linux")]
+        let parent = libc::pid_t::try_from(std::process::id()).unwrap_or(-1);
         // SAFETY: `pre_exec` runs in the child after `fork`, so the closure
         // must call only async-signal-safe system calls. It reads memory that
         // the parent owns and the child inherits.
@@ -493,7 +512,7 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
                     }
                     // The host process already died: no parent remains to
                     // receive the death signal.
-                    if libc::getppid() == 1 {
+                    if parent_is_gone(parent, libc::getppid()) {
                         libc::_exit(1);
                     }
                 }

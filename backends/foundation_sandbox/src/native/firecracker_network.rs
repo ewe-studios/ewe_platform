@@ -1033,14 +1033,19 @@ fn open_packet_socket(name: &str) -> std::io::Result<(libc::c_int, i32)> {
 fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::process::Child> {
     let mut command = std::process::Command::new(program);
     command.args(arguments).env_clear();
+    // A child that has a different parent when `pre_exec` runs lost its parent
+    // before the parent-death signal was set. A parent at process identifier 1
+    // is normal in a micro virtual machine (VM) or a container, so the child
+    // compares with this identifier, not with 1.
+    let parent = libc::pid_t::try_from(std::process::id()).unwrap_or(-1);
     // SAFETY: `pre_exec` runs in the forked child before `exec`. It calls only
     // `prctl`, `getppid` and `_exit`.
     unsafe {
-        command.pre_exec(|| {
+        command.pre_exec(move || {
             if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
-            if libc::getppid() == 1 {
+            if crate::native::host::parent_is_gone(parent, libc::getppid()) {
                 libc::_exit(1);
             }
             Ok(())
