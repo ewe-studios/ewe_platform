@@ -1384,3 +1384,13 @@ documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
 
 Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
 (registrar supervision).
+## Issue #1475: an adapter park without a live wake (2026-12-01)
+
+- `DrivenStreamIterator::wake_send` reports `NotSupported` when single-thread
+  runnable work remains, not a `Successful` wake that no event fires.
+- The six adapters keep the `NotSupported` self-wake, so every `Pending` now has
+  a live wake.
+- Tests: `tests/valtron/park_wake.rs` proves the dead wake for
+  `into_future_stream` and `into_next_stream` over a re-drive budget of 0, 1, 8
+  and 100, and checks timer expiry and shutdown. `wait_redrive` and the DST seeds
+  stay green.
