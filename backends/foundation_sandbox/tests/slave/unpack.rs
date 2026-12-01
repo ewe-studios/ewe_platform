@@ -50,6 +50,7 @@ async fn write_archive(
     sessions: Arc<UnpackSessions>,
     root: PathBuf,
     bytes: usize,
+    written: Arc<AtomicU64>,
 ) -> SandboxResult<(u64, u64)> {
     let upload = sessions.begin(&root, "/", &options()).await?;
     let chunk = vec![0x5a_u8; CHUNK];
@@ -60,6 +61,9 @@ async fn write_archive(
             .chunk(upload.as_str(), offset, &chunk[..take])
             .await?;
         offset = offset.saturating_add(u64::try_from(take).unwrap_or(u64::MAX));
+        // The test prints this number when a writer does not end, so the
+        // stage of the stuck writer is visible.
+        written.store(offset, Ordering::SeqCst);
     }
     sessions.commit(upload.as_str(), offset).await
 }
@@ -75,6 +79,225 @@ fn wait_for(ctx: &Ctx, timeout: Duration, condition: impl Fn() -> bool) -> bool 
         std::thread::sleep(Duration::from_millis(10));
     }
     condition()
+}
+
+/// One unpack child as the failure report shows it.
+#[derive(Debug)]
+#[allow(dead_code, reason = "the failure report formats the whole value")]
+struct UnpackChild {
+    pid: u32,
+    comm: String,
+    /// The kernel state: `R` runs, `S` waits, `Z` ended.
+    state: String,
+    /// The kernel function that the child waits in, such as `pipe_read`.
+    wchan: String,
+    /// The child's standard input (its own read end of the input pipe).
+    input: String,
+    /// The child's standard output (its own write end of the output pipe).
+    output: String,
+}
+
+/// One test descriptor that points at a child input pipe.
+#[derive(Debug)]
+#[allow(dead_code, reason = "the failure report formats the whole value")]
+struct HeldPipe {
+    fd: i32,
+    target: String,
+    unread: u64,
+}
+
+/// One descriptor of another process that points at a child input pipe with a
+/// write-capable flag.
+#[derive(Debug)]
+#[allow(dead_code, reason = "the failure report formats the whole value")]
+struct PipeHolder {
+    pid: u32,
+    comm: String,
+    fd: i32,
+    flags: String,
+}
+
+/// The process state when a writer does not end.
+#[derive(Debug, Default)]
+struct UnpackState {
+    children: Vec<UnpackChild>,
+    held: Vec<HeldPipe>,
+    holders: Vec<PipeHolder>,
+}
+
+/// Collects the state that names why a child did not see the end of its input.
+///
+/// A child reads until its input pipe sees end of file. The pipe inode is the
+/// same for both ends, and its `/proc/self/fdinfo` size is the number of unread
+/// bytes. A descriptor in the test process or in another process that still
+/// holds a write-capable end keeps the child in `read`. The kernel state and
+/// the wait channel separate a lost wake from an open writer.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over /proc reads the children, the test descriptors and every other holder"
+)]
+fn unpack_state() -> UnpackState {
+    let mut state = UnpackState::default();
+    let mut inodes = Vec::new();
+    let mut children: Vec<u32> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir("/proc") {
+        for entry in entries.flatten() {
+            let Some(pid) = entry
+                .file_name()
+                .to_str()
+                .and_then(|text| text.parse::<u32>().ok())
+            else {
+                continue;
+            };
+            let comm = std::fs::read(format!("/proc/{pid}/comm"))
+                .map_or_default(|bytes| String::from_utf8_lossy(&bytes).trim().to_string());
+            if comm.contains("unpack_child") {
+                children.push(pid);
+            }
+        }
+    }
+    for &pid in &children {
+        let comm = std::fs::read(format!("/proc/{pid}/comm"))
+            .map_or_default(|bytes| String::from_utf8_lossy(&bytes).trim().to_string());
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+        let kernel_state = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().next())
+            .unwrap_or("?")
+            .to_string();
+        let wchan = std::fs::read_to_string(format!("/proc/{pid}/wchan"))
+            .map_or_default(|text| text.trim().to_string());
+        let link = |fd: u32| {
+            std::fs::read_link(format!("/proc/{pid}/fd/{fd}")).map_or_else(
+                |error| format!("<{error}>"),
+                |path| path.to_string_lossy().to_string(),
+            )
+        };
+        let input = link(0);
+        if let Some(inode) = input.strip_prefix("pipe:[") {
+            inodes.push(inode.trim_end_matches(']').to_string());
+        }
+        state.children.push(UnpackChild {
+            pid,
+            comm,
+            state: kernel_state,
+            wchan,
+            input,
+            output: link(1),
+        });
+    }
+    if inodes.is_empty() {
+        return state;
+    }
+    // The test process's own descriptors.
+    if let Ok(entries) = std::fs::read_dir("/proc/self/fd") {
+        for entry in entries.flatten() {
+            let Some(fd) = entry
+                .file_name()
+                .to_str()
+                .and_then(|text| text.parse::<i32>().ok())
+            else {
+                continue;
+            };
+            let Ok(link) = std::fs::read_link(entry.path()) else {
+                continue;
+            };
+            let link = link.to_string_lossy().to_string();
+            if let Some(inode) = link.strip_prefix("pipe:[") {
+                if inodes
+                    .iter()
+                    .any(|known| known == inode.trim_end_matches(']'))
+                {
+                    let unread = fdinfo_size(fd);
+                    state.held.push(HeldPipe {
+                        fd,
+                        target: link,
+                        unread,
+                    });
+                }
+            }
+        }
+    }
+    // Every other process: a leftover write-capable end keeps the child alive.
+    let self_pid = std::process::id();
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return state;
+    };
+    for entry in entries.flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|text| text.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if pid == self_pid || children.contains(&pid) {
+            continue;
+        }
+        let comm = std::fs::read(format!("/proc/{pid}/comm"))
+            .map_or_default(|bytes| String::from_utf8_lossy(&bytes).trim().to_string());
+        let Ok(fds) = std::fs::read_dir(format!("/proc/{pid}/fd")) else {
+            continue;
+        };
+        for fd in fds.flatten() {
+            let Some(number) = fd
+                .file_name()
+                .to_str()
+                .and_then(|text| text.parse::<i32>().ok())
+            else {
+                continue;
+            };
+            let Ok(link) = std::fs::read_link(fd.path()) else {
+                continue;
+            };
+            let link = link.to_string_lossy().to_string();
+            let Some(inode) = link.strip_prefix("pipe:[") else {
+                continue;
+            };
+            if !inodes
+                .iter()
+                .any(|known| known == inode.trim_end_matches(']'))
+            {
+                continue;
+            }
+            let flags = fdinfo_field(
+                std::path::Path::new(&format!("/proc/{pid}/fdinfo/{number}")),
+                "flags:",
+            )
+            .unwrap_or_default();
+            // The access mode is the low two bits: O_RDONLY is 0, O_WRONLY is
+            // 1 and O_RDWR is 2.
+            let writable = u32::from_str_radix(&flags, 8).is_ok_and(|value| value & 3 != 0);
+            if writable {
+                state.holders.push(PipeHolder {
+                    pid,
+                    comm: comm.clone(),
+                    fd: number,
+                    flags,
+                });
+            }
+        }
+    }
+    state
+}
+
+/// The number of unread bytes of a pipe descriptor in this process.
+fn fdinfo_size(fd: i32) -> u64 {
+    fdinfo_field(
+        std::path::Path::new(&format!("/proc/self/fdinfo/{fd}")),
+        "size:",
+    )
+    .and_then(|value| value.parse().ok())
+    .unwrap_or(0)
+}
+
+/// One field of a `fdinfo` file.
+fn fdinfo_field(path: &std::path::Path, name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    text.lines().find_map(|line| {
+        line.strip_prefix(name)
+            .map(|value| value.trim().to_string())
+    })
 }
 
 /// The writers park, so a queued task runs while the child reads nothing.
@@ -100,21 +323,24 @@ fn unpack_writes_park_on_a_slow_reader() {
     let failed = Arc::new(AtomicUsize::new(0));
     let first_bytes = Arc::new(AtomicU64::new(0));
     let progress = Arc::new(AtomicBool::new(false));
+    // The bytes that each writer sent, for the failure message.
+    let written: Vec<Arc<AtomicU64>> = (0..WRITERS).map(|_| Arc::new(AtomicU64::new(0))).collect();
 
     // The writers fill every task worker, then park on the full pipes.
-    for index in 0..WRITERS {
+    for (index, writer_progress) in written.iter().enumerate() {
         let sessions = Arc::clone(&sessions);
         let root = root.clone();
         let completed = Arc::clone(&completed);
         let failed = Arc::clone(&failed);
         let first_bytes = Arc::clone(&first_bytes);
+        let writer_written = Arc::clone(writer_progress);
         let bytes = if index == 0 {
             BIG_ARCHIVE
         } else {
             SMALL_ARCHIVE
         };
         send(from_future(async move {
-            match write_archive(sessions, root, bytes).await {
+            match write_archive(sessions, root, bytes, writer_written).await {
                 Ok((_, read)) => {
                     if index == 0 {
                         first_bytes.store(read, Ordering::SeqCst);
@@ -149,11 +375,37 @@ fn unpack_writes_park_on_a_slow_reader() {
     );
 
     // After the child drains, every writer completes.
+    let ended = wait_for(&ctx, Duration::from_secs(30), || {
+        completed.load(Ordering::SeqCst) + failed.load(Ordering::SeqCst) == WRITERS
+    });
+    let bytes_written: Vec<u64> = written
+        .iter()
+        .map(|value| value.load(Ordering::SeqCst))
+        .collect();
+    if !ended {
+        #[cfg(feature = "testing")]
+        eprintln!("the unpack sessions: {:?}", sessions.debug_sessions());
+        #[cfg(feature = "testing")]
+        eprintln!(
+            "the unpack commits that did not end: {:?}",
+            sessions.debug_commits()
+        );
+        let state = unpack_state();
+        eprintln!("the unpack child processes: {:?}", state.children);
+        eprintln!(
+            "the test descriptors that point at a child input: {:?}",
+            state.held
+        );
+        eprintln!(
+            "the other processes that hold a child input: {:?}",
+            state.holders
+        );
+    }
     assert!(
-        wait_for(&ctx, Duration::from_secs(30), || {
-            completed.load(Ordering::SeqCst) + failed.load(Ordering::SeqCst) == WRITERS
-        }),
-        "every writer ends"
+        ended,
+        "every writer ends: completed {}, failed {}, bytes {bytes_written:?}",
+        completed.load(Ordering::SeqCst),
+        failed.load(Ordering::SeqCst),
     );
     assert_eq!(failed.load(Ordering::SeqCst), 0, "no writer fails");
     assert_eq!(

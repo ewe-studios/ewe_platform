@@ -884,3 +884,19 @@ drives the future and its `wake` reaches the same consumer. A detached
   sha256 did not match. The same step passed in `kms-gcp-local` in the same run,
   and a fresh local download matches the pin. The guard failed closed on a
   transient download; the step is unchanged.
+
+## A parked adapter must not trust a wake that no event fires (2026-12-01)
+
+- `DrivenStreamIterator::wake_send` reported `Successful` when it armed the
+  output queue, the executor wake and the sleeper timer. Runnable engine work on
+  the same thread is none of these events. The engine runs only inside
+  `DrivenStreamIterator::next`. A parked consumer runs that work never, so on the
+  single-threaded engine the task parks forever (#1475).
+- The re-drive budget is not the fix. A spent budget parked the consumer on the
+  same dead wake. #1287 correctly removed the self-wake for the queue case.
+- The boundary now reports `NotSupported` when `single::has_runnable_work()` is
+  true. The adapters already self-wake on `NotSupported`, so they re-poll and run
+  the work. Every other state still arms a real event.
+- Test shape: the simulation engine, a producer parked on a readiness, and a
+  sibling task that stays runnable. A `Pending` with runnable work and no wake is
+  the defect.

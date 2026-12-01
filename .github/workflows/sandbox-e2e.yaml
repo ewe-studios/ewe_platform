@@ -201,13 +201,23 @@ jobs:
           install: false
 
       - name: Build the static slave program
+        env:
+          # The task needs the rustup toolchain, protoc and Docker. Do not let
+          # mise install every tool in mise.toml: those downloads are unused
+          # here, and a stale checksum in mise.lock stops the job.
+          MISE_AUTO_INSTALL: "0"
         run: |
           mise trust --yes mise.toml
+          # The build script of foundation_connectrpc runs protoc. Install that
+          # one tool; the other tools in mise.toml are not used here.
+          mise install protoc
           mise run sandbox:slave
 
       - name: Build the nested host image
         # Feature 11: one container that holds many micro virtual machines
         # (VMs). The image pins Firecracker, the kernel and the CI root image.
+        env:
+          MISE_AUTO_INSTALL: "0"
         run: |
           mise trust --yes mise.toml
           mise run sandbox:nested-image
@@ -219,6 +229,32 @@ jobs:
           EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent-slave-x86_64
           EWE_FIRECRACKER: /usr/local/bin/firecracker
         run: |
-          cargo test -p foundation_sandbox \
-            --features "cli testing slave docker firecracker" \
+          set -euo pipefail
+          features="cli testing slave docker firecracker"
+          # The helper runs as the plain runner user, with no file capability.
+          # A process that holds a capability may not create a user namespace:
+          # `unshare(CLONE_NEWUSER)` answers EPERM (run 46472307405). The helper
+          # makes a user and a network namespace instead, where it is root and
+          # holds CAP_NET_ADMIN and CAP_NET_RAW; that covers the TAP device, the
+          # packet socket and Firecracker itself. Do not grant a capability to
+          # the Firecracker program either: the exec of a binary that has
+          # associated capabilities clears the parent-death signal.
+          cargo test -p foundation_sandbox --features "$features" \
+            --profile uat --no-run
+          helper=target/uat/agent-fc-net
+          if [ ! -f "$helper" ]; then
+            cargo build -p foundation_sandbox --bin agent-fc-net \
+              --features "$features" --profile uat
+          fi
+          if [ ! -f "$helper" ]; then
+            echo "the agent-fc-net helper is missing: the guest network test cannot pass" >&2
+            exit 1
+          fi
+          # The helper must have no file capability: the capability check above
+          # is what fails otherwise.
+          if getcap "$helper" | grep -q .; then
+            echo "the agent-fc-net helper carries a capability; the user namespace cannot start" >&2
+            exit 1
+          fi
+          cargo test -p foundation_sandbox --features "$features" \
             --profile uat -- --nocapture

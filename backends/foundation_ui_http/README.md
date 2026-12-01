@@ -17,7 +17,7 @@ A frame is an encoded Foundation view or update.
 Todo enables the UI HTTP crate's `live-stream` feature for its feed.
 The count route itself uses the base view API. This excerpt shows the complete route function and its imports.
 
-~~~rust
+~~~rust,ignore
 use crate::TodoStore;
 use foundation_ui_http::{Response, ViewRequest};
 

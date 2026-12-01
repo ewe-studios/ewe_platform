@@ -605,7 +605,7 @@ async fn run_child(
     } = child;
     let result = {
         let joined = async {
-            let (_, _, input_result) = try_join3(
+            let ((), (), input_result) = try_join3(
                 drain(stdout, OutputStream::Stdout, output.as_ref()),
                 drain(stderr, OutputStream::Stderr, output.as_ref()),
                 async {

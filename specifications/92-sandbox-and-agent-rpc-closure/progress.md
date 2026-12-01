@@ -1409,8 +1409,9 @@ never starts a service and never makes a key itself.
 - The KMS workflows start no service themselves. The live workflow installs the
   AWS and Google Cloud command-line interfaces and injects the credentials.
 
-The red step is the `kms_tests` target of `foundation_deployment` before the
-provider existed. The green step is the same target with moto and localgcp.
+The red step is the three new crates before their signer and provider modules
+existed. The green step is those crates with moto and localgcp, then the two
+consumers.
 
 Pull request #1489 carries the change. It also closes #1486: the localgcp
 provider now reaps the child that it started. It closes #1490: the SigV4 signer
@@ -1425,3 +1426,14 @@ live skip paths, and the `foundation_gcp_kms` gRPC test.
 
 The KMS workflows now install the pinned protoc, as the Durable conformance job
 does. The nine nested lockfiles that depend on `foundation_auth` are regenerated.
+
+## Issue #1475: an adapter park without a live wake (2026-12-01)
+
+- `DrivenStreamIterator::wake_send` reports `NotSupported` when single-thread
+  runnable work remains, not a `Successful` wake that no event fires.
+- The six adapters keep the `NotSupported` self-wake, so every `Pending` now has
+  a live wake.
+- Tests: `tests/valtron/park_wake.rs` proves the dead wake for
+  `into_future_stream` and `into_next_stream` over a re-drive budget of 0, 1, 8
+  and 100, and checks timer expiry and shutdown. `wait_redrive` and the DST seeds
+  stay green.

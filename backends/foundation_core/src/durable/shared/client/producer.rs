@@ -223,7 +223,8 @@ impl ProducerBuilder {
                     next_ticket: 0,
                     outcomes: HashMap::new(),
                     wakers: HashMap::new(),
-                    flushing: false,
+                    leader: None,
+                    next_leader: 0,
                 }),
             }),
             handle: self.handle,
@@ -323,8 +324,10 @@ struct ProducerState {
     next_ticket: u64,
     outcomes: HashMap<u64, Result<AppendResult, ClientError>>,
     wakers: HashMap<u64, Waker>,
-    /// True while one caller drives the queue.
-    flushing: bool,
+    /// The generation of the caller that drives the queue, when there is one.
+    leader: Option<u64>,
+    /// The generation of the next leader role.
+    next_leader: u64,
 }
 
 /// One writer with a producer identifier, an epoch and a sequence.
@@ -606,8 +609,8 @@ impl Producer {
             let Some(ticket) = missing else {
                 break;
             };
-            if self.try_become_leader() {
-                self.run_flush().await;
+            if let Some(leader) = self.try_become_leader() {
+                self.run_flush(leader).await;
             } else {
                 self.wait_for(ticket).await;
             }
@@ -619,20 +622,30 @@ impl Producer {
     }
 
     /// Take the flusher role when no other caller drives the queue.
-    fn try_become_leader(&self) -> bool {
+    fn try_become_leader(&self) -> Option<FlushGuard<'_>> {
         let mut state = self.lock();
-        if state.flushing {
-            return false;
+        if state.leader.is_some() {
+            return None;
         }
-        state.flushing = true;
-        true
+        let token = state.next_leader;
+        state.next_leader = state.next_leader.wrapping_add(1);
+        state.leader = Some(token);
+        Some(FlushGuard {
+            producer: self,
+            token,
+            window: None,
+        })
     }
 
-    /// Wait until the ticket has an outcome.
+    /// Wait until the ticket has an outcome or no caller drives the queue.
+    ///
+    /// A freed leader role wakes the waiter. The waiter then takes the role and
+    /// sends the pending batch itself. Without that, a cancelled leader would
+    /// park the waiter forever.
     async fn wait_for(&self, ticket: u64) {
         futures_lite::future::poll_fn(|cx| {
             let mut state = self.lock();
-            if state.outcomes.contains_key(&ticket) {
+            if state.outcomes.contains_key(&ticket) || state.leader.is_none() {
                 return Poll::Ready(());
             }
             state.wakers.insert(ticket, cx.waker().clone());
@@ -642,20 +655,22 @@ impl Producer {
     }
 
     /// Drive the queue until it is empty.
-    async fn run_flush(&self) {
+    ///
+    /// `leader` frees the leader role when it drops, also when the caller
+    /// cancels this future. A cancelled send returns its batch to the queue.
+    /// The next leader sends that batch again with the same sequence.
+    async fn run_flush(&self, mut leader: FlushGuard<'_>) {
         let mut lingered = false;
         loop {
             {
                 let mut state = self.lock();
                 if state.detached {
                     let tickets = drain_pending(&mut state);
-                    state.flushing = false;
                     drop(state);
                     self.complete_error(tickets, &ClientError::Detached);
                     return;
                 }
                 if state.pending.is_empty() {
-                    state.flushing = false;
                     return;
                 }
             }
@@ -663,9 +678,7 @@ impl Producer {
                 if let Err(error) = self.wait_linger().await {
                     let tickets = {
                         let mut state = self.lock();
-                        let tickets = drain_pending(&mut state);
-                        state.flushing = false;
-                        tickets
+                        drain_pending(&mut state)
                     };
                     self.complete_error(tickets, &error);
                     return;
@@ -677,14 +690,15 @@ impl Producer {
                 self.take_window(&mut state)
             };
             if window.is_empty() {
-                let mut state = self.lock();
-                state.flushing = false;
                 return;
             }
-            let results = send_window(&self.handle, &self.shared.id, &window).await;
+            leader.window = Some(window);
+            let results = {
+                let window = leader.window.as_deref().unwrap_or(&[]);
+                send_window(&self.handle, &self.shared.id, window).await
+            };
+            let window = leader.window.take().expect("the in-flight window is set");
             if !self.apply_window(window, results) {
-                let mut state = self.lock();
-                state.flushing = false;
                 return;
             }
         }
@@ -997,7 +1011,6 @@ impl Producer {
         for ticket in waiting {
             outcomes.push((ticket, Err(ClientError::Conflict(message.clone()))));
         }
-        state.flushing = false;
         drop(state);
         self.complete_many(outcomes);
     }
@@ -1050,6 +1063,58 @@ impl Producer {
             groups.push(current);
         }
         groups
+    }
+}
+
+/// The role that lets one caller drive the queue.
+///
+/// The guard frees the role when it drops, also when the caller cancels the
+/// flush future. The guard also owns the window that is on the wire. A
+/// cancelled send returns the window to the front of the queue. The next leader
+/// sends it again with the same sequence. The server deduplicates a repeated
+/// sequence, so a cancelled flush neither duplicates a sequence nor leaves a
+/// gap.
+struct FlushGuard<'a> {
+    producer: &'a Producer,
+    /// The generation of this role. The guard never frees a later role.
+    token: u64,
+    /// The batches that are on the wire now, when a send runs.
+    window: Option<Vec<WireBatch>>,
+}
+
+impl Drop for FlushGuard<'_> {
+    fn drop(&mut self) {
+        let window = self.window.take();
+        let mut wakers = Vec::new();
+        {
+            let mut state = self.producer.lock();
+            if state.leader == Some(self.token) {
+                state.leader = None;
+                if let Some(window) = window {
+                    if state.detached {
+                        // A detached producer sends nothing more. Fail the
+                        // in-flight tickets like the pending ones.
+                        for batch in window {
+                            for ticket in batch.tickets {
+                                state.outcomes.insert(ticket, Err(ClientError::Detached));
+                            }
+                        }
+                    } else {
+                        // Send the window again with its sequences. A resend is
+                        // safe, because the server deduplicates the sequence.
+                        state.pending_bytes = state
+                            .pending_bytes
+                            .saturating_add(window.iter().map(|batch| batch.bytes).sum::<usize>());
+                        for batch in window.into_iter().rev() {
+                            state.pending.push_front(Queued::Prepared(batch));
+                        }
+                    }
+                }
+            }
+            // Every waiter may take the freed role.
+            wakers.extend(state.wakers.drain().map(|(_, waker)| waker));
+        }
+        wake_all(wakers);
     }
 }
 

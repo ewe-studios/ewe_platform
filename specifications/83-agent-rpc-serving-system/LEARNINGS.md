@@ -1374,3 +1374,24 @@ gives no run output. Issue [#1048](https://github.com/ewe-studios/ewe_platform/i
 affects the DST package on this master commit. Pull request [#1049](https://github.com/ewe-studios/ewe_platform/pull/1049)
 contains the workspace isolation fix. Issue [#908](https://github.com/ewe-studios/ewe_platform/issues/908)
 tracks the real-registry event-stream gap. Feature 00 T7 still needs live Cloudflare credentials.
+
+## Turn shutdown wake handshake (2026-12-01)
+
+`TurnShutdown::register` checked `is_fired()` before it took the waker mutex. A fire that
+ran between the check and the push drained an empty list. The pushed waker then stayed
+asleep. The registry aborted the session after the grace period, and the client got a
+dropped stream instead of `TurnFailed` (issue #1473).
+
+**The fix.** `register` takes the mutex first and checks the flag while it holds the mutex.
+`fire` sets the flag, then drains the list under the same mutex. Either the push happens
+before the drain, or the check sees the flag.
+
+**The proof.** A loom model in `tests/turn_shutdown_loom_tests.rs` runs `register` and
+`fire` on two threads. It failed on the old order and passes on the fix. The crate's
+`loom` feature swaps the sync types in `core::turn`, so a normal build uses std and does
+not compile loom.
+
+**The build trap.** A global `RUSTFLAGS="--cfg loom"` also builds every dependency with
+that cfg. A dependency that hooks loom in its own tests then fails, because loom is only a
+dev-dependency to it. `concurrent-queue` is one example. Use a crate feature named `loom`.
+It scopes the setting to this crate.

@@ -49,6 +49,10 @@ fn ctx_with(clock: &Arc<SimulatedClock>) -> Ctx {
 }
 
 #[test]
+#[allow(
+    clippy::arc_with_non_send_sync,
+    reason = "the simulated clock is single-threaded test state"
+)]
 fn the_engine_waits_for_the_nearest_sleeper_deadline() {
     let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
     let global: SharedTaskQueue = Arc::new(ConcurrentQueue::bounded(10));

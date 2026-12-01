@@ -20,11 +20,7 @@ fn common_reexport_is_same_type() {
     assert_eq!(limits.max_error_body, 64 * 1024);
 
     let from_deployment: deployment_common::BodyLimits = deployment_common::BodyLimits::default();
-    let same: foundation_api_common::BodyLimits = from_deployment;
-    assert_eq!(
-        same.max_error_body,
-        deployment_common::BodyLimits::default().max_error_body
-    );
+    let _: foundation_api_common::BodyLimits = from_deployment;
 
     let empty: foundation_api_common::Empty = deployment_common::Empty {
         data: std::collections::HashMap::new(),

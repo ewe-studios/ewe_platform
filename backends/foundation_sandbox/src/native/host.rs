@@ -248,6 +248,14 @@ impl HostFs for NativeFs {
         if reflink(from, to) {
             return Ok(());
         }
+        // A reflink needs a file system that supports it. A sparse copy keeps
+        // the holes on every file system that reports them, and it needs no
+        // extra right.
+        if sparse_copy(from, to).is_ok() {
+            return Ok(());
+        }
+        // The file system cannot report its holes, or the copy failed. A plain
+        // copy writes every byte, and it truncates the target first.
         let mut source = File::open(from).map_err(|error| io_error("clone_file", from, &error))?;
         let mut target = OpenOptions::new()
             .write(true)
@@ -290,6 +298,89 @@ impl HostFs for NativeFs {
             )
             .into())
         }
+    }
+}
+
+/// Copies the data extents of one file and leaves its holes as holes.
+///
+/// The kernel reports the extents with `SEEK_DATA` and `SEEK_HOLE`. A file
+/// system that does not report them returns an error, and the caller copies
+/// every byte instead.
+///
+/// # Errors
+/// The operating system error of the seek, the read or the write. A file
+/// system without extent reporting also gives an error.
+fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    use std::os::fd::AsRawFd as _;
+
+    // `SEEK_DATA` and `SEEK_HOLE` are 3 and 4 on Linux and macOS.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    const SEEK_DATA: libc::c_int = 3;
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    const SEEK_HOLE: libc::c_int = 4;
+
+    let mut source = File::open(from)?;
+    let size = source.metadata()?.len();
+    let mut target = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(to)?;
+    target.set_len(size)?;
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        let too_large = || {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "the file is too large for a sparse copy",
+            )
+        };
+        let mut offset = 0_u64;
+        while offset < size {
+            let start = libc::off_t::try_from(offset).map_err(|_| too_large())?;
+            // SAFETY: the descriptor is open, and the offsets come from the
+            // file's own length.
+            let data = unsafe { libc::lseek(source.as_raw_fd(), start, SEEK_DATA) };
+            if data < 0 {
+                let error = std::io::Error::last_os_error();
+                if error.raw_os_error() == Some(libc::ENXIO) {
+                    // The rest of the file is a hole.
+                    break;
+                }
+                return Err(error);
+            }
+            // SAFETY: the same open descriptor and a valid extent offset.
+            let hole = unsafe { libc::lseek(source.as_raw_fd(), data, SEEK_HOLE) };
+            if hole < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            let data = u64::try_from(data).map_err(|_| too_large())?;
+            let hole = u64::try_from(hole).map_err(|_| too_large())?;
+            if hole <= data {
+                // A file system that reports no progress would loop for ever.
+                break;
+            }
+            let length = hole - data;
+            source.seek(SeekFrom::Start(data))?;
+            target.seek(SeekFrom::Start(data))?;
+            let copied = std::io::copy(&mut (&mut source).take(length), &mut target)?;
+            if copied != length {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "the source ended before the extent did",
+                ));
+            }
+            offset = hole;
+        }
+        target.flush()?;
+        Ok(())
+    }
+    // Another target cannot report extents. The caller copies every byte.
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = (source, target);
+        Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
     }
 }
 
@@ -475,6 +566,13 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
     #[cfg(unix)]
     if !extra_fds.is_empty() || (cfg!(target_os = "linux") && spec.kill_with_parent) {
         let kill_with_parent = spec.kill_with_parent;
+        // The process that calls `spawn`. A child that has a different parent
+        // when `pre_exec` runs lost its parent before the parent-death signal
+        // was set. A parent at process identifier 1 is normal in a micro
+        // virtual machine (VM) or a container, so the child must compare with
+        // this identifier, not with 1.
+        #[cfg(target_os = "linux")]
+        let parent = libc::pid_t::try_from(std::process::id()).unwrap_or(-1);
         // SAFETY: `pre_exec` runs in the child after `fork`, so the closure
         // must call only async-signal-safe system calls. It reads memory that
         // the parent owns and the child inherits.
@@ -493,7 +591,7 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
                     }
                     // The host process already died: no parent remains to
                     // receive the death signal.
-                    if libc::getppid() == 1 {
+                    if libc::getppid() != parent {
                         libc::_exit(1);
                     }
                 }
