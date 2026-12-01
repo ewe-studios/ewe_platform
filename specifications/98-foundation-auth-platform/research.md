@@ -39,7 +39,7 @@ This document records research. The owner discussion proceeds one decision at a 
 | `foundation_auth` | API-only issuer behavior, provider sign-in, email proof, local accounts, and sessions across deployments. | The [issuer](../../backends/foundation_auth/src/server/idp_server.rs) and [provider tests](../../backends/foundation_auth/tests/integration/social_upstream/mod.rs) provide the starting point. It contains no screens or rendering. |
 | `foundation_auth_ui` | The intended owner of shared login screens and theme integration. It currently exports request and response types only. | The [current crate](../../backends/foundation_auth_ui/src/lib.rs) exports types. The legacy Cloudflare example consumes them and owns its own templates. |
 | `foundation_auth_admin` | A separate administration panel that consumes the issuer API. | The [provider administration handlers](../../backends/foundation_auth/src/server/handlers/provider_admin.rs) cover provider configuration. The reviewed checkout has no dedicated panel crate. |
-| Web and native rendering | How client-owned login presentation appears through each renderer. | The [web renderer](../../backends/foundation_wasm_ui/docs/theming.md) supports scoped themes. The [native integration crate](../../backends/foundation_ui_native/README.md) uses the repository name `foundation_ui_native`. |
+| Web and native rendering | How the shared login view uses each renderer and the supplied application theme. | The [web renderer](../../backends/foundation_wasm_ui/docs/theming.md) supports scoped themes. The [native integration crate](../../backends/foundation_ui_native/README.md) uses the repository name `foundation_ui_native`. |
 
 A theme controls presentation. Account identity, provider verification, and authorization decisions belong to the issuer.
 The review distinguishes a reusable login flow from the rendering and deployment choices that deliver it.
@@ -91,7 +91,8 @@ Source snapshot: `9dd331997e6`. This review reads the implementation and existin
 ## API contract and code generation research
 
 The shared issuer API must serve HTTP and ConnectRPC clients. OpenAPI describes HTTP operations.
-ConnectRPC uses Protobuf service definitions. The OpenAPI tooling and Protobuf definitions may need a shared contract.
+ConnectRPC uses Protobuf service definitions. OpenAPI or Swagger tooling can describe the HTTP side.
+The OpenAPI tooling and Protobuf definitions may need a shared contract.
 The owner has not selected the canonical source or generation direction.
 
 The repository provides two relevant examples: [OpenAPI support](../../backends/foundation_openapi/src/lib.rs) and [ConnectRPC code generation](../../backends/foundation_connectrpc/README.md#code-generation).
