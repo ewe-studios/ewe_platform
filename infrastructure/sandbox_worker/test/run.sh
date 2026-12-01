@@ -39,10 +39,15 @@ need() {
 
 # The tests that cargo reported as failed, one name each.
 #
-# Cargo prints one `---- <test> stdout ----` line for each failed test. The
-# harness reads them to rerun a test on a fresh Worker (issue #1409).
+# The suite runs with `--nocapture`, so cargo prints no `---- <test> stdout ----`
+# section. It prints the failed names under the final `failures:` line, and the
+# harness reads them to rerun each test on a fresh Worker (issue #1409).
 failed_tests_in() {
-    sed -n 's/^---- \(.*\) stdout ----$/\1/p' "$1" | sort -u
+    awk '
+        /^failures:$/ { in_failures = 1; next }
+        in_failures && /^    / { sub(/^    /, ""); print; next }
+        in_failures && NF == 0 { in_failures = 0 }
+    ' "$1" | sort -u
 }
 
 # The harness self-test: the failed-test reader on a sample log.
@@ -50,15 +55,23 @@ self_test() {
     local log expected actual
     log="$(mktemp)"
     cat > "${log}" <<'LOG'
----- e2e_cloudflare::e2e_cloudflare_stop stdout ----
-thread 'e2e_cloudflare::e2e_cloudflare_stop' panicked
----- e2e_cloudflare::e2e_cloudflare_no_internet stdout ----
-thread 'e2e_cloudflare::e2e_cloudflare_no_internet' panicked
----- e2e_cloudflare::e2e_cloudflare_stop stdout ----
-thread 'e2e_cloudflare::e2e_cloudflare_stop' panicked
+running 17 tests
+test e2e_cloudflare::e2e_cloudflare_acceptance ... ok
+test e2e_cloudflare::e2e_cloudflare_container_route ...
+thread 'e2e_cloudflare::e2e_cloudflare_container_route' panicked
+FAILED
+test e2e_cloudflare::e2e_cloudflare_list ... ok
+
+failures:
+
+failures:
+    e2e_cloudflare::e2e_cloudflare_container_route
+    e2e_cloudflare::e2e_cloudflare_no_internet
+
+test result: FAILED. 10 passed; 2 failed; 0 ignored; 0 measured; 5 filtered out; finished in 1.00s
 LOG
-    expected="e2e_cloudflare::e2e_cloudflare_no_internet
-e2e_cloudflare::e2e_cloudflare_stop"
+    expected="e2e_cloudflare::e2e_cloudflare_container_route
+e2e_cloudflare::e2e_cloudflare_no_internet"
     actual="$(failed_tests_in "${log}")"
     rm -f "${log}"
     if [ "${actual}" != "${expected}" ]; then
