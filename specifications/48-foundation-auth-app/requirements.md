@@ -299,7 +299,3 @@ full = ["native-server", "cf-worker"]
 ---
 
 _Created: 2026-06-16_
-
-## Cloudflare demonstration
-
-[Feature 13](features/13-cloudflare-login-demo/feature.md) proposes provider sign-in, passwordless email, and an administrator directory in a Durable Object.
