@@ -1384,3 +1384,17 @@ documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
 
 Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
 (registrar supervision).
+
+## Feature 15: the UI and dependency group (2026-12-01)
+
+The UI and dependency group of feature 15 is done. The microVM and host group stays with
+the other workers.
+
+| Issue | State | Evidence |
+|---|---|---|
+| #1270 | Fixed on master by `c7ab4d38f`; verified | The `ui_todo` job in run 46581790406 is green; strict Clippy exits 0 |
+| #1304 | Fixed; the Linux job installs the pinned CLI | A 0.2.126 CLI rejects a 0.2.130 module; a 0.2.130 CLI accepts it |
+| #622 | Fixed; the workaround is gone | `bindgen` 0.73.2 compiles with `prettyplease` 0.3 and `syn` 3 |
+| #447 | Open; the cause is fixed, the alerts need upstream releases | `cargo update --dry-run` uses Rust 1.98; `deno_tls` 0.247 pins `rustls` 0.23.40 |
+
+#447 stays open. Its last comment lists the pinned crates and the releases they need.
