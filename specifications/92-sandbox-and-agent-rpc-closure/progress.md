@@ -1384,3 +1384,15 @@ documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
 
 Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
 (registrar supervision).
+## Planned follow-ups (2026-12-01)
+
+Four features cover the known remaining work:
+
+| Feature | Priority | Closes |
+|---|---|---|
+| 11 Green the combined landing check set | high | #1473, #1474, #1475 (the first lint fix is `18e2b8b3b`) |
+| 12 Test and runner hygiene | medium | #1409, #1463, #1478 |
+| 13 Live AWS and GCP KMS tests | medium | #984 |
+| 14 A TLS HTTP/2 client for the agent RPC | medium | #1223; it unblocks feature 07 |
+
+Features 08 and 09 are unchanged and still unimplemented.
