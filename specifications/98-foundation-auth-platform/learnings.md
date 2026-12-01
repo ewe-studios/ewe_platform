@@ -7,3 +7,7 @@
 - The existing storage fixture exercises object storage. The launch also requires a provider callback after restart and a Cedar permission decision. [Runtime acceptance](discovery/05-runtime-acceptance.md)
 
 The [earlier research](research.md) preserves provider details, platform comparisons, and links to the original source evidence.
+
+A controlled provider permits repeatable callback failures. A live sign-in verifies the deployed provider registration and the resulting company session.
+
+Native and Workers test runners can call the same behavior scenarios. Each runner supplies drivers for its runtime.

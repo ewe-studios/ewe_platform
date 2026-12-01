@@ -44,6 +44,8 @@
 
 Keep the async issuer logic independent of request transport and native serving. Use the existing handler core where it supports this split. Move native adapter and password or passkey dependencies behind host or feature boundaries. Bind clock, entropy, outbound transport, stores and key sources at the host entry point. Use the Worker fetch transport on Wasm and the native transport in a container. Keep authorization and signing decisions in the issuer. [Handler core](../../../backends/foundation_auth/src/server/handlers/core.rs) · [Native serve adapter](../../../backends/foundation_auth/src/server/handlers/serve_adapter.rs) · [Wasm fetch transport](../../../backends/foundation_netio/src/wasm/mod.rs)
 
+The owner requires every trait operation in this specification that can wait to be async throughout its call chain. Use native Rust async functions or return a future or an async stream. Await work without blocking or polling in a loop. Use Valtron adapters to await its tasks and streams. Each operation has one async interface. A synchronous caller uses a Valtron bridge only at a host boundary that permits blocking. The host injects platform implementations through the typed context. A required implementation that is missing produces a typed error. [Project rules](../../../AGENTS.md) · [Valtron integration](../../../.agents/skills/rust-valtron-usage/SKILL.md)
+
 ```mermaid
 flowchart LR
     W[Worker routing] --> A[Issuer request adapter]
@@ -79,3 +81,7 @@ The existing DO key-value adapter inherits a read-then-delete fallback and lacks
 - Cleanup remains idempotent. A cleanup operation uses a backend TTL or a conditional delete to avoid removing a newer record.
 
 The pending-store interface and cleanup policy remain open. [Runtime acceptance](05-runtime-acceptance.md)
+
+The owner selects a new asynchronous trait and five interchangeable implementations.
+One shared executable specification covers memory, D1, Durable Object SQLite, libSQL, and Turso.
+The [feature plan](../features/01-pending-sign-in-store/feature.md) defines the proposed operations and test cases.
