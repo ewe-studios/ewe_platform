@@ -836,3 +836,16 @@ drives the future and its `wake` reaches the same consumer. A detached
   missing signal often needs a second cycle. The shared-layer test, the blob
   cache tests and the one-import test prove this: only the tests with two
   imports hung.
+- **A demo can answer 404 with `error code: 1042` while its Worker and version exist.**
+  The account had disabled the script's workers.dev route: the account interface reported
+  `"enabled": false`. The wrangler OAuth login cannot change the route with the account HTTP
+  interface; it answers "Method not allowed for this authentication scheme". A deploy with
+  `workers_dev = true` enables the route again, and the Worker secret survives the deploy.
+  Check the route first when the demo URL returns 404 and `wrangler tail` shows no request
+  (#1482).
+- **The container runs the slave of the tree that deploys it.** The image copies
+  `agent-slave`. Cross-build the slave for `x86_64-unknown-linux-musl` in the fix worktree,
+  then deploy. The proof on 2026-12-01 ran `uname -a`, and the answer named
+  `6.18.64-cloudflare-microvm`.
+- **`test/live.sh` refuses the installed wrangler.** `ci/sandbox.toml` pins 4.144.0 and the
+  workspace installs 4.168.0, so the live proof exits 2 before it deploys (#1481).

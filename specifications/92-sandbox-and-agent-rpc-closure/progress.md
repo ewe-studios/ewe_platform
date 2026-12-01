@@ -1401,3 +1401,20 @@ Feature 15 groups every open high-severity issue outside the authentication lane
 and sandbox host issues (#1432, #1433, #1439, #1443, #1445, #1446, #1455, #1457), the stream and
 UI issues (#1279, #1304, #1270), and the platform issues (#1254, #708, #622, #447). #1473 and
 #1475 are already fixed on the landing. #1468 and #1469 belong to the authentication lane.
+
+## The persistent demo restored (2026-12-01)
+
+The demo URL returned 404 with `error code: 1042`. The account had disabled the workers.dev
+route of `ewe-sandbox-demo`. A redeploy from the fix branch restored the route and built the
+fixed slave into the container image.
+
+The live proof passed at version `d45ee5d8`:
+
+- The page and `/api/probe` return 200.
+- A container sandbox answered `uname -a` with `6.18.64-cloudflare-microvm`.
+- A file write and read returned the same bytes.
+- One Workers AI turn answered "Ready.".
+- The sandbox is deleted, and the list is empty.
+
+Open from this work: #1481 (one wrangler version for the workspace and the live proof) and
+#1482 (a scheduled probe of the persistent demo).
