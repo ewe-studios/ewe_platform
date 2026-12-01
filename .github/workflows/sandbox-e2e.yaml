@@ -201,6 +201,11 @@ jobs:
           install: false
 
       - name: Build the static slave program
+        env:
+          # The task needs only the rustup toolchain and Docker. Do not let
+          # mise install every tool in mise.toml: those downloads are unused
+          # here, and a stale checksum in mise.lock stops the job.
+          MISE_AUTO_INSTALL: "0"
         run: |
           mise trust --yes mise.toml
           mise run sandbox:slave
@@ -208,6 +213,8 @@ jobs:
       - name: Build the nested host image
         # Feature 11: one container that holds many micro virtual machines
         # (VMs). The image pins Firecracker, the kernel and the CI root image.
+        env:
+          MISE_AUTO_INSTALL: "0"
         run: |
           mise trust --yes mise.toml
           mise run sandbox:nested-image
