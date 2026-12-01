@@ -1860,3 +1860,304 @@ retry budget is shared with the readiness wait through
 `SubstrateHandle::start_restarts`, so the phases do not each spend a full
 budget. Each attempt gets its own boot window; the old single create deadline
 must not consume the retry of the next start.
+
+## 30. A guest must mount `/proc` before it reads the kernel command line (2026-11-30)
+
+The master `sandbox-e2e` job failed every Firecracker test with `the substrate
+exited during the start (code Some(0))`. The console log ended with
+`agent-slave: no listen address` and `Kernel panic - not syncing: Attempted to
+kill init`. The slave runs as process identifier (PID) 1, reads
+`/proc/cmdline` to find `ewe.listen=vsock:1024`, and exits with code 64 before
+its boot duties mounted `/proc`. The initramfs holds empty `proc`, `sys`, `dev`
+and `run` directories, so the read failed.
+
+**Rule.** Resolve a value from the kernel command line after the kernel file
+systems are mounted. The mount must be idempotent: `EBUSY` and `EEXIST` are
+finished steps. A container skips the mount, because its runtime mounted the
+file systems and a second `/dev` mount hides the container devices.
+
+## 31. A user namespace maps the identifier from before the unshare (2026-11-30)
+
+`agent-fc-net` read `geteuid` and `getegid` after
+`unshare(CLONE_NEWUSER | CLONE_NEWNET)`, and wrote `0 65534 1` to
+`/proc/self/uid_map`. A new user namespace has no map, so the getters report
+the unmapped value 65534. The kernel refuses that map with `EPERM`, because an
+unprivileged caller may map only its own host identifier. The guest network
+never started. The whole report was `Operation not permitted (os error 1)`.
+
+**Rule.** Read the identifiers before the `unshare` call. Name the failed step
+in each helper error; a bare error number cannot say which call was refused.
+
+## 32. A copy chain must include the copy it documents (2026-11-30)
+
+`HostFs::clone_file` documents "a reflink, then a sparse copy, then a plain
+copy". The native implementation had the reflink and the plain copy only. On
+ext4 a reflink fails, so a snapshot of a sparse 4 MiB image wrote 8192 blocks
+instead of 8. A bytes-equal test cannot see a missing middle step; a block
+count can.
+
+**Rule.** `SEEK_DATA` and `SEEK_HOLE` report the data extents. Copy each extent
+and keep the target length. A file system that cannot report extents gives an
+error, and the plain copy follows.
+
+## 33. A behaviour change must update every test that asserts the old rule (2026-11-30)
+
+Issue #1154 made a relative guest path join the work directory and added a
+contract test. The `path_escape` test still asserted `BadRequest` for the path
+`relative`. The resolver now gives a path under the work directory, so the file
+call answers `NotFound`. The test failed in the same job.
+
+**Rule.** A contract change must search the test tree for the old assertion in
+the same change. A test name such as `path_escape` can hide a second rule
+inside it.
+
+## 34. A PID 1 parent is alive, not dead (2026-11-30)
+
+The nested parent container's control probe reported `firecracker: false` with
+"`/usr/local/bin/firecracker did not print a version`". The program exists, and
+it prints its version in a plain container. The parent-death guard in
+`spawn_process` and in `agent-fc-net` exited every child when `getppid`
+returned 1. In a micro virtual machine (VM) and in a container the slave is
+process identifier (PID) 1, so a live parent has PID 1. The child exited with
+code 1 before `exec`, and the probe read empty output.
+
+**Rule.** Read the parent PID before the fork and compare the child's `getppid`
+with it. A different parent means the parent died before the parent-death
+signal was set. Never use PID 1 as the marker of a dead parent.
+
+## 35. A bind mount names the mounted path, not the file system type (2026-11-30)
+
+The guest root set-up bind-mounted the kernel file systems with sources
+`"proc"`, `"sysfs"` and `"dev"`. A bind mount needs the mounted source path.
+`proc` and `dev` resolved under the guest working directory `/`, but `sysfs`
+gave `/sysfs`, which does not exist. The mount failed with `ENOENT`, and every
+`Prepare` failed with `root_setup_failed: kernel file system mount at
+/run/ewe/root/sys`.
+
+**Rule.** A bind mount names `/proc`, `/sys` and `/dev`. A fake-mount test can
+encode a wrong source and still pass, because it never calls the kernel. The
+end-to-end run is the proof for a mount call.
+
+## 36. A guest program path resolves inside the root (2026-11-30)
+
+`check_executable` joined the guest program path to the host root and opened it
+there. An absolute link inside the guest, such as Alpine's
+`/bin/echo -> /bin/busybox`, resolved against the **host** root. The program
+then looked missing, and a link that existed on the host was accepted even when
+it left the guest root. The `e2e_ext4_root` test reported `program not found:
+echo` for a file that the Alpine image holds.
+
+**Rule.** Resolve a guest program with `openat2` and `RESOLVE_IN_ROOT`, as the
+file calls do. A host open of a guest path is a path escape, not a check.
+
+## 37. The generated API can be newer than the pinned server (2026-11-30)
+
+The `NetworkInterface` type comes from the Firecracker 1.19 development OpenAPI
+document. Firecracker 1.15.0, the pinned and minimum release, answered
+`unknown field 'mtu'` with status 400. The driver set the optional `mtu`.
+
+**Rule.** Set an optional API field only when the minimum supported server
+knows it. The helper sets the TAP MTU, and the guest interface keeps the
+default, so the field adds nothing for this release.
+
+## 38. A watchdog must not time the shared test-pool wait (2026-11-30)
+
+The serve test watchdog started before its body took the process-wide test
+pool. Another test can hold that pool for its thread's life, so the serve test
+waited for the gate. The 30 s bound fired and exited the whole test binary. The
+job failed on a wait, not on a hang.
+
+**Rule.** Start the bound after the body signals that its set-up ended, and
+name the test in the message. A watchdog that counts a shared wait reports the
+wrong fault.
+
+## 39. An accepted connection must be non-blocking (2026-11-30)
+
+`HttpServer::serve_with_acceptor` set the listener non-blocking and wrapped
+each accepted connection as it came. The connection handler's idle keep-alive
+read then blocked the valtron worker that ran it. A few idle keep-alive
+connections occupied every worker, and a later server-streaming response never
+ran. A local run of the serve tests hung in `rpc_parity_uds`; `gdb` showed a
+`valtron-worker` blocked in `UnixStream::read` inside `handle_idle`, and the
+`run` future parked with no wake.
+
+**Rule.** Set each accepted connection non-blocking before the handler wraps
+it. The standard `serve` path already does this through `foundation_iogate`;
+the acceptor path must do it too, or an idle read holds a worker.
+
+## 40. A lost readiness edge parks a task for ever (2026-11-30)
+
+The unpack slow-reader test failed only on the continuous integration (CI)
+runner: every writer sent every byte, each child was a zombie, and the commit
+task stayed parked in `read_to_end`. The child had written its result and
+closed its output. The pipe was readable at end of file, but the reactor's
+wake never reached the task. The same suite passes on the other host.
+
+**Rule.** A readiness wait also polls the descriptor directly with `poll(2)`
+once per reactor interval. The interval is the reactor's configured drain poll
+timeout, so there is no second limit. A lost selector edge then costs one
+interval and does not park the task for ever. Issue #866 records the lost edge
+itself.
+
+## 41. A second Run call on a network guest stops at the transport (2026-11-30)
+
+On a micro virtual machine (VM) with `NetworkMode::Host`, the first `Run`
+succeeded and the second stopped at the transport connect with a timeout. The
+guest was alive: its console log held only the boot messages, the VMM ran, and
+the first command answered. The same two-call pattern passes on a guest
+without a network. The network stack runs on its own thread, so it does not
+starve the valtron pool.
+
+**Rule.** Do not read a guest network from two calls while issue #1457 is open.
+The host-network test lists the interfaces and reaches the in-process server
+in one command, so it still proves the link. Issue #1457 records the second
+call and its likely area.
+
+## 42. A zombie is not a live process (2026-11-30)
+
+The `spawn_kill_with_parent` test checked `kill(pid, 0)`, which succeeds for a
+zombie. In a container whose process identifier (PID) 1 does not reap an
+orphan, the killed grandchild stayed a zombie and the test failed. The host
+runner's init reaps it, so the failure was local and in the continuous
+integration (CI) container only.
+
+**Rule.** Read `/proc/<pid>/stat` and treat state `Z` as ended before the
+`kill` check. A live check must not count an unreaped entry. The Firecracker
+end-to-end test had its own copy of the check; run 46446221354 failed it
+(`e2e_kill_parent_kills_vm`) because that copy still read only `kill(pid, 0)`
+and counted the zombie of the killed virtual machine.
+
+## 43. A user namespace gives the TAP its capability (2026-11-30)
+
+The owner reported that the plain continuous integration (CI) runner user does
+not pass the kernel's `CAP_NET_ADMIN` check for the TAP creation. The first
+attempt granted file capabilities to the helper and made the network namespace
+alone. Run 46472307405 proved that path wrong: the helper answered
+`make the private namespaces: Permission denied (os error 13)`, because a
+process that holds a capability may not create a user namespace
+(`unshare(CLONE_NEWUSER)` answers `EPERM`). The workflow's own check had already
+proved that an unprivileged user and network namespace works on the runner.
+
+**The final design.** The helper runs as the plain runner user with no file
+capability. It makes a user namespace and a network namespace together; inside
+them it is root and holds `CAP_NET_ADMIN` and `CAP_NET_RAW`, which covers the
+TAP device, the packet socket and Firecracker, whose exec has no file
+capability. A root helper makes the network namespace alone; a container that
+denies `CLONE_NEWNET` to its root falls back to the user namespace.
+
+**Rule.** Do not grant a file capability to a program that makes a user
+namespace. The user namespace gives the capability, and the grant blocks the
+namespace.
+
+**A child must not carry a file capability either.** The `exec` of a binary
+that has associated capabilities clears the parent-death signal (see
+`PR_SET_PDEATHSIG`), so a Firecracker that the runner granted `cap_net_admin`
+outlives its parent: run 46446221354 failed `e2e_kill_parent_kills_vm` for that
+reason. The CI grants no capability to the Firecracker program.
+
+**The helper confirms its parent-death signal.** The driver passes
+`--parent <pid>`; the helper calls `prctl(PR_SET_PDEATHSIG)` and checks
+`getppid()` against that process. An exec of a binary without file capabilities
+keeps the signal, and the call keeps the guarantee if a caller ever grants one.
+
+**Logs.** The helper inherited the guest console as its standard error, so a
+refused step and the guest kernel wrote to one file in one stream. The helper
+now writes standard error to `helper.log`. The typed start error carries its
+tail, and the host-network test prints its head and tail.
+
+## 44. A commit must keep its configured limit (2026-11-30)
+
+`UnpackSessions::commit` removed the session from the map at its start, then
+waited for the child result with no limit. The idle sweeper only visits the map,
+so it could not end that commit. A child that never exits held the caller for
+ever. The fix races the result read against the configured idle timeout and
+kills the child when the timeout passes.
+
+**Rule.** A step that leaves a collection must carry the timeout that the
+collection's sweeper would have applied. A test that waits for the step prints a
+test-only stage number, the child kernel state and the child pipes, so a slow
+child and a lost wake are different reports.
+
+**Measured (run 46446221354).** All eight commits were at stage 1, after the
+session left the map and the input end was dropped. All eight children were in
+state `S` with their own input and output pipes open. The test process held no
+descriptor to any child input. The selector registration of the input end keeps
+a reference to the pipe file, and the child sees no end of file while it lives.
+The commit now drops the input readiness before it waits for the result.
+
+**Rule (2).** A pipe end is open while any reference to its file remains. Drop
+the selector registration of the end that closes, not only its descriptor.
+
+## 45. The guest network needs a frame count (2026-11-30)
+
+Run 46446221354 ran the host-network command instead of waiting on the call
+deadline. The guest printed its state:
+
+- `eth0` and `lo` exist.
+- The default route goes through 169.254.169.1 on `eth0`.
+- The on-link route is 169.254.169.0/30 on `eth0`.
+- The address-resolution-protocol (ARP) table is empty.
+
+The command then reached its 15 s limit. The guest had the address and the
+route, so the kernel sent ARP requests, and it received no answer. The control
+plane's stack answers ARP in the in-memory Ethernet test, so this is the real
+frame path: the helper, the frame channel or the stack.
+
+**Fix (diagnosis).** The service thread writes `network.log` with
+`frames_in`, `frames_out` and `accepted` whenever a count changes. A failed
+link then names its stage: no frame from the guest, no frame to the guest, or
+frames with no accepted connection. The test prints this log, the helper log,
+the console head and tail and the VMM log before its asserts.
+
+**Rule.** A two-process link needs a counter on each crossing. A console alone
+cannot say whether the guest sent a frame.
+
+## 46. One ARP reply is not a working link (2026-11-30)
+
+Run 46456829031 measured the guest link: `frames_in=13`, `frames_out=1` and
+`accepted=0`. The guest sent thirteen frames, the stack wrote one frame back and
+no relay connection was accepted. The guest's address table was empty before the
+connection, so that print alone does not say whether it accepted the reply.
+
+The failure report now keeps the first four frames of each direction with both
+media access control (MAC) addresses, the EtherType and the address resolution
+protocol (ARP) operation and protocol addresses. The helper also writes its
+first guest frame and its first host frame to `helper.log`, so the two sides of
+the frame channel are separate reports. The host-network test prints six
+interface counters and the address table before and after the connection: a
+received frame moves `rx_packets`, and an accepted reply fills the address
+table.
+
+**Rule (2).** Count the frames on both sides of every process boundary. One
+count on the control-plane side cannot tell a lost frame from an unanswered one.
+
+## 47. A virtio-net guest offloads the transport checksum (2026-12-01)
+
+Run 46482053419 showed the link working at layer 2: `in[1]` was the guest's
+address resolution protocol (ARP) request, `out[0]` was a correct ARP reply
+from 169.254.169.1, and `in[2]` was an IPv4 transmission control protocol (TCP)
+synchronize (SYN) frame sent to the host MAC. The stack sent no synchronize
+acknowledgement (SYN-ACK) and the relay accepted nothing.
+
+The cause is checksum offload. A virtio-net guest that negotiates
+`VIRTIO_NET_F_CSUM` sends TCP and UDP segments with a partial checksum and a
+virtio-net header that names where the device must complete it. Firecracker
+passes that header to the TAP. The helper reads the raw frame from an
+`AF_PACKET` socket, which sees the frame before the kernel completes the
+checksum, and the frame channel carries it unchanged. The smoltcp stack then
+verified the guest's incomplete checksum and dropped the SYN.
+
+**Fix.** An Ethernet device in this stack reports `Checksum::Tx` for IPv4, TCP,
+UDP and ICMPv4: the stack computes its own outbound checksums and does not
+verify the guest's inbound ones. The link is local and has no frame check
+sequence. The IP (WireGuard) medium keeps full verification, because its
+transport already delivers complete packets.
+
+**The relay is not on the wrong side.** The listener and the relay run in the
+control plane, outside the helper's namespace: the listener is a smoltcp
+socket, and the relay dials the host service at 127.0.0.1 from the same
+process. Only the TAP frames cross the namespace boundary.
+
+**Rule.** A frame tap that reads before the kernel's checksum handling must not
+verify transport checksums. The frame dump now prints the IPv4 addresses and,
+for TCP, the ports, flags and checksum state.

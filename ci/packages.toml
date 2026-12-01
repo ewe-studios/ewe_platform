@@ -911,7 +911,7 @@ windows-reason = "Known bug on Windows: #529: Unix-only fd and socket code does 
 # programs and serves the control plane; the `provider` run proves the
 # `Provider` facade (spec 77 feature 06).
 wasm = "enforce"
-wasm-runs = ["", "--no-default-features", "--no-default-features --features control cloudflare"]
+wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare"]
 runs = [
     "",
     "slave",

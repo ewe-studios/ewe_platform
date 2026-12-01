@@ -205,6 +205,18 @@ fn wait_for_pid(path: &Path) -> u32 {
 /// Whether a process with `pid` exists.
 #[cfg(target_os = "linux")]
 fn process_exists(pid: u32) -> bool {
+    // A zombie has ended; only its unreaped entry remains. A container init
+    // may not reap an orphan, and `kill(pid, 0)` would still succeed.
+    if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        if let Some(state) = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().next())
+        {
+            if state == "Z" {
+                return false;
+            }
+        }
+    }
     let Ok(pid) = libc::pid_t::try_from(pid) else {
         return false;
     };

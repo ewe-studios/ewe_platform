@@ -1629,7 +1629,12 @@ proptest! {
 #[test]
 fn given_each_transient_status_when_a_read_runs_then_the_policy_retries_it() {
     use foundation_context::Clock as _;
-    let cases: [(u16, Vec<(&str, &str)>, foundation_context::Duration); 3] = [
+    type RetryCase = (
+        u16,
+        Vec<(&'static str, &'static str)>,
+        foundation_context::Duration,
+    );
+    let cases: [RetryCase; 3] = [
         (
             429,
             vec![("retry-after", "2")],

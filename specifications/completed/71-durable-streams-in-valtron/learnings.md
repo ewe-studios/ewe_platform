@@ -1082,3 +1082,32 @@ The spec does not invent a new runtime. It names the contract and binds those pi
   different types (`Option<String>` and `Offset`). The differential trace stores only
   presence flags and order results, so the comparison proves the protocol meaning.
 
+## Issue #1474: a cancelled producer flush leader (2026-12-01)
+
+- **A `bool` leader flag cannot survive cancellation.** The client producer used one
+  `flushing` flag, and only `run_flush` cleared it. A dropped leader future left the flag
+  set, so every later append failed `try_become_leader()` and parked on a waker that nobody
+  fired. The writer hung with no error. Leadership is now a generation token in a
+  `FlushGuard`. The guard clears the role and wakes the waiters on every exit, including a
+  cancel.
+- **A waiter must wake on a free role, not only on an outcome.** `wait_for` waited only for
+  the ticket outcome. A woken waiter re-checked, found no outcome and parked again, so a free
+  role alone did not help. `wait_for` now also returns when no leader is active. The outer
+  loop then takes the role and sends the pending batch. This also closes the lost-wakeup race
+  between a free role and a waiter that has not registered a waker yet.
+- **A cancelled send keeps the exactly-once sequence.** A window left the queue with assigned
+  sequences before the send. A cancel restored nothing, so the next append took a higher
+  sequence and left a gap. The guard now owns the in-flight window. On a cancel it returns the
+  batches to the front of the queue with their sequences. The next leader resends them and the
+  server deduplicates each sequence. A detached producer fails the in-flight tickets with
+  `Detached` instead.
+- **The regression test drops the leader at each await point.** A flush has these waits: the
+  first yield of `wait_linger`, the linger timer, the transport send, and a retry wait inside
+  the send. The test polls the leader to each point with a manual waker, drops it, and
+  requires a later append to finish under a two-second watchdog. Six tests failed on the old
+  code, and the watchdog fired in each one. Six tests pass on the fix.
+- **The test transport must wake the executor.** A test transport that returns `Pending` and
+  does not wake the waker parks `block_on` forever. A manual poll hides the fault; a later
+  append that runs under `block_on` does not. Wake on the first poll when the second poll
+  completes the request.
+

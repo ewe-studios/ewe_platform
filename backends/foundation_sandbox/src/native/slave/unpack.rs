@@ -97,7 +97,14 @@ struct Session {
     /// The write end of the child's standard input, non-blocking.
     stdin: Option<Arc<OwnedFd>>,
     /// Write readiness of `stdin`, on while bytes are queued.
-    stdin_ready: Arc<FdReadiness>,
+    ///
+    /// The reactor holds this descriptor in its selector. A pipe end stays
+    /// open while any reference to its file remains, so the end of the input
+    /// drops this registration before it waits for the child. Otherwise the
+    /// child never sees end of file (the continuous integration runner showed
+    /// eight children asleep in `read` with no descriptor in the test
+    /// process).
+    stdin_ready: Option<Arc<FdReadiness>>,
     /// The read end of the child's standard output, non-blocking.
     stdout: Arc<OwnedFd>,
     /// Read readiness of `stdout`.
@@ -109,6 +116,9 @@ struct Session {
 /// The unpack sessions of one prepared slave.
 pub struct UnpackSessions {
     sessions: Mutex<HashMap<UploadId, Session>>,
+    /// The stage of each commit that has not ended, for the slow-reader test.
+    #[cfg(feature = "testing")]
+    stages: Mutex<HashMap<UploadId, u8>>,
     ctx: Ctx,
     max_sessions: usize,
     idle_timeout: std::time::Duration,
@@ -129,12 +139,63 @@ impl UnpackSessions {
     ) -> Self {
         Self {
             sessions: Mutex::new(HashMap::new()),
+            #[cfg(feature = "testing")]
+            stages: Mutex::new(HashMap::new()),
             ctx,
             max_sessions,
             idle_timeout,
             max_line_bytes,
             child_program: None,
         }
+    }
+
+    /// Records the stage of one commit, for the slow-reader test.
+    fn stage(&self, upload_id: &UploadId, stage: u8) {
+        #[cfg(feature = "testing")]
+        {
+            let mut stages = self
+                .stages
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            stages.insert(upload_id.clone(), stage);
+        }
+        #[cfg(not(feature = "testing"))]
+        let _ = (upload_id, stage);
+    }
+
+    /// Forgets the stage of an ended commit.
+    fn stage_done(&self, upload_id: &UploadId) {
+        #[cfg(feature = "testing")]
+        {
+            let mut stages = self
+                .stages
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            stages.remove(upload_id);
+        }
+        #[cfg(not(feature = "testing"))]
+        let _ = upload_id;
+    }
+
+    /// The stage of each commit that has not ended: the identifier and the
+    /// stage number. A test prints it when a writer does not end.
+    ///
+    /// Stage 1 is after the session left the map, stage 2 after the result
+    /// bytes, stage 3 after the child is reaped and stage 4 after the result
+    /// timed out. A commit that has not reached a stage has no entry.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn debug_commits(&self) -> Vec<(String, u8)> {
+        let stages = self
+            .stages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut out: Vec<(String, u8)> = stages
+            .iter()
+            .map(|(id, stage)| (id.to_string(), *stage))
+            .collect();
+        out.sort();
+        out
     }
 
     /// Runs the unpack child with another program.
@@ -213,7 +274,7 @@ impl UnpackSessions {
                 return Err(error);
             }
         };
-        let ready = read_line(&stdout, &stdout_ready, self.max_line_bytes).await;
+        let ready = read_line(&self.ctx, &stdout, &stdout_ready, self.max_line_bytes).await;
         match ready {
             Ok(text) if text == READY_LINE => {}
             Ok(text) => {
@@ -241,7 +302,7 @@ impl UnpackSessions {
             Session {
                 child,
                 stdin: Some(stdin),
-                stdin_ready,
+                stdin_ready: Some(stdin_ready),
                 stdout,
                 stdout_ready,
                 sequence: Sequence::new(),
@@ -278,9 +339,9 @@ impl UnpackSessions {
                 SequenceCheck::Apply => {}
             }
             session.last_use = self.ctx.clock().now();
-            let (Some(stdin), readiness) = (
+            let (Some(stdin), Some(readiness)) = (
                 session.stdin.as_ref().map(Arc::clone),
-                Arc::clone(&session.stdin_ready),
+                session.stdin_ready.as_ref().map(Arc::clone),
             ) else {
                 return Err(SandboxError::Io {
                     op: "write the unpack chunk".to_string(),
@@ -310,7 +371,7 @@ impl UnpackSessions {
                 }
                 Ok(count) => written += count,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    super::wait::ready(Arc::clone(&readiness)).await;
+                    super::wait::ready(&self.ctx, Arc::clone(&readiness)).await;
                     readiness.clear();
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
@@ -352,13 +413,50 @@ impl UnpackSessions {
                 format!("the unpack size {size} is not the stream size {next}"),
             ));
         }
-        // Close the write end, so the child reads the end of its input.
+        // Close the write end, so the child reads the end of its input, and
+        // drop the selector registration too: the reactor keeps a reference to
+        // the descriptor's file, and a pipe end stays open while a reference
+        // remains. Without this drop the child waits in `read` for ever.
         drop(session.stdin.take());
-        let output = read_to_end(&session.stdout, &session.stdout_ready, self.max_line_bytes).await;
+        drop(session.stdin_ready.take());
+        self.stage(&upload_id, 1);
+        // The idle timeout bounds the wait for the child result. The session is
+        // already out of the map, so the idle sweeper cannot end it: without
+        // this limit a child that never exits holds the caller for ever.
+        let stdout = Arc::clone(&session.stdout);
+        let stdout_ready = Arc::clone(&session.stdout_ready);
+        let ctx = self.ctx.clone();
+        let max_line_bytes = self.max_line_bytes;
+        let read =
+            Box::pin(
+                async move { read_to_end(&ctx, &stdout, &stdout_ready, max_line_bytes).await },
+            );
+        let deadline = self.ctx.clock().now() + self.idle_timeout;
+        let timer = Box::pin(foundation_core::valtron::timer::sleep_until(
+            deadline, &self.ctx,
+        ));
+        let output = match futures::future::select(read, timer).await {
+            futures::future::Either::Left((output, _)) => output,
+            futures::future::Either::Right(((), _)) => {
+                self.stage(&upload_id, 4);
+                let _ = session.child.kill();
+                let _ = session.child.wait();
+                return Err(SandboxError::Io {
+                    op: "read the unpack result".to_string(),
+                    message: format!(
+                        "the unpack child gave no result within {:?}",
+                        self.idle_timeout
+                    ),
+                }
+                .into());
+            }
+        };
+        self.stage(&upload_id, 2);
         let _status = session.child.wait().map_err(|error| SandboxError::Io {
             op: "wait for the unpack child".to_string(),
             message: error.to_string(),
         })?;
+        self.stage(&upload_id, 3);
         let output = match output {
             Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),
             Err(error) => {
@@ -375,6 +473,7 @@ impl UnpackSessions {
                 message: format!("{}: {error}", output.trim()),
             }
         })?;
+        self.stage_done(&upload_id);
         match outcome {
             ChildOutcome::Ok { entries, bytes } => Ok((entries, bytes)),
             ChildOutcome::Limit { message } => Err(slave_error(
@@ -446,6 +545,31 @@ impl UnpackSessions {
             let _ = session.child.wait();
         }
     }
+
+    /// The state of each session, for the slow-reader test.
+    ///
+    /// A writer that sent every byte but does not end waits for the child
+    /// result. The state says whether the child input is still open and
+    /// whether the child has exited, so the test can name the stage. The outer
+    /// option is `None` while the child runs; the inner one is `None` when a
+    /// signal ended it.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn debug_sessions(&self) -> Vec<(String, bool, Option<Option<i32>>)> {
+        let mut sessions = self.lock();
+        sessions
+            .iter_mut()
+            .map(|(id, session)| {
+                let exited = session
+                    .child
+                    .try_wait()
+                    .ok()
+                    .flatten()
+                    .map(|status| status.code());
+                (id.to_string(), session.stdin.is_some(), exited)
+            })
+            .collect()
+    }
 }
 
 /// The child pipe handles and their readiness registrations.
@@ -482,6 +606,7 @@ fn child_pipes(stdin: OwnedFd, stdout: OwnedFd) -> SandboxResult<ChildPipes> {
 
 /// Reads one line from the child, parking on read readiness.
 async fn read_line(
+    ctx: &Ctx,
     fd: &OwnedFd,
     readiness: &Arc<FdReadiness>,
     max_bytes: usize,
@@ -502,7 +627,7 @@ async fn read_line(
                 }
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                super::wait::ready(Arc::clone(readiness)).await;
+                super::wait::ready(ctx, Arc::clone(readiness)).await;
                 readiness.clear();
             }
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
@@ -514,6 +639,7 @@ async fn read_line(
 
 /// Reads the child's result to the end of its output, parking on readiness.
 async fn read_to_end(
+    ctx: &Ctx,
     fd: &OwnedFd,
     readiness: &Arc<FdReadiness>,
     max_bytes: usize,
@@ -529,7 +655,7 @@ async fn read_to_end(
             Ok(0) => break,
             Ok(read) => output.extend_from_slice(&buffer[..read]),
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                super::wait::ready(Arc::clone(readiness)).await;
+                super::wait::ready(ctx, Arc::clone(readiness)).await;
                 readiness.clear();
             }
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}

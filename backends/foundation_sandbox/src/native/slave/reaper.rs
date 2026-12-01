@@ -8,6 +8,7 @@ use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use foundation_context::Ctx;
 use foundation_reactor::fd_readiness::FdReadiness;
 
 use super::exec::Session;
@@ -67,19 +68,19 @@ impl ChildTable {
 ///
 /// # Errors
 /// The operating system error of `signalfd`, or of its readiness.
-pub fn start(table: Arc<ChildTable>) -> io::Result<Arc<FdReadiness>> {
+pub fn start(ctx: Ctx, table: Arc<ChildTable>) -> io::Result<Arc<FdReadiness>> {
     let signal = sys::signalfd()?;
     // The shared selector is edge-triggered. The reaper clears the readiness
     // before each signalfd read, not before the wait; a clear before the wait
     // would erase the pending `SIGCHLD` edge and park for ever.
     let readiness = Arc::new(FdReadiness::register(signal.as_raw_fd())?);
-    spawn_reaper(signal, Arc::clone(&readiness), table);
+    spawn_reaper(signal, Arc::clone(&readiness), table, ctx);
     Ok(readiness)
 }
 
 /// Starts the reaper task.
-fn spawn_reaper(signal: OwnedFd, readiness: Arc<FdReadiness>, table: Arc<ChildTable>) {
-    let future = run(signal, readiness, table);
+fn spawn_reaper(signal: OwnedFd, readiness: Arc<FdReadiness>, table: Arc<ChildTable>, ctx: Ctx) {
+    let future = run(signal, readiness, table, ctx);
     if let Err(error) =
         foundation_core::valtron::send(foundation_core::valtron::from_future(future))
     {
@@ -88,10 +89,10 @@ fn spawn_reaper(signal: OwnedFd, readiness: Arc<FdReadiness>, table: Arc<ChildTa
 }
 
 /// Waits for `SIGCHLD` and collects every child that changed state.
-async fn run(signal: OwnedFd, readiness: Arc<FdReadiness>, table: Arc<ChildTable>) {
+async fn run(signal: OwnedFd, readiness: Arc<FdReadiness>, table: Arc<ChildTable>, ctx: Ctx) {
     let mut buffer = [0_u8; 128];
     loop {
-        super::wait::ready(Arc::clone(&readiness)).await;
+        super::wait::ready(&ctx, Arc::clone(&readiness)).await;
         // Clear before the read: the clear consumes the edge this wait returned
         // for, and the read consumes the pending signal.
         readiness.clear();

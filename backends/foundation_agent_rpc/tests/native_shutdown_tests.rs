@@ -9,8 +9,9 @@
 #![cfg(unix)]
 #![recursion_limit = "256"]
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, Wake, Waker};
 use std::time::{Duration, Instant};
 
 use foundation_agent_rpc::core::config::TurnLimits;
@@ -209,5 +210,48 @@ fn native_shutdown_emits_the_terminal_event_for_a_running_turn() {
     assert!(
         stream.as_mut().poll_next(&mut call).is_ready(),
         "the turn ends after its terminal event"
+    );
+}
+
+/// A waker that counts each wake.
+struct CountWakes(AtomicUsize);
+
+impl Wake for CountWakes {
+    fn wake(self: Arc<Self>) {
+        self.wake_by_ref();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn native_shutdown_wakes_a_turn_registered_before_the_fire() {
+    let shutdown = TurnShutdown::default();
+    let wakes = Arc::new(CountWakes(AtomicUsize::new(0)));
+    let turn_waker = Waker::from(Arc::clone(&wakes));
+
+    // The handshake: a turn registers while it waits, then the fire drains it.
+    shutdown.register(&turn_waker);
+    assert_eq!(
+        wakes.0.load(Ordering::SeqCst),
+        0,
+        "a live turn waits for the fire"
+    );
+    shutdown.fire();
+    assert_eq!(
+        wakes.0.load(Ordering::SeqCst),
+        1,
+        "the fire drains the registered waker"
+    );
+
+    // A turn that registers after the fire wakes at once, not at the grace
+    // period.
+    shutdown.register(&turn_waker);
+    assert_eq!(
+        wakes.0.load(Ordering::SeqCst),
+        2,
+        "a registration after the fire wakes at once"
     );
 }
