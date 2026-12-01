@@ -969,7 +969,7 @@ async fn rest_request(
     if let Some(body) = body {
         builder = builder.body_text(body);
     }
-    let mut response = http
+    let response = http
         .send_async(builder.build())
         .await
         .map_err(|e| DeploymentError::Generic(format!("the Cloud KMS request: {e}")))?;

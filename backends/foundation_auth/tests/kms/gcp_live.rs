@@ -21,7 +21,7 @@ use foundation_deployment::Deployable as _;
 use foundation_netio::HttpClientBuilder;
 use futures_util::FutureExt as _;
 
-use super::common::{deployment_client, test_ctx};
+use crate::common::{deployment_client, test_ctx};
 
 /// The key encryption key (KEK) ID of both sealers. It is the same on purpose:
 /// the wrong-key case must reach the KMS, not stop at the sealer's own check.

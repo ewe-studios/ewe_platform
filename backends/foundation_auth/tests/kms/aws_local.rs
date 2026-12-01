@@ -17,8 +17,9 @@ use foundation_core::valtron::valtron_test;
 use foundation_deployment::providers::kms::AwsKmsDeployment;
 use foundation_deployment::Deployable as _;
 use foundation_netio::HttpClientBuilder;
+use futures_util::FutureExt as _;
 
-use super::common::{deployment_client, docker_available, test_ctx};
+use crate::common::{deployment_client, docker_available, test_ctx};
 
 /// The region of the emulator. moto uses the credential scope of the request.
 const REGION: &str = "us-east-1";

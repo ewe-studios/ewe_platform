@@ -638,6 +638,26 @@ impl AwsKmsBackend {
         self
     }
 
+    /// Use `access_key`, `secret_key` and an optional session token.
+    ///
+    /// These credentials come before the environment and before `IMDSv2`, so a
+    /// host can pass the values of a typed deployment without a global
+    /// variable.
+    #[must_use]
+    pub fn with_credentials(
+        mut self,
+        access_key: impl Into<String>,
+        secret_key: impl Into<String>,
+        session_token: Option<String>,
+    ) -> Self {
+        self.credentials = Some(AwsCredentials {
+            access_key: access_key.into(),
+            secret_key: secret_key.into(),
+            session_token,
+        });
+        self
+    }
+
     /// The endpoint text for this backend.
     ///
     /// Order: the endpoint that the builder set, the `AWS_ENDPOINT_URL_KMS`
@@ -881,6 +901,7 @@ impl KmsBackend for AwsKmsBackend {
 pub struct GcpKmsBackend {
     key_name: String,
     http: DynNetClient,
+    token: Option<SecretRef>,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -898,7 +919,21 @@ impl GcpKmsBackend {
     /// server at each call.
     #[must_use]
     pub fn new(key_name: String, http: DynNetClient) -> Self {
-        Self { key_name, http }
+        Self {
+            key_name,
+            http,
+            token: None,
+        }
+    }
+
+    /// Use `token` for the Cloud KMS calls.
+    ///
+    /// The token comes before `GCP_ACCESS_TOKEN` and the metadata server. The
+    /// value is a secret and never printed.
+    #[must_use]
+    pub fn with_token(mut self, token: SecretRef) -> Self {
+        self.token = Some(token);
+        self
     }
 
     /// The OAuth 2.0 access token for Cloud KMS.
@@ -911,6 +946,15 @@ impl GcpKmsBackend {
     /// first, so a test or a short-lived job needs no metadata server. The
     /// variable is a secret: never print it or write it to a file.
     async fn access_token(&self) -> Result<String, KeyStoreError> {
+        if let Some(token) = &self.token {
+            let bytes = token.resolve()?;
+            let text = String::from_utf8(bytes.to_vec()).map_err(|_| {
+                KeyStoreError::Config("the Cloud KMS access token is not UTF-8".to_string())
+            })?;
+            if !text.trim().is_empty() {
+                return Ok(text);
+            }
+        }
         if let Ok(token) = std::env::var("GCP_ACCESS_TOKEN") {
             if !token.trim().is_empty() {
                 return Ok(token);

@@ -652,7 +652,7 @@ async fn aws_request(
     if let Some(token) = &credentials.session_token {
         request = request.header("X-Amz-Security-Token".to_string(), token.as_str());
     }
-    let mut response = http.send_async(request.build()).await?;
+    let response = http.send_async(request.build()).await?;
     let status: usize = response.get_status().into();
     let body = response.take_async_body();
     if (200..=299).contains(&status) {

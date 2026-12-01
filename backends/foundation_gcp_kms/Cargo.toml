@@ -35,6 +35,9 @@ buffa-build = { workspace = true }
 # executor.
 foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
+# The KMS test-resource deployment (spec 92 feature 13).
+foundation_deployment = { path = "../foundation_deployment" }
+tempfile = { workspace = true }
 # The proto manifest test recomputes the sha256 of every vendored file.
 sha2 = { workspace = true }
 

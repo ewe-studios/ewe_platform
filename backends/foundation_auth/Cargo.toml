@@ -153,6 +153,8 @@ tempfile = "3"
 # code reads the injected clock instead of the real wall clock.
 foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
 foundation_testing = { path = "../foundation_testing" }
+# The KMS test-resource deployment (spec 92 feature 13).
+foundation_deployment = { path = "../foundation_deployment" }
 # The in-memory file system for the key-loading tests.
 foundation_nativeapis = { workspace = true, features = ["vfs"] }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
@@ -223,6 +225,11 @@ server-native = ["server", "dep:webauthn-rs", "dep:openssl", "dep:url", "dep:ser
 # Test-only key-store helpers: the fixed KEK source and the fake KMS backend.
 # Off by default; the key-store tests turn it on.
 testing = []
+
+# The live KMS tests of spec 92 feature 13. Off by default; the live workflow
+# sets them and injects the AWS and Google Cloud credentials.
+kms-aws = []
+kms-gcp = []
 
 # The Worker key encryption key: a non-extractable WebCrypto AES-GCM key and
 # the Secrets Store and Worker secret sources (wasm only).

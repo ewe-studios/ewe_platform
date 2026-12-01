@@ -5178,6 +5178,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_deployment",
  "foundation_errstacks",
  "foundation_http",
  "foundation_nativeapis",
@@ -6492,7 +6493,9 @@ dependencies = [
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
+ "foundation_deployment",
  "sha2 0.11.1",
+ "tempfile",
 ]
 
 [[package]]

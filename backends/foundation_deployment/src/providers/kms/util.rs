@@ -83,7 +83,7 @@ pub async fn wait_for_http(
         .ok_or_else(|| DeploymentError::Generic("the readiness deadline is too far".to_string()))?;
     loop {
         if let Ok(request) = PreparedRequestBuilder::get(url) {
-            if let Ok(mut response) = http.send_async(request.build()).await {
+            if let Ok(response) = http.send_async(request.build()).await {
                 let status: usize = response.get_status().into();
                 // Drain a bounded amount so the connection is reusable.
                 let _ = collect_bytes_bounded(response.take_async_body(), 1024).await;
