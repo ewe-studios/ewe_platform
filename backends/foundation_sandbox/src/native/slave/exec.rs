@@ -1178,20 +1178,33 @@ fn resolve_program(
 
 /// Checks that `guest` is a regular file with an execute bit below `exec_root`.
 ///
+/// The check resolves the guest path inside the root with `RESOLVE_IN_ROOT`.
+/// A root such as Alpine's names an applet by an absolute link
+/// (`/bin/echo -> /bin/busybox`); a plain host open would follow that link
+/// outside the root and not find it (issue #1445).
+///
 /// # Errors
 /// [`SlaveErrorCode::NotFound`] when the guest path does not resolve,
 /// [`SlaveErrorCode::PermissionDenied`] when it is not a regular file or has no
 /// execute bit, and [`SlaveErrorCode::BadRequest`] when a path has a zero byte.
 pub fn check_executable(exec_root: &Path, guest: &str) -> SandboxResult<()> {
-    let host = exec_root.join(guest.trim_start_matches('/'));
-    let c_path = CString::new(host.as_os_str().as_encoded_bytes()).map_err(|_| {
+    let root_c = CString::new(exec_root.as_os_str().as_encoded_bytes()).map_err(|_| {
+        slave_error(
+            SlaveErrorCode::BadRequest,
+            None,
+            format!("the root path has a zero byte: {}", exec_root.display()),
+        )
+    })?;
+    let root = sys::open_path(&root_c, libc::O_PATH | libc::O_DIRECTORY, 0)
+        .map_err(|error| spawn_io(&error))?;
+    let c_path = CString::new(guest.as_bytes()).map_err(|_| {
         slave_error(
             SlaveErrorCode::BadRequest,
             None,
             format!("the program path has a zero byte: {guest}"),
         )
     })?;
-    let fd = sys::open_path(&c_path, libc::O_PATH, 0).map_err(|error| {
+    let fd = sys::open_in_root(root.as_raw_fd(), &c_path, libc::O_PATH, 0).map_err(|error| {
         let code = match error.raw_os_error() {
             Some(libc::EACCES) => SlaveErrorCode::PermissionDenied,
             _ => SlaveErrorCode::NotFound,
