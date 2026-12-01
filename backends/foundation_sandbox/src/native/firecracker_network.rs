@@ -860,8 +860,11 @@ pub fn make_namespace_with(
     unshare: impl FnOnce() -> std::io::Result<()>,
     mut write: impl FnMut(&std::ffi::CStr, &[u8]) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    unshare()?;
+    // Read the host identity first. After `unshare`, `geteuid` reports 65534
+    // because the new user namespace has no map yet, and the kernel refuses a
+    // map of that value (issue #1433).
     let identity = capture();
+    unshare()?;
     write(c"/proc/self/setgroups", b"deny")?;
     write(c"/proc/self/uid_map", format!("0 {} 1\n", identity.uid).as_bytes())?;
     write(c"/proc/self/gid_map", format!("0 {} 1\n", identity.gid).as_bytes())
