@@ -15,11 +15,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
 use foundation_core::valtron::SimulatedClock;
 use foundation_http::shared::app::HttpApp;
 use foundation_http::shared::serve::ServeWriter;
-use rand_chacha::rand_core::Rng;
 
 /// A writer app is enough to prove the constructor: the context is built before any
 /// handler is registered.
