@@ -1,0 +1,24 @@
+[package]
+name = "foundation_deployment_gcp"
+version = "0.0.1"
+description = "Google Cloud Platform (GCP) deployment providers for Foundation"
+keywords.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+foundation_core = { workspace = true }
+
+# The KMS test-resource tests live in tests/kms/mod.rs.
+[[test]]
+name = "kms_tests"
+path = "tests/kms/mod.rs"
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
