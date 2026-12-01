@@ -866,8 +866,14 @@ pub fn make_namespace_with(
     let identity = capture();
     unshare()?;
     write(c"/proc/self/setgroups", b"deny")?;
-    write(c"/proc/self/uid_map", format!("0 {} 1\n", identity.uid).as_bytes())?;
-    write(c"/proc/self/gid_map", format!("0 {} 1\n", identity.gid).as_bytes())
+    write(
+        c"/proc/self/uid_map",
+        format!("0 {} 1\n", identity.uid).as_bytes(),
+    )?;
+    write(
+        c"/proc/self/gid_map",
+        format!("0 {} 1\n", identity.gid).as_bytes(),
+    )
 }
 
 /// Make a private user and network namespace, and map this user into it.

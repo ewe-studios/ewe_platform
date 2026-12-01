@@ -21,7 +21,10 @@ fn the_identity_is_read_before_the_namespace_exists() {
                 .lock()
                 .expect("the event list")
                 .push("capture".to_string());
-            NamespaceIdentity { uid: 1000, gid: 1001 }
+            NamespaceIdentity {
+                uid: 1000,
+                gid: 1001,
+            }
         },
         || {
             events
