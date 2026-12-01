@@ -1,7 +1,13 @@
-# Research 98 · An OpenID Connect issuer on Cloudflare
+# Research 98 · The Foundation authentication platform
 
-**Research snapshot · 1 December 2026.** This study compares two ways to host the Ewe identity platform on Cloudflare.
-It records source findings and open questions. The hosting decision remains open.
+## North star
+
+Complete `foundation_auth` as a reusable OpenID Connect issuer for applications.
+Provide one reusable login user interface (UI) in `foundation_auth_ui` and a dedicated administration panel in `foundation_auth_admin`.
+An application supplies its theme and reuses the sign-in experience across web and native surfaces.
+Cloudflare is one deployment target. Issuer behavior, account identity, and the login experience belong to the platform across deployments.
+
+This document records research. The owner discussion proceeds one decision at a time.
 
 ## Glossary
 
@@ -18,23 +24,32 @@ It records source findings and open questions. The hosting decision remains open
 | Durable Object (DO) | A Cloudflare compute instance with private persistent storage. |
 | WebAssembly (Wasm) | A compiled instruction format that Cloudflare Workers can execute. |
 
-## What runs where?
+## Platform and package research
 
-An application trusts Ewe at a stable public issuer address. Ewe can authenticate a person through Google, GitHub, X, or email.
-The application receives an Ewe subject and an Ewe-signed identity token. Changing the upstream login method need not change the application's trust configuration.
-Cloudflare can host the issuer, account storage, administration page, and email sender. Google, GitHub, and X still operate their own sign-in services.
+| Package | Research focus | Source evidence |
+| --- | --- | --- |
+| `foundation_auth` | Issuer behavior, provider sign-in, email proof, local accounts, and sessions across deployments. | The [issuer](../../backends/foundation_auth/src/server/idp_server.rs) and [provider tests](../../backends/foundation_auth/tests/integration/social_upstream/mod.rs) provide the starting point. |
+| `foundation_auth_ui` | A reusable sign-in experience that accepts an application theme. | The [current crate](../../backends/foundation_auth_ui/src/lib.rs) exports request and response types. It does not yet supply the sign-in screens. |
+| `foundation_auth_admin` | A dedicated panel for administrators of the identity platform. | The [provider administration handlers](../../backends/foundation_auth/src/server/handlers/provider_admin.rs) cover provider configuration. The reviewed checkout has no dedicated panel crate. |
+| Web and native rendering | How the same login flow and theme appear through each renderer. | The [web renderer](../../backends/foundation_wasm_ui/docs/theming.md) supports scoped themes. The [native integration crate](../../backends/foundation_ui_native/README.md) uses the repository name `foundation_ui_native`. |
+
+A theme controls presentation. Account identity, provider verification, and authorization decisions belong to the issuer.
+The review distinguishes a reusable login flow from the rendering and deployment choices that deliver it.
 
 ```mermaid
 flowchart LR
-    App[Relying party] -->|Authorization request| Ewe[Ewe issuer on Cloudflare]
-    Ewe -->|Sign-in| Up[Google, GitHub, or X]
-    Ewe -->|Link or code| Mail[Cloudflare Email Service]
-    Ewe --> Store[Cloudflare persistent storage]
-    Admin[Administrator] --> Ewe
-    Ewe -->|Code exchange and signed identity token| App
+    App[Relying application] -->|Authorization request| Issuer[foundation_auth]
+    Login[foundation_auth_ui] -->|Sign-in| Issuer
+    Theme[Application theme] --> Login
+    Login --> Web[Web renderer]
+    Login --> Native[Native renderer]
+    Admin[foundation_auth_admin] -->|Authorized administration| Issuer
+    Issuer --> Provider[Google, GitHub, X, or email]
+    Issuer -->|Identity token| App
 ```
 
-The application trusts Ewe. Ewe separately checks the user's upstream identity or email proof. [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html) · [Discovery](https://openid.net/specs/openid-connect-discovery-1_0.html)
+The diagram shows logical responsibilities. It leaves the location of the sign-in screen open.
+[OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html) · [Discovery](https://openid.net/specs/openid-connect-discovery-1_0.html)
 
 ## What the repository establishes
 
@@ -73,7 +88,7 @@ A directory can show users and linked methods without exposing proofs or provide
 The current research leaves account linking policy and administrator powers open.
 [Google identity](https://developers.google.com/identity/openid-connect/openid-connect) · [GitHub email](https://docs.github.com/en/rest/users/emails) · [Cloudflare email sending](https://developers.cloudflare.com/email-service/)
 
-## Two Cloudflare hosting models
+## Deployment case study · Cloudflare
 
 | Question | Worker and SQLite-backed Durable Object | Worker and Cloudflare Container |
 | --- | --- | --- |
@@ -87,13 +102,10 @@ The object design keeps state and execution together. The container design reduc
 Neither host resolves the protocol findings above. Neither has a verified full Ewe issuer result in this review.
 [Object storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) · [Object lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/) · [Rust Workers](https://developers.cloudflare.com/workers/languages/rust/) · [Container architecture](https://developers.cloudflare.com/containers/concepts/architecture/) · [Container secrets](https://developers.cloudflare.com/containers/examples/env-vars-and-secrets/) · [Container pricing](https://developers.cloudflare.com/containers/platform/pricing/)
 
-## Open research questions
+## Current owner discussion
 
-- Which existing client can independently discover the issuer, exchange a code, and validate its token and public keys?
-- Which issuer capabilities work unchanged in the Workers runtime? Which specifically depend on native Rust libraries?
-- How would persistent signing keys, key rotation, and pending transactions behave across eviction or container replacement?
-- Can a container use a Cloudflare-only storage adapter while keeping one-time operations atomic?
-- Which provider account permissions make email available in practice? What identity should a client see when email is absent?
-- What evidence would justify linking accounts or granting access to the user directory?
+Should applications redirect users to an issuer-hosted sign-in screen, embed the shared sign-in screens in the application, or support both?
+The choice determines where the user enters credentials and where the application's theme takes effect.
+An embedded entry screen can still open a provider's authorization page in the system browser.
 
-Existing research on social login and the native application provides context. [Social identity broker](../completed/57-foundation-social-and-keychain/social-login-requirements.md) · [Existing application specification](../48-foundation-auth-app/start.md)
+[Social identity broker research](../completed/57-foundation-social-and-keychain/social-login-requirements.md) · [Earlier application specification](../48-foundation-auth-app/start.md)
