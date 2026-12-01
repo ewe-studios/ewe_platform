@@ -220,3 +220,34 @@ fn no_blocking_calls() {
     }
     assert!(checked >= 8, "the scan ran on every slave source file");
 }
+
+/// Idle connections do not hold a pool worker.
+///
+/// The slave serves each accepted connection on its valtron pool. The HTTP
+/// server expects a non-blocking connection: a blocking protocol read waits in
+/// the worker thread. Four silent connections then hold the four workers, and a
+/// later call never runs. A network-enabled guest timed out on its second call
+/// while an idle keep-alive read held a worker (issue #1457).
+#[test]
+fn idle_connections_do_not_hold_the_pool() {
+    use std::os::unix::net::UnixStream;
+
+    let slave = SlaveProcess::start("idle-pool", None, 4);
+    let mut idle = Vec::new();
+    for _ in 0..4 {
+        idle.push(UnixStream::connect(slave.socket_path()).expect("a connection"));
+    }
+    // The server accepts each connection and starts its protocol peek. Send no
+    // request: the peek is the first read.
+    std::thread::sleep(Duration::from_millis(300));
+
+    let caller = super::support::Caller::connect_with_read_timeout(
+        slave.socket_path(),
+        Duration::from_secs(5),
+    );
+    let info = caller
+        .info_with_deadline(Duration::from_secs(5))
+        .expect("a call runs while four connections are idle");
+    assert!(!info.is_pid1);
+    drop(idle);
+}
