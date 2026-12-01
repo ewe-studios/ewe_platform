@@ -11,3 +11,5 @@ The [earlier research](research.md) preserves provider details, platform compari
 A controlled provider permits repeatable callback failures. A live sign-in verifies the deployed provider registration and the resulting company session.
 
 Native and Workers test runners can call the same behavior scenarios. Each runner supplies drivers for its runtime.
+
+The repository owns read continuity. The D1 adapter interprets the bookmark. Application callers use the repository without handling a provider token.

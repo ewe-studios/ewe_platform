@@ -40,6 +40,18 @@
 
 [D1 database API](https://developers.cloudflare.com/d1/worker-api/d1-database/) · [D1 Wasm adapter](../../../backends/foundation_db/src/wasm/wasm_storage/d1_wasm.rs)
 
+### Repository boundary
+
+The D1 adapter owns the raw bookmark and its database scope.
+An internal `get_latest_bookmark()` may return an opaque value to the repository if needed.
+The repository carries read continuity across related requests. It never inspects the value or branches on the provider.
+Application callers request current permissions or a read that includes a prior write.
+The public authentication interface exposes no D1 token.
+
+Construct each repository or store with `foundation_context::Ctx`. Its methods use the stored context.
+Consider an exclusive `&mut self` context replacement only when a caller needs it.
+[Context type](../../../backends/foundation_context/src/lib.rs#L171)
+
 ## Issuer boundary and storage placement
 
 Keep the async issuer logic independent of request transport and native serving. Use the existing handler core where it supports this split. Move native adapter and password or passkey dependencies behind host or feature boundaries. Bind clock, entropy, outbound transport, stores and key sources at the host entry point. Use the Worker fetch transport on Wasm and the native transport in a container. Keep authorization and signing decisions in the issuer. [Handler core](../../../backends/foundation_auth/src/server/handlers/core.rs) · [Native serve adapter](../../../backends/foundation_auth/src/server/handlers/serve_adapter.rs) · [Wasm fetch transport](../../../backends/foundation_netio/src/wasm/mod.rs)
@@ -64,7 +76,12 @@ Use main D1 for permanent issuer records and one D1 database for each company's 
 
 ## Proposed pending-session interface
 
-Evolve the typed `UpstreamAuthSessionStore` methods `insert`, `take` and `delete` to async operations. Inject the store through `Arc<dyn UpstreamAuthSessionStore>`. Complete insertion before redirect. Complete the claim before the provider exchange. [Session interface](../../../backends/foundation_auth/src/shared/auth_session.rs) · [Callback](../../../backends/foundation_auth/src/server/handlers/core.rs)
+The proposed `PendingSignInStore` trait has asynchronous `create`, `consume`, and `discard` operations.
+Reuse the existing pending record. Complete creation before redirect. Complete consumption before the provider exchange.
+Keep D1, SQLite, libSQL, and Turso operations in `foundation_db`.
+Implement the authentication trait once over those capabilities in `foundation_auth`.
+Use a provider-specific implementation only when the shared operations cannot meet the contract.
+[Current session types](../../../backends/foundation_auth/src/shared/auth_session.rs)
 
 | Option | Mechanics |
 | --- | --- |

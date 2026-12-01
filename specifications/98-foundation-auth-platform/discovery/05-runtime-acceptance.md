@@ -27,8 +27,8 @@ The current storage fixture and browser sealer test cover individual components.
 | Race two callbacks | Send concurrent callbacks for the same state. Verify that only one reaches provider exchange and that a later replay fails. |
 | Expire pending state | Use an injected clock to exercise both sides of the deadline and the exact boundary. Verify that expired state cannot authorize a callback. |
 | Enforce company access | Allow an administrator session to perform a company administration operation. Deny the same operation for an ordinary member and for an administrator session from another company. |
-| Read an invitation using a bookmark | Create an invitation in company D1 and capture its bookmark. Read the invitation in a separate request with that company's bookmark. Verify that the read sees the invitation. |
-| Keep revocation authoritative | Capture a company bookmark before an independent administrator revocation. Retry a protected operation with the old bookmark. Verify that the fresh Cedar check reads from the primary and denies the operation. |
+| Read an invitation using a bookmark | Create an invitation through the company repository. Read it in a related request through the public interface without passing a D1 bookmark. Verify that the read sees the invitation. |
+| Keep revocation authoritative | Start a company session before an independent administrator revokes access. Retry the protected operation through that session. Verify that the fresh Cedar check reads from the primary and denies the operation. |
 
 [Auth build features](../../../backends/foundation_auth/Cargo.toml) · [SQLite class fixture](../../../backends/foundation_db/integration/do_sql/wrangler.toml) · [D1 sessions](https://developers.cloudflare.com/d1/worker-api/d1-database/#withsession)
 
