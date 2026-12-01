@@ -202,12 +202,15 @@ jobs:
 
       - name: Build the static slave program
         env:
-          # The task needs only the rustup toolchain and Docker. Do not let
+          # The task needs the rustup toolchain, protoc and Docker. Do not let
           # mise install every tool in mise.toml: those downloads are unused
           # here, and a stale checksum in mise.lock stops the job.
           MISE_AUTO_INSTALL: "0"
         run: |
           mise trust --yes mise.toml
+          # The build script of foundation_connectrpc runs protoc. Install that
+          # one tool; the other tools in mise.toml are not used here.
+          mise install protoc
           mise run sandbox:slave
 
       - name: Build the nested host image
