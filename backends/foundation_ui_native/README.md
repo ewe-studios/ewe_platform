@@ -10,7 +10,7 @@ I can choose to run an action on the device or send it to a service through the 
 
 The Swift and Kotlin apps use generated bindings, which let native code call this Rust function.
 
-```rust
+```rust,ignore
 #[uniffi::export]
 pub async fn initial_todo_frame(core: Arc<NativeCore>) -> Result<Vec<u8>, CoreError> {
     core.trigger("host:initialize_todos".into(), EventInput::receiving_view())
