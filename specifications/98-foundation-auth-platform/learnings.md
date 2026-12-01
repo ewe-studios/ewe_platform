@@ -1,19 +1,9 @@
-# Research notes
+# Research findings
 
-Ewe plays two roles. It checks upstream identities and issues its own identity tokens to applications.
-The two exchanges use separate client registrations and proofs.
-Cloudflare can host either runtime. Persistent account state and signing keys have a lifecycle beyond an individual process.
-[Evidence and sources](research.md)
+- The issuer callback looks up a verified email. A separate service already supports stable provider account links. [Login and membership](discovery/03-login-and-membership.md)
+- A hostname selects an account boundary. A company session identifies a local company user, including when the service owner enters the company. [Ownership and tenancy](discovery/02-ownership-and-tenancy.md)
+- Durable Objects can host request handling while an injected repository stores permanent company records in D1. [Runtime and storage](discovery/04-runtime-and-storage.md)
+- A D1 bookmark guarantees a minimum database version. Another administrator can change a role after that version. [Runtime and storage](discovery/04-runtime-and-storage.md)
+- The existing storage fixture exercises object storage. The launch also requires a provider callback after restart and a Cedar permission decision. [Runtime acceptance](discovery/05-runtime-acceptance.md)
 
-`foundation_auth` is an API-only issuer. This research covers web apps only.
-`foundation_auth_ui` and `foundation_admin_ui` own separate planned apps and screens. The application supplies its theme.
-The current auth UI crate exports types only. `ewe_ui` and `foundation_ui_native` provide the web app system and renderer.
-Embedded login is the default. JavaScript mounts the login app. Custom clients can use the API directly.
-The backend can run on a Worker, Durable Object, Cloudflare Container, or another compatible host.
-The hosted example updates the database, redirects to the admin app, and checks authorization.
-The apps may use separate or colocated Durable Objects. The backend remains independent of them.
-The proof list includes X, Google, Facebook, emailed magic links, and emailed tokens. Free phone delivery is unverified.
-Twilio trial delivery restricts recipients and message content, so it supports controlled tests only.
-OpenID Connect redirects, discovery, and token operations keep standard HTTP behavior.
-OpenAPI describes HTTP operations. ConnectRPC uses Protobuf service definitions.
-The sole next owner decision is the canonical source for HTTP/OpenAPI and ConnectRPC contracts.
+The [earlier research](research.md) preserves provider details, platform comparisons, and links to the original source evidence.

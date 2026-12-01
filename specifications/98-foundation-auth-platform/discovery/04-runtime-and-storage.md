@@ -1,0 +1,81 @@
+# Issuer runtime and storage
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Durable Object (DO) | A Cloudflare compute instance with its own persistent storage. |
+| D1 | A managed Cloudflare database that uses SQLite. |
+| Bookmark | An opaque D1 value that identifies a database version seen by a session. |
+| Structured Query Language (SQL) | The language used to query and update the database. |
+| WebAssembly (Wasm) | The compiled instruction format that runs in a Cloudflare Worker. |
+| Virtual file system (VFS) | An interface that lets callers use different file storage backends. |
+| Time to live (TTL) | The time during which a pending record remains valid. |
+
+## Confirmed in the repository
+
+- The database crate has two DO SQLite paths. `WorkerDoSql` backs `DoSqlStore`, which implements `QueryStore` and `KeyValueStore`. `DoSqlExecutor` backs the SQL VFS and supports transactional batches. The local Worker fixture exercises the VFS path over DO SQLite and D1. The recorded run passes nine storage cases and a DO rollback case. The fixture does not run auth or Cedar. [Store](../../../backends/foundation_db/src/core/do_sql.rs) · [Executor](../../../backends/foundation_db/src/wasm/wasm_storage/do_sql_executor.rs) · [Recorded results](../../completed/71-durable-streams-in-valtron/features/05-storage-backends/feature.md)
+- The auth Wasm gate builds the base `wasm` feature. The browser gate exercises the key sealer with Web Crypto. The current `server` feature imports native HTTP serving types and unconditionally uses native Argon2. Its native passkey feature uses OpenSSL. The current full issuer cannot build for the Worker unchanged. [Build gates](../../../ci/packages.toml) · [Browser gate](../../../.github/workflows/check.yaml) · [Server](../../../backends/foundation_auth/src/server/idp_server.rs) · [Password service](../../../backends/foundation_auth/src/server/services/user_service.rs) · [Features](../../../backends/foundation_auth/Cargo.toml)
+- Cedar accepts `QueryStore` through `SqlPolicyStore`. Its SQL tests use native Turso, and its build configuration has no Wasm gate. Its file policy store calls the native file system. Cedar with DO SQLite or D1 remains unverified. [Policy store](../../../backends/foundation_cedar/src/storage/sql_store.rs) · [SQL tests](../../../backends/foundation_cedar/tests/sql_store.rs) · [Build gates](../../../ci/packages.toml)
+- `foundation_nativeapis` exposes the shared VFS contract and an in-memory file system on Wasm. Native operating system modules are gated. Its Worker VFS module provides an R2 block tier. Relational issuer state uses `foundation_db` directly. Host key sources supply secrets and key material through the auth interfaces. [Native API exports](../../../backends/foundation_nativeapis/src/lib.rs) · [Worker VFS](../../../backends/foundation_nativeapis/src/wasm/mod.rs) · [Auth key store](../../../backends/foundation_auth/src/keystore)
+
+## Cloudflare storage behavior
+
+| Property | DO SQLite | D1 |
+| --- | --- | --- |
+| Scope | A database belongs to one object. Use a stable object identifier to reach the same data after eviction. | A binding reaches a named database from a Worker. A single database processes queries one at a time. |
+| Writes | SQLite statements and synchronous transactions run inside the object. A transaction does not include another object or D1. | Use one statement for a claim or a transactional batch for several writes. A session does not join writes into a transaction. |
+| Reads | The object reads its local SQLite data. | Without the Sessions API, queries go to the primary. A session supplies sequential consistency when replicas serve reads. |
+[DO SQLite API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) · [D1 database API](https://developers.cloudflare.com/d1/worker-api/d1-database/)
+
+### D1 sessions and bookmarks
+
+- `withSession("first-primary")` sends the first query to the primary. Later queries may use replicas within the session guarantee.
+- `withSession("first-unconstrained")` can start from any database instance. This default can start from an older version.
+- `withSession(bookmark)` starts at or beyond the version represented by that bookmark. `getBookmark()` returns the latest version seen, or null before a query runs.
+- A bookmark orders database reads. It carries no authority to redeem a code, consume a pending session, or authorize an administrator. A callback can reach another Worker without a bookmark.
+- Require bookmarks for related reads across requests. Scope each bookmark to its database. Keep the main D1 bookmark separate from each company D1 bookmark.
+- Start a fresh Cedar authorization check with a primary read. An earlier bookmark cannot establish that a later revocation took effect. Use unconstrained reads only where stale data is acceptable.
+- The existing D1 adapter does not expose sessions. Add a session-aware adapter or a secondary D1 handle. Both options reuse the statement preparation, value binding, and result decoding code. Session creation and bookmark propagation stay at the storage boundary.
+
+[D1 database API](https://developers.cloudflare.com/d1/worker-api/d1-database/) · [D1 Wasm adapter](../../../backends/foundation_db/src/wasm/wasm_storage/d1_wasm.rs)
+
+## Issuer boundary and storage placement
+
+Keep the async issuer logic independent of request transport and native serving. Use the existing handler core where it supports this split. Move native adapter and password or passkey dependencies behind host or feature boundaries. Bind clock, entropy, outbound transport, stores and key sources at the host entry point. Use the Worker fetch transport on Wasm and the native transport in a container. Keep authorization and signing decisions in the issuer. [Handler core](../../../backends/foundation_auth/src/server/handlers/core.rs) · [Native serve adapter](../../../backends/foundation_auth/src/server/handlers/serve_adapter.rs) · [Wasm fetch transport](../../../backends/foundation_netio/src/wasm/mod.rs)
+
+```mermaid
+flowchart LR
+    W[Worker routing] --> A[Issuer request adapter]
+    N[Native container routing] --> A
+    A --> I[Async issuer logic]
+    I --> F[Provider transport]
+    I --> P[Session and challenge store]
+    I --> M[Issuer record store]
+    I --> C[Company record store]
+    P --> O[DO SQLite]
+    M --> D[Main D1]
+    C --> E[One D1 database per company]
+```
+
+Use main D1 for permanent issuer records and one D1 database for each company's permanent records. Store sessions and challenges in DO SQLite. Read company policy from the relevant company database when Cedar authorizes a company operation.
+
+## Proposed pending-session interface
+
+Evolve the typed `UpstreamAuthSessionStore` methods `insert`, `take` and `delete` to async operations. Inject the store through `Arc<dyn UpstreamAuthSessionStore>`. Complete insertion before redirect. Complete the claim before the provider exchange. [Session interface](../../../backends/foundation_auth/src/shared/auth_session.rs) · [Callback](../../../backends/foundation_auth/src/server/handlers/core.rs)
+
+| Option | Mechanics |
+| --- | --- |
+| Generic key-value adapter | Store a typed record under a namespaced state key. Use atomic insert-if-absent and atomic take. Reject stores that cannot guarantee these operations. The memory adapter supplies both operations for tests. |
+| Dedicated SQL adapter | Store an indexed deadline with each row. Use one guarded insert and one delete that returns the claimed row. Purge expired records with a deadline predicate. |
+
+The existing DO key-value adapter inherits a read-then-delete fallback and lacks atomic insert-if-absent. It needs both operations before it can serve the generic adapter. The database itself can support the dedicated SQL option. Workers key-value storage lacks the atomic operations. [Key-value contract](../../../backends/foundation_db/src/core/storage_provider.rs) · [DO store](../../../backends/foundation_db/src/core/do_sql.rs) · [D1 implementation](../../../backends/foundation_db/src/wasm/wasm_storage/d1_wasm.rs)
+
+- Only one caller claims a state. A duplicate insert cannot replace its payload.
+- Use the injected wall clock and an overflow-safe deadline. Preserve the current boundary until the feature plan specifies a change.
+- A claim that finds an expired record denies use and consumes the record. Background deletion may cause the same callback to see an absent record.
+- Keep failure details internal. Missing, expired and replayed states can share one invalid-state response. Report datastore and decoding failures as internal failures.
+- If a claim may have committed before failure, require a new login. Never recreate the claimed record after a failed provider exchange.
+- Cleanup remains idempotent. A cleanup operation uses a backend TTL or a conditional delete to avoid removing a newer record.
+
+The pending-store interface and cleanup policy remain open. [Runtime acceptance](05-runtime-acceptance.md)
