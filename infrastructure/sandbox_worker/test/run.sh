@@ -145,10 +145,6 @@ cleanup() {
 
 start_wrangler() {
     local log="${WORKER_DIR}/wrangler-dev.log"
-    local start_line=0
-    if [ -f "${log}" ]; then
-        start_line=$(wc -l < "${log}")
-    fi
     # Ask the worker build and cargo for plain output. The readiness check
     # strips colour codes too, because a tool may ignore these variables.
     CARGO_TERM_COLOR=never NO_COLOR=1 CLICOLOR=0 \
@@ -156,42 +152,12 @@ start_wrangler() {
         >>"${log}" 2>&1 &
     WRANGLER_PID=$!
 
-    # Wait for the Rust worker build of *this* start. The log is appended to on
-    # a restart, so search only the lines written since the process started.
-    local now deadline built=0
-    now=$(date +%s)
-    # A cold `worker-build --release` can take several minutes.
-    deadline=$((now + 900))
-    while [ "$(date +%s)" -lt "${deadline}" ]; do
-        if ! kill -0 "${WRANGLER_PID}" 2>/dev/null; then
-            echo "wrangler dev stopped; see ${log}" >&2
-            tail -200 "${log}" >&2 || true
-            exit 1
-        fi
-        # `grep -c` reads the whole tail, so `pipefail` cannot see a SIGPIPE
-        # from an early `grep -q` exit. Strip ANSI colour codes before the
-        # match, and keep a tolerant pattern for a tool that colours anyway.
-        # A cold build prints `Finished`; a warm rebuild prints `Done in`.
-        if [ "$(tail -n "+$((start_line + 1))" "${log}" 2>/dev/null \
-            | sed -E 's/\x1B\[[0-9;]*[mK]//g' \
-            | grep -cE '\[custom build\].*(Finished|Done in)')" -gt 0 ]; then
-            built=1
-            break
-        fi
-        sleep 1
-    done
-    if [ "${built}" != "1" ]; then
-        echo "the Worker build did not finish within 900 seconds; see ${log}" >&2
-        tail -200 "${log}" >&2 || true
-        exit 1
-    fi
-
-    # A finished build only means the bundle was written. Probe the service
-    # until it answers 200, so a stale or partial bundle is never tested.
+    # The Probe is the readiness check. A cold build can take several minutes,
+    # and a warm rebuild prints no `Finished` or `Done in` line at all, so a
+    # build line is not a reliable signal (issue #1409).
     local probe="${DEPLOYED_URL}/ewe.sandbox.control.v1.SandboxService/Probe"
-    local status="" ready=0
-    now=$(date +%s)
-    deadline=$((now + 180))
+    local status="" ready=0 deadline
+    deadline=$(($(date +%s) + 900))
     while [ "$(date +%s)" -lt "${deadline}" ]; do
         if ! kill -0 "${WRANGLER_PID}" 2>/dev/null; then
             echo "wrangler dev stopped; see ${log}" >&2
@@ -208,7 +174,7 @@ start_wrangler() {
         sleep 1
     done
     if [ "${ready}" != "1" ]; then
-        echo "the Worker did not answer the Probe with 200 within 180 seconds (last status: ${status:-none})" >&2
+        echo "the Worker did not answer the Probe with 200 within 900 seconds (last status: ${status:-none})" >&2
         tail -200 "${log}" >&2 || true
         exit 1
     fi
