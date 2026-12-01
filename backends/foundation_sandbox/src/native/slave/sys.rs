@@ -183,12 +183,13 @@ pub fn vsock_listen(port: u32, backlog: i32) -> io::Result<OwnedFd> {
     Ok(socket)
 }
 
-/// Accepts one connection from a listening socket, close-on-exec and
-/// non-blocking.
+/// Accepts one connection from a listening socket, close-on-exec.
 ///
-/// The HTTP server expects a non-blocking connection. A blocking read would
-/// wait in a valtron worker thread, so idle keep-alive connections would hold
-/// the pool (issue #1457).
+/// The accepted connection stays blocking. A vsock socket does not report a
+/// later read as ready through the reactor on every guest kernel, so a
+/// non-blocking keep-alive read parks for ever on a reused connection
+/// (issue #1457). A blocking read wakes when the next request arrives. The
+/// client sends its request at once, so the protocol peek does not wait long.
 ///
 /// # Errors
 /// The operating system error of `accept4`.
@@ -199,7 +200,7 @@ pub fn accept_stream(fd: RawFd) -> io::Result<OwnedFd> {
             fd,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
-            libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
+            libc::SOCK_CLOEXEC,
         )
     };
     if accepted < 0 {
