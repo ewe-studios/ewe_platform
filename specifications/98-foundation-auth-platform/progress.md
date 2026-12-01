@@ -10,9 +10,6 @@ The owner defines a launch with one authentication backend, a web login app, and
 - The owner requires a passing authentication flow in the Cloudflare Workers runtime. This research records no passing combined run.
 
 Discovery remains in progress. The pending sign-in store and the D1 session interface need design review.
-The source for generated interface contracts remains open. Implementation requires a separate approved feature plan.
+The source for generated interface contracts remains open.
 
 The owner confirms async-first trait design. The release checks cover controlled provider tests and live sign-in through each launch method.
-
-The [pending sign-in store feature plan](features/01-pending-sign-in-store/feature.md) specifies one test suite for five implementations.
-The plan awaits owner approval.
