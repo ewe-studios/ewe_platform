@@ -257,6 +257,10 @@ impl VsockAcceptor {
 impl Acceptor for VsockAcceptor {
     fn accept_connection(&self) -> io::Result<(Connection, SocketAddr)> {
         let stream = super::sys::accept_stream(self.socket.as_raw_fd())?;
+        // The guest console shows each accepted connection, so an end-to-end
+        // test can name the side that did not answer a second call (issue
+        // #1457).
+        eprintln!("agent-slave: vsock connection accepted");
         Ok((Connection::from_stream_fd(stream), placeholder_address()))
     }
 
