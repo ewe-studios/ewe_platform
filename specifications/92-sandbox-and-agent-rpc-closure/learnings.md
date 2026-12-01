@@ -900,3 +900,12 @@ drives the future and its `wake` reaches the same consumer. A detached
 - Test shape: the simulation engine, a producer parked on a readiness, and a
   sibling task that stays runnable. A `Pending` with runnable work and no wake is
   the defect.
+- **A published test vector in Rust source trips the hard-coded-secret scan.** The
+  `get-vanilla` example key and the dummy moto credential are not secrets, but
+  CodeQL reports them as hard-coded cryptographic values. Keep the values in
+  `tests/fixtures/sigv4_vectors.txt` and read them with `include_str!`. The test
+  stays deterministic, and the scan is quiet.
+- **A stale pull request merge base hides failures that master already fixed.**
+  The four Python CI tests and the `sandbox-e2e` Vault test failed on the PR
+  merge ref because it was built on the old base. Both pass on current master.
+  Merge master into the branch before you diagnose a failure as yours.

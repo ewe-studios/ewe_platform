@@ -1437,3 +1437,7 @@ does. The nine nested lockfiles that depend on `foundation_auth` are regenerated
   `into_future_stream` and `into_next_stream` over a re-drive budget of 0, 1, 8
   and 100, and checks timer expiry and shutdown. `wait_redrive` and the DST seeds
   stay green.
+
+The branch now carries master's fixes. The SigV4 test vectors are in
+`backends/foundation_infracore/tests/fixtures/sigv4_vectors.txt`, so the
+hard-coded-secret scan stays quiet.
