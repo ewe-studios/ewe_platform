@@ -41,25 +41,26 @@ pub fn container_from_markers(dockerenv: bool, containerenv: bool, cloudflare: b
     dockerenv || containerenv || cloudflare
 }
 
-/// Mounts the kernel file systems, sets the loopback interface up, opens the
-/// `SIGCHLD` descriptor and starts the reaper.
+/// The kernel file systems, in mount order.
+const KERNEL_FILE_SYSTEMS: [(&str, &str, &str); 5] = [
+    ("proc", "/proc", "proc"),
+    ("sysfs", "/sys", "sysfs"),
+    ("devtmpfs", "/dev", "devtmpfs"),
+    ("devpts", "/dev/pts", "devpts"),
+    ("tmpfs", "/run", "tmpfs"),
+];
+
+/// Mounts the kernel file systems, such as `/proc` and `/dev`.
 ///
-/// A container runtime already did these steps, so a container's PID 1 skips
-/// them: the mount calls return `EPERM` there, not a useful error.
+/// A micro virtual machine (VM) starts the slave as process identifier 1 from
+/// an initramfs. The kernel mounts no file system there, so `/proc/cmdline`
+/// is unreadable until this call mounts `/proc`. A file system that is mounted
+/// already is a finished step, so a second call changes nothing.
 ///
 /// # Errors
-/// The operating system error of the first mount or of the signal set-up.
-pub fn boot_duties(host: &SlaveHost) -> io::Result<()> {
-    if in_container() {
-        return Ok(());
-    }
-    for (source, target, fstype) in [
-        ("proc", "/proc", "proc"),
-        ("sysfs", "/sys", "sysfs"),
-        ("devtmpfs", "/dev", "devtmpfs"),
-        ("devpts", "/dev/pts", "devpts"),
-        ("tmpfs", "/run", "tmpfs"),
-    ] {
+/// The operating system error of the first mount that fails.
+pub fn mount_kernel_file_systems(host: &SlaveHost) -> io::Result<()> {
+    for (source, target, fstype) in KERNEL_FILE_SYSTEMS {
         let target = Path::new(target);
         if let Err(error) = host.mounts.mkdir_p(target, DIR_MODE) {
             // The initramfs of feature 03 already has the mount points. A
@@ -75,6 +76,22 @@ pub fn boot_duties(host: &SlaveHost) -> io::Result<()> {
             Err(error) => return Err(error),
         }
     }
+    Ok(())
+}
+
+/// Mounts the kernel file systems, sets the loopback interface up, opens the
+/// `SIGCHLD` descriptor and starts the reaper.
+///
+/// A container runtime already did these steps, so a container's PID 1 skips
+/// them: the mount calls return `EPERM` there, not a useful error.
+///
+/// # Errors
+/// The operating system error of the first mount or of the signal set-up.
+pub fn boot_duties(host: &SlaveHost) -> io::Result<()> {
+    if in_container() {
+        return Ok(());
+    }
+    mount_kernel_file_systems(host)?;
     sys::bring_up_loopback()?;
     // A micro virtual machine has a virtio-net interface, and the host stack gives it
     // a static address on a private link. The driver writes it to the kernel command

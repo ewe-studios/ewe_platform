@@ -164,6 +164,37 @@ fn print_start_failure(host: &SandboxHost, error: &SandboxError) {
     eprintln!("--- end of the start report ---");
 }
 
+/// Prints the console, helper and VMM logs of one running sandbox.
+///
+/// A failed command leaves the run directory in place, so these logs hold the
+/// guest's last messages. The helper log is first: it names the step that the
+/// runner refused (a TAP device, an `AF_PACKET` socket or the program start).
+fn print_sandbox_logs(host: &SandboxHost, id: &foundation_sandbox::shared::ids::SandboxId) {
+    let dir = host.config.state_dir.join(id.as_str());
+    for name in ["helper.log", "network.log", "console.log", "vmm.log"] {
+        let path = dir.join(name);
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                // The console is quiet after boot; a helper error is its first
+                // line, so print the head and the tail of a long stream.
+                let tail = bytes.len().saturating_sub(8 * 1024);
+                let head = bytes.len().min(1024);
+                if tail > head {
+                    eprintln!(
+                        "--- {name} (first {head} bytes) ---\n{}",
+                        String::from_utf8_lossy(&bytes[..head])
+                    );
+                }
+                eprintln!(
+                    "--- {name} ---\n{}--- end of {name} ---",
+                    String::from_utf8_lossy(&bytes[tail..])
+                );
+            }
+            Err(error) => eprintln!("cannot read {}: {error}", path.display()),
+        }
+    }
+}
+
 #[test]
 fn e2e_command() {
     let Some((ctx, host)) = usable_host() else {
@@ -246,6 +277,10 @@ fn e2e_readonly_mode() {
     let manager = manager(&ctx, &host);
     let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
     spec.root_mode = RootMode::ReadOnly;
+    // The read-only mode cannot make a mount point; a missing work directory
+    // is a `RootSetupFailed` (feature 01, step 2b). The CI image has `/root`
+    // and no `/workspace`.
+    spec.workdir = "/root".to_string();
     let sandbox = create_spec(&host, &manager, spec);
     let denied = crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "touch /etc/x"])))
         .expect("the command runs");
@@ -284,6 +319,10 @@ fn e2e_no_network() {
 /// without them prints the probe report and returns, and `EWE_SANDBOX_E2E_REQUIRED=1`
 /// turns that skip into a failure.
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the test sets up the server, the driver and the guest link as one story"
+)]
 fn e2e_host_network() {
     use std::io::{Read as _, Write as _};
     use std::net::{SocketAddr, TcpListener};
@@ -363,32 +402,56 @@ fn e2e_host_network() {
     ));
     let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
     spec.network = NetworkMode::Host;
+    // The guest's bash connection and the relay need more than the five-second
+    // default call deadline on a shared continuous integration (CI) runner.
+    // The in-process server allows a minute.
+    spec.limits = spec.limits.with_rpc_timeout(Duration::from_secs(60));
     let sandbox = create_spec(&host, &manager, spec);
 
-    // The guest interface exists, and it carries the configured address.
-    let interfaces =
-        crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "ls /sys/class/net"])))
-            .expect("the command runs");
-    let interfaces = String::from_utf8_lossy(&interfaces.stdout);
-    assert!(
-        interfaces.split_whitespace().any(|name| name == "eth0"),
-        "the guest has eth0: {interfaces}"
-    );
-
-    // The guest opens one TCP connection through the link and reads the answer. Bash
-    // opens `/dev/tcp` streams with its built-in redirection.
+    // The guest lists its interfaces and its route and address tables, then
+    // opens one TCP connection through the link and reads the answer. Bash
+    // opens `/dev/tcp` streams with its built-in redirection. The connection
+    // has a time limit: a dead link must end the command with the state that
+    // it printed, not consume the whole call deadline. One command runs all
+    // the checks, because a network-enabled guest answered only one call on
+    // the continuous integration (CI) runner (issue #1457). The six interface
+    // counters before and after the connection say whether the guest received
+    // any frame at all; the address table after it says whether it accepted the
+    // reply.
+    let counters = "for f in tx_packets rx_packets tx_errors rx_errors tx_dropped rx_dropped; \
+                    do printf '%s=' \"$f\"; cat /sys/class/net/eth0/statistics/$f; done";
     let script = format!(
-        "exec 3<>/dev/tcp/{}/{}; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; cat <&3",
+        "ls /sys/class/net; cat /proc/net/route; cat /proc/net/arp; {counters}; \
+         timeout 15 bash -c 'exec 3<>/dev/tcp/{}/{}; \
+         printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'; \
+         echo after-the-connect; cat /proc/net/arp; {counters}",
         config.host_ip, port
     );
-    let output = crate::pool::block_on(sandbox.run(Command::new([
+    let output = match crate::pool::block_on(sandbox.run(Command::new([
         "bash".to_string(),
         "-c".to_string(),
         script,
-    ])))
-    .expect("the command runs");
+    ]))) {
+        Ok(output) => output,
+        Err(error) => {
+            // The first command ran, so the failure is about the guest link or
+            // the slave. The console and the VMM log name the cause.
+            print_sandbox_logs(&host, sandbox.id());
+            panic!("the command runs: {error}");
+        }
+    };
     let reply = String::from_utf8_lossy(&output.stdout);
     let errors = String::from_utf8_lossy(&output.stderr);
+    // The guest printed its route and address-resolution-protocol (ARP) table,
+    // so a missing reply is about the link. The logs say which side sent no
+    // frame.
+    if !reply.contains("fcnet!") {
+        print_sandbox_logs(&host, sandbox.id());
+    }
+    assert!(
+        reply.split_whitespace().any(|name| name == "eth0"),
+        "the guest has eth0: {reply} / {errors}"
+    );
     assert!(
         reply.contains("fcnet!"),
         "the guest reached the in-process server: {reply} / {errors}"
@@ -584,7 +647,22 @@ fn wait_for_pid(ctx: &Ctx, path: &std::path::Path) -> u32 {
     }
 }
 
+/// Whether a process with `pid` exists.
+///
+/// A zombie has ended; only its unreaped entry remains. An init or a subreaper
+/// that does not reap an orphan keeps that entry, and `kill(pid, 0)` still
+/// succeeds, so the kernel state decides first.
 fn process_exists(pid: u32) -> bool {
+    if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        if let Some(state) = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().next())
+        {
+            if state == "Z" {
+                return false;
+            }
+        }
+    }
     let Ok(pid) = libc::pid_t::try_from(pid) else {
         return false;
     };

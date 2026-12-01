@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use foundation_context::Ctx;
 use smoltcp::iface::{Config, Interface, SocketHandle, SocketSet};
-use smoltcp::phy::{Device, DeviceCapabilities, Medium};
+use smoltcp::phy::{Checksum, Device, DeviceCapabilities, Medium};
 use smoltcp::socket::{tcp, udp};
 use smoltcp::storage::PacketMetadata;
 use smoltcp::time::Instant as SmolInstant;
@@ -186,6 +186,20 @@ impl Device for TunnDevice {
         let mut caps = DeviceCapabilities::default();
         caps.medium = self.medium;
         caps.max_transmission_unit = self.mtu;
+        if self.medium == Medium::Ethernet {
+            // A tap peer is often a virtio-net guest that offloads the
+            // transport checksum (VIRTIO_NET_F_CSUM). The guest then sends a
+            // frame whose TCP checksum is partial and whose virtio-net header
+            // names the completion offset. This stack reads frames before the
+            // kernel completes that checksum, so it must compute its own
+            // checksums and must not verify the guest's. The link is local and
+            // has no frame check sequence, so the verification would only
+            // reject the guest's valid offloaded frames.
+            caps.checksum.ipv4 = Checksum::Tx;
+            caps.checksum.tcp = Checksum::Tx;
+            caps.checksum.udp = Checksum::Tx;
+            caps.checksum.icmpv4 = Checksum::Tx;
+        }
         caps
     }
 }

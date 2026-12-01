@@ -927,6 +927,15 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         write_error(&format!("agent-slave: the signal mask failed: {error}"));
         return 70;
     }
+    // A micro virtual machine (VM) starts this program from an initramfs entry
+    // named `/init`, so the kernel names process identifier (PID) 1 `init`.
+    // Name the program, so a process list and a kernel panic line show it.
+    if let Err(error) = sys::set_thread_name("agent-slave") {
+        write_error(&format!(
+            "agent-slave: the process name was not set: {error}"
+        ));
+        return 70;
+    }
     let pid1 = sys::getpid() == 1;
     if !pid1 {
         if let Err(error) = sys::become_subreaper() {
@@ -982,7 +991,7 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         );
     }
 
-    if let Err(error) = reaper::start(Arc::clone(slave.children())) {
+    if let Err(error) = reaper::start(ctx.clone(), Arc::clone(slave.children())) {
         write_error(&format!("agent-slave: the reaper set-up failed: {error}"));
         if pid1 {
             pid1::finish_and_power_off(&host);
@@ -1142,32 +1151,54 @@ pub(crate) mod wait {
     /// erases the edge that the wait exists to return, and a level condition
     /// that emits no new edge (a pending `SIGCHLD`, end of file, the rest of a
     /// pipe) then never wakes the task again.
-    pub async fn ready(readiness: Arc<FdReadiness>) {
-        futures::future::poll_fn(move |cx| {
-            if readiness.is_ready(None) {
-                return Poll::Ready(());
+    ///
+    /// The wait also polls the descriptor once per reactor interval. A lost
+    /// selector edge would park the task for ever; the direct poll recovers
+    /// it. The interval is the reactor's drain poll timeout, so there is one
+    /// configured limit.
+    pub async fn ready(ctx: &foundation_context::Ctx, readiness: Arc<FdReadiness>) {
+        loop {
+            let interval = readiness.recheck_interval();
+            let wait = {
+                let readiness = Arc::clone(&readiness);
+                futures::future::poll_fn(move |cx| {
+                    if readiness.is_ready(None) || readiness.poll_ready() {
+                        return Poll::Ready(());
+                    }
+                    if !readiness.register_waker(cx.waker()) {
+                        // The descriptor is gone: let the caller read or write
+                        // and see the end.
+                        return Poll::Ready(());
+                    }
+                    if readiness.is_ready(None) || readiness.poll_ready() {
+                        Poll::Ready(())
+                    } else {
+                        Poll::Pending
+                    }
+                })
+            };
+            let deadline = ctx.clock().now() + interval;
+            let timer = foundation_core::valtron::timer::sleep_until(deadline, ctx);
+            match futures::future::select(Box::pin(wait), Box::pin(timer)).await {
+                futures::future::Either::Left(((), _)) => return,
+                futures::future::Either::Right(((), _)) => {
+                    if readiness.poll_ready() {
+                        return;
+                    }
+                }
             }
-            if !readiness.register_waker(cx.waker()) {
-                // The descriptor is gone: let the caller read and see the end.
-                return Poll::Ready(());
-            }
-            if readiness.is_ready(None) {
-                Poll::Ready(())
-            } else {
-                Poll::Pending
-            }
-        })
-        .await;
+        }
     }
 
     /// Waits until the descriptor is ready or the session stopped. It reports
     /// `true` when the session stopped.
     pub async fn ready_or_cancelled(
+        ctx: &foundation_context::Ctx,
         readiness: Arc<FdReadiness>,
         stop: Arc<Notify>,
         cancelled: impl Fn() -> bool,
     ) -> bool {
-        let ready = Box::pin(ready(readiness)).fuse();
+        let ready = Box::pin(ready(ctx, readiness)).fuse();
         let stopped = Box::pin(until(stop, cancelled)).fuse();
         futures::pin_mut!(ready, stopped);
         match futures::future::select(ready, stopped).await {

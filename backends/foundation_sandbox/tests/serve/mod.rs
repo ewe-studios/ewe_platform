@@ -71,27 +71,46 @@ fn ctx(_seed: u64) -> Ctx {
 /// The time a serve test may take before the watchdog fails it.
 const WATCHDOG: Duration = Duration::from_secs(30);
 
-/// Runs `body` on a worker thread and fails the run when it hangs.
+/// Runs `body` on a worker thread and fails the run when its work hangs.
 ///
 /// A hung test otherwise holds the continuous integration (CI) runner until
 /// the job is cancelled (issue #1104). The timeout exits the whole test binary,
 /// because the stuck worker thread holds the test pool and every later test
 /// would block on it.
-fn with_watchdog(body: impl FnOnce() + Send + 'static) {
-    let (sender, receiver) = std::sync::mpsc::channel();
+///
+/// `body` calls the ready callback after its set-up. The test binary shares one
+/// pool behind a gate, so a slow test can make this test wait for that gate.
+/// The gate wait is not a hang in this test, so the bound starts after the
+/// callback. A test that hangs in its own work still fails in [`WATCHDOG`].
+fn with_watchdog(name: &'static str, body: impl FnOnce(&dyn Fn()) + Send + 'static) {
+    let (done, finished) = std::sync::mpsc::channel();
+    let (ready, started) = std::sync::mpsc::channel::<()>();
+    let ready = std::sync::Mutex::new(Some(ready));
     let handle = std::thread::spawn(move || {
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));
-        let _ = sender.send(());
+        let signal = move || {
+            if let Some(sender) = ready
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take()
+            {
+                let _ = sender.send(());
+            }
+        };
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(&signal)));
+        let _ = done.send(());
         result
     });
-    if receiver.recv_timeout(WATCHDOG).is_ok() {
+    // A body that panicked before its set-up ended drops the sender, and the
+    // receive returns at once.
+    let _ = started.recv();
+    if finished.recv_timeout(WATCHDOG).is_ok() {
         match handle.join() {
             Ok(Ok(())) => {}
             Ok(Err(payload)) | Err(payload) => std::panic::resume_unwind(payload),
         }
     } else {
         eprintln!(
-            "watchdog: the serve test did not finish within {WATCHDOG:?}; \
+            "watchdog: the serve test {name} did not finish its work within {WATCHDOG:?}; \
              exiting to fail the job (issue #1104)"
         );
         std::process::exit(101);
@@ -122,117 +141,126 @@ fn serve(
 
 #[test]
 fn rpc_parity_uds() {
-    let _serial = crate::control::support::serial();
-    let ctx = ctx(80);
-    let slave = Arc::new(ScriptedSlave::new());
-    let driver = SimDriver::new(DriverId::Firecracker);
-    // A stop must not wait the whole shutdown grace: the driver's substrate
-    // exits at once when the slave receives `Shutdown`.
-    slave.with_shutdown_exit(driver.substrate());
-    slave.with_exec_events(vec![
-        ExecEventKind::Started { pid: 7 },
-        ExecEventKind::Stdout {
-            data: b"hi\n".to_vec(),
-        },
-        ExecEventKind::Exit {
-            code: Some(0),
-            signal: None,
-        },
-    ]);
-    let manager = manager(&ctx, driver, Arc::clone(&slave));
-    let socket = SocketPath::new("parity");
-    let shutdown = Arc::new(ShutdownSignal::new());
-    let listen = ListenAddress::Unix {
-        path: socket.0.clone(),
-    };
-    let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
-        .expect("the Unix listener binds");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        let mode = std::fs::metadata(&socket.0)
-            .expect("the socket file")
-            .permissions()
-            .mode()
-            & 0o777;
-        assert_eq!(mode, 0o600, "invariant I4: the socket file has mode 0600");
-    }
-    let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
-    let server = serve(ctx.clone(), control, bound, None);
+    with_watchdog("rpc_parity_uds", |ready| {
+        let _serial = crate::control::support::serial();
+        let ctx = ctx(80);
+        let slave = Arc::new(ScriptedSlave::new());
+        let driver = SimDriver::new(DriverId::Firecracker);
+        // A stop must not wait the whole shutdown grace: the driver's substrate
+        // exits at once when the slave receives `Shutdown`.
+        slave.with_shutdown_exit(driver.substrate());
+        slave.with_exec_events(vec![
+            ExecEventKind::Started { pid: 7 },
+            ExecEventKind::Stdout {
+                data: b"hi\n".to_vec(),
+            },
+            ExecEventKind::Exit {
+                code: Some(0),
+                signal: None,
+            },
+        ]);
+        let manager = manager(&ctx, driver, Arc::clone(&slave));
+        let socket = SocketPath::new("parity");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let listen = ListenAddress::Unix {
+            path: socket.0.clone(),
+        };
+        let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
+            .expect("the Unix listener binds");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = std::fs::metadata(&socket.0)
+                .expect("the socket file")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o600, "invariant I4: the socket file has mode 0600");
+        }
+        let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+        let server = serve(ctx.clone(), control, bound, None);
 
-    let limits = SandboxLimits::default();
-    let client = SandboxRpcClient::connect(
-        ctx.clone(),
-        ConnectAddr::Unix(socket.0.clone()),
-        limits.clone(),
-    )
-    .expect("the client connects");
-    let sandbox = crate::pool::block_on(client.create(spec())).expect("the remote create");
-    let output =
-        crate::pool::block_on(sandbox.run(Command::new(["echo", "hi"]))).expect("the remote run");
-    assert_eq!(output.stdout, b"hi\n");
-    assert_eq!(output.status.exit_code(), Some(0));
-    let sandboxes = crate::pool::block_on(client.list()).expect("the remote list");
-    assert_eq!(sandboxes.len(), 1);
-    crate::pool::block_on(sandbox.stop()).expect("the remote stop");
+        // The stop waits for the substrate exit on a shared continuous
+        // integration (CI) runner. The five-second default call deadline is
+        // too short there, as in `rpc_error_variants`.
+        let limits = SandboxLimits::default().with_rpc_timeout(Duration::from_secs(60));
+        ready();
+        let client = SandboxRpcClient::connect(
+            ctx.clone(),
+            ConnectAddr::Unix(socket.0.clone()),
+            limits.clone(),
+        )
+        .expect("the client connects");
+        let sandbox = crate::pool::block_on(client.create(spec())).expect("the remote create");
+        let output = crate::pool::block_on(sandbox.run(Command::new(["echo", "hi"])))
+            .expect("the remote run");
+        assert_eq!(output.stdout, b"hi\n");
+        assert_eq!(output.status.exit_code(), Some(0));
+        let sandboxes = crate::pool::block_on(client.list()).expect("the remote list");
+        assert_eq!(sandboxes.len(), 1);
+        crate::pool::block_on(sandbox.stop()).expect("the remote stop");
 
-    shutdown.turn_on();
-    server.join().expect("the server thread ends");
-    assert!(!socket.0.exists(), "the server removes its socket file");
+        shutdown.turn_on();
+        server.join().expect("the server thread ends");
+        assert!(!socket.0.exists(), "the server removes its socket file");
+    });
 }
 
 #[test]
 fn rpc_error_variants() {
-    let _serial = crate::control::support::serial();
-    let ctx = ctx(81);
-    let slave = Arc::new(ScriptedSlave::new());
-    let manager = manager(&ctx, SimDriver::new(DriverId::Firecracker), slave);
-    let socket = SocketPath::new("error");
-    let shutdown = Arc::new(ShutdownSignal::new());
-    let bound = bind_control(
-        &ListenAddress::Unix {
-            path: socket.0.clone(),
-        },
-        Arc::clone(&shutdown),
-        &ServeConfig::default(),
-    )
-    .expect("the Unix listener binds");
-    let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
-    let server = serve(ctx.clone(), control, bound, None);
+    with_watchdog("rpc_error_variants", |ready| {
+        let _serial = crate::control::support::serial();
+        let ctx = ctx(81);
+        let slave = Arc::new(ScriptedSlave::new());
+        let manager = manager(&ctx, SimDriver::new(DriverId::Firecracker), slave);
+        let socket = SocketPath::new("error");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let bound = bind_control(
+            &ListenAddress::Unix {
+                path: socket.0.clone(),
+            },
+            Arc::clone(&shutdown),
+            &ServeConfig::default(),
+        )
+        .expect("the Unix listener binds");
+        let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+        let server = serve(ctx.clone(), control, bound, None);
 
-    let client = SandboxRpcClient::connect(
-        ctx.clone(),
-        ConnectAddr::Unix(socket.0.clone()),
-        // The test maps two error variants. A loaded continuous integration
-        // (CI) runner must not turn a local socket call into a deadline error,
-        // which is a third variant, so the client deadline is wider than the
-        // five-second default.
-        SandboxLimits::default().with_rpc_timeout(Duration::from_secs(60)),
-    )
-    .expect("the client connects");
-    let missing: SandboxId = "aaaaaaaaaaaa".parse().expect("id");
-    let Err(error) = crate::pool::block_on(client.get(missing.clone())) else {
-        panic!("get must fail");
-    };
-    assert!(matches!(
-        error.current_context(),
-        SandboxError::NotFound { .. }
-    ));
-    let Err(error) = crate::pool::block_on(client.stop(missing)) else {
-        panic!("stop must fail");
-    };
-    assert!(matches!(
-        error.current_context(),
-        SandboxError::NotFound { .. }
-    ));
+        ready();
+        let client = SandboxRpcClient::connect(
+            ctx.clone(),
+            ConnectAddr::Unix(socket.0.clone()),
+            // The test maps two error variants. A loaded continuous integration
+            // (CI) runner must not turn a local socket call into a deadline error,
+            // which is a third variant, so the client deadline is wider than the
+            // five-second default.
+            SandboxLimits::default().with_rpc_timeout(Duration::from_secs(60)),
+        )
+        .expect("the client connects");
+        let missing: SandboxId = "aaaaaaaaaaaa".parse().expect("id");
+        let Err(error) = crate::pool::block_on(client.get(missing.clone())) else {
+            panic!("get must fail");
+        };
+        assert!(matches!(
+            error.current_context(),
+            SandboxError::NotFound { .. }
+        ));
+        let Err(error) = crate::pool::block_on(client.stop(missing)) else {
+            panic!("stop must fail");
+        };
+        assert!(matches!(
+            error.current_context(),
+            SandboxError::NotFound { .. }
+        ));
 
-    shutdown.turn_on();
-    server.join().expect("the server thread ends");
+        shutdown.turn_on();
+        server.join().expect("the server thread ends");
+    });
 }
 
 #[test]
 fn tcp_needs_token() {
-    with_watchdog(|| {
+    with_watchdog("tcp_needs_token", |ready| {
         let _serial = crate::control::support::serial();
         let ctx = ctx(82);
         let slave = Arc::new(ScriptedSlave::new());
@@ -255,6 +283,7 @@ fn tcp_needs_token() {
             Some(Secret::new("correct-token")),
         );
 
+        ready();
         let client = SandboxRpcClient::connect(
             ctx.clone(),
             ConnectAddr::Tcp {
@@ -287,7 +316,7 @@ fn tcp_needs_token() {
 
 #[test]
 fn tcp_accepts_the_token() {
-    with_watchdog(|| {
+    with_watchdog("tcp_accepts_the_token", |ready| {
         let _serial = crate::control::support::serial();
         let ctx = ctx(83);
         let slave = Arc::new(ScriptedSlave::new());
@@ -310,6 +339,7 @@ fn tcp_accepts_the_token() {
             Some(Secret::new("correct-token")),
         );
 
+        ready();
         let client = SandboxRpcClient::connect(
             ctx.clone(),
             ConnectAddr::Tcp {

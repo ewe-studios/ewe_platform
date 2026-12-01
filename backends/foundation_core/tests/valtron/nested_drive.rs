@@ -8,7 +8,7 @@
 //! That task is packed (its slot has no iterator while it runs), but it still
 //! had a slot, so `has_runnable_work()` stayed true. A nested drive from inside
 //! a task then never saw "no work" and looped forever. The deterministic
-//! simulation test (DST) hit this when the ConnectRPC client's reader task
+//! simulation test (DST) hit this when the `ConnectRPC` client's reader task
 //! drove the turn.
 //!
 //! WHAT: a task calls `run_until_next_state()` from inside its own

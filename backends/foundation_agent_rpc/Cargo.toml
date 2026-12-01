@@ -61,6 +61,11 @@ foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.8", defaul
 # only: the deploy adapters never build for wasm.
 foundation_deployment_cloudflare = { path = "../foundation_deployment_cloudflare", version = "0.2.4", optional = true }
 
+# The loom model check of the turn shutdown wake handshake (issue #1473).
+# The `loom` feature selects loom's sync types in `core::turn`; a normal build
+# uses std and does not compile loom.
+loom = { version = "0.7.3", optional = true }
+
 # Native-only: the operator key signatures (ring) and the QR payload.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # Ed25519 / RSA-PSS signatures over bootstrap secrets (same ring as rustls).
@@ -174,6 +179,9 @@ dst = ["dep:foundation_ai", "foundation_ai/testing-mock", "dep:foundation_db"]
 # The agent-rpc Cloudflare deployment plan: `agent_rpc_plan` over the spec 77
 # `DeploymentPlan` (spec 83 feature 06, T6). The deployers are native only.
 deployment = ["dep:foundation_deployment_cloudflare"]
+# The loom model check of the turn shutdown wake handshake (issue #1473).
+# Test only: it builds `core::turn` over loom's sync types.
+loom = ["dep:loom"]
 # The browser client. wasm32 only.
 web-client = [
   "foundation_core/js-wasmbindgen",
@@ -337,6 +345,13 @@ required-features = ["multi"]
 name = "turn_terminal_tests"
 path = "tests/turn_terminal_tests.rs"
 required-features = ["multi"]
+
+# The loom model of the turn shutdown wake handshake (issue #1473). The
+# `loom` feature replaces the sync types; see the test file for the command.
+[[test]]
+name = "turn_shutdown_loom_tests"
+path = "tests/turn_shutdown_loom_tests.rs"
+required-features = ["dst", "loom"]
 
 # The CORS answer (spec 83 feature 05, section 6.5).
 [[test]]

@@ -502,6 +502,37 @@ pub fn getppid() -> i32 {
     unsafe { libc::getppid() }
 }
 
+/// Sets the name that the kernel reports for the calling thread.
+///
+/// A micro virtual machine (VM) starts the slave from an initramfs entry named
+/// `/init`, so the kernel names process identifier (PID) 1 `init`. The name
+/// here makes `/proc/1/comm`, the console panic line and a process list show
+/// the program.
+///
+/// # Errors
+/// The operating system error of `prctl`.
+pub fn set_thread_name(name: &str) -> io::Result<()> {
+    // The kernel keeps at most 16 bytes, including the terminating zero.
+    let mut buffer = [0_u8; 16];
+    let bytes = name.as_bytes();
+    let length = bytes.len().min(buffer.len() - 1);
+    buffer[..length].copy_from_slice(&bytes[..length]);
+    // SAFETY: the buffer holds a zero-terminated name for the call.
+    let result = unsafe {
+        libc::prctl(
+            libc::PR_SET_NAME,
+            buffer.as_ptr().cast::<libc::c_char>(),
+            0,
+            0,
+            0,
+        )
+    };
+    if result < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 /// Blocks `SIGCHLD` on the calling thread. A new thread copies the mask, so the
 /// slave calls this before it starts any thread.
 ///

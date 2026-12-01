@@ -663,6 +663,127 @@ container creates passed: the first in 3 s, the next two in 4 s. All 20 steps
 passed, 0 failed. The script deleted the Worker and its container and proved
 that nothing remains.
 
+## The master `sandbox-e2e` job (2026-11-30, #1432 to #1459)
+
+The job failed 17 tests after pull request #1427. The same 17 failed before it
+(run 46365492222), so #1427 did not cause them. #1427 made the runner devices
+usable and added a start report, and the report showed the real causes.
+
+- The slave read `/proc/cmdline` before `/proc` was mounted (#1432). Every
+  microVM exited with `no listen address`. `pid1::mount_kernel_file_systems` is
+  now a separate step that the command-line parser calls first.
+- `agent-fc-net` mapped the overflow identifier 65534 (#1433). The uid map
+  write returned `EPERM`. The helper now reads the identifiers before the
+  `unshare` call, and its errors name the failed step.
+- A child of a PID 1 slave exited at once (#1439). The parent-death guard read
+  parent PID 1 as a dead parent, so the nested control plane could not start
+  Firecracker. The guard now compares the child's parent with the process that
+  spawned it.
+- The guest root bind-mounted the kernel file systems by type (#1443).
+  `sysfs` gave a missing `/sysfs`, so every `Prepare` failed. The bind sources
+  are now `/proc`, `/sys` and `/dev`.
+- The program check followed an absolute guest link outside the root (#1445).
+  Alpine's `/bin/echo` then looked missing. The check now uses
+  `RESOLVE_IN_ROOT`.
+- The network request sent the optional `mtu`, which Firecracker 1.15 rejects
+  (#1446). The request leaves it unset.
+- Process identifier (PID) 1 kept the kernel name `init` (#1447). The slave now
+  names itself `agent-slave`.
+- The read-only end-to-end test used a work directory that the image lacks
+  (#1448). It uses `/root`.
+- The serve watchdog counted the shared test-pool wait as a hang (#1449). The
+  bound now starts after the set-up.
+- `serve_with_acceptor` left each accepted connection blocking (#1455). An idle
+  keep-alive read held a pool worker and starved the `run` stream. The accepted
+  connection is now non-blocking.
+- A lost readiness edge parked a task for ever on the runner (#866). The
+  slave's readiness wait now polls the descriptor once per reactor interval.
+- A second `Run` call on a network guest stopped at the transport connect
+  (#1457). The host-network test checks the interface and the link in one
+  command; the second call stays open in the issue.
+- The `spawn_kill_with_parent` test counted a zombie as live (#1459). It now
+  reads `/proc/<pid>/stat` and treats state `Z` as ended.
+- `clone_file` had no sparse copy (#1434). A snapshot of a sparse image wrote
+  its full size on ext4. The copy now uses `SEEK_DATA` and `SEEK_HOLE`.
+- The `path_escape` test asserted the rule before #1154 (#1435). It now keeps
+  the escape cases and proves that a relative path joins the work directory.
+- The guest-network helper needs `CAP_NET_ADMIN` for the TAP creation. A file
+  capability on the helper blocks `unshare(CLONE_NEWUSER)` with `EPERM` (run
+  46472307405), so the helper now runs as the plain runner user, makes a user
+  and network namespace and holds the capability as root inside them. A root
+  helper makes the network namespace alone; a container that denies it falls
+  back to the user namespace. The workflow grants no capability to the helper
+  and fails if one is present. The helper's standard error goes to `helper.log`,
+  apart from the guest console, and the test prints it on failure with the
+  console head and tail.
+- The unpack commit had no limit. It removed the session from the map at its
+  start, so the idle sweeper could not end it, and a child that never exits held
+  the caller for ever (rule 8). The commit now races the child result against
+  the configured idle timeout and kills the child on expiry. A test-only stage
+  map and the child kernel state show where a stuck writer is.
+- The host-network command has a 15 s time limit and prints the guest route and
+  address-resolution-protocol (ARP) tables, so a dead link reports the guest
+  state instead of consuming the call deadline.
+
+The last run was 46435675997: 368 passed and 2 failed (`e2e_host_network`
+and `unpack_writes_park_on_a_slow_reader`). Run 46446074016 measured the two
+changes above.
+
+Run 46446221354 passed 367 and failed 3:
+
+- `e2e_host_network` ran the guest command. The guest had `eth0`, the default
+  route and the on-link route, and an empty ARP table, so the link sent no
+  answer. The command ended at its 15 s limit.
+- `e2e_kill_parent_kills_vm` counted the zombie of the killed virtual machine.
+  The test now reads `/proc/<pid>/stat` like `native_host` does.
+- `unpack_writes_park_on_a_slow_reader`: all eight commits were at stage 1, all
+  eight children were asleep in `read`, and the test process held no input
+  descriptor. The input readiness registration keeps the pipe end referenced;
+  the commit now drops it before it waits.
+
+The service thread now writes `network.log` with the frame counts, and the test
+prints it with the helper log and the console.
+
+Run 46456829031 failed the same three tests with more detail:
+
+- `e2e_host_network`: `frames_in=13 frames_out=1 accepted=0`. The guest sent
+  frames, the stack wrote one back and no connection was accepted. The logs now
+  keep the first frames in each direction, and the guest prints six interface
+  counters and its address table before and after the connection.
+- `e2e_kill_parent_kills_vm`: the virtual machine was genuinely alive. The
+  Firecracker program had a file capability, and the `exec` of a binary that has
+  one clears the parent-death signal. The workflow grants no capability to the
+  Firecracker program; the helper sets its own parent-death signal from
+  `--parent`, and a non-root helper gives Firecracker the capability as root in
+  its user namespace.
+- `slave::unpack::unpack_writes_park_on_a_slow_reader`: all commits were at
+  stage 1 with the children asleep in `read`; the input readiness registration
+  kept the pipe end open. The commit drops it before the wait.
+
+Run 46472307405 passed 369 and failed 1: `e2e_host_network`. The helper answered
+`make the private namespaces: Permission denied` because a file capability on it
+blocked `unshare(CLONE_NEWUSER)`. The workflow now grants no capability to the
+helper, and the user namespace gives the capability instead.
+
+Run 46482053419 passed 369 and failed 1: `e2e_host_network`. The frame dumps
+showed the tap and layer 2 working: a correct ARP reply, then the guest's IPv4
+SYN to the host MAC, and no SYN-ACK. A virtio-net guest offloads the TCP
+checksum, and the packet-socket tap reads the frame before the kernel completes
+it; the stack dropped the SYN. The Ethernet device now reports
+`Checksum::Tx` (compute outbound, do not verify inbound); the IP medium keeps
+full verification. The relay and its listener run in the control plane, not in
+the namespace.
+
+The pull request is #1436.
+
+## The merge with master (2026-12-01)
+
+The branch merged master `9dd331997`. The failures that remained after the merge
+were master's own: the time-source guard, the installer fixture copy, the Python
+planner tests and clippy or doc-test lints in seven crates. The pull request fixes
+them so its audit can pass. The sandbox failures in the same audit belong to
+master, which lacks this branch's fixes, and are resolved by the merge.
+
 ## In progress
 
 Feature 06 is pull request #881. Feature 07 is pull request #901, after a fix round for
