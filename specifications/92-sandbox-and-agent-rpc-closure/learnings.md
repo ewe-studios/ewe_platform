@@ -849,3 +849,13 @@ drives the future and its `wake` reaches the same consumer. A detached
   `6.18.64-cloudflare-microvm`.
 - **`test/live.sh` refuses the installed wrangler.** `ci/sandbox.toml` pins 4.144.0 and the
   workspace installs 4.168.0, so the live proof exits 2 before it deploys (#1481).
+- **Linux `accept(2)` does not inherit `O_NONBLOCK` from the listener.** A server that sets
+  only the listener non-blocking leaves each accepted socket blocking. An idle keep-alive
+  connection then blocks a valtron worker (#1455). Set the mode on every accepted connection.
+- **A doc test that starts a Cargo build deadlocks the rustdoc wrapper.** The wrapper holds
+  the build inputs while rustdoc runs; the nested build waits for them; the wrapper waits for
+  rustdoc (#1463). The wrapper now watches its child and fails at once with a typed message.
+  Move such coverage to an integration test.
+- **A completed outcome needs a live caller.** A producer that stores every result keeps the
+  result of an append whose future was dropped. Register each ticket at enqueue, and remove
+  the ticket, its outcome and its waker when the caller future ends or drops (#1478).

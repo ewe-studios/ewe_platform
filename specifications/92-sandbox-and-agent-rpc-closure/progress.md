@@ -1419,3 +1419,20 @@ The live proof passed at version `d45ee5d8`:
 
 Open from this work: #1481 (one wrangler version for the workspace and the live proof) and
 #1482 (a scheduled probe of the persistent demo).
+
+## Feature 15: the core group (2026-12-01)
+
+The core, HTTP and CI group is done in PR #1494:
+
+| Issue | Fix |
+|---|---|
+| #1455 | Each accepted connection takes `set_nonblocking(true)`; an idle keep-alive no longer holds a worker |
+| #1279 | The slow event-stream fixture uses one `SimulatedClock`; the clock lint passes |
+| #1254 | `rand_chacha` moves to the dev dependencies of `foundation_http`; a guard test scans the four owned crates |
+| #1463 | The rustdoc wrapper watches its child and fails at once with a typed message when a doc test starts a nested build |
+| #1478 | A dropped append removes its ticket, outcome and waker |
+| #708 | The resume test requires one product verification of the signed candidate |
+
+#1491 is a new low issue: a filtered run of the publication tests fails one test under
+parallel execution. It passes with one thread and in the full suite. The other #1254 paths
+stay with #453.
