@@ -148,12 +148,17 @@ class PlanOutputs(unittest.TestCase):
         self.assertEqual(lines["macos-count"], "2")
 
     def test_plan_leaves_out_the_opted_out_packages(self):
-        # foundation_ai and examples opt out of both macOS and Windows.
-        lines = self.plan("foundation_ai examples foundation_signals")
-        names = " ".join(i["packages"] for i in json.loads(lines["windows-matrix"])["include"]).split()
-        self.assertEqual(names, ["foundation_signals"])
-        names = " ".join(i["packages"] for i in json.loads(lines["macos-matrix"])["include"]).split()
-        self.assertEqual(names, ["foundation_signals"])
+        # foundation_ai opts out of Windows. No package opts out of macOS now.
+        lines = self.plan("foundation_ai foundation_signals")
+        windows = " ".join(
+            i["packages"] for i in json.loads(lines["windows-matrix"])["include"]
+        ).split()
+        self.assertEqual(windows, ["foundation_signals"])
+        macos = " ".join(
+            i["packages"] for i in json.loads(lines["macos-matrix"])["include"]
+        ).split()
+        self.assertIn("foundation_ai", macos)
+        self.assertIn("foundation_signals", macos)
 
     def test_plan_writes_the_max_parallel_limits(self):
         lines = self.plan("foundation_signals")

@@ -13,3 +13,11 @@ backends/foundation_compact/src/  # the real time backends
 backends/foundation_context/src/lib.rs  # MonotonicClock: the real clock
 backends/foundation_core/src/valtron/ctx.rs  # SimulatedClock: base Instant, an opaque origin only
 
+# Host boundaries that keep real time. Neither process has a `Ctx`.
+# The shutdown grace is the wall time a process gets after `SIGTERM`
+# (Kubernetes `terminationGracePeriodSeconds`), not simulated time.
+backends/foundation_agent_rpc/src/core/registry/local.rs  # process shutdown grace reads real time at the host boundary
+# The rustdoc wrapper is a stand-alone process. Its lock timeout is wall time.
+backends/foundation_ci/src/rustdoc_lock.rs  # rustdoc wrapper process lock timeout
+
+

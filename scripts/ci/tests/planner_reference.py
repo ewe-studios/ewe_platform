@@ -94,6 +94,10 @@ class Package:
     external: set[str] = field(default_factory=set)
     # Names of the direct dependencies, for `[workspace.dependencies]` changes.
     direct_deps: set[str] = field(default_factory=set)
+    # True for a group whose recipe is a wasm32 workspace (`examples`,
+    # `sandbox_worker`). The platform matrix includes it for its build and
+    # clippy steps even though its test step is off (issue #1461).
+    wasm_group: bool = False
     # A gate (`[gates.<name>]`) has no crate: it runs its recipe in its own
     # workflow job. `gate_packages` and `gate_paths` say what selects it.
     gate_recipe: str | None = None
@@ -255,6 +259,7 @@ def load_workspace() -> dict[str, Package]:
         name="examples",
         dir="examples",
         needs_llama=packages["answerme-agent"].needs_llama,
+        wasm_group=True,
     )
 
     # The wasm runtime test suites live in wasm32-only test targets and in a
@@ -287,6 +292,7 @@ def load_workspace() -> dict[str, Package]:
                 needs_llama=any(
                     packages[member].needs_llama for member in group.get("build-members", [])
                 ),
+                wasm_group=group.get("recipe") in {"example-applications", "sandbox-worker"},
             )
 
     # A gate is a named check outside the matrix (see `[gates]` in
@@ -1443,6 +1449,11 @@ def shard_matrix(
             "shard": f"{n}/{len(shards)}",
             "index": n,
             "packages": " ".join(i["package"] for i in shard),
+            # A wasm group has `test = "off"`, but its build and clippy steps
+            # run on every host (issue #1461).
+            "wasm-packages": " ".join(
+                i["package"] for i in shard if i.get("wasm_group", False)
+            ),
             "weight": sum(i["weight"] for i in shard),
             "timeout": min(sum(i["timeout"] for i in shard), max_timeout),
             "llama": any(i["llama"] for i in shard),
@@ -1496,10 +1507,14 @@ def cmd_plan(args: argparse.Namespace) -> int:
                 "llama": item["llama"],
                 "timeout": item["timeout"],
                 "weight": package_weight(settings[item["package"]], plat),
+                "wasm_group": packages[item["package"]].wasm_group,
             }
             for item in include
             if settings[item["package"]].platform_runs(plat) is not None
-            and settings[item["package"]].test != "off"
+            and (
+                settings[item["package"]].test != "off"
+                or packages[item["package"]].wasm_group
+            )
         ]
 
     # One matrix entry per shard, not per package: a shard job tests several

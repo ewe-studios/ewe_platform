@@ -70,7 +70,10 @@ class MacosRuns(unittest.TestCase):
         self.assertEqual(s.macos_runs, ["", "device"])
 
     def test_an_opt_out_has_no_macos_runs(self):
-        s = settings_for(self.ci, "foundation_ai")
+        # No package opts out of macOS today, so build the table directly.
+        config = tomllib.loads(CONFIG.read_text())
+        package = {"macos-tests": "none", "macos-reason": "test", "runs": ["testing"]}
+        s = self.ci.settings_for("p", config.get("defaults", {}), package)
         self.assertIsNone(s.macos_runs)
         self.assertTrue(s.macos_opt_out)
 
