@@ -59,7 +59,7 @@ url = { workspace = true }
 foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.8", default-features = false, features = ["control", "cloudflare"], optional = true }
 # The spec 77 deployment plan and deployers (spec 83 feature 06, T6). Native
 # only: the deploy adapters never build for wasm.
-foundation_deployment_cloudflare = { path = "../foundation_deployment_cloudflare", version = "0.2.4", optional = true }
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.4", optional = true }
 
 # Native-only: the operator key signatures (ring) and the QR payload.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

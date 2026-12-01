@@ -20,7 +20,28 @@ const SIBLINGS: &[(&str, &str)] = &[
     ("foundation_netio", "9.4.0"),
 ];
 
-/// A workspace-shaped tree. The sibling crates sit under `backends/`; the
+/// The directory a sibling crate sits in, relative to the `backends/` root.
+fn sibling_dir(crate_name: &str) -> &'static str {
+    match crate_name {
+        "foundation_cloudflare_types" => "cloudflare/types",
+        "foundation_deployment" => "foundation_deployment",
+        "foundation_netio" => "foundation_netio",
+        _ => unreachable!("every sibling is listed"),
+    }
+}
+
+/// The path the group manifest writes for a sibling crate, from the group crate.
+fn sibling_path(crate_name: &str) -> &'static str {
+    match crate_name {
+        "foundation_cloudflare_types" => "../types",
+        "foundation_deployment" => "../../foundation_deployment",
+        "foundation_netio" => "../../foundation_netio",
+        _ => unreachable!("every sibling is listed"),
+    }
+}
+
+/// A workspace-shaped tree. The group crates and the shared types crate sit
+/// under `backends/cloudflare/`; the other siblings sit under `backends/`. The
 /// group crates are rendered under `scratch/`, which holds no sibling crate —
 /// the same shape `Codegen::check` renders into.
 struct Fixture {
@@ -37,7 +58,7 @@ impl Fixture {
         let _ = fs::remove_dir_all(&root);
         let backends = root.join("backends");
         for (crate_name, version) in SIBLINGS {
-            let dir = backends.join(crate_name);
+            let dir = backends.join(sibling_dir(crate_name));
             fs::create_dir_all(&dir).expect("create the sibling crate");
             fs::write(
                 dir.join("Cargo.toml"),
@@ -48,12 +69,13 @@ impl Fixture {
         Self { root }
     }
 
+    /// The groups root: where the group crates and the shared types crate live.
     fn siblings(&self) -> PathBuf {
-        self.root.join("backends")
+        self.root.join("backends/cloudflare")
     }
 
     fn scratch_group_crate(&self) -> PathBuf {
-        self.root.join("scratch/foundation_cloudflare_access")
+        self.root.join("scratch/access")
     }
 }
 
@@ -75,8 +97,10 @@ fn each_path_dependency_requires_its_siblings_version() {
 
     assert!(manifest.contains("foundation_macros = { workspace = true }"));
     for (crate_name, version) in SIBLINGS {
-        let expected =
-            format!("{crate_name} = {{ path = \"../{crate_name}\", version = \"{version}\"");
+        let expected = format!(
+            "{crate_name} = {{ path = \"{}\", version = \"{version}\"",
+            sibling_path(crate_name)
+        );
         assert!(
             manifest.contains(&expected),
             "{crate_name} must require the sibling crate's own version {version}:\n{manifest}"
@@ -99,7 +123,7 @@ fn a_scratch_render_reads_the_shipped_workspace() {
         !group_dir
             .parent()
             .expect("the group crate has a parent")
-            .join("foundation_netio")
+            .join("types")
             .exists(),
         "the test only means something when the output tree has no siblings"
     );
@@ -121,9 +145,11 @@ fn a_scratch_render_reads_the_shipped_workspace() {
 #[test]
 fn a_sibling_without_a_version_names_its_manifest() {
     let fixture = Fixture::new("no_version");
+    // The generator reaches the sibling through a `../` relative join, so the
+    // path it names carries that component.
     let path = fixture
         .siblings()
-        .join("foundation_deployment")
+        .join("../foundation_deployment")
         .join("Cargo.toml");
     fs::write(&path, "[package]\nname = \"foundation_deployment\"\n").expect("drop the version");
 
@@ -157,18 +183,21 @@ fn committed_group_manifests_require_current_sibling_versions() {
     let backends = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .expect("the crate sits under backends/");
+    let groups = backends.join("cloudflare");
+    let shared = groups.join("types");
+    let umbrella = groups.join("deployment");
 
     let mut checked = 0_u32;
-    for entry in fs::read_dir(backends).expect("read the backends directory") {
+    for entry in fs::read_dir(&groups).expect("read the cloudflare groups directory") {
         let dir = entry.expect("a directory entry").path();
+        if dir == shared || dir == umbrella {
+            continue;
+        }
         let name = dir
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or_default()
             .to_string();
-        if !name.starts_with("foundation_cloudflare_") {
-            continue;
-        }
         let Ok(raw) = fs::read_to_string(dir.join("Cargo.toml")) else {
             continue;
         };
@@ -190,7 +219,7 @@ fn committed_group_manifests_require_current_sibling_versions() {
             else {
                 continue;
             };
-            let sibling = backends.join(dependency).join("Cargo.toml");
+            let sibling = backends.join(sibling_dir(dependency)).join("Cargo.toml");
             let sibling_raw =
                 fs::read_to_string(&sibling).expect("the sibling manifest is present");
             let sibling_doc: toml_edit::DocumentMut =
@@ -218,7 +247,7 @@ fn committed_group_manifests_require_current_sibling_versions() {
 #[test]
 fn the_group_crate_keeps_its_committed_version() {
     let fixture = Fixture::new("own_version");
-    let own = fixture.siblings().join("foundation_cloudflare_access");
+    let own = fixture.siblings().join("access");
     fs::create_dir_all(&own).expect("create the committed group crate");
     fs::write(
         own.join("Cargo.toml"),

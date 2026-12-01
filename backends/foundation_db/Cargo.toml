@@ -64,7 +64,7 @@ worker = { version = "0.8.3", optional = true, default-features = false, feature
 # as the static musl slave, keeps it off.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
-foundation_cloudflare_types = { path = "../foundation_cloudflare_types", version = "0.1.4" }
+foundation_cloudflare_types = { path = "../cloudflare/types", version = "0.1.4" }
 async-stream = "0.3"
 # Connection gate for the single-connection SQL stores (already in the tree via foundation_netio).
 async-lock = "3"
