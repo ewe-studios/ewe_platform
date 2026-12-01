@@ -650,7 +650,9 @@ jobs:
       - name: Install the pinned wasm tools for the wasm suite
         # Issues #1346 and #1349: the macOS wasm shard runs the owned browser
         # cases and both netio targets. The browser target needs the wasm-bindgen
-        # CLI; the Deno target needs Deno. Both are pinned in mise.wasm.toml.
+        # CLI; the Deno target needs Deno. Both are pinned in mise.toml, which
+        # this step loads, so the unpinned names resolve to the pinned versions
+        # and match mise.lock under --locked (issue #1504).
         if: contains(format(' {0} ', matrix.packages), ' wasm-tests ')
         shell: bash
         env:
