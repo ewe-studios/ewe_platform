@@ -20,12 +20,16 @@ Service (KMS).
 The AWS and GCP KMS backends have no automated test against the service or an emulator
 (#984). The operator proof ran by hand, so a regression is silent today.
 
-The feature adds two layers:
+The feature adds two layers. Both use `foundation_deployment` to stand the resource up; the test
+consumes the typed deployment and never starts a service by hand.
 
-| Layer | Runs | Uses |
+| Layer | Runs | Provisioned by |
 |---|---|---|
-| Emulator | Every pull request | moto for AWS KMS; localgcp for GCP KMS |
-| Live | Nightly and manual, with credentials | The real accounts |
+| Emulator | Every pull request | A `foundation_deployment` provider that starts moto or localgcp and returns the endpoint and credentials |
+| Live | Nightly and manual, with credentials | The same provider against the real account |
+
+This exercises the deployment crate. If a provider is missing a step (a service, a key, an
+endpoint), the fix goes into `foundation_deployment`, not into a test script.
 
 ## 2. Behaviour the tests must prove
 
@@ -41,10 +45,11 @@ The feature adds two layers:
 
 | Task | Work |
 |---|---|
-| T1 | Add the moto and localgcp services to `ci/local-services` and the KMS workflow. |
-| T2 | Add the emulator tests, keyed on an endpoint from the environment. |
-| T3 | Add the real-account test, ignored by default and enabled by the nightly workflow secret. |
-| T4 | Prove cleanup: the test destroys every key it made, and the GCP check fails when one remains. |
+| T1 | Add a `foundation_deployment` provider for the KMS test resource: it starts moto or localgcp, or reaches the real account, and returns the endpoint, credentials and key as a typed deployment. |
+| T2 | Make the emulator tests consume that deployment; no test starts a service. |
+| T3 | Add the real-account test, ignored by default and enabled by the nightly workflow secret; it uses the same provider. |
+| T4 | Prove cleanup: the deployment destroys every key and service it made, and the check fails when one remains. |
+| T5 | Fix every gap the tests expose in `foundation_deployment`; file an issue with a severity for each gap outside this change. |
 
 ## 4. Tests, drivers and oracles
 
@@ -58,6 +63,7 @@ The feature adds two layers:
 ## 5. Verify
 
 ```bash
+cargo test -p foundation_deployment --profile uat
 cargo test -p foundation_auth --profile uat --features kms-aws
 cargo test -p foundation_gcp_kms --profile uat
 ```
