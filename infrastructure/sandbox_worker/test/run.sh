@@ -171,9 +171,10 @@ start_wrangler() {
         # `grep -c` reads the whole tail, so `pipefail` cannot see a SIGPIPE
         # from an early `grep -q` exit. Strip ANSI colour codes before the
         # match, and keep a tolerant pattern for a tool that colours anyway.
+        # A cold build prints `Finished`; a warm rebuild prints `Done in`.
         if [ "$(tail -n "+$((start_line + 1))" "${log}" 2>/dev/null \
             | sed -E 's/\x1B\[[0-9;]*[mK]//g' \
-            | grep -cE '\[custom build\].*Finished')" -gt 0 ]; then
+            | grep -cE '\[custom build\].*(Finished|Done in)')" -gt 0 ]; then
             built=1
             break
         fi
