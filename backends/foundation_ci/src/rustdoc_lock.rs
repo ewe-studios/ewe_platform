@@ -65,10 +65,51 @@ const LOCK_TIMEOUT_EXIT: u8 = 97;
 /// environment, and a nested `foundation-ci` call must still run its own
 /// subcommand. Cargo starts rustdoc with `--crate-name`, `--crate-type` or
 /// `--test`, or with `-vV` for its version.
+///
+/// Cargo may pass the arguments through a response file (`@path`) on Windows.
+/// Expand it first, or a lone `@path` token hides the rustdoc arguments.
 #[must_use]
 pub fn is_wrapper_invocation() -> bool {
     let args: Vec<OsString> = env::args_os().skip(1).collect();
-    looks_like_rustdoc(&args)
+    is_wrapper_args(&args)
+}
+
+/// Return true when `args` name a rustdoc call, after response-file expansion.
+#[must_use]
+pub fn is_wrapper_args(args: &[OsString]) -> bool {
+    looks_like_rustdoc(&expand_args(args))
+}
+
+/// Expand Cargo's response-file arguments (`@path`) the way rustdoc does.
+///
+/// Cargo writes one argument per line, terminated by a line feed; a carriage
+/// return comes before the line feed on Windows. An empty line is not an
+/// argument. A file that cannot be read stays as its raw `@path` token, so
+/// rustdoc reports it.
+#[must_use]
+pub fn expand_args(args: &[OsString]) -> Vec<OsString> {
+    let mut expanded = Vec::with_capacity(args.len());
+    for arg in args {
+        let Some(path) = arg
+            .to_str()
+            .and_then(|text| text.strip_prefix('@'))
+            .filter(|path| !path.is_empty())
+        else {
+            expanded.push(arg.clone());
+            continue;
+        };
+        match std::fs::read_to_string(path) {
+            Ok(contents) => expanded.extend(
+                contents
+                    .split('\n')
+                    .map(|line| line.strip_suffix('\r').unwrap_or(line))
+                    .filter(|line| !line.is_empty())
+                    .map(OsString::from),
+            ),
+            Err(_) => expanded.push(arg.clone()),
+        }
+    }
+    expanded
 }
 
 /// Return true when the arguments belong to a rustdoc call from Cargo.
@@ -84,7 +125,9 @@ pub fn run_entry() -> ExitCode {
     let real = env::var_os(REAL_RUSTDOC)
         .filter(|value| !value.is_empty())
         .unwrap_or_else(toolchain_rustdoc);
-    let args: Vec<OsString> = env::args_os().skip(1).collect();
+    // Expand any response file before the doc-test checks and the rustdoc
+    // call, so rustdoc never receives the raw `@path` token (issue #1505).
+    let args = expand_args(&env::args_os().skip(1).collect::<Vec<_>>());
     if !is_doc_test(&args) {
         return run_rustdoc(&real, &args);
     }

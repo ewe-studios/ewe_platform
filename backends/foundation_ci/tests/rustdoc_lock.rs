@@ -1,6 +1,6 @@
 //! Tests for the doc-test rustdoc wrapper.
 use foundation_ci::rustdoc_lock::{
-    lock_inputs, looks_like_rustdoc, resolve_real_rustdoc, unit_dirs,
+    expand_args, is_wrapper_args, lock_inputs, looks_like_rustdoc, resolve_real_rustdoc, unit_dirs,
 };
 use std::{
     ffi::OsString,
@@ -130,6 +130,29 @@ fn a_second_lock_holder_waits_for_the_first() {
     let third =
         lock_inputs(std::slice::from_ref(&unit), Duration::from_secs(5)).expect("third lock");
     assert_eq!(third.len(), 2);
+}
+
+/// Build a response file with several arguments and expand it.
+#[test]
+fn a_response_file_is_expanded_into_arguments() {
+    let root = tempfile::tempdir().expect("temp dir");
+    let argfile = root.path().join("cargo-argfile.txt");
+    // One argument per line, a CRLF line as Windows writes it, an empty line,
+    // and a plain line.
+    std::fs::write(&argfile, "--test\r\n--crate-name\n\nresponse_file_fixture\n")
+        .expect("argfile");
+
+    let token = OsString::from(format!("@{}", argfile.display()));
+    let expanded = expand_args(std::slice::from_ref(&token));
+    assert_eq!(
+        expanded,
+        args(&["--test", "--crate-name", "response_file_fixture"]),
+        "the response file expands to one argument per non-empty line"
+    );
+    assert!(
+        is_wrapper_args(std::slice::from_ref(&token)),
+        "the expanded arguments must name a rustdoc call"
+    );
 }
 
 /// Cargo passes a long doc-test command line through a response file
