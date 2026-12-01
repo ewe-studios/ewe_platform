@@ -909,3 +909,8 @@ drives the future and its `wake` reaches the same consumer. A detached
   The four Python CI tests and the `sandbox-e2e` Vault test failed on the PR
   merge ref because it was built on the old base. Both pass on current master.
   Merge master into the branch before you diagnose a failure as yours.
+- **A test dev-dependency changes the build of every target in the crate.**
+  `foundation_auth`'s KMS tests need `foundation_deployment_gcp`, which depends
+  on `foundation_connectrpc`. Every job that builds a `foundation_auth` test,
+  including the Vault Transit test of `sandbox-e2e`, now compiles the Durable
+  Streams protos and needs protoc. Add the pinned protoc step to each such job.

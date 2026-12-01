@@ -1441,3 +1441,6 @@ does. The nine nested lockfiles that depend on `foundation_auth` are regenerated
 The branch now carries master's fixes. The SigV4 test vectors are in
 `backends/foundation_infracore/tests/fixtures/sigv4_vectors.txt`, so the
 hard-coded-secret scan stays quiet.
+
+The `sandbox-e2e` workflow also installs the pinned protoc, because its Vault
+Transit test builds `foundation_auth` with the new KMS test dependencies.
