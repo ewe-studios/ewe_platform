@@ -28,7 +28,7 @@ The core runs the action and sends back a frame, a message that describes the fi
 [Open the crate manual](doc/index.md).
 
 The native user interface (UI) core runs Rust actions and can send actions to a server.
-Unified Foreign Function Interface (UniFFI) generates Swift and Kotlin code that calls the compiled Rust library.
+Unified Foreign Function Interface (`UniFFI`) generates Swift and Kotlin code that calls the compiled Rust library.
 Each call carries a full message. A host can also keep a socket open to receive later messages.
 
 ## Start the core

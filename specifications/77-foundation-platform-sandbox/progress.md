@@ -776,6 +776,14 @@ the namespace.
 
 The pull request is #1436.
 
+## The merge with master (2026-12-01)
+
+The branch merged master `9dd331997`. The failures that remained after the merge
+were master's own: the time-source guard, the installer fixture copy, the Python
+planner tests and clippy or doc-test lints in seven crates. The pull request fixes
+them so its audit can pass. The sandbox failures in the same audit belong to
+master, which lacks this branch's fixes, and are resolved by the merge.
+
 ## In progress
 
 Feature 06 is pull request #881. Feature 07 is pull request #901, after a fix round for

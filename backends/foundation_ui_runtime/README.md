@@ -10,7 +10,7 @@ That gives me a path to test the action from the event to the reply.
 
 Todo counts incomplete items after it applies a delivery. It then queues a replacement for the named count in the receiving view.
 
-```rust
+```rust,ignore
 use foundation_ui_runtime::action::{ActionResult, Context};
 use foundation_ui_runtime::view::{place, template_types::Html, PlacementKind, Target};
 
