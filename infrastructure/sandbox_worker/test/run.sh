@@ -37,6 +37,42 @@ need() {
     command -v "$1" >/dev/null 2>&1
 }
 
+# The tests that cargo reported as failed, one name each.
+#
+# Cargo prints one `---- <test> stdout ----` line for each failed test. The
+# harness reads them to rerun a test on a fresh Worker (issue #1409).
+failed_tests_in() {
+    sed -n 's/^---- \(.*\) stdout ----$/\1/p' "$1" | sort -u
+}
+
+# The harness self-test: the failed-test reader on a sample log.
+self_test() {
+    local log expected actual
+    log="$(mktemp)"
+    cat > "${log}" <<'LOG'
+---- e2e_cloudflare::e2e_cloudflare_stop stdout ----
+thread 'e2e_cloudflare::e2e_cloudflare_stop' panicked
+---- e2e_cloudflare::e2e_cloudflare_no_internet stdout ----
+thread 'e2e_cloudflare::e2e_cloudflare_no_internet' panicked
+---- e2e_cloudflare::e2e_cloudflare_stop stdout ----
+thread 'e2e_cloudflare::e2e_cloudflare_stop' panicked
+LOG
+    expected="e2e_cloudflare::e2e_cloudflare_no_internet
+e2e_cloudflare::e2e_cloudflare_stop"
+    actual="$(failed_tests_in "${log}")"
+    rm -f "${log}"
+    if [ "${actual}" != "${expected}" ]; then
+        printf 'self-test failed\nexpected:\n%s\nactual:\n%s\n' "${expected}" "${actual}" >&2
+        exit 1
+    fi
+    echo "self-test ok"
+}
+
+if [ "${SELF_TEST}" = "1" ]; then
+    self_test
+    exit 0
+fi
+
 missing=""
 for tool in cargo python3 npx curl; do
     need "$tool" || missing="${missing} ${tool}"
@@ -163,42 +199,6 @@ start_wrangler() {
         exit 1
     fi
 }
-
-# The tests that cargo reported as failed, one name each.
-#
-# Cargo prints one `---- <test> stdout ----` line for each failed test. The
-# harness reads them to rerun a test on a fresh Worker (issue #1409).
-failed_tests_in() {
-    sed -n 's/^---- \(.*\) stdout ----$/\1/p' "$1" | sort -u
-}
-
-# The harness self-test: the failed-test reader on a sample log.
-self_test() {
-    local log expected actual
-    log="$(mktemp)"
-    cat > "${log}" <<'LOG'
----- e2e_cloudflare::e2e_cloudflare_stop stdout ----
-thread 'e2e_cloudflare::e2e_cloudflare_stop' panicked
----- e2e_cloudflare::e2e_cloudflare_no_internet stdout ----
-thread 'e2e_cloudflare::e2e_cloudflare_no_internet' panicked
----- e2e_cloudflare::e2e_cloudflare_stop stdout ----
-thread 'e2e_cloudflare::e2e_cloudflare_stop' panicked
-LOG
-    expected="e2e_cloudflare::e2e_cloudflare_no_internet
-e2e_cloudflare::e2e_cloudflare_stop"
-    actual="$(failed_tests_in "${log}")"
-    rm -f "${log}"
-    if [ "${actual}" != "${expected}" ]; then
-        printf 'self-test failed\nexpected:\n%s\nactual:\n%s\n' "${expected}" "${actual}" >&2
-        exit 1
-    fi
-    echo "self-test ok"
-}
-
-if [ "${SELF_TEST}" = "1" ]; then
-    self_test
-    exit 0
-fi
 
 LOCAL=0
 if [ -z "${DEPLOYED_URL}" ]; then
