@@ -1177,7 +1177,12 @@ fn resolve_program(
 }
 
 /// Checks that `guest` is a regular file with an execute bit below `exec_root`.
-fn check_executable(exec_root: &Path, guest: &str) -> SandboxResult<()> {
+///
+/// # Errors
+/// [`SlaveErrorCode::NotFound`] when the guest path does not resolve,
+/// [`SlaveErrorCode::PermissionDenied`] when it is not a regular file or has no
+/// execute bit, and [`SlaveErrorCode::BadRequest`] when a path has a zero byte.
+pub fn check_executable(exec_root: &Path, guest: &str) -> SandboxResult<()> {
     let host = exec_root.join(guest.trim_start_matches('/'));
     let c_path = CString::new(host.as_os_str().as_encoded_bytes()).map_err(|_| {
         slave_error(
