@@ -1396,3 +1396,8 @@ Four features cover the known remaining work:
 | 14 A TLS HTTP/2 client for the agent RPC | medium | #1223; it unblocks feature 07 |
 
 Features 08 and 09 are unchanged and still unimplemented.
+
+Feature 15 groups every open high-severity issue outside the authentication lane: the microVM
+and sandbox host issues (#1432, #1433, #1439, #1443, #1445, #1446, #1455, #1457), the stream and
+UI issues (#1279, #1304, #1270), and the platform issues (#1254, #708, #622, #447). #1473 and
+#1475 are already fixed on the landing. #1468 and #1469 belong to the authentication lane.

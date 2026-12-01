@@ -47,11 +47,14 @@ A feature of this spec is done when its issues are closed, not when its code com
 | 12 | [Test and runner hygiene](features/12-test-and-runner-hygiene/feature.md) | #1409, #1463 and #1478: one Worker per container test, a typed nested-build error, and no retained outcomes |
 | 13 | [Live AWS and GCP KMS tests](features/13-live-kms-tests/feature.md) | #984: emulator tests on every pull request and live tests nightly |
 | 14 | [A TLS HTTP/2 client for the agent RPC](features/14-tls-h2-client/feature.md) | #1223: the client reaches a TLS h2 endpoint, which unblocks feature 07 |
+| 15 | [The open high-severity issues](features/15-open-high-issues/feature.md) | The 17 open high issues outside the authentication lane |
 
 Out of scope:
 
 - Feature 16 (Docker Sandboxes, `sbx`) is rejected by the owner (spec 77 decision D18).
 - New drivers, new deploy targets and new sandbox images.
+- The authentication issues (#1468, #1469) and the `foundation_auth` changes: another lane owns
+  them.
 - Spec 69 work, which another person owns.
 - The `deno_*` set and issue #139 (replace `deno_core` with the `v8` crate). The study is
   done: Deno is only the embedded test runtime in `foundation_testbed`, the move is 2,300 to
@@ -113,6 +116,7 @@ happens when they are absent (the test prints the reason and returns).
 - The AWS and GCP KMS backends have emulator tests on every pull request and live tests nightly
   (feature 13).
 - The client reaches a TLS h2 endpoint, and #1223 is closed (feature 14).
+- Every open high-severity issue outside the authentication lane is closed (feature 15).
 
 Completed specs 78 and 82 stay as historical records and keep their original names. Features
 08 and 09 extend them; the addenda at the end of their `requirements.md` point here.
@@ -131,4 +135,5 @@ Completed specs 78 and 82 stay as historical records and keep their original nam
 8. Feature 10 after feature 00: the live create needs the host-boundary write.
 9. Feature 12 and feature 13 after feature 11, in either order.
 10. Feature 14 before feature 07: the client needs TLS h2 to reach Cloud Run.
-11. Feature 02 last: a list of independent, small corrections, in severity order.
+11. Feature 15 after feature 11: clear the open high issues, one commit per issue.
+12. Feature 02 last: a list of independent, small corrections, in severity order.
