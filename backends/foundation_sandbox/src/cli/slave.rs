@@ -108,13 +108,14 @@ pub fn resolve_listen(
     mount: impl FnOnce() -> std::io::Result<()>,
     read_cmdline: impl FnOnce() -> Option<String>,
 ) -> (Option<std::io::Error>, Option<String>) {
-    let value = read_cmdline();
+    // Mount first. In a micro VM this process is PID 1, and `/proc/cmdline`
+    // is unreadable until `/proc` is mounted (issue #1432).
     let error = if process_id == 1 && !in_container {
         mount().err()
     } else {
         None
     };
-    (error, value)
+    (error, read_cmdline())
 }
 
 /// The `ewe.listen=` value of `/proc/cmdline`, when the file has one.
