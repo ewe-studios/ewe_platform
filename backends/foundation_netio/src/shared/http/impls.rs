@@ -5996,9 +5996,9 @@ impl<T: std::io::Read + Send + Sync> Iterator for SimpleSseIterator<T> {
         // The bytes the event occupies are the unconsumed bytes before the
         // parse minus the unconsumed bytes after it. Count them so the
         // whole-body cap needs no extra buffered layer (issues #1252, #1413).
-        let buffered_before = self.1.stream().do_ref(|reader| reader.remaining());
+        let buffered_before = self.1.stream().do_ref(ByteBufferPointer::remaining);
         let parsed = self.1.parse_next();
-        let buffered_after = self.1.stream().do_ref(|reader| reader.remaining());
+        let buffered_after = self.1.stream().do_ref(ByteBufferPointer::remaining);
         let consumed = buffered_before.saturating_sub(buffered_after);
         match parsed {
             Ok(Some(result)) => {

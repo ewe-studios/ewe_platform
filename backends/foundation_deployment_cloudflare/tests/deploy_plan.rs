@@ -727,7 +727,10 @@ fn wrangler_deploy_command_lines() {
     let fakes = Fakes::with_stdout(
         "Uploaded ewe-sandbox\nDeployed to https://ewe-sandbox.example.workers.dev",
     );
-    let main_line = format!("main = \"{}\"", plan.worker.main.display());
+    let main_line = format!(
+        "main = \"{}\"",
+        plan.worker.main.to_string_lossy().replace('\\', "\\\\")
+    );
     let outcome = wrangler_deploy(context(fakes.host()), plan).expect("the deploy");
 
     let calls = fakes.commands.calls();
