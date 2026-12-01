@@ -1414,6 +1414,7 @@ The live proof passed at version `d45ee5d8`:
 - A container sandbox answered `uname -a` with `6.18.64-cloudflare-microvm`.
 - A file write and read returned the same bytes.
 - One Workers AI turn answered "Ready.".
+- One OpenRouter DO-only row answered "Ready!".
 - The sandbox is deleted, and the list is empty.
 
 Open from this work: #1481 (one wrangler version for the workspace and the live proof) and
