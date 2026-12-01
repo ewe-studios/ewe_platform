@@ -15,3 +15,5 @@ The source for generated interface contracts remains open.
 The owner confirms async-first trait design. The release checks cover controlled provider tests and live sign-in through each launch method.
 
 Discovery assigns provider operations to `foundation_db` and the generic authentication trait implementation to `foundation_auth`.
+
+The owner confirms constructor injection for the pending sign-in store. Its three asynchronous operations use the stored context.

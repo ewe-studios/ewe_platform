@@ -74,14 +74,21 @@ flowchart LR
 
 Use main D1 for permanent issuer records and one D1 database for each company's permanent records. Store sessions and challenges in DO SQLite. Read company policy from the relevant company database when Cedar authorizes a company operation.
 
-## Proposed pending-session interface
+## Pending-session interface
 
-The proposed `PendingSignInStore` trait has asynchronous `create`, `consume`, and `discard` operations.
+The owner confirms that each `PendingSignInStore` implementation receives a `foundation_context::Ctx` at construction.
+Its asynchronous `create`, `consume`, and `discard` operations have no context argument.
+The store uses the injected wall clock from its stored context to determine expiry.
 Reuse the existing pending record. Complete creation before redirect. Complete consumption before the provider exchange.
 Keep D1, SQLite, libSQL, and Turso operations in `foundation_db`.
 Implement the authentication trait once over those capabilities in `foundation_auth`.
 Use a provider-specific implementation only when the shared operations cannot meet the contract.
 [Current session types](../../../backends/foundation_auth/src/shared/auth_session.rs)
+
+The existing `UpstreamAuthSessionStore::take` takes `&Ctx` per call, and `social_callback` supplies `&self.ctx`.
+`RateLimiterStore` also takes `&Ctx` for its time-dependent operations.
+`TursoStorage::open` shows constructor injection by passing its context to the connection gate for timing.
+[Existing session trait](../../../backends/foundation_auth/src/shared/auth_session.rs#L154) · [Callback](../../../backends/foundation_auth/src/server/handlers/core.rs#L2190) · [Rate limiter trait](../../../backends/foundation_db/src/core/storage_provider.rs#L579) · [Turso constructor](../../../backends/foundation_db/src/native/turso_backend.rs#L114) · [Connection gate](../../../backends/foundation_db/src/native/conn_gate.rs#L62)
 
 | Option | Mechanics |
 | --- | --- |

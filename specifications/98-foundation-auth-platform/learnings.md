@@ -13,3 +13,5 @@ A controlled provider permits repeatable callback failures. A live sign-in verif
 Native and Workers test runners can call the same behavior scenarios. Each runner supplies drivers for its runtime.
 
 The repository owns read continuity. The D1 adapter interprets the bookmark. Application callers use the repository without handling a provider token.
+
+The social callback already passes its stored context to the current store. Constructor injection removes that repeated argument. [Storage discovery](discovery/04-runtime-and-storage.md)
