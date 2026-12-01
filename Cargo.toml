@@ -241,10 +241,13 @@ thiserror = { version = "2"}
 criterion = { version = "0.5.1" }
 # Property tests (spec 77 requirement 8); one version for every crate that uses it.
 proptest = { version = "1.12" }
-# 0.73.2 accepts syn 3 (`syn = ">=2, <4"`), but `prettyplease` 0.2 uses syn 2.
-# The default `prettyplease` feature then fails to compile. Drop it; the
-# generated bindings are unformatted, which changes nothing in their meaning.
-bindgen = { version = "0.73.2", default-features = false, features = ["logging", "runtime"] }
+# 0.73.2 accepts syn 3 (`syn = ">=2, <4"`) and `prettyplease >=0.2.7, <0.4`.
+# `prettyplease` 0.3 uses syn 3, so the default features compile with the
+# workspace's syn 3. Older bindgen edges (0.66/0.69/0.72, through libsql-ffi,
+# turso and v8) need `prettyplease` 0.2 for their syn 2. Cargo.lock therefore
+# holds both `prettyplease` versions. The old edges force the second version
+# (rule 17).
+bindgen = "0.73.2"
 cc = { version = "1.2.49" }
 chrono = { version = "0.4", features = ["serde"] }
 encoding_rs = { version = "0.8.35" }
