@@ -855,6 +855,9 @@ pub struct NamespaceIdentity {
 /// namespace has no identifier map yet, so `geteuid` then reports the unmapped
 /// value 65534, and the kernel refuses the map (issue #1433). `write` writes
 /// one control file of the new namespace.
+///
+/// # Errors
+/// The operating system error of `unshare` or of the first control-file write.
 pub fn make_namespace_with(
     capture: impl FnOnce() -> NamespaceIdentity,
     unshare: impl FnOnce() -> std::io::Result<()>,
