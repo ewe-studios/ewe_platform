@@ -397,7 +397,6 @@ dependencies = [
  "foundation_iogate",
  "foundation_macros",
  "foundation_netio",
- "rand_chacha",
  "regex",
  "serde",
  "serde_json",

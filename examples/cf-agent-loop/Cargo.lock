@@ -1436,7 +1436,6 @@ dependencies = [
  "foundation_macros",
  "foundation_netio",
  "js-sys",
- "rand_chacha 0.10.0",
  "regex",
  "serde",
  "serde_json",
