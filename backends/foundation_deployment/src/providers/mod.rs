@@ -18,5 +18,9 @@
 //! - `foundation_deployment_supabase`
 
 pub mod common;
+/// The key management service (KMS) test-resource deployments (spec 92
+/// feature 13). Native only: they run processes and read the file system.
+#[cfg(not(target_family = "wasm"))]
+pub mod kms;
 pub mod openapi;
 pub mod standard;

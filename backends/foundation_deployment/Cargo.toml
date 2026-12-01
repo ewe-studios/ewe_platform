@@ -37,6 +37,16 @@ foundation_api_common = { workspace = true }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 foundation_core = { path = "../foundation_core", version = "0.0.24" }
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
+# The gRPC client of the localgcp Cloud KMS emulator (spec 92 feature 13). The
+# default features are off: the provider needs one unary call and no codec.
+foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.19", default-features = false }
+# The `SigV4` signature of the AWS KMS requests.
+hmac = { workspace = true }
+# The localgcp release is a gzip-compressed tar archive.
+tar = { workspace = true }
+flate2 = { workspace = true }
+# The credentials of a deployment never sit in a plain `String`.
+zeroize = { workspace = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.19", features = ["ssl", "multi"] }
 foundation_db = { workspace = true, features = ["turso", "d1", "r2"] }
 foundation_macros = { workspace = true }
