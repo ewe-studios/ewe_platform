@@ -71,30 +71,29 @@ fn ctx(_seed: u64) -> Ctx {
 /// The time a serve test may take before the watchdog fails it.
 const WATCHDOG: Duration = Duration::from_secs(30);
 
-/// Runs `body` on a worker thread and fails the run when it hangs.
+/// Runs `body` on this test thread and fails the run when it hangs.
 ///
 /// A hung test otherwise holds the continuous integration (CI) runner until
-/// the job is cancelled (issue #1104). The timeout exits the whole test binary,
-/// because the stuck worker thread holds the test pool and every later test
-/// would block on it.
-fn with_watchdog(body: impl FnOnce() + Send + 'static) {
+/// the job is cancelled (issue #1104). The body stays on the test thread, so
+/// the test pool lease and the serial guard stay on one thread. A body on a
+/// second thread waits for that pool and looks hung (issue #1498). The timer
+/// thread exits the whole test binary when the body does not finish.
+fn with_watchdog(body: impl FnOnce()) {
     let (sender, receiver) = std::sync::mpsc::channel();
-    let handle = std::thread::spawn(move || {
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));
-        let _ = sender.send(());
-        result
-    });
-    if receiver.recv_timeout(WATCHDOG).is_ok() {
-        match handle.join() {
-            Ok(Ok(())) => {}
-            Ok(Err(payload)) | Err(payload) => std::panic::resume_unwind(payload),
+    let watchdog = std::thread::spawn(move || {
+        if receiver.recv_timeout(WATCHDOG).is_err() {
+            eprintln!(
+                "watchdog: the serve test did not finish within {WATCHDOG:?}; \
+                 exiting to fail the job (issue #1104)"
+            );
+            std::process::exit(101);
         }
-    } else {
-        eprintln!(
-            "watchdog: the serve test did not finish within {WATCHDOG:?}; \
-             exiting to fail the job (issue #1104)"
-        );
-        std::process::exit(101);
+    });
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));
+    let _ = sender.send(());
+    let _ = watchdog.join();
+    if let Err(payload) = result {
+        std::panic::resume_unwind(payload);
     }
 }
 
@@ -109,6 +108,15 @@ fn manager(ctx: &Ctx, driver: SimDriver, slave: Arc<ScriptedSlave>) -> Arc<Sandb
     ))
 }
 
+/// The limits of these tests.
+///
+/// A loaded continuous integration (CI) runner must not turn a local call into
+/// a deadline error. The call deadline stays below the 30 s watchdog, so a
+/// hung call fails its test with a clear deadline error (issue #1498).
+fn client_limits() -> SandboxLimits {
+    SandboxLimits::default().with_rpc_timeout(Duration::from_secs(20))
+}
+
 /// Starts the server on `bound` and returns its thread.
 fn serve(
     ctx: Ctx,
@@ -116,7 +124,7 @@ fn serve(
     bound: foundation_sandbox::native::serve::Bound,
     auth: Option<Secret>,
 ) -> std::thread::JoinHandle<()> {
-    let limits = SandboxLimits::default();
+    let limits = client_limits();
     std::thread::spawn(move || serve_bound(ctx, control, &bound, auth, &limits))
 }
 
@@ -160,7 +168,7 @@ fn rpc_parity_uds() {
     let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
     let server = serve(ctx.clone(), control, bound, None);
 
-    let limits = SandboxLimits::default();
+    let limits = client_limits();
     let client = SandboxRpcClient::connect(
         ctx.clone(),
         ConnectAddr::Unix(socket.0.clone()),
@@ -203,11 +211,9 @@ fn rpc_error_variants() {
     let client = SandboxRpcClient::connect(
         ctx.clone(),
         ConnectAddr::Unix(socket.0.clone()),
-        // The test maps two error variants. A loaded continuous integration
-        // (CI) runner must not turn a local socket call into a deadline error,
-        // which is a third variant, so the client deadline is wider than the
-        // five-second default.
-        SandboxLimits::default().with_rpc_timeout(Duration::from_secs(60)),
+        // The test maps two error variants. A deadline error is a third, so
+        // the client deadline is wider than the five-second default.
+        client_limits(),
     )
     .expect("the client connects");
     let missing: SandboxId = "aaaaaaaaaaaa".parse().expect("id");
@@ -261,7 +267,7 @@ fn tcp_needs_token() {
                 host: "127.0.0.1".to_string(),
                 port,
             },
-            SandboxLimits::default(),
+            client_limits(),
         )
         .expect("the client connects");
         let error = crate::pool::block_on(client.list()).expect_err("no token must fail");
@@ -316,7 +322,7 @@ fn tcp_accepts_the_token() {
                 host: "127.0.0.1".to_string(),
                 port,
             },
-            SandboxLimits::default(),
+            client_limits(),
         )
         .expect("the client connects")
         .with_token(Secret::new("correct-token"));

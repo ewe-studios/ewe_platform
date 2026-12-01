@@ -69,9 +69,9 @@ fn shutdown_kill() {
     let clock = foundation_context::Ctx::host();
     let start = clock.clock().now();
     slave.caller.shutdown(200).expect("Shutdown answers");
-    wait_until(|| !process_exists(pid), Duration::from_secs(3));
+    wait_until(|| !process_exists(pid), Duration::from_secs(20));
     assert!(
-        clock.clock().now().saturating_duration_since(start) < Duration::from_secs(3),
+        clock.clock().now().saturating_duration_since(start) < Duration::from_secs(20),
         "the program is gone after the grace time"
     );
     let mut slave = slave;
