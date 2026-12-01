@@ -840,21 +840,53 @@ fn helper_main() -> std::io::Result<i32> {
     pump_frames(packet, interface, &frames, &mut child, parsed.poll_ms)
 }
 
+/// A host user and group identifier, read before the user namespace exists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NamespaceIdentity {
+    /// The effective user identifier of the host process.
+    pub uid: libc::uid_t,
+    /// The effective group identifier of the host process.
+    pub gid: libc::gid_t,
+}
+
+/// Make a private user and network namespace, and map `identity` into it.
+///
+/// `capture` reads the host identity. It must run before `unshare`: a new user
+/// namespace has no identifier map yet, so `geteuid` then reports the unmapped
+/// value 65534, and the kernel refuses the map (issue #1433). `write` writes
+/// one control file of the new namespace.
+pub fn make_namespace_with(
+    capture: impl FnOnce() -> NamespaceIdentity,
+    unshare: impl FnOnce() -> std::io::Result<()>,
+    mut write: impl FnMut(&std::ffi::CStr, &[u8]) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    unshare()?;
+    let identity = capture();
+    write(c"/proc/self/setgroups", b"deny")?;
+    write(c"/proc/self/uid_map", format!("0 {} 1\n", identity.uid).as_bytes())?;
+    write(c"/proc/self/gid_map", format!("0 {} 1\n", identity.gid).as_bytes())
+}
+
 /// Make a private user and network namespace, and map this user into it.
 fn make_namespace() -> std::io::Result<()> {
     // A user namespace gives this process `CAP_NET_ADMIN` over its new network
     // namespace, so no host privilege is needed. The helper has one thread here.
-    // SAFETY: both flags are valid for `unshare`.
-    if unsafe { libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET) } != 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    // SAFETY: `geteuid` reads the process credential only.
-    let uid = unsafe { libc::geteuid() };
-    // SAFETY: `getegid` reads the process credential only.
-    let gid = unsafe { libc::getegid() };
-    write_control(c"/proc/self/setgroups", b"deny")?;
-    write_control(c"/proc/self/uid_map", format!("0 {uid} 1\n").as_bytes())?;
-    write_control(c"/proc/self/gid_map", format!("0 {gid} 1\n").as_bytes())
+    make_namespace_with(
+        || NamespaceIdentity {
+            // SAFETY: `geteuid` reads the process credential only.
+            uid: unsafe { libc::geteuid() },
+            // SAFETY: `getegid` reads the process credential only.
+            gid: unsafe { libc::getegid() },
+        },
+        || {
+            // SAFETY: both flags are valid for `unshare`.
+            if unsafe { libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET) } != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        },
+        write_control,
+    )
 }
 
 /// Create the TAP device `name`, set its MTU and set it up.
