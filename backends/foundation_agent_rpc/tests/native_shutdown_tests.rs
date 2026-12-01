@@ -230,10 +230,10 @@ impl Wake for CountWakes {
 fn native_shutdown_wakes_a_turn_registered_before_the_fire() {
     let shutdown = TurnShutdown::default();
     let wakes = Arc::new(CountWakes(AtomicUsize::new(0)));
-    let waker = Waker::from(Arc::clone(&wakes));
+    let turn_waker = Waker::from(Arc::clone(&wakes));
 
     // The handshake: a turn registers while it waits, then the fire drains it.
-    shutdown.register(&waker);
+    shutdown.register(&turn_waker);
     assert_eq!(
         wakes.0.load(Ordering::SeqCst),
         0,
@@ -248,7 +248,7 @@ fn native_shutdown_wakes_a_turn_registered_before_the_fire() {
 
     // A turn that registers after the fire wakes at once, not at the grace
     // period.
-    shutdown.register(&waker);
+    shutdown.register(&turn_waker);
     assert_eq!(
         wakes.0.load(Ordering::SeqCst),
         2,
