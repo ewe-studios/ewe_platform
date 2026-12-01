@@ -57,9 +57,15 @@ workspace = true
 [dependencies.tracing]
 workspace = true
 
+# The KMS test-resource deployment tests (spec 92 feature 13).
+[[test]]
+name = "kms_tests"
+path = "tests/kms/mod.rs"
+
 [dev-dependencies]
 tracing-subscriber = "0.3"
 tracing-test = "0.2"
+tempfile = { workspace = true }
 
 # `SimulatedClock` for the clock-injection test (spec 70 feature 134).
 [dev-dependencies.foundation_core]
