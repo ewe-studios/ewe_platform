@@ -70,6 +70,9 @@ impl std::fmt::Debug for TurnShutdown {
 
 impl TurnShutdown {
     /// Fire the signal once and wake every waiting turn.
+    ///
+    /// It sets the flag before it drains the list. `register` checks the flag
+    /// under the same mutex, so neither call can lose the other's wake.
     pub fn fire(&self) {
         if self.inner.fired.swap(true, Ordering::SeqCst) {
             return;
@@ -93,15 +96,21 @@ impl TurnShutdown {
     /// Register a waiting turn. A signal that fires before the registration
     /// wakes the waker at once.
     pub fn register(&self, waker: &Waker) {
-        if self.is_fired() {
-            waker.wake_by_ref();
-            return;
-        }
         let mut wakers = self
             .inner
             .wakers
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Check the flag while the waker mutex is held. `fire` sets the flag
+        // before it drains the list under the same mutex. The lock is the
+        // handshake: either this push happens before the drain, or this check
+        // sees the fired flag (issue #1473). A check before the lock can read
+        // an old value and push after the drain, so nothing wakes the waker.
+        if self.is_fired() {
+            drop(wakers);
+            waker.wake_by_ref();
+            return;
+        }
         if !wakers.iter().any(|existing| existing.will_wake(waker)) {
             wakers.push(waker.clone());
         }

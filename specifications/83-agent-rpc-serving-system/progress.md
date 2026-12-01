@@ -2,7 +2,7 @@
 
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
-_Last updated: 2026-11-15 (the fetch transport moved to spec 85; the container control and the
+_Last updated: 2026-12-01 (the fetch transport moved to spec 85; the container control and the
 deployment stay in spec 77; feature 06 takes spec 77's `CloudflarePlatform` wrapper, and
 `foundation_context` gets no change). Read this
 first, then `LEARNINGS.md` (the handoff guide at the top) before touching code._
@@ -264,3 +264,11 @@ it gives no run identifier or output.
 - Feature 08 key-management code exists, but the history archive remains gzip-only. It does not use
   a key sealer. Issue [#1051](https://github.com/ewe-studios/ewe_platform/issues/1051) records the fix.
   Key-store encryption is a separate storage path and does not encrypt history archives.
+
+## Turn shutdown wake fix (2026-12-01)
+
+Issue #1473 is fixed. `TurnShutdown::register` now takes the waker mutex before it checks
+the fired flag, so a fire cannot drain an empty list after the check. The crate gains a
+test-only `loom` feature and the `turn_shutdown_loom_tests` model. That model failed on
+the old order and passes on the fix. `native_shutdown_tests` gains a register-then-fire
+handshake case. The red test is commit `9db70f6bf`; the fix follows it.
