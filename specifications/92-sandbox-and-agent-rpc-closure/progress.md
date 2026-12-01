@@ -1384,3 +1384,32 @@ documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
 
 Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
 (registrar supervision).
+## Feature 13: a repeatable proof for the AWS and GCP KMS backends (2026-12-01)
+
+The emulator and live layers now use a `foundation_deployment` provider. A test
+never starts a service and never makes a key itself.
+
+- `providers::kms::AwsKmsDeployment` starts moto in a Docker container, makes
+  two keys with signed `SigV4` requests, and returns them as
+  `AwsKmsTestResource`. `destroy` removes the container in the emulator layer,
+  and schedules both keys for deletion in the live layer.
+- `providers::kms::GcpKmsDeployment` downloads the pinned localgcp release,
+  checks its sha256, starts it, and makes the key ring and two keys over gRPC.
+  The live layer uses the Cloud KMS REST API.
+- The `foundation_auth` KMS tests consume the typed deployment. The live tests
+  are behind the `kms-aws` and `kms-gcp` features. Without the feature a test
+  prints its reason and returns.
+- The `foundation_gcp_kms` gRPC test consumes the typed deployment.
+- The KMS workflows start no service themselves. The live workflow installs the
+  AWS and Google Cloud command-line interfaces and injects the credentials.
+
+The red step is the `kms_tests` target of `foundation_deployment` before the
+provider existed. The green step is the same target with moto and localgcp.
+
+The red output of `cargo test -p foundation_deployment --profile uat --test kms_tests` was
+`E0432: unresolved import foundation_deployment::providers::kms`. The green run passed
+`aws_emulator_deployment_makes_and_removes_the_keys` and
+`gcp_emulator_deployment_makes_and_removes_the_keys` against moto and localgcp. The second red
+output was the missing `foundation_deployment` dependency of the test crates and the missing
+`with_credentials` and `with_token` builders. The green run passed `kms::aws_local`, the two
+live skip paths, and the `foundation_gcp_kms` gRPC test.

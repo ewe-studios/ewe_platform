@@ -836,3 +836,28 @@ drives the future and its `wake` reaches the same consumer. A detached
   missing signal often needs a second cycle. The shared-layer test, the blob
   cache tests and the one-import test prove this: only the tests with two
   imports hung.
+
+## The KMS test resources belong in foundation_deployment (2026-12-01)
+
+- **A test that starts its own emulator hides a deployment gap.** The old moto
+  test read `AWS_ENDPOINT_URL_KMS`, and the workflow started the container. The
+  new provider starts the service, makes the keys and removes them, so the test
+  only proves the backend.
+- **Two localgcp instances cannot run in one test binary.** localgcp binds fixed
+  ports for its other services (4443, 8085, 8088, 8090, 8092, 8093) and takes
+  only the KMS port as an option. The GCP emulator scenarios therefore run in
+  one test, and the provider takes a free KMS port.
+- **The credentials of the KMS backends came from global variables.** The
+  provider returns typed credentials, and the new `with_credentials` and
+  `with_token` builders pass them without touching the process environment.
+- **A live test needs an explicit cleanup path.** A failed assertion must not
+  leave keys in the account. The live tests catch the panic, destroy the
+  deployment, then resume the panic.
+- **The shared Cargo target serialises every worker.** A queued build waited
+  more than fifteen minutes for `foundation_sandbox` to finish. The one-target
+  rule is still correct; measure a red/green cycle with the lock in mind.
+- **A killed child that is not reaped still answers `kill -0`.** The GCP emulator teardown
+  waited 60 s and then reported "the localgcp process did not stop". The provider had dropped
+  the `Child`, so the killed localgcp stayed a zombie and `kill -0` kept succeeding. The
+  provider now keeps the `Child` in a map and reaps it in `destroy`. A `Drop` on the last
+  clone stops a process that a failed test left behind.
