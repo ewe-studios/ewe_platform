@@ -122,6 +122,36 @@ fn slave(recorder: &Recorder, plain_root: &str) -> Arc<Slave> {
     )
 }
 
+/// The kernel file systems mount in the documented order.
+///
+/// A micro virtual machine (VM) starts the slave from an initramfs that has no
+/// mounted file system. The slave mounts them before it reads `/proc/cmdline`
+/// (issue #1432).
+#[test]
+fn kernel_file_systems_mount_in_order() {
+    if pid1::in_container() {
+        // A container runtime has these mounts already.
+        return;
+    }
+    let recorder = Recorder::default();
+    pid1::mount_kernel_file_systems(&host(&recorder)).expect("the kernel file systems mount");
+    let mounts: Vec<String> = recorder
+        .calls()
+        .into_iter()
+        .filter(|call| call.starts_with("mount "))
+        .collect();
+    assert_eq!(
+        mounts,
+        [
+            "mount proc /proc proc 0 ",
+            "mount sysfs /sys sysfs 0 ",
+            "mount devtmpfs /dev devtmpfs 0 ",
+            "mount devpts /dev/pts devpts 0 ",
+            "mount tmpfs /run tmpfs 0 ",
+        ]
+    );
+}
+
 /// The set-up order of an overlay root, a read-only root and a plain root is
 /// the order of the feature document.
 #[test]
@@ -161,11 +191,11 @@ fn root_setup_order() {
         "mount overlay /run/ewe/root overlay 0 lowerdir=/run/ewe/lower,upperdir=/run/ewe/rw/upper,workdir=/run/ewe/rw/work"
             .to_string(),
         "mkdir /run/ewe/root/proc".to_string(),
-        format!("mount proc /run/ewe/root/proc  {} ", bind + rec),
+        format!("mount /proc /run/ewe/root/proc  {} ", bind + rec),
         "mkdir /run/ewe/root/sys".to_string(),
-        format!("mount sysfs /run/ewe/root/sys  {} ", bind + rec),
+        format!("mount /sys /run/ewe/root/sys  {} ", bind + rec),
         "mkdir /run/ewe/root/dev".to_string(),
-        format!("mount dev /run/ewe/root/dev  {} ", bind + rec),
+        format!("mount /dev /run/ewe/root/dev  {} ", bind + rec),
         "mkdir /run/ewe/root/mnt/share".to_string(),
         format!("mount share /run/ewe/root/mnt/share virtiofs {read_only} "),
         "write /run/ewe/resolv.conf".to_string(),
@@ -205,11 +235,11 @@ fn root_setup_order() {
         "mkdir /run/ewe/root/work".to_string(),
         "mount tmpfs /run/ewe/root/work tmpfs 0 ".to_string(),
         "mkdir /run/ewe/root/proc".to_string(),
-        format!("mount proc /run/ewe/root/proc  {} ", bind + rec),
+        format!("mount /proc /run/ewe/root/proc  {} ", bind + rec),
         "mkdir /run/ewe/root/sys".to_string(),
-        format!("mount sysfs /run/ewe/root/sys  {} ", bind + rec),
+        format!("mount /sys /run/ewe/root/sys  {} ", bind + rec),
         "mkdir /run/ewe/root/dev".to_string(),
-        format!("mount dev /run/ewe/root/dev  {} ", bind + rec),
+        format!("mount /dev /run/ewe/root/dev  {} ", bind + rec),
         "mkdir /run/ewe/root/work".to_string(),
     ];
     assert_eq!(recorder.calls(), expected);

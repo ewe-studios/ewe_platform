@@ -164,6 +164,30 @@ fn print_start_failure(host: &SandboxHost, error: &SandboxError) {
     eprintln!("--- end of the start report ---");
 }
 
+/// Prints the tail of each guest console and VMM log in the state directory.
+///
+/// A `Run` failure does not carry the guest logs, so a second call that times
+/// out needs them to name the side that did not answer (issue #1457).
+fn print_state_logs(host: &SandboxHost) {
+    eprintln!("--- guest logs ---");
+    match std::fs::read_dir(&host.config.state_dir) {
+        Ok(entries) => {
+            for entry in entries.flatten() {
+                for name in ["console.log", "vmm.log"] {
+                    let path = entry.path().join(name);
+                    if let Ok(bytes) = std::fs::read(&path) {
+                        let start = bytes.len().saturating_sub(8192);
+                        eprintln!("--- {} ---", path.display());
+                        eprintln!("{}", String::from_utf8_lossy(&bytes[start..]));
+                    }
+                }
+            }
+        }
+        Err(error) => eprintln!("cannot list the state directory: {error}"),
+    }
+    eprintln!("--- end of the guest logs ---");
+}
+
 #[test]
 fn e2e_command() {
     let Some((ctx, host)) = usable_host() else {
@@ -381,12 +405,17 @@ fn e2e_host_network() {
         "exec 3<>/dev/tcp/{}/{}; printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; cat <&3",
         config.host_ip, port
     );
-    let output = crate::pool::block_on(sandbox.run(Command::new([
+    let output = match crate::pool::block_on(sandbox.run(Command::new([
         "bash".to_string(),
         "-c".to_string(),
         script,
-    ])))
-    .expect("the command runs");
+    ]))) {
+        Ok(output) => output,
+        Err(error) => {
+            print_state_logs(&host);
+            panic!("the second command runs: {error}");
+        }
+    };
     let reply = String::from_utf8_lossy(&output.stdout);
     let errors = String::from_utf8_lossy(&output.stderr);
     assert!(

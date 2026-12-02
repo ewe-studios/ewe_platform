@@ -256,7 +256,7 @@ fn file_read_directory() {
 #[test]
 fn path_escape() {
     let (slave, _root) = SlaveProcess::start_prepared("path-escape");
-    for path in ["/../etc/passwd", "/a/../../x", "relative", "/a/../.."] {
+    for path in ["/../etc/passwd", "/a/../../x", "/a/../.."] {
         let error = slave
             .caller
             .file_read(path)
@@ -267,6 +267,20 @@ fn path_escape() {
             "the path {path}"
         );
     }
+}
+
+/// A relative path resolves under the work directory.
+#[test]
+fn relative_path_resolves_in_the_work_directory() {
+    let (slave, root) = SlaveProcess::start_prepared("relative-path");
+    make_parent(&root, "/work/relative");
+    std::fs::write(root_file(&root, "/work/relative"), b"relative-body").expect("the file");
+    let chunks = slave
+        .caller
+        .file_read("relative")
+        .expect("a relative path resolves under the work directory");
+    let bytes: Vec<u8> = chunks.iter().flat_map(|chunk| chunk.data.clone()).collect();
+    assert_eq!(bytes, b"relative-body");
 }
 
 /// A symbolic link resolves inside the root.

@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_core::env;
-use foundation_sandbox::native::host::{NativeConnector, NativeProcessSpawner};
+use foundation_sandbox::native::host::{parent_is_gone, NativeConnector, NativeProcessSpawner};
 use foundation_sandbox::shared::control::SlaveClient;
 use foundation_sandbox::shared::driver::SlaveEndpoint;
 use foundation_sandbox::shared::host::{HostConfig, ProcessSpawner, ProcessSpec, SlaveConnector};
@@ -56,6 +56,25 @@ fn spec(program: &str, args: &[&str], dir: &Path) -> ProcessSpec {
         kill_with_parent: true,
         extra_fds: Vec::new(),
     }
+}
+
+/// A parent at process identifier 1 is a live parent.
+///
+/// A micro virtual machine (VM) and a container start the slave as process
+/// identifier (PID) 1, so every child of the slave has parent PID 1. The
+/// parent-death guard must not read PID 1 as a dead parent (issue #1439).
+#[test]
+fn a_process_identifier_1_parent_is_alive() {
+    assert!(
+        !parent_is_gone(1, 1),
+        "a child of process identifier 1 keeps its live parent"
+    );
+    assert!(!parent_is_gone(42, 42), "an unchanged parent is alive");
+    assert!(
+        parent_is_gone(42, 1),
+        "a different parent means the spawner died"
+    );
+    assert!(parent_is_gone(42, 43));
 }
 
 #[test]
@@ -202,14 +221,23 @@ fn wait_for_pid(path: &Path) -> u32 {
     }
 }
 
-/// Whether a process with `pid` exists.
+/// Whether a process with `pid` exists and is not a zombie.
+///
+/// `kill(pid, 0)` succeeds for a zombie, so it reports an ended process as
+/// live on a host whose init has not reaped the orphan yet (issue #1459). Read
+/// the kernel state and treat `Z` as ended.
 #[cfg(target_os = "linux")]
 fn process_exists(pid: u32) -> bool {
-    let Ok(pid) = libc::pid_t::try_from(pid) else {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
         return false;
     };
-    // SAFETY: signal 0 checks for the process and sends nothing.
-    unsafe { libc::kill(pid, 0) == 0 }
+    // The format is `pid (name) state ppid ...`, and the name can hold a space
+    // and a parenthesis, so the state follows the last `)`.
+    let Some(close) = stat.rfind(')') else {
+        return false;
+    };
+    let state = stat[close + 1..].split_whitespace().next().unwrap_or("");
+    state != "Z"
 }
 
 /// A Unix-socket HTTP server that reads a request and answers one response.

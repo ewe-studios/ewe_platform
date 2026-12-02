@@ -840,21 +840,65 @@ fn helper_main() -> std::io::Result<i32> {
     pump_frames(packet, interface, &frames, &mut child, parsed.poll_ms)
 }
 
+/// A host user and group identifier, read before the user namespace exists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NamespaceIdentity {
+    /// The effective user identifier of the host process.
+    pub uid: libc::uid_t,
+    /// The effective group identifier of the host process.
+    pub gid: libc::gid_t,
+}
+
+/// Make a private user and network namespace, and map `identity` into it.
+///
+/// `capture` reads the host identity. It must run before `unshare`: a new user
+/// namespace has no identifier map yet, so `geteuid` then reports the unmapped
+/// value 65534, and the kernel refuses the map (issue #1433). `write` writes
+/// one control file of the new namespace.
+///
+/// # Errors
+/// The operating system error of `unshare` or of the first control-file write.
+pub fn make_namespace_with(
+    capture: impl FnOnce() -> NamespaceIdentity,
+    unshare: impl FnOnce() -> std::io::Result<()>,
+    mut write: impl FnMut(&std::ffi::CStr, &[u8]) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    // Read the host identity first. After `unshare`, `geteuid` reports 65534
+    // because the new user namespace has no map yet, and the kernel refuses a
+    // map of that value (issue #1433).
+    let identity = capture();
+    unshare()?;
+    write(c"/proc/self/setgroups", b"deny")?;
+    write(
+        c"/proc/self/uid_map",
+        format!("0 {} 1\n", identity.uid).as_bytes(),
+    )?;
+    write(
+        c"/proc/self/gid_map",
+        format!("0 {} 1\n", identity.gid).as_bytes(),
+    )
+}
+
 /// Make a private user and network namespace, and map this user into it.
 fn make_namespace() -> std::io::Result<()> {
     // A user namespace gives this process `CAP_NET_ADMIN` over its new network
     // namespace, so no host privilege is needed. The helper has one thread here.
-    // SAFETY: both flags are valid for `unshare`.
-    if unsafe { libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET) } != 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    // SAFETY: `geteuid` reads the process credential only.
-    let uid = unsafe { libc::geteuid() };
-    // SAFETY: `getegid` reads the process credential only.
-    let gid = unsafe { libc::getegid() };
-    write_control(c"/proc/self/setgroups", b"deny")?;
-    write_control(c"/proc/self/uid_map", format!("0 {uid} 1\n").as_bytes())?;
-    write_control(c"/proc/self/gid_map", format!("0 {gid} 1\n").as_bytes())
+    make_namespace_with(
+        || NamespaceIdentity {
+            // SAFETY: `geteuid` reads the process credential only.
+            uid: unsafe { libc::geteuid() },
+            // SAFETY: `getegid` reads the process credential only.
+            gid: unsafe { libc::getegid() },
+        },
+        || {
+            // SAFETY: both flags are valid for `unshare`.
+            if unsafe { libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET) } != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        },
+        write_control,
+    )
 }
 
 /// Create the TAP device `name`, set its MTU and set it up.
@@ -1033,14 +1077,19 @@ fn open_packet_socket(name: &str) -> std::io::Result<(libc::c_int, i32)> {
 fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::process::Child> {
     let mut command = std::process::Command::new(program);
     command.args(arguments).env_clear();
+    // A child that has a different parent when `pre_exec` runs lost its parent
+    // before the parent-death signal was set. A parent at process identifier 1
+    // is normal in a micro virtual machine (VM) or a container, so the child
+    // compares with this identifier, not with 1.
+    let parent = libc::pid_t::try_from(std::process::id()).unwrap_or(-1);
     // SAFETY: `pre_exec` runs in the forked child before `exec`. It calls only
     // `prctl`, `getppid` and `_exit`.
     unsafe {
-        command.pre_exec(|| {
+        command.pre_exec(move || {
             if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
-            if libc::getppid() == 1 {
+            if crate::native::host::parent_is_gone(parent, libc::getppid()) {
                 libc::_exit(1);
             }
             Ok(())

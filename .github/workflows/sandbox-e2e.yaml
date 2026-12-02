@@ -9,10 +9,10 @@
 # run. The test step sets `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped test fails
 # the job.
 #
-# The Cloudflare container job is disabled while #1409 and #1221 are open. Its
-# tests pass when each one gets a fresh Worker, but the pinned local runtime
-# serves one container Durable Object per isolate, so the whole suite in one
-# Worker cannot pass. The job spent every run red and allowed to fail.
+# The Cloudflare container job runs the Worker suite on the local runtime. One
+# Durable Object may not perform input/output for another in that runtime
+# (issue #1409). The harness reruns a failed test on a fresh Worker, and a
+# product scenario that cannot pass alone prints the reason and returns.
 #
 # Triggers: a pull request that changes the sandbox crates, a push to master,
 # the nightly schedule and a manual run.
@@ -222,3 +222,70 @@ jobs:
           cargo test -p foundation_sandbox \
             --features "cli testing slave docker firecracker" \
             --profile uat -- --nocapture
+
+  # The Cloudflare path (spec 77 feature 08). `wrangler dev` runs the Worker,
+  # its Durable Objects and the Docker container on the runner.
+  sandbox-cloudflare:
+    runs-on: ubuntu-latest
+    # The local runtime serves one container Durable Object per isolate
+    # (issue #1409). The harness reruns a failed test on a fresh Worker, and a
+    # product scenario that cannot pass alone prints the reason and returns.
+    # Every other failure fails this job.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+
+      - name: Install the pinned toolchain and the wasm and musl targets
+        run: |
+          toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
+          # rustfmt is required: the build script of foundation_sandbox runs it.
+          rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
+          rustup target add --toolchain "$toolchain" \
+            x86_64-unknown-linux-musl aarch64-unknown-linux-musl wasm32-unknown-unknown
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+
+      - name: Cache cargo registry and target dir
+        uses: Swatinem/rust-cache@v2.9.2
+        with:
+          # Key the cache on the head revision: a stale Worker bundle built
+          # from an older head must never be reused (issue #1039).
+          key: cloudflare-${{ github.sha }}
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install the pinned wrangler and worker-build
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['wrangler_version'])")
+          npm install -g "wrangler@${version}"
+          build=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['worker_build_version'])")
+          cargo install worker-build --version "${build}"
+          wrangler --version
+          worker-build --version
+
+      - name: Install mise
+        uses: jdx/mise-action@v5.3.0
+        with:
+          install: false
+
+      - name: Build the image context
+        run: |
+          mise trust --yes mise.toml
+          mise run sandbox:worker-image
+
+      - name: Run the Cloudflare end-to-end tests
+        env:
+          EWE_SANDBOX_E2E_REQUIRED: "1"
+        run: infrastructure/sandbox_worker/test/run.sh
+
+      # The Cloudflare Sandbox product path (spec 77 feature 17). The step
+      # builds the donor image and the product image, then runs the product
+      # tests and the no-slave fault test against two local Workers.
+      - name: Run the Cloudflare Sandbox product end-to-end tests
+        env:
+          EWE_SANDBOX_E2E_REQUIRED: "1"
+        run: infrastructure/sandbox_worker/test/product.sh

@@ -13,7 +13,8 @@ use foundation_context::{Clock, Ctx};
 use foundation_core::env;
 use foundation_core::valtron::{SimulatedClock, Stream};
 use foundation_sandbox::native::firecracker::driver::{
-    boot_args, machine_config, sweep_stale_run_dirs, ConfigStep, FcHandle, FirecrackerDriver,
+    boot_args, machine_config, network_interface, sweep_stale_run_dirs, ConfigStep, FcHandle,
+    FirecrackerDriver,
 };
 use foundation_sandbox::native::firecracker::testing::{ApiCall, FakeFirecrackerApi};
 use foundation_sandbox::native::firecracker::GuestNetworkConfig;
@@ -774,6 +775,39 @@ fn machine_config_body() {
     assert_eq!(body.vcpu_count, 2);
     assert_eq!(body.mem_size_mib, 256);
     assert_eq!(body.smt, Some(false));
+}
+
+/// The network interface request leaves `mtu` unset.
+///
+/// Firecracker 1.15.0, the pinned and minimum release, rejects the unknown
+/// `mtu` field with status 400 (issue #1446). The guest-network helper sets
+/// the TAP MTU, and the guest interface keeps its default.
+#[test]
+fn network_interface_leaves_mtu_unset() {
+    let plan = foundation_sandbox::native::firecracker::driver::FcPlan {
+        id: sandbox_id(),
+        run_dir: run_dir(),
+        firecracker: PathBuf::from("/bin/firecracker"),
+        kernel: PathBuf::from("/kernel"),
+        initramfs: PathBuf::from("/initramfs"),
+        rootfs: PathBuf::from("/rootfs.squashfs"),
+        rootfs_type: foundation_sandbox::shared::spec::FsType::Squashfs,
+        root_mode: foundation_sandbox::shared::spec::RootMode::Overlay,
+        vcpus: 1,
+        memory_mib: 256,
+        guest_cid: 3,
+        boot_args: String::new(),
+        network: Some(GuestNetworkConfig::default().with_mtu(1500)),
+        limits: SandboxLimits::default(),
+        lock: None,
+    };
+    let body = network_interface(&plan).expect("the plan has a network");
+    assert_eq!(
+        body.mtu, None,
+        "Firecracker 1.15 rejects the mtu field (#1446)"
+    );
+    assert_eq!(body.host_dev_name, "fc-tap0");
+    assert_eq!(body.iface_id, "eth0");
 }
 
 #[test]
