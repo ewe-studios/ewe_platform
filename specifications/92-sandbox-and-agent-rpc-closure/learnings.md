@@ -957,3 +957,12 @@ drives the future and its `wake` reaches the same consumer. A detached
 - **A completed outcome needs a live caller.** A producer that stores every result keeps the
   result of an append whose future was dropped. Register each ticket at enqueue, and remove
   the ticket, its outcome and its waker when the caller future ends or drops (#1478).
+- **Container input/output must stay in the Durable Object that owns it.** Await the
+  container promise in the Durable Object's own async handler. That await pauses only the
+  handler; the runtime keeps the owner context on the call stack. If a valtron task is
+  needed, run it on the result (bytes, status, progress), never on the future that talks to
+  the container. Valtron is for CPU work, not for moving input/output handles. Awaiting in
+  place was always sufficient. The local runtime refused 27 cross-Durable-Object operations
+  (18 storage, 9 container running) before the create was driven in-request, and zero after.
+  The reproduction confirms the rule: the `mixed` mode, where another object first polls the
+  fetch, fails; the `started` mode, where the owner first polls it, passes (#1515).
