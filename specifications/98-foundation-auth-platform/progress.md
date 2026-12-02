@@ -25,9 +25,9 @@ The discovery index links the decisions on pending sign-in expiry, company admin
 
 The owner confirms that the web and ConnectRPC adapters call the same typed authentication core.
 
-The [OpenID Connect baseline](stories/01-company-application-sign-in/research/00-openid-login-system.md) and its user stories await owner review.
+The [OpenID Connect baseline](stories/03-company-application-sign-in/research/00-openid-login-system.md) and its user stories await owner review.
 
-The [company access story](stories/00-platform-goal/STORY.md) and [application sign-in story](stories/01-company-application-sign-in/STORY.md) link product wants to scenarios and research.
+The [company access story](stories/02-company-access/STORY.md) and [application sign-in story](stories/03-company-application-sign-in/STORY.md) link product wants to scenarios and research.
 
 The [platform goal](GOAL.md) awaits owner review before the next story discussion.
 
@@ -37,4 +37,6 @@ The company access research now explains OpenID Connect, delegated access, and c
 
 The company access note now starts with the decision about shared sign-in and company control of reports.
 
-The owner identifies a missing platform story. Its scope awaits discussion before work continues on company access.
+The story sequence starts with [platform ownership](stories/00-platform-ownership/STORY.md). Company creation, membership, and application sign-in follow in that order.
+
+Each story now names the actor, the request, its conditions, and its result. The [story map](stories/context-map.md) connects the four outcomes.

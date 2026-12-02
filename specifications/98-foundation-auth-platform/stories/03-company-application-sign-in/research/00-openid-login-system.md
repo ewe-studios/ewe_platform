@@ -7,7 +7,7 @@ An external sign-in provider supplies proof to the service.
 
 ## Related scenarios
 
-The [company access story](../../00-platform-goal/STORY.md) describes how a member first joins a company.
+The [company access story](../../02-company-access/STORY.md) describes how a member first joins a company.
 The scenarios below check the application’s sign-in result.
 
 | Rule | Scenarios |

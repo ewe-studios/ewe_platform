@@ -28,10 +28,14 @@ One reusable service can serve a product with many tenants. Each tenant keeps it
 
 Enterprise customers need evidence that the service meets their requirements. The choice of standards remains open.
 
-Company access and application sign-in have different success checks. Company access requires membership and permission to use the application. Application sign-in requires the application to confirm the local company identity. [Company access research](stories/00-platform-goal/research/00-company-access.md) · [Application sign-in research](stories/01-company-application-sign-in/research/00-openid-login-system.md)
+Company access and application sign-in have different success checks. Company access requires membership and permission to use the application. Application sign-in requires the application to confirm the local company identity. [Company access research](stories/02-company-access/research/00-company-access.md) · [Application sign-in research](stories/03-company-application-sign-in/research/00-openid-login-system.md)
 
 A verified company identity can support both an allowed report request and a denied report request. Company policy determines the result.
 
 An account link lets sign-in methods change independently of the permissions a company gives its member.
 
 The company access scenario starts with an established platform owner and an existing company. Its starting conditions depend on earlier outcomes.
+
+The owner can manage the platform before any company exists. Creating a company gives the owner a separate place to act for that company.
+
+The person who requests an invitation and the person who accepts it have different authority. Sending an invitation leaves membership unchanged.
