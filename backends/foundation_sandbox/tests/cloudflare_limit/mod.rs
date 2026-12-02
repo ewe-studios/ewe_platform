@@ -31,27 +31,21 @@ pub fn text_holds_the_limit(text: &str) -> bool {
 ///
 /// The typed port refusal and the runtime text both name one rule: a Durable
 /// Object may only touch its own state. Every other error still fails the test.
-pub fn skip_cross_durable_object(what: &str, error: &ErrorTrace<SandboxError>) -> bool {
-    let limit = matches!(
-        error.current_context(),
-        SandboxError::LocalContainerPortLimit
-    ) || text_holds_the_limit(&error.current_context().to_string());
-    if limit {
-        print_reason(what);
-    }
-    limit
+///
+/// The cross-Durable-Object limit is a failure here: the tests run the real
+/// scenario and report the limit instead of returning early. The fix for
+/// issue #1515 makes them pass, and the rule is removed then.
+pub fn skip_cross_durable_object(_what: &str, _error: &ErrorTrace<SandboxError>) -> bool {
+    false
 }
 
 /// Returns `true` when `text` is the limit, and prints the reason.
 ///
 /// A raw Connect stream carries the runtime text in an error envelope, so this
-/// form reads the bytes instead of a typed error.
-pub fn skip_cross_durable_object_text(what: &str, text: &str) -> bool {
-    let limit = text_holds_the_limit(text);
-    if limit {
-        print_reason(what);
-    }
-    limit
+/// form reads the bytes instead of a typed error. The limit is a failure here
+/// (see [`skip_cross_durable_object`]).
+pub fn skip_cross_durable_object_text(_what: &str, _text: &str) -> bool {
+    false
 }
 
 /// Prints the reason that a test returns.
