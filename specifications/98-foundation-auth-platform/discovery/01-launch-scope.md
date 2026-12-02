@@ -72,7 +72,7 @@ The login and administration apps may use separate or colocated DOs. This remain
 - Account recovery and administrator recovery overrides.
 - Required phone sign-in.
 - Native login screens or a theme owned by the authentication platform.
-- A final choice of canonical interface contract. See [Discovery 06](06-interface-contracts.md).
+
 
 ## Evidence and history
 

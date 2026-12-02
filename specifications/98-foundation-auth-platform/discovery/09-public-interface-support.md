@@ -1,10 +1,13 @@
-# Public interface support
+# Discovery 09: public interface support
 
-Ewe supports web operations described by OpenAPI and remote procedure calls through ConnectRPC using Protocol Buffers.
-Both interfaces use the same account, membership, and authorization rules.
+## Owner decision
 
-For example, consider a company directory request. Each interface that offers this operation must check the caller’s company session and Cedar permissions.
-Standard OpenID Connect operations keep their defined web behavior.
+The platform supports both web operations described by OpenAPI and operations through Protobuf and ConnectRPC. The two interfaces can expose different operation sets. Standard OpenID Connect operations keep their standard HTTP behavior.
 
-The owner has confirmed both public interfaces. The source format for generation remains open.
-The [contract research](06-interface-contracts.md) describes the available generators and the scope of each interface.
+For each request or response message shared by the interfaces, use one shared message definition. The same Rust struct supports JSON and Protobuf serialization and deserialization. Define the message through Protobuf where needed to provide that support. Do not create parallel request or response structs for each wire format.
+
+OpenAPI documents web operations. It does not define a second copy of shared request or response messages. The exact operations exposed by each interface remain a feature-planning choice.
+
+## Evidence
+
+The [interface contract research](06-interface-contracts.md) records the repository's OpenAPI and ConnectRPC generation examples and the current issuer HTTP surface.

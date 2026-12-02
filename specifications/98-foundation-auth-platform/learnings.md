@@ -18,4 +18,4 @@ The social callback already passes its stored context to the current store. Cons
 
 Company invitations grant ordinary membership. Role grants and revocations require the sole SuperAdmin. [Company authority](discovery/02-ownership-and-tenancy.md)
 
-Supporting two public interfaces leaves the choice of source format open. Both interfaces use the same authorization rules.
+Buffa generates one Rust message type with support for binary Protocol Buffers and JavaScript Object Notation (JSON) through Serde. Both interfaces use the same authorization rules.

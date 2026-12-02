@@ -10,7 +10,6 @@ The owner defines a launch with one authentication backend, a web login app, and
 - The owner requires a passing authentication flow in the Cloudflare Workers runtime. This research records no passing combined run.
 
 Discovery remains in progress. The pending sign-in store and the D1 session interface need design review.
-The source for generated interface contracts remains open.
 
 The owner confirms async-first trait design. The release checks cover controlled provider tests and live sign-in through each launch method.
 
@@ -20,6 +19,6 @@ The owner confirms constructor injection for the pending sign-in store. Its thre
 
 A Company Admin can invite ordinary members and view linked sign-in methods within their company. Only the SuperAdmin grants or revokes roles.
 
-The owner confirms support for both OpenAPI and Protocol Buffers through ConnectRPC. The generation direction remains open.
+The owner confirms support for both OpenAPI and Protocol Buffers through ConnectRPC. One shared message definition supports both encodings through Buffa and Serde.
 
 The discovery index links the decisions on pending sign-in expiry, company administration, and public interface support.
