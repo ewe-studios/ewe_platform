@@ -1,8 +1,14 @@
-# Local stand-ins for the cloud services the tests use (spec 92 feature 00).
+# Local stand-ins for the cloud services the tests use (spec 92 features 00 and
+# 13).
 #
 # moto serves AWS KMS over the real REST API and SigV4 shape. Vault runs its dev
 # server for the Transit backend. Both images are pinned by digest so a CI run and
 # a laptop run use the same bytes.
+#
+# The AWS KMS and GCP KMS tests no longer read these services from here. Their
+# `foundation_deployment` provider starts moto as its own container, and starts
+# localgcp as its own process. This file stays for a manual stand-up of moto and
+# for the Vault Transit test.
 #
 # The host port of moto is 5055: macOS gives port 5000 to ControlCenter.
 #

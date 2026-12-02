@@ -1,12 +1,13 @@
-# Google Cloud KMS over gRPC against localgcp (spec 92 feature 03)
+# Google Cloud KMS over gRPC against localgcp (spec 92 features 03 and 13)
 #
-# localgcp v0.6.0 serves Cloud KMS over gRPC on port 8091. The
-# `foundation_gcp_kms` tests create a key ring and a key, seal and open a
-# record, refuse a wrong key, destroy the key version, and record the answer of
-# the methods that Cloud KMS v1 does not define.
+# The `foundation_deployment` provider downloads the pinned localgcp release,
+# checks its sha256, starts it, makes the key ring and both keys, and returns
+# them in a typed deployment. The `foundation_gcp_kms` test consumes that
+# deployment, seals and opens a record, refuses a wrong key, and stops the
+# service again.
 #
-# No secret is needed: the emulator accepts any token, and the tests set the
-# token themselves. The job runs on the free GitHub-hosted runner.
+# No secret is needed: the emulator accepts any token, and the deployment sets
+# the token itself. The job runs on the free GitHub-hosted runner.
 
 name: KMS GCP local
 
@@ -21,6 +22,7 @@ on:
     paths:
       - "backends/foundation_gcp_kms/**"
       - "backends/foundation_auth/src/keystore/**"
+      - "backends/foundation_deployment/**"
       - "backends/foundation_connectrpc/src/**"
       - "backends/foundation_ci/src/services/**"
       - "backends/foundation_ci/src/main.rs"
@@ -44,9 +46,6 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_UAT_DEBUG: "0"
-  # The emulator endpoint and protocol of the gated tests.
-  GCP_KMS_ENDPOINT: "http://127.0.0.1:8091"
-  GCP_KMS_PROTOCOL: "grpc"
 
 jobs:
   kms-gcp-local:
@@ -95,12 +94,7 @@ jobs:
         with:
           key: kms-gcp-local
 
-      - name: Start localgcp
-        run: cargo run --locked --profile uat -p foundation_ci -- services localgcp --keep-running
-
-      - name: Run the Cloud KMS gRPC tests
+      - name: Run the Cloud KMS gRPC test
+        # The deployment provider starts localgcp and stops it again. It needs
+        # curl and tar, which the ubuntu-latest runner has.
         run: cargo test --locked --profile uat -p foundation_gcp_kms
-
-      - name: Stop localgcp
-        if: always()
-        run: cargo run --locked --profile uat -p foundation_ci -- services localgcp-stop

@@ -545,6 +545,24 @@ wasm-runs = ["", "--no-default-features --features workers"]
 # foundation_core's wasm gate lives in its table above (TOML allows one
 # [packages.foundation_core]).
 
+[packages.foundation_infracore]
+# A pure signer with no operating-system dependency: the same tests run on
+# Linux, macOS and Windows.
+runs = [""]
+clippy-runs = [""]
+
+[packages.foundation_deployment_aws]
+# The emulator test starts moto in Docker. A macOS runner has no Docker daemon,
+# so the test prints a skip reason and returns (rule 15).
+runs = [""]
+clippy-runs = [""]
+
+[packages.foundation_deployment_gcp]
+# The emulator test starts localgcp. The Windows localgcp release is a zip, so
+# the test prints a skip reason and returns (rule 15).
+runs = [""]
+clippy-runs = [""]
+
 [packages.foundation_auth]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"

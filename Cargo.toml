@@ -79,6 +79,13 @@ foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", 
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.19", default-features = false }
 foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.7" }
 foundation_context = { path = "backends/foundation_context", version = "0.0.5" }
+# Pure core infrastructure primitives shared by more than one crate (spec 92
+# feature 13). The SigV4 signer lives here.
+foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.1" }
+# The central deployment crate, shared by the per-platform provider crates.
+foundation_deployment = { path = "backends/foundation_deployment", version = "0.0.7" }
+foundation_deployment_aws = { path = "backends/foundation_deployment_aws", version = "0.0.1" }
+foundation_deployment_gcp = { path = "backends/foundation_deployment_gcp", version = "0.0.1" }
 foundation_errstacks = { path = "backends/foundation_errstacks", version = "0.0.4" }
 foundation_ui_connectrpc = { path = "backends/foundation_ui_connectrpc", version = "0.1.0" }
 foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.0.8" }

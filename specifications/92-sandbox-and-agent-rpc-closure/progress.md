@@ -1384,6 +1384,49 @@ documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
 
 Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
 (registrar supervision).
+## Feature 13: a repeatable proof for the AWS and GCP KMS backends (2026-12-01)
+
+The emulator and live layers now use a `foundation_deployment` provider. A test
+never starts a service and never makes a key itself.
+
+- `foundation_infracore::signer::SigV4` signs an AWS request. The module is
+  pure: the caller passes the request and the timestamp, and receives the
+  `Authorization` header and the signed date. One AWS documentation vector and
+  one KMS-shaped vector prove it.
+- `foundation_deployment_aws::kms::AwsKmsDeployment` starts moto in a Docker
+  container, makes two keys with the shared signer, and returns
+  `AwsKmsTestResource`. `destroy` removes the container in the emulator layer,
+  and schedules both keys for deletion in the live layer.
+- `foundation_deployment_gcp::kms::GcpKmsDeployment` downloads the pinned
+  localgcp release, checks its sha256, starts it, and makes the key ring and two
+  keys over gRPC. The live layer uses the Cloud KMS REST API.
+- `foundation_deployment` stays the central crate: the `Deployable` trait, the
+  state store, and the shared `KmsLayer` and `test_client`. It names no cloud.
+- The `foundation_auth` KMS tests consume the typed deployment. The live tests
+  are behind the `kms-aws` and `kms-gcp` features. Without the feature a test
+  prints its reason and returns.
+- The `foundation_gcp_kms` gRPC test consumes the typed deployment.
+- The KMS workflows start no service themselves. The live workflow installs the
+  AWS and Google Cloud command-line interfaces and injects the credentials.
+
+The red step is the three new crates before their signer and provider modules
+existed. The green step is those crates with moto and localgcp, then the two
+consumers.
+
+Pull request #1489 carries the change. It also closes #1486: the localgcp
+provider now reaps the child that it started. It closes #1490: the SigV4 signer
+is shared from `foundation_infracore`.
+
+The red output of the new crates was `E0432: unresolved import
+foundation_infracore::signer`, `foundation_deployment_aws::kms` and
+`foundation_deployment_gcp::kms`. The green run passed the AWS `get-vanilla`
+vector, the KMS-shaped vector, `aws_emulator_deployment_makes_and_removes_the_keys`,
+`gcp_emulator_deployment_makes_and_removes_the_keys`, `kms::aws_local`, the two
+live skip paths, and the `foundation_gcp_kms` gRPC test.
+
+The KMS workflows now install the pinned protoc, as the Durable conformance job
+does. The nine nested lockfiles that depend on `foundation_auth` are regenerated.
+
 ## Issue #1475: an adapter park without a live wake (2026-12-01)
 
 - `DrivenStreamIterator::wake_send` reports `NotSupported` when single-thread
@@ -1394,3 +1437,10 @@ Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) a
   `into_future_stream` and `into_next_stream` over a re-drive budget of 0, 1, 8
   and 100, and checks timer expiry and shutdown. `wait_redrive` and the DST seeds
   stay green.
+
+The branch now carries master's fixes. The SigV4 test vectors are in
+`backends/foundation_infracore/tests/fixtures/sigv4_vectors.txt`, so the
+hard-coded-secret scan stays quiet.
+
+The `sandbox-e2e` workflow also installs the pinned protoc, because its Vault
+Transit test builds `foundation_auth` with the new KMS test dependencies.

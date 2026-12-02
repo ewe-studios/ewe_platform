@@ -1,14 +1,12 @@
-# Local AWS KMS test against moto (spec 92 feature 00, task T3)
+# Local AWS KMS test against moto (spec 92 features 00 and 13)
 #
-# Runs the local AWS KMS test against moto in a service container. The test
-# needs no secret and no cloud account. It creates keys, seals and opens a
-# secret, refuses a wrong key, and schedules deletion.
+# The `foundation_deployment` provider starts moto, makes two keys and returns
+# them in a typed deployment. The test consumes that deployment, seals and
+# opens a secret, refuses a wrong key, and destroys the keys and the container.
+# The test needs no secret and no cloud account.
 #
 # The job runs on a GitHub-hosted ubuntu-latest runner, so it stays in the free
 # plan. It does not need the CI image.
-#
-# Triggers: a pull request that changes the auth or netio crates, a push to
-# master, the nightly schedule and a manual run.
 
 name: KMS Local
 
@@ -19,10 +17,14 @@ on:
   pull_request:
     paths:
       - 'backends/foundation_auth/**'
+      - 'backends/foundation_deployment/**'
       - 'backends/foundation_netio/**'
       - 'backends/foundation_core/**'
       - 'backends/foundation_context/**'
       - 'backends/foundation_compact/**'
+      - 'backends/foundation_db/**'
+      - 'backends/foundation_connectrpc/**'
+      - 'ci/local-services/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -34,10 +36,14 @@ on:
       - master
     paths:
       - 'backends/foundation_auth/**'
+      - 'backends/foundation_deployment/**'
       - 'backends/foundation_netio/**'
       - 'backends/foundation_core/**'
       - 'backends/foundation_context/**'
       - 'backends/foundation_compact/**'
+      - 'backends/foundation_db/**'
+      - 'backends/foundation_connectrpc/**'
+      - 'ci/local-services/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -58,32 +64,23 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_UAT_DEBUG: "0"
-  # moto accepts a shaped SigV4 request with any access key. These values are
-  # not secrets.
-  AWS_ENDPOINT_URL_KMS: http://localhost:5000
-  AWS_ACCESS_KEY_ID: test
-  AWS_SECRET_ACCESS_KEY: test
-  AWS_REGION: us-east-1
-  AWS_DEFAULT_REGION: us-east-1
 
 jobs:
   kms-local:
     name: AWS KMS against moto
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      moto:
-        # The digest is the one that `ci/local-services/docker-compose.yml`
-        # pins, so a laptop run and a CI run use the same bytes.
-        image: motoserver/moto@sha256:344e076f31ad1f5ff1ec4492f741e7d42911d1c7a1ef9b1590f56c340b968513
-        ports:
-          - 5000:5000
     steps:
       - uses: actions/checkout@v4.4.0
         with:
           # The auth crate needs no submodule. A recursive checkout of
           # tools/dawn failed in another workflow.
           submodules: false
+
+      - name: Check Docker
+        # The deployment provider starts moto as a Docker container. A missing
+        # Docker must fail here, not skip the test.
+        run: docker info
 
       - name: Install the pinned toolchain
         run: |
@@ -93,6 +90,25 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
+      - name: Install the pinned protoc
+        # The build script of foundation_connectrpc runs protoc for the Durable
+        # Streams protos, and the KMS test dependencies reach it. The version,
+        # the asset and the checksum are the same as in mise.lock and the check
+        # workflow.
+        shell: bash
+        run: |
+          version=36.2
+          asset="linux-x86_64"
+          sha="121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278"
+          dir="$RUNNER_TEMP/protoc-$version"
+          mkdir -p "$dir"
+          curl -sSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-$asset.zip"
+          echo "$sha  $dir/protoc.zip" | sha256sum -c -
+          python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
+          chmod +x "$dir"/bin/protoc*
+          "$dir/bin/protoc" --version
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
       - name: Cache cargo registry and target dir
         uses: Swatinem/rust-cache@v2.9.2
         with:
@@ -100,19 +116,6 @@ jobs:
           # Only master writes caches, so pull request runs cannot evict each
           # other.
           save-if: ${{ github.ref == 'refs/heads/master' }}
-
-      - name: Wait for moto
-        # The moto API answers 200 when the server is ready. A connection error
-        # fails the attempt.
-        run: |
-          for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null http://localhost:5000/moto-api/; then
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "moto did not answer within 60 seconds" >&2
-          exit 1
 
       - name: Run the local AWS KMS test
         run: cargo test --locked -p foundation_auth --features testing --profile uat kms::aws_local
