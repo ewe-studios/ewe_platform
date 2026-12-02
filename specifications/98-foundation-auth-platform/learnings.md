@@ -26,7 +26,7 @@ A company session proves only part of sign-in. An independent application also n
 
 One reusable service can serve a product with many tenants. Each tenant keeps its own members and access rules.
 
-Enterprise customers need evidence that the service meets their requirements. The choice of standards remains open.
+Enterprise customers need evidence that the service meets their requirements.
 
 Company access and application sign-in have different success checks. Company access requires membership and permission to use the application. Application sign-in requires the application to confirm the local company identity. [Company access research](stories/02-company-access/research/00-company-access.md) · [Application sign-in research](stories/03-company-application-sign-in/research/00-openid-login-system.md)
 
@@ -44,4 +44,4 @@ The word “platform” needs a shared meaning before it can define what a perso
 
 The owner uses “platform” for the marketplace. The marketplace uses the shared sign-in service.
 
-Knowing what “platform” means leaves a separate question about the meaning of “market” and “shop.”
+An agreed definition applies only to the term the owner defines.

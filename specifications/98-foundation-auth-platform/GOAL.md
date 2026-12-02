@@ -34,5 +34,3 @@ I also want people to sign in with a phone number. This option depends on whethe
 
 **Enterprise requirements.** I want the service to meet the security and compliance requirements of the enterprises we serve.
 I want those customers to have evidence that the service meets their requirements.
-
-Which standards and evidence do our intended enterprise customers require?

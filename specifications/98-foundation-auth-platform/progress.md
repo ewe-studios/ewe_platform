@@ -41,6 +41,6 @@ The story sequence starts with [platform ownership](stories/00-platform-ownershi
 
 Each story now names the actor, the request, its conditions, and its result. The [story map](stories/context-map.md) connects the discussed outcomes.
 
-The ownership discussion is open. The owner defines the marketplace as the platform in this example. Later story drafts do not establish shared decisions.
+The owner defines the marketplace as the platform in this example.
 
-The ownership story remains open while we clarify how the owner uses “market” and “shop.”
+The goal and ownership story now record settled meanings. Further discussion takes place before another decision enters either document.
