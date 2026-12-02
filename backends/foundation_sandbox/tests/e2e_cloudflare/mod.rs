@@ -245,9 +245,7 @@ fn docker_containers() -> Vec<String> {
 /// not see a container that this test created.
 fn docker_remove_workload_containers() {
     for name in docker_container_names() {
-        let _ = Command::new(DOCKER)
-            .args(["rm", "-f", &name])
-            .status();
+        let _ = Command::new(DOCKER).args(["rm", "-f", &name]).status();
     }
 }
 
