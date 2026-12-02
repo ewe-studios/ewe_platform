@@ -827,7 +827,7 @@ async fn spawn_process(
         sys::set_nonblocking(write.as_raw_fd()).map_err(|error| spawn_io(&error))?;
     }
 
-    if let Err(error) = wait_for_start(&status_read).await {
+    if let Err(error) = wait_for_start(ctx, &status_read).await {
         children.lock().remove(&pid);
         return Err(error);
     }
@@ -960,12 +960,12 @@ unsafe fn child_start(
 }
 
 /// Waits until the program started, or returns the typed start failure.
-async fn wait_for_start(status: &OwnedFd) -> SandboxResult<()> {
+async fn wait_for_start(ctx: &Ctx, status: &OwnedFd) -> SandboxResult<()> {
     let readiness =
         Arc::new(FdReadiness::register(status.as_raw_fd()).map_err(|error| spawn_io(&error))?);
     let mut report = [0_u8; 8];
     let bytes = loop {
-        super::wait::ready(Arc::clone(&readiness)).await;
+        super::wait::ready(ctx, Arc::clone(&readiness)).await;
         readiness.clear();
         match sys::read(status.as_raw_fd(), &mut report) {
             Ok(bytes) => break bytes,
@@ -1177,16 +1177,29 @@ fn resolve_program(
 }
 
 /// Checks that `guest` is a regular file with an execute bit below `exec_root`.
+///
+/// The check resolves the guest path inside the root with `RESOLVE_IN_ROOT`.
+/// A root such as Alpine's names an applet by an absolute link
+/// (`/bin/echo -> /bin/busybox`); a plain host open would follow that link
+/// outside the root and not find it.
 fn check_executable(exec_root: &Path, guest: &str) -> SandboxResult<()> {
-    let host = exec_root.join(guest.trim_start_matches('/'));
-    let c_path = CString::new(host.as_os_str().as_encoded_bytes()).map_err(|_| {
+    let root_c = CString::new(exec_root.as_os_str().as_encoded_bytes()).map_err(|_| {
+        slave_error(
+            SlaveErrorCode::BadRequest,
+            None,
+            format!("the root path has a zero byte: {}", exec_root.display()),
+        )
+    })?;
+    let root = sys::open_path(&root_c, libc::O_PATH | libc::O_DIRECTORY, 0)
+        .map_err(|error| spawn_io(&error))?;
+    let c_path = CString::new(guest.as_bytes()).map_err(|_| {
         slave_error(
             SlaveErrorCode::BadRequest,
             None,
             format!("the program path has a zero byte: {guest}"),
         )
     })?;
-    let fd = sys::open_path(&c_path, libc::O_PATH, 0).map_err(|error| {
+    let fd = sys::open_in_root(root.as_raw_fd(), &c_path, libc::O_PATH, 0).map_err(|error| {
         let code = match error.raw_os_error() {
             Some(libc::EACCES) => SlaveErrorCode::PermissionDenied,
             _ => SlaveErrorCode::NotFound,
@@ -1280,7 +1293,7 @@ async fn output_pump(pipe: Arc<OwnedFd>, stdout: bool, session: Arc<Session>) {
     'read: loop {
         let stop = Arc::clone(&session.stop);
         let state = Arc::clone(&session);
-        if super::wait::ready_or_cancelled(Arc::clone(&readiness), stop, move || {
+        if super::wait::ready_or_cancelled(&session.ctx, Arc::clone(&readiness), stop, move || {
             state.snapshot().stopped
         })
         .await
@@ -1359,9 +1372,12 @@ async fn input_pump(pipe: Arc<OwnedFd>, session: Arc<Session>) {
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                     let stop = Arc::clone(&session.stop);
                     let state = Arc::clone(&session);
-                    if super::wait::ready_or_cancelled(Arc::clone(&readiness), stop, move || {
-                        state.snapshot().stopped
-                    })
+                    if super::wait::ready_or_cancelled(
+                        &session.ctx,
+                        Arc::clone(&readiness),
+                        stop,
+                        move || state.snapshot().stopped,
+                    )
                     .await
                     {
                         broken = true;

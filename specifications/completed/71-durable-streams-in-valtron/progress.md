@@ -2,6 +2,12 @@
 
 _Newest first. One entry per feature PR: date, feature, PR, result._
 
+- 2026-12-01: issue #1474 fixed on branch `fix/durable-cancel`. The client producer
+  `flushing` flag became a leader token with a `Drop` guard. A cancelled leader returns its
+  in-flight window to the queue with the same sequences, so the next append leaves no gap and
+  no duplicate. `wait_for` also wakes on a free role. Six new tests in
+  `tests/durable/producer_cancel.rs` drop the leader at each await point, and one covers detach
+  plus cancel. All six failed on the old code and pass on the fix.
 - 2026-11-28: spec 71 is complete. All 11 features are done. The follow-up PR #1242 is merged.
   The spec moves to `specifications/completed/71-durable-streams-in-valtron`. The status field
   is `completed` and the frontmatter counts 11 of 11 features. Every path reference in this

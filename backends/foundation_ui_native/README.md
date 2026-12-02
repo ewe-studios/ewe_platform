@@ -10,7 +10,7 @@ I can choose to run an action on the device or send it to a service through the 
 
 The Swift and Kotlin apps use generated bindings, which let native code call this Rust function.
 
-```rust
+```rust,ignore
 #[uniffi::export]
 pub async fn initial_todo_frame(core: Arc<NativeCore>) -> Result<Vec<u8>, CoreError> {
     core.trigger("host:initialize_todos".into(), EventInput::receiving_view())
@@ -28,7 +28,7 @@ The core runs the action and sends back a frame, a message that describes the fi
 [Open the crate manual](doc/index.md).
 
 The native user interface (UI) core runs Rust actions and can send actions to a server.
-Unified Foreign Function Interface (UniFFI) generates Swift and Kotlin code that calls the compiled Rust library.
+Unified Foreign Function Interface (`UniFFI`) generates Swift and Kotlin code that calls the compiled Rust library.
 Each call carries a full message. A host can also keep a socket open to receive later messages.
 
 ## Start the core

@@ -1626,11 +1626,26 @@ where
     /// sleeper that must be re-checked.
     ///
     /// The inner stream stays blocking (see [`Self::wake`]).
+    ///
+    /// Runnable engine work on this thread is not one of those events. The
+    /// engine advances only while a caller drives this iterator. A parked
+    /// consumer would run that work never. So this method reports
+    /// [`WakeResult::NotSupported`] in that state, and the caller self-wakes and
+    /// re-polls. Every other state arms a real event.
     fn wake_send(&mut self, cb: crate::valtron::SendWakeCallback) -> WakeResult {
         let Some(inner) = self.0.as_ref() else {
             let _ = cb;
             return WakeResult::NotSupported;
         };
+        // Runnable work on this thread is a wake no event can deliver. The
+        // engine advances only while a caller drives this iterator, so a parked
+        // consumer would run that work never. Report `NotSupported`: the caller
+        // self-wakes, re-polls, and runs the work. Every other state arms a real
+        // event (a queue push, a foreign readiness wake, or a sleeper timer).
+        if single::has_runnable_work() {
+            let _ = cb;
+            return WakeResult::NotSupported;
+        }
         let slot = Arc::clone(&self.1.slot);
         *slot
             .wake

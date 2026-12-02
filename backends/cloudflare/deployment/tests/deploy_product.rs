@@ -150,7 +150,10 @@ struct FakeCommands {
 impl CommandRunner for FakeCommands {
     fn run(&self, spec: CommandSpec) -> DeployFuture<'_, Result<CommandOutput, DeployError>> {
         if spec.args == ["wrangler", "deploy"] {
-            *self.deploy_directory.lock().expect("the deploy directory") = spec.cwd.clone();
+            self.deploy_directory
+                .lock()
+                .expect("the deploy directory")
+                .clone_from(&spec.cwd);
             return Box::pin(async {
                 Ok(CommandOutput {
                     code: 0,
@@ -217,28 +220,28 @@ fn product_deploy_plan() {
     plan.worker.main = directory.join("build/index.js");
 
     // The one difference from the sandbox plan.
-    let plain = DeploymentPlan::sandbox_worker();
-    assert_eq!(plan.worker.name, plain.worker.name);
+    let without_product = DeploymentPlan::sandbox_worker();
+    assert_eq!(plan.worker.name, without_product.worker.name);
     assert_eq!(
         plan.worker.compatibility_date,
-        plain.worker.compatibility_date
+        without_product.worker.compatibility_date
     );
-    assert_eq!(plan.bindings, plain.bindings);
-    assert_eq!(plan.migrations, plain.migrations);
-    assert_eq!(plan.routes, plain.routes);
-    assert_eq!(plan.secrets, plain.secrets);
+    assert_eq!(plan.bindings, without_product.bindings);
+    assert_eq!(plan.migrations, without_product.migrations);
+    assert_eq!(plan.routes, without_product.routes);
+    assert_eq!(plan.secrets, without_product.secrets);
     assert_eq!(
         plan.containers[0].class_name,
-        plain.containers[0].class_name
+        without_product.containers[0].class_name
     );
-    assert_eq!(plan.containers[0].name, plain.containers[0].name);
+    assert_eq!(plan.containers[0].name, without_product.containers[0].name);
     assert_eq!(
         plan.containers[0].max_instances,
-        plain.containers[0].max_instances
+        without_product.containers[0].max_instances
     );
     assert_eq!(
         plan.containers[0].instance_type,
-        plain.containers[0].instance_type
+        without_product.containers[0].instance_type
     );
     assert_eq!(
         plan.containers[0].image,

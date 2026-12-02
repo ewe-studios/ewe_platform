@@ -140,6 +140,34 @@ impl FdReadiness {
     pub fn wait_for_events(&self, since: u64, timeout: Duration) -> u64 {
         self.reactor.wait_for_events(since, timeout)
     }
+
+    /// The interval after which a parked task polls the descriptor directly.
+    ///
+    /// The selector is edge-triggered. A lost edge would park a task for ever,
+    /// so a readiness wait also polls the descriptor once per this interval.
+    /// The value is the reactor's drain poll timeout, so it is one configured
+    /// limit and not a second one.
+    #[must_use]
+    pub fn recheck_interval(&self) -> Duration {
+        self.reactor.drain_poll_timeout()
+    }
+
+    /// Polls the descriptor directly, without the selector's latched flags.
+    ///
+    /// This is the safety net for a lost edge. It asks for both directions; a
+    /// descriptor that supports only one reports only that one.
+    #[must_use]
+    pub fn poll_ready(&self) -> bool {
+        let mut descriptor = libc::pollfd {
+            fd: self.fd,
+            events: libc::POLLIN | libc::POLLOUT,
+            revents: 0,
+        };
+        // SAFETY: `descriptor` is one initialised `pollfd`, and a zero timeout
+        // makes the call non-blocking.
+        let ready = unsafe { libc::poll(std::ptr::addr_of_mut!(descriptor), 1, 0) };
+        ready > 0 && descriptor.revents != 0
+    }
 }
 
 impl EventReadiness for FdReadiness {

@@ -69,10 +69,16 @@ class MacosRuns(unittest.TestCase):
         s = settings_for(self.ci, "foundation_boringtun")
         self.assertEqual(s.macos_runs, ["", "device"])
 
-    def test_an_opt_out_has_no_macos_runs(self):
+    def test_an_opt_out_has_no_windows_runs(self):
+        s = settings_for(self.ci, "examples")
+        self.assertIsNone(s.windows_runs)
+        self.assertTrue(s.windows_opt_out)
+
+    def test_a_removed_macos_opt_out_runs_on_macos(self):
+        # #1460 removed the macOS opt-out from foundation_ai.
         s = settings_for(self.ci, "foundation_ai")
-        self.assertIsNone(s.macos_runs)
-        self.assertTrue(s.macos_opt_out)
+        self.assertIsNone(s.macos_opt_out)
+        self.assertEqual(s.macos_runs, s.runs)
 
     def test_default_macos_env_drops_the_linux_only_variables(self):
         s = settings_for(self.ci, "foundation_proxy")

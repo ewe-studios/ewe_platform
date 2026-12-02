@@ -51,6 +51,7 @@ fn parse_octal_mode(value: &str) -> Result<u32, String> {
 /// never returns when it is.
 #[must_use = "the exit code must reach the caller"]
 pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
+    mount_kernel_file_systems_for_cmdline();
     let value = if let Some(value) = cli.listen {
         value
     } else if let Some(value) = listen_from_cmdline() {
@@ -77,6 +78,28 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             socket_mode: cli.socket_mode,
         },
     )
+}
+
+/// Mounts `/proc` before the kernel command line is read.
+///
+/// A micro virtual machine (VM) starts this program as process identifier 1
+/// from an initramfs. The kernel mounts no file system there, so `/proc/cmdline`
+/// is unreadable until `/proc` is mounted. The kernel command line holds the
+/// listen address and the control role. [`run_slave`] mounts the kernel file
+/// systems again; a mount of a mounted file system is a finished step.
+fn mount_kernel_file_systems_for_cmdline() {
+    if crate::native::slave::sys::getpid() != 1 {
+        return;
+    }
+    if crate::native::slave::pid1::in_container() {
+        // The container runtime mounted the kernel file systems already. A
+        // second mount of `/dev` would hide the container's devices.
+        return;
+    }
+    let host = crate::shared::host::SlaveHost::native();
+    if let Err(error) = crate::native::slave::pid1::mount_kernel_file_systems(&host) {
+        eprintln!("agent-slave: the kernel file systems did not mount: {error}");
+    }
 }
 
 /// The `ewe.listen=` value of `/proc/cmdline`, when the file has one.

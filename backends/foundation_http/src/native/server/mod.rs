@@ -554,7 +554,14 @@ impl HttpServer {
 
         self.init_io();
         self.serve_loop(acceptor, shutdown, move |conn, _addr| {
-            // Connection came pre-built from the acceptor — just wrap it.
+            // The acceptor returns a blocking connection. An idle keep-alive
+            // read on it would hold the valtron worker that runs the connection
+            // handler, and a few idle connections would starve the pool. Set
+            // the accepted connection non-blocking, so every read, write and
+            // wait in the handler parks on readiness instead.
+            conn.set_nonblocking(true).map_err(|e| {
+                format!("cannot set the accepted connection to non-blocking mode: {e}")
+            })?;
             RawStream::from_connection(conn).map_err(|e| format!("Failed to create RawStream: {e}"))
         });
     }
