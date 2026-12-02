@@ -15,10 +15,16 @@ use foundation_sandbox::shared::error::SandboxError;
 pub const CROSS_DURABLE_OBJECT_LIMIT: &str =
     "Cannot perform I/O on behalf of a different Durable Object";
 
+/// The text of a local create whose stream the runtime ends at the same limit.
+///
+/// A container create can fail as this stream end instead of the
+/// cross-Durable-Object text. The runtime limit in issue #1409 is the cause.
+pub const STREAM_ENDED: &str = "the response stream ended without an EndStreamResponse";
+
 /// Returns `true` when `text` holds the limit.
 #[must_use]
 pub fn text_holds_the_limit(text: &str) -> bool {
-    text.contains(CROSS_DURABLE_OBJECT_LIMIT)
+    text.contains(CROSS_DURABLE_OBJECT_LIMIT) || text.contains(STREAM_ENDED)
 }
 
 /// Returns `true` when `error` is the limit, and prints the reason.
