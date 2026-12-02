@@ -98,6 +98,20 @@ Two processes are two deployments. They cannot share DO routing or service
 bindings. They run container scenarios in parallel; they do not test multi-DO
 isolation in one Worker.
 
+## Product suite on this host
+
+`test/product.sh` cannot run on this arm64 host. Docker cannot resolve the
+pinned donor and base image digests:
+
+```
+docker.io/library/ubuntu:24.04@sha256:5621...: not found
+docker.io/cloudflare/sandbox:1.0.3@sha256:fc17...: not found
+```
+
+Docker also reports that the donor image is `linux/amd64`, not the host
+`linux/arm64/v8`. The continuous integration `sandbox-cloudflare` job runs this
+suite on an amd64 runner.
+
 ## The bump
 
 `ci/sandbox.toml`, the root `package.json`, the example packages and the demo
