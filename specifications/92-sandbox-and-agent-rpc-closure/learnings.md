@@ -933,3 +933,27 @@ drives the future and its `wake` reaches the same consumer. A detached
 - **The remaining Rust advisories have no fixed release.** `deno_tls` 0.247 still
   pins `rustls =0.23.40`, and `deno_fetch` 0.284 still needs `hickory ^0.25.2`. A
   deno bump does not clear them.
+
+- **A demo can answer 404 with `error code: 1042` while its Worker and version exist.**
+  The account had disabled the script's workers.dev route: the account interface reported
+  `"enabled": false`. The wrangler OAuth login cannot change the route with the account HTTP
+  interface; it answers "Method not allowed for this authentication scheme". A deploy with
+  `workers_dev = true` enables the route again, and the Worker secret survives the deploy.
+  Check the route first when the demo URL returns 404 and `wrangler tail` shows no request
+  (#1482).
+- **The container runs the slave of the tree that deploys it.** The image copies
+  `agent-slave`. Cross-build the slave for `x86_64-unknown-linux-musl` in the fix worktree,
+  then deploy. The proof on 2026-12-01 ran `uname -a`, and the answer named
+  `6.18.64-cloudflare-microvm`.
+- **`test/live.sh` refuses the installed wrangler.** `ci/sandbox.toml` pins 4.144.0 and the
+  workspace installs 4.168.0, so the live proof exits 2 before it deploys (#1481).
+- **Linux `accept(2)` does not inherit `O_NONBLOCK` from the listener.** A server that sets
+  only the listener non-blocking leaves each accepted socket blocking. An idle keep-alive
+  connection then blocks a valtron worker (#1455). Set the mode on every accepted connection.
+- **A doc test that starts a Cargo build deadlocks the rustdoc wrapper.** The wrapper holds
+  the build inputs while rustdoc runs; the nested build waits for them; the wrapper waits for
+  rustdoc (#1463). The wrapper now watches its child and fails at once with a typed message.
+  Move such coverage to an integration test.
+- **A completed outcome needs a live caller.** A producer that stores every result keeps the
+  result of an append whose future was dropped. Register each ticket at enqueue, and remove
+  the ticket, its outcome and its waker when the caller future ends or drops (#1478).

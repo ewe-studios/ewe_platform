@@ -1459,3 +1459,77 @@ the other workers.
 | #447 | Open; the cause is fixed, the alerts need upstream releases | `cargo update --dry-run` uses Rust 1.98; `deno_tls` 0.247 pins `rustls` 0.23.40 |
 
 #447 stays open. Its last comment lists the pinned crates and the releases they need.
+
+## Planned follow-ups (2026-12-01)
+
+Four features cover the known remaining work:
+
+| Feature | Priority | Closes |
+|---|---|---|
+| 11 Green the combined landing check set | high | #1473, #1474, #1475 (the first lint fix is `18e2b8b3b`) |
+| 12 Test and runner hygiene | medium | #1409, #1463, #1478 |
+| 13 Live AWS and GCP KMS tests | medium | #984 |
+| 14 A TLS HTTP/2 client for the agent RPC | medium | #1223; it unblocks feature 07 |
+
+Features 08 and 09 are unchanged and still unimplemented.
+
+Feature 15 groups every open high-severity issue outside the authentication lane: the microVM
+and sandbox host issues (#1432, #1433, #1439, #1443, #1445, #1446, #1455, #1457), the stream and
+UI issues (#1279, #1304, #1270), and the platform issues (#1254, #708, #622, #447). #1473 and
+#1475 are already fixed on the landing. #1468 and #1469 belong to the authentication lane.
+
+## The persistent demo restored (2026-12-01)
+
+The demo URL returned 404 with `error code: 1042`. The account had disabled the workers.dev
+route of `ewe-sandbox-demo`. A redeploy from the fix branch restored the route and built the
+fixed slave into the container image.
+
+The live proof passed at version `d45ee5d8`:
+
+- The page and `/api/probe` return 200.
+- A container sandbox answered `uname -a` with `6.18.64-cloudflare-microvm`.
+- A file write and read returned the same bytes.
+- One Workers AI turn answered "Ready.".
+- One OpenRouter DO-only row answered "Ready!".
+- The sandbox is deleted, and the list is empty.
+
+Open from this work: #1481 (one wrangler version for the workspace and the live proof) and
+#1482 (a scheduled probe of the persistent demo).
+
+## Feature 15: the core group (2026-12-01)
+
+The core, HTTP and CI group is done in PR #1494:
+
+| Issue | Fix |
+|---|---|
+| #1455 | Each accepted connection takes `set_nonblocking(true)`; an idle keep-alive no longer holds a worker |
+| #1279 | The slow event-stream fixture uses one `SimulatedClock`; the clock lint passes |
+| #1254 | `rand_chacha` moves to the dev dependencies of `foundation_http`; a guard test scans the four owned crates |
+| #1463 | The rustdoc wrapper watches its child and fails at once with a typed message when a doc test starts a nested build |
+| #1478 | A dropped append removes its ticket, outcome and waker |
+| #708 | The resume test requires one product verification of the signed candidate |
+
+#1491 is a new low issue: a filtered run of the publication tests fails one test under
+parallel execution. It passes with one thread and in the full suite. The other #1254 paths
+stay with #453.
+
+## Work queue after the current set (2026-12-01)
+
+The owner asked to schedule the remaining work after the current set. The order is:
+
+1. Land the open changes: PR #1436 (the demo and the sandbox end-to-end fixes), feature 15
+   (#1488, #1492, #1494), feature 13 (#1489, now with #1490) and the Cloudflare crate
+   grouping. The owner merges.
+2. Close the fixed issues when their pull requests merge: #984, #622, #1270, #1304, #1409,
+   #1432, #1433, #1439, #1443, #1445, #1446, #1455, #1457, #1463, #1478, #708, #1490 and
+   #1486.
+3. The rest of the high set: the #1254 paths in the authentication, boringtun, proxy,
+   wireguard, keychain, ui_gpu, sandbox_worker and cf-login-app crates. They stay tracked by
+   #453.
+4. Feature 14: #1223, the TLS HTTP/2 client for the agent RPC. It unblocks feature 07.
+5. Operations: #1481 (one wrangler version) and #1482 (a scheduled demo probe).
+6. The Key Management Service follow-ups: #1483, #1484, #1485 and #1487.
+7. Test hygiene: #1491 and #1493.
+8. #447 waits for an upstream release. Check it when deno or libsql updates.
+
+Features 07, 08 and 09 need the owner's explicit approval before implementation.
