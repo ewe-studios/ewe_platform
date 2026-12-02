@@ -26,8 +26,9 @@
 //!
 //! LIMIT: a doc-test that starts a Cargo build in the same target deadlocks
 //! against the wrapper's locks (#1463). The wrapper watches its rustdoc child.
-//! When a nested Cargo or rustc process appears, it stops the run and answers
-//! a typed error at once, before the package timeout. Move such coverage to an
+//! When a nested Cargo process appears, it stops the run and answers
+//! a typed error at once, before the package timeout. A bare `rustc` child is
+//! normal doctest compilation, not a nested build (#1518). Move such coverage to an
 //! integration test, which the wrapper does not cover.
 
 #[cfg(unix)]
@@ -196,9 +197,10 @@ fn exit_code(status: ExitStatus) -> ExitCode {
 /// build, and the wrapper waits for rustdoc, so the job hangs until its
 /// timeout (issue #1463).
 ///
-/// WHAT: the rustdoc child runs normally. When a nested `cargo` or `rustc`
-/// process appears under it, the wrapper stops the run and returns the lock
-/// error code with a message that names the conflict.
+/// WHAT: the rustdoc child runs normally. When a nested `cargo` process
+/// appears under it, the wrapper stops the run and returns the lock error code
+/// with a message that names the conflict. A bare `rustc` child comes from
+/// rustdoc's doctest compilation and is left alone (issue #1518).
 ///
 /// HOW: a process-table poll. The nested build is a descendant of the rustdoc
 /// child, and it stays alive while it waits for the lock, so one poll sees it.
@@ -312,7 +314,7 @@ impl ProcessTable {
         found
     }
 
-    /// The first descendant that runs a nested Cargo or rustc process.
+    /// The first descendant that runs a nested Cargo build.
     fn nested_build(&self, root: u32) -> Option<(u32, String)> {
         self.descendants(root).into_iter().find_map(|pid| {
             let command = self.command.get(&pid)?;
@@ -321,7 +323,11 @@ impl ProcessTable {
     }
 }
 
-/// Return true when a process command names a nested Cargo or rustc process.
+/// Return true when a process command names a nested Cargo build.
+///
+/// `cargo` and its subcommands (`cargo-clippy`, ...) wait on the build inputs.
+/// A bare `rustc` does not take that lock: rustdoc starts `rustc` children
+/// while it compiles doctests, so they are not a nested build (issue #1518).
 #[cfg(unix)]
 #[must_use]
 pub fn is_nested_cargo(command: &str) -> bool {
@@ -329,7 +335,7 @@ pub fn is_nested_cargo(command: &str) -> bool {
         .file_name()
         .and_then(OsStr::to_str)
         .unwrap_or(command);
-    name == "cargo" || name.starts_with("cargo-") || name == "rustc"
+    name == "cargo" || name.starts_with("cargo-")
 }
 
 /// Stop the rustdoc child and every descendant it started.
