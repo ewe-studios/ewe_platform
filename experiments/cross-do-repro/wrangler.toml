@@ -1,0 +1,25 @@
+name = "cross-do-repro"
+main = "build/index.js"
+compatibility_date = "2026-05-12"
+
+[build]
+command = "worker-build --release"
+
+[[durable_objects.bindings]]
+name = "DO_A"
+class_name = "ReproDo"
+
+[[durable_objects.bindings]]
+name = "DO_B"
+class_name = "ReproDo"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ReproDo"]
+
+[[containers]]
+class_name = "ReproDo"
+name = "repro-httpd"
+image = "./Dockerfile"
+max_instances = 4
+instance_type = "lite"
