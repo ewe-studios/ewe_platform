@@ -723,6 +723,9 @@ fn e2e_cloudflare_large_stream() {
         let Some(sandbox) = create(&control, container_spec(), "the create").await else {
             return;
         };
+        if skip_local_container_binding("e2e_cloudflare_large_stream") {
+            return;
+        }
         let exec = sandbox
             .exec(SandboxCommand::new([
                 "sh",
@@ -772,6 +775,9 @@ fn e2e_cloudflare_stop() {
         let Some(sandbox) = create(&control, container_spec(), "the create").await else {
             return;
         };
+        if skip_local_container_binding("e2e_cloudflare_stop") {
+            return;
+        }
         if or_skip("e2e_cloudflare_stop", sandbox.stop().await).is_none() {
             // The stop path hit the local port limit, so the runtime left the
             // containers behind. Remove them, so no later test sees them.

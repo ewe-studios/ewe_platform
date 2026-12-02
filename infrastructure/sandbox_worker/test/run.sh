@@ -214,45 +214,51 @@ export EWE_SANDBOX_WORKER_URL="${DEPLOYED_URL}"
 cd "${REPO_ROOT}"
 
 if [ "${LOCAL}" = "1" ]; then
-    # The local runtime binds the container input/output of an isolate to the
-    # first container Durable Object (#1409). A test that fails on that limit
-    # passes on a fresh Worker. Run the suite; rerun each failed test on its own
-    # fresh Worker.
+    # The local runtime binds container input/output of an isolate to the first
+    # container Durable Object (#1409, #1221) and binds the container handle to
+    # the wrong object (#1526). A container test corrupts the shared connection,
+    # so run the deterministic tests first, then each container test on its own
+    # fresh Worker with the stale containers removed.
     skip_file="${WORKER_DIR}/.wrangler/skip-1526"
     rm -f "${skip_file}"
     export EWE_SANDBOX_SKIP_1526_FILE="${skip_file}"
-    suite_log="$(mktemp)"
-    set +e
-    cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
-        e2e_cloudflare -- --nocapture --test-threads=1 2>&1 | tee "${suite_log}"
-    suite_status="${PIPESTATUS[0]}"
-    set -e
-    if [ -s "${skip_file}" ]; then
-        # A local container handle binding fired. The wrong-container response
-        # corrupts the shared connection, so a later test in the same Worker
-        # would flake. Restart the Worker with a fresh state before the reruns.
-        echo "the local container handle binding fired; restarting the Worker with a fresh state (issue #1526)"
+
+    remove_workload_containers() {
+        for name in $(docker ps --format '{{.Names}}' 2>/dev/null \
+            | grep -i "ewe-sandbox" | grep -v proxy); do
+            docker rm -f "${name}" 2>/dev/null || true
+        done
+    }
+
+    deterministic_tests="e2e_cloudflare::e2e_cloudflare_bad_id e2e_cloudflare::e2e_cloudflare_list e2e_cloudflare::e2e_cloudflare_model_token e2e_cloudflare::e2e_cloudflare_not_found e2e_cloudflare::e2e_cloudflare_token e2e_cloudflare::index_put_delete_list"
+    container_tests="e2e_cloudflare::e2e_cloudflare_acceptance e2e_cloudflare::e2e_cloudflare_container_route e2e_cloudflare::e2e_cloudflare_large_stream e2e_cloudflare::e2e_cloudflare_model_sandbox e2e_cloudflare::e2e_cloudflare_no_internet e2e_cloudflare::e2e_cloudflare_stale_index e2e_cloudflare::e2e_cloudflare_stop e2e_cloudflare::e2e_cloudflare_two_sandboxes e2e_cloudflare::e2e_cloudflare_versions"
+
+    suite_status=0
+    for test_name in ${deterministic_tests}; do
+        if ! cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
+            "${test_name}" -- --exact --nocapture --test-threads=1; then
+            suite_status=1
+        fi
+    done
+
+    # The container tests corrupt one another. Give each one a fresh Worker and
+    # no stale containers.
+    for test_name in ${container_tests}; do
+        echo "container test on a fresh Worker: ${test_name}"
         kill "${WRANGLER_PID}" 2>/dev/null || true
         wait "${WRANGLER_PID}" 2>/dev/null || true
         rm -rf "${STATE_DIR}"
+        remove_workload_containers
         start_wrangler
-    fi
-    if [ "${suite_status}" -ne 0 ]; then
-        failed_tests="$(failed_tests_in "${suite_log}")"
-        if [ -z "${failed_tests}" ]; then
-            rm -f "${suite_log}"
-            exit "${suite_status}"
+        if ! cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
+            "${test_name}" -- --exact --nocapture --test-threads=1; then
+            suite_status=1
         fi
-        for test_name in ${failed_tests}; do
-            echo "rerun on a fresh Worker: ${test_name}"
-            kill "${WRANGLER_PID}" 2>/dev/null || true
-            wait "${WRANGLER_PID}" 2>/dev/null || true
-            start_wrangler
-            cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
-                "${test_name}" -- --exact --nocapture --test-threads=1
-        done
+    done
+
+    if [ "${suite_status}" -ne 0 ]; then
+        exit "${suite_status}"
     fi
-    rm -f "${suite_log}"
 else
     cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
         e2e_cloudflare -- --nocapture --test-threads=1
