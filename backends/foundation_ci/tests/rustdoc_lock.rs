@@ -174,11 +174,11 @@ fn a_response_file_is_expanded_into_arguments() {
 }
 
 /// Cargo passes a long doc-test command line through a response file
-/// (`@path`) on Windows. The wrapper must expand it and give rustdoc the
-/// arguments, never the raw `@path` token (issue #1505).
+/// (`@path`) on Windows. The wrapper must expand it for detection and pass
+/// the arguments to rustdoc in its own response file (issues #1505, #1523).
 ///
 /// This test runs on Unix too: it puts the response-file token where Cargo
-/// would, and records the arguments the wrapper forwards to rustdoc.
+/// would, and the fake rustdoc expands the file the wrapper passes it.
 #[cfg(unix)]
 #[test]
 fn a_response_file_is_expanded_and_forwarded_to_rustdoc() {
@@ -196,14 +196,15 @@ fn a_response_file_is_expanded_and_forwarded_to_rustdoc() {
     .expect("argfile");
     let recorded = root.path().join("recorded-args.txt");
     let rustdoc = root.path().join("fake-rustdoc.sh");
-    std::fs::write(
-        &rustdoc,
-        format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n",
-            recorded.display()
-        ),
-    )
-    .expect("fake rustdoc");
+    let script = r#"#!/bin/sh
+if [ "${1#@}" != "$1" ]; then
+  while IFS= read -r line; do printf '%s\n' "$line"; done < "${1#@}" > RECORDED
+else
+  printf '%s\n' "$@" > RECORDED
+fi
+"#
+    .replace("RECORDED", &recorded.display().to_string());
+    std::fs::write(&rustdoc, script).expect("fake rustdoc");
     std::fs::set_permissions(&rustdoc, std::fs::Permissions::from_mode(0o755))
         .expect("executable fake rustdoc");
 
