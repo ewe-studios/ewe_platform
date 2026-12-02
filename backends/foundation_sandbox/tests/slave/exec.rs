@@ -5,12 +5,13 @@ use std::time::Duration;
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
 
-use foundation_sandbox::shared::error::SlaveErrorCode;
+use foundation_sandbox::native::slave::exec::check_executable;
+use foundation_sandbox::shared::error::{SandboxError, SlaveErrorCode};
 use foundation_sandbox::shared::rpc::messages::ExecSignalRequest;
 
 use super::support::{
     drain, exec_request, exit_of, hex, limits, plain_prepare_work, process_exists, slave_code,
-    started_pid, stderr_of, stdout_of, wait_until, SlaveProcess,
+    started_pid, stderr_of, stdout_of, wait_until, SlaveProcess, TempDir,
 };
 
 /// Run a program and get its output and exit code.
@@ -349,6 +350,54 @@ fn too_many_sessions() {
     assert!(started_pid(&events) > 0);
     let (events, _) = super::support::take_events(second, 1);
     assert!(started_pid(&events) > 0);
+}
+
+/// A guest program that an absolute link names resolves inside the guest root.
+///
+/// A distribution such as Alpine names an applet by an absolute link
+/// (`/bin/echo -> /bin/busybox`). A host open would resolve that link against
+/// the host root and report a missing program (issue #1445).
+#[test]
+fn a_guest_absolute_link_resolves_inside_the_root() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let root = TempDir::new("exec-link");
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("the guest bin directory");
+    let tool = bin.join("guest-tool");
+    std::fs::write(&tool, b"#!/bin/true\n").expect("the guest program");
+    std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755))
+        .expect("the execute bit");
+    let link = bin.join("echo");
+    std::os::unix::fs::symlink("/bin/guest-tool", &link).expect("the guest link");
+
+    check_executable(root.path(), "/bin/echo").expect("the guest link resolves inside the root");
+}
+
+/// A link that leaves the guest root cannot name a host program.
+///
+/// With `RESOLVE_IN_ROOT`, a `..` path stays inside the root. The test makes a
+/// link that would reach the host `/bin/sh` under a plain open, and checks
+/// that the guest path is refused with a typed error (issue #1445).
+#[test]
+fn a_link_that_leaves_the_guest_root_is_refused() {
+    let root = TempDir::new("exec-escape");
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("the guest bin directory");
+    std::os::unix::fs::symlink("../../../../../../bin/sh", bin.join("escape"))
+        .expect("the escaping link");
+
+    let error = check_executable(root.path(), "/bin/escape").expect_err("the escape is refused");
+    match error.current_context() {
+        SandboxError::SlaveError { code, .. } => assert!(
+            matches!(
+                code,
+                SlaveErrorCode::NotFound | SlaveErrorCode::PermissionDenied
+            ),
+            "the escape gives a typed refusal, not {code}"
+        ),
+        other => panic!("the escape gives an unexpected error: {other:?}"),
+    }
 }
 
 /// The bytes of `pattern` repeated to `size` bytes.

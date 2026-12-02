@@ -12,6 +12,9 @@ mod driver;
 mod e2e;
 mod errors;
 mod mock_socket;
+/// The guest-network helper tests (issue #1433).
+#[cfg(target_os = "linux")]
+mod network;
 mod real;
 mod source;
 mod support;

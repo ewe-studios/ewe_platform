@@ -125,7 +125,8 @@ fn slave(recorder: &Recorder, plain_root: &str) -> Arc<Slave> {
 /// The kernel file systems mount in the documented order (feature 03).
 ///
 /// A micro virtual machine (VM) starts the slave from an initramfs that has no
-/// mounted file system. The slave mounts them before it reads `/proc/cmdline`.
+/// mounted file system. The slave mounts them before it reads `/proc/cmdline`
+/// (issue #1432).
 #[test]
 fn kernel_file_systems_mount_in_order() {
     if pid1::in_container() {

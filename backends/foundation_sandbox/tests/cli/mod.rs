@@ -193,6 +193,62 @@ mod slave_program {
         .map_err(|error| error.to_string())
     }
 
+    /// The slave mounts the kernel file systems before it reads the kernel
+    /// command line (issue #1432).
+    ///
+    /// A micro virtual machine (VM) starts the slave as process identifier 1
+    /// from an initramfs. `/proc/cmdline` is unreadable until `/proc` is
+    /// mounted, so the mount must run first.
+    #[test]
+    fn kernel_mount_precedes_the_cmdline_read() {
+        use std::sync::Mutex;
+
+        let events = Mutex::new(Vec::new());
+        let (error, value) = foundation_sandbox::cli::slave::resolve_listen(
+            1,
+            false,
+            || {
+                events.lock().expect("the event list").push("mount");
+                Ok(())
+            },
+            || {
+                events.lock().expect("the event list").push("read");
+                Some("vsock:1024".to_string())
+            },
+        );
+        assert!(error.is_none());
+        assert_eq!(value.as_deref(), Some("vsock:1024"));
+        assert_eq!(
+            *events.lock().expect("the event list"),
+            ["mount", "read"],
+            "the kernel mount runs before the command line read"
+        );
+    }
+
+    /// A process that is not process identifier 1 reads the command line
+    /// without a kernel mount (issue #1432).
+    #[test]
+    fn no_kernel_mount_outside_process_identifier_1() {
+        use std::sync::Mutex;
+
+        let events = Mutex::new(Vec::new());
+        let (error, value) = foundation_sandbox::cli::slave::resolve_listen(
+            7,
+            false,
+            || {
+                events.lock().expect("the event list").push("mount");
+                Ok(())
+            },
+            || {
+                events.lock().expect("the event list").push("read");
+                Some("vsock:1024".to_string())
+            },
+        );
+        assert!(error.is_none());
+        assert_eq!(value.as_deref(), Some("vsock:1024"));
+        assert_eq!(*events.lock().expect("the event list"), ["read"]);
+    }
+
     #[test]
     fn slave_cli_listen_unix() {
         let socket = socket_path("listen");

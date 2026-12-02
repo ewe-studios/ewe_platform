@@ -1122,6 +1122,45 @@ fn helper_main() -> std::io::Result<i32> {
         .map_err(|error| step_context("copy the frames", &error))
 }
 
+/// A host user and group identifier, read before the user namespace exists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NamespaceIdentity {
+    /// The effective user identifier of the host process.
+    pub uid: libc::uid_t,
+    /// The effective group identifier of the host process.
+    pub gid: libc::gid_t,
+}
+
+/// Make a private user and network namespace, and map `identity` into it.
+///
+/// `capture` reads the host identity. It must run before `unshare`: a new user
+/// namespace has no identifier map yet, so `geteuid` then reports the unmapped
+/// value 65534, and the kernel refuses the map (issue #1433). `write` writes
+/// one control file of the new namespace.
+///
+/// # Errors
+/// The operating system error of `unshare` or of the first control-file write.
+pub fn make_namespace_with(
+    capture: impl FnOnce() -> NamespaceIdentity,
+    unshare: impl FnOnce() -> std::io::Result<()>,
+    mut write: impl FnMut(&std::ffi::CStr, &[u8]) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    // Read the host identity first. After `unshare`, `geteuid` reports 65534
+    // because the new user namespace has no map yet, and the kernel refuses a
+    // map of that value (issue #1433).
+    let identity = capture();
+    unshare()?;
+    write(c"/proc/self/setgroups", b"deny")?;
+    write(
+        c"/proc/self/uid_map",
+        format!("0 {} 1\n", identity.uid).as_bytes(),
+    )?;
+    write(
+        c"/proc/self/gid_map",
+        format!("0 {} 1\n", identity.gid).as_bytes(),
+    )
+}
+
 /// Make a private network namespace for the TAP device and Firecracker.
 ///
 /// The normal path runs as the plain runner user, with no file capability. The
@@ -1151,21 +1190,24 @@ fn make_namespace() -> std::io::Result<()> {
         // A container may deny the network namespace to its root (no
         // `CAP_SYS_ADMIN`). The user namespace below is still available.
     }
-    // Read the host user identifier before the `unshare` call. A new user
-    // namespace has no identifier map yet, so `geteuid` then reports the
-    // unmapped value 65534. The kernel refuses a map of that value, because
-    // the caller may map only its own identifier. The write returns `EPERM`.
-    // SAFETY: `geteuid` reads the process credential only.
-    let uid = unsafe { libc::geteuid() };
-    // SAFETY: `getegid` reads the process credential only.
-    let gid = unsafe { libc::getegid() };
-    // SAFETY: both flags are valid for `unshare`.
-    if unsafe { libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET) } != 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    write_control(c"/proc/self/setgroups", b"deny")?;
-    write_control(c"/proc/self/uid_map", format!("0 {uid} 1\n").as_bytes())?;
-    write_control(c"/proc/self/gid_map", format!("0 {gid} 1\n").as_bytes())
+    // A user namespace gives this process `CAP_NET_ADMIN` over its new network
+    // namespace, so no host privilege is needed. The helper has one thread here.
+    make_namespace_with(
+        || NamespaceIdentity {
+            // SAFETY: `geteuid` reads the process credential only.
+            uid: unsafe { libc::geteuid() },
+            // SAFETY: `getegid` reads the process credential only.
+            gid: unsafe { libc::getegid() },
+        },
+        || {
+            // SAFETY: both flags are valid for `unshare`.
+            if unsafe { libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET) } != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        },
+        write_control,
+    )
 }
 
 /// Create the TAP device `name`, set its MTU and set it up.
@@ -1356,7 +1398,7 @@ fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::pr
             if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
-            if libc::getppid() != parent {
+            if crate::native::host::parent_is_gone(parent, libc::getppid()) {
                 libc::_exit(1);
             }
             Ok(())

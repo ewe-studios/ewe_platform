@@ -1181,8 +1181,13 @@ fn resolve_program(
 /// The check resolves the guest path inside the root with `RESOLVE_IN_ROOT`.
 /// A root such as Alpine's names an applet by an absolute link
 /// (`/bin/echo -> /bin/busybox`); a plain host open would follow that link
-/// outside the root and not find it.
-fn check_executable(exec_root: &Path, guest: &str) -> SandboxResult<()> {
+/// outside the root and not find it (issue #1445).
+///
+/// # Errors
+/// [`SlaveErrorCode::NotFound`] when the guest path does not resolve,
+/// [`SlaveErrorCode::PermissionDenied`] when it is not a regular file or has no
+/// execute bit, and [`SlaveErrorCode::BadRequest`] when a path has a zero byte.
+pub fn check_executable(exec_root: &Path, guest: &str) -> SandboxResult<()> {
     let root_c = CString::new(exec_root.as_os_str().as_encoded_bytes()).map_err(|_| {
         slave_error(
             SlaveErrorCode::BadRequest,

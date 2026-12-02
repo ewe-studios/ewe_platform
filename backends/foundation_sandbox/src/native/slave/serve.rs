@@ -5,6 +5,7 @@ use std::net::SocketAddr;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use foundation_connectrpc::{ConnectRpcServe, Router};
@@ -92,7 +93,12 @@ pub fn bind_with_mode(
             super::sys::set_mode(path, socket_mode)?;
             (Arc::new(UnixAcceptor { listener }), Some(path.clone()))
         }
-        ListenAddr::Tcp { addr } => (Arc::new(std::net::TcpListener::bind(addr)?), None),
+        ListenAddr::Tcp { addr } => (
+            Arc::new(TcpAcceptor {
+                listener: std::net::TcpListener::bind(addr)?,
+            }),
+            None,
+        ),
         ListenAddr::Vsock { port } => (Arc::new(VsockAcceptor::bind(*port)?), None),
     };
     Ok(Bound {
@@ -176,6 +182,10 @@ struct UnixAcceptor {
 impl Acceptor for UnixAcceptor {
     fn accept_connection(&self) -> io::Result<(Connection, SocketAddr)> {
         let (stream, _address) = self.listener.accept()?;
+        // The HTTP server expects a non-blocking connection. A blocking read
+        // would wait in a valtron worker thread, so idle keep-alive
+        // connections would hold the pool (issue #1457).
+        stream.set_nonblocking(true)?;
         Ok((Connection::Unix(stream), placeholder_address()))
     }
 
@@ -195,6 +205,34 @@ impl Acceptor for UnixAcceptor {
     }
 }
 
+/// The acceptor of a Transmission Control Protocol (TCP) listener.
+struct TcpAcceptor {
+    listener: std::net::TcpListener,
+}
+
+impl Acceptor for TcpAcceptor {
+    fn accept_connection(&self) -> io::Result<(Connection, SocketAddr)> {
+        let (stream, address) = self.listener.accept()?;
+        // The HTTP server expects a non-blocking connection. A blocking read
+        // would wait in a valtron worker thread, so idle keep-alive
+        // connections would hold the pool (issue #1457).
+        stream.set_nonblocking(true)?;
+        Ok((Connection::Tcp(stream), address))
+    }
+
+    fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
+        self.listener.set_nonblocking(nonblocking)
+    }
+
+    fn local_addr(&self) -> io::Result<SocketAddr> {
+        self.listener.local_addr()
+    }
+
+    fn raw_fd(&self) -> Option<std::os::fd::RawFd> {
+        Some(self.listener.as_raw_fd())
+    }
+}
+
 /// The number of connections that the kernel queues for a vsock listener
 /// before an accept. 128 bounds the queue and costs little memory; the kernel
 /// caps it at `somaxconn`.
@@ -203,6 +241,9 @@ const VSOCK_BACKLOG: i32 = 128;
 /// The acceptor of an `AF_VSOCK` port.
 struct VsockAcceptor {
     socket: OwnedFd,
+    /// Counts the empty polls, so the console can show that the accept loop is
+    /// still running when a later connection does not arrive (issue #1457).
+    polls: AtomicUsize,
 }
 
 impl VsockAcceptor {
@@ -213,14 +254,30 @@ impl VsockAcceptor {
     fn bind(port: u32) -> io::Result<Self> {
         Ok(Self {
             socket: super::sys::vsock_listen(port, VSOCK_BACKLOG)?,
+            polls: AtomicUsize::new(0),
         })
     }
 }
 
 impl Acceptor for VsockAcceptor {
     fn accept_connection(&self) -> io::Result<(Connection, SocketAddr)> {
-        let stream = super::sys::accept_stream(self.socket.as_raw_fd())?;
-        Ok((Connection::from_stream_fd(stream), placeholder_address()))
+        match super::sys::accept_stream(self.socket.as_raw_fd()) {
+            Ok(stream) => {
+                // The guest console shows each accepted connection, so an
+                // end-to-end test can name the side that did not answer a
+                // second call (issue #1457).
+                eprintln!("agent-slave: vsock connection accepted");
+                Ok((Connection::from_stream_fd(stream), placeholder_address()))
+            }
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                let polls = self.polls.fetch_add(1, Ordering::Relaxed);
+                if polls % 100 == 0 {
+                    eprintln!("agent-slave: vsock accept loop waiting (poll {polls})");
+                }
+                Err(error)
+            }
+            Err(error) => Err(error),
+        }
     }
 
     fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
