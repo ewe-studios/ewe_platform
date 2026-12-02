@@ -216,7 +216,11 @@ impl AwsKmsDeployment {
             KmsLayer::Emulator => {
                 let (endpoint, credentials, container) =
                     self.start_moto(&client.http_client, &ctx).await?;
-                (endpoint, credentials, Some(ServiceState::Moto { container }))
+                (
+                    endpoint,
+                    credentials,
+                    Some(ServiceState::Moto { container }),
+                )
             }
             KmsLayer::Live => (
                 self.regional_endpoint(),
@@ -247,7 +251,13 @@ impl AwsKmsDeployment {
                     let _ = Self::stop_service(service);
                 } else {
                     let _ = self
-                        .schedule_deletion(&client.http_client, &endpoint, &credentials, &key_id, &ctx)
+                        .schedule_deletion(
+                            &client.http_client,
+                            &endpoint,
+                            &credentials,
+                            &key_id,
+                            &ctx,
+                        )
                         .await;
                 }
                 return Err(error);
@@ -410,9 +420,9 @@ impl AwsKmsDeployment {
         .await?;
         let value: serde_json::Value = serde_json::from_str(&answer)
             .map_err(|e| DeploymentError::Generic(format!("the CreateKey answer: {e}")))?;
-        let metadata = value
-            .get("KeyMetadata")
-            .ok_or_else(|| DeploymentError::Generic("the CreateKey answer has no metadata".into()))?;
+        let metadata = value.get("KeyMetadata").ok_or_else(|| {
+            DeploymentError::Generic("the CreateKey answer has no metadata".into())
+        })?;
         for field in ["Arn", "KeyId"] {
             if let Some(text) = metadata.get(field).and_then(serde_json::Value::as_str) {
                 return Ok(text.to_string());
@@ -614,10 +624,7 @@ async fn aws_request(
             method: "POST",
             path: "/",
             query: "",
-            headers: &[
-                ("content-type", content_type),
-                ("x-amz-target", target),
-            ],
+            headers: &[("content-type", content_type), ("x-amz-target", target)],
             body: body.as_bytes(),
             timestamp: now,
         },

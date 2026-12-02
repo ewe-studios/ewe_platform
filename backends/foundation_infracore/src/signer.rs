@@ -86,15 +86,9 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::EmptyHeaderName => f.write_str("the SigV4 header name is empty"),
-            Self::HeaderNameHasNewline => {
-                f.write_str("the SigV4 header name holds a newline")
-            }
-            Self::HeaderValueHasNewline => {
-                f.write_str("the SigV4 header value holds a newline")
-            }
-            Self::HostInHeaders => {
-                f.write_str("the SigV4 headers repeat the host header")
-            }
+            Self::HeaderNameHasNewline => f.write_str("the SigV4 header name holds a newline"),
+            Self::HeaderValueHasNewline => f.write_str("the SigV4 header value holds a newline"),
+            Self::HostInHeaders => f.write_str("the SigV4 headers repeat the host header"),
         }
     }
 }
@@ -136,10 +130,7 @@ pub fn sign(request: &SigV4<'_>, credentials: &Credentials<'_>) -> Result<Signed
         if token.contains('\n') || token.contains('\r') {
             return Err(Error::HeaderValueHasNewline);
         }
-        headers.push((
-            "x-amz-security-token".to_string(),
-            canonical_value(token),
-        ));
+        headers.push(("x-amz-security-token".to_string(), canonical_value(token)));
     }
     headers.sort_by(|left, right| left.0.cmp(&right.0));
 
@@ -158,10 +149,7 @@ pub fn sign(request: &SigV4<'_>, credentials: &Credentials<'_>) -> Result<Signed
         "{}\n{}\n{}\n{canonical_headers}\n{signed_headers}\n{payload_hash}",
         request.method, request.path, request.query
     );
-    let scope = format!(
-        "{date}/{}/{}/aws4_request",
-        request.region, request.service
-    );
+    let scope = format!("{date}/{}/{}/aws4_request", request.region, request.service);
     let string_to_sign = format!(
         "{ALGORITHM}\n{amz_date}\n{scope}\n{}",
         hex_lower(&Sha256::digest(canonical_request.as_bytes()))
@@ -191,10 +179,7 @@ fn canonical_value(value: &str) -> String {
 
 /// The signing key of one date, region and service.
 fn signing_key(secret_key: &str, date: &str, region: &str, service: &str) -> Vec<u8> {
-    let date_key = hmac(
-        format!("AWS4{secret_key}").as_bytes(),
-        date.as_bytes(),
-    );
+    let date_key = hmac(format!("AWS4{secret_key}").as_bytes(), date.as_bytes());
     let region_key = hmac(&date_key, region.as_bytes());
     let service_key = hmac(&region_key, service.as_bytes());
     hmac(&service_key, b"aws4_request")

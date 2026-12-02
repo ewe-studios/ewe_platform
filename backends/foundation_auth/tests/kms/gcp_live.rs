@@ -35,11 +35,7 @@ const LIVE_ENABLED: bool = true;
 const LIVE_ENABLED: bool = false;
 
 /// A sealer over the real Cloud KMS for `key_name`.
-fn sealer(
-    key_name: &str,
-    token: &str,
-    env: &foundation_core::env::Env,
-) -> EnvelopeSealer {
+fn sealer(key_name: &str, token: &str, env: &foundation_core::env::Env) -> EnvelopeSealer {
     let backend = GcpKmsBackend::new(key_name.to_string(), HttpClientBuilder::new().build())
         .with_token(SecretRef::Inline(SecureBytes::new(
             token.as_bytes().to_vec(),
@@ -53,10 +49,8 @@ async fn gcp_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
         println!("skip: the GCP live KMS test is off; build with --features kms-gcp");
         return;
     }
-    let project = std::env::var("GCP_PROJECT")
-        .expect("the GCP live KMS test needs GCP_PROJECT");
-    let location =
-        std::env::var("GCP_LOCATION").unwrap_or_else(|_| "global".to_string());
+    let project = std::env::var("GCP_PROJECT").expect("the GCP live KMS test needs GCP_PROJECT");
+    let location = std::env::var("GCP_LOCATION").unwrap_or_else(|_| "global".to_string());
     let dir = tempfile::tempdir().expect("a temporary directory");
     let client = foundation_deployment_gcp::test_client(dir.path());
     let deployment = GcpKmsDeployment::live(project, location);

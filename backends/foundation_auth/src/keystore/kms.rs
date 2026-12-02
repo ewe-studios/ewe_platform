@@ -783,10 +783,7 @@ impl AwsKmsBackend {
                 method: "POST",
                 path: "/",
                 query: "",
-                headers: &[
-                    ("content-type", content_type),
-                    ("x-amz-target", target),
-                ],
+                headers: &[("content-type", content_type), ("x-amz-target", target)],
                 body: body.as_bytes(),
                 timestamp: now,
             },
@@ -1033,5 +1030,3 @@ impl KmsBackend for GcpKmsBackend {
         })
     }
 }
-
-

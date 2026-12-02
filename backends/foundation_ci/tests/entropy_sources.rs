@@ -63,10 +63,8 @@ fn scan_sources(dir: &Path, violations: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
-    let path_use = regex::Regex::new(
-        r"\b(?:getrandom|rand|rand_core|rand_chacha)\s*::",
-    )
-    .expect("the path pattern compiles");
+    let path_use = regex::Regex::new(r"\b(?:getrandom|rand|rand_core|rand_chacha)\s*::")
+        .expect("the path pattern compiles");
     let import = regex::Regex::new(
         r"\b(?:use\s+|extern\s+crate\s+)(?:getrandom|rand|rand_core|rand_chacha)\b",
     )
@@ -105,14 +103,14 @@ fn the_owned_crates_take_entropy_from_the_context() {
         )
         .expect("the crate manifest is valid TOML");
 
-        scan_dependencies(manifest.get("dependencies"), &mut violations, &manifest_path);
+        scan_dependencies(
+            manifest.get("dependencies"),
+            &mut violations,
+            &manifest_path,
+        );
         if let Some(targets) = manifest.get("target").and_then(toml::Value::as_table) {
             for target in targets.values() {
-                scan_dependencies(
-                    target.get("dependencies"),
-                    &mut violations,
-                    &manifest_path,
-                );
+                scan_dependencies(target.get("dependencies"), &mut violations, &manifest_path);
             }
         }
         scan_sources(&crate_dir.join("src"), &mut violations);

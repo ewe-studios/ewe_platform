@@ -139,8 +139,11 @@ fn a_response_file_is_expanded_into_arguments() {
     let argfile = root.path().join("cargo-argfile.txt");
     // One argument per line, a CRLF line as Windows writes it, an empty line,
     // and a plain line.
-    std::fs::write(&argfile, "--test\r\n--crate-name\n\nresponse_file_fixture\n")
-        .expect("argfile");
+    std::fs::write(
+        &argfile,
+        "--test\r\n--crate-name\n\nresponse_file_fixture\n",
+    )
+    .expect("argfile");
 
     let token = OsString::from(format!("@{}", argfile.display()));
     let expanded = expand_args(std::slice::from_ref(&token));
@@ -171,8 +174,11 @@ fn a_response_file_is_expanded_and_forwarded_to_rustdoc() {
     let argfile = root.path().join("cargo-argfile.txt");
     // Cargo writes one argument per line, with a CRLF line on Windows. An
     // empty line is not an argument.
-    std::fs::write(&argfile, "--test\n--crate-name\r\nresponse_file_fixture\n\n")
-        .expect("argfile");
+    std::fs::write(
+        &argfile,
+        "--test\n--crate-name\r\nresponse_file_fixture\n\n",
+    )
+    .expect("argfile");
     let recorded = root.path().join("recorded-args.txt");
     let rustdoc = root.path().join("fake-rustdoc.sh");
     std::fs::write(

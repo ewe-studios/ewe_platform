@@ -2,7 +2,7 @@
 #![cfg(feature = "docker-tests")]
 #![cfg(windows)]
 
-use foundation_testbed::docker::{qemu_unavailable, TestEnvError};
+use foundation_testbed::docker::{TestEnvError, qemu_unavailable};
 
 /// On Windows the QEMU Monitor helpers return a typed error, not a panic.
 #[test]

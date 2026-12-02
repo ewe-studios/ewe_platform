@@ -37,9 +37,7 @@ use foundation_deployment::provider_client::ProviderClient;
 use foundation_deployment::providers::kms::KmsLayer;
 use foundation_deployment::traits::{BoxFuture, Deployable};
 
-use super::util::{
-    free_port, hex_lower, read_error, read_text, run_process, wait_for_port,
-};
+use super::util::{free_port, hex_lower, read_error, read_text, run_process, wait_for_port};
 
 /// The pinned localgcp release. It serves Cloud KMS over gRPC on the KMS port.
 const DEFAULT_RELEASE: &str = "0.6.0";
@@ -173,11 +171,7 @@ impl GcpKmsDeployment {
         Self::new(KmsLayer::Live, project, location)
     }
 
-    fn new(
-        layer: KmsLayer,
-        project: impl Into<String>,
-        location: impl Into<String>,
-    ) -> Self {
+    fn new(layer: KmsLayer, project: impl Into<String>, location: impl Into<String>) -> Self {
         Self {
             layer,
             project: project.into(),
@@ -706,10 +700,7 @@ fn live_token() -> Result<Zeroizing<String>, DeploymentError> {
     }
     let output = run_process(
         "gcloud",
-        &[
-            "auth".to_string(),
-            "print-access-token".to_string(),
-        ],
+        &["auth".to_string(), "print-access-token".to_string()],
     )?;
     if !output.status.success() {
         return Err(DeploymentError::ProcessFailed {
@@ -759,9 +750,7 @@ fn expected_checksum(text: &str, asset: &str) -> Result<String, DeploymentError>
             let (hash, name) = line.split_once("  ")?;
             (name.trim() == asset).then(|| hash.trim().to_string())
         })
-        .ok_or_else(|| {
-            DeploymentError::Generic(format!("{asset} is not in the release checksums"))
-        })
+        .ok_or_else(|| DeploymentError::Generic(format!("{asset} is not in the release checksums")))
 }
 
 /// The sha256 of a file, as lowercase hexadecimal text.

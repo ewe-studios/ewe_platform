@@ -84,9 +84,9 @@ fn signs_a_session_token_and_sorts_the_headers() {
     let signed = sign(&request, &credentials).expect("sign the request");
 
     assert!(
-        signed.authorization.contains(
-            "SignedHeaders=host;x-amz-date;x-amz-security-token;x-amz-target,"
-        ),
+        signed
+            .authorization
+            .contains("SignedHeaders=host;x-amz-date;x-amz-security-token;x-amz-target,"),
         "the signed headers are sorted and include the token: {}",
         signed.authorization
     );

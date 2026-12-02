@@ -30,6 +30,8 @@
 //! a typed error at once, before the package timeout. Move such coverage to an
 //! integration test, which the wrapper does not cover.
 
+#[cfg(unix)]
+use std::collections::HashMap;
 use std::{
     collections::BTreeSet,
     env,
@@ -40,8 +42,6 @@ use std::{
     thread::sleep,
     time::{Duration, Instant},
 };
-#[cfg(unix)]
-use std::collections::HashMap;
 
 /// The real rustdoc path. The runner sets it, and its presence switches this
 /// binary into wrapper mode.

@@ -36,7 +36,6 @@ pub fn free_port() -> Result<u16, DeploymentError> {
     Ok(listener.local_addr()?.port())
 }
 
-
 /// Read a small success answer as lossy UTF-8 text.
 ///
 /// # Errors
@@ -64,11 +63,10 @@ pub async fn wait_for_http(
     poll: Duration,
     ctx: &Ctx,
 ) -> Result<(), DeploymentError> {
-    let deadline = ctx
-        .clock()
-        .now()
-        .checked_add(timeout)
-        .ok_or_else(|| DeploymentError::Generic("the readiness deadline is too far".to_string()))?;
+    let deadline =
+        ctx.clock().now().checked_add(timeout).ok_or_else(|| {
+            DeploymentError::Generic("the readiness deadline is too far".to_string())
+        })?;
     loop {
         if let Ok(request) = PreparedRequestBuilder::get(url) {
             if let Ok(response) = http.send_async(request.build()).await {

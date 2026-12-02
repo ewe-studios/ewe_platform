@@ -299,7 +299,6 @@ fn relative_path_resolves_in_the_work_directory() {
     let bytes: Vec<u8> = chunks.iter().flat_map(|chunk| chunk.data.clone()).collect();
     assert_eq!(bytes, b"relative-body");
 }
-}
 
 /// A symbolic link resolves inside the root.
 #[test]

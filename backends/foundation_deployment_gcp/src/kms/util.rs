@@ -74,11 +74,10 @@ pub async fn wait_for_port(
     poll: Duration,
     ctx: &Ctx,
 ) -> Result<(), DeploymentError> {
-    let deadline = ctx
-        .clock()
-        .now()
-        .checked_add(timeout)
-        .ok_or_else(|| DeploymentError::Generic("the readiness deadline is too far".to_string()))?;
+    let deadline =
+        ctx.clock().now().checked_add(timeout).ok_or_else(|| {
+            DeploymentError::Generic("the readiness deadline is too far".to_string())
+        })?;
     let address = SocketAddr::from(([127, 0, 0, 1], port));
     loop {
         if TcpStream::connect_timeout(&address, Duration::from_millis(250)).is_ok() {

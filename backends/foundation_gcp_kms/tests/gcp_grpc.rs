@@ -19,9 +19,7 @@ use foundation_core::env::Env;
 use foundation_core::valtron::valtron_test;
 use foundation_deployment_gcp::kms::GcpKmsDeployment;
 use foundation_deployment_gcp::{test_client, Deployable as _};
-use foundation_gcp_kms::proto::google::cloud::kms::v1::{
-    CryptoKey, GetCryptoKeyRequest,
-};
+use foundation_gcp_kms::proto::google::cloud::kms::v1::{CryptoKey, GetCryptoKeyRequest};
 use foundation_gcp_kms::{GcpKmsGrpcBackend, GcpKmsGrpcConfig};
 
 /// The key encryption key (KEK) ID of both sealers. It is the same on purpose:
