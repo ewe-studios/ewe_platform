@@ -241,15 +241,33 @@ fn raw_request(
     let driven = execute(client.open_exchange(request), None).expect("the request starts");
     let mut stream = Box::pin(driven.into_next_stream());
     let mut status = 0_u16;
+    let mut gzip = false;
     let mut body = Vec::new();
     while let Some(event) = futures::executor::block_on(stream.next()) {
         match event {
-            HttpExchange::Head { status: head, .. } => {
+            HttpExchange::Head {
+                status: head,
+                headers,
+            } => {
                 status = u16::try_from(head.into_usize()).unwrap_or(0);
+                gzip = headers
+                    .get(&SimpleHeader::from("content-encoding".to_string()))
+                    .and_then(|values| values.first())
+                    .is_some_and(|value| value.eq_ignore_ascii_case("gzip"));
             }
             HttpExchange::BodyChunk(chunk) => body.extend_from_slice(&chunk),
             HttpExchange::Failed(error) => panic!("the raw request failed: {error}"),
         }
+    }
+    // The product path gzips the unary answer even when the request asks for
+    // identity. Decompress it here so the body is the JSON it answers (#1517).
+    if gzip {
+        use std::io::Read;
+        let mut decoded = Vec::new();
+        flate2::read::GzDecoder::new(body.as_slice())
+            .read_to_end(&mut decoded)
+            .expect("the gzip body decompresses");
+        body = decoded;
     }
     RawResponse { status, body }
 }
