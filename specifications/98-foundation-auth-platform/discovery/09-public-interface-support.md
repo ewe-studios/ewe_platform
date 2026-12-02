@@ -2,11 +2,11 @@
 
 ## Owner decision
 
-The platform supports both web operations described by OpenAPI and operations through Protobuf and ConnectRPC. The two interfaces can expose different operation sets. Standard OpenID Connect operations keep their standard HTTP behavior.
+The platform supports REST web operations described by OpenAPI and operations through Protobuf and ConnectRPC. Author OpenAPI schemas and endpoints to match the web interface. Define each shared request and response message once in a `.proto` file. Buffa generates the Rust types with Serde JSON and binary Protobuf support.
 
-For each request or response message shared by the interfaces, use one shared message definition. The same Rust struct supports JSON and Protobuf serialization and deserialization. Define the message through Protobuf where needed to provide that support. Do not create parallel request or response structs for each wire format.
+The REST and ConnectRPC adapters decode their protocol messages into the same typed request and call the same typed core. The core returns one typed result or typed error. Each adapter maps that result or error into its protocol response. Do not create parallel Rust models or core logic.
 
-OpenAPI documents web operations. It does not define a second copy of shared request or response messages. The exact operations exposed by each interface remain a feature-planning choice.
+OpenAPI schemas are authored to match the shared Protobuf message shapes. Do not assume automatic generation between OpenAPI and Protobuf. The two interfaces may expose different operation sets. Standard OpenID Connect operations keep their standard HTTP behavior.
 
 ## Evidence
 

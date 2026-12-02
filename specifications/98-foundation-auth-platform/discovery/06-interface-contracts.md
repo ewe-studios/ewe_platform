@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The platform supports web operations described by OpenAPI and operations through Protocol Buffers (Protobuf) and ConnectRPC. This page records the shared message contract. It does not decide how each message is authored.
+The platform supports web operations described by OpenAPI and operations through Protocol Buffers (Protobuf) and ConnectRPC. One typed core serves both protocol adapters. This page records the confirmed contract shape.
 
 ## Glossary
 
@@ -15,25 +15,40 @@ The platform supports web operations described by OpenAPI and operations through
 
 ## Public interface support
 
-The platform supports web operations described by OpenAPI and ConnectRPC operations defined with Protobuf. The exact operation set may differ between interfaces. This does not require every web operation to have a ConnectRPC method or every ConnectRPC method to have a web operation.
+Author matching OpenAPI schemas and endpoints for the REST web operations. Define each shared request and response message once in a `.proto` file. Buffa generates the Rust types with Serde JSON and binary Protobuf support. Do not create a parallel Rust model for REST.
 
-For each shared request or response message, define one message type. The same Rust struct supports serialization and deserialization as JSON and Protobuf. Do not define parallel Rust structs for the two wire formats.
+The REST adapter deserializes JSON into the shared typed request. The ConnectRPC adapter deserializes Protobuf into that same typed request. Both adapters call the same typed core. The core returns a typed result or typed error. Each adapter serializes the result and maps errors into its protocol response.
 
-Use Protobuf definitions where needed to provide the Protobuf implementation for the shared message type. OpenAPI documents the web operations. It does not create a second definition of request and response data.
+OpenAPI descriptions are authored to match the web operations and shared Protobuf message shapes. No OpenAPI-to-Protobuf or Protobuf-to-OpenAPI generation is assumed.
 
 Standard OpenID Connect (OIDC) discovery, redirects, authorization, token exchange, UserInfo, introspection, device authorization, callbacks, and key publication keep their standard HTTP behavior. ConnectRPC does not replace or change those operations.
 
-Where both interfaces expose the same operation, they use the same issuer rules and storage operations. This keeps identity, proof, session, and authorization behavior consistent.
+The interface operation sets can differ. This does not require every web operation to have a ConnectRPC method or every ConnectRPC method to have a web operation.
+
+```mermaid
+flowchart LR
+    Rest[REST request: JSON] --> Adapter[REST adapter]
+    Rpc[ConnectRPC request: Protobuf] --> RpcAdapter[ConnectRPC adapter]
+    Adapter --> Core[Shared typed core]
+    RpcAdapter --> Core
+    Core --> Outcome[Typed result or error]
+    Outcome --> RestMap[REST response mapping]
+    Outcome --> RpcMap[ConnectRPC response mapping]
+    RestMap --> RestResponse[JSON or HTTP error]
+    RpcMap --> RpcResponse[Protobuf or RPC status]
+```
+
+The diagram shows both adapters calling one typed core and mapping its outcome to their protocol.
 
 ## Local implementation evidence
 
-`foundation_openapi` provides a pipeline for generating typed Rust artifacts from OpenAPI inputs. Its pipeline records source path, version pins, selection, and overlays. It separates a read-only freshness check from an explicit write operation. See [pipeline source](../../../backends/foundation_openapi/src/pipeline.rs), [unified generator](../../../backends/foundation_openapi/src/unified/generator.rs), [generated type tests](../../../backends/foundation_openapi/tests/generated_types.rs), and [pipeline tests](../../../backends/foundation_openapi/tests/pipeline.rs).
+`foundation_openapi` provides a pipeline for generating typed Rust artifacts from OpenAPI inputs. Its pipeline records source path, version pins, selection, and overlays. It separates a read-only freshness check from an explicit write operation. This is existing tooling evidence; it does not mean OpenAPI schemas or endpoints are generated from Protobuf. See [pipeline source](../../../backends/foundation_openapi/src/pipeline.rs), [unified generator](../../../backends/foundation_openapi/src/unified/generator.rs), [generated type tests](../../../backends/foundation_openapi/tests/generated_types.rs), and [pipeline tests](../../../backends/foundation_openapi/tests/pipeline.rs).
 
 `foundation_connectrpc` documents Protobuf build generation, a Protobuf compiler plugin, and a Rust code-first macro. Generated outputs include procedure paths, service traits, registration functions, and typed clients. Its build script enables Buffa JSON support with `.generate_json(true)`. The crate enables Buffa's `json` feature. See [build configuration](../../../backends/foundation_connectrpc/build.rs#L24-L31) and [dependency features](../../../backends/foundation_connectrpc/Cargo.toml#L23).
 
 The existing `JsonCodec` serializes and deserializes any Serde-compatible message. The `ProtoCodec` serializes and deserializes a Buffa `Message`. Buffa-generated messages carry Serde implementations for canonical Protobuf JSON. Thus, one generated message type can use both codecs. See [JSON codec](../../../backends/foundation_connectrpc/src/shared/codec/json.rs#L1-L18) and [Protobuf codec](../../../backends/foundation_connectrpc/src/shared/codec/proto.rs#L1-L39).
 
-These crates provide relevant generation examples. The ConnectRPC crate already shows one Buffa-generated message type with JSON and binary Protobuf codecs. The feature plan can use this pattern for shared request and response types while OpenAPI documents web operations.
+These crates provide relevant implementation examples. The ConnectRPC crate already shows one Buffa-generated message type with JSON and binary Protobuf codecs. Use that pattern for shared request and response types. Author matching OpenAPI schemas and REST endpoints separately.
 
 ### Durable Streams example
 
@@ -59,7 +74,7 @@ The crate exports cross-platform clients for discovery, upstream identity, UserI
 
 ## Historical evidence
 
-The [earlier research](../research.md#api-contract-and-code-generation-research) records the initial open canonical-source question. The owner has since confirmed both public interfaces and one shared definition for request and response messages. The implementation mechanism remains for the feature plan.
+The [earlier research](../research.md#api-contract-and-code-generation-research) records the initial contract discussion. The owner has since confirmed OpenAPI descriptions for REST endpoints, Protobuf source messages with Buffa-generated dual-format types, and one typed core behind both protocol adapters.
 
 - [Research status](../progress.md)
 - [Discovery 09: public interface support](09-public-interface-support.md)

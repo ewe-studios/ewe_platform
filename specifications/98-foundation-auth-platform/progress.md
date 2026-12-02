@@ -22,3 +22,5 @@ A Company Admin can invite ordinary members and view linked sign-in methods with
 The owner confirms support for both OpenAPI and Protocol Buffers through ConnectRPC. One shared message definition supports both encodings through Buffa and Serde.
 
 The discovery index links the decisions on pending sign-in expiry, company administration, and public interface support.
+
+The owner confirms that the web and ConnectRPC adapters call the same typed authentication core.
