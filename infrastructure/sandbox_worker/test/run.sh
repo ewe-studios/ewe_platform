@@ -226,7 +226,7 @@ if [ "${LOCAL}" = "1" ]; then
     : > "${suite_log}"
     suite_status=0
     tests="$(cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
-        e2e_cloudflare -- --list --format terse 2>/dev/null | awk '/: test$/ {sub(/:$/, "", $1); print $1}')"
+        e2e_cloudflare -- --list --format terse 2>/dev/null | awk '/: test$/ {print $1}')"
     for test_name in ${tests}; do
         echo "run on a fresh Worker: ${test_name}" | tee -a "${suite_log}"
         kill "${WRANGLER_PID}" 2>/dev/null || true
