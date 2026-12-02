@@ -56,16 +56,23 @@ input/output for another DO in the same isolate. Issue #1409 tracks the limit.
 | 4.170.0 | starts its own container | 0 |
 
 On 4.168.0 the second create fails with `Cannot perform I/O on behalf of a
-different Durable Object ... (I/O type: ActorCacheInterface)`. On 4.170.0 that
-error does not appear, and both container DOs start a Docker container at the
-same time.
+different Durable Object ... (I/O type: ActorCacheInterface)`. On 4.170.0, in a
+fresh Worker with exactly two container DOs, that error does not appear and
+both container DOs start a Docker container at the same time. The two-container
+test then fails on the separate typed port rule: `the local Cloudflare container
+runtime refused a port that another Durable Object made; the TCP port belongs
+to the object that made it (issue #1221)`.
 
-The two-container test still fails on 4.170.0, on the separate typed port rule:
-`the local Cloudflare container runtime refused a port that another Durable
-Object made; the TCP port belongs to the object that made it (issue #1221)`.
+The full `sandbox-cloudflare` suite (`test/run.sh`) on 4.170.0 shows the limit
+is not gone. The suite passes 17 tests with skips, but the same eight scenarios
+skip on the cross-Durable-Object text, and the Worker log holds 28 cross-DO
+errors (18 `ActorCacheInterface`, 10 `Monitor`). The first container test
+(`e2e_cloudflare_acceptance`) passes; the next container test skips on the
+storage delete of the earlier DO. The restart create also skips.
 
-Result: wrangler 4.170.0 removes the #1409 cross-DO limit. The #1221 port rule
-remains.
+Result: 4.170.0 removes the limit for a fresh two-DO process. It does not remove
+the storage-delete and monitor paths across the suite. #1409 is partly
+improved, not fixed. The #1221 port rule remains.
 
 ## Experiment B: two concurrent processes
 
@@ -91,11 +98,19 @@ Two processes are two deployments. They cannot share DO routing or service
 bindings. They run container scenarios in parallel; they do not test multi-DO
 isolation in one Worker.
 
+## The bump
+
+`ci/sandbox.toml`, the root `package.json`, the example packages and the demo
+docs now pin `wrangler` 4.170.0. `pnpm-lock.yaml` resolves `wrangler@4.170.0`.
+That closes #1481 (one version for the workspace and the live proof).
+
 ## Recommendation for #1409
 
-1. Move the pin from `wrangler` 4.144.0 to 4.170.0 or newer. That removes the
-   cross-DO `ActorCacheInterface` limit for two container DOs in one isolate.
-2. Keep the #1221 port limit open. A two-container functional scenario still
+1. Keep the bump: 4.170.0 is the latest stable version and one version covers
+   the workspace (rule 17).
+2. Keep the skip rule for #1409. The full suite still hits the cross-DO
+   storage-delete and monitor limit, even on 4.170.0.
+3. Keep the #1221 port limit open. A two-container functional scenario still
    fails on 4.170.0.
-3. A fresh process per scenario is valid only as a separate deployment. It is
+4. A fresh process per scenario is valid only as a separate deployment. It is
    not a workaround for one Worker with two container DOs.
