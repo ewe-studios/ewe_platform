@@ -14,6 +14,7 @@
 //! is active. If `direct` passes and `pool` fails with `TcpPortState`, the
 //! shared executor is the cause.
 
+use std::future::Future as _;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -137,6 +138,42 @@ impl DurableObject for ReproDo {
             return Response::ok(format!("direct {}", response.status_code()));
         }
 
+        if mode == "started" {
+            ctx();
+            let container = started_container(&self.state).await?;
+            // The future owns the container and creates the TCP fetcher on its
+            // first poll, so the kick poll below is the one that starts the
+            // JavaScript request, under this object's request.
+            let fetch = async move {
+                let fetcher = container.get_tcp_port(port)?;
+                fetcher.fetch_request(container_request()?).await
+            };
+            let mut future = Box::pin(fetch);
+            // One kick poll in the owning request: the JavaScript request
+            // starts here. The no-op waker drops the later wake; the shared
+            // pool polls the same future again with its own waker.
+            {
+                let waker = std::task::Waker::noop();
+                let mut poll_ctx = std::task::Context::from_waker(waker);
+                let _ = future.as_mut().poll(&mut poll_ctx);
+            }
+            let (sender, receiver) = futures::channel::oneshot::channel();
+            let task = SendWrapper::new(async move {
+                let outcome = future
+                    .await
+                    .map(|response| response.status_code())
+                    .map_err(|error| error.to_string());
+                let _ = sender.send(outcome);
+            });
+            send(from_future(task))
+                .map_err(|error| Error::RustError(format!("pool send: {error}")))?;
+            return match receiver.await {
+                Ok(Ok(status)) => Response::ok(format!("started {status}")),
+                Ok(Err(error)) => Response::ok(format!("started error {error}")),
+                Err(error) => Response::ok(format!("started dropped {error}")),
+            };
+        }
+
         if mode == "detached" {
             ctx();
             let container = started_container(&self.state).await?;
@@ -205,10 +242,10 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     let url = request.url()?;
     let mode = query_value(&url, "mode", "direct");
     let port = query_value(&url, "port", "8080");
-    let (a_mode, b_mode) = if mode == "mixed" {
-        ("detached", "pool")
-    } else {
-        (mode.as_str(), mode.as_str())
+    let (a_mode, b_mode) = match mode.as_str() {
+        "mixed" => ("detached", "pool"),
+        "started" => ("started", "pool"),
+        _ => (mode.as_str(), mode.as_str()),
     };
     let a_target = format!("http://do.local/?mode={a_mode}&port={port}");
     let b_target = format!("http://do.local/?mode={b_mode}&port={port}");
