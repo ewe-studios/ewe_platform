@@ -1,7 +1,10 @@
 # OpenID Connect and authorization for company applications
 
-A product owner wants several applications to share one sign-in service. Each company still controls access to its own information.
-What can an application learn from a successful sign-in? What must the company decide when the person requests access?
+How can Acme recognise the same member across sign-in methods while keeping access to its reports under Acme's control?
+
+Acme's applications can rely on Ewe to identify the member's company account. Each sign-in method then needs one link to that account.
+Acme can change who may read a report without requiring anyone to change how they sign in.
+This separation lets a product reuse its sign-in service while each company keeps its own access rules.
 
 ## How an application knows which account signed in
 
