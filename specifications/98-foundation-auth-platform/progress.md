@@ -24,3 +24,7 @@ The owner confirms support for both OpenAPI and Protocol Buffers through Connect
 The discovery index links the decisions on pending sign-in expiry, company administration, and public interface support.
 
 The owner confirms that the web and ConnectRPC adapters call the same typed authentication core.
+
+The [OpenID Connect baseline](discovery/00-openid-login-system.md) and its user stories await owner review.
+
+The [story index](stories/index.md) puts the overall platform goal before the detailed sign-in rules.

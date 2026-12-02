@@ -21,3 +21,5 @@ Company invitations grant ordinary membership. Role grants and revocations requi
 Buffa generates one Rust message type with support for binary Protocol Buffers and JavaScript Object Notation (JSON) through Serde. Both interfaces use the same authorization rules.
 
 OpenAPI describes the web endpoints. Buffa generates their shared message types from Protocol Buffers definitions. Each adapter maps core results to its protocol.
+
+A company session proves only part of sign-in. An independent application also needs to verify the issuer’s signed identity statement.
