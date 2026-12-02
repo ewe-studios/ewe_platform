@@ -271,7 +271,7 @@ impl Acceptor for VsockAcceptor {
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 let polls = self.polls.fetch_add(1, Ordering::Relaxed);
-                if polls % 100 == 0 {
+                if polls.is_multiple_of(100) {
                     eprintln!("agent-slave: vsock accept loop waiting (poll {polls})");
                 }
                 Err(error)
