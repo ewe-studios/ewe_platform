@@ -312,21 +312,24 @@ impl ProcessTable {
         found
     }
 
-    /// The first descendant that runs Cargo or rustc.
+    /// The first descendant that runs a nested Cargo or rustc process.
     fn nested_build(&self, root: u32) -> Option<(u32, String)> {
         self.descendants(root).into_iter().find_map(|pid| {
             let command = self.command.get(&pid)?;
-            let name = Path::new(command)
-                .file_name()
-                .and_then(OsStr::to_str)
-                .unwrap_or(command);
-            if name == "cargo" || name.starts_with("cargo-") || name == "rustc" {
-                Some((pid, command.clone()))
-            } else {
-                None
-            }
+            is_nested_cargo(command).then(|| (pid, command.clone()))
         })
     }
+}
+
+/// Return true when a process command names a nested Cargo or rustc process.
+#[cfg(unix)]
+#[must_use]
+pub fn is_nested_cargo(command: &str) -> bool {
+    let name = Path::new(command)
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or(command);
+    name == "cargo" || name.starts_with("cargo-") || name == "rustc"
 }
 
 /// Stop the rustdoc child and every descendant it started.
