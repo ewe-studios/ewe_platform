@@ -24,5 +24,7 @@ A tenant is an organisation with its own members and access rules.
 
 I also want people to sign in with a phone number. This option depends on whether we can deliver verification messages at no cost.
 
-I want companies to trust the service with access to their information.
-Which assurance requirements must we meet for the companies we intend to serve?
+**Enterprise requirements.** I want the service to meet the security and compliance requirements of the enterprises we serve.
+I want those customers to have evidence that the service meets their requirements.
+
+Which standards and evidence do our intended enterprise customers require?

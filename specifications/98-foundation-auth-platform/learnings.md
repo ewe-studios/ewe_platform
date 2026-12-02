@@ -25,3 +25,5 @@ OpenAPI describes the web endpoints. Buffa generates their shared message types 
 A company session proves only part of sign-in. An independent application also needs to verify the issuer’s signed identity statement.
 
 One reusable service can serve a product with many tenants. Each tenant keeps its own members and access rules.
+
+Enterprise customers need evidence that the service meets their requirements. The choice of standards remains open.

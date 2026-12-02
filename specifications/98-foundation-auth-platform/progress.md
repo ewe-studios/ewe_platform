@@ -30,3 +30,5 @@ The [OpenID Connect baseline](discovery/00-openid-login-system.md) and its user 
 The [platform goal story](stories/00-platform-goal/00-company-access.feature) records the overall company-access journey.
 
 The [platform goal](GOAL.md) awaits owner review before the next story discussion.
+
+The longer-term goals now include enterprise security and compliance.
