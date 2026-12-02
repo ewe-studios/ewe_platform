@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5](https://github.com/ewe-studios/ewe_platform/compare/foundation_cloudflare_types-v0.1.4...foundation_cloudflare_types-v0.1.5) - 2026-12-02
+
+### Other
+
+- updated the following local packages: foundation_macros
+
 ## [0.1.3](https://github.com/ewe-studios/ewe_platform/compare/foundation_cloudflare_types-v0.1.2...foundation_cloudflare_types-v0.1.3) - 2026-11-24
 
 ### Fixed

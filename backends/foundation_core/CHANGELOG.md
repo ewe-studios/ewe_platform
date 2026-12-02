@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.27](https://github.com/ewe-studios/ewe_platform/compare/foundation_core-v0.0.24...foundation_core-v0.0.27) - 2026-12-02
+
+### Fixed
+
+- *(foundation_core)* drop an outcome when its append caller is gone
+- *(core)* stop absorbing Data::Retry in the byte wrapper
+- *(netio)* pull a request task's child without blocking a worker
+
+### Other
+
+- Merge origin/fix/highs-core into the consolidated branch
+- *(foundation_core)* use the standard no-op waker in the append test
+- *(foundation_core)* reproduce a cancelled append keeping its outcome
+- *(macos)* run foundation_core on macOS and correct the redrive bound
+- *(foundation_core)* return the driven pull match directly
+- Merge master into the Spec 69 follow-up
+
 ## [0.0.23](https://github.com/ewe-studios/ewe_platform/compare/foundation_core-v0.0.22...foundation_core-v0.0.23) - 2026-11-24
 
 ### Fixed

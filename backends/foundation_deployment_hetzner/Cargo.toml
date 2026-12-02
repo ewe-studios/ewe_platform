@@ -1,6 +1,6 @@
 [build-dependencies.foundation_codegentools]
 path = "../foundation_codegentools"
-version = "0.1.8"
+version = "0.1.9"
 
 [dependencies]
 base85rs = "0.1"
@@ -18,7 +18,7 @@ version = "0.2.7"
 
 [dependencies.foundation_core]
 path = "../foundation_core"
-version = "0.0.24"
+version = "0.0.27"
 
 [dependencies.foundation_context]
 path = "../foundation_context"
@@ -30,7 +30,7 @@ features = ["turso", "d1", "r2"]
 
 [dependencies.foundation_deployment]
 path = "../foundation_deployment"
-version = "0.0.7"
+version = "0.0.8"
 
 [dependencies.foundation_macros]
 workspace = true
@@ -41,7 +41,7 @@ features = [
     "multi",
 ]
 path = "../foundation_netio"
-version = "0.0.19"
+version = "0.0.20"
 
 [dependencies.serde]
 workspace = true
@@ -61,7 +61,7 @@ path = "../foundation_testing"
 # `SimulatedClock` for the clock-injection test (spec 70 feature 134).
 [dev-dependencies.foundation_core]
 path = "../foundation_core"
-version = "0.0.24"
+version = "0.0.27"
 features = ["test-clock"]
 
 [features]
@@ -83,7 +83,7 @@ workspace = true
 [package]
 description = "Hetzner Cloud API v1 client — VPS provisioning and SSH keys"
 name = "foundation_deployment_hetzner"
-version = "0.1.6"
+version = "0.1.7"
 
 [package.authors]
 workspace = true

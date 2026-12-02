@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.18](https://github.com/ewe-studios/ewe_platform/compare/foundation_auth-v0.0.17...foundation_auth-v0.0.18) - 2026-12-02
+
+### Added
+
+- *(infracore)* share the SigV4 signer and split the cloud providers
+- *(auth)* pass the KMS credentials from the typed deployment
+
+### Other
+
+- Format the merged files and fix a stray brace in the sandbox file tests
+- *(auth)* consume the KMS test-resource deployment
+
 ## [0.0.15](https://github.com/ewe-studios/ewe_platform/compare/foundation_auth-v0.0.10...foundation_auth-v0.0.15) - 2026-11-24
 
 ### Added

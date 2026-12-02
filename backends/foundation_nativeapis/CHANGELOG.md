@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.18](https://github.com/ewe-studios/ewe_platform/compare/foundation_nativeapis-v0.0.17...foundation_nativeapis-v0.0.18) - 2026-12-02
+
+### Fixed
+
+- *(netstack)* do not verify the guest's offloaded transport checksum
+- *(nativeapis)* classify a syscall stop with PTRACE_GET_SYSCALL_INFO
+- *(nativeapis)* answer statx for a virtual path
+- *(nativeapis)* classify a syscall stop by orig_rax, not a pending map
+- *(nativeapis)* read a fork child's memory through PTRACE_PEEKDATA
+- *(nativeapis)* retry interrupted tracee reads and trace the syscalls
+- *(nativeapis)* build the durable VFS spans without the instrument macro
+
+### Other
+
+- Merge remote-tracking branch 'origin/master' into fix/e2e-master-green
+- Merge master into the specification closeout branch
+- *(nativeapis)* copy the dup2 sources to safe fds before relocation
+- *(nativeapis)* run ten dup2 stress scenarios per suite
+- *(nativeapis)* name the dup2 scenario descriptors
+- *(nativeapis)* keep the dup2 scenario descriptors below 10
+- *(nativeapis)* run the dup2 scenario under bash
+
 ## [0.0.16](https://github.com/ewe-studios/ewe_platform/compare/foundation_nativeapis-v0.0.15...foundation_nativeapis-v0.0.16) - 2026-11-24
 
 ### Other

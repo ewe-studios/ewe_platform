@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9](https://github.com/ewe-studios/ewe_platform/compare/foundation_codegentools-v0.1.8...foundation_codegentools-v0.1.9) - 2026-12-02
+
+### Other
+
+- group the Cloudflare crates under backends/cloudflare
+- Register generated Google Cloud services for consumer builds
+- Normalize Google Discovery before provider generation
+
 ## [0.1.7](https://github.com/ewe-studios/ewe_platform/compare/foundation_codegentools-v0.1.6...foundation_codegentools-v0.1.7) - 2026-11-24
 
 ### Fixed

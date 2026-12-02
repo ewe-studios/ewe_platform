@@ -1,6 +1,6 @@
 [package]
 name = "foundation_agent_rpc"
-version = "0.0.4"
+version = "0.0.5"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -10,11 +10,11 @@ description = "Per-machine agent RPC model server: load a model once, serve name
 keywords = ["agent", "rpc", "connectrpc", "grpc", "foundation"]
 
 [dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 # Local model backends stay opt-in (`candle` default, `gguf` adds llama.cpp):
 # the agentic layer, providers and `PreloadedProvider` need neither.
-foundation_ai = { path = "../foundation_ai", version = "0.0.10", default-features = false, optional = true }
+foundation_ai = { path = "../foundation_ai", version = "0.0.11", default-features = false, optional = true }
 # Trusted-client store: any foundation_db SQL backend; `turso` = the embedded
 # SQLite default (`TrustedClientStore::open_sqlite`).
 foundation_db = { workspace = true, optional = true }
@@ -22,18 +22,18 @@ foundation_db = { workspace = true, optional = true }
 # and the connection gate. The host builds it; callers pass it in.
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # RPC engine (Connect + gRPC + gRPC-Web); `rpc_multi` = threaded valtron executor.
-foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.19", default-features = false, features = ["rpc"] }
+foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", default-features = false, features = ["rpc"] }
 # The auth layer of the RPC crate (spec 92 feature 05): the interceptor and the
 # caller lookup. It depends on `foundation_auth`; the RPC crate does not.
-foundation_connectrpc_auth = { path = "../foundation_connectrpc_auth", version = "0.0.1" }
+foundation_connectrpc_auth = { path = "../foundation_connectrpc_auth", version = "0.0.2" }
 # The listener (h1 + h2c, TLS) and the client/TLS plumbing.
-foundation_http = { path = "../foundation_http", version = "0.0.17", default-features = false, optional = true }
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false, optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.18", default-features = false, optional = true }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, optional = true }
 # Entropy for bootstrap secrets (the cross-platform substrate).
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # Client auth: the certificate authority, the trust store and the mutual-TLS
 # (mTLS) verifier and configuration builders (spec 87).
-foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false, features = ["secret"] }
+foundation_auth = { path = "../foundation_auth", version = "0.0.18", default-features = false, features = ["secret"] }
 base64 = "0.22"
 zeroize = { workspace = true }
 derive_more = { version = "2.1", features = ["display", "error"] }
@@ -59,7 +59,7 @@ url = { workspace = true }
 foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.8", default-features = false, features = ["control", "cloudflare"], optional = true }
 # The spec 77 deployment plan and deployers (spec 83 feature 06, T6). Native
 # only: the deploy adapters never build for wasm.
-foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.4", optional = true }
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", optional = true }
 
 # The loom model check of the turn shutdown wake handshake (issue #1473).
 # The `loom` feature selects loom's sync types in `core::turn`; a normal build
@@ -108,7 +108,7 @@ futures-lite = { workspace = true }
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 tracing-subscriber = { workspace = true }
 # `testing`: MockModelProvider + message builders for deterministic server tests.
-foundation_ai = { path = "../foundation_ai", version = "0.0.10", default-features = false, features = ["multi", "testing"] }
+foundation_ai = { path = "../foundation_ai", version = "0.0.11", default-features = false, features = ["multi", "testing"] }
 tracing-test = { version = "0.2.5", features = ["no-env-filter"] }
 # State directories (CA, signing key, trusted-client DB) per test.
 tempfile = "3"
@@ -116,7 +116,7 @@ tempfile = "3"
 ed25519-compact = { version = "2.3", default-features = false, features = ["std", "pem"] }
 # `FakeKms` proves the archive envelope (spec 83 feature 08, K4) with no live
 # key management service. The features merge with the normal dependency.
-foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false, features = ["secret", "testing"] }
+foundation_auth = { path = "../foundation_auth", version = "0.0.18", default-features = false, features = ["secret", "testing"] }
 
 [features]
 default = ["candle", "multi"]

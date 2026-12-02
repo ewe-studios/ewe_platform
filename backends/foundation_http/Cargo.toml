@@ -1,6 +1,6 @@
 [package]
 name = "foundation_http"
-version = "0.0.17"
+version = "0.0.18"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -11,7 +11,7 @@ keywords = ["http", "server", "foundation", "sync"]
 
 [dependencies]
 foundation_macros = { workspace = true }
-foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The instant type the injected clock returns. On every native target this is
 # `std::time::Instant`; on JS wasm it is the host-clock instant, so a rate-limit
@@ -40,11 +40,11 @@ concurrent-queue = { workspace = true }
 # set) restores them. A consumer that must not link a C TLS library, such as
 # the static musl slave, uses `default-features = false, features =
 # ["netio-core"]` and keeps the HTTP/1.1 server without TLS.
-foundation_iogate = { path = "../foundation_iogate", version = "0.0.7", default-features = false }
+foundation_iogate = { path = "../foundation_iogate", version = "0.0.8", default-features = false }
 # netio is target-gated so wasm never pulls its `multi` feature (native =
 # `netio-core` or `netio-defaults`, wasm = the crate's `wasm-fetch` feature) —
 # mirroring foundation_auth/foundation_ai.
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }
 
 # On wasm32 the crate uses netio's fetch client only when the `wasm-fetch`
 # feature is on. The feature is part of `wasm-bindgen-http`, so every current
@@ -53,7 +53,7 @@ foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-f
 # Identifiers come from `foundation_compact::uuid`, whose entropy backend the
 # target selects, so the crate needs no `uuid` randomness feature of its own.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }
 
 # Wasm-bindgen bridge dependencies (optional)
 wasm-bindgen = { workspace = true, optional = true }
@@ -79,7 +79,7 @@ foundation_db = { workspace = true, optional = true, features = ["wasm", "wasm-b
 rand_chacha = { workspace = true }
 # `test-clock` provides `SimulatedClock`, so a test can prove that a server
 # timeout follows the injected clock.
-foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["multi", "test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi", "test-clock"] }
 foundation_testing = { path = "../foundation_testing" }
 # Reactor for the RawStream→RegisteredFd seam integration test (Decision 12 §12).
 foundation_nativeapis = { path = "../foundation_nativeapis", features = ["fd"] }

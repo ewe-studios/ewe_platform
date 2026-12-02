@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9](https://github.com/ewe-studios/ewe_platform/compare/foundation_testing-v0.0.8...foundation_testing-v0.0.9) - 2026-12-02
+
+### Other
+
+- Align crate versions for public generated applications
+- *(netio)* read the WebSocket upgrade on a blocking socket
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+- Merge master into the combined task and browser work
+- Checkpoint the unverified master merge for specification 69
+
 ## [0.0.8](https://github.com/ewe-studios/ewe_platform/compare/foundation_testing-v0.0.7...foundation_testing-v0.0.8) - 2026-11-24
 
 ### Added

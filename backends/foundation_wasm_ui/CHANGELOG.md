@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14](https://github.com/ewe-studios/ewe_platform/compare/foundation_wasm_ui-v0.1.13...foundation_wasm_ui-v0.1.14) - 2026-12-02
+
+### Other
+
+- Close the crate manual acceptance checks
+- Make the browser tour runnable from a fresh project
+- Keep crate navigation focused on application use
+- Keep browser replay inside its named panel
+- Show application routes for browser mounts
+- Show application code in the shared UI manuals
+- Explain why the Ewe UI crates exist
+- Document Wasm hosts and shared UI crates
+- Archive completed Specification 69
+
 ## [0.1.4](https://github.com/ewe-studios/ewe_platform/compare/foundation_wasm_ui-v0.1.3...foundation_wasm_ui-v0.1.4) - 2026-11-24
 
 ### Other

@@ -1,6 +1,6 @@
 [package]
 name = "foundation_ui_native"
-version = "0.1.5"
+version = "0.1.6"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
@@ -52,8 +52,8 @@ derive_more.workspace = true
 foundation_context.workspace = true
 foundation_ui_runtime.workspace = true
 foundation_ui_wire.workspace = true
-foundation_wasm_ui = { path = "../foundation_wasm_ui", optional = true, version = "0.1.13" }
-foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0.11" }
+foundation_wasm_ui = { path = "../foundation_wasm_ui", optional = true, version = "0.1.14" }
+foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0.12" }
 
 [target.'cfg(target_os = "android")'.dependencies]
 ash.workspace = true

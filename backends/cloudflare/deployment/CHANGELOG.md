@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.5](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_cloudflare-v0.2.4...foundation_deployment_cloudflare-v0.2.5) - 2026-12-02
+
+### Other
+
+- Merge remote-tracking branch 'origin/refactor/cloudflare-group' into fix/master-red
+- Merge remote-tracking branch 'origin/master' into refactor/cloudflare-group
+- group the Cloudflare crates under backends/cloudflare
+
 ## [0.2.4](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_cloudflare-v0.2.3...foundation_deployment_cloudflare-v0.2.4) - 2026-11-24
 
 ### Added

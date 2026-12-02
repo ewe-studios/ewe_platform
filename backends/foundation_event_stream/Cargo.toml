@@ -1,6 +1,6 @@
 [package]
 name = "foundation_event_stream"
-version = "0.0.1"
+version = "0.0.2"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -14,12 +14,12 @@ name = "foundation_event_stream"
 path = "src/lib.rs"
 
 [dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
 # The one key model and the JSON Web Key Set (JWKS) serialisation. The
 # `default-features = false` build keeps the SQLite and signed-secret trees out.
-foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false }
+foundation_auth = { path = "../foundation_auth", version = "0.0.18", default-features = false }
 
 ed25519-compact = { workspace = true, features = ["std"] }
 futures-lite = { workspace = true }
@@ -32,11 +32,11 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false, features = ["wasm"] }
+foundation_auth = { path = "../foundation_auth", version = "0.0.18", default-features = false, features = ["wasm"] }
 
 [target.'cfg(unix)'.dependencies]
-foundation_http = { path = "../foundation_http", version = "0.0.17" }
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", features = ["multi"] }
+foundation_http = { path = "../foundation_http", version = "0.0.18" }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", features = ["multi"] }
 
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 [package]
 name = "foundation_ui_project"
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -10,9 +10,9 @@ include = ["src/**", "templates/**", "build.rs", "mobile-release.toml", "rust-ve
 [dependencies]
 clap.workspace = true
 foundation_macros.workspace = true
-foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["multi"] }
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
-foundation_packager = { path = "../foundation_packager", version = "0.1.8" }
+foundation_packager = { path = "../foundation_packager", version = "0.1.9" }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

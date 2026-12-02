@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.2](https://github.com/ewe-studios/ewe_platform/compare/foundation_installer-v0.0.1...foundation_installer-v0.0.2) - 2026-12-02
+
+### Other
+
+- Align crate versions for public generated applications
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+- Merge master into the combined task and browser work
+
 ## [0.0.1](https://github.com/ewe-studios/ewe_platform/releases/tag/foundation_installer-v0.0.1) - 2026-11-24
 
 ### Fixed

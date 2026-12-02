@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.7](https://github.com/ewe-studios/ewe_platform/compare/foundation_reactor-v0.0.6...foundation_reactor-v0.0.7) - 2026-12-02
+
+### Fixed
+
+- *(reactor)* poll a readiness descriptor when its edge is lost
+
+### Other
+
+- Nest the Reactor error alternatives
+
 ## [0.0.5](https://github.com/ewe-studios/ewe_platform/compare/foundation_reactor-v0.0.4...foundation_reactor-v0.0.5) - 2026-11-24
 
 ### Other

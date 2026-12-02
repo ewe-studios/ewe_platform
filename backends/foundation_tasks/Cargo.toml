@@ -1,6 +1,6 @@
 [package]
 name = "foundation_tasks"
-version = "0.1.1"
+version = "0.1.2"
 description = "A task registry and command runner for repository tools"
 autotests = false
 edition.workspace = true
@@ -11,7 +11,7 @@ repository.workspace = true
 
 [dependencies]
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
-foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["multi"] }
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
 foundation_macros = { workspace = true }
 clap = { workspace = true }
 futures-util.workspace = true

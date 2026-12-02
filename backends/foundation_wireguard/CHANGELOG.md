@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.11](https://github.com/ewe-studios/ewe_platform/compare/foundation_wireguard-v0.0.10...foundation_wireguard-v0.0.11) - 2026-12-02
+
+### Other
+
+- Align crate versions for public generated applications
+- Connect platform tests to their selected hosts
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+- Merge master into the combined task and browser work
+
 ## [0.0.10](https://github.com/ewe-studios/ewe_platform/compare/foundation_wireguard-v0.0.9...foundation_wireguard-v0.0.10) - 2026-11-24
 
 ### Added

@@ -1,6 +1,6 @@
 [package]
 name = "foundation_ui_runtime"
-version = "0.0.8"
+version = "0.0.9"
 autotests = false
 edition.workspace = true
 rust-version.workspace = true
@@ -17,7 +17,7 @@ action-server = []
 [dependencies]
 async-trait.workspace = true
 derive_more.workspace = true
-foundation_ui_traits = { path = "../foundation_ui_traits", version = "0.0.6" }
+foundation_ui_traits = { path = "../foundation_ui_traits", version = "0.0.7" }
 tracing = { workspace = true }
 foundation_macros = { workspace = true }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["std", "crypto-chacha"] }
@@ -31,7 +31,7 @@ rmp = { workspace = true }
 rmp-serde = { workspace = true }
 serde = { workspace = true }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
-foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.7" }
+foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.8" }
 serde_json = { workspace = true }
 
 [[test]]
@@ -43,5 +43,5 @@ workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 trybuild = { workspace = true }
-foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false }
-foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_auth = { path = "../foundation_auth", version = "0.0.18", default-features = false }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
