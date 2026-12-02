@@ -237,6 +237,7 @@ fi
 #[cfg(unix)]
 #[test]
 fn wrapper_invokes_rustdoc_through_a_response_file() {
+    use std::fmt::Write as _;
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
 
@@ -245,7 +246,7 @@ fn wrapper_invokes_rustdoc_through_a_response_file() {
     // A long vector, as a Windows doctest command line becomes.
     let mut expanded = String::from("--test\n--crate-name\nresponse_file_fixture\n");
     for index in 0..200 {
-        expanded.push_str(&format!("--cfg=doctest-{index}\n"));
+        writeln!(expanded, "--cfg=doctest-{index}").expect("write to a string");
     }
     std::fs::write(&argfile, &expanded).expect("argfile");
 
