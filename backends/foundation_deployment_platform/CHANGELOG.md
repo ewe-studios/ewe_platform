@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_platform-v0.1.8...foundation_deployment_platform-v0.1.9) - 2026-12-02
+
+### Added
+
+- *(deployment)* give a no-substrate sandbox its own provider id
+- *(sandbox)* register the libkrun driver and provider
+- *(sandbox)* add the programs, the RPC server and the Provider facade
+
+### Fixed
+
+- *(deployment-platform)* wait for the published Docker port in the macro tests
+- *(docker)* keep one Devices field in the create body
+
+### Other
+
+- *(deployment-platform)* run the Docker provider test with the daemon
+- Align crate versions for public generated applications
+- Merge spec77/f10-docker-driver
+- Merge spec77/f09-libkrun-driver
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+- Compile editable launch images and colors for native applications
+- Package browser applications and move build operations into Rust tasks
+- Merge master into the combined task and browser work
+
 ## [0.1.8](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_platform-v0.1.7...foundation_deployment_platform-v0.1.8) - 2026-11-24
 
 ### Added

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8](https://github.com/ewe-studios/ewe_platform/compare/foundation_platform-v0.0.7...foundation_platform-v0.0.8) - 2026-12-02
+
+### Other
+
+- Align crate versions for public generated applications
+- Connect platform tests to their selected hosts
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+- Package browser applications and move build operations into Rust tasks
+- Merge the Todo browser storage checkpoint
+- Merge master into the combined task and browser work
+- Start browser views through the shared application runtime
+- Submit pending Todo changes through shared host actions
+- Save task runner, browser build, and Todo migration progress
+- Merge the reviewed master checkpoint into the combined worktree
+- Checkpoint the unverified master merge for specification 69
+
 ## [0.0.7](https://github.com/ewe-studios/ewe_platform/compare/foundation_platform-v0.0.6...foundation_platform-v0.0.7) - 2026-11-24
 
 ### Added

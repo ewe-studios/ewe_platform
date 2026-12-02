@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.11](https://github.com/ewe-studios/ewe_platform/compare/foundation_ai-v0.0.10...foundation_ai-v0.0.11) - 2026-12-02
+
+### Added
+
+- *(durable)* trace the durable request paths
+- *(ai)* back the session log with durable streams
+
+### Fixed
+
+- *(ai)* read the model metadata body without blocking a worker
+- *(ai)* skip the optional model lookup on wasm
+- *(netio)* park the wasm SSE fetch on its promise
+
+### Other
+
+- Merge remote-tracking branch 'origin/fix/ws-wasm' into integration/workstreams
+- Merge remote-tracking branch 'origin/test/sse-coverage' into integration/spec92-final
+- Merge remote-tracking branch 'origin/master' into test/sse-coverage
+- Merge origin/master into test/sse-coverage
+- *(netio)* prove the wasm SSE promise wakes a parked valtron task
+- Merge master and retain native release safeguards
+- Merge master into resume/combined
+- Merge origin/master into spec-durable-streams
+- Merge origin/master into spec-durable-streams
+- *(foundation-ai)* prove the Session document behaviour
+- Merge master into the combined Todo and browser work
+
 ## [0.0.10](https://github.com/ewe-studios/ewe_platform/compare/foundation_ai-v0.0.9...foundation_ai-v0.0.10) - 2026-11-24
 
 ### Added

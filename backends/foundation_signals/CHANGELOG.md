@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8](https://github.com/ewe-studios/ewe_platform/compare/foundation_signals-v0.0.7...foundation_signals-v0.0.8) - 2026-12-02
+
+### Other
+
+- updated the following local packages: foundation_core, foundation_ui_traits
+
 - Add an optional native runtime for signals shared between threads.
 - Export SingleThreadedRuntime and preserve the existing Runtime alias.
 

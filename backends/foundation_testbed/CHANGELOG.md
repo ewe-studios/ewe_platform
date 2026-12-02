@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.10](https://github.com/ewe-studios/ewe_platform/compare/foundation_testbed-v0.0.9...foundation_testbed-v0.0.10) - 2026-12-02
+
+### Added
+
+- *(wasm)* split the netio wasm suite by runner
+- *(sandbox)* add the programs, the RPC server and the Provider facade
+
+### Fixed
+
+- *(testbed)* sort the Windows test import for the pinned rustfmt
+- gate the QEMU control path in foundation_testbed so Windows compiles
+- *(core)* stop absorbing Data::Retry in the byte wrapper
+
+### Other
+
+- Format the merged files and fix a stray brace in the sandbox file tests
+- Merge master into the specification closeout branch
+- Align crate versions for public generated applications
+- Connect platform tests to their selected hosts
+- Merge master into resume/combined
+- Restore the standalone browser UI runtime
+- Merge spec77/f05-firecracker-driver into master
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+- Package browser applications and move build operations into Rust tasks
+- Merge the Todo browser storage checkpoint
+- Merge master into the combined task and browser work
+
 ## [0.0.9](https://github.com/ewe-studios/ewe_platform/compare/foundation_testbed-v0.0.6...foundation_testbed-v0.0.9) - 2026-11-24
 
 ### Added

@@ -14,17 +14,17 @@ keywords = ["sandbox", "firecracker", "cloudflare", "rpc", "foundation"]
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The valtron stream traits and the executor bridges this crate names in its
 # driver and provider interfaces.
-foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
 # The monotonic instant and wall-clock types the injected clock returns.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
 # The platform error trace (`ErrorTrace`), so `SandboxResult` is one trace.
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 # The `#[service]` macro, re-exported by `foundation_connectrpc`.
-foundation_macros = { path = "../foundation_macros", version = "0.0.26" }
+foundation_macros = { path = "../foundation_macros", version = "0.0.27" }
 # `Secret` and `extract_bearer_token` (spec 86). The crate never defines a
 # second secret type. `default-features = false` keeps the database, JWT and
 # signed-secret providers out of this crate.
-foundation_auth = { path = "../foundation_auth", version = "0.0.17", default-features = false }
+foundation_auth = { path = "../foundation_auth", version = "0.0.18", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 async-trait = { workspace = true }
@@ -50,8 +50,8 @@ clap = { workspace = true, optional = true }
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # The control plane runs its tasks and its watchers on the shared thread pool.
 # The feature is native only: single-threaded wasm keeps the one-thread executor.
-foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["multi"] }
-foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.19", default-features = false, features = ["netio-core"] }
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
+foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", default-features = false, features = ["netio-core"] }
 # The platform HTTP client (`HttpClientBuilder`, `DynNetClient`) of the artifact
 # store, the control-plane client, the in-memory transport of the simulation
 # helpers and the client of the slave tests. The base set has no TLS: the
@@ -59,7 +59,7 @@ foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.19",
 # `artifacts` feature adds the TLS provider with `foundation_netio/ssl`. The
 # value is not optional: `foundation_http` (the two servers) already depends on
 # it on every native target.
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false, features = ["standard", "std", "wire-native", "multi"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["standard", "std", "wire-native", "multi"] }
 # The gzip decoder and the tar reader of the artifact store.
 flate2 = { version = "1", optional = true }
 tar = { version = "0.4", optional = true }
@@ -78,26 +78,26 @@ foundation_api_common = { workspace = true, optional = true }
 # C TLS library, so the static musl slave links without a C compiler. The value
 # is not optional: the control-plane server (`native::serve`) is part of the
 # `control` feature, and the slave server is part of `slave`.
-foundation_http = { path = "../foundation_http", version = "0.0.17", default-features = false, features = ["netio-core"] }
+foundation_http = { path = "../foundation_http", version = "0.0.18", default-features = false, features = ["netio-core"] }
 # The signal support of `agent-sandbox run` (feature 06) and the fd readiness of
 # the slave (feature 01). The `signal` feature is also the platform handle that
 # `agent-sandbox` parks on; `fd` is added by the `slave` feature.
-foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.17", default-features = false, features = ["signal"], optional = true }
+foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.18", default-features = false, features = ["signal"], optional = true }
 # The `Provider` trait and its identifier types (feature 06). The trait stays in
 # the deployment crate; only the sandbox facade lives here (decision D1).
 foundation_deployment_platform = { path = "../foundation_deployment_platform", version = "0.1.9", optional = true }
 # The Docker Engine API client, its generated types and its streamed bodies
 # (feature 10). The driver uses them as they are; it adds no request body of its
 # own (invariant I9).
-foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.1.8", default-features = false, features = ["docker"], optional = true }
+foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.1.9", default-features = false, features = ["docker"], optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 # The Connect client transport (`H1Transport`) and the shared HTTP types.
 # `wasm-fetch` adds the browser/Worker fetch client that `H1Transport` needs on
 # wasm; the Cloudflare build is the only wasm consumer of this crate.
-foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.19", default-features = false, features = ["wasm-fetch"] }
+foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", default-features = false, features = ["wasm-fetch"] }
 # The `NetClient` seam that the container port and the Durable Object stub use.
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false, features = ["standard", "std", "wire-native"], optional = true }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["standard", "std", "wire-native"], optional = true }
 # The Rust Workers bindings (`worker::Container`, `worker::Storage`, ...).
 # Issue #880 tracks the workspace entry; this crate names the version alone
 # until then.
@@ -108,7 +108,7 @@ worker = { version = "0.8.7", optional = true }
 # runs it, and a crate built without that feature needs no build step.
 [build-dependencies.foundation_codegentools]
 path = "../foundation_codegentools"
-version = "0.1.8"
+version = "0.1.9"
 optional = true
 
 [dev-dependencies]
@@ -119,10 +119,10 @@ proptest = { workspace = true }
 flate2 = { workspace = true }
 # The streamed bodies of the Docker driver tests (feature 10): the fake Engine
 # answer is a `ByteStream` or a `JsonLinesStream` over a fixed body.
-foundation_deployment = { path = "../foundation_deployment", version = "0.0.7" }
+foundation_deployment = { path = "../foundation_deployment", version = "0.0.8" }
 # `SimulatedClock` for the deterministic identifier test. The feature is
 # test-only; it adds no code to the library build.
-foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["test-clock"] }
 
 # The process control of the native side effects: `prctl` for the parent-death
 # signal and `kill` for a signal and a liveness check. The slave also uses it for
@@ -136,7 +136,7 @@ libc = "0.2"
 [target.'cfg(target_os = "linux")'.dependencies]
 # The shared reactor and fd readiness: every pipe is non-blocking and parks an
 # async task until it is ready.
-foundation_reactor = { path = "../foundation_reactor", version = "0.0.6", optional = true }
+foundation_reactor = { path = "../foundation_reactor", version = "0.0.7", optional = true }
 # `fork`, `execve`, `mount`, `signalfd`, `openat2` and the other system calls.
 libc = { version = "0.2", optional = true }
 

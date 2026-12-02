@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11](https://github.com/ewe-studios/ewe_platform/compare/foundation_keychain-v0.1.10...foundation_keychain-v0.1.11) - 2026-12-02
+
+### Other
+
+- group the Cloudflare crates under backends/cloudflare
+- Align crate versions for public generated applications
+- Merge master and retain native release safeguards
+- Merge master into resume/combined
+- Bound legacy Todo records before WebAssembly reads
+- Build Todo with local libsql storage
+- Merge spec77/f05-firecracker-driver into master
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+
 ## [0.1.10](https://github.com/ewe-studios/ewe_platform/compare/foundation_keychain-v0.1.7...foundation_keychain-v0.1.10) - 2026-11-24
 
 ### Added

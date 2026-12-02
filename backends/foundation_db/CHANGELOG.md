@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.14](https://github.com/ewe-studios/ewe_platform/compare/foundation_db-v0.0.13...foundation_db-v0.0.14) - 2026-12-02
+
+### Other
+
+- group the Cloudflare crates under backends/cloudflare
+- Format the Cloudflare WebAssembly test
+
 ## [0.0.10](https://github.com/ewe-studios/ewe_platform/compare/foundation_db-v0.0.9...foundation_db-v0.0.10) - 2026-11-24
 
 ### Added

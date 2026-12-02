@@ -1,6 +1,6 @@
 [package]
 name = "foundation_connectrpc"
-version = "0.0.19"
+version = "0.0.20"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ description = "ConnectRPC for the EWE platform — Connect/gRPC/gRPC-Web on foun
 keywords = ["connectrpc", "grpc", "rpc", "foundation"]
 
 [dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The instant type the injected clock returns. On every native target this is
 # `std::time::Instant`; on JS wasm it is the host-clock instant, so a call
@@ -42,17 +42,17 @@ brotli = { version = "8", optional = true }
 # The defaults are off so a consumer that must not link a C TLS library (the
 # static musl slave) can leave them off. The `netio-defaults` feature restores
 # them and is part of `rpc`, so every existing consumer keeps today's set.
-foundation_http = { path = "../foundation_http", version = "0.0.17", default-features = false }
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false }
+foundation_http = { path = "../foundation_http", version = "0.0.18", default-features = false }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }
 # The H2 client dials without blocking a valtron worker (feature 127):
 # `socket2` creates the TCP socket, sets it non-blocking and starts `connect(2)`.
 socket2 = "0.6"
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_http = { path = "../foundation_http", version = "0.0.17", default-features = false, features = ["wasm"] }
+foundation_http = { path = "../foundation_http", version = "0.0.18", default-features = false, features = ["wasm"] }
 # The fetch client is optional on wasm: the owned-harness test package turns it
 # off to build a module with no wasm-bindgen glue (spec 88 feature 03, T7).
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }
 # The streaming response sink holds a JS `Response` behind a `SendWrapper`.
 # Only the `wasm-fetch` build compiles it, so the dependency is optional and
 # that feature enables it. A wasm `rpc` build stays free of wasm-bindgen glue
@@ -63,12 +63,12 @@ web-sys = { workspace = true, features = ["Response"], optional = true }
 libc = "0.2"
 # The shared reactor parks the HTTP/1.1 server's connection driver on socket
 # readiness (`FdReadiness`), replacing the old per-request `poll(2)`/`block_on`.
-foundation_reactor = { path = "../foundation_reactor", version = "0.0.6" }
+foundation_reactor = { path = "../foundation_reactor", version = "0.0.7" }
 
 [dev-dependencies]
 # `test-clock` provides `SimulatedClock`, so a test can prove that a call
 # deadline follows the injected clock.
-foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["test-clock"] }
 foundation_wireguard = { path = "../foundation_wireguard" }
 foundation_errstacks = { path = "../foundation_errstacks", features = ["to_structured"] }
 serde_json = { workspace = true }

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_hetzner-v0.1.6...foundation_deployment_hetzner-v0.1.7) - 2026-12-02
+
+### Other
+
+- Align crate versions for public generated applications
+- Inherit the database version in deployment and vector crates
+- Build Todo with local libsql storage
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+- Merge the Todo browser storage checkpoint
+- Merge master into the combined task and browser work
+- Add browser key-value storage and verify concurrent writes
+- Align local package requirements and example lockfiles after the merge
+- Merge current master into the Foundation UI branch
+
 ## [0.1.6](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_hetzner-v0.1.5...foundation_deployment_hetzner-v0.1.6) - 2026-11-24
 
 ### Added

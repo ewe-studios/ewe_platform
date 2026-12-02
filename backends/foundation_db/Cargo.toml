@@ -1,6 +1,6 @@
 [package]
 name = "foundation_db"
-version = "0.0.13"
+version = "0.0.14"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -12,7 +12,7 @@ keywords = ["database", "storage", "turso", "foundation"]
 [dependencies]
 # -- Workspace dependencies
 # Multi-threaded support is optional - enable with `multi` feature
-foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["std"] }
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["std"] }
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["crypto-chacha"] }
 # `embed_migrations!` and `embed_migration_layout!` are re-exported from here.
@@ -63,8 +63,8 @@ worker = { version = "0.8.3", optional = true, default-features = false, feature
 # default set enable it, so a consumer that must not link a C TLS library, such
 # as the static musl slave, keeps it off.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_netio = { path = "../foundation_netio", version = "0.0.19", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
-foundation_cloudflare_types = { path = "../cloudflare/types", version = "0.1.4" }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
+foundation_cloudflare_types = { path = "../cloudflare/types", version = "0.1.5" }
 async-stream = "0.3"
 # Connection gate for the single-connection SQL stores (already in the tree via foundation_netio).
 async-lock = "3"
@@ -89,7 +89,7 @@ libc = "0.2"
 foundation_db = { path = ".", features = ["test-hooks", "testing"] }
 # `test-clock` provides `SimulatedClock`, so a test proves that a stored row
 # carries the simulated `created_at`, not the real time.
-foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["std", "multi", "test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["std", "multi", "test-clock"] }
 # The migration tests read directories through `MemoryFs`.
 # Keep this path-only edge out of the published archive.
 # The native package already depends on this database package.

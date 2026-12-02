@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_docker-v0.1.8...foundation_deployment_docker-v0.1.9) - 2026-12-02
+
+### Added
+
+- *(kms)* speak Google Cloud KMS over gRPC
+
+### Other
+
+- Align crate versions for public generated applications
+- Merge master into resume/combined
+- Merge remote-tracking branch 'origin/feat/kms-grpc' into integration/spec92-closure
+- Merge spec77/f05-firecracker-driver into master
+- Merge spec77/f04-firecracker-api-client into master
+- Merge master (Foundation UI v2, foundation_ci) into feature 04
+- Merge master into the combined Todo and browser work
+- Package browser applications and move build operations into Rust tasks
+- Merge the Todo browser storage checkpoint
+- Merge master into the combined task and browser work
+- Add browser key-value storage and verify concurrent writes
+- Merge current master into the Foundation UI branch
+
 ## [0.1.8](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_docker-v0.1.7...foundation_deployment_docker-v0.1.8) - 2026-11-24
 
 ### Added
