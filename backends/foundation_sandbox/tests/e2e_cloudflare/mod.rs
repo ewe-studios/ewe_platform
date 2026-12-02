@@ -638,8 +638,6 @@ fn e2e_cloudflare_two_sandboxes() {
         // A write does not make missing parent directories. The relative path
         // joins the workdir, so `/workspace/tmp` must exist first (issue #1154).
         if skip_local_container_binding("e2e_cloudflare_two_sandboxes") {
-            let _ = first.stop().await;
-            let _ = second.stop().await;
             return;
         }
         let Some(_) = or_skip(
@@ -824,8 +822,6 @@ fn e2e_cloudflare_versions() {
         );
         assert_eq!(second_slave.slave_version, worker_version);
         if skip_local_container_binding("e2e_cloudflare_versions") {
-            let _ = first.stop().await;
-            let _ = second.stop().await;
             return;
         }
         first.stop().await.expect("the first stop");
@@ -849,7 +845,6 @@ fn e2e_cloudflare_model_sandbox() {
         let after = docker_containers().len();
         assert_eq!(before, after, "a model sandbox starts no container");
         if skip_local_container_binding("e2e_cloudflare_model_sandbox") {
-            let _ = sandbox.stop().await;
             return;
         }
         let turn = sandbox
