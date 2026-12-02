@@ -33,3 +33,5 @@ Company access and application sign-in have different success checks. Company ac
 A verified company identity can support both an allowed report request and a denied report request. Company policy determines the result.
 
 An account link lets sign-in methods change independently of the permissions a company gives its member.
+
+The company access scenario starts with an established platform owner and an existing company. Its starting conditions depend on earlier outcomes.

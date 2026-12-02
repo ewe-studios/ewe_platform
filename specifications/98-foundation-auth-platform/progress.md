@@ -36,3 +36,5 @@ The longer-term goals now include enterprise security and compliance.
 The company access research now explains OpenID Connect, delegated access, and company permission decisions.
 
 The company access note now starts with the decision about shared sign-in and company control of reports.
+
+The owner identifies a missing platform story. Its scope awaits discussion before work continues on company access.
