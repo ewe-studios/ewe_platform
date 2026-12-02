@@ -98,12 +98,12 @@ The existing `UpstreamAuthSessionStore::take` takes `&Ctx` per call, and `social
 The existing DO key-value adapter inherits a read-then-delete fallback and lacks atomic insert-if-absent. It needs both operations before it can serve the generic adapter. The database itself can support the dedicated SQL option. Workers key-value storage lacks the atomic operations. [Key-value contract](../../../backends/foundation_db/src/core/storage_provider.rs) · [DO store](../../../backends/foundation_db/src/core/do_sql.rs) · [D1 implementation](../../../backends/foundation_db/src/wasm/wasm_storage/d1_wasm.rs)
 
 - Only one caller claims a state. A duplicate insert cannot replace its payload.
-- Use the injected wall clock and an overflow-safe deadline. Confirm the expiry boundary during interface review.
-- A claim that finds an expired record denies use and consumes the record. Background deletion may cause the same callback to see an absent record.
+- Configure the pending record lifetime. At creation, use the injected wall clock and the lifetime to calculate and store an overflow-safe deadline.
+- Consume the record only when the injected clock is before the stored deadline. Deny consumption at or after the deadline, even before cleanup.
 - Keep failure details internal. Missing, expired and replayed states can share one invalid-state response. Report datastore and decoding failures as internal failures.
 - If a claim may have committed before failure, require a new login. Never recreate the claimed record after a failed provider exchange.
-- Cleanup remains idempotent. A cleanup operation uses a backend TTL or a conditional delete to avoid removing a newer record.
+- Each backend chooses how to clean up expired records. Cleanup remains idempotent.
 
-The owner selects a new asynchronous trait and five interchangeable implementations: memory, D1, Durable Object SQLite, libSQL, and Turso. Interface details and cleanup policy remain open for discovery. [Runtime acceptance](05-runtime-acceptance.md)
+The owner selects a new asynchronous trait and five interchangeable implementations: memory, D1, Durable Object SQLite, libSQL, and Turso. Other interface details remain open for discovery. [Runtime acceptance](05-runtime-acceptance.md)
 
-Use one shared test-first behavior suite across the five implementations. Cover creation without replacement, single-caller consumption, expiry, idempotent discard, account-boundary isolation, and persistence after restart. Native and Workers runners supply runtime-specific drivers. Keep assertions in the shared suite.
+Use one shared test-first behavior suite across the five implementations. Cover creation without replacement, single-caller consumption, expiry, idempotent discard, account-boundary isolation, and persistence after restart. Native and Workers runners supply runtime-specific drivers. Keep assertions in the shared suite. For each backend, test immediately before, exactly at, and after the deadline with cleanup disabled.

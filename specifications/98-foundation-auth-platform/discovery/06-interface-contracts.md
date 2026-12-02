@@ -2,14 +2,14 @@
 
 ## Purpose
 
-The issuer exposes HTTP operations and may expose ConnectRPC operations. This page records local generation examples and options for the owner. It does not select a source or add launch gates.
+The platform supports web operations described by OpenAPI and operations exposed through Protocol Buffers (Protobuf) and ConnectRPC. This page separates those public interfaces from internal authoring and generation choices. It does not select a canonical source or add launch gates.
 
 ## Glossary
 
 | Term | Meaning |
 | --- | --- |
 | OpenAPI Specification (OpenAPI) | A format that describes HTTP operations and data. |
-| Protocol Buffers (Protobuf) | A format for defining messages and services. |
+| Protobuf | A format for defining messages and services. |
 | ConnectRPC | A remote procedure call protocol that uses Protobuf service definitions. |
 | HTTP | Hypertext Transfer Protocol, used for web requests and responses. |
 
@@ -21,7 +21,20 @@ The server receives its SQL store, key-value cache, and host context through `Ha
 
 The crate exports cross-platform clients for discovery, upstream identity, UserInfo, and token introspection. See [crate exports](../../../backends/foundation_auth/src/lib.rs#L67-L95). These client helpers do not show ConnectRPC service generation.
 
-## Local generation examples
+## Public interface support
+
+The public platform supports both of these interface forms:
+
+- Web operations have OpenAPI descriptions. OpenAPI is the public description of the web interface.
+- ConnectRPC operations use Protobuf service definitions and the ConnectRPC protocol.
+
+The exact operations exposed by each interface remain to be specified. The interfaces do not need identical route coverage. A web operation may remain HTTP-only, and a ConnectRPC operation may have no matching web operation.
+
+Standard OIDC discovery, redirects, authorization, token exchange, UserInfo, introspection, device authorization, callbacks, and key publication keep their standard HTTP behavior. Adding ConnectRPC support does not change or replace those endpoints.
+
+## Internal authoring and generation examples
+
+Public support for both interfaces does not select how the repository authors or generates their descriptions. The following are local implementation examples, not a decision about the canonical source.
 
 ### OpenAPI
 
@@ -37,34 +50,32 @@ The crate build script compiles a Protobuf file, reads its service descriptor, a
 
 This is evidence that Protobuf can define ConnectRPC services in this repository. The inspected code does not show generation of OpenAPI descriptions from those services.
 
-## Options for the owner
+## Internal authoring options
 
-The canonical source remains undecided. The following are options to assess, not requirements:
+The canonical source remains undecided. These are internal authoring options. Each can support the public interfaces above, but none is selected:
 
 | Option | What local evidence supports it | Question to resolve |
 | --- | --- | --- |
-| OpenAPI as source | The OpenAPI pipeline generates typed Rust artifacts and directly describes HTTP operations. | How should ConnectRPC services and standard OIDC redirects map from OpenAPI? |
-| Protobuf as source | ConnectRPC generation produces typed clients and service registration from Protobuf. | How should OpenAPI descriptions and standard OIDC HTTP routes map from Protobuf? |
-| Separate HTTP and RPC descriptions | Both existing generators can own their respective wire formats. | What review or tooling will keep operation meaning and data shapes aligned? |
+| OpenAPI as internal source | The OpenAPI pipeline generates typed Rust artifacts and directly describes HTTP operations. | What internal representation or hand-maintained Protobuf definitions will support ConnectRPC? |
+| Protobuf as internal source | ConnectRPC generation produces typed clients and service registration from Protobuf. | What internal representation or hand-maintained OpenAPI descriptions will support web operations? |
+| Separate internal descriptions | Both existing generators can own their respective wire formats. | What review or tooling will keep shared operation meaning and data shapes aligned? |
 
-The owner can also decide that some operations belong only to HTTP and others may use both surfaces. Standard OIDC redirects, discovery, token exchange, UserInfo, and key publication remain HTTP behavior.
-
-If the owner selects generated contracts, useful design questions include which artifacts to check in, how to review generated diffs, and how to detect stale outputs. These are options for the feature plan; this page adds no required generation or continuous integration (CI) rule.
+The owner can select which operations appear on each public interface. Supporting both interfaces does not require duplicating every operation. Decisions about generated artifacts, checked-in output, and stale-output checks belong in a later feature plan. This page adds no required generation or continuous integration rule.
 
 ## Shared behavior
 
-Whichever option the owner selects, both surfaces should call the same issuer rules and storage operations. This avoids separate identity, proof, session, or authorization behavior.
+Where both interfaces expose the same operation, they should call the same issuer rules and storage operations. This keeps identity, proof, session, and authorization behavior consistent.
 
 ```mermaid
 flowchart LR
-    Decision[Owner selects contract approach] --> HTTP[HTTP and OpenAPI surface]
-    Decision --> RPC[Protobuf and ConnectRPC surface]
-    HTTP --> Rules[Shared issuer rules]
+    Public[Public interface support] --> HTTP[Web operations described by OpenAPI]
+    Public --> RPC[Operations exposed through Protobuf and ConnectRPC]
+    HTTP --> Rules[Shared issuer rules where operations overlap]
     RPC --> Rules
     Rules --> Store[(Injected SQL and key-value storage)]
 ```
 
-The diagram shows the two possible client surfaces using shared issuer behavior.
+The diagram shows two supported public interfaces and shared behavior where operations overlap.
 
 ## Historical evidence
 

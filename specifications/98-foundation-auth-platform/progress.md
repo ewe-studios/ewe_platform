@@ -19,3 +19,7 @@ Discovery assigns provider operations to `foundation_db` and the generic authent
 The owner confirms constructor injection for the pending sign-in store. Its three asynchronous operations use the stored context.
 
 A Company Admin can invite ordinary members and view linked sign-in methods within their company. Only the SuperAdmin grants or revokes roles.
+
+The owner confirms support for both OpenAPI and Protocol Buffers through ConnectRPC. The generation direction remains open.
+
+The discovery index links the decisions on pending sign-in expiry, company administration, and public interface support.

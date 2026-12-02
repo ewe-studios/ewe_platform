@@ -17,3 +17,5 @@ The repository owns read continuity. The D1 adapter interprets the bookmark. App
 The social callback already passes its stored context to the current store. Constructor injection removes that repeated argument. [Storage discovery](discovery/04-runtime-and-storage.md)
 
 Company invitations grant ordinary membership. Role grants and revocations require the sole SuperAdmin. [Company authority](discovery/02-ownership-and-tenancy.md)
+
+Supporting two public interfaces leaves the choice of source format open. Both interfaces use the same authorization rules.
