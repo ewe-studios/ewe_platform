@@ -118,6 +118,18 @@ async fn create(control: &SandboxRpcClient, what: &str) -> Option<SandboxHandle>
     }
 }
 
+/// Runs one call, and returns `None` when it hits the local port limit.
+///
+/// Another error panics with the layer that failed. A caller that gets `None`
+/// returns from the test after the reason is printed.
+fn or_skip<T>(what: &str, result: Result<T, ErrorTrace<SandboxError>>) -> Option<T> {
+    match result {
+        Ok(value) => Some(value),
+        Err(error) if skip_cross_durable_object(what, &error) => None,
+        Err(error) => panic!("{what}: {}", error.current_context()),
+    }
+}
+
 /// Whether an error is the named variant.
 fn is(error: &ErrorTrace<SandboxError>, predicate: impl Fn(&SandboxError) -> bool) -> bool {
     predicate(error.current_context())
@@ -218,6 +230,9 @@ fn raw_request(
     }
     .expect("the request URL");
     let mut builder = builder.header(SimpleHeader::CONTENT_TYPE, content_type);
+    // The product path may answer gzip when the client does not say otherwise.
+    // Ask for identity so the body parses as the JSON it is (#1517).
+    builder = builder.header(SimpleHeader::ACCEPT_ENCODING, "identity");
     if let Some(token) = token {
         builder = builder.header(SimpleHeader::AUTHORIZATION, format!("Bearer {token}"));
     }
@@ -340,24 +355,38 @@ fn e2e_cf_product_acceptance() {
         };
 
         // Run a command.
-        let hello = sandbox
-            .run(SandboxCommand::new(["echo", "hello"]))
-            .await
-            .expect("the command");
+        let hello = or_skip(
+            "e2e_cf_product_acceptance",
+            sandbox.run(SandboxCommand::new(["echo", "hello"])).await,
+        );
+        let Some(hello) = hello else {
+            let _ = sandbox.stop().await;
+            return;
+        };
         assert_eq!(hello.stdout, b"hello\n");
         assert_eq!(hello.status.exit_code(), Some(0));
 
         // The exit code arrives.
-        let failed = sandbox
-            .run(SandboxCommand::new(["sh", "-c", "exit 7"]))
-            .await
-            .expect("the command");
+        let failed = or_skip(
+            "e2e_cf_product_acceptance",
+            sandbox
+                .run(SandboxCommand::new(["sh", "-c", "exit 7"]))
+                .await,
+        );
+        let Some(failed) = failed else {
+            let _ = sandbox.stop().await;
+            return;
+        };
         assert_eq!(failed.status.exit_code(), Some(7));
 
         // Input reaches the program.
         let mut command = SandboxCommand::new(["cat"]);
         command.stdin = StdinMode::Piped;
-        let mut exec = sandbox.exec(command).await.expect("the command starts");
+        let exec = or_skip("e2e_cf_product_acceptance", sandbox.exec(command).await);
+        let Some(mut exec) = exec else {
+            let _ = sandbox.stop().await;
+            return;
+        };
         let mut stdin = exec.stdin().expect("the piped input");
         stdin.write(b"hello").await.expect("the input write");
         stdin.close().await.expect("the input close");
@@ -430,14 +459,20 @@ fn e2e_cf_product_shim_intact() {
         let Some(sandbox) = create(&control, "the create").await else {
             return;
         };
-        let present = sandbox
-            .run(SandboxCommand::new([
-                "/usr/bin/test",
-                "-x",
-                "/usr/local/bin/sandbox-shim",
-            ]))
-            .await
-            .expect("the test command");
+        let present = or_skip(
+            "e2e_cf_product_shim_intact",
+            sandbox
+                .run(SandboxCommand::new([
+                    "/usr/bin/test",
+                    "-x",
+                    "/usr/local/bin/sandbox-shim",
+                ]))
+                .await,
+        );
+        let Some(present) = present else {
+            let _ = sandbox.stop().await;
+            return;
+        };
         assert_eq!(present.status.exit_code(), Some(0));
         let data = read_all(&sandbox, "/usr/local/bin/sandbox-shim").await;
         let actual = sha256_hex(&data).expect("a SHA-256 program on the host");
@@ -457,10 +492,16 @@ fn e2e_cf_product_pid1_is_slave() {
         let Some(sandbox) = create(&control, "the create").await else {
             return;
         };
-        let ps = sandbox
-            .run(SandboxCommand::new(["/bin/ps", "-o", "args=", "-p", "1"]))
-            .await
-            .expect("the ps command");
+        let ps = or_skip(
+            "e2e_cf_product_pid1_is_slave",
+            sandbox
+                .run(SandboxCommand::new(["/bin/ps", "-o", "args=", "-p", "1"]))
+                .await,
+        );
+        let Some(ps) = ps else {
+            let _ = sandbox.stop().await;
+            return;
+        };
         // A small base system may have no `ps`. `/proc/1/cmdline` gives the
         // same answer.
         let args = if ps.status.exit_code() == Some(0) && !ps.stdout.is_empty() {
