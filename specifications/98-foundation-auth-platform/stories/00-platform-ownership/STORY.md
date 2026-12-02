@@ -6,6 +6,8 @@ The marketplace is the platform in this example. The platform owner runs the mar
 A market provider can register and create a market. The provider signs in to perform actions on their own shop.
 The marketplace checks whether the provider may perform each requested action. Access to one shop gives no access to another shop's information.
 
+**Open question.** How does the owner use the words “market” and “shop” in this example?
+
 ## Owner's outcome
 
 As the person who sets up the marketplace, I want to become its sole owner.

@@ -68,7 +68,11 @@ This file contains project rules. The shared agent configuration is in `.agents/
 
     Start a story when the owner begins discussing that specific outcome. Record each answer as the shared understanding develops.
     A brief mention leaves a possible scope in the goal. Ask about unclear terms before building on them.
-    Settle the story together after resolving every known question in scope. Story files and research record work that has taken place.
+    Keep each idea, goal, story, and scenario open until you and the owner agree on its meaning and intended outcome.
+    If either person has a question that affects that understanding, record it with the item.
+    Ask the owner one open question at a time. Update the item as you resolve each question together.
+    Reopen an item if a later discussion reveals a gap in that understanding.
+    Story files and research record work that has taken place.
 
     When a question reveals a missing prerequisite, tell the owner what the current story assumes.
     Pause that story. Ask one question at a time until the owner confirms the missing outcome.

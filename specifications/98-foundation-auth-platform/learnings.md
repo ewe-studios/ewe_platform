@@ -43,3 +43,5 @@ The person who requests an invitation and the person who accepts it have differe
 The word “platform” needs a shared meaning before it can define what a person owns.
 
 The owner uses “platform” for the marketplace. The marketplace uses the shared sign-in service.
+
+Knowing what “platform” means leaves a separate question about the meaning of “market” and “shop.”
