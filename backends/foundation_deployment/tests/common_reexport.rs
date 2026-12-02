@@ -22,7 +22,8 @@ fn common_reexport_is_same_type() {
     let from_deployment: deployment_common::BodyLimits = deployment_common::BodyLimits::default();
     let _: foundation_api_common::BodyLimits = from_deployment;
 
-    let _empty: foundation_api_common::Empty = deployment_common::Empty {
+    let empty: foundation_api_common::Empty = deployment_common::Empty {
         data: std::collections::HashMap::new(),
     };
+    assert!(empty.data.is_empty());
 }

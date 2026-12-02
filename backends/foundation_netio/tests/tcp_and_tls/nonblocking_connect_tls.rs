@@ -214,6 +214,9 @@ impl FullBacklogListener {
 /// Two connects saturate the two task workers: a blocking connect on each leaves
 /// no worker for the ticker. With readiness parking both connects free their
 /// workers, so the ticker keeps ticking and each connect ends at the deadline.
+/// The threshold is far below the ideal 200 ticks because 10 ms timers oversleep
+/// on macOS runners. A held worker still gives near zero ticks, so the test keeps
+/// its signal.
 #[valtron_test(seed = 30_001, threads = 4, timeout = 60_000)]
 fn connect_to_blackhole_does_not_hold_a_worker() {
     // A local listener whose accept queue is full never answers a new connect:
@@ -261,7 +264,7 @@ fn connect_to_blackhole_does_not_hold_a_worker() {
 
     let tick_count = ticks.load(Ordering::SeqCst);
     assert!(
-        tick_count >= 150,
+        tick_count >= 50,
         "the ticker ran only {tick_count} times in {elapsed:?}: a connect held a worker"
     );
     assert!(
@@ -341,6 +344,8 @@ mod tls {
 
     /// A slow server stalls 500 ms before answering the `ClientHello`. The client
     /// must park (not hold a worker) and still finish the handshake.
+    /// The threshold is far below the ideal tick count because 10 ms timers
+    /// oversleep on macOS runners. A held worker still gives near zero ticks.
     #[valtron_test(seed = 30_003, threads = 4, timeout = 60_000)]
     fn tls_handshake_waits_on_slow_server() {
         let acceptor =
@@ -407,7 +412,7 @@ mod tls {
         );
         let tick_count = ticks.load(Ordering::SeqCst);
         assert!(
-            tick_count >= 20,
+            tick_count >= 5,
             "the ticker ran only {tick_count} times during a 500 ms handshake"
         );
     }

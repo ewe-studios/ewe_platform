@@ -5,16 +5,14 @@
 //! makes that a failure. `infrastructure/sandbox_worker/test/run.sh` starts
 //! `wrangler dev` and sets both variables.
 //!
-//! Three tests keep two containers in one Worker: `e2e_cloudflare_list`,
-//! `e2e_cloudflare_two_sandboxes` and `e2e_cloudflare_versions`. Issue #1221
-//! tracks them, and the default run skips them with that reason so that the
-//! local job stays clean. Run them with the `dual-container` feature:
+//! One Durable Object may not perform input/output for another in the local
+//! runtime. It refuses the storage delete of the index entry (I/O type
+//! `ActorCacheInterface`) and the port of a second container (I/O type
+//! `TcpPortState`). Issue #1409 and issue #1221 track this limit.
 //!
-//! ```text
-//! cargo test -p foundation_sandbox \
-//!   --features "testing cloudflare dual-container" --profile uat \
-//!   --test mod e2e_cloudflare
-//! ```
+//! [`crate::cloudflare_limit::skip_cross_durable_object`] is the one rule that
+//! skips such a test. It prints the limit and both issues, and every other
+//! error still fails the test. Remove the rule when both issues close.
 
 use std::future::Future;
 use std::process::Command;
@@ -41,6 +39,8 @@ use foundation_sandbox::shared::rpc::ContainerServiceClient;
 use foundation_sandbox::shared::spec::{NetworkMode, RootFs, SandboxSpec};
 use foundation_sandbox::shared::Secret;
 use futures::StreamExt;
+
+use crate::cloudflare_limit::skip_cross_durable_object;
 
 /// The tools that the container tests need.
 const DOCKER: &str = "docker";
@@ -84,25 +84,21 @@ fn skip(name: &str) -> bool {
     true
 }
 
-/// Prints the reason and returns `true` when this run may not keep two
-/// containers in one Worker.
+/// Runs one call, and returns `None` when it hits the cross-Durable-Object
+/// limit.
 ///
-/// Issue #1221 tracks the tests that start a second container in one Worker.
-/// The local runtime refuses a port that another Durable Object made, with
-/// "I/O type: `TcpPortState`". That text becomes
-/// `SandboxError::LocalContainerPortLimit`, not a retryable error. A run with
-/// the `dual-container` feature opts in; every other run skips the test and
-/// keeps the local end-to-end run clean.
-fn skip_without_dual_container(name: &str) -> bool {
-    if cfg!(feature = "dual-container") {
-        return false;
+/// Another error panics with the layer that failed. A caller that gets `None`
+/// returns from the test after the reason is printed.
+fn or_skip<T>(what: &str, result: Result<T, ErrorTrace<SandboxError>>) -> Option<T> {
+    match result {
+        Ok(value) => Some(value),
+        Err(error) if skip_cross_durable_object(what, &error) => None,
+        Err(error) => panic!(
+            "{what}: {} [layer: {}]",
+            error.current_context(),
+            error_layer(&error)
+        ),
     }
-    println!(
-        "{name}: needs two containers in one Worker; the local runtime refuses the port of the \
-         second one with `TcpPortState` (issue #1221); build with the dual-container feature to \
-         run it; this test returns"
-    );
-    true
 }
 
 /// Prints the reason and returns `true` when a tool is absent.
@@ -166,13 +162,22 @@ fn error_layer(error: &ErrorTrace<SandboxError>) -> &'static str {
 }
 
 /// Creates one sandbox and names the failing layer in the panic message.
-async fn create(control: &SandboxRpcClient, spec: SandboxSpec, what: &str) -> SandboxHandle {
+///
+/// It returns `None` when the local runtime refuses the create because one
+/// Durable Object would touch another's storage. The test then returns, after
+/// the reason is printed.
+async fn create(
+    control: &SandboxRpcClient,
+    spec: SandboxSpec,
+    what: &str,
+) -> Option<SandboxHandle> {
     // Capture the wire form before `create` moves the spec, so an InvalidSpec
     // rejection names the exact value that the Worker received.
     let spec_json =
         serde_json::to_string(&spec).unwrap_or_else(|error| format!("<not serializable: {error}>"));
     match SandboxProvider::create(control, spec).await {
-        Ok(sandbox) => sandbox,
+        Ok(sandbox) => Some(sandbox),
+        Err(error) if skip_cross_durable_object(what, &error) => None,
         Err(error) => {
             if matches!(error.current_context(), SandboxError::InvalidSpec { .. }) {
                 panic!(
@@ -380,7 +385,9 @@ fn e2e_cloudflare_container_route() {
     }
     run(async {
         let control = client(Some(&token()));
-        let sandbox = create(&control, container_spec(), "the create").await;
+        let Some(sandbox) = create(&control, container_spec(), "the create").await else {
+            return;
+        };
         let response = container_get(sandbox.id().to_string()).await;
         assert!(
             response.container.is_some(),
@@ -398,7 +405,9 @@ fn e2e_cloudflare_acceptance() {
     }
     run(async {
         let control = client(Some(&token()));
-        let sandbox = create(&control, container_spec(), "the create").await;
+        let Some(sandbox) = create(&control, container_spec(), "the create").await else {
+            return;
+        };
         let hello = sandbox
             .run(SandboxCommand::new(["echo", "hello"]))
             .await
@@ -492,13 +501,20 @@ fn e2e_cloudflare_bad_id() {
 /// `List` shows live sandboxes only (I6).
 #[test]
 fn e2e_cloudflare_list() {
-    if skip("e2e_cloudflare_list") || skip_without_dual_container("e2e_cloudflare_list") {
+    if skip("e2e_cloudflare_list") {
         return;
     }
     run(async {
         let control = client(Some(&token()));
-        let first = create(&control, container_spec(), "the first create").await;
-        let second = create(&control, container_spec(), "the second create").await;
+        let Some(first) = create(&control, container_spec(), "the first create").await else {
+            return;
+        };
+        let Some(second) = create(&control, container_spec(), "the second create").await else {
+            if let Err(error) = first.stop().await {
+                eprintln!("the first stop after the skip: {error}");
+            }
+            return;
+        };
         let first_id = first.id().to_string();
         let second_id = second.id().to_string();
         first.stop().await.expect("the first stop");
@@ -517,7 +533,9 @@ fn e2e_cloudflare_stale_index() {
     }
     run(async {
         let control = client(Some(&token()));
-        let sandbox = create(&control, container_spec(), "the create").await;
+        let Some(sandbox) = create(&control, container_spec(), "the create").await else {
+            return;
+        };
         let id = sandbox.id().to_string();
         let Some(container) = docker_containers().first().cloned() else {
             println!(
@@ -565,7 +583,9 @@ fn index_put_delete_list() {
     run(async {
         // The effect of the internal paths through the public calls.
         let control = client(Some(&token()));
-        let sandbox = create(&control, container_spec(), "the create").await;
+        let Some(sandbox) = create(&control, container_spec(), "the create").await else {
+            return;
+        };
         let id = sandbox.id().to_string();
         assert!(list(&control).await.iter().any(|info| info.id == id));
         sandbox.stop().await.expect("the stop");
@@ -576,15 +596,20 @@ fn index_put_delete_list() {
 /// Two sandboxes are separate.
 #[test]
 fn e2e_cloudflare_two_sandboxes() {
-    if skip("e2e_cloudflare_two_sandboxes")
-        || skip_without_dual_container("e2e_cloudflare_two_sandboxes")
-    {
+    if skip("e2e_cloudflare_two_sandboxes") {
         return;
     }
     run(async {
         let control = client(Some(&token()));
-        let first = create(&control, container_spec(), "the first create").await;
-        let second = create(&control, container_spec(), "the second create").await;
+        let Some(first) = create(&control, container_spec(), "the first create").await else {
+            return;
+        };
+        let Some(second) = create(&control, container_spec(), "the second create").await else {
+            if let Err(error) = first.stop().await {
+                eprintln!("the first stop after the skip: {error}");
+            }
+            return;
+        };
         // A write does not make missing parent directories. The relative path
         // joins the workdir, so `/workspace/tmp` must exist first (issue #1154).
         first
@@ -619,7 +644,9 @@ fn e2e_cloudflare_no_internet() {
         let control = client(Some(&token()));
         let mut spec = container_spec();
         spec.network = NetworkMode::None;
-        let sandbox = create(&control, spec, "the create").await;
+        let Some(sandbox) = create(&control, spec, "the create").await else {
+            return;
+        };
         let output = sandbox
             .run(SandboxCommand::new([
                 "sh",
@@ -641,7 +668,9 @@ fn e2e_cloudflare_large_stream() {
     }
     run(async {
         let control = client(Some(&token()));
-        let sandbox = create(&control, container_spec(), "the create").await;
+        let Some(sandbox) = create(&control, container_spec(), "the create").await else {
+            return;
+        };
         let mut handle = sandbox
             .exec(SandboxCommand::new([
                 "sh",
@@ -685,7 +714,9 @@ fn e2e_cloudflare_stop() {
     }
     run(async {
         let control = client(Some(&token()));
-        let sandbox = create(&control, container_spec(), "the create").await;
+        let Some(sandbox) = create(&control, container_spec(), "the create").await else {
+            return;
+        };
         sandbox.stop().await.expect("the stop");
         let result = SandboxProvider::get(&control, sandbox.id().clone()).await;
         assert!(
@@ -707,17 +738,20 @@ fn e2e_cloudflare_stop() {
 /// The slave and the Worker report the same version (I9).
 #[test]
 fn e2e_cloudflare_versions() {
-    if skip("e2e_cloudflare_versions") || skip_without_dual_container("e2e_cloudflare_versions") {
+    if skip("e2e_cloudflare_versions") {
         return;
     }
     run(async {
         let control = client(Some(&token()));
-        let first = SandboxProvider::create(&control, container_spec())
-            .await
-            .expect("the create");
-        let second = SandboxProvider::create(&control, container_spec())
-            .await
-            .expect("the create");
+        let Some(first) = create(&control, container_spec(), "the first create").await else {
+            return;
+        };
+        let Some(second) = create(&control, container_spec(), "the second create").await else {
+            if let Err(error) = first.stop().await {
+                eprintln!("the first stop after the skip: {error}");
+            }
+            return;
+        };
         let first_info = first.info();
         let second_info = second.info();
         let first_slave = first_info.slave.expect("the slave info");
@@ -754,7 +788,9 @@ fn e2e_cloudflare_model_sandbox() {
     run(async {
         let before = docker_containers().len();
         let control = client(Some(&token()));
-        let sandbox = create(&control, model_spec(), "the create").await;
+        let Some(sandbox) = create(&control, model_spec(), "the create").await else {
+            return;
+        };
         let after = docker_containers().len();
         assert_eq!(before, after, "a model sandbox starts no container");
         let turn = sandbox
@@ -804,7 +840,13 @@ fn e2e_cloudflare_restart_create() {
         std::env::var("EWE_SANDBOX_RESTART_ID_FILE").expect("EWE_SANDBOX_RESTART_ID_FILE is set");
     run(async move {
         let control = client(Some(&token()));
-        let sandbox = create(&control, container_spec(), "the create").await;
+        let Some(sandbox) = create(&control, container_spec(), "the create").await else {
+            // The harness reads the identifier file. `skip` says that the
+            // create hit the limit, so the harness ends the restart scenario
+            // with the reason that the test printed.
+            std::fs::write(&path, "skip").expect("the identifier file");
+            return;
+        };
         std::fs::write(&path, sandbox.id().as_str()).expect("the identifier file");
     });
 }
@@ -831,30 +873,41 @@ fn e2e_cloudflare_restart() {
         let control = client(Some(&token()));
         match expected.as_str() {
             "ready" => {
-                let sandbox = SandboxProvider::get(&control, id)
-                    .await
-                    .expect("the sandbox survived");
+                let Some(sandbox) = or_skip(
+                    "e2e_cloudflare_restart",
+                    SandboxProvider::get(&control, id).await,
+                ) else {
+                    return;
+                };
                 assert_eq!(sandbox.info().state, SandboxState::Ready);
-                let output = sandbox
-                    .run(SandboxCommand::new(["echo", "hello"]))
-                    .await
-                    .expect("the command after the restart");
+                let Some(output) = or_skip(
+                    "e2e_cloudflare_restart",
+                    sandbox.run(SandboxCommand::new(["echo", "hello"])).await,
+                ) else {
+                    return;
+                };
                 assert_eq!(output.stdout, b"hello\n");
-                sandbox.stop().await.expect("the stop");
+                let _ = or_skip("e2e_cloudflare_restart", sandbox.stop().await);
             }
             "absent" => {
-                let result = SandboxProvider::get(&control, id.clone()).await;
-                assert!(
-                    result.is_err_and(|error| is(&error, |error| matches!(
-                        error,
-                        SandboxError::NotFound { .. }
-                    ))),
-                    "the sandbox is gone"
-                );
-                assert!(!list(&control)
-                    .await
-                    .iter()
-                    .any(|info| info.id == id.to_string()));
+                match SandboxProvider::get(&control, id.clone()).await {
+                    Ok(_) => panic!("the sandbox is gone"),
+                    Err(error) if skip_cross_durable_object("e2e_cloudflare_restart", &error) => {
+                        return;
+                    }
+                    Err(error) => assert!(
+                        matches!(error.current_context(), SandboxError::NotFound { .. }),
+                        "the sandbox is gone: {}",
+                        error.current_context()
+                    ),
+                }
+                let Some(sandboxes) = or_skip(
+                    "e2e_cloudflare_restart",
+                    SandboxProvider::list(&control).await,
+                ) else {
+                    return;
+                };
+                assert!(!sandboxes.iter().any(|info| info.id == id.to_string()));
             }
             other => panic!("EWE_SANDBOX_RESTART_STATE must be ready or absent, not {other}"),
         }

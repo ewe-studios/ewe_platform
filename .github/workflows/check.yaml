@@ -267,6 +267,24 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
+      - name: Install the pinned Todo browser binding tool
+        # The build script of examples/ui_todo runs the wasm-bindgen CLI
+        # (spec 69 feature 27). Install the CLI that mise.toml pins, so the
+        # tool and the wasm-bindgen crate in Cargo.lock match even when the
+        # image still holds an earlier tool (issue #1304). The macOS and
+        # Windows jobs install the same tool for the same reason.
+        if: matrix.package == 'ui_todo'
+        shell: bash
+        env:
+          MISE_LOCKED: "1"
+        run: |
+          mise trust --yes mise.toml
+          mise install --locked --yes github:wasm-bindgen/wasm-bindgen
+          bindgen="$(mise which wasm-bindgen)"
+          "$bindgen" --version
+          printf 'WASM_BINDGEN=%s\n' "$bindgen" >> "$GITHUB_ENV"
+          echo "$(dirname "$bindgen")" >> "$GITHUB_PATH"
+
       - name: Cache cargo registry and target dir
         uses: Swatinem/rust-cache@v2.9.2
         with:
@@ -650,7 +668,9 @@ jobs:
       - name: Install the pinned wasm tools for the wasm suite
         # Issues #1346 and #1349: the macOS wasm shard runs the owned browser
         # cases and both netio targets. The browser target needs the wasm-bindgen
-        # CLI; the Deno target needs Deno. Both are pinned in mise.wasm.toml.
+        # CLI; the Deno target needs Deno. Both are pinned in mise.toml, which
+        # this step loads, so the unpinned names resolve to the pinned versions
+        # and match mise.lock under --locked (issue #1504).
         if: contains(format(' {0} ', matrix.packages), ' wasm-tests ')
         shell: bash
         env:

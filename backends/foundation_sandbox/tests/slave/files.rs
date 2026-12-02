@@ -286,6 +286,20 @@ fn relative_path_joins_the_workdir() {
     assert_eq!(bytes, b"inside");
 }
 
+/// A relative path resolves under the work directory.
+#[test]
+fn relative_path_resolves_in_the_work_directory() {
+    let (slave, root) = SlaveProcess::start_prepared("relative-path");
+    make_parent(&root, "/work/relative");
+    std::fs::write(root_file(&root, "/work/relative"), b"relative-body").expect("the file");
+    let chunks = slave
+        .caller
+        .file_read("relative")
+        .expect("a relative path resolves under the work directory");
+    let bytes: Vec<u8> = chunks.iter().flat_map(|chunk| chunk.data.clone()).collect();
+    assert_eq!(bytes, b"relative-body");
+}
+
 /// A symbolic link resolves inside the root.
 #[test]
 fn symlink_resolves_in_root() {

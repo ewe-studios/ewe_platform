@@ -10,3 +10,13 @@ pub fn test_ctx() -> (Ctx, Env) {
         .expect("install the effect sources");
     (ctx, env)
 }
+
+/// Whether the Docker command-line interface (CLI) answers.
+pub fn docker_available() -> bool {
+    std::process::Command::new("docker")
+        .arg("info")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}

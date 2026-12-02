@@ -1,20 +1,19 @@
-# The live Key Management Service proof (spec 92 feature 04, task T5).
+# The live Key Management Service proof (spec 92 features 04 and 13).
 #
-# Manual only. It proves AWS KMS and Google Cloud KMS against the real
-# services by running `foundation-ci live-kms`: the task creates two AWS keys
-# and two GCP keys, runs the four gated `foundation_auth` tests, and removes
-# the keys again.
+# The two live tests are behind the `kms-aws` and `kms-gcp` features. The
+# `foundation_deployment` provider uses the cloud command-line interfaces (CLIs)
+# to resolve the credentials, makes two AWS keys and a GCP key ring with two
+# keys, and removes them again after the test.
 #
-# It runs on the runner, not in a container: the `live-kms` task calls the AWS
-# CLI and the Google Cloud CLI, and the project CI image has neither.
+# It runs on the runner, not in a container: the deployment provider calls the
+# AWS CLI and the Google Cloud CLI, and the project CI image has neither.
 #
 # The job runs only when the repository holds all five secrets. When a secret
 # is absent the job says plainly that it did not run and finishes green, so a
 # fork or a repository without the secrets can never reach a real account.
 #
-# The task is opt-in: it fails when a value is missing instead of running
-# against an unintended account. A Google Cloud key ring cannot be deleted, so
-# the ring `ewe-live-test` stays in the project; it holds no key material.
+# A Google Cloud key ring cannot be deleted, so the ring `ewe-live-test` stays
+# in the project. It holds no key material.
 
 name: Live KMS
 
@@ -34,6 +33,8 @@ on:
         required: false
         type: string
         default: global
+  schedule:
+    - cron: '23 3 * * *' # nightly at 3:23 UTC
 
 # Rule 16: every workflow sets its own concurrency group. A live run is never
 # cancelled by a later one.
@@ -53,8 +54,9 @@ jobs:
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_REGION: ${{ secrets.AWS_REGION }}
-      GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+      AWS_REGION: ${{ inputs.region || secrets.AWS_REGION }}
+      GCP_PROJECT: ${{ inputs.project || secrets.GCP_PROJECT }}
+      GCP_LOCATION: ${{ inputs.location || 'global' }}
       GCP_SERVICE_ACCOUNT_JSON: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
     steps:
       - uses: actions/checkout@v4.4.0
@@ -78,14 +80,40 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Show the cloud tools
-        # The task calls both CLIs. This step fails loudly if a future runner
-        # image drops one of them.
+      - name: Install the AWS CLI
+        # The deployment provider calls `aws configure export-credentials` when
+        # the environment holds no access key pair. Install it when the runner
+        # does not carry it.
         if: steps.gate.outputs.run == 'true'
+        shell: bash
         run: |
           set -euo pipefail
-          aws --version
-          gcloud --version
+          if command -v aws >/dev/null 2>&1; then
+            aws --version
+            exit 0
+          fi
+          curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "$RUNNER_TEMP/awscli.zip"
+          python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$RUNNER_TEMP/awscli.zip" "$RUNNER_TEMP/awscli"
+          "$RUNNER_TEMP/awscli/aws/install" --install-dir "$RUNNER_TEMP/aws-cli" --bin-dir "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/aws" --version
+
+      - name: Install the Google Cloud CLI
+        # The deployment provider calls `gcloud auth print-access-token`. Install
+        # the CLI when the runner does not carry it.
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v gcloud >/dev/null 2>&1; then
+            gcloud --version
+            exit 0
+          fi
+          curl -fsSL "https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-linux-x86_64.tar.gz" -o "$RUNNER_TEMP/google-cloud-cli.tar.gz"
+          tar -xzf "$RUNNER_TEMP/google-cloud-cli.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/google-cloud-sdk/install.sh" --quiet --usage-reporting false --path-update false
+          echo "$RUNNER_TEMP/google-cloud-sdk/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/google-cloud-sdk/bin/gcloud" --version
 
       - name: Install the pinned toolchain
         if: steps.gate.outputs.run == 'true'
@@ -94,6 +122,26 @@ jobs:
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
           rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+
+      - name: Install the pinned protoc
+        # The build script of foundation_connectrpc runs protoc for the Durable
+        # Streams protos, and the KMS test dependencies reach it. The version,
+        # the asset and the checksum are the same as in mise.lock and the check
+        # workflow.
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
+        run: |
+          version=36.2
+          asset="linux-x86_64"
+          sha="121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278"
+          dir="$RUNNER_TEMP/protoc-$version"
+          mkdir -p "$dir"
+          curl -sSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-$asset.zip"
+          echo "$sha  $dir/protoc.zip" | sha256sum -c -
+          python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
+          chmod +x "$dir"/bin/protoc*
+          "$dir/bin/protoc" --version
+          echo "$dir/bin" >> "$GITHUB_PATH"
 
       - name: Write and activate the Google service account
         if: steps.gate.outputs.run == 'true'
@@ -104,28 +152,12 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=${credential}" >> "$GITHUB_ENV"
           gcloud auth activate-service-account --key-file "${credential}" --project "${GCP_PROJECT}"
 
-      - name: Build foundation-ci
+      - name: Run the live KMS tests
+        # The `live` filter selects the four gated scenarios. The emulator tests
+        # need Docker and are not part of this job.
         if: steps.gate.outputs.run == 'true'
         run: |
           set -euo pipefail
-          cargo build --locked --profile uat -p foundation_ci
-
-      - name: Run the live KMS proof
-        if: steps.gate.outputs.run == 'true'
-        env:
-          REGION: ${{ inputs.region }}
-          PROJECT: ${{ inputs.project }}
-          LOCATION: ${{ inputs.location }}
-        run: |
-          set -euo pipefail
-          args=()
-          if [ -n "${REGION}" ]; then
-            args+=(--region "${REGION}")
-          fi
-          if [ -n "${PROJECT}" ]; then
-            args+=(--project "${PROJECT}")
-          fi
-          if [ -n "${LOCATION}" ]; then
-            args+=(--location "${LOCATION}")
-          fi
-          ./target/uat/foundation-ci live-kms "${args[@]}"
+          cargo test --locked --profile uat -p foundation_auth \
+            --features "testing kms-aws kms-gcp" \
+            --test kms_tests live -- --nocapture

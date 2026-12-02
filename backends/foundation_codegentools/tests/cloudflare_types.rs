@@ -14,18 +14,18 @@ fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The same declaration `backends/foundation_deployment_cloudflare/build.rs`
-/// checks, so a pass here means that build script finds nothing stale.
+/// The same declaration `backends/cloudflare/deployment/build.rs` checks, so a
+/// pass here means that build script finds nothing stale.
 fn cloudflare_declaration() -> foundation_codegentools::Codegen {
     let root = workspace_root();
     let codegen = generate()
         .provider("cloudflare")
         .spec(root.join("artefacts/cloud_providers/cloudflare/openapi.json"))
         .split_groups(
-            root.join("backends"),
-            root.join("backends/foundation_cloudflare_types"),
+            root.join("backends/cloudflare"),
+            root.join("backends/cloudflare/types"),
         )
-        .crate_dir(root.join("backends/foundation_deployment_cloudflare"));
+        .crate_dir(root.join("backends/cloudflare/deployment"));
     cloudflare_wire_types(codegen, &root).expect("read the cloudflare overlays")
 }
 
@@ -66,7 +66,7 @@ fn the_full_cloudflare_check_is_current() {
 #[test]
 fn the_d1_and_r2_wire_types_are_in_the_generated_file() {
     let generated = std::fs::read_to_string(
-        workspace_root().join("backends/foundation_cloudflare_types/src/generated.rs"),
+        workspace_root().join("backends/cloudflare/types/src/generated.rs"),
     )
     .expect("read generated.rs");
     for needle in [
@@ -83,10 +83,9 @@ fn the_d1_and_r2_wire_types_are_in_the_generated_file() {
 /// `lib.rs` of the types crate defines no type of its own.
 #[test]
 fn the_types_crate_has_no_hand_written_type() {
-    let lib = std::fs::read_to_string(
-        workspace_root().join("backends/foundation_cloudflare_types/src/lib.rs"),
-    )
-    .expect("read lib.rs");
+    let lib =
+        std::fs::read_to_string(workspace_root().join("backends/cloudflare/types/src/lib.rs"))
+            .expect("read lib.rs");
     for keyword in ["pub struct ", "pub enum ", "pub type ", "pub trait "] {
         assert!(
             !lib.contains(keyword),

@@ -638,6 +638,26 @@ impl AwsKmsBackend {
         self
     }
 
+    /// Use `access_key`, `secret_key` and an optional session token.
+    ///
+    /// These credentials come before the environment and before `IMDSv2`, so a
+    /// host can pass the values of a typed deployment without a global
+    /// variable.
+    #[must_use]
+    pub fn with_credentials(
+        mut self,
+        access_key: impl Into<String>,
+        secret_key: impl Into<String>,
+        session_token: Option<String>,
+    ) -> Self {
+        self.credentials = Some(AwsCredentials {
+            access_key: access_key.into(),
+            secret_key: secret_key.into(),
+            session_token,
+        });
+        self
+    }
+
     /// The endpoint text for this backend.
     ///
     /// Order: the endpoint that the builder set, the `AWS_ENDPOINT_URL_KMS`
@@ -751,59 +771,34 @@ impl AwsKmsBackend {
     }
 
     async fn call(&self, target: &str, body: &str) -> Result<String, KeyStoreError> {
-        use sha2::Digest as _;
         let credentials = self.credentials().await?;
         let (url, host) = self.endpoint_parts()?;
         let now: chrono::DateTime<chrono::Utc> = self.clock.wall_now().into();
-        let amz_date = now.format("%Y%m%dT%H%M%SZ").to_string();
-        let date = now.format("%Y%m%d").to_string();
         let content_type = "application/x-amz-json-1.1";
-        // The signed headers must be in sorted order, and the session token
-        // sits between x-amz-date and x-amz-target.
-        let mut signed = vec![
-            ("content-type", content_type.to_string()),
-            ("host", host.clone()),
-            ("x-amz-date", amz_date.clone()),
-        ];
-        if let Some(token) = &credentials.session_token {
-            signed.push(("x-amz-security-token", token.clone()));
-        }
-        signed.push(("x-amz-target", target.to_string()));
-        let mut canonical_headers = String::new();
-        for (name, value) in &signed {
-            let _ = std::fmt::Write::write_fmt(
-                &mut canonical_headers,
-                format_args!("{name}:{value}\n"),
-            );
-        }
-        let signed_headers = signed
-            .iter()
-            .map(|(name, _)| *name)
-            .collect::<Vec<_>>()
-            .join(";");
-        let payload_hash = hex_lower(&sha2::Sha256::digest(body.as_bytes()));
-        let canonical_request =
-            format!("POST\n/\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}");
-        let scope = format!("{date}/{}/kms/aws4_request", self.region);
-        let string_to_sign = format!(
-            "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
-            hex_lower(&sha2::Sha256::digest(canonical_request.as_bytes()))
-        );
-        let signature = aws_signature(
-            &credentials.secret_key,
-            &date,
-            &self.region,
-            &string_to_sign,
-        );
-        let authorization = format!(
-            "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed_headers}, Signature={signature}",
-            credentials.access_key
-        );
+        let signed = foundation_infracore::signer::sign(
+            &foundation_infracore::signer::SigV4 {
+                service: "kms",
+                region: &self.region,
+                host: &host,
+                method: "POST",
+                path: "/",
+                query: "",
+                headers: &[("content-type", content_type), ("x-amz-target", target)],
+                body: body.as_bytes(),
+                timestamp: now,
+            },
+            &foundation_infracore::signer::Credentials {
+                access_key: &credentials.access_key,
+                secret_key: &credentials.secret_key,
+                session_token: credentials.session_token.as_deref(),
+            },
+        )
+        .map_err(|e| KeyStoreError::Storage(format!("the AWS KMS signature: {e}")))?;
         let mut headers = vec![
             ("Content-Type".to_string(), content_type.to_string()),
-            ("X-Amz-Date".to_string(), amz_date),
+            ("X-Amz-Date".to_string(), signed.amz_date),
             ("X-Amz-Target".to_string(), target.to_string()),
-            ("Authorization".to_string(), authorization),
+            ("Authorization".to_string(), signed.authorization),
         ];
         if let Some(token) = &credentials.session_token {
             headers.push(("X-Amz-Security-Token".to_string(), token.clone()));
@@ -881,6 +876,7 @@ impl KmsBackend for AwsKmsBackend {
 pub struct GcpKmsBackend {
     key_name: String,
     http: DynNetClient,
+    token: Option<SecretRef>,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -898,7 +894,21 @@ impl GcpKmsBackend {
     /// server at each call.
     #[must_use]
     pub fn new(key_name: String, http: DynNetClient) -> Self {
-        Self { key_name, http }
+        Self {
+            key_name,
+            http,
+            token: None,
+        }
+    }
+
+    /// Use `token` for the Cloud KMS calls.
+    ///
+    /// The token comes before `GCP_ACCESS_TOKEN` and the metadata server. The
+    /// value is a secret and never printed.
+    #[must_use]
+    pub fn with_token(mut self, token: SecretRef) -> Self {
+        self.token = Some(token);
+        self
     }
 
     /// The OAuth 2.0 access token for Cloud KMS.
@@ -911,6 +921,15 @@ impl GcpKmsBackend {
     /// first, so a test or a short-lived job needs no metadata server. The
     /// variable is a secret: never print it or write it to a file.
     async fn access_token(&self) -> Result<String, KeyStoreError> {
+        if let Some(token) = &self.token {
+            let bytes = token.resolve()?;
+            let text = String::from_utf8(bytes.to_vec()).map_err(|_| {
+                KeyStoreError::Config("the Cloud KMS access token is not UTF-8".to_string())
+            })?;
+            if !text.trim().is_empty() {
+                return Ok(text);
+            }
+        }
         if let Ok(token) = std::env::var("GCP_ACCESS_TOKEN") {
             if !token.trim().is_empty() {
                 return Ok(token);
@@ -1010,35 +1029,4 @@ impl KmsBackend for GcpKmsBackend {
             Ok(SecureBytes::new(bytes))
         })
     }
-}
-
-/// Lowercase hexadecimal text.
-#[cfg(not(target_family = "wasm"))]
-fn hex_lower(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut out, byte| {
-            let _ = write!(out, "{byte:02x}");
-            out
-        })
-}
-
-/// The `SigV4` signature of a string-to-sign.
-#[cfg(not(target_family = "wasm"))]
-fn aws_signature(secret_key: &str, date: &str, region: &str, string_to_sign: &str) -> String {
-    use hmac::{Hmac, KeyInit as _, Mac as _};
-    use sha2::Sha256;
-
-    type HmacSha256 = Hmac<Sha256>;
-    let hmac = |key: &[u8], data: &[u8]| -> Vec<u8> {
-        let mut mac = HmacSha256::new_from_slice(key).expect("HMAC takes any key length");
-        mac.update(data);
-        mac.finalize().into_bytes().to_vec()
-    };
-    let k_date = hmac(format!("AWS4{secret_key}").as_bytes(), date.as_bytes());
-    let k_region = hmac(&k_date, region.as_bytes());
-    let k_service = hmac(&k_region, b"kms");
-    let k_signing = hmac(&k_service, b"aws4_request");
-    hex_lower(&hmac(&k_signing, string_to_sign.as_bytes()))
 }

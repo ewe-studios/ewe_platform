@@ -15,10 +15,12 @@ REPO_ROOT="$(cd "${WORKER_DIR}/../.." && pwd)"
 REQUIRED="${EWE_SANDBOX_E2E_REQUIRED:-0}"
 
 KEEP_RUNNING=0
+SELF_TEST=0
 DEPLOYED_URL=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --keep-running) KEEP_RUNNING=1 ;;
+        --self-test) SELF_TEST=1 ;;
         --url)
             shift
             DEPLOYED_URL="${1:-}"
@@ -34,6 +36,55 @@ done
 need() {
     command -v "$1" >/dev/null 2>&1
 }
+
+# The tests that cargo reported as failed, one name each.
+#
+# The suite runs with `--nocapture`, so cargo prints no `---- <test> stdout ----`
+# section. It prints the failed names under the final `failures:` line, and the
+# harness reads them to rerun each test on a fresh Worker (issue #1409).
+failed_tests_in() {
+    awk '
+        /^failures:$/ { in_failures = 1; next }
+        in_failures && /^    / { sub(/^    /, ""); print; next }
+        in_failures && NF == 0 { in_failures = 0 }
+    ' "$1" | sort -u
+}
+
+# The harness self-test: the failed-test reader on a sample log.
+self_test() {
+    local log expected actual
+    log="$(mktemp)"
+    cat > "${log}" <<'LOG'
+running 17 tests
+test e2e_cloudflare::e2e_cloudflare_acceptance ... ok
+test e2e_cloudflare::e2e_cloudflare_container_route ...
+thread 'e2e_cloudflare::e2e_cloudflare_container_route' panicked
+FAILED
+test e2e_cloudflare::e2e_cloudflare_list ... ok
+
+failures:
+
+failures:
+    e2e_cloudflare::e2e_cloudflare_container_route
+    e2e_cloudflare::e2e_cloudflare_no_internet
+
+test result: FAILED. 10 passed; 2 failed; 0 ignored; 0 measured; 5 filtered out; finished in 1.00s
+LOG
+    expected="e2e_cloudflare::e2e_cloudflare_container_route
+e2e_cloudflare::e2e_cloudflare_no_internet"
+    actual="$(failed_tests_in "${log}")"
+    rm -f "${log}"
+    if [ "${actual}" != "${expected}" ]; then
+        printf 'self-test failed\nexpected:\n%s\nactual:\n%s\n' "${expected}" "${actual}" >&2
+        exit 1
+    fi
+    echo "self-test ok"
+}
+
+if [ "${SELF_TEST}" = "1" ]; then
+    self_test
+    exit 0
+fi
 
 missing=""
 for tool in cargo python3 npx curl; do
@@ -94,10 +145,6 @@ cleanup() {
 
 start_wrangler() {
     local log="${WORKER_DIR}/wrangler-dev.log"
-    local start_line=0
-    if [ -f "${log}" ]; then
-        start_line=$(wc -l < "${log}")
-    fi
     # Ask the worker build and cargo for plain output. The readiness check
     # strips colour codes too, because a tool may ignore these variables.
     CARGO_TERM_COLOR=never NO_COLOR=1 CLICOLOR=0 \
@@ -105,41 +152,12 @@ start_wrangler() {
         >>"${log}" 2>&1 &
     WRANGLER_PID=$!
 
-    # Wait for the Rust worker build of *this* start. The log is appended to on
-    # a restart, so search only the lines written since the process started.
-    local now deadline built=0
-    now=$(date +%s)
-    # A cold `worker-build --release` can take several minutes.
-    deadline=$((now + 900))
-    while [ "$(date +%s)" -lt "${deadline}" ]; do
-        if ! kill -0 "${WRANGLER_PID}" 2>/dev/null; then
-            echo "wrangler dev stopped; see ${log}" >&2
-            tail -200 "${log}" >&2 || true
-            exit 1
-        fi
-        # `grep -c` reads the whole tail, so `pipefail` cannot see a SIGPIPE
-        # from an early `grep -q` exit. Strip ANSI colour codes before the
-        # match, and keep a tolerant pattern for a tool that colours anyway.
-        if [ "$(tail -n "+$((start_line + 1))" "${log}" 2>/dev/null \
-            | sed -E 's/\x1B\[[0-9;]*[mK]//g' \
-            | grep -cE '\[custom build\].*Finished')" -gt 0 ]; then
-            built=1
-            break
-        fi
-        sleep 1
-    done
-    if [ "${built}" != "1" ]; then
-        echo "the Worker build did not finish within 900 seconds; see ${log}" >&2
-        tail -200 "${log}" >&2 || true
-        exit 1
-    fi
-
-    # A finished build only means the bundle was written. Probe the service
-    # until it answers 200, so a stale or partial bundle is never tested.
+    # The Probe is the readiness check. A cold build can take several minutes,
+    # and a warm rebuild prints no `Finished` or `Done in` line at all, so a
+    # build line is not a reliable signal (issue #1409).
     local probe="${DEPLOYED_URL}/ewe.sandbox.control.v1.SandboxService/Probe"
-    local status="" ready=0
-    now=$(date +%s)
-    deadline=$((now + 180))
+    local status="" ready=0 deadline
+    deadline=$(($(date +%s) + 900))
     while [ "$(date +%s)" -lt "${deadline}" ]; do
         if ! kill -0 "${WRANGLER_PID}" 2>/dev/null; then
             echo "wrangler dev stopped; see ${log}" >&2
@@ -156,7 +174,7 @@ start_wrangler() {
         sleep 1
     done
     if [ "${ready}" != "1" ]; then
-        echo "the Worker did not answer the Probe with 200 within 180 seconds (last status: ${status:-none})" >&2
+        echo "the Worker did not answer the Probe with 200 within 900 seconds (last status: ${status:-none})" >&2
         tail -200 "${log}" >&2 || true
         exit 1
     fi
@@ -194,13 +212,48 @@ fi
 
 export EWE_SANDBOX_WORKER_URL="${DEPLOYED_URL}"
 cd "${REPO_ROOT}"
-cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
-    e2e_cloudflare -- --nocapture --test-threads=1
+
+if [ "${LOCAL}" = "1" ]; then
+    # The local runtime binds the container input/output of an isolate to the
+    # first container Durable Object (#1409). A test that fails on that limit
+    # passes on a fresh Worker. Run the suite; rerun each failed test on its own
+    # fresh Worker.
+    suite_log="$(mktemp)"
+    set +e
+    cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
+        e2e_cloudflare -- --nocapture --test-threads=1 2>&1 | tee "${suite_log}"
+    suite_status="${PIPESTATUS[0]}"
+    set -e
+    if [ "${suite_status}" -ne 0 ]; then
+        failed_tests="$(failed_tests_in "${suite_log}")"
+        if [ -z "${failed_tests}" ]; then
+            rm -f "${suite_log}"
+            exit "${suite_status}"
+        fi
+        for test_name in ${failed_tests}; do
+            echo "rerun on a fresh Worker: ${test_name}"
+            kill "${WRANGLER_PID}" 2>/dev/null || true
+            wait "${WRANGLER_PID}" 2>/dev/null || true
+            start_wrangler
+            cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
+                "${test_name}" -- --exact --nocapture --test-threads=1
+        done
+    fi
+    rm -f "${suite_log}"
+else
+    cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
+        e2e_cloudflare -- --nocapture --test-threads=1
+fi
 
 # The restart scenario: create a sandbox, restart `wrangler dev` with the same
 # state directory, then check the exact outcome of the surviving or lost
 # sandbox (#917). It needs the local Worker, so a deploy run skips it.
 if [ "${LOCAL}" = "1" ] && [ "${KEEP_RUNNING}" = "0" ]; then
+    # The create must be the first container Durable Object of its isolate
+    # (#1409), so start a fresh Worker first.
+    kill "${WRANGLER_PID}" 2>/dev/null || true
+    wait "${WRANGLER_PID}" 2>/dev/null || true
+    start_wrangler
     restart_id_file="$(mktemp)"
     EWE_SANDBOX_RESTART_CREATE=1 \
         EWE_SANDBOX_RESTART_ID_FILE="${restart_id_file}" \
@@ -208,6 +261,12 @@ if [ "${LOCAL}" = "1" ] && [ "${KEEP_RUNNING}" = "0" ]; then
         e2e_cloudflare::e2e_cloudflare_restart_create -- --nocapture --test-threads=1
     restart_id="$(cat "${restart_id_file}")"
     rm -f "${restart_id_file}"
+    if [ "${restart_id}" = "skip" ]; then
+        # The create printed the reason: the local runtime refused
+        # input/output for another Durable Object (issue #1409).
+        echo "skip: the restart scenario needs a create; the local runtime refused input/output for another Durable Object (issue #1409); this scenario returns"
+        exit 0
+    fi
     if [ -z "${restart_id}" ]; then
         echo "the restart harness made no sandbox" >&2
         exit 1

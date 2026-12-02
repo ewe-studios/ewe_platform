@@ -45,6 +45,11 @@ mod slave;
 #[cfg(all(feature = "cloudflare", feature = "testing"))]
 mod cloudflare;
 
+/// The one skip rule for the local Cloudflare runtime limit (issue #1409).
+/// Both Cloudflare end-to-end suites use it.
+#[cfg(all(not(target_family = "wasm"), feature = "testing"))]
+mod cloudflare_limit;
+
 /// The Cloudflare end-to-end tests (spec 77 feature 08). They need a running
 /// Worker: `infrastructure/sandbox_worker/test/run.sh` starts it.
 #[cfg(all(

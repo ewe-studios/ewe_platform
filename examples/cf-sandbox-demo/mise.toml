@@ -6,7 +6,7 @@
 #                     delete the preview Worker and its container
 #   mise run destroy  remove the persistent Worker and its container
 #
-# The build needs the pinned tools of `ci/sandbox.toml`: `wrangler` 4.144.0 and
+# The build needs the pinned tools of `ci/sandbox.toml`: `wrangler` 4.170.0 and
 # `worker-build` 0.8.7. The README shows how to install them.
 
 [tasks.build]

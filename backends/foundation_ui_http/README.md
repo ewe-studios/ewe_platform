@@ -17,7 +17,7 @@ A frame is an encoded Foundation view or update.
 Todo enables the UI HTTP crate's `live-stream` feature for its feed.
 The count route itself uses the base view API. This excerpt shows the complete route function and its imports.
 
-~~~rust,ignore
+```rust,ignore
 use crate::TodoStore;
 use foundation_ui_http::{Response, ViewRequest};
 
@@ -27,7 +27,7 @@ fn count_screen(req: ViewRequest) -> Result<Response, Error> {
     let count = state.items.iter().filter(|item| !item.done).count();
     Ok(Response::frame(screens::starter(count)))
 }
-~~~
+```
 
 Here `Error` is Todo's boxed server error and `screens` is its local view module.
 The host installs the store in `app_with_context`. Its `register` function calls `router.mount(count_screen)?`.

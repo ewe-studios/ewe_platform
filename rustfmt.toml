@@ -3,7 +3,7 @@
 # The Cloudflare per-group crates are written by `cargo run --bin genapi
 # generate`, which formats them with rustfmt (empty config) before writing. They
 # are rustfmt-clean, so they are not ignored here. Their build script
-# (`backends/foundation_deployment_cloudflare/build.rs`) compares the committed
+# (`backends/cloudflare/deployment/build.rs`) compares the committed
 # files against a fresh generation and regenerates on any difference: edit the
 # generator, never the output.
 ignore = [

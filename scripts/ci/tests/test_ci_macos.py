@@ -80,6 +80,14 @@ class MacosRuns(unittest.TestCase):
         self.assertIsNone(s.macos_opt_out)
         self.assertEqual(s.macos_runs, s.runs)
 
+    def test_an_opt_out_has_no_macos_runs(self):
+        # No package opts out of macOS today, so build the table directly.
+        config = tomllib.loads(CONFIG.read_text())
+        package = {"macos-tests": "none", "macos-reason": "test", "runs": ["testing"]}
+        s = self.ci.settings_for("p", config.get("defaults", {}), package)
+        self.assertIsNone(s.macos_runs)
+        self.assertTrue(s.macos_opt_out)
+
     def test_default_macos_env_drops_the_linux_only_variables(self):
         s = settings_for(self.ci, "foundation_proxy")
         self.assertIn("EWE_REQUIRE_IO_URING", s.env)

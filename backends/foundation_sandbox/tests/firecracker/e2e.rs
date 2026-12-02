@@ -195,6 +195,30 @@ fn print_sandbox_logs(host: &SandboxHost, id: &foundation_sandbox::shared::ids::
     }
 }
 
+/// Prints the tail of each guest console and VMM log in the state directory.
+///
+/// A `Run` failure does not carry the guest logs, so a second call that times
+/// out needs them to name the side that did not answer (issue #1457).
+fn print_state_logs(host: &SandboxHost) {
+    eprintln!("--- guest logs ---");
+    match std::fs::read_dir(&host.config.state_dir) {
+        Ok(entries) => {
+            for entry in entries.flatten() {
+                for name in ["console.log", "vmm.log"] {
+                    let path = entry.path().join(name);
+                    if let Ok(bytes) = std::fs::read(&path) {
+                        let start = bytes.len().saturating_sub(8192);
+                        eprintln!("--- {} ---", path.display());
+                        eprintln!("{}", String::from_utf8_lossy(&bytes[start..]));
+                    }
+                }
+            }
+        }
+        Err(error) => eprintln!("cannot list the state directory: {error}"),
+    }
+    eprintln!("--- end of the guest logs ---");
+}
+
 #[test]
 fn e2e_command() {
     let Some((ctx, host)) = usable_host() else {
@@ -437,6 +461,7 @@ fn e2e_host_network() {
             // The first command ran, so the failure is about the guest link or
             // the slave. The console and the VMM log name the cause.
             print_sandbox_logs(&host, sandbox.id());
+            print_state_logs(&host);
             panic!("the command runs: {error}");
         }
     };

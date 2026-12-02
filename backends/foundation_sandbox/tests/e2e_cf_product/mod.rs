@@ -39,6 +39,8 @@ use foundation_sandbox::shared::Secret;
 use futures::StreamExt;
 use serde_json::Value;
 
+use crate::cloudflare_limit::{skip_cross_durable_object, skip_cross_durable_object_text};
+
 /// The path prefix of `SandboxService`.
 const SERVICE: &str = "/ewe.sandbox.control.v1.SandboxService";
 
@@ -104,6 +106,16 @@ fn client(token: Option<&str>) -> SandboxRpcClient {
 /// A Cloudflare container sandbox spec.
 fn container_spec() -> SandboxSpec {
     SandboxSpec::new(RootFs::ContainerImage("sandbox".to_string()))
+}
+
+/// Creates one product sandbox, and returns `None` when the local runtime
+/// limit stops it.
+async fn create(control: &SandboxRpcClient, what: &str) -> Option<SandboxHandle> {
+    match SandboxProvider::create(control, container_spec()).await {
+        Ok(sandbox) => Some(sandbox),
+        Err(error) if skip_cross_durable_object(what, &error) => None,
+        Err(error) => panic!("{what}: {}", error.current_context()),
+    }
 }
 
 /// Whether an error is the named variant.
@@ -323,9 +335,9 @@ fn e2e_cf_product_acceptance() {
     }
     run(async {
         let control = client(Some(&token()));
-        let sandbox = SandboxProvider::create(&control, container_spec())
-            .await
-            .expect("the create");
+        let Some(sandbox) = create(&control, "the create").await else {
+            return;
+        };
 
         // Run a command.
         let hello = sandbox
@@ -368,9 +380,12 @@ fn e2e_cf_product_acceptance() {
         assert_eq!(read_all(&sandbox, "notes/a.txt").await, b"kept");
 
         // A second sandbox does not see the file.
-        let second = SandboxProvider::create(&control, container_spec())
-            .await
-            .expect("the second create");
+        let Some(second) = create(&control, "the second create").await else {
+            if let Err(error) = sandbox.stop().await {
+                eprintln!("the first stop after the skip: {error}");
+            }
+            return;
+        };
         let result = second.read_file("notes/a.txt").await;
         assert!(
             result
@@ -412,9 +427,9 @@ fn e2e_cf_product_shim_intact() {
     };
     run(async move {
         let control = client(Some(&token()));
-        let sandbox = SandboxProvider::create(&control, container_spec())
-            .await
-            .expect("the create");
+        let Some(sandbox) = create(&control, "the create").await else {
+            return;
+        };
         let present = sandbox
             .run(SandboxCommand::new([
                 "/usr/bin/test",
@@ -439,9 +454,9 @@ fn e2e_cf_product_pid1_is_slave() {
     }
     run(async {
         let control = client(Some(&token()));
-        let sandbox = SandboxProvider::create(&control, container_spec())
-            .await
-            .expect("the create");
+        let Some(sandbox) = create(&control, "the create").await else {
+            return;
+        };
         let ps = sandbox
             .run(SandboxCommand::new(["/bin/ps", "-o", "args=", "-p", "1"]))
             .await
@@ -471,13 +486,13 @@ fn e2e_cf_json_unary() {
     if skip("e2e_cf_json_unary") {
         return;
     }
-    let id = run(async {
+    let Some(id) = run(async {
         let control = client(Some(&token()));
-        let sandbox = SandboxProvider::create(&control, container_spec())
-            .await
-            .expect("the create");
-        sandbox.id().as_str().to_string()
-    });
+        let sandbox = create(&control, "the create").await?;
+        Some(sandbox.id().as_str().to_string())
+    }) else {
+        return;
+    };
     let body = format!(r#"{{"sandbox_id":"{id}"}}"#).into_bytes();
     let response = raw_request(
         &SimpleMethod::POST,
@@ -512,6 +527,14 @@ fn e2e_cf_json_stream() {
 
     // The Create call is server-streaming. The answer holds the sandbox id.
     let (status, frames) = raw_create_stream(container_spec());
+    let wire = frames
+        .iter()
+        .map(|frame| String::from_utf8_lossy(&frame.payload))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if skip_cross_durable_object_text("e2e_cf_json_stream", &wire) {
+        return;
+    }
     assert_eq!(status, 200, "the create answer is 200");
     assert!(
         frames.len() >= 2,
@@ -602,6 +625,11 @@ fn e2e_cf_product_no_slave() {
     run(async move {
         let control = client_at(&url, Some(&token_value));
         let result = SandboxProvider::create(&control, container_spec()).await;
+        if let Err(error) = &result {
+            if skip_cross_durable_object("e2e_cf_product_no_slave", error) {
+                return;
+            }
+        }
         assert!(
             result.is_err_and(|error| is(&error, |error| matches!(
                 error,
@@ -622,9 +650,9 @@ fn e2e_cf_product_container_route() {
     }
     run(async {
         let control = client(Some(&token()));
-        let sandbox = SandboxProvider::create(&control, container_spec())
-            .await
-            .expect("the create");
+        let Some(sandbox) = create(&control, "the create").await else {
+            return;
+        };
         let url = product_url().expect("the test skipped without a URL");
         let transport = Arc::new(H1Transport::new(HttpClientBuilder::new().build()));
         let client = ContainerServiceClient::new(

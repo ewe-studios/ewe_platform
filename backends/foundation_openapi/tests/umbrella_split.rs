@@ -48,15 +48,20 @@ fn rewrite(manifest: &str) -> toml_edit::DocumentMut {
 fn group_crates_are_native_only_dependencies() {
     let doc = rewrite(OLD_MANIFEST);
     let native = &doc["target"][NATIVE_ONLY_CFG]["dependencies"];
-    for name in [
-        "foundation_example_dns",
-        "foundation_example_zones",
-        "foundation_cloudflare_types",
+    for (name, path) in [
+        ("foundation_example_dns", "../dns"),
+        ("foundation_example_zones", "../zones"),
+        ("foundation_cloudflare_types", "../types"),
     ] {
         assert_eq!(
             native[name]["optional"].as_bool(),
             Some(true),
             "{name} must be an optional native-only dependency"
+        );
+        assert_eq!(
+            native[name]["path"].as_str(),
+            Some(path),
+            "{name} must point at its prefix-free directory"
         );
     }
 }

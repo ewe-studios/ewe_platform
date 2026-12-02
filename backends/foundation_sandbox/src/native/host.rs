@@ -53,13 +53,13 @@ use foundation_netio::HttpClientBuilder;
 
 use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{
-    ChildProcess, HostConfig, HostFs, ProcessExit, ProcessSpawner, ProcessSpec, SandboxHost,
-    SlaveConnector,
-};
+#[cfg(unix)]
+use crate::shared::host::{ChildProcess, ProcessExit, ProcessSpawner, ProcessSpec};
+use crate::shared::host::{HostConfig, HostFs, SandboxHost, SlaveConnector};
 use crate::shared::ids::DriverId;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::GuestArch;
+#[cfg(unix)]
 use crate::shared::BoxFuture;
 
 /// The host file system behind [`HostFs`].
@@ -311,15 +311,6 @@ impl HostFs for NativeFs {
 /// The operating system error of the seek, the read or the write. A file
 /// system without extent reporting also gives an error.
 fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    use std::os::fd::AsRawFd as _;
-
-    // `SEEK_DATA` and `SEEK_HOLE` are 3 and 4 on Linux and macOS.
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    const SEEK_DATA: libc::c_int = 3;
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    const SEEK_HOLE: libc::c_int = 4;
-
     let mut source = File::open(from)?;
     let size = source.metadata()?.len();
     let mut target = OpenOptions::new()
@@ -330,6 +321,18 @@ fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
     target.set_len(size)?;
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
+        use std::os::fd::AsRawFd as _;
+
+        // The two calls have different numbers on the two systems: Linux
+        // uses `SEEK_DATA = 3` and `SEEK_HOLE = 4`; macOS uses the reverse.
+        #[cfg(target_os = "linux")]
+        const SEEK_DATA: libc::c_int = 3;
+        #[cfg(target_os = "linux")]
+        const SEEK_HOLE: libc::c_int = 4;
+        #[cfg(target_os = "macos")]
+        const SEEK_DATA: libc::c_int = 4;
+        #[cfg(target_os = "macos")]
+        const SEEK_HOLE: libc::c_int = 3;
         let too_large = || {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -352,9 +355,18 @@ fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
             }
             // SAFETY: the same open descriptor and a valid extent offset.
             let hole = unsafe { libc::lseek(source.as_raw_fd(), data, SEEK_HOLE) };
-            if hole < 0 {
-                return Err(std::io::Error::last_os_error());
-            }
+            let hole = if hole < 0 {
+                let error = std::io::Error::last_os_error();
+                if error.raw_os_error() == Some(libc::ENXIO) {
+                    // macOS reports no hole after the last data extent. The
+                    // extent runs to the end of the file.
+                    libc::off_t::try_from(size).map_err(|_| too_large())?
+                } else {
+                    return Err(error);
+                }
+            } else {
+                hole
+            };
             let data = u64::try_from(data).map_err(|_| too_large())?;
             let hole = u64::try_from(hole).map_err(|_| too_large())?;
             if hole <= data {
@@ -382,6 +394,19 @@ fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
         let _ = (source, target);
         Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
     }
+}
+
+/// The sparse copy, for the integration test of the snapshot path.
+///
+/// The test needs the path that a file system without reflink uses. The
+/// function stays out of the public documentation.
+///
+/// # Errors
+/// The operating system error of the sparse copy.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub fn sparse_copy_for_test(from: &Path, to: &Path) -> std::io::Result<()> {
+    sparse_copy(from, to)
 }
 
 /// Tries a copy-on-write clone of one file. It returns `false` when the file
@@ -512,6 +537,18 @@ impl Default for NativeProcessSpawner {
     }
 }
 
+/// Whether the child lost the process that spawned it before it set the
+/// parent-death signal.
+///
+/// The child compares its parent identifier with the identifier of the process
+/// that spawned it. A parent at process identifier 1 is normal in a micro
+/// virtual machine (VM) or a container, so it is not a dead parent.
+#[cfg(unix)]
+#[must_use]
+pub fn parent_is_gone(spawner: libc::pid_t, current_parent: libc::pid_t) -> bool {
+    current_parent != spawner
+}
+
 #[cfg(unix)]
 impl std::fmt::Debug for NativeProcessSpawner {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -591,7 +628,7 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
                     }
                     // The host process already died: no parent remains to
                     // receive the death signal.
-                    if libc::getppid() != parent {
+                    if parent_is_gone(parent, libc::getppid()) {
                         libc::_exit(1);
                     }
                 }

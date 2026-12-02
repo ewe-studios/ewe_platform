@@ -219,9 +219,20 @@ impl Caller {
     /// # Panics
     /// When the client cannot be built.
     pub fn connect(socket: &Path) -> Self {
+        Self::connect_with_read_timeout(socket, Duration::from_secs(60))
+    }
+
+    /// Connects to a slave socket with the client read timeout.
+    ///
+    /// A test that expects a call to time out sets a short timeout, so the
+    /// failure does not wait for the default one.
+    ///
+    /// # Panics
+    /// When the client cannot be built.
+    pub fn connect_with_read_timeout(socket: &Path, timeout: Duration) -> Self {
         let http = HttpClientBuilder::new()
             .unix_socket(socket)
-            .read_timeout(Duration::from_secs(60))
+            .read_timeout(timeout)
             .build();
         let transport: Arc<dyn Transport> = Arc::new(H1Transport::new(http));
         let client = SlaveServiceClient::new(
@@ -237,6 +248,23 @@ impl Caller {
 
     fn rpc_ctx() -> RpcCtx {
         RpcCtx::background().with_deadline(Duration::from_secs(60))
+    }
+
+    /// Calls `Info` with the given deadline.
+    pub fn info_with_deadline(
+        &self,
+        timeout: Duration,
+    ) -> Result<SlaveInfo, ErrorTrace<ConnectError>> {
+        let client = Arc::clone(&self.client);
+        block_on(async move {
+            client
+                .info(
+                    RpcCtx::background().with_deadline(timeout),
+                    Request::new(InfoRequest {}),
+                )
+                .await
+        })
+        .map(|response| response.msg)
     }
 
     /// Calls `Info`.

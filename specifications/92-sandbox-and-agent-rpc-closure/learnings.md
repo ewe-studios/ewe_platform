@@ -837,6 +837,54 @@ drives the future and its `wake` reaches the same consumer. A detached
   cache tests and the one-import test prove this: only the tests with two
   imports hung.
 
+## One signer, one provider crate per cloud (2026-12-01)
+
+- **A second signer is a second defect.** `foundation_auth` and the AWS
+  deployment provider each built the canonical request and the `SigV4` key
+  chain. `foundation_infracore::signer::SigV4` now holds the one definition. It
+  takes the service, region, host, method, path, query, headers, body and
+  timestamp, and returns the `Authorization` header and the signed date. The
+  `get-vanilla` vector of the AWS documentation and a KMS-shaped vector lock it.
+- **A central crate that names a cloud is not central.** `foundation_deployment`
+  keeps the `Deployable` trait, the state store and the shared KMS types. The
+  providers live in `foundation_deployment_aws` and `foundation_deployment_gcp`.
+  A consumer depends on the platform crate, and the platform crate depends on
+  the central one.
+
+- **A test that starts its own emulator hides a deployment gap.** The old moto
+  test read `AWS_ENDPOINT_URL_KMS`, and the workflow started the container. The
+  new provider starts the service, makes the keys and removes them, so the test
+  only proves the backend.
+- **Two localgcp instances cannot run in one test binary.** localgcp binds fixed
+  ports for its other services (4443, 8085, 8088, 8090, 8092, 8093) and takes
+  only the KMS port as an option. The GCP emulator scenarios therefore run in
+  one test, and the provider takes a free KMS port.
+- **The credentials of the KMS backends came from global variables.** The
+  provider returns typed credentials, and the new `with_credentials` and
+  `with_token` builders pass them without touching the process environment.
+- **A live test needs an explicit cleanup path.** A failed assertion must not
+  leave keys in the account. The live tests catch the panic, destroy the
+  deployment, then resume the panic.
+- **The shared Cargo target serialises every worker.** A queued build waited
+  more than fifteen minutes for `foundation_sandbox` to finish. The one-target
+  rule is still correct; measure a red/green cycle with the lock in mind.
+- **A killed child that is not reaped still answers `kill -0`.** The GCP emulator teardown
+  waited 60 s and then reported "the localgcp process did not stop". The provider had dropped
+  the `Child`, so the killed localgcp stayed a zombie and `kill -0` kept succeeding. The
+  provider now keeps the `Child` in a map and reaps it in `destroy`. A `Drop` on the last
+  clone stops a process that a failed test left behind.
+
+- **A new shared crate makes every nested lockfile stale.** Adding
+  `foundation_infracore` to `foundation_auth` changed nine nested workspaces
+  that depend on it. `check-lockfiles` stops at the first stale lock, so one
+  failure hides the rest. Regenerate each one with `cargo metadata` in its
+  directory, as `scripts/ci/sync_release_tree.py` does, then run the task again.
+- **The pinned protoc checksum turns a corrupt download into a clear failure.**
+  The `Durable conformance` job downloaded the pinned `protoc-36.2` zip and its
+  sha256 did not match. The same step passed in `kms-gcp-local` in the same run,
+  and a fresh local download matches the pin. The guard failed closed on a
+  transient download; the step is unchanged.
+
 ## A parked adapter must not trust a wake that no event fires (2026-12-01)
 
 - `DrivenStreamIterator::wake_send` reported `Successful` when it armed the
@@ -852,3 +900,60 @@ drives the future and its `wake` reaches the same consumer. A detached
 - Test shape: the simulation engine, a producer parked on a readiness, and a
   sibling task that stays runnable. A `Pending` with runnable work and no wake is
   the defect.
+- **A published test vector in Rust source trips the hard-coded-secret scan.** The
+  `get-vanilla` example key and the dummy moto credential are not secrets, but
+  CodeQL reports them as hard-coded cryptographic values. Keep the values in
+  `tests/fixtures/sigv4_vectors.txt` and read them with `include_str!`. The test
+  stays deterministic, and the scan is quiet.
+- **A stale pull request merge base hides failures that master already fixed.**
+  The four Python CI tests and the `sandbox-e2e` Vault test failed on the PR
+  merge ref because it was built on the old base. Both pass on current master.
+  Merge master into the branch before you diagnose a failure as yours.
+- **A test dev-dependency changes the build of every target in the crate.**
+  `foundation_auth`'s KMS tests need `foundation_deployment_gcp`, which depends
+  on `foundation_connectrpc`. Every job that builds a `foundation_auth` test,
+  including the Vault Transit test of `sandbox-e2e`, now compiles the Durable
+  Streams protos and needs protoc. Add the pinned protoc step to each such job.
+
+## Feature 15: the UI and dependency group (2026-12-01)
+
+- **The Todo lints were already fixed.** `c7ab4d38f` changed five `assert!` calls
+  that checked `is_empty`, one owned `Value` parameter and two `Default::default()`
+  arguments. The issue opened hours before that commit. Check master before you
+  reproduce an issue.
+- **The wasm-bindgen schema check is exact.** The CLI refuses a module whose schema
+  differs from its own. A 0.2.126 CLI prints both versions and exits 1. Install the
+  version that `Cargo.lock` names. The Linux job now does what the macOS and Windows
+  jobs do.
+- **Cargo keeps a second `prettyplease` version only when you force it once.** The
+  resolver reuses the locked `prettyplease` 0.2.37 for `bindgen` 0.73.2, although
+  0.3.0 fits. Add a temporary direct `prettyplease = "=0.3.0"` edge, run
+  `cargo update -p prettyplease`, then remove the edge. Cargo keeps the split: 0.3.0
+  for `bindgen` 0.73.2, and 0.2.37 for the old 0.66/0.69/0.72 edges.
+- **The remaining Rust advisories have no fixed release.** `deno_tls` 0.247 still
+  pins `rustls =0.23.40`, and `deno_fetch` 0.284 still needs `hickory ^0.25.2`. A
+  deno bump does not clear them.
+
+- **A demo can answer 404 with `error code: 1042` while its Worker and version exist.**
+  The account had disabled the script's workers.dev route: the account interface reported
+  `"enabled": false`. The wrangler OAuth login cannot change the route with the account HTTP
+  interface; it answers "Method not allowed for this authentication scheme". A deploy with
+  `workers_dev = true` enables the route again, and the Worker secret survives the deploy.
+  Check the route first when the demo URL returns 404 and `wrangler tail` shows no request
+  (#1482).
+- **The container runs the slave of the tree that deploys it.** The image copies
+  `agent-slave`. Cross-build the slave for `x86_64-unknown-linux-musl` in the fix worktree,
+  then deploy. The proof on 2026-12-01 ran `uname -a`, and the answer named
+  `6.18.64-cloudflare-microvm`.
+- **`test/live.sh` refuses the installed wrangler.** `ci/sandbox.toml` pins 4.144.0 and the
+  workspace installs 4.168.0, so the live proof exits 2 before it deploys (#1481).
+- **Linux `accept(2)` does not inherit `O_NONBLOCK` from the listener.** A server that sets
+  only the listener non-blocking leaves each accepted socket blocking. An idle keep-alive
+  connection then blocks a valtron worker (#1455). Set the mode on every accepted connection.
+- **A doc test that starts a Cargo build deadlocks the rustdoc wrapper.** The wrapper holds
+  the build inputs while rustdoc runs; the nested build waits for them; the wrapper waits for
+  rustdoc (#1463). The wrapper now watches its child and fails at once with a typed message.
+  Move such coverage to an integration test.
+- **A completed outcome needs a live caller.** A producer that stores every result keeps the
+  result of an append whose future was dropped. Register each ticket at enqueue, and remove
+  the ticket, its outcome and its waker when the caller future ends or drops (#1478).

@@ -501,9 +501,10 @@ impl Codegen {
     /// Split the generated groups into one crate per group (feature 22 E3).
     ///
     /// `groups_dir` names the workspace root the group crates are created under
-    /// (one `foundation_<provider>_<group>/` per group); `shared_crate_dir` names
-    /// the leaf crate that receives the cross-group shared types. The provider
-    /// crate keeps only a feature-gated re-export shim.
+    /// (one `<group>/` directory per group, with the provider prefix dropped);
+    /// `shared_crate_dir` names the leaf crate that receives the cross-group
+    /// shared types. The provider crate keeps only a feature-gated re-export
+    /// shim.
     #[must_use]
     pub fn split_groups(
         mut self,
@@ -633,19 +634,18 @@ impl Codegen {
 
     /// How many files split mode wrote: the umbrella shim, the shared crate's
     /// single `generated.rs`, and every generated group crate under
-    /// `groups_dir`. Only crates whose name carries this provider's prefix are
-    /// counted, so hand-written neighbours in a shared `backends/` root do not
-    /// inflate the report.
+    /// `groups_dir`. The shared types crate and the umbrella crate sit in the
+    /// same groups root, so both are skipped.
     fn count_split_files(
         &self,
         groups_dir: &Path,
         generated_dir: &Path,
     ) -> Result<usize, CodegenError> {
-        let provider = self.provider.as_deref().ok_or(CodegenError::Incomplete {
-            missing: "provider",
-        })?;
-        let provider_safe = provider.replace(['-', '/'], "_");
-        let prefix = format!("foundation_{provider_safe}_");
+        let umbrella_root = self.roots()?.0;
+        let shared_root = self
+            .shared_crate_dir
+            .clone()
+            .expect("count_split_files runs only in split mode");
         let mut count = read_tree(generated_dir)?.len() + 1; // shim + shared/generated.rs
         let entries = std::fs::read_dir(groups_dir).map_err(|source| CodegenError::Io {
             path: groups_dir.to_path_buf(),
@@ -656,8 +656,10 @@ impl Codegen {
                 path: groups_dir.to_path_buf(),
                 source,
             })?;
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with(&prefix) && entry.path().is_dir() {
+            if entry.path().is_dir()
+                && canonical(&entry.path()) != canonical(&shared_root)
+                && canonical(&entry.path()) != canonical(&umbrella_root)
+            {
                 count += read_tree(&entry.path())?.len();
             }
         }
@@ -740,13 +742,9 @@ impl Codegen {
 
             // Group crates: the fresh tree under the scratch root is exactly the
             // set this declaration produces. The committed side is read from the
-            // real `groups_dir`, but only for crates carrying this provider's
-            // prefix — a shared `backends/` root holds many other crates.
-            let provider = self.provider.as_deref().ok_or(CodegenError::Incomplete {
-                missing: "provider",
-            })?;
-            let provider_safe = provider.replace(['-', '/'], "_");
-            let prefix = format!("foundation_{provider_safe}_");
+            // real `groups_dir`, skipping the shared types crate and the umbrella
+            // crate, which both live in the same groups root.
+            let umbrella_root = self.roots()?.0;
 
             for (rel, body) in read_tree(&scratch_groups)? {
                 fresh.insert(format!("groups/{rel}"), body);
@@ -761,11 +759,9 @@ impl Codegen {
                     source,
                 })?;
                 let name = entry.file_name().to_string_lossy().into_owned();
-                // The shared types crate also carries the `foundation_<provider>_`
-                // prefix but is not a group crate; it is compared separately above.
-                if name.starts_with(&prefix)
-                    && entry.path().as_path() != shared_crate_dir.as_path()
-                    && entry.path().is_dir()
+                if entry.path().is_dir()
+                    && canonical(&entry.path()) != canonical(shared_crate_dir)
+                    && canonical(&entry.path()) != canonical(&umbrella_root)
                 {
                     for (sub, body) in read_tree(&entry.path())? {
                         // The release tool owns each crate's changelog: it adds
@@ -960,6 +956,13 @@ struct GeneratorTargets {
 /// The changelog that the release tool (release-plz) writes at the root of each
 /// published crate. The staleness check ignores it in the group crates.
 const RELEASE_CHANGELOG: &str = "CHANGELOG.md";
+
+/// The path with `..` components resolved, or the path itself when the target
+/// does not exist. The split-mode scans compare a directory entry against the
+/// declared shared and umbrella roots, and either side may carry `..`.
+fn canonical(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
 
 fn read_tree(dir: &Path) -> Result<BTreeMap<String, String>, CodegenError> {
     let mut files = BTreeMap::new();

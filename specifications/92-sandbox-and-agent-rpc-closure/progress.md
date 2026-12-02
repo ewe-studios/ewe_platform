@@ -1384,6 +1384,50 @@ documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
 
 Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
 (registrar supervision).
+
+## Feature 13: a repeatable proof for the AWS and GCP KMS backends (2026-12-01)
+
+The emulator and live layers now use a `foundation_deployment` provider. A test
+never starts a service and never makes a key itself.
+
+- `foundation_infracore::signer::SigV4` signs an AWS request. The module is
+  pure: the caller passes the request and the timestamp, and receives the
+  `Authorization` header and the signed date. One AWS documentation vector and
+  one KMS-shaped vector prove it.
+- `foundation_deployment_aws::kms::AwsKmsDeployment` starts moto in a Docker
+  container, makes two keys with the shared signer, and returns
+  `AwsKmsTestResource`. `destroy` removes the container in the emulator layer,
+  and schedules both keys for deletion in the live layer.
+- `foundation_deployment_gcp::kms::GcpKmsDeployment` downloads the pinned
+  localgcp release, checks its sha256, starts it, and makes the key ring and two
+  keys over gRPC. The live layer uses the Cloud KMS REST API.
+- `foundation_deployment` stays the central crate: the `Deployable` trait, the
+  state store, and the shared `KmsLayer` and `test_client`. It names no cloud.
+- The `foundation_auth` KMS tests consume the typed deployment. The live tests
+  are behind the `kms-aws` and `kms-gcp` features. Without the feature a test
+  prints its reason and returns.
+- The `foundation_gcp_kms` gRPC test consumes the typed deployment.
+- The KMS workflows start no service themselves. The live workflow installs the
+  AWS and Google Cloud command-line interfaces and injects the credentials.
+
+The red step is the three new crates before their signer and provider modules
+existed. The green step is those crates with moto and localgcp, then the two
+consumers.
+
+Pull request #1489 carries the change. It also closes #1486: the localgcp
+provider now reaps the child that it started. It closes #1490: the SigV4 signer
+is shared from `foundation_infracore`.
+
+The red output of the new crates was `E0432: unresolved import
+foundation_infracore::signer`, `foundation_deployment_aws::kms` and
+`foundation_deployment_gcp::kms`. The green run passed the AWS `get-vanilla`
+vector, the KMS-shaped vector, `aws_emulator_deployment_makes_and_removes_the_keys`,
+`gcp_emulator_deployment_makes_and_removes_the_keys`, `kms::aws_local`, the two
+live skip paths, and the `foundation_gcp_kms` gRPC test.
+
+The KMS workflows now install the pinned protoc, as the Durable conformance job
+does. The nine nested lockfiles that depend on `foundation_auth` are regenerated.
+
 ## Issue #1475: an adapter park without a live wake (2026-12-01)
 
 - `DrivenStreamIterator::wake_send` reports `NotSupported` when single-thread
@@ -1394,3 +1438,98 @@ Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) a
   `into_future_stream` and `into_next_stream` over a re-drive budget of 0, 1, 8
   and 100, and checks timer expiry and shutdown. `wait_redrive` and the DST seeds
   stay green.
+
+The branch now carries master's fixes. The SigV4 test vectors are in
+`backends/foundation_infracore/tests/fixtures/sigv4_vectors.txt`, so the
+hard-coded-secret scan stays quiet.
+
+The `sandbox-e2e` workflow also installs the pinned protoc, because its Vault
+Transit test builds `foundation_auth` with the new KMS test dependencies.
+
+## Feature 15: the UI and dependency group (2026-12-01)
+
+The UI and dependency group of feature 15 is done. The microVM and host group stays with
+the other workers.
+
+| Issue | State | Evidence |
+|---|---|---|
+| #1270 | Fixed on master by `c7ab4d38f`; verified | The `ui_todo` job in run 46581790406 is green; strict Clippy exits 0 |
+| #1304 | Fixed; the Linux job installs the pinned CLI | A 0.2.126 CLI rejects a 0.2.130 module; a 0.2.130 CLI accepts it |
+| #622 | Fixed; the workaround is gone | `bindgen` 0.73.2 compiles with `prettyplease` 0.3 and `syn` 3 |
+| #447 | Open; the cause is fixed, the alerts need upstream releases | `cargo update --dry-run` uses Rust 1.98; `deno_tls` 0.247 pins `rustls` 0.23.40 |
+
+#447 stays open. Its last comment lists the pinned crates and the releases they need.
+
+## Planned follow-ups (2026-12-01)
+
+Four features cover the known remaining work:
+
+| Feature | Priority | Closes |
+|---|---|---|
+| 11 Green the combined landing check set | high | #1473, #1474, #1475 (the first lint fix is `18e2b8b3b`) |
+| 12 Test and runner hygiene | medium | #1409, #1463, #1478 |
+| 13 Live AWS and GCP KMS tests | medium | #984 |
+| 14 A TLS HTTP/2 client for the agent RPC | medium | #1223; it unblocks feature 07 |
+
+Features 08 and 09 are unchanged and still unimplemented.
+
+Feature 15 groups every open high-severity issue outside the authentication lane: the microVM
+and sandbox host issues (#1432, #1433, #1439, #1443, #1445, #1446, #1455, #1457), the stream and
+UI issues (#1279, #1304, #1270), and the platform issues (#1254, #708, #622, #447). #1473 and
+#1475 are already fixed on the landing. #1468 and #1469 belong to the authentication lane.
+
+## The persistent demo restored (2026-12-01)
+
+The demo URL returned 404 with `error code: 1042`. The account had disabled the workers.dev
+route of `ewe-sandbox-demo`. A redeploy from the fix branch restored the route and built the
+fixed slave into the container image.
+
+The live proof passed at version `d45ee5d8`:
+
+- The page and `/api/probe` return 200.
+- A container sandbox answered `uname -a` with `6.18.64-cloudflare-microvm`.
+- A file write and read returned the same bytes.
+- One Workers AI turn answered "Ready.".
+- One OpenRouter DO-only row answered "Ready!".
+- The sandbox is deleted, and the list is empty.
+
+Open from this work: #1481 (one wrangler version for the workspace and the live proof) and
+#1482 (a scheduled probe of the persistent demo).
+
+## Feature 15: the core group (2026-12-01)
+
+The core, HTTP and CI group is done in PR #1494:
+
+| Issue | Fix |
+|---|---|
+| #1455 | Each accepted connection takes `set_nonblocking(true)`; an idle keep-alive no longer holds a worker |
+| #1279 | The slow event-stream fixture uses one `SimulatedClock`; the clock lint passes |
+| #1254 | `rand_chacha` moves to the dev dependencies of `foundation_http`; a guard test scans the four owned crates |
+| #1463 | The rustdoc wrapper watches its child and fails at once with a typed message when a doc test starts a nested build |
+| #1478 | A dropped append removes its ticket, outcome and waker |
+| #708 | The resume test requires one product verification of the signed candidate |
+
+#1491 is a new low issue: a filtered run of the publication tests fails one test under
+parallel execution. It passes with one thread and in the full suite. The other #1254 paths
+stay with #453.
+
+## Work queue after the current set (2026-12-01)
+
+The owner asked to schedule the remaining work after the current set. The order is:
+
+1. Land the open changes: PR #1436 (the demo and the sandbox end-to-end fixes), feature 15
+   (#1488, #1492, #1494), feature 13 (#1489, now with #1490) and the Cloudflare crate
+   grouping. The owner merges.
+2. Close the fixed issues when their pull requests merge: #984, #622, #1270, #1304, #1409,
+   #1432, #1433, #1439, #1443, #1445, #1446, #1455, #1457, #1463, #1478, #708, #1490 and
+   #1486.
+3. The rest of the high set: the #1254 paths in the authentication, boringtun, proxy,
+   wireguard, keychain, ui_gpu, sandbox_worker and cf-login-app crates. They stay tracked by
+   #453.
+4. Feature 14: #1223, the TLS HTTP/2 client for the agent RPC. It unblocks feature 07.
+5. Operations: #1481 (one wrangler version) and #1482 (a scheduled demo probe).
+6. The Key Management Service follow-ups: #1483, #1484, #1485 and #1487.
+7. Test hygiene: #1491 and #1493.
+8. #447 waits for an upstream release. Check it when deno or libsql updates.
+
+Features 07, 08 and 09 need the owner's explicit approval before implementation.

@@ -957,7 +957,7 @@ pub fn rewrite_umbrella_for_split_str(
     let group_prefix = format!("{provider_feature}_");
 
     // Group features in a stable order, deduplicated by sanitised name.
-    let mut group_entries: Vec<(String, String)> = Vec::new(); // (feature, crate)
+    let mut group_entries: Vec<(String, String, String)> = Vec::new(); // (feature, crate, dir)
     let mut seen = std::collections::HashSet::new();
     for group in groups {
         let safe = sanitize_module_name(&sanitize_group_name(&group.name));
@@ -967,6 +967,7 @@ pub fn rewrite_umbrella_for_split_str(
         group_entries.push((
             format!("{provider_feature}_{safe}"),
             format!("foundation_{provider_feature}_{safe}"),
+            safe,
         ));
     }
 
@@ -979,8 +980,16 @@ pub fn rewrite_umbrella_for_split_str(
     // not compile there. Scoped first so the later `features` borrow of `doc`
     // does not overlap it.
     {
-        let mut names: Vec<String> = group_entries.iter().map(|(_, c)| c.clone()).collect();
-        names.push("foundation_cloudflare_types".to_string());
+        // (crate name, directory name) for the group crates and the shared types
+        // crate. The directory drops the provider prefix.
+        let mut entries: Vec<(String, String)> = group_entries
+            .iter()
+            .map(|(_, c, d)| (c.clone(), d.clone()))
+            .collect();
+        entries.push((
+            "foundation_cloudflare_types".to_string(),
+            "types".to_string(),
+        ));
 
         // Move entries an older generator wrote into the all-target table, and
         // drop the hash dependencies the umbrella no longer needs (the shared
@@ -989,7 +998,7 @@ pub fn rewrite_umbrella_for_split_str(
             .get_mut("dependencies")
             .and_then(toml_edit::Item::as_table_like_mut)
         {
-            for name in &names {
+            for (name, _) in &entries {
                 all.remove(name);
             }
             all.remove("base85rs");
@@ -1019,10 +1028,10 @@ pub fn rewrite_umbrella_for_split_str(
             .or_insert_with(|| toml_edit::Item::Table(toml_edit::Table::new()))
             .as_table_like_mut()
             .ok_or(FeatureRewriteError::MissingFeatures)?;
-        for name in &names {
+        for (name, dir) in &entries {
             if deps.get(name).is_none() {
                 let mut entry = toml_edit::InlineTable::new();
-                entry.insert("path", format!("../{name}").into());
+                entry.insert("path", format!("../{dir}").into());
                 entry.insert("version", "0.1.0".into());
                 entry.insert("optional", true.into());
                 deps.insert(name, toml_edit::value(entry));
@@ -1052,7 +1061,7 @@ pub fn rewrite_umbrella_for_split_str(
 
     // Each group feature now enables its crate. The `<provider>_<group>` key
     // stays exactly the same name callers already pass.
-    for (feature, crate_name) in &group_entries {
+    for (feature, crate_name, _) in &group_entries {
         set_feature(features, feature, str_array(&[format!("dep:{crate_name}")]));
     }
 
@@ -1063,7 +1072,7 @@ pub fn rewrite_umbrella_for_split_str(
         .filter(|k| {
             k.starts_with(&group_prefix)
                 && *k != all_feature
-                && !group_entries.iter().any(|(f, _)| f == k)
+                && !group_entries.iter().any(|(f, _, _)| f == k)
         })
         .collect();
     for key in stale {
@@ -1071,7 +1080,7 @@ pub fn rewrite_umbrella_for_split_str(
     }
 
     // The umbrellas keep listing every group, plus any hand-written entries.
-    let group_features: Vec<String> = group_entries.iter().map(|(f, _)| f.clone()).collect();
+    let group_features: Vec<String> = group_entries.iter().map(|(f, _, _)| f.clone()).collect();
     for umbrella in [&provider_feature, &all_feature] {
         let mut entries: Vec<String> = features
             .get(umbrella)
@@ -1197,9 +1206,9 @@ pub struct UnifiedGenerator {
     /// crate (e.g. cloudflare → `foundation_deployment_cloudflare/src`).
     provider_dir_override: Option<PathBuf>,
     /// Per-group crate split: one crate per group is created under this
-    /// directory (a workspace `backends/` root). The umbrella crate keeps only
-    /// a re-export shim, so its compile cost drops to the groups a caller
-    /// enables. See [`UnifiedGenerator::split_group_crates`].
+    /// directory (a workspace root such as `backends/cloudflare/`). The umbrella
+    /// crate keeps only a re-export shim, so its compile cost drops to the groups
+    /// a caller enables. See [`UnifiedGenerator::split_group_crates`].
     groups_dir: Option<PathBuf>,
     /// The shared types crate (`foundation_cloudflare_types`) that the group
     /// crates import their cross-group types from. In split mode the shared
@@ -1239,10 +1248,11 @@ pub struct UnifiedGenerator {
 /// crate's own manifest. The group crate's own version comes from its committed
 /// manifest in `siblings`, or is `0.1.0` when the crate does not exist yet.
 ///
-/// **HOW:** the group crates live under `backends/`, next to the crates they
-/// depend on, so `siblings` is the workspace root that holds those crates and
-/// each dependency's manifest is `<siblings>/<dependency>/Cargo.toml`. Pass the
-/// shipped workspace root, not the directory being written: a scratch render
+/// **HOW:** the group crates live under `backends/cloudflare/`, one directory
+/// per group with the provider prefix dropped. `siblings` names that groups
+/// root: the shared types crate is `<siblings>/types`, and `foundation_deployment`
+/// and `foundation_netio` are read one level up via a `../` relative join. Pass
+/// the shipped workspace root, not the directory being written: a scratch render
 /// has no siblings in it.
 ///
 /// # Errors
@@ -1255,13 +1265,16 @@ pub fn group_crate_manifest(
 ) -> Result<String, GenError> {
     use std::fmt::Write as _;
 
-    let types = sibling_version(siblings, "foundation_cloudflare_types")?;
-    let deployment = sibling_version(siblings, "foundation_deployment")?;
-    let netio = sibling_version(siblings, "foundation_netio")?;
+    // The group crates live one level below `foundation_deployment` and
+    // `foundation_netio`. A `../` relative join reaches them from the groups
+    // root, and the filesystem resolves the component when the file is read.
+    let types = sibling_version(siblings, "types")?;
+    let deployment = sibling_version(siblings, "../foundation_deployment")?;
+    let netio = sibling_version(siblings, "../foundation_netio")?;
     // The group crate keeps its own committed version, so a release bump
     // survives a regeneration. A group crate that does not exist yet starts at
     // 0.1.0. Any other read or parse failure is an error, not a silent default.
-    let own = match sibling_version(siblings, crate_name) {
+    let own = match sibling_version(siblings, safe) {
         Ok(version) => version,
         Err(GenError::ReadFile { ref source, .. })
             if source.kind() == std::io::ErrorKind::NotFound =>
@@ -1289,18 +1302,18 @@ pub fn group_crate_manifest(
     writeln!(manifest, "[dependencies]").unwrap();
     writeln!(
         manifest,
-        "foundation_cloudflare_types = {{ path = \"../foundation_cloudflare_types\", version = \"{types}\" }}"
+        "foundation_cloudflare_types = {{ path = \"../types\", version = \"{types}\" }}"
     )
     .unwrap();
     writeln!(
         manifest,
-        "foundation_deployment = {{ path = \"../foundation_deployment\", version = \"{deployment}\" }}"
+        "foundation_deployment = {{ path = \"../../foundation_deployment\", version = \"{deployment}\" }}"
     )
     .unwrap();
     writeln!(manifest, "foundation_macros = {{ workspace = true }}").unwrap();
     writeln!(
         manifest,
-        "foundation_netio = {{ path = \"../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"ssl\", \"multi\"] }}"
+        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"ssl\", \"multi\"] }}"
     )
     .unwrap();
     writeln!(manifest, "serde = {{ workspace = true }}").unwrap();
@@ -1474,9 +1487,10 @@ impl UnifiedGenerator {
     /// caller pay only for the groups it enables.
     ///
     /// WHAT: `groups_dir` names the workspace root the group crates are created
-    /// under (one `foundation_<provider>_<group>/` per group); `shared_crate_dir`
-    /// names the crate that receives the cross-group `shared` types. The umbrella
-    /// crate keeps only a feature-gated re-export shim.
+    /// under (one `<group>/` directory per group, with the provider prefix
+    /// dropped); `shared_crate_dir` names the crate that receives the cross-group
+    /// `shared` types. The umbrella crate keeps only a feature-gated re-export
+    /// shim.
     #[must_use]
     pub fn split_group_crates(mut self, groups_dir: PathBuf, shared_crate_dir: PathBuf) -> Self {
         self.groups_dir = Some(groups_dir);
@@ -1686,7 +1700,11 @@ impl UnifiedGenerator {
                 continue; // two groups sanitising to one name — keep the first
             }
             let crate_name = format!("foundation_{provider_safe}_{safe}");
-            let crate_dir = groups_dir.join(&crate_name);
+            // The directory drops the `foundation_<provider>_` prefix; the package
+            // name keeps it. The platform groups one provider's crates under one
+            // directory (`backends/cloudflare/`), so a group crate lives at
+            // `backends/cloudflare/<group>`.
+            let crate_dir = groups_dir.join(&safe);
             self.write_group_crate(&crate_name, &safe, module, &crate_dir, &siblings)?;
             // The shim `lib.rs` is formatted too: it carries the `#![allow]`
             // attributes and the `pub use` lists that rustfmt wraps and sorts.

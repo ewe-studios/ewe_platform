@@ -1218,7 +1218,7 @@ dependencies = [
  "lazycell",
  "log",
  "peeking_take_while",
- "prettyplease",
+ "prettyplease 0.2.37",
  "proc-macro2",
  "quote",
  "regex",
@@ -1241,7 +1241,7 @@ dependencies = [
  "lazy_static",
  "lazycell",
  "log",
- "prettyplease",
+ "prettyplease 0.2.37",
  "proc-macro2",
  "quote",
  "regex",
@@ -1262,7 +1262,7 @@ dependencies = [
  "clang-sys",
  "itertools 0.13.0",
  "log",
- "prettyplease",
+ "prettyplease 0.2.37",
  "proc-macro2",
  "quote",
  "regex",
@@ -1281,6 +1281,7 @@ dependencies = [
  "cexpr",
  "clang-sys",
  "log",
+ "prettyplease 0.3.0",
  "proc-macro2",
  "quote",
  "regex",
@@ -1623,7 +1624,7 @@ checksum = "bb4bea10ef85ea3d06a20412c67cb612527feb25f33367eab850139441fb5dd9"
 dependencies = [
  "buffa",
  "buffa-descriptor",
- "prettyplease",
+ "prettyplease 0.2.37",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -5179,8 +5180,11 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_deployment_aws",
+ "foundation_deployment_gcp",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_testing",
@@ -6238,6 +6242,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_deployment_aws"
+version = "0.0.1"
+dependencies = [
+ "chrono",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_deployment",
+ "foundation_infracore",
+ "foundation_netio",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "foundation_deployment_cloudflare"
 version = "0.2.4"
 dependencies = [
@@ -6355,6 +6376,26 @@ dependencies = [
  "tar",
  "tracing",
  "tracing-test",
+]
+
+[[package]]
+name = "foundation_deployment_gcp"
+version = "0.0.1"
+dependencies = [
+ "bytes",
+ "flate2",
+ "foundation_connectrpc",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_deployment",
+ "foundation_netio",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]
@@ -6487,7 +6528,9 @@ dependencies = [
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
+ "foundation_deployment_gcp",
  "sha2 0.11.1",
+ "tempfile",
 ]
 
 [[package]]
@@ -6548,6 +6591,15 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "foundation_infracore"
+version = "0.0.1"
+dependencies = [
+ "chrono",
+ "hmac 0.13.0",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -12489,6 +12541,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "prettyplease"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2bfe0f4c752e450fc2faf62654f1c134747922825d5b04ca717b8874f41a40c0"
+dependencies = [
+ "proc-macro2",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "primeorder"
 version = "0.13.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12651,7 +12713,7 @@ dependencies = [
  "multimap",
  "once_cell",
  "petgraph 0.7.1",
- "prettyplease",
+ "prettyplease 0.2.37",
  "prost 0.14.1",
  "prost-types 0.14.1",
  "regex",

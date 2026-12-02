@@ -18,7 +18,7 @@ firecracker_x86_64_sha256 = "00cadf7f21e709e939dc0c8d16e2d2ce7b975a62bec6c50f74b
 # 08). `worker_build_version` is the version that builds the Worker module;
 # `wrangler_version` starts `wrangler dev` and deploys the Worker.
 worker_build_version = "0.8.7"
-wrangler_version = "4.144.0"
+wrangler_version = "4.170.0"
 
 # The two product images of spec 77 feature 17.
 #

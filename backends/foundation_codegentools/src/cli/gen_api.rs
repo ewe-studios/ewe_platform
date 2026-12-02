@@ -17,7 +17,7 @@ type BoxedError = Box<dyn std::error::Error + Send + Sync + 'static>;
 /// Providers that have been split into their own crate.
 /// Key = provider name, Value = crate root (relative to workspace or absolute).
 const SPLIT_OUT_PROVIDERS: &[(&str, &str)] = &[
-    ("cloudflare", "backends/foundation_deployment_cloudflare"),
+    ("cloudflare", "backends/cloudflare/deployment"),
     ("hetzner", "backends/foundation_deployment_hetzner"),
     (
         "digitalocean",
@@ -39,6 +39,11 @@ const SPLIT_OUT_PROVIDERS: &[(&str, &str)] = &[
 /// the provider/artefact name differs from the crate suffix (`fly_io` → flyio,
 /// `prisma_postgres` → prisma).
 fn split_out_crate_name(provider: &str) -> Option<String> {
+    // Cloudflare's umbrella crate lives at backends/cloudflare/deployment, so the
+    // leaf directory name is not its package name.
+    if provider == "cloudflare" {
+        return Some("foundation_deployment_cloudflare".to_string());
+    }
     for (name, crate_path) in SPLIT_OUT_PROVIDERS {
         if *name == provider {
             return std::path::Path::new(crate_path)
@@ -1150,7 +1155,7 @@ pub fn run_subcommand(name: &str, arguments: &clap::ArgMatches) -> Result<(), Bo
                     // crate keeps only the feature-gated re-export shim; the
                     // cross-group shared types land in the shared types crate.
                     codegen =
-                        codegen.split_groups("backends", "backends/foundation_cloudflare_types");
+                        codegen.split_groups("backends/cloudflare", "backends/cloudflare/types");
                     // Feature 52: the D1 and R2 wire types `foundation_db` needs
                     // come from the generator, not from hand-written code.
                     codegen = crate::codegen::cloudflare_wire_types(codegen, Path::new("."))?;

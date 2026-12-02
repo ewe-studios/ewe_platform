@@ -18,8 +18,6 @@ foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # window compiles and runs on both.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
-# `Ctx::rng` names the concrete `ChaCha8Rng`.
-rand_chacha = { workspace = true }
 
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -76,6 +74,9 @@ web-sys = { workspace = true, features = [
 foundation_db = { workspace = true, optional = true, features = ["wasm", "wasm-bindgen-storage"] }
 
 [dev-dependencies]
+# Dev only. No shipped path reads the global RNG; the context-injection test
+# draws from the injected stream through foundation_compact's trait.
+rand_chacha = { workspace = true }
 # `test-clock` provides `SimulatedClock`, so a test can prove that a server
 # timeout follows the injected clock.
 foundation_core = { path = "../foundation_core", version = "0.0.24", features = ["multi", "test-clock"] }

@@ -559,9 +559,14 @@ impl HttpServer {
             // handler, and a few idle connections would starve the pool. Set
             // the accepted connection non-blocking, so every read, write and
             // wait in the handler parks on readiness instead.
+            // The acceptor sets only the *listener* non-blocking. Linux
+            // `accept(2)` does not inherit `O_NONBLOCK`, so the accepted socket
+            // is blocking and the idle peek would hold a valtron worker
+            // (issue #1455). Overlay and completion streams ignore this call.
             conn.set_nonblocking(true).map_err(|e| {
-                format!("cannot set the accepted connection to non-blocking mode: {e}")
+                format!("cannot set the accepted connection to nonblocking mode: {e}")
             })?;
+            // Connection came pre-built from the acceptor — just wrap it.
             RawStream::from_connection(conn).map_err(|e| format!("Failed to create RawStream: {e}"))
         });
     }
