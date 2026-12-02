@@ -5,7 +5,7 @@ An invitation can reach its recipient before that person becomes a member. Each 
 
 | Area | Words with a specific meaning here | Outcome the next story can use |
 | --- | --- | --- |
-| [Platform ownership](00-platform-ownership/STORY.md) | The SuperAdmin is the sole platform owner. A platform account lets its holder act within the central service. | Ownership begins and first-time setup closes together. The owner can now create a company. |
+| [Platform ownership](00-platform-ownership/STORY.md) | The marketplace is the platform in this example. Its owner runs it and grants access to market providers. | Ownership begins and first-time setup closes together. The owner can now create a company. |
 | [Company membership](02-company-access/STORY.md) | An invitation offers membership. A member belongs to one company. A role specifies what that member may do. | Acceptance establishes ordinary membership with a linked sign-in method. Only the platform owner can grant a further role. |
 | [Application access](03-company-application-sign-in/STORY.md) | Sign-in identifies the member's company account. Permission answers whether that account may perform a specific action. | The application can recognise the member. The member receives a requested report only when company rules permit it. |
 

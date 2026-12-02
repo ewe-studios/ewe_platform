@@ -41,3 +41,5 @@ The owner can manage the platform before any company exists. Creating a company 
 The person who requests an invitation and the person who accepts it have different authority. Sending an invitation leaves membership unchanged.
 
 The word “platform” needs a shared meaning before it can define what a person owns.
+
+The owner uses “platform” for the marketplace. The marketplace uses the shared sign-in service.

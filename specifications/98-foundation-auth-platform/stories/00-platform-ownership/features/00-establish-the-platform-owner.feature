@@ -1,15 +1,20 @@
 Feature: Establish the platform owner
 
-  Scenario: I establish ownership before any company exists
+  Context:
+    The platform in this example is the marketplace.
+    Its owner runs the marketplace and grants access to market providers.
+    A provider can register and create a market. Each shop keeps its own information.
+
+  Scenario: I establish ownership before any shop exists
     Given the new platform is available and has no owner
-    And there are no companies
+    And there are no shops
     When I sign in to the platform
     And I supply the correct setup secret
     And I complete verification at the configured owner's email address
     Then I become the sole platform owner
     And first-time setup closes
     And I can use the platform administration app
-    And there are still no companies
+    And there are still no shops
 
   Scenario: I supply an incorrect setup secret
     Given the new platform is available and has no owner

@@ -6,7 +6,7 @@ I want to give each new product a way to manage sign-in and access without build
 One service should support all the organisations that use a product.
 Each organisation should control access to its own people and information.
 
-For example, a marketplace can serve many shops. Each shop is a tenant.
+In the marketplace example, the marketplace is the platform. Its owner grants access to market providers. Each shop is a tenant.
 A tenant is an organisation with its own members and access rules.
 
 ## What we want

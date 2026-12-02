@@ -1,16 +1,19 @@
 # Become the sole platform owner
 
-As the person who sets up a new platform, I want to become its sole owner.
-I can then manage the platform before I create a company.
-The platform calls this owner the SuperAdmin.
+## Context
 
-## Question under discussion
+The marketplace is the platform in this example. The platform owner runs the marketplace and grants access to market providers.
+A market provider can register and create a market. The provider signs in to perform actions on their own shop.
+The marketplace checks whether the provider may perform each requested action. Access to one shop gives no access to another shop's information.
 
-What does “platform” mean in this story? The answer determines what the SuperAdmin owns.
+## Owner's outcome
+
+As the person who sets up the marketplace, I want to become its sole owner.
+I can then manage the marketplace before any shop exists. The platform calls this owner the SuperAdmin.
 
 ## Start
 
-The new platform is available. It has no owner and no companies.
+The new platform is available. It has no owner and no shops.
 I have the setup secret and control the email address configured for the owner.
 
 ## What happens
@@ -31,8 +34,8 @@ I have the setup secret and control the email address configured for the owner.
 ## End
 
 The platform establishes my ownership and closes first-time setup together.
-I can manage the platform with no company account.
-The platform still has no companies.
+I can manage the platform without a shop account.
+The platform still has no shops.
 
 ## Authority and boundaries
 
