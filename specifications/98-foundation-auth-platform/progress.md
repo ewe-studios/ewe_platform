@@ -27,4 +27,4 @@ The owner confirms that the web and ConnectRPC adapters call the same typed auth
 
 The [OpenID Connect baseline](discovery/00-openid-login-system.md) and its user stories await owner review.
 
-The [story index](stories/index.md) puts the overall platform goal before the detailed sign-in rules.
+The [platform goal story](stories/00-platform-goal/00-company-access.feature) records the overall company-access journey.

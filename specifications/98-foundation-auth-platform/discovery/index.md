@@ -1,7 +1,7 @@
 # Authentication platform discovery
 
 This index records the launch decisions for specification 98.
-The [story index](../stories/index.md) starts with the overall platform goal.
+Start with the [platform goal story](../stories/00-platform-goal/00-company-access.feature).
 The focus pages distinguish owner decisions, current code, proposed changes, and checks that still need to pass.
 
 | Focus | Question |
