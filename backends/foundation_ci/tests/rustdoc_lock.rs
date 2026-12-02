@@ -1,6 +1,6 @@
 //! Tests for the doc-test rustdoc wrapper.
 use foundation_ci::rustdoc_lock::{
-    lock_inputs, looks_like_rustdoc, resolve_real_rustdoc, unit_dirs,
+    expand_args, is_wrapper_args, lock_inputs, looks_like_rustdoc, resolve_real_rustdoc, unit_dirs,
 };
 use std::{
     ffi::OsString,
@@ -130,4 +130,75 @@ fn a_second_lock_holder_waits_for_the_first() {
     let third =
         lock_inputs(std::slice::from_ref(&unit), Duration::from_secs(5)).expect("third lock");
     assert_eq!(third.len(), 2);
+}
+
+/// Build a response file with several arguments and expand it.
+#[test]
+fn a_response_file_is_expanded_into_arguments() {
+    let root = tempfile::tempdir().expect("temp dir");
+    let argfile = root.path().join("cargo-argfile.txt");
+    // One argument per line, a CRLF line as Windows writes it, an empty line,
+    // and a plain line.
+    std::fs::write(&argfile, "--test\r\n--crate-name\n\nresponse_file_fixture\n")
+        .expect("argfile");
+
+    let token = OsString::from(format!("@{}", argfile.display()));
+    let expanded = expand_args(std::slice::from_ref(&token));
+    assert_eq!(
+        expanded,
+        args(&["--test", "--crate-name", "response_file_fixture"]),
+        "the response file expands to one argument per non-empty line"
+    );
+    assert!(
+        is_wrapper_args(std::slice::from_ref(&token)),
+        "the expanded arguments must name a rustdoc call"
+    );
+}
+
+/// Cargo passes a long doc-test command line through a response file
+/// (`@path`) on Windows. The wrapper must expand it and give rustdoc the
+/// arguments, never the raw `@path` token (issue #1505).
+///
+/// This test runs on Unix too: it puts the response-file token where Cargo
+/// would, and records the arguments the wrapper forwards to rustdoc.
+#[cfg(unix)]
+#[test]
+fn a_response_file_is_expanded_and_forwarded_to_rustdoc() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let root = tempfile::tempdir().expect("temp dir");
+    let argfile = root.path().join("cargo-argfile.txt");
+    // Cargo writes one argument per line, with a CRLF line on Windows. An
+    // empty line is not an argument.
+    std::fs::write(&argfile, "--test\n--crate-name\r\nresponse_file_fixture\n\n")
+        .expect("argfile");
+    let recorded = root.path().join("recorded-args.txt");
+    let rustdoc = root.path().join("fake-rustdoc.sh");
+    std::fs::write(
+        &rustdoc,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n",
+            recorded.display()
+        ),
+    )
+    .expect("fake rustdoc");
+    std::fs::set_permissions(&rustdoc, std::fs::Permissions::from_mode(0o755))
+        .expect("executable fake rustdoc");
+
+    let status = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .arg(format!("@{}", argfile.display()))
+        .env("EWE_RUSTDOC_REAL", &rustdoc)
+        .status()
+        .expect("the wrapper runs");
+
+    assert!(
+        status.success(),
+        "the wrapper must recognize and expand the response file"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&recorded).expect("recorded arguments"),
+        "--test\n--crate-name\nresponse_file_fixture\n",
+        "rustdoc must receive the expanded arguments"
+    );
 }

@@ -15,10 +15,12 @@
 
 mod fake_overlay;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use fake_overlay::overlay_pair;
 use foundation_context::Ctx;
+use foundation_core::valtron::SimulatedClock;
 use foundation_http::native::upgrade::SseWriter;
 use foundation_http::native::writer::WriterConfig;
 use foundation_netio::event_source::{EventWriter, SseEvent};
@@ -103,7 +105,9 @@ fn sse_writer_delivers_a_whole_event_to_a_slow_client() {
     let expected = event.rendered();
     let want = 64 + expected.len();
     let event_size = expected.len();
-    let ctx = Ctx::host();
+    // Both the slow reader and the writer read this one injected clock. The
+    // fixture never reads the system clock (issue #1279).
+    let ctx = Ctx::fixed(Arc::new(SimulatedClock::new(Duration::ZERO)));
     let reader_ctx = ctx.clone();
     let reader = std::thread::spawn(move || {
         let deadline = reader_ctx.clock().now() + Duration::from_secs(30);

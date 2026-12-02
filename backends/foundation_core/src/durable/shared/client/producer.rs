@@ -20,7 +20,7 @@
 use super::core::{AppendResult, ClientError, StreamHandle};
 use crate::durable::ContentType;
 use foundation_context::{Ctx, Duration};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -225,6 +225,7 @@ impl ProducerBuilder {
                     wakers: HashMap::new(),
                     leader: None,
                     next_leader: 0,
+                    live: HashSet::new(),
                 }),
             }),
             handle: self.handle,
@@ -328,6 +329,10 @@ struct ProducerState {
     leader: Option<u64>,
     /// The generation of the next leader role.
     next_leader: u64,
+    /// The tickets whose caller still waits for the outcome. A completed result
+    /// for a ticket here waits in `outcomes`; a result for an absent ticket is
+    /// dropped, because the caller is gone (issue #1478).
+    live: HashSet<u64>,
 }
 
 /// One writer with a producer identifier, an epoch and a sequence.
@@ -377,6 +382,16 @@ impl Producer {
     #[must_use]
     pub fn is_detached(&self) -> bool {
         self.lock().detached
+    }
+
+    /// The number of completed tickets whose result no caller consumed.
+    ///
+    /// This is a diagnostic. The producer drops a completed result when its
+    /// caller is gone, so a healthy producer keeps this at zero after every
+    /// caller consumes or drops an append (issue #1478).
+    #[must_use]
+    pub fn retained_outcomes(&self) -> usize {
+        self.lock().outcomes.len()
     }
 
     /// Append one message.
@@ -518,22 +533,15 @@ impl Producer {
     /// The call sends no request. Appends that still wait fail with
     /// [`ClientError::Detached`], and a later [`Self::append`] does the same.
     pub fn detach(&self) {
-        let mut wakers = Vec::new();
-        {
+        let tickets = {
             let mut state = self.lock();
             if state.detached {
                 return;
             }
             state.detached = true;
-            let tickets = drain_pending(&mut state);
-            for ticket in tickets {
-                state.outcomes.insert(ticket, Err(ClientError::Detached));
-                if let Some(waker) = state.wakers.remove(&ticket) {
-                    wakers.push(waker);
-                }
-            }
-        }
-        wake_all(wakers);
+            drain_pending(&mut state)
+        };
+        self.complete_error(tickets, &ClientError::Detached);
     }
 
     /// Take the state lock.
@@ -563,6 +571,8 @@ impl Producer {
             let ticket = state.next_ticket;
             state.next_ticket = state.next_ticket.saturating_add(1);
             entry.set_ticket(ticket);
+            // Register the caller before the queue can complete the ticket.
+            state.live.insert(ticket);
             tickets.push(ticket);
         }
         state.pending_bytes = queued_bytes;
@@ -588,6 +598,12 @@ impl Producer {
 
     /// Wait until every ticket has an outcome.
     async fn await_tickets(&self, tickets: Vec<u64>) -> Vec<Result<AppendResult, ClientError>> {
+        // The caller owns these tickets. Remove them, their outcomes and their
+        // wakers when the caller drops this future (issue #1478).
+        let _tickets = TicketGuard {
+            producer: self,
+            tickets: tickets.clone(),
+        };
         let mut results: Vec<Option<Result<AppendResult, ClientError>>> =
             tickets.iter().map(|_| None).collect();
         loop {
@@ -1033,6 +1049,11 @@ impl Producer {
         {
             let mut state = self.lock();
             for (ticket, outcome) in outcomes {
+                // A ticket with no live caller belongs to an append that was
+                // dropped. Keep no outcome for it (issue #1478).
+                if !state.live.contains(&ticket) {
+                    continue;
+                }
                 state.outcomes.insert(ticket, outcome);
                 if let Some(waker) = state.wakers.remove(&ticket) {
                     wakers.push(waker);
@@ -1132,6 +1153,31 @@ fn drain_pending(state: &mut ProducerState) -> Vec<u64> {
 fn wake_all(wakers: Vec<Waker>) {
     for waker in wakers {
         waker.wake();
+    }
+}
+
+/// Removes a caller's tickets when its append future ends or is dropped.
+///
+/// WHY: a caller can drop its append future before it reads the outcome. No
+/// future remains to consume that outcome, so it would stay in the producer
+/// forever (issue #1478).
+///
+/// WHAT: on drop, remove each ticket from the live set, and remove any outcome
+/// and waker still recorded for it. A later `complete_many` then drops the
+/// result instead of storing it.
+struct TicketGuard<'a> {
+    producer: &'a Producer,
+    tickets: Vec<u64>,
+}
+
+impl Drop for TicketGuard<'_> {
+    fn drop(&mut self) {
+        let mut state = self.producer.lock();
+        for ticket in &self.tickets {
+            state.live.remove(ticket);
+            state.outcomes.remove(ticket);
+            state.wakers.remove(ticket);
+        }
     }
 }
 

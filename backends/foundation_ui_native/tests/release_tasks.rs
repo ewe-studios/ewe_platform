@@ -160,6 +160,8 @@ struct Remote {
     operations: Vec<String>,
     receipt: Value,
     signer: String,
+    /// The number of product signatures the publisher verified.
+    verifications: usize,
     ambiguous: bool,
     changed_tag: bool,
     draft: DraftLookup,
@@ -255,6 +257,7 @@ impl TaskProcess for Registry {
                     ("gpg", ["--batch", "--status-fd", "1", "--verify", sig, product]) => {
                         assert_eq!(fs::read(sig).unwrap(), b"signature");
                         assert_eq!(fs::read(product).unwrap(), b"package");
+                        remote.verifications += 1;
                         format!("[GNUPG:] VALIDSIG {} signer\n", remote.signer)
                     }
                     ("gh", ["api", "--include", route, "--jq", _]) => {
@@ -461,8 +464,13 @@ fn published_receipt_avoids_a_second_upload() {
     let f = Fixture::new();
     f.resume(&["PUBLISHED"]);
     f.run().unwrap();
+    let remote = f.remote.0.lock().unwrap();
     assert_eq!(
-        f.remote.0.lock().unwrap().operations,
+        remote.verifications, 1,
+        "the resume test must verify the signed candidate"
+    );
+    assert_eq!(
+        remote.operations,
         [
             "download central-deployment.json",
             &format!("status?id={ID}"),
@@ -476,8 +484,13 @@ fn a_draft_hidden_from_tag_lookup_reuses_its_published_receipt() {
     f.remote.0.lock().unwrap().draft = DraftLookup::Hidden;
     f.resume(&["PUBLISHED"]);
     f.run().unwrap();
+    let remote = f.remote.0.lock().unwrap();
     assert_eq!(
-        f.remote.0.lock().unwrap().operations,
+        remote.verifications, 1,
+        "the resume test must verify the signed candidate"
+    );
+    assert_eq!(
+        remote.operations,
         [
             "download central-deployment.json",
             &format!("status?id={ID}"),
@@ -518,6 +531,10 @@ fn validated_receipt_publishes_once() {
     f.resume(&["VALIDATING", "VALIDATED", "PUBLISHED"]);
     f.run().unwrap();
     let remote = f.remote.0.lock().unwrap();
+    assert_eq!(
+        remote.verifications, 1,
+        "the resume test must verify the signed candidate"
+    );
     assert_eq!(
         remote
             .operations
