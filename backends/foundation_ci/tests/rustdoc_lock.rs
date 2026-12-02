@@ -1,6 +1,7 @@
 //! Tests for the doc-test rustdoc wrapper.
 use foundation_ci::rustdoc_lock::{
-    expand_args, is_wrapper_args, lock_inputs, looks_like_rustdoc, resolve_real_rustdoc, unit_dirs,
+    expand_args, is_nested_cargo, is_wrapper_args, lock_inputs, looks_like_rustdoc,
+    resolve_real_rustdoc, unit_dirs,
 };
 use std::{
     ffi::OsString,
@@ -15,6 +16,20 @@ use std::{
 
 fn args(items: &[&str]) -> Vec<OsString> {
     items.iter().map(OsString::from).collect()
+}
+
+/// The watcher flags a nested Cargo build. A bare `rustc` is a normal rustdoc
+/// child during doctest compilation, not a nested build (issue #1518).
+#[cfg(unix)]
+#[test]
+fn cargo_is_a_nested_build_but_rustc_is_not() {
+    assert!(is_nested_cargo("cargo"));
+    assert!(is_nested_cargo("/usr/bin/cargo"));
+    assert!(is_nested_cargo("/home/user/.cargo/bin/cargo-clippy"));
+    assert!(is_nested_cargo("cargo-nextest"));
+    assert!(!is_nested_cargo("/usr/bin/rustc"));
+    assert!(!is_nested_cargo("rustc"));
+    assert!(!is_nested_cargo("/usr/bin/foundation_context-abc"));
 }
 
 #[test]
