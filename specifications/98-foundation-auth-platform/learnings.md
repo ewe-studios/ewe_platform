@@ -39,3 +39,5 @@ The company access scenario starts with an established platform owner and an exi
 The owner can manage the platform before any company exists. Creating a company gives the owner a separate place to act for that company.
 
 The person who requests an invitation and the person who accepts it have different authority. Sending an invitation leaves membership unchanged.
+
+The word “platform” needs a shared meaning before it can define what a person owns.

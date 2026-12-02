@@ -4,6 +4,10 @@ As the person who sets up a new platform, I want to become its sole owner.
 I can then manage the platform before I create a company.
 The platform calls this owner the SuperAdmin.
 
+## Question under discussion
+
+What does “platform” mean in this story? The answer determines what the SuperAdmin owns.
+
 ## Start
 
 The new platform is available. It has no owner and no companies.

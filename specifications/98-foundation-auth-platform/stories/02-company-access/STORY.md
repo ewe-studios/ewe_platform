@@ -4,7 +4,7 @@ Sam wants Alex to join Acme. Alex wants to accept the invitation and choose how 
 
 ## Before this story
 
-The SuperAdmin has created Acme. The SuperAdmin is the person with authority over the whole service. [Create a company](../01-create-a-company/STORY.md)
+The SuperAdmin has created Acme. The SuperAdmin is the person with authority over the whole service. [Company management goal](../../GOAL.md#tenant-and-role-management)
 
 ## What happens
 

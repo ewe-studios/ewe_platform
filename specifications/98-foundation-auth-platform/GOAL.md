@@ -23,9 +23,8 @@ A tenant is an organisation with its own members and access rules.
 ## Stories
 
 1. The person who sets up the platform becomes its sole owner. The owner can manage the platform before any company exists. [Establish platform ownership](stories/00-platform-ownership/STORY.md)
-2. The owner creates a company. The owner can enter that company through a company account. [Create a company](stories/01-create-a-company/STORY.md)
-3. A company administrator invites a person. The person accepts and becomes a member of that company. [Join a company](stories/02-company-access/STORY.md)
-4. The member signs in to a company application. The company decides what the member may do there. [Sign in to a company application](stories/03-company-application-sign-in/STORY.md)
+2. A company administrator invites a person. The person accepts and becomes a member of that company. [Join a company](stories/02-company-access/STORY.md)
+3. The member signs in to a company application. The company decides what the member may do there. [Sign in to a company application](stories/03-company-application-sign-in/STORY.md)
 
 The [story map](stories/context-map.md) shows who may act, what each request needs, and what its outcome means.
 

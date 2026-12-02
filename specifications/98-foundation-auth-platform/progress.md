@@ -37,6 +37,8 @@ The company access research now explains OpenID Connect, delegated access, and c
 
 The company access note now starts with the decision about shared sign-in and company control of reports.
 
-The story sequence starts with [platform ownership](stories/00-platform-ownership/STORY.md). Company creation, membership, and application sign-in follow in that order.
+The story sequence starts with [platform ownership](stories/00-platform-ownership/STORY.md). Company creation remains a product want until its own discussion begins.
 
-Each story now names the actor, the request, its conditions, and its result. The [story map](stories/context-map.md) connects the four outcomes.
+Each story now names the actor, the request, its conditions, and its result. The [story map](stories/context-map.md) connects the discussed outcomes.
+
+The ownership discussion is open. The owner asks what “platform” means in this story. Later story drafts do not establish shared decisions.

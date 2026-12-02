@@ -66,6 +66,10 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Clarify the question. Ground understanding in relevant evidence. Resolve doubts and misconceptions that affect the answer.
     Close knowledge gaps and identify remaining uncertainty. Explain which decision the evidence supports and why. Use stories for user outcomes. Use Gherkin for feature scenarios.
 
+    Start a story when the owner begins discussing that specific outcome. Record each answer as the shared understanding develops.
+    A brief mention leaves a possible scope in the goal. Ask about unclear terms before building on them.
+    Settle the story together after resolving every known question in scope. Story files and research record work that has taken place.
+
     When a question reveals a missing prerequisite, tell the owner what the current story assumes.
     Pause that story. Ask one question at a time until the owner confirms the missing outcome.
     Write the prerequisite story together. Return to the original story and check its starting conditions.
