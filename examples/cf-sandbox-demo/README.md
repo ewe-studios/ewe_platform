@@ -60,7 +60,7 @@ not run a model server in the container until then.
 1. A Cloudflare account with Workers and Containers enabled.
 2. Node 22 or newer.
 3. The pinned tools of `ci/sandbox.toml`:
-   - `wrangler` 4.144.0: `npm install -g wrangler@4.144.0`
+   - `wrangler` 4.170.0: `npm install -g wrangler@4.170.0`
    - `worker-build` 0.8.7: `cargo install worker-build --version 0.8.7`
 4. A Rust toolchain with the `wasm32-unknown-unknown` and
    `x86_64-unknown-linux-musl` targets. The `mise run build` task adds the
