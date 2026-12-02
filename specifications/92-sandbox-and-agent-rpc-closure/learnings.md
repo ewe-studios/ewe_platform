@@ -914,3 +914,22 @@ drives the future and its `wake` reaches the same consumer. A detached
   on `foundation_connectrpc`. Every job that builds a `foundation_auth` test,
   including the Vault Transit test of `sandbox-e2e`, now compiles the Durable
   Streams protos and needs protoc. Add the pinned protoc step to each such job.
+
+## Feature 15: the UI and dependency group (2026-12-01)
+
+- **The Todo lints were already fixed.** `c7ab4d38f` changed five `assert!` calls
+  that checked `is_empty`, one owned `Value` parameter and two `Default::default()`
+  arguments. The issue opened hours before that commit. Check master before you
+  reproduce an issue.
+- **The wasm-bindgen schema check is exact.** The CLI refuses a module whose schema
+  differs from its own. A 0.2.126 CLI prints both versions and exits 1. Install the
+  version that `Cargo.lock` names. The Linux job now does what the macOS and Windows
+  jobs do.
+- **Cargo keeps a second `prettyplease` version only when you force it once.** The
+  resolver reuses the locked `prettyplease` 0.2.37 for `bindgen` 0.73.2, although
+  0.3.0 fits. Add a temporary direct `prettyplease = "=0.3.0"` edge, run
+  `cargo update -p prettyplease`, then remove the edge. Cargo keeps the split: 0.3.0
+  for `bindgen` 0.73.2, and 0.2.37 for the old 0.66/0.69/0.72 edges.
+- **The remaining Rust advisories have no fixed release.** `deno_tls` 0.247 still
+  pins `rustls =0.23.40`, and `deno_fetch` 0.284 still needs `hickory ^0.25.2`. A
+  deno bump does not clear them.
