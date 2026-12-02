@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_huggingface-v0.1.6...foundation_deployment_huggingface-v0.1.7) - 2026-12-02
+
+### Other
+
+- Align crate versions for public generated applications
+- Merge master (Foundation UI v2, foundation_ci) into feature 05
+- Merge master into the combined Todo and browser work
+- Merge master into the combined task and browser work
+
 ## [0.1.6](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_huggingface-v0.1.5...foundation_deployment_huggingface-v0.1.6) - 2026-11-24
 
 ### Added

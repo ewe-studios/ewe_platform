@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.20](https://github.com/ewe-studios/ewe_platform/compare/foundation_connectrpc-v0.0.19...foundation_connectrpc-v0.0.20) - 2026-12-02
+
+### Fixed
+
+- *(ci)* refresh the nested lockfiles after the dependency move
+
+### Other
+
+- Use Buffa wire helpers in the ConnectRPC fixture
+- Validate the in-memory RPC chunk size at compile time
+
 ### Changed
 
 - `rpc_multi` enables `foundation_http/multi`, so the wasm `rpc` build stays free of `foundation_core/multi`.

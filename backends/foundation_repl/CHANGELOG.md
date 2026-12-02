@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6](https://github.com/ewe-studios/ewe_platform/compare/foundation_repl-v0.2.5...foundation_repl-v0.2.6) - 2026-12-02
+
+### Other
+
+- Align crate versions for public generated applications
+- Merge master into the combined Todo and browser work
+- Check the expected terminal row and cursor bounds
+- Generate browser and mobile applications with the installed Ewe command
+- Add shared live delivery and host graphics support across clients
+- Render typed templates and dispatch browser actions through frames
+- Generate typed UI actions from async Rust functions
+- Add explicit nonce encryption and share cryptography dependencies
+
 ## [0.2.5](https://github.com/ewe-studios/ewe_platform/compare/foundation_repl-v0.2.4...foundation_repl-v0.2.5) - 2026-11-24
 
 ### Other

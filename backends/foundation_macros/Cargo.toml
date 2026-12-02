@@ -1,6 +1,6 @@
 [package]
 name = "foundation_macros"
-version = "0.0.26"
+version = "0.0.27"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -23,7 +23,7 @@ serde_json = { workspace = true }
 serde_yaml_ng = { workspace = true }
 # Shared theme CSS generator — called at macro-expansion time so theme!{} and
 # #[derive(ThemeTokens)] embed identical, runtime-generated CSS.
-foundation_theme = { path = "../foundation_theme", version = "0.0.5" }
+foundation_theme = { path = "../foundation_theme", version = "0.0.6" }
 
 syn = { version = ">=2.0, <3.0", features = ["full", "parsing", "extra-traits"] }
 quote = ">=1.0"

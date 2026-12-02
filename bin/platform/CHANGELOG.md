@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6](https://github.com/ewe-studios/ewe_platform/compare/ewe_platform-v0.0.5...ewe_platform-v0.0.6) - 2026-12-02
+
+### Other
+
+- Use the shared Cargo target for local verification
+- Align crate versions for public generated applications
+- Generate applications with exact Cargo registry versions
+- Apply pinned Rust formatting to workspace sources
+- Split registry setup in the template build test
+- Fix native and platform crate packaging
+- Prepare resources before native packaging
+- Stage application resources by target
+- Own public starter checks in the native release runner
+- Merge master (Foundation UI v2, foundation_ci) into feature 04
+- Merge master into the combined Todo and browser work
+- List Cloudflare bucket objects with the typed storage client
+- Run Cloudflare setup and resource tasks through the Rust command hosts
+- Keep resource build dependencies with their application owner
+- Move device checks and bridge preparation into the Todo task package
+- Generate browser and mobile applications with the installed Ewe command
+- Package and release the browser runtime from its crate tag
+- Package browser applications and move build operations into Rust tasks
+- Merge the Todo browser storage checkpoint
+- Merge master into the combined task and browser work
+
 ## [0.0.5](https://github.com/ewe-studios/ewe_platform/compare/ewe_platform-v0.0.4...ewe_platform-v0.0.5) - 2026-11-24
 
 ### Added

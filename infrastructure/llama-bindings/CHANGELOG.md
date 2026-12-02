@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.7](https://github.com/ewe-studios/ewe_platform/compare/infrastructure_llama_bindings-v0.0.6...infrastructure_llama_bindings-v0.0.7) - 2026-12-02
+
+### Other
+
+- Update llama shims for the pinned batch API
+
 ## [0.0.6](https://github.com/ewe-studios/ewe_platform/compare/infrastructure_llama_bindings-v0.0.5...infrastructure_llama_bindings-v0.0.6) - 2026-11-24
 
 ### Fixed

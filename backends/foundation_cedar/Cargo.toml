@@ -1,6 +1,6 @@
 [package]
 name = "foundation_cedar"
-version = "0.0.7"
+version = "0.0.8"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -20,7 +20,7 @@ foundation_db = { workspace = true, optional = true }
 futures-lite = { version = "2", optional = true }
 
 [dev-dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.24" }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
 foundation_db = { workspace = true, features = ["turso"] }
 tempfile = "3"
 

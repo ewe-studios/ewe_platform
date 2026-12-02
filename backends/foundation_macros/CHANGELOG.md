@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.27](https://github.com/ewe-studios/ewe_platform/compare/foundation_macros-v0.0.26...foundation_macros-v0.0.27) - 2026-12-02
+
+### Other
+
+- Use the shared Cargo target for local verification
+- Archive completed Specification 69
+
 ## [0.0.21](https://github.com/ewe-studios/ewe_platform/compare/foundation_macros-v0.0.20...foundation_macros-v0.0.21) - 2026-11-12
 
 ### Other

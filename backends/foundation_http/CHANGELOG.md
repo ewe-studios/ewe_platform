@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.18](https://github.com/ewe-studios/ewe_platform/compare/foundation_http-v0.0.17...foundation_http-v0.0.18) - 2026-12-02
+
+### Fixed
+
+- *(ci)* refresh the nested lockfiles after the dependency move
+- *(foundation_http)* move the test RNG crate out of the shipped dependencies
+- *(foundation_http)* set each accepted connection non-blocking
+- *(netio)* keep query values out of the request URL trace
+
+### Other
+
+- Merge origin/fix/highs-core into the consolidated branch
+- *(foundation_http)* read the injected clock in the slow event stream fixture
+- *(foundation_http)* reproduce idle keep-alive connections holding a worker
+- *(http)* prove the logger hides disabled query values
+
 ### Changed
 
 - `netio-core` no longer enables `foundation_netio/multi`; `multi` now enables it.

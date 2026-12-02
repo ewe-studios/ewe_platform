@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/ewe-studios/ewe_platform/compare/foundation_proxy-v0.2.0...foundation_proxy-v0.2.1) - 2026-12-02
+
+### Other
+
+- *(macos)* gate the h3 CPU test to Linux and remove the proxy macOS opt-out
+- Align crate versions for public generated applications
+- Merge master and retain native release safeguards
+- Merge master into resume/combined
+- Bound legacy Todo records before WebAssembly reads
+- Build Todo with local libsql storage
+- Merge spec77/f05-firecracker-driver into master
+- Merge spec77/f04-firecracker-api-client into master
+- Merge master (Foundation UI v2, foundation_ci) into feature 04
+- Merge master into the combined Todo and browser work
+
 ## [0.2.0](https://github.com/ewe-studios/ewe_platform/compare/foundation_proxy-v0.1.9...foundation_proxy-v0.2.0) - 2026-11-24
 
 ### Added
