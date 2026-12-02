@@ -17,3 +17,5 @@ The owner confirms async-first trait design. The release checks cover controlled
 Discovery assigns provider operations to `foundation_db` and the generic authentication trait implementation to `foundation_auth`.
 
 The owner confirms constructor injection for the pending sign-in store. Its three asynchronous operations use the stored context.
+
+A Company Admin can invite ordinary members and view linked sign-in methods within their company. Only the SuperAdmin grants or revokes roles.

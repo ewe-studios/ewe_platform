@@ -19,7 +19,7 @@
 - Sign-in methods include username and password, X, Google, Facebook, emailed magic links, and emailed tokens.
 - Phone proof remains optional if free delivery proves viable.
 - After setup, a person joins the main AuthApp only by invitation or explicit addition.
-- A company owner invites a recipient by email inside that company.
+- A Company Admin can invite an ordinary member by email within their own company.
 - The recipient proves control of the invited mailbox before choosing a sign-in provider.
 - The recipient can use Google with an address different from the invitation address.
 - The mailbox proof establishes eligibility for the invitation.
@@ -37,10 +37,10 @@
 
 ```mermaid
 sequenceDiagram
-    participant Owner as Company owner
+    participant Admin as Company Admin
     participant App as Company sign-in
     participant Member as Recipient
-    Owner->>App: Invite the recipient by email
+    Admin->>App: Invite an ordinary member by email
     Member->>App: Prove control of the invited mailbox
     Member->>App: Choose and prove a sign-in method
     App->>App: Record ordinary company membership

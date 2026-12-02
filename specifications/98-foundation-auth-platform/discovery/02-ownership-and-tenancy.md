@@ -7,6 +7,7 @@
 | Deployer | The person or system that configures a new platform deployment. |
 | Bootstrap | The first setup that establishes the platform owner. |
 | SuperAdmin | The single owner account for one platform deployment. |
+| Company Admin | A company role that permits selected administration operations within that company. |
 | Company | A tenant with its own membership, authorization, and data. |
 | Tenant | A company that uses a shared platform within its own data boundary. |
 | Cedar | The policy language and evaluator that decides whether a principal can perform an action on a resource. |
@@ -32,6 +33,8 @@
 - Selecting a company issues a separate company session for the linked local user. The company uses local attributes for authorization.
 - The platform's sole owner has a linked local record. A company administrator grant never gives SuperAdmin authority.
 - Company roles use Cedar. Evaluate the local principal, action, and resource within the selected company.
+- A Company Admin can invite ordinary members and view linked sign-in methods within their own company.
+- Only the sole SuperAdmin can grant or revoke roles.
 
 ```mermaid
 flowchart LR
