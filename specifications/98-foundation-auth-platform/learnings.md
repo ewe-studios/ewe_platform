@@ -29,3 +29,5 @@ One reusable service can serve a product with many tenants. Each tenant keeps it
 Enterprise customers need evidence that the service meets their requirements. The choice of standards remains open.
 
 Company access and application sign-in have different success checks. Company access requires membership and permission to use the application. Application sign-in requires the application to confirm the local company identity. [Company access research](stories/00-platform-goal/research/00-company-access.md) · [Application sign-in research](stories/01-company-application-sign-in/research/00-openid-login-system.md)
+
+A verified company identity can support both an allowed report request and a denied report request. Company policy determines the result.

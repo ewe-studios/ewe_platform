@@ -32,3 +32,5 @@ The [company access story](stories/00-platform-goal/STORY.md) and [application s
 The [platform goal](GOAL.md) awaits owner review before the next story discussion.
 
 The longer-term goals now include enterprise security and compliance.
+
+The company access research now explains OpenID Connect, delegated access, and company permission decisions.
