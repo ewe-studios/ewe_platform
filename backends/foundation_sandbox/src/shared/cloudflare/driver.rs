@@ -308,29 +308,38 @@ fn launch_container(
             // A container that exits at once is not ready. Check after the
             // settle window, then start it again within the shared retry
             // budget (issue #1378). A later exit is the readiness wait's job.
-            if !run.host.container.running() {
-                if attempts < spec.limits.start_retry_attempts {
-                    let backoff = start_backoff(
-                        attempts,
-                        spec.limits.start_retry_backoff,
-                        spec.limits.boot_timeout,
-                    );
-                    tracing::warn!(
-                        attempts,
-                        "the container exited during the start; starting it again"
-                    );
-                    run.state = LaunchState::Start {
-                        spec,
-                        created_unix_ms,
-                        attempts: attempts.saturating_add(1),
+            //
+            // On wasm the local runtime refuses a `running` read after the
+            // start for every container Durable Object after the first one
+            // (issue #1515). The readiness wait below watches the exit on the
+            // host coroutine and starts the container again within the same
+            // budget (issues #1361, #1378).
+            #[cfg(not(target_family = "wasm"))]
+            {
+                if !run.host.container.running() {
+                    if attempts < spec.limits.start_retry_attempts {
+                        let backoff = start_backoff(
+                            attempts,
+                            spec.limits.start_retry_backoff,
+                            spec.limits.boot_timeout,
+                        );
+                        tracing::warn!(
+                            attempts,
+                            "the container exited during the start; starting it again"
+                        );
+                        run.state = LaunchState::Start {
+                            spec,
+                            created_unix_ms,
+                            attempts: attempts.saturating_add(1),
+                        };
+                        return Some((run, TaskStatus::Delayed(backoff)));
+                    }
+                    let error = SandboxError::SubstrateExited {
+                        code: None,
+                        log_tail: Vec::new(),
                     };
-                    return Some((run, TaskStatus::Delayed(backoff)));
+                    return Some((run, TaskStatus::Ready(Err(error.into()))));
                 }
-                let error = SandboxError::SubstrateExited {
-                    code: None,
-                    log_tail: Vec::new(),
-                };
-                return Some((run, TaskStatus::Ready(Err(error.into()))));
             }
             run.state = LaunchState::Ready {
                 created_unix_ms,
