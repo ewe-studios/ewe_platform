@@ -617,6 +617,10 @@ fn index_put_delete_list() {
     let body = String::from_utf8_lossy(&response.body);
     assert!(body.contains("not_found"), "the code is not_found: {body}");
 
+    if skip_local_container_binding("index_put_delete_list") {
+        return;
+    }
+
     run(async {
         // The effect of the internal paths through the public calls.
         let control = client(Some(&token()));
