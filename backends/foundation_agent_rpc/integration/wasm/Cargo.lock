@@ -1130,7 +1130,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_agent_rpc"
-version = "0.0.4"
+version = "0.0.5"
 dependencies = [
  "async-trait",
  "base64",
@@ -1198,7 +1198,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_auth"
-version = "0.0.17"
+version = "0.0.18"
 dependencies = [
  "argon2",
  "async-trait",
@@ -1241,7 +1241,7 @@ version = "0.0.3"
 
 [[package]]
 name = "foundation_cloudflare_types"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "base85rs",
  "foundation_macros",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_connectrpc"
-version = "0.0.19"
+version = "0.0.20"
 dependencies = [
  "base64",
  "brotli 8.0.4",
@@ -1306,7 +1306,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_connectrpc_auth"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "foundation_auth",
  "foundation_connectrpc",
@@ -1336,7 +1336,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.24"
+version = "0.0.27"
 dependencies = [
  "base64",
  "bytes",
@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_db"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "async-lock",
  "async-stream",
@@ -1402,7 +1402,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_http"
-version = "0.0.17"
+version = "0.0.18"
 dependencies = [
  "async-trait",
  "base64",
@@ -1433,7 +1433,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_iogate"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_core",
  "foundation_nativeapis",
@@ -1444,7 +1444,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.26"
+version = "0.0.27"
 dependencies = [
  "base85rs",
  "brotli 8.0.4",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_nativeapis"
-version = "0.0.17"
+version = "0.0.18"
 dependencies = [
  "async-trait",
  "cfg-if",
@@ -1488,7 +1488,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_netio"
-version = "0.0.19"
+version = "0.0.20"
 dependencies = [
  "async-trait",
  "base64",
@@ -1537,7 +1537,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -1549,7 +1549,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_theme"
-version = "0.0.5"
+version = "0.0.6"
 
 [[package]]
 name = "foundation_vfs"
