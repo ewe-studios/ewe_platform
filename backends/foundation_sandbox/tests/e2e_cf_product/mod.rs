@@ -423,6 +423,17 @@ fn e2e_cf_product_acceptance() {
         assert_eq!(input_stdout, b"hello");
 
         // Files stay and read back.
+        let mkdir = or_skip(
+            "e2e_cf_product_acceptance",
+            sandbox
+                .run(SandboxCommand::new(["mkdir", "-p", "notes"]))
+                .await,
+        );
+        let Some(mkdir) = mkdir else {
+            let _ = sandbox.stop().await;
+            return;
+        };
+        assert_eq!(mkdir.status.exit_code(), Some(0));
         write_file(&sandbox, "notes/a.txt", b"kept").await;
         assert_eq!(read_all(&sandbox, "notes/a.txt").await, b"kept");
 

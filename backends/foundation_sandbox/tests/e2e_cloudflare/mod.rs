@@ -260,6 +260,18 @@ fn skip_local_container_binding(what: &str) -> bool {
     println!(
         "{what}: skip: the local runtime binds container input/output to the wrong Durable Object;          issue #1526 tracks this local-only limit; the path works on a deployed Worker; this test returns"
     );
+    // Tell the harness to restart the Worker before the next test, so the
+    // corrupted connection of this binding does not leak into the next test.
+    if let Ok(path) = std::env::var("EWE_SANDBOX_SKIP_1526_FILE") {
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+        {
+            use std::io::Write;
+            let _ = writeln!(file, "{what}");
+        }
+    }
     true
 }
 

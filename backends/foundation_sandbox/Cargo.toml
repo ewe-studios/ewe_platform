@@ -116,7 +116,7 @@ optional = true
 proptest = { workspace = true }
 # The product path gzips the unary answer even when the request asks for
 # identity; the raw request test decompresses it (#1517).
-flate2 = "1"
+flate2 = { workspace = true }
 # The streamed bodies of the Docker driver tests (feature 10): the fake Engine
 # answer is a `ByteStream` or a `JsonLinesStream` over a fixed body.
 foundation_deployment = { path = "../foundation_deployment", version = "0.0.7" }

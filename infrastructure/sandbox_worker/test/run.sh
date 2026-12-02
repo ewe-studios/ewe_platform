@@ -218,12 +218,25 @@ if [ "${LOCAL}" = "1" ]; then
     # first container Durable Object (#1409). A test that fails on that limit
     # passes on a fresh Worker. Run the suite; rerun each failed test on its own
     # fresh Worker.
+    skip_file="${WORKER_DIR}/.wrangler/skip-1526"
+    rm -f "${skip_file}"
+    export EWE_SANDBOX_SKIP_1526_FILE="${skip_file}"
     suite_log="$(mktemp)"
     set +e
     cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
         e2e_cloudflare -- --nocapture --test-threads=1 2>&1 | tee "${suite_log}"
     suite_status="${PIPESTATUS[0]}"
     set -e
+    if [ -s "${skip_file}" ]; then
+        # A local container handle binding fired. The wrong-container response
+        # corrupts the shared connection, so a later test in the same Worker
+        # would flake. Restart the Worker with a fresh state before the reruns.
+        echo "the local container handle binding fired; restarting the Worker with a fresh state (issue #1526)"
+        kill "${WRANGLER_PID}" 2>/dev/null || true
+        wait "${WRANGLER_PID}" 2>/dev/null || true
+        rm -rf "${STATE_DIR}"
+        start_wrangler
+    fi
     if [ "${suite_status}" -ne 0 ]; then
         failed_tests="$(failed_tests_in "${suite_log}")"
         if [ -z "${failed_tests}" ]; then
