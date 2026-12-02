@@ -31,6 +31,7 @@ pub mod container_service;
 pub mod control;
 pub mod do_slave;
 pub mod driver;
+pub mod exec;
 pub mod model_slave;
 pub mod platform;
 pub mod routing;
@@ -45,6 +46,7 @@ pub use container_service::ContainerControlService;
 pub use control::{DoControlPlane, HttpRequestParts, HttpResponseParts, StopReason, StreamGuard};
 pub use do_slave::{DoSlaveConnector, ServiceBinding};
 pub use driver::{CloudflareContainerDriver, CloudflareDoDriver};
+pub use exec::{DirectCallsFactory, DirectExecFileCalls};
 pub use model_slave::{
     open_router_delta, push_answer, ModelBackend, ModelClient, ModelConfig, ModelRequest,
     ModelSecrets, ModelSlave,
