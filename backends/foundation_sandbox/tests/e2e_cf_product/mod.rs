@@ -502,7 +502,14 @@ fn e2e_cf_json_unary() {
         body,
     );
     assert_eq!(response.status, 200, "the unary answer is 200");
-    let value: Value = serde_json::from_slice(&response.body).expect("a JSON answer");
+    let value: Value = serde_json::from_slice(&response.body).unwrap_or_else(|error| {
+        let shown = &response.body[..response.body.len().min(512)];
+        panic!(
+            "a JSON answer: {error}; body: {:?} ({})",
+            shown,
+            String::from_utf8_lossy(shown)
+        );
+    });
     assert_eq!(value["id"], id);
     assert_eq!(value["driver"], "cloudflare-container");
     run(async move {
