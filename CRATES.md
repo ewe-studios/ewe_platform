@@ -81,9 +81,9 @@ Generated clients and verification fixtures have their own groups below.
 ## Cloud providers, deployment, and sandboxing
 
 - [`foundation_api_common`](backends/foundation_api_common/Cargo.toml) — Request, error, and streamed body types for generated clients.
-- [`foundation_cloudflare_types`](backends/foundation_cloudflare_types/Cargo.toml) — Shared Cloudflare D1 and R2 data types.
+- [`foundation_cloudflare_types`](backends/cloudflare/types/Cargo.toml) — Shared Cloudflare D1 and R2 data types.
 - [`foundation_deployment`](backends/foundation_deployment/Cargo.toml) — Common provider interfaces for deployments in multiple clouds.
-- [`foundation_deployment_cloudflare`](backends/foundation_deployment_cloudflare/Cargo.toml) — Cloudflare client for Domain Name System (DNS) records, zones, and certificates.
+- [`foundation_deployment_cloudflare`](backends/cloudflare/deployment/Cargo.toml) — Cloudflare client for Domain Name System (DNS) records, zones, and certificates.
 - [`foundation_deployment_digitalocean`](backends/foundation_deployment_digitalocean/Cargo.toml) — DigitalOcean client for droplets and SSH keys.
 - [`foundation_deployment_docker`](backends/foundation_deployment_docker/Cargo.toml) — Docker Engine client built on the Foundation network stack.
 - [`foundation_deployment_hetzner`](backends/foundation_deployment_hetzner/Cargo.toml) — Hetzner Cloud client for server provisioning and SSH keys.
@@ -114,49 +114,49 @@ Generated clients and verification fixtures have their own groups below.
 
 Each package contains generated client code for one group of Cloudflare application programming interface (API) endpoints.
 
-- [`foundation_cloudflare_access`](backends/foundation_cloudflare_access/Cargo.toml) — Access endpoints.
-- [`foundation_cloudflare_accounts`](backends/foundation_cloudflare_accounts/Cargo.toml) — Accounts endpoints.
-- [`foundation_cloudflare_ai`](backends/foundation_cloudflare_ai/Cargo.toml) — AI endpoints.
-- [`foundation_cloudflare_analytics`](backends/foundation_cloudflare_analytics/Cargo.toml) — Analytics endpoints.
-- [`foundation_cloudflare_apps`](backends/foundation_cloudflare_apps/Cargo.toml) — Apps endpoints.
-- [`foundation_cloudflare_billing`](backends/foundation_cloudflare_billing/Cargo.toml) — Billing endpoints.
-- [`foundation_cloudflare_cache`](backends/foundation_cloudflare_cache/Cargo.toml) — Cache endpoints.
-- [`foundation_cloudflare_certificates`](backends/foundation_cloudflare_certificates/Cargo.toml) — Certificates endpoints.
-- [`foundation_cloudflare_data`](backends/foundation_cloudflare_data/Cargo.toml) — Data endpoints.
-- [`foundation_cloudflare_devices`](backends/foundation_cloudflare_devices/Cargo.toml) — Devices endpoints.
-- [`foundation_cloudflare_dns`](backends/foundation_cloudflare_dns/Cargo.toml) — DNS endpoints.
-- [`foundation_cloudflare_domains`](backends/foundation_cloudflare_domains/Cargo.toml) — Domains endpoints.
-- [`foundation_cloudflare_email`](backends/foundation_cloudflare_email/Cargo.toml) — Email endpoints.
-- [`foundation_cloudflare_entitlements`](backends/foundation_cloudflare_entitlements/Cargo.toml) — Entitlements endpoints.
-- [`foundation_cloudflare_events`](backends/foundation_cloudflare_events/Cargo.toml) — Events endpoints.
-- [`foundation_cloudflare_ips`](backends/foundation_cloudflare_ips/Cargo.toml) — IP addresses endpoints.
-- [`foundation_cloudflare_load_balancers`](backends/foundation_cloudflare_load_balancers/Cargo.toml) — Load balancers endpoints.
-- [`foundation_cloudflare_logs`](backends/foundation_cloudflare_logs/Cargo.toml) — Logs endpoints.
-- [`foundation_cloudflare_magic_wan`](backends/foundation_cloudflare_magic_wan/Cargo.toml) — Magic WAN endpoints.
-- [`foundation_cloudflare_media`](backends/foundation_cloudflare_media/Cargo.toml) — Media endpoints.
-- [`foundation_cloudflare_migration`](backends/foundation_cloudflare_migration/Cargo.toml) — Migration endpoints.
-- [`foundation_cloudflare_network`](backends/foundation_cloudflare_network/Cargo.toml) — Network endpoints.
-- [`foundation_cloudflare_profile`](backends/foundation_cloudflare_profile/Cargo.toml) — Profile endpoints.
-- [`foundation_cloudflare_queues`](backends/foundation_cloudflare_queues/Cargo.toml) — Queues endpoints.
-- [`foundation_cloudflare_radar`](backends/foundation_cloudflare_radar/Cargo.toml) — Radar endpoints.
-- [`foundation_cloudflare_reports`](backends/foundation_cloudflare_reports/Cargo.toml) — Reports endpoints.
-- [`foundation_cloudflare_resources`](backends/foundation_cloudflare_resources/Cargo.toml) — Resources endpoints.
-- [`foundation_cloudflare_routes`](backends/foundation_cloudflare_routes/Cargo.toml) — Routes endpoints.
-- [`foundation_cloudflare_rules`](backends/foundation_cloudflare_rules/Cargo.toml) — Rules endpoints.
-- [`foundation_cloudflare_secrets`](backends/foundation_cloudflare_secrets/Cargo.toml) — Secrets endpoints.
-- [`foundation_cloudflare_security`](backends/foundation_cloudflare_security/Cargo.toml) — Security endpoints.
-- [`foundation_cloudflare_security_center`](backends/foundation_cloudflare_security_center/Cargo.toml) — Security center endpoints.
-- [`foundation_cloudflare_shares`](backends/foundation_cloudflare_shares/Cargo.toml) — Shares endpoints.
-- [`foundation_cloudflare_storage`](backends/foundation_cloudflare_storage/Cargo.toml) — Storage endpoints.
-- [`foundation_cloudflare_stream`](backends/foundation_cloudflare_stream/Cargo.toml) — Stream endpoints.
-- [`foundation_cloudflare_targets`](backends/foundation_cloudflare_targets/Cargo.toml) — Targets endpoints.
-- [`foundation_cloudflare_tasks`](backends/foundation_cloudflare_tasks/Cargo.toml) — Tasks endpoints.
-- [`foundation_cloudflare_tenants`](backends/foundation_cloudflare_tenants/Cargo.toml) — Tenants endpoints.
-- [`foundation_cloudflare_tokens`](backends/foundation_cloudflare_tokens/Cargo.toml) — Tokens endpoints.
-- [`foundation_cloudflare_tracer`](backends/foundation_cloudflare_tracer/Cargo.toml) — Tracer endpoints.
-- [`foundation_cloudflare_waiting_rooms`](backends/foundation_cloudflare_waiting_rooms/Cargo.toml) — Waiting rooms endpoints.
-- [`foundation_cloudflare_workers`](backends/foundation_cloudflare_workers/Cargo.toml) — Workers endpoints.
-- [`foundation_cloudflare_zones`](backends/foundation_cloudflare_zones/Cargo.toml) — Zones endpoints.
+- [`foundation_cloudflare_access`](backends/cloudflare/access/Cargo.toml) — Access endpoints.
+- [`foundation_cloudflare_accounts`](backends/cloudflare/accounts/Cargo.toml) — Accounts endpoints.
+- [`foundation_cloudflare_ai`](backends/cloudflare/ai/Cargo.toml) — AI endpoints.
+- [`foundation_cloudflare_analytics`](backends/cloudflare/analytics/Cargo.toml) — Analytics endpoints.
+- [`foundation_cloudflare_apps`](backends/cloudflare/apps/Cargo.toml) — Apps endpoints.
+- [`foundation_cloudflare_billing`](backends/cloudflare/billing/Cargo.toml) — Billing endpoints.
+- [`foundation_cloudflare_cache`](backends/cloudflare/cache/Cargo.toml) — Cache endpoints.
+- [`foundation_cloudflare_certificates`](backends/cloudflare/certificates/Cargo.toml) — Certificates endpoints.
+- [`foundation_cloudflare_data`](backends/cloudflare/data/Cargo.toml) — Data endpoints.
+- [`foundation_cloudflare_devices`](backends/cloudflare/devices/Cargo.toml) — Devices endpoints.
+- [`foundation_cloudflare_dns`](backends/cloudflare/dns/Cargo.toml) — DNS endpoints.
+- [`foundation_cloudflare_domains`](backends/cloudflare/domains/Cargo.toml) — Domains endpoints.
+- [`foundation_cloudflare_email`](backends/cloudflare/email/Cargo.toml) — Email endpoints.
+- [`foundation_cloudflare_entitlements`](backends/cloudflare/entitlements/Cargo.toml) — Entitlements endpoints.
+- [`foundation_cloudflare_events`](backends/cloudflare/events/Cargo.toml) — Events endpoints.
+- [`foundation_cloudflare_ips`](backends/cloudflare/ips/Cargo.toml) — IP addresses endpoints.
+- [`foundation_cloudflare_load_balancers`](backends/cloudflare/load_balancers/Cargo.toml) — Load balancers endpoints.
+- [`foundation_cloudflare_logs`](backends/cloudflare/logs/Cargo.toml) — Logs endpoints.
+- [`foundation_cloudflare_magic_wan`](backends/cloudflare/magic_wan/Cargo.toml) — Magic WAN endpoints.
+- [`foundation_cloudflare_media`](backends/cloudflare/media/Cargo.toml) — Media endpoints.
+- [`foundation_cloudflare_migration`](backends/cloudflare/migration/Cargo.toml) — Migration endpoints.
+- [`foundation_cloudflare_network`](backends/cloudflare/network/Cargo.toml) — Network endpoints.
+- [`foundation_cloudflare_profile`](backends/cloudflare/profile/Cargo.toml) — Profile endpoints.
+- [`foundation_cloudflare_queues`](backends/cloudflare/queues/Cargo.toml) — Queues endpoints.
+- [`foundation_cloudflare_radar`](backends/cloudflare/radar/Cargo.toml) — Radar endpoints.
+- [`foundation_cloudflare_reports`](backends/cloudflare/reports/Cargo.toml) — Reports endpoints.
+- [`foundation_cloudflare_resources`](backends/cloudflare/resources/Cargo.toml) — Resources endpoints.
+- [`foundation_cloudflare_routes`](backends/cloudflare/routes/Cargo.toml) — Routes endpoints.
+- [`foundation_cloudflare_rules`](backends/cloudflare/rules/Cargo.toml) — Rules endpoints.
+- [`foundation_cloudflare_secrets`](backends/cloudflare/secrets/Cargo.toml) — Secrets endpoints.
+- [`foundation_cloudflare_security`](backends/cloudflare/security/Cargo.toml) — Security endpoints.
+- [`foundation_cloudflare_security_center`](backends/cloudflare/security_center/Cargo.toml) — Security center endpoints.
+- [`foundation_cloudflare_shares`](backends/cloudflare/shares/Cargo.toml) — Shares endpoints.
+- [`foundation_cloudflare_storage`](backends/cloudflare/storage/Cargo.toml) — Storage endpoints.
+- [`foundation_cloudflare_stream`](backends/cloudflare/stream/Cargo.toml) — Stream endpoints.
+- [`foundation_cloudflare_targets`](backends/cloudflare/targets/Cargo.toml) — Targets endpoints.
+- [`foundation_cloudflare_tasks`](backends/cloudflare/tasks/Cargo.toml) — Tasks endpoints.
+- [`foundation_cloudflare_tenants`](backends/cloudflare/tenants/Cargo.toml) — Tenants endpoints.
+- [`foundation_cloudflare_tokens`](backends/cloudflare/tokens/Cargo.toml) — Tokens endpoints.
+- [`foundation_cloudflare_tracer`](backends/cloudflare/tracer/Cargo.toml) — Tracer endpoints.
+- [`foundation_cloudflare_waiting_rooms`](backends/cloudflare/waiting_rooms/Cargo.toml) — Waiting rooms endpoints.
+- [`foundation_cloudflare_workers`](backends/cloudflare/workers/Cargo.toml) — Workers endpoints.
+- [`foundation_cloudflare_zones`](backends/cloudflare/zones/Cargo.toml) — Zones endpoints.
 
 </details>
 
