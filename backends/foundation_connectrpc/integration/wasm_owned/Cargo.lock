@@ -499,7 +499,7 @@ version = "0.0.3"
 
 [[package]]
 name = "foundation_codegen"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "custom_debug",
  "derive_more",
@@ -535,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_connectrpc"
-version = "0.0.19"
+version = "0.0.20"
 dependencies = [
  "base64",
  "buffa",
@@ -600,7 +600,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.24"
+version = "0.0.27"
 dependencies = [
  "base64",
  "bytes",
@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_http"
-version = "0.0.17"
+version = "0.0.18"
 dependencies = [
  "async-trait",
  "base64",
@@ -656,7 +656,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_iogate"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_core",
  "foundation_nativeapis",
@@ -667,7 +667,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.26"
+version = "0.0.27"
 dependencies = [
  "base85rs",
  "brotli",
@@ -690,7 +690,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_nativeapis"
-version = "0.0.17"
+version = "0.0.18"
 dependencies = [
  "cfg-if",
  "concurrent-queue",
@@ -707,7 +707,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_netio"
-version = "0.0.19"
+version = "0.0.20"
 dependencies = [
  "async-trait",
  "base64",
@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -759,11 +759,11 @@ dependencies = [
 
 [[package]]
 name = "foundation_theme"
-version = "0.0.5"
+version = "0.0.6"
 
 [[package]]
 name = "foundation_wasm"
-version = "0.0.11"
+version = "0.0.12"
 dependencies = [
  "clap",
  "concurrent-queue",

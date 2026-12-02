@@ -333,7 +333,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.26"
+version = "0.0.27"
 dependencies = [
  "base85rs",
  "brotli",
@@ -363,11 +363,11 @@ dependencies = [
 
 [[package]]
 name = "foundation_theme"
-version = "0.0.5"
+version = "0.0.6"
 
 [[package]]
 name = "foundation_ui_runtime"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "async-trait",
  "derive_more",
@@ -390,11 +390,11 @@ dependencies = [
 
 [[package]]
 name = "foundation_ui_traits"
-version = "0.0.6"
+version = "0.0.7"
 
 [[package]]
 name = "foundation_ui_wire"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "flatbuffers",
  "foundation_ui_traits",

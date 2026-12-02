@@ -59,7 +59,10 @@ def run(cmd: list[str], cwd: pathlib.Path, check: bool = True) -> subprocess.Com
 
 def manifests(root: pathlib.Path):
     for path in root.rglob("Cargo.toml"):
-        if not any(part in SKIP_PARTS for part in path.parts):
+        # Compare the path under the root. The absolute path of a worktree
+        # checkout contains `.worktrees`, which would skip every file.
+        relative = path.relative_to(root)
+        if not any(part in SKIP_PARTS for part in relative.parts):
             yield path
 
 
