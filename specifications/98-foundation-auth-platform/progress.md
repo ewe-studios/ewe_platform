@@ -25,9 +25,9 @@ The discovery index links the decisions on pending sign-in expiry, company admin
 
 The owner confirms that the web and ConnectRPC adapters call the same typed authentication core.
 
-The [OpenID Connect baseline](discovery/00-openid-login-system.md) and its user stories await owner review.
+The [OpenID Connect baseline](stories/01-company-application-sign-in/research/00-openid-login-system.md) and its user stories await owner review.
 
-The [platform goal story](stories/00-platform-goal/00-company-access.feature) records the overall company-access journey.
+The [company access story](stories/00-platform-goal/STORY.md) and [application sign-in story](stories/01-company-application-sign-in/STORY.md) link product wants to scenarios and research.
 
 The [platform goal](GOAL.md) awaits owner review before the next story discussion.
 

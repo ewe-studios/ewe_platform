@@ -1,12 +1,12 @@
 # Authentication platform discovery
 
 This index records the launch decisions for specification 98.
-Start with the [platform goal story](../stories/00-platform-goal/00-company-access.feature).
+Start with the [platform goal story](../stories/00-platform-goal/STORY.md).
 The focus pages distinguish owner decisions, current code, proposed changes, and checks that still need to pass.
 
 | Focus | Question |
 | --- | --- |
-| [00 · OpenID Connect login system](00-openid-login-system.md) | How does a company member obtain a verified session in an independent application? |
+| [00 · OpenID Connect login system](../stories/01-company-application-sign-in/research/00-openid-login-system.md) | How does a company member obtain a verified session in an independent application? |
 | [01 · Launch scope](01-launch-scope.md) | What belongs in the backend, login app, and administration app? |
 | [02 · Ownership and tenancy](02-ownership-and-tenancy.md) | Who owns the service, and how does the owner enter a company? |
 | [03 · Login and membership](03-login-and-membership.md) | How does a person join a company and link a sign-in method? |
