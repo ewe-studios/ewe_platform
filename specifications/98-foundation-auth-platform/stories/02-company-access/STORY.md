@@ -58,6 +58,11 @@ For example, Alex can use a Google account with an email address different from 
 1. Alex tries to accept the invitation without proving control of the invited mailbox.
 2. The service denies acceptance. The invitation grants no membership.
 
+### Read a member's linked methods
+
+1. Sam reads Alex's linked sign-in method in the Acme member list.
+2. Alex is still an ordinary Acme member.
+
 ## Entities and aggregates
 
 | Entity | Meaning |

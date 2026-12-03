@@ -53,6 +53,11 @@ The [membership story](../02-company-access/STORY.md) explains how Alex joins Ac
 1. Alex asks to read the payroll report while signed in to Acme.
 2. The app denies the request because Acme grants Alex no permission to read that report.
 
+### Read a report without changing permissions
+
+1. Alex signs in and reads the sales report that Acme permits.
+2. Acme still permits the sales report and still denies the payroll report.
+
 ## Entities and aggregates
 
 | Entity | Meaning |

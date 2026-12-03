@@ -69,6 +69,17 @@ Feature: Sign in to a tenant app
       And Acme grants Alex no permission to read the payroll report
       When Alex asks to read the payroll report
       Then the app denies the payroll report request
+
+  Rule: Sign-in and report reads change no report permissions
+
+    Scenario: Alex's report permissions do not change after sign-in and a report read
+      Given Alex is signed in to the Acme account
+      And Acme permits Alex to read the sales report
+      And Acme grants Alex no permission to read the payroll report
+      When Alex reads the sales report
+      Then the app shows the sales report
+      And Acme still permits Alex to read the sales report
+      And Acme still grants Alex no permission to read the payroll report
 ```
 
 ## Verbs (actions)
@@ -205,6 +216,7 @@ pub trait AppSignInService {
     fn read_report(&mut self, actor: Actor, report: Report) -> ReportOutcome;
     fn expire_sign_in(&mut self, actor: Actor);
     fn change_google_email(&mut self, actor: Actor, email: &str);
+    fn can_read_report(&self, account: Account, report: Report) -> bool;
 }
 
 pub struct AppSignInSpec<D> {
@@ -323,6 +335,27 @@ where
         let outcome = self.driver.read_report(Actor::Alex, Report::Payroll);
 
         assert_eq!(outcome, ReportOutcome::Denied);
+    }
+
+    #[when]
+    pub fn alex_report_permissions_do_not_change_after_sign_in_and_a_report_read(
+        &mut self,
+    ) {
+        let before_sales = self.driver.can_read_report(Self::acme(), Report::Sales);
+        let before_payroll = self.driver.can_read_report(Self::acme(), Report::Payroll);
+
+        let _ = self.sign_in();
+        let outcome = self.driver.read_report(Actor::Alex, Report::Sales);
+        assert_eq!(outcome, ReportOutcome::Report(Report::Sales));
+
+        assert_eq!(
+            self.driver.can_read_report(Self::acme(), Report::Sales),
+            before_sales
+        );
+        assert_eq!(
+            self.driver.can_read_report(Self::acme(), Report::Payroll),
+            before_payroll
+        );
     }
 }
 

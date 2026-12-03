@@ -56,6 +56,15 @@ Feature: Manage members within one tenant
       Given Sam is a Beta administrator with no Acme administrator role and Alex has a password linked to an Acme account
       When Sam requests Alex’s linked methods in Acme
       Then Acme denies the linked method request
+
+  Rule: Reading linked methods changes no membership
+
+    Scenario: Alex’s membership does not change when Sam reads the linked methods
+      Given Sam is an Acme administrator
+      And Alex is an ordinary Acme member with a password linked to an Acme account
+      When Sam requests Alex’s linked methods in Acme
+      Then Acme shows Alex’s username and password method
+      And Alex is still an ordinary Acme member
 ```
 
 ## Verbs (actions)
@@ -152,6 +161,8 @@ pub trait MemberManagementService {
     ) -> Result<Vec<LinkedMethod>, MemberError>;
 
     fn invitations(&self, tenant: TenantId) -> Vec<Invitation>;
+
+    fn has_membership(&self, tenant: TenantId, account: AccountId, role: Role) -> bool;
 }
 
 pub struct MemberManagementSpec<D> {
@@ -265,6 +276,26 @@ where
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
+    }
+
+    #[when]
+    pub fn alex_membership_does_not_change_when_sam_reads_the_linked_methods(&mut self) {
+        let acme = TenantId::new("Acme");
+        let alex = AccountId::new("Alex");
+        let before = self
+            .driver
+            .has_membership(acme.clone(), alex.clone(), Role::OrdinaryMember);
+
+        let methods = self
+            .driver
+            .view_linked_methods(acme.clone(), AccountId::new("SamAdmin"), alex.clone())
+            .unwrap();
+
+        assert!(methods.contains(&LinkedMethod::UsernamePassword));
+        assert_eq!(
+            self.driver.has_membership(acme, alex, Role::OrdinaryMember),
+            before
+        );
     }
 }
 
