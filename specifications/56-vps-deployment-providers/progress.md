@@ -134,6 +134,8 @@ The macOS check failed `acme_challenge_wait_does_not_block_the_executor` in
 3 s. The mock CA HTTP flow took about 1.4 s on the runner. The 2 s DNS wait is
 async and correct.
 
-The test now measures the 2 s heartbeat itself. A blocking sleep stops the
-heartbeat timers and stretches it to about 4 s. The HTTP flow time no longer
-affects the check. See #1545 and pull request #1546.
+The test now measures the 2 s heartbeat itself. On the macOS runner that
+heartbeat took 3.3 s to 3.9 s under load, which overlaps the blocking case.
+The DNS wait is now 10 s. A yielding wait leaves the heartbeat near 2 s. A
+blocking wait makes it about 12 s. The check fails the heartbeat at 6 s. The
+HTTP flow time does not affect the check. See #1545 and pull request #1546.
