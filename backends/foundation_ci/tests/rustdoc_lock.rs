@@ -174,11 +174,11 @@ fn a_response_file_is_expanded_into_arguments() {
 }
 
 /// Cargo passes a long doc-test command line through a response file
-/// (`@path`) on Windows. The wrapper must expand it and give rustdoc the
-/// arguments, never the raw `@path` token (issue #1505).
+/// (`@path`) on Windows. The wrapper must expand it for detection and pass
+/// the arguments to rustdoc in its own response file (issues #1505, #1523).
 ///
 /// This test runs on Unix too: it puts the response-file token where Cargo
-/// would, and records the arguments the wrapper forwards to rustdoc.
+/// would, and the fake rustdoc expands the file the wrapper passes it.
 #[cfg(unix)]
 #[test]
 fn a_response_file_is_expanded_and_forwarded_to_rustdoc() {
@@ -196,14 +196,15 @@ fn a_response_file_is_expanded_and_forwarded_to_rustdoc() {
     .expect("argfile");
     let recorded = root.path().join("recorded-args.txt");
     let rustdoc = root.path().join("fake-rustdoc.sh");
-    std::fs::write(
-        &rustdoc,
-        format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n",
-            recorded.display()
-        ),
-    )
-    .expect("fake rustdoc");
+    let script = r#"#!/bin/sh
+if [ "${1#@}" != "$1" ]; then
+  while IFS= read -r line; do printf '%s\n' "$line"; done < "${1#@}" > RECORDED
+else
+  printf '%s\n' "$@" > RECORDED
+fi
+"#
+    .replace("RECORDED", &recorded.display().to_string());
+    std::fs::write(&rustdoc, script).expect("fake rustdoc");
     std::fs::set_permissions(&rustdoc, std::fs::Permissions::from_mode(0o755))
         .expect("executable fake rustdoc");
 
@@ -221,5 +222,82 @@ fn a_response_file_is_expanded_and_forwarded_to_rustdoc() {
         std::fs::read_to_string(&recorded).expect("recorded arguments"),
         "--test\n--crate-name\nresponse_file_fixture\n",
         "rustdoc must receive the expanded arguments"
+    );
+}
+
+/// A long expanded command line must not go on the rustdoc command line.
+///
+/// WHY: Windows fails with `os error 206` when the expanded doctest command
+/// line exceeds its limit. The wrapper must keep the short form and pass the
+/// expanded arguments in a response file (issue #1523).
+///
+/// HOW: the wrapper writes its own response file, runs `rustdoc @<file>` and
+/// deletes the file. The fake rustdoc records its argument count, the token,
+/// and the file contents.
+#[cfg(unix)]
+#[test]
+fn wrapper_invokes_rustdoc_through_a_response_file() {
+    use std::fmt::Write as _;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let root = tempfile::tempdir().expect("temp dir");
+    let argfile = root.path().join("cargo-argfile.txt");
+    // A long vector, as a Windows doctest command line becomes.
+    let mut expanded = String::from("--test\n--crate-name\nresponse_file_fixture\n");
+    for index in 0..200 {
+        writeln!(expanded, "--cfg=doctest-{index}").expect("write to a string");
+    }
+    std::fs::write(&argfile, &expanded).expect("argfile");
+
+    let count = root.path().join("arg-count.txt");
+    let first = root.path().join("first-argument.txt");
+    let response = root.path().join("response-path.txt");
+    let recorded = root.path().join("recorded-args.txt");
+    let rustdoc = root.path().join("fake-rustdoc.sh");
+    let script = r#"#!/bin/sh
+printf '%s' "$#" > COUNT
+printf '%s' "$1" > FIRST
+if [ "${1#@}" != "$1" ]; then
+  printf '%s' "${1#@}" > RESPONSE
+  while IFS= read -r line; do printf '%s\n' "$line"; done < "${1#@}" > RECORDED
+else
+  printf '%s\n' "$@" > RECORDED
+fi
+"#
+    .replace("COUNT", &count.display().to_string())
+    .replace("FIRST", &first.display().to_string())
+    .replace("RESPONSE", &response.display().to_string())
+    .replace("RECORDED", &recorded.display().to_string());
+    std::fs::write(&rustdoc, script).expect("fake rustdoc");
+    std::fs::set_permissions(&rustdoc, std::fs::Permissions::from_mode(0o755))
+        .expect("executable fake rustdoc");
+
+    let status = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .arg(format!("@{}", argfile.display()))
+        .env("EWE_RUSTDOC_REAL", &rustdoc)
+        .status()
+        .expect("the wrapper runs");
+
+    assert!(status.success(), "the wrapper must finish the doctest run");
+    assert_eq!(
+        std::fs::read_to_string(&count).expect("argument count"),
+        "1",
+        "rustdoc must receive one response-file token, not the long list"
+    );
+    let token = std::fs::read_to_string(&first).expect("first argument");
+    assert!(
+        token.starts_with('@'),
+        "the rustdoc argument must point at a response file; got {token:?}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&recorded).expect("recorded arguments"),
+        expanded,
+        "the response file must hold the expanded arguments"
+    );
+    let path = std::fs::read_to_string(&response).expect("response path");
+    assert!(
+        !std::path::Path::new(&path).exists(),
+        "the wrapper must delete its response file after the run"
     );
 }

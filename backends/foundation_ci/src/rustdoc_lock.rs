@@ -38,8 +38,10 @@ use std::{
     env,
     ffi::{OsStr, OsString},
     fs::{File, OpenOptions, TryLockError},
+    io::Write,
     path::{Path, PathBuf},
     process::{Command, ExitCode, ExitStatus},
+    sync::atomic::{AtomicU64, Ordering},
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -169,8 +171,67 @@ fn toolchain_rustdoc() -> OsString {
     OsString::from("rustdoc")
 }
 
+/// The sequence for unique response-file names in one process.
+static RESPONSE_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+/// A response file that keeps a rustdoc command line short.
+///
+/// WHY: an expanded Cargo doctest command line can exceed the Windows command
+/// line limit, so rustdoc fails with `os error 206` (issue #1523).
+///
+/// WHAT: write one argument per line, in the format Cargo uses. rustdoc reads
+/// `@path`. The `Drop` removes the file on every path, including a failed
+/// spawn.
+struct ResponseFile {
+    path: PathBuf,
+}
+
+impl ResponseFile {
+    fn write(args: &[OsString]) -> std::io::Result<Self> {
+        let sequence = RESPONSE_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let path = env::temp_dir().join(format!(
+            "foundation-ci-rustdoc-{}-{sequence}.argfile",
+            std::process::id()
+        ));
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        for arg in args {
+            file.write_all(arg.as_encoded_bytes())?;
+            file.write_all(b"\n")?;
+        }
+        file.sync_all()?;
+        Ok(Self { path })
+    }
+
+    /// The `@path` argument for rustdoc.
+    fn argument(&self) -> OsString {
+        let mut argument = OsString::from("@");
+        argument.push(&self.path);
+        argument
+    }
+}
+
+impl Drop for ResponseFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Run the real rustdoc with the expanded arguments in a response file.
+///
+/// The expanded Cargo doctest command line can exceed the Windows limit. Write
+/// the arguments to a file and pass `@path`, then delete the file (#1523).
 fn run_rustdoc(real: &OsStr, args: &[OsString]) -> ExitCode {
-    match Command::new(real).args(args).status() {
+    let response = match ResponseFile::write(args) {
+        Ok(response) => response,
+        Err(error) => {
+            eprintln!("foundation-ci: cannot write the rustdoc response file: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match Command::new(real).arg(response.argument()).status() {
         Ok(status) => exit_code(status),
         Err(error) => {
             eprintln!(
@@ -204,9 +265,18 @@ fn exit_code(status: ExitStatus) -> ExitCode {
 ///
 /// HOW: a process-table poll. The nested build is a descendant of the rustdoc
 /// child, and it stays alive while it waits for the lock, so one poll sees it.
+/// The expanded arguments travel in a response file, so the child command line
+/// stays short (issue #1523).
 #[cfg(unix)]
 fn run_doc_test(real: &OsStr, args: &[OsString]) -> ExitCode {
-    let mut child = match Command::new(real).args(args).spawn() {
+    let response = match ResponseFile::write(args) {
+        Ok(response) => response,
+        Err(error) => {
+            eprintln!("foundation-ci: cannot write the rustdoc response file: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut child = match Command::new(real).arg(response.argument()).spawn() {
         Ok(child) => child,
         Err(error) => {
             eprintln!(
