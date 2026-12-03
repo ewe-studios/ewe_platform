@@ -243,11 +243,21 @@ impl Download {
         self.done
     }
 
-    /// Checks the hash of the body that arrived.
+    /// Checks the hash of the body that arrived, flushes the writer and closes
+    /// it.
+    ///
+    /// This function consumes the download. The writer drops before the call
+    /// returns, so the file handle is closed. A caller then renames the
+    /// temporary file, which an open handle blocks on Windows.
     ///
     /// # Errors
-    /// [`SandboxError::ArtifactHashMismatch`] when the hash differs.
-    pub fn finish(&mut self) -> SandboxResult<()> {
+    /// [`SandboxError::ArtifactHashMismatch`] when the hash differs, and
+    /// [`SandboxError::Io`] when the writer cannot flush.
+    pub fn finish(mut self) -> SandboxResult<()> {
+        self.writer.flush().map_err(|error| SandboxError::Io {
+            op: "download".to_string(),
+            message: error.to_string(),
+        })?;
         let actual = hex(&self.hasher.clone().finalize());
         if actual != self.expected {
             return Err(SandboxError::ArtifactHashMismatch {
@@ -256,6 +266,7 @@ impl Download {
             }
             .into());
         }
+        // The drop of `self` closes the writer.
         Ok(())
     }
 }
