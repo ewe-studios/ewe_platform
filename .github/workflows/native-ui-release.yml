@@ -70,7 +70,7 @@ jobs:
           native-task task run native:release:verify --candidate target/native-ui/candidate --templates both
       - name: Run both iPhone todo apps
         run: mise exec -- native-task task run native:todo:test-ios
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: native-candidate
           path: target/native-ui/candidate/
@@ -159,7 +159,7 @@ jobs:
           GH_TOKEN: ${{ steps.sign-token.outputs.token }}
           FINGERPRINT: ${{ vars.NATIVE_GPG_FINGERPRINT }}
         run: native-task task run native:release:sign-job --candidate candidate --out signed --public-key "$RUNNER_TEMP/native-release-public.asc"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         id: signed-artifact
         with:
           name: signed-native-packages-${{ github.run_attempt }}
