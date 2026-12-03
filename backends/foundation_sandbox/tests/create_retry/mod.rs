@@ -75,7 +75,7 @@ pub fn retry_delay_ms(retry_index: usize) -> u64 {
     let ctx = Ctx::host();
     let rng = ctx.rng();
     let mut rng = rng.lock().expect("the context RNG lock is not poisoned");
-    draw_backoff_delay_ms(&mut *rng, retry_index)
+    draw_backoff_delay_ms(&mut rng, retry_index)
 }
 
 /// Runs `attempt` with the bounded transport retry and returns its value.
