@@ -41,6 +41,7 @@ use foundation_sandbox::shared::Secret;
 use futures::StreamExt;
 
 use crate::cloudflare_limit::skip_cross_durable_object;
+use crate::create_retry;
 
 /// The tools that the container tests need.
 const DOCKER: &str = "docker";
@@ -165,7 +166,9 @@ fn error_layer(error: &ErrorTrace<SandboxError>) -> &'static str {
 ///
 /// It returns `None` when the local runtime refuses the create because one
 /// Durable Object would touch another's storage. The test then returns, after
-/// the reason is printed.
+/// the reason is printed. A transport connect failure or a timeout retries
+/// with full-jitter exponential backoff (issue #1521); the last panic names
+/// every attempt and its delay.
 async fn create(
     control: &SandboxRpcClient,
     spec: SandboxSpec,
@@ -175,24 +178,42 @@ async fn create(
     // rejection names the exact value that the Worker received.
     let spec_json =
         serde_json::to_string(&spec).unwrap_or_else(|error| format!("<not serializable: {error}>"));
-    match SandboxProvider::create(control, spec).await {
-        Ok(sandbox) => Some(sandbox),
-        Err(error) if skip_cross_durable_object(what, &error) => None,
-        Err(error) => {
-            if matches!(error.current_context(), SandboxError::InvalidSpec { .. }) {
+    let total = create_retry::CREATE_RETRIES + 1;
+    let mut attempts: Vec<String> = Vec::new();
+    for attempt in 1..=total {
+        match SandboxProvider::create(control, spec.clone()).await {
+            Ok(sandbox) => return Some(sandbox),
+            Err(error) if skip_cross_durable_object(what, &error) => return None,
+            Err(error)
+                if create_retry::is_transport_retryable(error.current_context())
+                    && attempt < total =>
+            {
+                let retry_index = attempt - 1;
+                let delay_ms = create_retry::retry_delay_ms(retry_index);
+                attempts.push(format!(
+                    "attempt {attempt}: {} (retry after {delay_ms} ms)",
+                    error.current_context()
+                ));
+                std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+            }
+            Err(error) => {
+                attempts.push(format!("attempt {attempt}: {}", error.current_context()));
+                if matches!(error.current_context(), SandboxError::InvalidSpec { .. }) {
+                    panic!(
+                        "{what}: {} [layer: {}]\nspec: {spec_json}",
+                        attempts.join("; "),
+                        error_layer(&error)
+                    );
+                }
                 panic!(
-                    "{what}: {} [layer: {}]\nspec: {spec_json}",
-                    error.current_context(),
+                    "{what}: {} [layer: {}]",
+                    attempts.join("; "),
                     error_layer(&error)
                 );
             }
-            panic!(
-                "{what}: {} [layer: {}]",
-                error.current_context(),
-                error_layer(&error)
-            );
         }
     }
+    unreachable!("the create loop always returns or panics")
 }
 
 /// A Cloudflare container sandbox spec.
@@ -337,7 +358,7 @@ async fn write_file(handle: &SandboxHandle, path: &str, data: &[u8]) {
 
 /// The list of live sandboxes.
 async fn list(control: &SandboxRpcClient) -> Vec<SandboxInfo> {
-    SandboxProvider::list(control).await.expect("the list")
+    create_retry::retry_transport("the list", || SandboxProvider::list(control)).await
 }
 
 /// One raw HTTP request to the Worker.
