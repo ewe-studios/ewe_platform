@@ -2,18 +2,18 @@
 
 ## Context
 
-The marketplace is the platform in this example. The platform owner runs the marketplace and grants access to market providers.
-A market provider can register and create a market. The provider signs in to perform actions on their own shop.
-The marketplace checks whether the provider may perform each requested action. Access to one shop gives no access to another shop's information.
+The provider sets up an instance of the login service. An instance has one owner, the SuperAdmin.
+A tenant groups users and access rules within that instance. The provider can establish ownership before any tenant exists.
+The administration app lets the owner manage the instance.
 
 ## Owner's outcome
 
-As the person who sets up the marketplace, I want to become its sole owner.
-I can then manage the marketplace before any shop exists. The platform calls this owner the SuperAdmin.
+As the provider who sets up the instance, I want to become its sole owner.
+I can then manage the instance before any tenant exists. The platform calls this owner the SuperAdmin.
 
 ## Start
 
-The new platform is available. It has no owner and no shops.
+The new platform is available. It has no owner and no tenants.
 I have the setup secret and control the email address configured for the owner.
 
 ## What happens
@@ -34,8 +34,8 @@ I have the setup secret and control the email address configured for the owner.
 ## End
 
 The platform establishes my ownership and closes first-time setup together.
-I can manage the platform without a shop account.
-The platform still has no shops.
+I can manage the platform without a tenant account.
+The platform still has no tenants.
 
 ## Authority and boundaries
 

@@ -2,12 +2,18 @@
 
 ## North star
 
-I want to give each new product a way to manage sign-in and access without building that service again.
-One service should support all the organisations that use a product.
-Each organisation should control access to its own people and information.
+I want to manage sign-in and access for my products without building a new login system for each product.
+I can run one instance of the login service for several products or set up separate instances.
 
-In the marketplace example, the marketplace is the platform. Its owner grants access to market providers. Each shop is a tenant.
-A tenant is an organisation with its own members and access rules.
+## Context
+
+An instance is one deployment of the login service. As its provider, I set it up and become its sole SuperAdmin.
+A tenant is a group of users and access rules that I manage separately within an instance.
+A tenant can represent a product, a company, or a marketplace.
+
+A tenant app gives people a way to use their accounts within that tenant.
+For example, a product's website and mobile app can both recognise the same tenant account.
+The instance can also have its own app. Its administration app uses accounts with access to that instance.
 
 ## What we want
 
@@ -22,7 +28,7 @@ A tenant is an organisation with its own members and access rules.
 
 ## Stories
 
-1. The person who sets up the platform becomes its sole owner. The owner can manage the platform before any company exists. [Establish platform ownership](stories/00-platform-ownership/STORY.md)
+1. The person who sets up the platform becomes its sole owner. The owner can manage the platform before any tenant exists. [Establish platform ownership](stories/00-platform-ownership/STORY.md)
 2. A company administrator invites a person. The person accepts and becomes a member of that company. [Join a company](stories/02-company-access/STORY.md)
 3. The member signs in to a company application. The company decides what the member may do there. [Sign in to a company application](stories/03-company-application-sign-in/STORY.md)
 

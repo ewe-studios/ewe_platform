@@ -8,8 +8,8 @@
 | Bootstrap | The first setup that establishes the platform owner. |
 | SuperAdmin | The single owner account for one platform deployment. |
 | Company Admin | A company role that permits selected administration operations within that company. |
-| Company | A tenant with its own membership, authorization, and data. |
-| Tenant | A company that uses a shared platform within its own data boundary. |
+| Company | One example of what a tenant can represent. |
+| Tenant | A group of users and access rules that the provider manages separately within one login service instance. |
 | Cedar | The policy language and evaluator that decides whether a principal can perform an action on a resource. |
 
 ## Owner decisions

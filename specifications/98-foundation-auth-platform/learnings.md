@@ -42,6 +42,6 @@ The person who requests an invitation and the person who accepts it have differe
 
 The word “platform” needs a shared meaning before it can define what a person owns.
 
-The owner uses “platform” for the marketplace. The marketplace uses the shared sign-in service.
+A marketplace can be a tenant. A tenant app uses that tenant’s accounts. The central administration app uses instance accounts.
 
 An agreed definition applies only to the term the owner defines.

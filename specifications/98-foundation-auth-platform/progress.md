@@ -41,6 +41,6 @@ The story sequence starts with [platform ownership](stories/00-platform-ownershi
 
 Each story now names the actor, the request, its conditions, and its result. The [story map](stories/context-map.md) connects the discussed outcomes.
 
-The owner defines the marketplace as the platform in this example.
+The owner defines the login service instance, its tenants, and the scope of each app.
 
 The goal and ownership story now record settled meanings. Further discussion takes place before another decision enters either document.
