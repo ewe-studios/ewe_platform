@@ -19,11 +19,12 @@
 - Sign-in methods include username and password, X, Google, Facebook, emailed magic links, and emailed tokens.
 - Phone proof remains optional if free delivery proves viable.
 - After setup, a person joins the main AuthApp only by invitation or explicit addition.
-- A Company Admin can invite an ordinary member by email within their own company.
+- A tenant administrator can invite an ordinary member. Email is the default invitation method.
 - The recipient proves control of the invited mailbox before choosing a sign-in provider.
 - The recipient can use Google with an address different from the invitation address.
 - The mailbox proof establishes eligibility for the invitation.
-- An accepted invitation grants ordinary company membership by default.
+- The recipient accepts the invitation and completes the chosen sign-in method. These steps activate an ordinary account in the inviting tenant.
+- For username and password, the recipient sets a password. The preferred social path uses an OpenID Connect account.
 - A person with a main account needs explicit access to link to a company account. Company-only membership is also possible.
 - When a person selects an authorized company, the platform issues a separate company session for the linked local account.
 

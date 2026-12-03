@@ -12,8 +12,8 @@ The scenarios below check the application’s sign-in result.
 
 | Rule | Scenarios |
 | --- | --- |
-| [Sign in to a company application](../features/00-application-sign-in.feature) | Return to an existing account, continue after sign-in expires, or remain signed out when identity checks fail. |
-| [Keep my company account separate](../features/01-company-account-boundaries.feature) | Request access to another company or use an unlinked method with a matching email address. |
+| [Sign in to a tenant app](../features/00-application-sign-in.md) | Return to an existing account, continue after sign-in expires, or remain signed out when identity checks fail. |
+| [Keep tenant accounts separate](../features/01-company-account-boundaries.md) | Request access to another company or use an unlinked method with a matching email address. |
 
 ## Glossary
 

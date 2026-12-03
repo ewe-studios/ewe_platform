@@ -45,7 +45,7 @@ Ewe still needs to specify how the issuer and subject identify each company acco
 
 This distinction explains one condition in the application sign-in feature. Acme explicitly permits ordinary members to read reports.
 Without that permission, Alex can sign in successfully and still receive a denial for the report.
-The application must therefore establish Alex's company identity and enforce Acme's decision for that report. [Application sign-in feature](../../03-company-application-sign-in/features/00-application-sign-in.feature)
+The application must therefore establish Alex's company identity and enforce Acme's decision for that report. [Application sign-in feature](../../03-company-application-sign-in/features/00-application-sign-in.md)
 
 ## What the current evidence supports
 

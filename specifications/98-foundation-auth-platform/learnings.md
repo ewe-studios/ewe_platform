@@ -45,3 +45,7 @@ The word “platform” needs a shared meaning before it can define what a perso
 A marketplace can be a tenant. A tenant app uses that tenant’s accounts. The central administration app uses instance accounts.
 
 An agreed definition applies only to the term the owner defines.
+
+Invitation acceptance and account activation have different results.
+The recipient activates an ordinary tenant account by completing sign-in setup after accepting the invitation.
+A website and a mobile app can recognise the same tenant account. Each resource request still needs the tenant's permission.

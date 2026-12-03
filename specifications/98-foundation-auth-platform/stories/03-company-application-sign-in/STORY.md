@@ -1,37 +1,84 @@
-# Sign in to a company application
+# Sign in to a tenant app
 
-Alex wants to open a report in Acme’s reporting application. The application needs to know which Acme account signs in.
+## Context
 
-## Before this story
+An instance is one deployment of the login service. A tenant is a group of users and access rules that the instance manages separately.
+A tenant can represent a product, a company, or a marketplace. Acme and Beta are separate tenants in this story.
+A tenant app recognises the person who signs in through their account in that tenant. Acme's reporting app is one example.
+The central administration app uses access to the instance. It is a separate app.
+A linked sign-in method is a way to prove control of an existing tenant account.
+A permission allows an account to carry out a specific action, such as reading a report.
 
-Alex belongs to Acme and has a linked sign-in method. Acme permits Alex to read the report. [Give people access to their company](../02-company-access/STORY.md)
+## Product goals
 
-## What happens
+- [Application identity](../../GOAL.md#application-identity)
+- [Tenant member access](../../GOAL.md#tenant-member-access)
+- [Separate apps](../../GOAL.md#separate-apps)
 
-1. Alex requests an Acme report in the reporting application.
-2. Alex signs in with a method already linked to the Acme account.
-3. The application confirms that the sign-in identifies Alex’s Acme account.
-4. The application signs Alex in and opens the report that Acme permits Alex to read.
+## Owner's outcome
 
-## Requests and results
+As an application owner, I want my app to recognise the person who signs in and the tenant account they use.
+As a member, I want to sign in to my tenant app so I can read the reports my tenant permits.
 
-| Actor | Request | What the request needs | Result and meaning |
-| --- | --- | --- | --- |
-| Acme member | Sign in to the reporting application | Alex belongs to Acme and uses a linked sign-in method. | The application confirms Alex's Acme identity and signs Alex in. If confirmation fails, Alex stays signed out. |
-| Signed-in Acme member | Read a report | Alex identifies the report. Acme checks whether the account may read it. | Alex receives the report only when Acme permits the request. Reading it changes no access rights. |
+## Start
 
-## Other outcomes
+Acme's reporting app is ready for use. Alex has an Acme account and a linked sign-in method.
+The [membership story](../02-company-access/STORY.md) explains how Alex joins Acme.
 
-- If Alex’s Google email address changes, Alex can use the same linked Google account to return to the Acme account.
-- If Alex’s Acme sign-in expires, Alex signs in again with a linked method and continues to the requested report.
-- If the application cannot confirm Alex’s Acme account, Alex stays signed out and the report stays private.
-- An unlinked method with the same email address gives Alex no access to the existing Acme account.
-- Alex’s Acme sign-in grants no access to Beta. Each company requires its own membership.
+## Behaviours
 
-## Scenarios and evidence
+- B1. Alex signs in to the Acme reporting app through the linked Acme account.
+- B2. Alex reads a report when Acme grants the Acme account permission.
+- B3. Alex returns to the same Acme account after the linked Google account's email address changes.
+- B4. Alex needs to sign in again to read a report after the earlier sign-in expires.
+- B5. Alex returns to the existing Acme account after an expired sign-in.
+- B6. Alex stays signed out when the app cannot confirm the Acme account.
+- B7. Alex cannot read a report without permission, even with a valid Acme sign-in.
+- B8. Alex cannot enter Beta with an Acme sign-in and no membership in Beta.
+- B9. Alex cannot enter an existing Acme account through an unlinked method that reports the same email address.
+- B10. Alex cannot enter the central administration app with an Acme sign-in and no access to the instance.
+- B11. Alex continues to the requested report after signing in again.
 
-- [Sign in to a company application](features/00-application-sign-in.feature)
-- [Keep company accounts separate](features/01-company-account-boundaries.feature)
+## Examples
+
+### Use Acme's reporting app
+
+1. Alex signs in with a method linked to the Acme account.
+2. The reporting app recognises Alex's Acme account.
+3. Alex asks to read the sales report.
+4. The app shows the sales report that Acme permits Alex to read.
+
+### Ask for a report without permission
+
+1. Alex asks to read the payroll report while signed in to Acme.
+2. The app denies the request because Acme grants Alex no permission to read that report.
+
+## Entities and aggregates
+
+| Entity | Meaning |
+|---|---|
+| Tenant account | The account that represents a member within one tenant. |
+| Sign-in link | The relation between a sign-in method and an existing account. |
+| App session | The app's record of signed-in access for an account. |
+| Report permission | The tenant's decision about whether an account may read a report. |
+
+The tenant app uses the account and the sign-in link to establish an app session.
+The report request uses the session and the report permission to decide whether the member may read the report.
+
+## End
+
+The app recognises Alex's Acme account and gives Alex access to the permitted report.
+If Acme denies report permission, Alex stays signed in and the report stays private.
+
+## Authority and boundaries
+
+Acme decides what Alex may do through the Acme account.
+Beta uses its own membership rules. The central administration app uses access to the instance.
+Reading a report changes no access rights.
+
+## Features and evidence
+
+- [Sign in to a tenant app](features/00-application-sign-in.md)
+- [Keep tenant accounts separate](features/01-company-account-boundaries.md)
 - [OpenID Connect research](research/00-openid-login-system.md)
 - [Company account identity research](research/01-company-account-identity.md)
-- [Product goals for application identity](../../GOAL.md#application-identity)

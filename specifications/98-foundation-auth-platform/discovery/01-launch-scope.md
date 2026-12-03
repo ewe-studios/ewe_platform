@@ -26,14 +26,14 @@ The launch has one authentication backend, a web login app, and a web administra
 | Embedded login | The relying application mounts the login app. The app calls the shared issuer API. |
 | Hosted login | The application redirects to the auth service. The service uses the same issuer and returns the user to the configured application. |
 | Platform administration | An authorized operator uses the administration app to manage the company directory. |
-| Company membership | A company owner invites a recipient by email. The recipient proves mailbox control, then chooses a sign-in method. |
+| Company membership | A tenant administrator invites a recipient, normally by email. The recipient proves mailbox control, then chooses a sign-in method. |
 | Company access | A person with explicit access selects a company and receives a session for its linked local account. |
 
 ## Sign-in and membership
 
 The selected sign-in methods are X, Google, Facebook, emailed magic links, emailed tokens, and username/password. Phone proof remains optional if free delivery proves viable.
 
-The main AuthApp accepts new members only by invitation or explicit addition after setup. A company owner invites a recipient by email. The recipient proves control of that mailbox before choosing a sign-in method. The chosen provider may return a different email address. Mailbox proof establishes invitation eligibility.
+The main AuthApp accepts new members only by invitation or explicit addition after setup. A tenant administrator invites a recipient, normally by email. The recipient proves control of that mailbox before choosing a sign-in method. The chosen provider may return a different email address. Mailbox proof establishes invitation eligibility. Acceptance and completed sign-in activate the recipient’s tenant account.
 
 A matching email does not link accounts. A signed-in person proves an existing method before adding another method. A Google subject remains linked to one local user per company when its email changes. Plus-addressed aliases remain separate users. A company may have local users without a main account.
 
