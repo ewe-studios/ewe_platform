@@ -126,3 +126,14 @@ recorded in this spec's rule:
 | `https://api-engineering.nyc3.digitaloceanspaces.com/spec-ci/DigitalOcean-public.v2.yaml` | **HTTP 200**, ~3 MB |
 | Linode — 4 public candidate URLs | all **404** (docs moved to Akamai TechDocs) |
 | Linode — `linode/linode-api-openapi`, owner-supplied local clone | **validated**: OpenAPI 3.0.1, "Akamai: Linode API" v4.229.1, **9.3 MB, 334 paths**, all needed endpoints present |
+
+## ACME DNS wait test on master (2026-12-04)
+
+The macOS check failed `acme_challenge_wait_does_not_block_the_executor` in
+`foundation_proxy`. The test asserted that the whole provision took less than
+3 s. The mock CA HTTP flow took about 1.4 s on the runner. The 2 s DNS wait is
+async and correct.
+
+The test now measures the 2 s heartbeat itself. A blocking sleep stops the
+heartbeat timers and stretches it to about 4 s. The HTTP flow time no longer
+affects the check. See #1545 and pull request #1546.
