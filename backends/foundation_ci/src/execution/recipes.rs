@@ -580,6 +580,65 @@ fn cargo_directory_commands(
     Ok(out)
 }
 
+/// The `cargo hack` check for a package that runs every feature combination.
+fn powerset_commands(name: &str, s: &Settings, profile: &str, step: &str) -> Vec<CommandStep> {
+    if !s.powerset {
+        return Vec::new();
+    }
+    match step {
+        "clippy" => {
+            let mut c = cargo(&[
+                "hack",
+                "clippy",
+                "--profile",
+                profile,
+                "-p",
+                name,
+                "--all-targets",
+                "--feature-powerset",
+            ]);
+            if s.clippy_deny_warnings {
+                c.cmd = c.cmd.args(["--no-deps", "--", "-D", "warnings"]);
+            }
+            vec![c]
+        }
+        "test" => {
+            let mut c = cargo(&[
+                "hack",
+                "test",
+                "--profile",
+                profile,
+                "-p",
+                name,
+                "--feature-powerset",
+                "--no-fail-fast",
+                "--",
+                "--nocapture",
+            ]);
+            c.cmd = c.cmd.args(s.test_args.iter().cloned());
+            vec![c]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The wasm32 compile checks for a package.
+fn wasm_commands(name: &str, s: &Settings) -> Result<Vec<CommandStep>, TaskError> {
+    let mut out = Vec::new();
+    for (run, expected) in s.wasm_runs.iter().map(|r| (r, None)).chain(
+        s.wasm_expect_error
+            .iter()
+            .map(|e| (&e.run, Some(e.contains.clone()))),
+    ) {
+        let mut c = cargo(&["check", "--target", "wasm32-unknown-unknown", "-p", name]);
+        c.cmd = c.cmd.args(flags(run)?);
+        c.deny = s.wasm_deny_warnings;
+        c.expected_failure = expected;
+        out.push(c);
+    }
+    Ok(out)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn commands(
     root: &Path,
@@ -667,25 +726,15 @@ pub(super) fn commands(
                 }
                 out.push(c);
             }
+            out.extend(powerset_commands(name, s, profile, "clippy"));
         }
         "test" => {
             for run in &s.runs {
                 out.push(test(name, profile, run, &s.test_args)?);
             }
+            out.extend(powerset_commands(name, s, profile, "test"));
         }
-        "wasm" => {
-            for (run, expected) in s.wasm_runs.iter().map(|r| (r, None)).chain(
-                s.wasm_expect_error
-                    .iter()
-                    .map(|e| (&e.run, Some(e.contains.clone()))),
-            ) {
-                let mut c = cargo(&["check", "--target", "wasm32-unknown-unknown", "-p", name]);
-                c.cmd = c.cmd.args(flags(run)?);
-                c.deny = s.wasm_deny_warnings;
-                c.expected_failure = expected;
-                out.push(c);
-            }
-        }
+        "wasm" => out = wasm_commands(name, s)?,
         _ => return Err(TaskError::operation(format!("unknown check step {step}"))),
     }
     Ok(out)
