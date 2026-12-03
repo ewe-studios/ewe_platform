@@ -218,20 +218,50 @@ if [ "${LOCAL}" = "1" ]; then
     # container Durable Object (#1409, #1221) and binds the container handle to
     # the wrong object (#1526). A container test corrupts the shared connection,
     # so run the deterministic tests first, then each container test on its own
-    # fresh Worker with the stale containers removed.
+    # fresh Worker after a hard reset.
     skip_file="${WORKER_DIR}/.wrangler/skip-1526"
     rm -f "${skip_file}"
     export EWE_SANDBOX_SKIP_1526_FILE="${skip_file}"
 
-    remove_workload_containers() {
-        for name in $(docker ps --format '{{.Names}}' 2>/dev/null \
-            | grep -i "ewe-sandbox" | grep -v proxy); do
+    hard_reset() {
+        # Stop the Worker by its saved PID and wait for it to exit.
+        if [ -n "${WRANGLER_PID}" ]; then
+            kill "${WRANGLER_PID}" 2>/dev/null || true
+            for _ in $(seq 1 50); do
+                kill -0 "${WRANGLER_PID}" 2>/dev/null || break
+                sleep 0.2
+            done
+            wait "${WRANGLER_PID}" 2>/dev/null || true
+            WRANGLER_PID=""
+        fi
+        # Remove every container of this Worker, running and stopped, by name.
+        # This also clears leftovers from earlier runs.
+        for name in $(docker ps -a --format '{{.Names}}' 2>/dev/null \
+            | grep -i 'ewe-sandbox'); do
             docker rm -f "${name}" 2>/dev/null || true
         done
+        # Delete the persist state directories this run uses.
+        rm -rf "${STATE_DIR}"
+        # Wait until no matching container remains.
+        local deadline=$(( $(date +%s) + 60 ))
+        while [ "$(date +%s)" -lt "${deadline}" ]; do
+            if [ -z "$(docker ps -a --format '{{.Names}}' 2>/dev/null | grep -i 'ewe-sandbox')" ]; then
+                return 0
+            fi
+            sleep 1
+        done
+        echo "containers remain after the reset" >&2
+        docker ps -a --format '{{.Names}}' 2>/dev/null | grep -i 'ewe-sandbox' >&2 || true
+        return 1
     }
 
     deterministic_tests="e2e_cloudflare::e2e_cloudflare_bad_id e2e_cloudflare::e2e_cloudflare_model_token e2e_cloudflare::e2e_cloudflare_not_found e2e_cloudflare::e2e_cloudflare_token e2e_cloudflare::index_put_delete_list"
     container_tests="e2e_cloudflare::e2e_cloudflare_acceptance e2e_cloudflare::e2e_cloudflare_container_route e2e_cloudflare::e2e_cloudflare_large_stream e2e_cloudflare::e2e_cloudflare_list e2e_cloudflare::e2e_cloudflare_model_sandbox e2e_cloudflare::e2e_cloudflare_no_internet e2e_cloudflare::e2e_cloudflare_stale_index e2e_cloudflare::e2e_cloudflare_stop e2e_cloudflare::e2e_cloudflare_two_sandboxes e2e_cloudflare::e2e_cloudflare_versions"
+
+    # Hard reset once before the suite, then start a fresh Worker for the
+    # deterministic tests.
+    hard_reset
+    start_wrangler
 
     suite_status=0
     for test_name in ${deterministic_tests}; do
@@ -241,14 +271,11 @@ if [ "${LOCAL}" = "1" ]; then
         fi
     done
 
-    # The container tests corrupt one another. Give each one a fresh Worker and
-    # no stale containers.
+    # The container tests corrupt one another. Give each one a hard reset and a
+    # fresh Worker.
     for test_name in ${container_tests}; do
         echo "container test on a fresh Worker: ${test_name}"
-        kill "${WRANGLER_PID}" 2>/dev/null || true
-        wait "${WRANGLER_PID}" 2>/dev/null || true
-        rm -rf "${STATE_DIR}"
-        remove_workload_containers
+        hard_reset
         start_wrangler
         if ! cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
             "${test_name}" -- --exact --nocapture --test-threads=1; then
