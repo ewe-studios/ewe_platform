@@ -689,9 +689,10 @@ fn acme_reuses_replay_nonce() {
 }
 
 /// The DNS wait must sleep asynchronously, not block the thread driving the
-/// ACME flow. A 2 s heartbeat driven beside the provision finishes in about
-/// 2 s when the wait yields. A blocking sleep stops the heartbeat timers, so
-/// the heartbeat alone takes about 4 s.
+/// ACME flow. A 2 s heartbeat driven beside a 10 s wait finishes in about 2 s
+/// when the wait yields. A blocking sleep stops the heartbeat timers, so the
+/// heartbeat alone takes about 12 s. The long wait keeps the two cases apart
+/// when the runner is slow.
 #[test]
 fn acme_challenge_wait_does_not_block_the_executor() {
     let _guard = initialize_pool(46, Some(4));
@@ -699,7 +700,7 @@ fn acme_challenge_wait_does_not_block_the_executor() {
     std::thread::sleep(Duration::from_millis(200));
 
     let (_key, csr_der) = make_csr(&["test.local"]);
-    let acme = test_acme_client(&directory).with_dns_wait_timeout(Duration::from_secs(2));
+    let acme = test_acme_client(&directory).with_dns_wait_timeout(Duration::from_secs(10));
 
     let heartbeat = async {
         let start = Instant::now();
@@ -721,10 +722,10 @@ fn acme_challenge_wait_does_not_block_the_executor() {
     result.expect("provision must succeed");
     // The heartbeat sleeps for 2 s in total. A synchronous DNS wait blocks the
     // driving thread. The heartbeat timers then cannot be polled, and its 2 s
-    // of sleeps takes about 4 s. This check catches a blocking sleep without
-    // counting the HTTP flow time.
+    // of sleeps waits for the 10 s block, so it takes about 12 s. The 6 s
+    // bound is safe on a slow runner and still catches a blocking sleep.
     assert!(
-        heartbeat_elapsed < Duration::from_secs(3),
+        heartbeat_elapsed < Duration::from_secs(6),
         "the DNS wait blocked the driving thread: the heartbeat took {heartbeat_elapsed:?}"
     );
 
