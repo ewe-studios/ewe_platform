@@ -40,6 +40,7 @@ use futures::StreamExt;
 use serde_json::Value;
 
 use crate::cloudflare_limit::{skip_cross_durable_object, skip_cross_durable_object_text};
+use crate::create_retry;
 
 /// The path prefix of `SandboxService`.
 const SERVICE: &str = "/ewe.sandbox.control.v1.SandboxService";
@@ -110,12 +111,36 @@ fn container_spec() -> SandboxSpec {
 
 /// Creates one product sandbox, and returns `None` when the local runtime
 /// limit stops it.
+///
+/// A transport connect failure or a timeout retries with full-jitter
+/// exponential backoff (issue #1521). The last panic names every attempt and
+/// its delay.
 async fn create(control: &SandboxRpcClient, what: &str) -> Option<SandboxHandle> {
-    match SandboxProvider::create(control, container_spec()).await {
-        Ok(sandbox) => Some(sandbox),
-        Err(error) if skip_cross_durable_object(what, &error) => None,
-        Err(error) => panic!("{what}: {}", error.current_context()),
+    let total = create_retry::CREATE_RETRIES + 1;
+    let mut attempts: Vec<String> = Vec::new();
+    for attempt in 1..=total {
+        match SandboxProvider::create(control, container_spec()).await {
+            Ok(sandbox) => return Some(sandbox),
+            Err(error) if skip_cross_durable_object(what, &error) => return None,
+            Err(error)
+                if create_retry::is_transport_retryable(error.current_context())
+                    && attempt < total =>
+            {
+                let retry_index = attempt - 1;
+                let delay_ms = create_retry::retry_delay_ms(retry_index);
+                attempts.push(format!(
+                    "attempt {attempt}: {} (retry after {delay_ms} ms)",
+                    error.current_context()
+                ));
+                std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+            }
+            Err(error) => {
+                attempts.push(format!("attempt {attempt}: {}", error.current_context()));
+                panic!("{what}: {}", attempts.join("; "));
+            }
+        }
     }
+    unreachable!("the create loop always returns or panics")
 }
 
 /// Runs one call, and returns `None` when it hits the local port limit.
