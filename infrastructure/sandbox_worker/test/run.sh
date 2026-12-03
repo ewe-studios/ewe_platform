@@ -145,12 +145,19 @@ cleanup() {
 
 start_wrangler() {
     local log="${WORKER_DIR}/wrangler-dev.log"
+    # Run wrangler from the Worker directory. The repository root holds a
+    # different `wrangler.toml` (the foundation-db-test empty Worker), and
+    # wrangler reads the configuration and `.dev.vars` from its working
+    # directory. The first call runs here already; the per-test calls run
+    # after `cd "${REPO_ROOT}"` and must come back.
+    pushd "${WORKER_DIR}" >/dev/null
     # Ask the worker build and cargo for plain output. The readiness check
     # strips colour codes too, because a tool may ignore these variables.
     CARGO_TERM_COLOR=never NO_COLOR=1 CLICOLOR=0 \
         "${WRANGLER[@]}" dev --local --port "${WORKER_PORT}" --persist-to "${STATE_DIR}" \
         >>"${log}" 2>&1 &
     WRANGLER_PID=$!
+    popd >/dev/null
 
     # The Probe is the readiness check. A cold build can take several minutes,
     # and a warm rebuild prints no `Finished` or `Done in` line at all, so a
