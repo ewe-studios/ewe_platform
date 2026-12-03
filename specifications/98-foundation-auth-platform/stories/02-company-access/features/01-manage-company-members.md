@@ -87,32 +87,190 @@ Feature: Manage members within one tenant
 
 ## Verification
 
-**Deterministic checks.** Run one named test per scenario against a ready system.
-Compare each action result with the expected observation below.
-Formal proof is not applicable. The executable specification checks the access decisions and account states.
+**Deterministic checks.**
 
-**Agentic checks.** Review each test against its scenario and confirm that the driver translates the request and result.
+We run these commands locally before we push:
+
+```bash
+cargo check -p <crate> --profile uat
+cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
+cargo test -p <crate> --profile uat
+cargo hack check -p <crate> --profile uat --feature-powerset
+cargo hack test -p <crate> --profile uat --feature-powerset
+```
+
+`cargo hack` runs every feature combination. A combination can expose a bug that one build hides.
+
+We run the crate's CI command:
+
+```bash
+make ci-package PACKAGE=<crate>
+```
+
+CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
+
+We run the executable specification tests in the Implementation section with each driver.
+We assessed Lean and Bend. We do not add a formal proof. The laws are tenant access rules. The executable specification checks every decision against the Acme and Beta tenants.
+
+**Agentic checks.** An agent runs the scenarios against the page. It checks the invitation email and the member list.
 
 ## Implementation
 
-The test descriptions below define expected results. Each test starts with a fresh ready system.
+The implementation must meet these expectations:
 
-| Law and behaviour | Verb | Named test | Expected result |
-| --- | --- | --- | --- |
-| L1, B2 | `invite_member` | Acme accepts an invitation request from an Acme administrator | Alex receives an email invitation for ordinary Acme membership. |
-| L1, B2 | `view_linked_methods` | Acme allows a linked method request from an Acme administrator | Acme shows Alex’s username and password method. |
-| L1, B2 | `invite_member` | Acme denies an invitation request from an ordinary Acme member | Acme denies the invitation request. |
-| L1, B2 | `view_linked_methods` | Acme denies a linked method request from an ordinary Acme member | Acme denies the linked method request. |
-| L2, B2 | `invite_member` | Acme denies an invitation request from a Beta administrator | Acme denies the invitation request. |
-| L2, B2 | `view_linked_methods` | Acme denies a linked method request from a Beta administrator | Acme denies the linked method request. |
-| L1, B2 | `invite_member` | Acme denies an invitation request from a former Acme administrator | Acme denies the invitation request. |
-| L1, B2 | `view_linked_methods` | Acme denies a linked method request from a former Acme administrator | Acme denies the linked method request. |
+1. Every scenario is in this feature's specification. Confirm it.
+2. Every scenario passes.
+3. Every scenario tests the verbs.
 
-```text
-for each named test:
-    system = ready_sign_in_instance("Acme", "Beta")
-    driver = translate_requests_for(system)
-    driver.arrange(test.given)
-    result = driver.perform(test.when)
-    assert observe(result) == test.expected_result
+The executable specification below shows every scenario and its test.
+Review it against the scenarios and the laws.
+
+The driver constructor creates the ready sign-in instance with Acme and Beta.
+The ready world has an Acme administrator, an ordinary Acme member, a Beta administrator, and a former Acme administrator.
+
+```rust
+use ewe_specs::{specification, when};
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum MemberError {
+    NotAuthorized,
+}
+
+pub trait MemberManagementService {
+    fn invite_member(
+        &mut self,
+        tenant: TenantId,
+        actor: AccountId,
+        recipient: EmailAddress,
+    ) -> Result<Invitation, MemberError>;
+
+    fn view_linked_methods(
+        &self,
+        tenant: TenantId,
+        actor: AccountId,
+        member: AccountId,
+    ) -> Result<Vec<LinkedMethod>, MemberError>;
+
+    fn invitations(&self, tenant: TenantId) -> Vec<Invitation>;
+}
+
+pub struct MemberManagementSpec<D> {
+    driver: D,
+}
+
+#[specification(tests = member_management_spec_tests)]
+impl<D> MemberManagementSpec<D>
+where
+    D: MemberManagementService,
+{
+    pub fn new(driver: D) -> Self {
+        Self { driver }
+    }
+
+    #[when]
+    pub fn acme_accepts_an_invitation_request_from_an_acme_administrator(&mut self) {
+        let result = self.driver.invite_member(
+            TenantId::new("Acme"),
+            AccountId::new("SamAdmin"),
+            EmailAddress::new("alex@example.com"),
+        );
+
+        let invitation = result.unwrap();
+        assert_eq!(invitation.tenant, TenantId::new("Acme"));
+        assert_eq!(
+            invitation.recipient,
+            EmailAddress::new("alex@example.com")
+        );
+        assert_eq!(invitation.role, Role::OrdinaryMember);
+    }
+
+    #[when]
+    pub fn acme_denies_a_linked_method_request_from_a_beta_administrator(&mut self) {
+        let result = self.driver.view_linked_methods(
+            TenantId::new("Acme"),
+            AccountId::new("SamBeta"),
+            AccountId::new("Alex"),
+        );
+
+        assert_eq!(result, Err(MemberError::NotAuthorized));
+    }
+
+    #[when]
+    pub fn acme_allows_a_linked_method_request_from_an_acme_administrator(&mut self) {
+        let methods = self
+            .driver
+            .view_linked_methods(
+                TenantId::new("Acme"),
+                AccountId::new("SamAdmin"),
+                AccountId::new("Alex"),
+            )
+            .unwrap();
+
+        assert!(methods.contains(&LinkedMethod::UsernamePassword));
+    }
+
+    #[when]
+    pub fn acme_denies_an_invitation_request_from_an_ordinary_acme_member(&mut self) {
+        let result = self.driver.invite_member(
+            TenantId::new("Acme"),
+            AccountId::new("SamMember"),
+            EmailAddress::new("alex@example.com"),
+        );
+
+        assert_eq!(result, Err(MemberError::NotAuthorized));
+        assert!(self.driver.invitations(TenantId::new("Acme")).is_empty());
+    }
+
+    #[when]
+    pub fn acme_denies_a_linked_method_request_from_an_ordinary_acme_member(&mut self) {
+        let result = self.driver.view_linked_methods(
+            TenantId::new("Acme"),
+            AccountId::new("SamMember"),
+            AccountId::new("Alex"),
+        );
+
+        assert_eq!(result, Err(MemberError::NotAuthorized));
+    }
+
+    #[when]
+    pub fn acme_denies_an_invitation_request_from_a_beta_administrator(&mut self) {
+        let result = self.driver.invite_member(
+            TenantId::new("Acme"),
+            AccountId::new("SamBeta"),
+            EmailAddress::new("alex@example.com"),
+        );
+
+        assert_eq!(result, Err(MemberError::NotAuthorized));
+        assert!(self.driver.invitations(TenantId::new("Acme")).is_empty());
+    }
+
+    #[when]
+    pub fn acme_denies_an_invitation_request_from_a_former_acme_administrator(&mut self) {
+        let result = self.driver.invite_member(
+            TenantId::new("Acme"),
+            AccountId::new("SamFormer"),
+            EmailAddress::new("alex@example.com"),
+        );
+
+        assert_eq!(result, Err(MemberError::NotAuthorized));
+        assert!(self.driver.invitations(TenantId::new("Acme")).is_empty());
+    }
+
+    #[when]
+    pub fn acme_denies_a_linked_method_request_from_a_former_acme_administrator(&mut self) {
+        let result = self.driver.view_linked_methods(
+            TenantId::new("Acme"),
+            AccountId::new("SamFormer"),
+            AccountId::new("Alex"),
+        );
+
+        assert_eq!(result, Err(MemberError::NotAuthorized));
+    }
+}
+
+member_management_spec_tests!(
+    acme,
+    AcmeMemberManagementDriver,
+    AcmeMemberManagementDriver::new()
+);
 ```

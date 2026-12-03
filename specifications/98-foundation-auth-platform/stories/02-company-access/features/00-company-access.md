@@ -67,28 +67,192 @@ Feature: Grant and remove tenant roles
 
 ## Verification
 
-**Deterministic checks.** Run one named test per scenario against a ready system.
-Compare each action result with the expected observation below.
-Formal proof is not applicable. The executable specification checks the access decisions and account states.
+**Deterministic checks.**
 
-**Agentic checks.** Review each test against its scenario and confirm that the driver translates the request and result.
+We run these commands locally before we push:
+
+```bash
+cargo check -p <crate> --profile uat
+cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
+cargo test -p <crate> --profile uat
+cargo hack check -p <crate> --profile uat --feature-powerset
+cargo hack test -p <crate> --profile uat --feature-powerset
+```
+
+`cargo hack` runs every feature combination. A combination can expose a bug that one build hides.
+
+We run the crate's CI command:
+
+```bash
+make ci-package PACKAGE=<crate>
+```
+
+CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
+
+We run the executable specification tests in the Implementation section with each driver.
+We assessed Lean and Bend. We do not add a formal proof. The laws are access rules. The executable specification checks every role decision against the Acme and Beta tenants.
+
+**Agentic checks.** An agent runs the scenarios against the page. It checks the role shown in the Acme member list.
 
 ## Implementation
 
-The test descriptions below define expected results. Each test starts with a fresh ready system.
+The implementation must meet these expectations:
 
-| Law and behaviour | Verb | Named test | Expected result |
-| --- | --- | --- | --- |
-| L2, B1 | `grant_role` | The SuperAdmin appoints Sam as an Acme administrator | Sam gains Acme administrator access. |
-| L2, B1 | `remove_role` | The SuperAdmin removes Sam’s Acme administrator role | Sam loses Acme administrator access. |
-| L1, B1 | `grant_role` | Acme denies an administrator’s request to grant a role | Acme denies the role change and Alex remains an ordinary member. |
-| L1, B1 | `remove_role` | Acme denies an administrator’s request to remove a role | Acme denies the role change and Alex remains an administrator. |
+1. Every scenario is in this feature's specification. Confirm it.
+2. Every scenario passes.
+3. Every scenario tests the verbs.
 
-```text
-for each named test:
-    system = ready_sign_in_instance("Acme", "Beta")
-    driver = translate_requests_for(system)
-    driver.arrange(test.given)
-    result = driver.perform(test.when)
-    assert observe(result) == test.expected_result
+The executable specification below shows every scenario and its test.
+Review it against the scenarios and the laws.
+
+The driver constructor creates the ready sign-in instance with Acme and Beta.
+
+```rust
+use ewe_specs::{specification, when};
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RoleError {
+    NotAuthorized,
+}
+
+pub trait TenantRoleService {
+    fn grant_role(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        account: AccountId,
+        role: Role,
+    ) -> Result<(), RoleError>;
+
+    fn remove_role(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        account: AccountId,
+        role: Role,
+    ) -> Result<(), RoleError>;
+
+    fn has_role(&self, tenant: TenantId, account: AccountId, role: Role) -> bool;
+}
+
+pub struct TenantRoleSpec<D> {
+    driver: D,
+}
+
+#[specification(tests = tenant_role_spec_tests)]
+impl<D> TenantRoleSpec<D>
+where
+    D: TenantRoleService,
+{
+    pub fn new(driver: D) -> Self {
+        Self { driver }
+    }
+
+    #[when]
+    pub fn super_admin_appoints_sam_as_acme_administrator(&mut self) {
+        let acme = TenantId::new("Acme");
+        let sam = AccountId::new("Sam");
+
+        self.driver
+            .grant_role(
+                AccountId::new("SuperAdmin"),
+                acme.clone(),
+                sam.clone(),
+                Role::Administrator,
+            )
+            .unwrap();
+
+        assert!(self.driver.has_role(acme, sam, Role::Administrator));
+    }
+
+    #[when]
+    pub fn acme_denies_an_administrator_grant_request(&mut self) {
+        let acme = TenantId::new("Acme");
+        let sam = AccountId::new("Sam");
+        let alex = AccountId::new("Alex");
+
+        // Arrange: Sam is an Acme administrator.
+        self.driver
+            .grant_role(
+                AccountId::new("SuperAdmin"),
+                acme.clone(),
+                sam.clone(),
+                Role::Administrator,
+            )
+            .unwrap();
+
+        let result = self.driver.grant_role(
+            sam,
+            acme.clone(),
+            alex.clone(),
+            Role::Administrator,
+        );
+
+        assert_eq!(result, Err(RoleError::NotAuthorized));
+        assert!(self.driver.has_role(acme, alex, Role::OrdinaryMember));
+    }
+
+    #[when]
+    pub fn super_admin_removes_sam_as_acme_administrator(&mut self) {
+        let acme = TenantId::new("Acme");
+        let sam = AccountId::new("Sam");
+
+        self.driver
+            .grant_role(
+                AccountId::new("SuperAdmin"),
+                acme.clone(),
+                sam.clone(),
+                Role::Administrator,
+            )
+            .unwrap();
+
+        self.driver
+            .remove_role(
+                AccountId::new("SuperAdmin"),
+                acme.clone(),
+                sam.clone(),
+                Role::Administrator,
+            )
+            .unwrap();
+
+        assert!(!self.driver.has_role(acme, sam, Role::Administrator));
+    }
+
+    #[when]
+    pub fn acme_denies_an_administrator_remove_request(&mut self) {
+        let acme = TenantId::new("Acme");
+        let sam = AccountId::new("Sam");
+        let alex = AccountId::new("Alex");
+
+        // Arrange: Sam and Alex are Acme administrators.
+        self.driver
+            .grant_role(
+                AccountId::new("SuperAdmin"),
+                acme.clone(),
+                sam.clone(),
+                Role::Administrator,
+            )
+            .unwrap();
+        self.driver
+            .grant_role(
+                AccountId::new("SuperAdmin"),
+                acme.clone(),
+                alex.clone(),
+                Role::Administrator,
+            )
+            .unwrap();
+
+        let result = self.driver.remove_role(
+            sam,
+            acme.clone(),
+            alex.clone(),
+            Role::Administrator,
+        );
+
+        assert_eq!(result, Err(RoleError::NotAuthorized));
+        assert!(self.driver.has_role(acme, alex, Role::Administrator));
+    }
+}
+
+tenant_role_spec_tests!(acme, AcmeTenantRoleDriver, AcmeTenantRoleDriver::new());
 ```

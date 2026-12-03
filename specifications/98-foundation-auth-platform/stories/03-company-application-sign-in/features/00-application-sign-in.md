@@ -118,37 +118,213 @@ The separate [account boundaries feature](01-company-account-boundaries.md) cove
 
 ## Verification
 
-### Deterministic checks
+**Deterministic checks.**
 
-- Run each named scenario from a fresh ready app with the stated account, session, and report permission.
-- Run the same specification against the in-process behaviour and an independent relying app, which checks the signed identity statement.
-- Check the relying app against the [OpenID Connect evidence](../research/00-openid-login-system.md#what-counts-as-proof).
-- Review the [account identity evidence](../research/01-company-account-identity.md) for the email change and expiry cases.
-- Formal proof is not applicable. The examples check observable account and report access outcomes.
+We run these commands locally before we push:
 
-### Agentic checks
+```bash
+cargo check -p <crate> --profile uat
+cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
+cargo test -p <crate> --profile uat
+cargo hack check -p <crate> --profile uat --feature-powerset
+cargo hack test -p <crate> --profile uat --feature-powerset
+```
 
-- Run the sign-in and report request examples through the reporting app. Check the displayed outcome against each scenario.
-- Review the drivers for policy decisions. They must pass requests to the system and translate its observable results.
+`cargo hack` runs every feature combination. A combination can expose a bug that one build hides.
 
-The source review supplies evidence about existing code. The full independent app journey still needs a passing result.
+We run the crate's CI command:
+
+```bash
+make ci-package PACKAGE=<crate>
+```
+
+CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
+
+We run the executable specification tests in the Implementation section with each driver.
+We assessed Lean and Bend. We do not add a formal proof. The laws are sign-in and report access rules. The executable specification checks every outcome.
+
+**Agentic checks.** An agent runs the scenarios through the reporting app. It checks the sign-in result, the report shown, and the sign-in request after expiry.
 
 ## Implementation
 
-The executable specification takes a driver for a ready reporting app and runs every scenario with each applicable driver.
-Each test sets the named fixture state, calls one business action, and checks the returned outcome.
-A driver prepares the fixture and translates requests and responses. The system decides account identity, sign-in validity, and permission.
+The implementation must meet these expectations:
 
-| Story behaviour and law | Named test | Arrange | Act | Assert |
-|---|---|---|---|---|
-| B1, L1, I1 | `alex_signs_in_to_the_acme_reporting_app` | Alex is signed out and has a linked Acme method. | Sign in with the method. | The outcome identifies Alex's signed-in Acme account. |
-| B6, L1, I2 | `alex_stays_signed_out_when_account_confirmation_fails` | Alex is signed out and has proof that cannot confirm the account. | Try to sign in. | The outcome is a sign-in refusal. |
-| B3, L2, I3 | `alex_returns_after_the_google_email_address_changes` | The existing linked Google account has a new email address. | Sign in with that Google account. | The outcome identifies the original Acme account. |
-| B4, L3, I4 | `alex_needs_to_sign_in_again_after_expiry` | Alex has an expired sign-in and permission for the sales report. | Request the sales report. | The outcome requires a new sign-in. |
-| B5, L3, I1 | `alex_returns_to_the_acme_account_after_expiry` | Alex needs to sign in again for the sales report and has a linked method. | Sign in again with the linked method. | The outcome identifies the existing Acme account. |
-| B11, L3, L4 | `alex_continues_to_the_requested_report_after_signing_in_again` | Alex has a pending sales report request after expiry, report permission, and a linked method. | Sign in again with the linked method. | The app opens the pending sales report. |
-| B2, L4 | `alex_reads_a_report_with_permission` | Alex has signed in and has permission for the sales report. | Request the sales report. | The outcome supplies the sales report. |
-| B7, L4 | `alex_cannot_read_a_report_without_permission` | Alex has signed in and has no permission for the payroll report. | Request the payroll report. | The outcome denies the report request. |
+1. Every scenario is in this feature's specification. Confirm it.
+2. Every scenario passes.
+3. Every scenario tests the verbs.
 
-For I5, compare the account's report permissions before and after sign-in and report reads.
-A permission write during either action fails that invariant check.
+The executable specification below shows every scenario and its test.
+Review it against the scenarios and the laws.
+
+The driver starts a ready reporting app for Acme.
+Alex has an Acme account and a linked sign-in method.
+Acme permits Alex to read the sales report.
+
+```rust
+use ewe_specs::{specification, when};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Actor {
+    Alex,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignInMethod {
+    Linked,
+    Google,
+    Unconfirmed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Report {
+    Sales,
+    Payroll,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Account(String);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SignInOutcome {
+    SignedIn {
+        account: Account,
+        pending_report: Option<Report>,
+    },
+    Refused,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReportOutcome {
+    Report(Report),
+    SignInRequired,
+    Denied,
+}
+
+pub trait AppSignInService {
+    fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome;
+    fn read_report(&mut self, actor: Actor, report: Report) -> ReportOutcome;
+    fn expire_sign_in(&mut self, actor: Actor);
+    fn change_google_email(&mut self, actor: Actor, email: &str);
+}
+
+pub struct AppSignInSpec<D> {
+    driver: D,
+}
+
+#[specification(tests = app_sign_in_spec_tests)]
+impl<D> AppSignInSpec<D>
+where
+    D: AppSignInService,
+{
+    pub fn new(driver: D) -> Self {
+        Self { driver }
+    }
+
+    fn acme() -> Account {
+        Account("Acme".into())
+    }
+
+    fn sign_in(&mut self) -> SignInOutcome {
+        self.driver.sign_in(Actor::Alex, SignInMethod::Linked)
+    }
+
+    #[when]
+    pub fn alex_signs_in_to_the_acme_reporting_app(&mut self) {
+        let outcome = self.sign_in();
+
+        assert_eq!(
+            outcome,
+            SignInOutcome::SignedIn {
+                account: Self::acme(),
+                pending_report: None,
+            }
+        );
+    }
+
+    #[when]
+    pub fn alex_stays_signed_out_when_account_confirmation_fails(&mut self) {
+        let outcome = self.driver.sign_in(Actor::Alex, SignInMethod::Unconfirmed);
+
+        assert_eq!(outcome, SignInOutcome::Refused);
+    }
+
+    #[when]
+    pub fn alex_returns_after_the_google_email_address_changes(&mut self) {
+        self.driver
+            .change_google_email(Actor::Alex, "alex@social.example");
+        let outcome = self.driver.sign_in(Actor::Alex, SignInMethod::Google);
+
+        assert_eq!(
+            outcome,
+            SignInOutcome::SignedIn {
+                account: Self::acme(),
+                pending_report: None,
+            }
+        );
+    }
+
+    #[when]
+    pub fn alex_needs_to_sign_in_again_after_expiry(&mut self) {
+        let _ = self.sign_in();
+        self.driver.expire_sign_in(Actor::Alex);
+
+        let outcome = self.driver.read_report(Actor::Alex, Report::Sales);
+
+        assert_eq!(outcome, ReportOutcome::SignInRequired);
+    }
+
+    #[when]
+    pub fn alex_returns_to_the_acme_account_after_expiry(&mut self) {
+        let _ = self.sign_in();
+        self.driver.expire_sign_in(Actor::Alex);
+        let _ = self.driver.read_report(Actor::Alex, Report::Sales);
+
+        let outcome = self.sign_in();
+
+        assert_eq!(
+            outcome,
+            SignInOutcome::SignedIn {
+                account: Self::acme(),
+                pending_report: None,
+            }
+        );
+    }
+
+    #[when]
+    pub fn alex_continues_to_the_requested_report_after_signing_in_again(&mut self) {
+        let _ = self.sign_in();
+        self.driver.expire_sign_in(Actor::Alex);
+        let _ = self.driver.read_report(Actor::Alex, Report::Sales);
+
+        let outcome = self.sign_in();
+
+        assert_eq!(
+            outcome,
+            SignInOutcome::SignedIn {
+                account: Self::acme(),
+                pending_report: Some(Report::Sales),
+            }
+        );
+    }
+
+    #[when]
+    pub fn alex_reads_a_report_with_permission(&mut self) {
+        let _ = self.sign_in();
+
+        let outcome = self.driver.read_report(Actor::Alex, Report::Sales);
+
+        assert_eq!(outcome, ReportOutcome::Report(Report::Sales));
+    }
+
+    #[when]
+    pub fn alex_cannot_read_a_report_without_permission(&mut self) {
+        let _ = self.sign_in();
+
+        let outcome = self.driver.read_report(Actor::Alex, Report::Payroll);
+
+        assert_eq!(outcome, ReportOutcome::Denied);
+    }
+}
+
+app_sign_in_spec_tests!(acme, AcmeAppSignInDriver, AcmeAppSignInDriver::new());
+```

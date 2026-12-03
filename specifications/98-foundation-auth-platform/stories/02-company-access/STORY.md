@@ -1,12 +1,5 @@
 # Give people access to their tenant
 
-## Product goals
-
-- [Manage tenants and roles](../../GOAL.md#tenant-and-role-management)
-- [Invite members](../../GOAL.md#company-invitations)
-- [Choose a sign-in method](../../GOAL.md#sign-in-methods)
-- [Use permitted tenant apps](../../GOAL.md#tenant-member-access)
-
 ## Context
 
 A provider sets up an instance of the sign-in service and becomes its sole SuperAdmin.
@@ -14,6 +7,13 @@ The SuperAdmin has authority over the instance and creates tenants.
 A tenant has its own users and access rules. Acme is a company that the provider sets up as a tenant in this example.
 An invitation offers ordinary membership in one tenant. Account activation makes the invited account active after the recipient completes sign-in setup.
 Tenant provisioning creates the tenant before anyone in this story receives an invitation.
+
+## Product goals
+
+- [Manage tenants and roles](../../GOAL.md#tenant-and-role-management)
+- [Invite members](../../GOAL.md#company-invitations)
+- [Choose a sign-in method](../../GOAL.md#sign-in-methods)
+- [Use permitted tenant apps](../../GOAL.md#tenant-member-access)
 
 ## Owner's outcome
 

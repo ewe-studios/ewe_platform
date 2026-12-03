@@ -36,23 +36,22 @@ I have the startup-only setup secret and control the email address configured fo
 
 ## Examples
 
-### Positive example
+The examples we extracted from the owner during the conversation.
+Each example lists its narratives in order, grouped by activity.
 
-**Start first-time setup**
+### Start first-time setup
 
 1. I sign in with a supported method.
 2. I supply the configured setup secret.
 3. I receive a verification message at the configured owner address.
 
-**Become the owner**
+### Become the owner
 
 1. I submit the token from the verification message.
 2. I become the only SuperAdmin.
 3. I use the platform administration app before any tenant exists.
 
-### Negative example
-
-**Try to start first-time setup with the wrong secret**
+### Fail to start first-time setup with the wrong secret
 
 1. I sign in with a supported method.
 2. I supply an incorrect setup secret.

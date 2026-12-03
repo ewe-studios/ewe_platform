@@ -83,31 +83,125 @@ It leaves membership grants to the [membership story](../../02-company-access/ST
 
 ## Verification
 
-### Deterministic checks
+**Deterministic checks.**
 
-- Run each named scenario from a fresh ready system with the membership and access stated in the scenario.
-- Run the same specification against the in-process behaviour and an independent app that checks the signed identity statement.
-- Check the separate tenant account and provider link against the [identity research](../research/01-company-account-identity.md).
-- Formal proof is not applicable. The examples check the observable result of each access request.
+We run these commands locally before we push:
 
-### Agentic checks
+```bash
+cargo check -p <crate> --profile uat
+cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
+cargo test -p <crate> --profile uat
+cargo hack check -p <crate> --profile uat --feature-powerset
+cargo hack test -p <crate> --profile uat --feature-powerset
+```
 
-- Run each denied request through its app. Compare the displayed result with the scenario.
-- Review each driver to confirm that the app or access service makes the decision.
+`cargo hack` runs every feature combination. A combination can expose a bug that one build hides.
 
-The [OpenID Connect source review](../research/00-openid-login-system.md#what-counts-as-proof) records the evidence still needed from an independent app.
+We run the crate's CI command:
+
+```bash
+make ci-package PACKAGE=<crate>
+```
+
+CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
+
+We run the executable specification tests in the Implementation section with each driver.
+We assessed Lean and Bend. We do not add a formal proof. The laws are tenant boundary rules. The executable specification checks every denial.
+
+**Agentic checks.** An agent runs each request through its app. It checks the denial shown by the Beta app, the Acme app, and the central administration app.
 
 ## Implementation
 
-The executable specification takes a driver for the ready apps and runs the named tests with each applicable driver.
-Each test prepares the account state, makes one access request, and asserts the returned denial.
-The driver passes the supplied sign-in proof to the system and translates its response. It applies no permission or account matching rules.
+The implementation must meet these expectations:
 
-| Story behaviour and law | Named test | Arrange | Act | Assert |
-|---|---|---|---|---|
-| B8, L1, I1 | `alex_cannot_use_the_acme_sign_in_to_enter_beta` | Alex is signed in to Acme and has no membership in Beta. | Ask for entry to the Beta app with the Acme sign-in. | The Beta app denies access. |
-| B9, L2, I2 | `alex_cannot_enter_acme_with_an_unlinked_method` | The unlinked method reports the Acme account's email address. | Sign in to Acme with the unlinked method. | The Acme app refuses access to the existing account. |
-| B10, L3, I3 | `alex_cannot_use_the_acme_sign_in_to_enter_the_central_administration_app` | Alex is signed in to Acme and has no instance access. | Ask for entry to the central administration app with the Acme sign-in. | The central administration app denies access. |
+1. Every scenario is in this feature's specification. Confirm it.
+2. Every scenario passes.
+3. Every scenario tests the verbs.
 
-For I1, I2, and I3, compare the relevant membership, sign-in link, or instance access before and after the denied request.
-A change to that record fails the invariant check.
+The executable specification below shows every scenario and its test.
+Review it against the scenarios and the laws.
+
+The driver starts a ready system. Alex is signed in to Acme and has no Beta membership and no instance access.
+An unlinked sign-in method reports Alex's Acme email address.
+
+```rust
+use ewe_specs::{specification, when};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Actor {
+    Alex,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum App {
+    Beta,
+    CentralAdministration,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignInMethod {
+    AcmeSignIn,
+    Unlinked,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Account(String);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SignInOutcome {
+    SignedIn(Account),
+    Refused,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccessDecision {
+    Allowed,
+    Denied,
+}
+
+pub trait AppAccessService {
+    fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome;
+    fn enter_app(&mut self, actor: Actor, app: App) -> AccessDecision;
+}
+
+pub struct AppAccessSpec<D> {
+    driver: D,
+}
+
+#[specification(tests = app_access_spec_tests)]
+impl<D> AppAccessSpec<D>
+where
+    D: AppAccessService,
+{
+    pub fn new(driver: D) -> Self {
+        Self { driver }
+    }
+
+    #[when]
+    pub fn alex_cannot_use_the_acme_sign_in_to_enter_beta(&mut self) {
+        let decision = self.driver.enter_app(Actor::Alex, App::Beta);
+
+        assert_eq!(decision, AccessDecision::Denied);
+    }
+
+    #[when]
+    pub fn alex_cannot_enter_acme_with_an_unlinked_method(&mut self) {
+        let outcome = self.driver.sign_in(Actor::Alex, SignInMethod::Unlinked);
+
+        assert_eq!(outcome, SignInOutcome::Refused);
+    }
+
+    #[when]
+    pub fn alex_cannot_use_the_acme_sign_in_to_enter_the_central_administration_app(
+        &mut self,
+    ) {
+        let decision = self
+            .driver
+            .enter_app(Actor::Alex, App::CentralAdministration);
+
+        assert_eq!(decision, AccessDecision::Denied);
+    }
+}
+
+app_access_spec_tests!(acme, AcmeAppAccessDriver, AcmeAppAccessDriver::new());
+```

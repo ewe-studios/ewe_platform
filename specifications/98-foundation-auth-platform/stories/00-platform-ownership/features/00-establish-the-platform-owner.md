@@ -139,149 +139,206 @@ First-time setup has no operation that undoes ownership.
 
 ## Verification
 
-### Deterministic checks
+**Deterministic checks.**
 
-- **Formal proof.** Not applicable. The specification checks the ownership rules with concrete examples.
-- **Driver checks.** Run each named scenario against each applicable driver. Start every case with a fresh, ready platform.
-- **Storage check.** Inspect the final stored ownership data for the agreed exclusions. Use a storage probe when an interface cannot expose that evidence.
-- **Stack tools.** Run the crate checks and the registered acceptance tests after the implementation exists.
-- **Syntax tree check.** Not applicable to this specification revision. There is no implementation change to inspect.
+We run these commands locally before we push:
 
-### Agentic behaviour checks
+```bash
+cargo check -p <crate> --profile uat
+cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
+cargo test -p <crate> --profile uat
+cargo hack check -p <crate> --profile uat --feature-powerset
+cargo hack test -p <crate> --profile uat --feature-powerset
+```
 
-Run the setup scenarios through the supported user-facing interface when it exists.
-Observe the verification message, access to the administration app, and rejection when setup is closed.
+`cargo hack` runs every feature combination. A combination can expose a bug that one build hides.
 
-### Agentic code checks
+We run the crate's CI command:
 
-After deterministic checks pass, review the changes against the ownership laws and repository rules.
-Check that only Ownership writes the owner record and that all drivers use the same scenario assertions.
+```bash
+make ci-package PACKAGE=<crate>
+```
 
-**Evidence status.** These are planned checks. No implementation results are recorded.
+CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
+
+We run the executable specification tests in the Implementation section with each driver.
+We assessed Lean and Bend. We do not add a formal proof. The laws are ownership state rules. The executable specification checks every state transition.
+
+**Agentic checks.** An agent runs the scenarios against the page. It checks the verification message, the administration access, and the rejection when setup is closed.
 
 ## Implementation
 
-### Executable specification
+The implementation must meet these expectations:
 
-The driver issues operations and returns observations. It must expose both claim responses when claims run together.
-The fixture starts a fresh platform with no owner and no tenants. It sets the mailbox to `owner@example.com`.
-The fixture sets the startup secret to `test-setup-secret` and signs in Lee and Jo with supported methods.
-Set up the owner for a closed case by completing setup through the driver.
-For the unavailable case, make the database unavailable after the platform can receive requests.
+1. Every scenario is in this feature's specification. Confirm it.
+2. Every scenario passes.
+3. Every scenario tests the verbs.
 
-| Behaviour | Law and invariant | Verb or entity | Named test | Expected outcome |
-| --- | --- | --- | --- | --- |
-| B1 | L1, I3 | `start_setup`, setup token | `correct_secret_starts_mailbox_verification` | The start succeeds and sends the proof to the configured mailbox while setup stays open. |
-| B2 | L2, I1, I2, I3 | `establish_owner`, SuperAdmin record | `verified_deployer_becomes_owner_before_any_tenant_exists` | The claim grants Lee sole authority and closes setup with zero tenants. |
-| B3 | L3, I3 | `start_setup` | `incorrect_secret_leaves_setup_open` | The start fails and ownership stays open. |
-| B4 | L4, I3 | `read_ownership`, setup token | `incomplete_verification_leaves_setup_open` | A pending mailbox proof leaves setup open and has no owner. |
-| B5 | L5, I1, I3 | `start_setup`, SuperAdmin record | `existing_owner_blocks_first_time_setup` | The new start fails and Lee keeps sole ownership. |
-| B6 | L6, I4 | `start_setup` | `unconfirmed_ownership_blocks_first_time_setup` | The start fails and Jo gets no owner authority. |
-| B7 | L7, I1, I2, I3 | `establish_owner`, SuperAdmin record | `concurrent_claims_establish_one_owner` | One claim succeeds, the other fails, and the winner holds sole authority. |
-| B8 | L8, I5 | Setup secret, SuperAdmin record | `setup_stores_no_deployer_secret_or_used_flag` | Stored ownership has zero prohibited values. |
+The executable specification below shows every scenario and its test.
+Review it against the scenarios and the laws.
 
-### Scenario logic and registration
+The driver starts a fresh platform with no owner and no tenants.
+The fixture sets the mailbox to `owner@example.com` and the setup secret to `test-setup-secret`.
+Lee and Jo are signed in with supported methods.
 
-The names and values below belong to the test contract. The driver maps the supported interface to this vocabulary.
-`ownership()` observes the setup state, stored owner identifiers, administration access for Lee and Jo, and tenant count.
-`start_setup()` and `establish_owner()` return true on acceptance and false on rejection.
-`mail_for()` observes delivery for a setup attempt and returns its recipient and token.
-`claim_together()` starts both claims before it waits for either response. It returns each claim result in request order.
-`stored_setup_values()` observes which of the three excluded values the database contains.
-Each case asserts one named outcome. A tuple records the observations that define that outcome.
+```rust
+use ewe_specs::{specification, when};
 
-```python
-import pytest
+const SETUP_SECRET: &str = "test-setup-secret";
+const OWNER_ADDRESS: &str = "owner@example.com";
 
-SECRET = "test-setup-secret"
-OWNER_ADDRESS = "owner@example.com"
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Actor {
+    Lee,
+    Jo,
+}
 
+pub struct Token(String);
 
-def pending_token(driver, actor):
-    assert driver.start_setup(actor, SECRET)
-    return driver.mail_for(actor).token
+pub struct Mail {
+    pub recipient: String,
+    pub token: Token,
+}
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetupState {
+    Open,
+    Closed,
+}
 
-def open_setup():
-    return ("open", (), (False, False), 0)
+pub struct Ownership {
+    pub state: SetupState,
+    pub owner: Option<Actor>,
+    pub tenant_count: usize,
+}
 
+pub enum StoredSetupValue {
+    Secret,
+    SecretHash,
+    UsedFlag,
+}
 
-def closed_setup(owner, lee, jo):
-    return ("closed", (owner,), (owner == lee, owner == jo), 0)
+pub trait OwnershipService {
+    fn start_setup(&mut self, actor: Actor, secret: &str) -> bool;
+    fn establish_owner(&mut self, actor: Actor, token: &Token) -> bool;
+    fn read_ownership(&self) -> Ownership;
+    fn mail_for(&self, actor: Actor) -> Option<Mail>;
+    fn stored_setup_values(&self) -> Vec<StoredSetupValue>;
+    fn can_administer_platform(&self, actor: Actor) -> bool;
+    fn make_main_database_unavailable(&mut self);
+    fn claim_together(
+        &mut self,
+        first: (Actor, &Token),
+        second: (Actor, &Token),
+    ) -> (bool, bool);
+}
 
+pub struct OwnershipSpec<D> {
+    driver: D,
+}
 
-class OwnershipSpec:
-    def correct_secret_starts_mailbox_verification(self, driver):
-        accepted = driver.start_setup(driver.lee, SECRET)
-        messages = driver.mail_recipients_for(driver.lee)
-        assert (accepted, messages, driver.ownership()) == (
-            True, (OWNER_ADDRESS,), open_setup()
-        )
+#[specification(tests = ownership_spec_tests)]
+impl<D> OwnershipSpec<D>
+where
+    D: OwnershipService,
+{
+    pub fn new(driver: D) -> Self {
+        Self { driver }
+    }
 
-    def verified_deployer_becomes_owner_before_any_tenant_exists(self, driver):
-        token = pending_token(driver, driver.lee)
-        accepted = driver.establish_owner(driver.lee, token)
-        assert (accepted, driver.ownership()) == (
-            True, closed_setup(driver.lee, driver.lee, driver.jo)
-        )
+    fn pending_token(&mut self, actor: Actor) -> Token {
+        assert!(self.driver.start_setup(actor, SETUP_SECRET));
+        self.driver.mail_for(actor).unwrap().token
+    }
 
-    def incorrect_secret_leaves_setup_open(self, driver):
-        accepted = driver.start_setup(driver.lee, "wrong-setup-secret")
-        assert (accepted, driver.ownership()) == (False, open_setup())
+    #[when]
+    pub fn correct_secret_starts_mailbox_verification(&mut self) {
+        assert!(self.driver.start_setup(Actor::Lee, SETUP_SECRET));
 
-    def incomplete_verification_leaves_setup_open(self, driver):
-        pending_token(driver, driver.lee)
-        assert driver.ownership() == open_setup()
+        let mail = self.driver.mail_for(Actor::Lee).unwrap();
+        assert_eq!(mail.recipient, OWNER_ADDRESS);
 
-    def existing_owner_blocks_first_time_setup(self, driver):
-        token = pending_token(driver, driver.lee)
-        assert driver.establish_owner(driver.lee, token)
-        accepted = driver.start_setup(driver.jo, SECRET)
-        assert (accepted, driver.ownership()) == (
-            False, closed_setup(driver.lee, driver.lee, driver.jo)
-        )
+        let ownership = self.driver.read_ownership();
+        assert_eq!(ownership.state, SetupState::Open);
+        assert_eq!(ownership.owner, None);
+        assert_eq!(ownership.tenant_count, 0);
+    }
 
-    def unconfirmed_ownership_blocks_first_time_setup(self, driver):
-        driver.make_main_database_unavailable()
-        accepted = driver.start_setup(driver.jo, SECRET)
-        assert (accepted, driver.can_administer_platform(driver.jo)) == (
-            False, False
-        )
+    #[when]
+    pub fn verified_deployer_becomes_owner_before_any_tenant_exists(&mut self) {
+        let token = self.pending_token(Actor::Lee);
+        assert!(self.driver.establish_owner(Actor::Lee, &token));
 
-    def concurrent_claims_establish_one_owner(self, driver):
-        lee_token = pending_token(driver, driver.lee)
-        jo_token = pending_token(driver, driver.jo)
-        results = driver.claim_together(
-            (driver.lee, lee_token), (driver.jo, jo_token)
-        )
-        assert (results, driver.ownership()) in (
-            ((True, False), closed_setup(driver.lee, driver.lee, driver.jo)),
-            ((False, True), closed_setup(driver.jo, driver.lee, driver.jo)),
-        )
+        let ownership = self.driver.read_ownership();
+        assert_eq!(ownership.state, SetupState::Closed);
+        assert_eq!(ownership.owner, Some(Actor::Lee));
+        assert_eq!(ownership.tenant_count, 0);
+        assert!(self.driver.can_administer_platform(Actor::Lee));
+    }
 
-    def setup_stores_no_deployer_secret_or_used_flag(self, driver):
-        token = pending_token(driver, driver.lee)
-        assert driver.establish_owner(driver.lee, token)
-        assert driver.stored_setup_values() == ()
+    #[when]
+    pub fn incorrect_secret_leaves_setup_open(&mut self) {
+        assert!(!self.driver.start_setup(Actor::Lee, "wrong-setup-secret"));
 
+        let ownership = self.driver.read_ownership();
+        assert_eq!(ownership.state, SetupState::Open);
+        assert_eq!(ownership.owner, None);
+    }
 
-SPEC = OwnershipSpec()
-SCENARIOS = (
-    SPEC.correct_secret_starts_mailbox_verification,
-    SPEC.verified_deployer_becomes_owner_before_any_tenant_exists,
-    SPEC.incorrect_secret_leaves_setup_open,
-    SPEC.incomplete_verification_leaves_setup_open,
-    SPEC.existing_owner_blocks_first_time_setup,
-    SPEC.unconfirmed_ownership_blocks_first_time_setup,
-    SPEC.concurrent_claims_establish_one_owner,
-    SPEC.setup_stores_no_deployer_secret_or_used_flag,
-)
+    #[when]
+    pub fn incomplete_verification_leaves_setup_open(&mut self) {
+        self.pending_token(Actor::Lee);
 
+        let ownership = self.driver.read_ownership();
+        assert_eq!(ownership.state, SetupState::Open);
+        assert_eq!(ownership.owner, None);
+    }
 
-@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda scenario: scenario.__name__)
-def test_ownership(ready_ownership_driver, scenario):
-    scenario(ready_ownership_driver)
+    #[when]
+    pub fn existing_owner_blocks_first_time_setup(&mut self) {
+        let token = self.pending_token(Actor::Lee);
+        assert!(self.driver.establish_owner(Actor::Lee, &token));
+        assert!(!self.driver.start_setup(Actor::Jo, SETUP_SECRET));
+
+        let ownership = self.driver.read_ownership();
+        assert_eq!(ownership.state, SetupState::Closed);
+        assert_eq!(ownership.owner, Some(Actor::Lee));
+    }
+
+    #[when]
+    pub fn unconfirmed_ownership_blocks_first_time_setup(&mut self) {
+        self.driver.make_main_database_unavailable();
+        assert!(!self.driver.start_setup(Actor::Jo, SETUP_SECRET));
+        assert!(!self.driver.can_administer_platform(Actor::Jo));
+    }
+
+    #[when]
+    pub fn concurrent_claims_establish_one_owner(&mut self) {
+        let lee_token = self.pending_token(Actor::Lee);
+        let jo_token = self.pending_token(Actor::Jo);
+
+        let (lee_won, jo_won) = self.driver.claim_together(
+            (Actor::Lee, &lee_token),
+            (Actor::Jo, &jo_token),
+        );
+
+        assert_ne!(lee_won, jo_won);
+
+        let ownership = self.driver.read_ownership();
+        assert_eq!(ownership.state, SetupState::Closed);
+        assert_eq!(
+            ownership.owner,
+            Some(if lee_won { Actor::Lee } else { Actor::Jo })
+        );
+    }
+
+    #[when]
+    pub fn setup_stores_no_deployer_secret_or_used_flag(&mut self) {
+        let token = self.pending_token(Actor::Lee);
+        assert!(self.driver.establish_owner(Actor::Lee, &token));
+        assert!(self.driver.stored_setup_values().is_empty());
+    }
+}
+
+ownership_spec_tests!(acme, AcmeOwnershipDriver, AcmeOwnershipDriver::new());
 ```
-
-Register `ready_ownership_driver` once for each supported driver.
-Each scenario runs as a separate test case with its scenario name.
