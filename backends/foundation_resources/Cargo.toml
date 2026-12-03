@@ -38,7 +38,7 @@ rustix = { version = "1.1.4", default-features = false, features = ["fs"], optio
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_codegen = {path = "../foundation_codegen", version = "0.2.5", features = ["javascript"], optional = true}
 foundation_wasm_ui = {path = "../foundation_wasm_ui", version = "0.1.14", features = ["build-hook"], optional = true}
-foundation_http = { path = "../foundation_http", version = "0.0.18", optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.20", optional = true }
 blocking = { workspace = true, optional = true }
 

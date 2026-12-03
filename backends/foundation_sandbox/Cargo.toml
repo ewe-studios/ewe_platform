@@ -78,7 +78,7 @@ foundation_api_common = { workspace = true, optional = true }
 # C TLS library, so the static musl slave links without a C compiler. The value
 # is not optional: the control-plane server (`native::serve`) is part of the
 # `control` feature, and the slave server is part of `slave`.
-foundation_http = { path = "../foundation_http", version = "0.0.18", default-features = false, features = ["netio-core"] }
+foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, features = ["netio-core"] }
 # The signal support of `agent-sandbox run` (feature 06) and the fd readiness of
 # the slave (feature 01). The `signal` feature is also the platform handle that
 # `agent-sandbox` parks on; `fd` is added by the `slave` feature.

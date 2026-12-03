@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.19](https://github.com/ewe-studios/ewe_platform/compare/foundation_http-v0.0.18...foundation_http-v0.0.19) - 2026-12-03
+
+### Other
+
+- update Cargo.toml dependencies
+
 ## [0.0.18](https://github.com/ewe-studios/ewe_platform/compare/foundation_http-v0.0.17...foundation_http-v0.0.18) - 2026-12-02
 
 ### Fixed
