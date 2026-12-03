@@ -16,9 +16,7 @@ use std::task::{Context, Poll};
 use foundation_errstacks::ErrorTrace;
 use futures::{Stream, StreamExt};
 
-use crate::shared::cloudflare::{
-    port_fetch_error, ContainerApi, PortError, PortRequest, ServiceBinding,
-};
+use crate::shared::cloudflare::{port_fetch_error, ContainerApi, PortRequest, ServiceBinding};
 use crate::shared::container::PortResponse;
 use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};

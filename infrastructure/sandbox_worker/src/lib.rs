@@ -219,11 +219,14 @@ pub async fn fetch(
                 // A scoped call to a sandbox whose DO has no record removes the
                 // stale index entry (invariant I6).
                 remove_index_entry(&env, &id).await;
-                return Ok(response);
             }
-            // A stream error after the head also means that the sandbox is
-            // gone, so the entry is removed then too.
-            stream_response(response, env, id)
+            // The response body stays in the Durable Object that made it. A
+            // re-wrap here moves the body drain out of that object's request
+            // context, and the local runtime then refuses its container and
+            // storage input/output as cross-Durable-Object I/O (issue #1515).
+            // The Durable Object itself removes its index entry on a stream
+            // error, so no entry-side wrap is needed.
+            Ok(response)
         }
     }
 }
@@ -237,28 +240,6 @@ async fn remove_index_entry(env: &Env, id: &SandboxId) {
     {
         worker::console_warn!("the stale index entry was not removed: {error}");
     }
-}
-
-#[cfg(feature = "entry")]
-/// Returns the Durable Object response with a body that removes the index
-/// entry when the stream fails after the head.
-fn stream_response(mut response: Response, env: Env, id: SandboxId) -> worker::Result<Response> {
-    let status = response.status_code();
-    let headers = response.headers().clone();
-    let body = response.stream()?;
-    let stream = body.then(move |item| {
-        let env = env.clone();
-        let id = id.clone();
-        async move {
-            if item.is_err() {
-                remove_index_entry(&env, &id).await;
-            }
-            item
-        }
-    });
-    Ok(Response::from_stream(stream)?
-        .with_status(status)
-        .with_headers(headers))
 }
 
 /// Reads the request body, at most `max` bytes.

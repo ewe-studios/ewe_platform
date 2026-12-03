@@ -371,7 +371,7 @@ version = "0.0.3"
 
 [[package]]
 name = "foundation_codegen"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "custom_debug",
  "derive_more",
@@ -416,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.24"
+version = "0.0.27"
 dependencies = [
  "base64",
  "bytes",
@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.26"
+version = "0.0.27"
 dependencies = [
  "base85rs",
  "brotli",
@@ -490,11 +490,11 @@ dependencies = [
 
 [[package]]
 name = "foundation_theme"
-version = "0.0.5"
+version = "0.0.6"
 
 [[package]]
 name = "foundation_wasm"
-version = "0.0.11"
+version = "0.0.12"
 dependencies = [
  "clap",
  "concurrent-queue",

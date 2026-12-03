@@ -156,10 +156,9 @@ pub struct PreparedCreate {
 
 /// One create that the host drives.
 ///
-/// The caller reads [`stream`](Self::stream) and drives
-/// [`probe`](Self::probe) next to it. The create task asks the probe for every
-/// slave call, and the caller runs the call on its own async task. A caller
-/// that has no probe reads the stream alone.
+/// The create runs to its one result in the owning request: the stream holds
+/// the buffered progress points and the result, and the probe is already
+/// served. The caller only replays the stream.
 pub struct HostCreate {
     /// The progress stream of the create.
     pub stream: CreateStream,
@@ -1605,13 +1604,14 @@ pub(crate) async fn create_none(
 /// Creates one sandbox with its record work on the host coroutine.
 ///
 /// The record write runs here, where a DO storage promise settles. The create
-/// task then runs only the substrate lifecycle: it defers every later record write
-/// to the host [`RecordWriter`], and the host flushes it.
+/// task then runs only the substrate lifecycle: it defers every later record
+/// write to the host [`RecordWriter`], and the host flushes it.
 ///
-/// When the manager has a [`SlaveProbe`], the create task asks it for every
-/// slave `Info` and `Prepare` call. The returned [`HostCreate::probe`] must be
-/// driven while the caller reads the stream, because a DO slave promise settles
-/// only on the host coroutine.
+/// The create is driven to its one result in this request. The create task
+/// runs on the isolate-wide valtron pool, so driving it here keeps its
+/// container reads and its record writes in the Durable Object request that
+/// owns them (issue #1515). The returned [`HostCreate::stream`] replays the
+/// buffered progress points and the result; the probe is already served.
 ///
 /// [`RecordWriter`]: crate::shared::control::RecordWriter
 ///
@@ -1642,6 +1642,8 @@ pub(crate) async fn create_on_host(
         probe.reset();
     }
     let prepared = prepare_create(&inner, spec).await?;
+    #[cfg(target_family = "wasm")]
+    let id = prepared.id.clone();
     let guard = CreateGuard::new(Arc::clone(&inner));
     let task = CreateTask::prepared(
         Arc::clone(&inner),
@@ -1649,10 +1651,99 @@ pub(crate) async fn create_on_host(
         Arc::clone(&guard),
         probe.clone(),
     );
-    Ok(HostCreate {
-        stream: start_stream(task, guard),
-        probe,
-    })
+
+    // On wasm the create task runs on the isolate-wide valtron pool, and the
+    // response body drain drives its record writes under another request. The
+    // local runtime refuses that as cross-Durable-Object input/output (issue
+    // #1515). Drive the create to its result in this request and flush the
+    // deferred record writes here. On native the body drain drives the create
+    // as before, and the host flushes the writes there.
+    #[cfg(target_family = "wasm")]
+    {
+        let mut stream = start_stream(task, guard);
+        let (progress, result) =
+            drive_create_to_completion(&mut stream, probe.as_deref(), &inner.ctx).await;
+        let mut result = result;
+        if let Some(writer) = inner.record_writer() {
+            if let Err(error) = writer.flush().await {
+                discard_created(&inner, &id).await;
+                if matches!(result, Some(Ok(_))) {
+                    result = Some(Err(error));
+                }
+            }
+        }
+        let mut items = Vec::with_capacity(progress.len() + 1);
+        for item in progress {
+            items.push(Stream::Pending(item));
+        }
+        if let Some(result) = result {
+            items.push(Stream::Next(result));
+        }
+        let stream = CreateStream::new(
+            Box::new(crate::shared::handles::NoWake::new(items.into_iter())),
+            None,
+        );
+        Ok(HostCreate {
+            stream,
+            probe: None,
+        })
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    {
+        Ok(HostCreate {
+            stream: start_stream(task, guard),
+            probe,
+        })
+    }
+}
+
+/// Drives one create stream to its one result in the owning request.
+///
+/// The create task runs on the isolate-wide valtron pool. Its container reads
+/// and its record writes must happen in the Durable Object request that owns
+/// them; the local runtime refuses such input/output from another request
+/// context (issue #1515). This helper drives the stream here, in the owning
+/// request, runs the slave probe requests here, and returns the progress points
+/// and the one result. The caller replays them as the response body.
+#[cfg(target_family = "wasm")]
+async fn drive_create_to_completion(
+    stream: &mut CreateStream,
+    probe: Option<&dyn SlaveProbe>,
+    ctx: &Ctx,
+) -> (Vec<CreateProgress>, Option<SandboxResult<SandboxHandle>>) {
+    let mut progress = Vec::new();
+    let mut result = None;
+    loop {
+        if let Some(probe) = probe {
+            if let Some(request) = probe.take() {
+                probe.complete(probe.run(request).await);
+                continue;
+            }
+        }
+        match stream.next() {
+            None => break,
+            Some(Stream::Next(value)) => {
+                result = Some(value);
+                break;
+            }
+            Some(Stream::Pending(value)) => progress.push(value),
+            Some(Stream::Delayed(delay)) => {
+                let deadline = ctx.clock().now() + delay;
+                if wait_until(deadline, ctx).await.is_err() {
+                    break;
+                }
+            }
+            Some(Stream::Wait) => {
+                let Some(probe) = probe else {
+                    break;
+                };
+                probe.requested().await;
+            }
+            Some(Stream::Ignore | Stream::Init | Stream::Spread(_)) => {}
+        }
+    }
+    (progress, result)
 }
 
 /// Starts the engine of one create task and boxes it as a create stream.

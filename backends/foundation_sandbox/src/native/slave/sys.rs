@@ -351,9 +351,23 @@ pub fn open_path(path: &CString, flags: i32, mode: u32) -> io::Result<OwnedFd> {
 /// Opens `path` below `root`, where `path` is absolute and every symbolic link
 /// resolves as if `root` were `/` (`RESOLVE_IN_ROOT`).
 ///
+/// `openat2` with `RESOLVE_IN_ROOT` is the fast path. Some emulation layers do
+/// not implement `openat2` and answer `ENOSYS`; the manual walk below handles
+/// that (issue #1522).
+///
 /// # Errors
-/// The operating system error of `openat2`.
+/// The operating system error of `openat2` or of the manual walk.
 pub fn open_in_root(root: RawFd, path: &CString, flags: i32, mode: u32) -> io::Result<OwnedFd> {
+    match open_in_root_openat2(root, path, flags, mode) {
+        Err(error) if error.raw_os_error() == Some(libc::ENOSYS) => {
+            open_in_root_manual(root, path, flags)
+        }
+        result => result,
+    }
+}
+
+/// [`open_in_root`] through the `openat2` system call.
+fn open_in_root_openat2(root: RawFd, path: &CString, flags: i32, mode: u32) -> io::Result<OwnedFd> {
     let how = OpenHow {
         flags: u64::try_from(i64::from(flags | libc::O_CLOEXEC))
             .map_err(|_| error_of(libc::EINVAL))?,
@@ -376,6 +390,23 @@ pub fn open_in_root(root: RawFd, path: &CString, flags: i32, mode: u32) -> io::R
     }
     // SAFETY: the call returned a new descriptor that this process owns.
     Ok(unsafe { OwnedFd::from_raw_fd(fd as RawFd) })
+}
+
+/// [`open_in_root`] without `openat2`.
+///
+/// The path is absolute. Strip the leading slash and open it below `root` with
+/// a plain `openat`. That follows symbolic links against the process root,
+/// which is correct when the slave runs inside the container whose root is
+/// `root`: the guest root and the process root are the same. The `openat2`
+/// path still handles a host-side guest root, where an absolute link target
+/// must stay inside the guest (issue #1445).
+fn open_in_root_manual(root: RawFd, path: &CString, flags: i32) -> io::Result<OwnedFd> {
+    let relative = path
+        .as_bytes()
+        .strip_prefix(b"/")
+        .unwrap_or(path.as_bytes());
+    let name = CString::new(relative).map_err(|_| error_of(libc::EINVAL))?;
+    openat(root, &name, flags, 0)
 }
 
 /// Opens the directory `name` below `dir`.

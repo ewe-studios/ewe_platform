@@ -69,5 +69,40 @@ class TargetTableSyncTest(unittest.TestCase):
             self.assertEqual(script.stale_paths(root, {"foundation_netio": "0.0.19"}), [])
 
 
+class WorktreeRootSyncTest(unittest.TestCase):
+    """A checkout under `.worktrees` must still sync its nested path pins.
+
+    The walker skipped a manifest when any part of its *absolute* path was a
+    skip name. Every file under a worktree has `.worktrees` in that path, so a
+    worktree run found no manifests, left the nested pins stale, and the
+    lockfile refresh failed with a version-pin error (issue #1525).
+    """
+
+    def test_a_worktree_root_still_finds_and_syncs_its_manifests(self):
+        script = load_script()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / ".worktrees" / "release-pins"
+            crate = root / "examples" / "devbinary"
+            crate.mkdir(parents=True)
+            manifest = crate / "Cargo.toml"
+            manifest.write_text(
+                '[package]\nname = "devbinary"\nversion = "0.1.0"\n\n'
+                "[dependencies]\n"
+                'foundation_toolings = { path = "../../backends/foundation_toolings", '
+                'version = "0.0.12" }\n'
+            )
+            versions = {"foundation_toolings": "0.0.13"}
+
+            self.assertEqual(list(script.manifests(root)), [manifest])
+            stale = script.stale_paths(root, versions)
+            self.assertEqual(len(stale), 1, stale)
+            self.assertIn("foundation_toolings 0.0.12 -> 0.0.13", stale[0])
+
+            updated = script.sync_manifest(manifest, versions)
+            self.assertIn('version = "0.0.13"', updated)
+            manifest.write_text(updated)
+            self.assertEqual(script.stale_paths(root, versions), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -24,6 +24,7 @@ use futures::StreamExt;
 
 use crate::shared::cloudflare::container_service::ContainerControlService;
 use crate::shared::cloudflare::driver::{CloudflareContainerDriver, CloudflareDoDriver};
+use crate::shared::cloudflare::exec::{DirectCallsFactory, DirectExecFileCalls};
 use crate::shared::cloudflare::transport::PortConnector;
 use crate::shared::cloudflare::{CloudflareConfig, CloudflareHost, DoSlaveConnector, DoStorage};
 use crate::shared::cloudflare::{CloudflareContainerControl, DoRecordStore};
@@ -574,28 +575,30 @@ impl DoControlPlane {
             )
             .with_limits(limits.clone()),
         );
-        // The exec and file calls use the typed client too. A container fetch
-        // is a JavaScript promise, and the wasm inline parking delivers its
-        // wake to the parked task (#1327). The container port transport
-        // declares that it cannot stream a request body, so the client refuses
-        // a client-streaming call before it sends a fetch.
-        let transport: Arc<dyn foundation_connectrpc::shared::transport::Transport> = Arc::new(
-            crate::shared::cloudflare::ContainerPortTransport::over_container(
-                Arc::clone(&host.container),
-                host.config.slave_port,
-            ),
-        );
+        // The exec and file calls await the container fetch in this Durable
+        // Object's own handler. The typed client would drive that fetch
+        // through the isolate-wide valtron pool, and the local runtime then
+        // refuses the port as cross-Durable-Object input/output (issue #1515).
+        // The direct caller awaits `ContainerApi::fetch` here, so the fetch
+        // stays in the Durable Object that owns it.
+        let endpoint = crate::shared::driver::SlaveEndpoint::CloudflarePort {
+            port: host.config.slave_port,
+        };
         let calls: Arc<dyn crate::shared::handles::ExecFileCalls> =
-            match crate::shared::control::SlaveClient::new(
-                ctx.clone(),
-                Arc::clone(&transport),
-                limits.clone(),
-            ) {
-                Ok(client) => Arc::new(client),
-                Err(error) => {
-                    return Err(error);
-                }
-            };
+            Arc::new(DirectExecFileCalls::new(
+                Arc::clone(&host.container),
+                host.service.clone(),
+                endpoint.clone(),
+                host.config.max_error_message,
+            ));
+        // The create task builds the ready record's calls through this factory,
+        // so a handle kept by the control plane also uses the direct caller.
+        manager.set_calls_factory(Arc::new(DirectCallsFactory::new(
+            Arc::clone(&host.container),
+            host.service.clone(),
+            endpoint,
+            host.config.max_error_message,
+        )));
         let container_service = Arc::new(
             ContainerControlService::new(ctx.clone(), control, limits.clone(), calls)
                 .with_host_spawn(host.host_spawn.clone()),

@@ -334,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.24"
+version = "0.0.27"
 dependencies = [
  "base64",
  "bytes",
@@ -361,7 +361,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.26"
+version = "0.0.27"
 dependencies = [
  "base85rs",
  "brotli",
@@ -391,7 +391,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_theme"
-version = "0.0.5"
+version = "0.0.6"
 
 [[package]]
 name = "fstr"
