@@ -1,5 +1,8 @@
 # Research 98 · The Foundation authentication platform
 
+For current owner decisions and acceptance requirements, see the [discovery index](discovery/index.md).
+This document preserves the earlier research.
+
 ## North star
 
 Complete `foundation_auth` as a reusable OpenID Connect issuer for applications.

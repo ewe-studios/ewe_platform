@@ -356,37 +356,48 @@ fn absolute_without_parent(path: &Path) -> bool {
 /// it. The result is `None` when the path is empty, when `workdir` is not
 /// absolute, or when the path leaves the work directory (issue #1154). The
 /// caller then applies [`absolute_without_parent`] to the result.
+///
+/// A guest path uses `/` on every host, so this function splits strings and
+/// never uses [`std::path::Path`]: a host path separator would break the
+/// result.
 #[must_use]
 pub fn resolve_guest_path(workdir: &str, path: &str) -> Option<String> {
     if path.is_empty() {
         return None;
     }
-    let path = Path::new(path);
-    if path.has_root() {
-        return Some(path.to_string_lossy().into_owned());
+    // An absolute guest path is returned unchanged.
+    if path.starts_with('/') {
+        return Some(path.to_string());
     }
-    let base = Path::new(workdir);
-    if !base.has_root() {
+    // The work directory must be absolute.
+    if !workdir.starts_with('/') {
         return None;
     }
-    let mut resolved = base.to_path_buf();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::Normal(part) => resolved.push(part),
-            Component::ParentDir => {
-                if resolved == base || !resolved.pop() {
+    // The parts of the work directory. A `.` part and an empty part from a
+    // double slash change nothing.
+    let base: Vec<&str> = workdir
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    let mut parts = base.clone();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                // A `..` at the work directory leaves it.
+                if parts == base {
                     return None;
                 }
+                parts.pop();
             }
-            Component::RootDir | Component::Prefix(_) => return None,
+            part => parts.push(part),
         }
     }
     // The work directory itself is a directory, not a file.
-    if resolved == base {
+    if parts == base {
         return None;
     }
-    Some(resolved.to_string_lossy().into_owned())
+    Some(format!("/{}", parts.join("/")))
 }
 
 /// The error for a wrong spec field.

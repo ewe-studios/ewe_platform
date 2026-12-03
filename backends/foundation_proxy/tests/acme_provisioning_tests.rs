@@ -689,9 +689,9 @@ fn acme_reuses_replay_nonce() {
 }
 
 /// The DNS wait must sleep asynchronously, not block the thread driving the
-/// ACME flow. A 2 s wait and a 2 s heartbeat driven together on one thread
-/// finish in about 2 s when the wait yields; a blocking sleep serialises them
-/// and takes about 4 s.
+/// ACME flow. A 2 s heartbeat driven beside the provision finishes in about
+/// 2 s when the wait yields. A blocking sleep stops the heartbeat timers, so
+/// the heartbeat alone takes about 4 s.
 #[test]
 fn acme_challenge_wait_does_not_block_the_executor() {
     let _guard = initialize_pool(46, Some(4));
@@ -702,6 +702,7 @@ fn acme_challenge_wait_does_not_block_the_executor() {
     let acme = test_acme_client(&directory).with_dns_wait_timeout(Duration::from_secs(2));
 
     let heartbeat = async {
+        let start = Instant::now();
         for _ in 0..20 {
             sleep_async(
                 Duration::from_millis(100),
@@ -709,19 +710,22 @@ fn acme_challenge_wait_does_not_block_the_executor() {
             )
             .await;
         }
+        start.elapsed()
     };
 
-    let start = Instant::now();
-    let (result, ()) = futures_lite::future::block_on(futures_lite::future::zip(
+    let (result, heartbeat_elapsed) = futures_lite::future::block_on(futures_lite::future::zip(
         acme.provision(&["test.local".to_string()], "admin@test.local", &csr_der),
         heartbeat,
     ));
-    let elapsed = start.elapsed();
 
     result.expect("provision must succeed");
+    // The heartbeat sleeps for 2 s in total. A synchronous DNS wait blocks the
+    // driving thread. The heartbeat timers then cannot be polled, and its 2 s
+    // of sleeps takes about 4 s. This check catches a blocking sleep without
+    // counting the HTTP flow time.
     assert!(
-        elapsed < Duration::from_secs(3),
-        "the DNS wait blocked the driving thread: {elapsed:?}"
+        heartbeat_elapsed < Duration::from_secs(3),
+        "the DNS wait blocked the driving thread: the heartbeat took {heartbeat_elapsed:?}"
     );
 
     shutdown.turn_on();

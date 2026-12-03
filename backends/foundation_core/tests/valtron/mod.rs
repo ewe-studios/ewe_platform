@@ -107,10 +107,6 @@ mod driven_stream_async_wake;
 mod dst_hang_proof;
 mod limits_config_tests;
 mod multi_allocatable_threads;
-#[cfg(feature = "testing")]
-#[cfg(not(feature = "multi"))]
-#[cfg(not(target_family = "wasm"))]
-mod park_wake;
 #[cfg(feature = "multi")]
 mod multi_workers;
 #[cfg(feature = "testing")]
@@ -120,6 +116,10 @@ mod nested_drive;
 #[cfg(not(feature = "multi"))]
 #[cfg(not(target_family = "wasm"))]
 mod non_sendable_split_observer_wake;
+#[cfg(feature = "testing")]
+#[cfg(not(feature = "multi"))]
+#[cfg(not(target_family = "wasm"))]
+mod park_wake;
 #[cfg(not(target_family = "wasm"))]
 mod pipe_closed_readiness;
 #[cfg(not(target_family = "wasm"))]
