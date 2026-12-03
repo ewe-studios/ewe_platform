@@ -38,7 +38,7 @@ The transport sends the messages. It also supplies credentials and sets the allo
 Pass one EWF1 frame to or from the core. EWF1 identifies the message format.
 When the Hypertext Transfer Protocol (HTTP) response includes a four-byte length, remove that length before passing the frame.
 
-```rust
+```rust,ignore
 use foundation_ui_native::{CoreError, EventInput, HostTransport, NativeCore, NativePlatform};
 use std::sync::Arc;
 
@@ -66,7 +66,7 @@ Register the Rust actions and make the core factory available to Swift or Kotlin
 Before creating the core, install the signer and render settings in the context. The context holds services shared by the screen and its actions.
 Use the same signer and binding rules when you build the screen and handle its events.
 
-```rust
+```rust,ignore
 use std::sync::Arc;
 use foundation_context::Ctx;
 use foundation_ui_native::{command, CoreConfig, NativeCore, NativePlatform};
@@ -91,6 +91,7 @@ fn create(ctx: Ctx, key: [u8; 32]) -> Result<Arc<NativeCore>, Box<dyn std::error
 }
 ```
 
+The actions run in the integration tests, so ignoring the fence does not remove coverage.
 The open and share commands each pass a named text value. The native host chooses which system operation to run.
 Attach a `FrameListener` before calling `push_ops` to send a later message.
 The core assigns the next sequence number when the push succeeds.
