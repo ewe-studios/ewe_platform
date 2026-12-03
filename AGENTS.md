@@ -69,6 +69,9 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Discuss one item at a time. Ask the owner one open question at a time.
     Resolve every known question within the current scope in conversation.
     Record an idea, goal, story, feature, scenario, or research finding only after you and the owner settle it.
+    Share research findings in conversation before writing a note or a story or feature that relies on them.
+    Explain the evidence and its effect on the story with a concrete example.
+    Discuss the owner's questions. Record the finding only after the owner confirms its meaning and the decision it supports.
     Finish the current item before starting the next one.
     If a prerequisite affects the answer, resolve it with the owner as part of the current discussion.
     If later evidence changes a decision, discuss the change and update the record when you agree.
