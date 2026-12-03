@@ -25,7 +25,7 @@ concurrent-queue = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
-which = "7"
+which = "8"
 
 # Unix: kill the whole wrangler process group (wrangler → workerd) on stop.
 [target.'cfg(unix)'.dependencies]

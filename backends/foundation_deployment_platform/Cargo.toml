@@ -59,7 +59,7 @@ toml = { version = "0.8", optional = true }
 fs2 = { version = "0.4", optional = true }
 sha2 = { workspace = true, optional = true }
 whoami = { version = "2", optional = true }
-which = { version = "7", optional = true }
+which = { version = "8", optional = true }
 base64 = "0.22"
 clap = { version = "4", features = ["derive"], optional = true }
 
