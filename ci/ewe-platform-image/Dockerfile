@@ -35,7 +35,7 @@ ENV PATH=/opt/ewe/tools/bin:${PATH}
 COPY mise/ /opt/ewe/mise/
 RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN \
     pi-mise-install /opt/ewe/mise /opt/ewe/tools/bin \
- && cargo binstall --no-confirm --install-path /opt/ewe/tools/bin cargo-hack@0.6 \
+ && cargo binstall --no-confirm --install-path /opt/ewe/tools/bin cargo-hack@0.6.46 \
  && rm -rf /var/cache/mise /opt/rust/cargo/registry/src
 
 # Submodules at the pinned SHAs, and the lock the link-submodules task checks.

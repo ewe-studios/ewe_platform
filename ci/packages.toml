@@ -151,6 +151,9 @@ test = "enforce"
 # compile for Cloudflare Workers opt in below.
 wasm = "off"
 runs = [""]
+# Run every feature combination in the clippy and test steps.
+# A package with mutually exclusive features sets this to false and states why.
+powerset = true
 timeout-minutes = 60
 # A doc-test holds the Cargo build-unit locks while it reads its inputs, so a
 # concurrent build in another worktree cannot replace them. This is the longest
@@ -578,8 +581,6 @@ clippy-runs = ["", "server-test"]
 clippy-deny-warnings = true
 wasm = "enforce"
 wasm-runs = ["--no-default-features --features wasm"]
-# Run every feature combination with `cargo hack` in the clippy and test steps.
-powerset = true
 
 [packages.foundation_http]
 # Run the portable HTTP client fixtures on Windows. Server fixtures require Unix.
