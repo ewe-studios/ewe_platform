@@ -8,7 +8,9 @@
 
 use foundation_compact::rng::{ChaCha8Rng, Rng as _, SeedableRng};
 use foundation_context::Ctx;
-use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
+use foundation_sandbox::shared::error::SandboxError;
+#[cfg(feature = "cloudflare")]
+use foundation_sandbox::shared::error::SandboxResult;
 
 /// The number of retries after the first failed attempt.
 pub const CREATE_RETRIES: usize = 3;
@@ -81,6 +83,10 @@ pub fn retry_delay_ms(retry_index: usize) -> u64 {
 /// A transport connect failure or a timeout retries with full-jitter
 /// exponential backoff. Every other error panics on the last attempt; the
 /// panic message names every attempt and its delay.
+///
+/// The `cloudflare` feature gates the one caller, the local end-to-end list
+/// helper. The other helper functions serve both Cloudflare suites.
+#[cfg(feature = "cloudflare")]
 pub async fn retry_transport<T, F, Fut>(what: &str, mut attempt: F) -> T
 where
     F: FnMut() -> Fut,
