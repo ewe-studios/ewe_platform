@@ -1669,6 +1669,16 @@ pub(crate) async fn create_on_host(
                 discard_created(&inner, &id).await;
                 if matches!(result, Some(Ok(_))) {
                     result = Some(Err(error));
+                } else {
+                    // The create already failed or was dropped. Keep its error
+                    // as the returned one and log the secondary flush failure
+                    // with bounded text so it stays visible.
+                    let bound = inner.config.limits.max_error_message;
+                    tracing::warn!(
+                        error = %crate::shared::error::cut(&error.to_string(), bound),
+                        %id,
+                        "the record flush failed after a create that already failed"
+                    );
                 }
             }
         }
