@@ -373,15 +373,12 @@ pub fn resolve_guest_path(workdir: &str, path: &str) -> Option<String> {
     if !workdir.starts_with('/') {
         return None;
     }
-    // The parts of the work directory. A `.` part and an empty part from a
-    // double slash change nothing.
-    let base: Vec<&str> = workdir
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect();
+    // The parts of the work directory.
+    let base: Vec<&str> = workdir.split('/').filter(|part| !part.is_empty()).collect();
     let mut parts = base.clone();
     for part in path.split('/') {
         match part {
+            // A `.` part and an empty part from a double slash change nothing.
             "" | "." => {}
             ".." => {
                 // A `..` at the work directory leaves it.

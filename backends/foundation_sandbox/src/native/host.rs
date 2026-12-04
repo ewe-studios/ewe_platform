@@ -481,6 +481,20 @@ impl SandboxHost {
             config: Arc::new(config),
         }
     }
+
+    /// The real file system, connector and configuration.
+    ///
+    /// A non-Unix host has no process spawner. The CLI builds this bundle on
+    /// Windows to check its configuration; it cannot start a sandbox there.
+    #[cfg(not(unix))]
+    #[must_use]
+    pub fn native(config: HostConfig) -> Self {
+        Self {
+            fs: Arc::new(NativeFs::new()),
+            connector: Arc::new(NativeConnector),
+            config: Arc::new(config),
+        }
+    }
 }
 
 /// Starts host processes through a dedicated thread.
