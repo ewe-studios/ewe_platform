@@ -19,21 +19,6 @@ use std::future::{ready, Future};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use foundation_ai::agentic::KvMemoryStore;
-use foundation_ai::types::SessionId;
-use foundation_auth::client_auth::{AuthMethod, ForwardedPrincipalAuth, Principal};
-use foundation_compact::ids::Id;
-use foundation_connectrpc::{Interceptor, Router};
-use foundation_connectrpc_auth::ClientAuthInterceptor;
-use foundation_context::Ctx;
-use foundation_db::wasm::bindgen::cf::R2Bucket;
-use foundation_db::{
-    DataValue, DoSqlStore, QueryStore, R2WasmStorage, SqlDocumentStore, WorkerDoSql,
-};
-use foundation_errstacks::ErrorTrace;
-use foundation_http::shared::app::HttpApp;
-use foundation_http::wasm::bridge::cf::CfHttpApp;
-use foundation_http::wasm::serve_cf::CfServe;
 use crate::core::archive::{archive_sealer_from_key, decode_archive_kek, HistoryArchive};
 use crate::core::model::{Device, ModelKind, ModelRequest};
 use crate::core::registry::{
@@ -49,6 +34,21 @@ use crate::host::worker::serve::{
 };
 use crate::host::worker::SERVICE_PATHS;
 use crate::proto::v1::agent_service::register_agent_service;
+use foundation_ai::agentic::KvMemoryStore;
+use foundation_ai::types::SessionId;
+use foundation_auth::client_auth::{AuthMethod, ForwardedPrincipalAuth, Principal};
+use foundation_compact::ids::Id;
+use foundation_connectrpc::{Interceptor, Router};
+use foundation_connectrpc_auth::ClientAuthInterceptor;
+use foundation_context::Ctx;
+use foundation_db::wasm::bindgen::cf::R2Bucket;
+use foundation_db::{
+    DataValue, DoSqlStore, QueryStore, R2WasmStorage, SqlDocumentStore, WorkerDoSql,
+};
+use foundation_errstacks::ErrorTrace;
+use foundation_http::shared::app::HttpApp;
+use foundation_http::wasm::bridge::cf::CfHttpApp;
+use foundation_http::wasm::serve_cf::CfServe;
 
 /// The Durable Object binding of the history archive.
 pub const ARCHIVE_BINDING: &str = "AGENT_RPC_ARCHIVE";
@@ -405,9 +405,7 @@ fn install_archive_sealer(env: &worker::Env, ctx: &Ctx, config: &WorkerHostConfi
         return;
     }
     let Some(bundle) = ctx.env() else {
-        worker::console_error!(
-            "the archive has no effect bundle; the host cannot seal an archive"
-        );
+        worker::console_error!("the archive has no effect bundle; the host cannot seal an archive");
         return;
     };
     let secret = match env.secret(&config.archive_kek_secret) {
