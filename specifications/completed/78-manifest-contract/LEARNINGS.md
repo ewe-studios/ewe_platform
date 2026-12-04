@@ -30,7 +30,7 @@ one property. `uniqueItems` compares whole array items, and two entries with the
 differ in other fields. A standard validator (`check-jsonschema`) accepts the file.
 
 **Decision.** V5 stays a semantic rule. The `entries` schema records it in a `$comment`, the
-readers enforce it (section 6, V5), and `scripts/ci/manifest_contract.py --check-schema`
+readers enforce it (section 6, V5), and `foundation-ci manifest-contract --check-schema`
 rejects the fixture at `/entries/1/name`. The Done-when line now says "every invalid fixture
 fails the contract check". The section 10 verify command validates only the valid fixtures
 with `check-jsonschema`, which matches this decision.
@@ -41,19 +41,22 @@ schema itself, so a reader of the schema does not think a standard validator cov
 
 ## A non-crate contract needs a synthetic CI package (2026-11-22)
 
-The manifest contract is JSON and Python, with no crate. Two options existed:
+The manifest contract is JSON, with no crate of its own. Two options existed:
 
 1. Add the check to `foundation_core`'s enforced build step, like the other repository-wide
    scans. That step runs only when `foundation_core` runs, and a change to a reader's fixture
    copy does not select `foundation_core`.
 2. Add a synthetic package, `manifest-contract`, in `load_workspace()`. Its `build` step runs
-   the two checks. `MANIFEST_CONSUMER_PREFIXES` maps a reader copy to the package, and also to
-   the reader crate that owns the copy.
+   the `manifest-contract` task in `foundation_ci`. `select_manifest_contracts` maps a reader
+   copy to the package, and also to the reader crate that owns the copy.
 
 Option 2 was chosen. It gives a light job that runs exactly when the contract or a copy
 changes. The existing `examples` and `wasm-tests` packages use the same mechanism. A spec
 change alone (`.md` files) is ignored by `affected`, so only a schema or fixture change selects
 the package.
+
+The checks later moved from the Python script into `foundation_ci`. The synthetic package
+remains, because it selects the check when the contract or a copy changes.
 
 ## A consumer copy resolves under `fixtures/`, then the spec root (2026-11-22)
 

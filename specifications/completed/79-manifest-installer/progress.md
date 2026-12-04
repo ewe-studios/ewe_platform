@@ -40,7 +40,7 @@ The new crate `backends/foundation_installer` holds the whole feature:
 | `cargo test -p foundation_installer --test bootstrap_tests` | 11 passed |
 | `cargo test -p foundation_installer --features docker-tests --test install_e2e_tests` | 1 passed (real Docker daemon) |
 | `cargo test -p foundation_installer` | all targets passed |
-| `python3 scripts/ci/manifest_contract.py --check-copies` | every consumer copy matches |
+| `foundation-ci manifest-contract --check-copies` | every consumer copy matches |
 | `cargo fmt --all -- --check` | clean |
 | `cargo clippy -p foundation_installer --all-targets --no-deps -- -D warnings` | clean |
 | `ewe-installer plan` on `valid/complete.json` | exit code 0, three install steps |

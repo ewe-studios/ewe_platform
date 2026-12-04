@@ -439,9 +439,9 @@ changed copy fails the check; so does a changed copy without a changed canonical
       reject each invalid fixture and accept each valid fixture.
 - [x] **M2 — Write the fixtures and examples.** Add the canonical valid and invalid fixtures,
       the marks fixture, and one example for each deploy kind (systemd, Docker, none).
-- [x] **M3 — Add the drift check.** Add `scripts/ci/manifest_contract.py`. It compares the
-      SHA-256 of each consumer copy with the canonical file. Wire it into `ci.py plan` as a
-      step. It fails with the path of the drifted file.
+- [x] **M3 — Add the drift check.** Add `foundation-ci manifest-contract`. It compares the
+      SHA-256 of each consumer copy with the canonical file. Wire it into the
+      `manifest-contract` package in `foundation_ci`. It fails with the path of the drifted file.
 - [x] **M4 — Record the consumer handshake.** Add a short section to the 79 and 82 feature
       files: which fixtures each reader copies, and the test that consumes them. This is a
       cross-reference only; the parser work belongs to those specs.
@@ -449,11 +449,11 @@ changed copy fails the check; so does a changed copy without a changed canonical
 ## 10. Verify
 
 ```bash
-# Validate the schema itself and every fixture (Python, no network).
-python3 -I scripts/ci/manifest_contract.py --check-schema
+# Validate the schema itself and every fixture (in process, no network).
+foundation-ci manifest-contract --check-schema
 
 # Check that each consumer holds an identical copy.
-python3 -I scripts/ci/manifest_contract.py --check-copies
+foundation-ci manifest-contract --check-copies
 
 # Validate every fixture against the schema (requires check-jsonschema).
 check-jsonschema --schemafile specifications/completed/78-manifest-contract/manifest.schema.json \

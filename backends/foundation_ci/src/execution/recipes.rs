@@ -742,11 +742,10 @@ pub(super) fn commands(
     }
     if pkg.recipe == Some(GroupRecipe::ManifestContract) {
         if step == "build" {
-            let python = if os == "windows" { "python" } else { "python3" };
             for flag in ["--check-schema", "--check-copies"] {
                 out.push(CommandStep::new(
-                    python,
-                    ["scripts/ci/manifest_contract.py", flag],
+                    host.binary.as_os_str(),
+                    ["manifest-contract", flag],
                 ));
             }
         }

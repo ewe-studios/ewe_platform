@@ -186,7 +186,7 @@ cross-reference only. T1 adds the parser and the tests.
 | `invalid/v7-bad-sha256.json` | A validation error at `/entries/0/source/sha256`. |
 
 A change to a canonical file changes the copy in the same change.
-`scripts/ci/manifest_contract.py --check-copies` compares each copy with the canonical file by
+`foundation-ci manifest-contract --check-copies` compares each copy with the canonical file by
 SHA-256 and fails on a difference.
 
 ### 4.2 Sources: `SourceSpec` and `SourceAdapter`

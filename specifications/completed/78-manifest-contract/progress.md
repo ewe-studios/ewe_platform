@@ -40,7 +40,7 @@ The work is merged into master. Issue #697 belongs to spec 82 and stays open.
 
 ### M3 — The drift check and the CI step
 
-- `scripts/ci/manifest_contract.py` adds `--check-schema` and `--check-copies`.
+- `foundation-ci manifest-contract` adds `--check-schema` and `--check-copies`.
   - `--check-schema` checks the schema document, then validates every fixture with a small
     JSON Schema subset validator (standard library only, no network). It also applies the V5
     and V6 semantic rules. Each invalid fixture must fail at its recorded JSON path.
@@ -48,14 +48,14 @@ The work is merged into master. Issue #697 belongs to spec 82 and stays open.
     resolves first under the spec root (for `manifest.schema.json`) and then under
     `fixtures/` (for the fixtures). A missing consumer directory is not a fault: the readers
     have not added their copies yet.
-- `scripts/ci/ci.py` gains the synthetic `manifest-contract` package. It owns
-  `specifications/completed/78-manifest-contract` and runs the two checks in its `build` step.
-  `MANIFEST_CONSUMER_PREFIXES` selects the package when a reader copy changes, and also
-  selects the reader crate that owns the copy.
+- `foundation_ci` gains the synthetic `manifest-contract` package. It owns
+  `specifications/completed/78-manifest-contract` and runs the `manifest-contract` task in its
+  `build` step. `select_manifest_contracts` selects the package when a reader copy changes,
+  and also selects the reader crate that owns the copy.
 - `ci/packages.toml` sets the package to `build = "enforce"` and turns the other steps off.
-- `scripts/ci/tests/test_manifest_contract.py` tests the schema, the fixtures, the semantic
-  rules, the documented defaults, the copy drift (a one-byte change fails with the copy path),
-  the command line and the CI selection.
+- `backends/foundation_ci/src/manifest_contract.rs` tests the schema, the fixtures, the
+  semantic rules, the documented defaults and the copy drift (a one-byte change fails with the
+  copy path). `scripts/ci/tests/test_manifest_contract.py` tests the CI selection.
 
 ### M4 — The consumer handshake
 
@@ -71,11 +71,11 @@ The work is merged into master. Issue #697 belongs to spec 82 and stays open.
 
 | Command | Result |
 |---|---|
-| `python3 -I scripts/ci/manifest_contract.py --check-schema` | 0; all fixtures match |
-| `python3 -I scripts/ci/manifest_contract.py --check-copies` | 0; no consumer copies yet |
+| `foundation-ci manifest-contract --check-schema` | 0; all fixtures match |
+| `foundation-ci manifest-contract --check-copies` | 0; no consumer copies yet |
 | `check-jsonschema --schemafile ... fixtures/valid/*.json` | 0; `ok -- validation done` |
 | `python3 -m unittest discover -s scripts/ci/tests` | 143 tests, OK |
-| `python3 scripts/ci/ci.py plan --packages manifest-contract` | 0; the package is in the matrix |
+| `foundation-ci plan --packages manifest-contract` | 0; the package is in the matrix |
 
 A raw `check-jsonschema` run accepts `invalid/v5-duplicate-name.json`. This is expected: JSON
 Schema cannot express uniqueness by one property. The readers and `--check-schema` reject it.

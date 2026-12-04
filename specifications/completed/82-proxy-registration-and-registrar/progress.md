@@ -132,7 +132,7 @@ Docker daemon on this machine: install, discovery, probes, registration through
 the real proxy, an upgrade with no failed request, and container cleanup. `cargo fmt --all -- --check`,
 `cargo clippy -p foundation_registrar --all-targets --no-deps -- -D warnings`,
 `cargo build -p foundation_registrar --bin ewe-registrar` and
-`python3 scripts/ci/manifest_contract.py --check-copies` pass.
+`foundation-ci manifest-contract --check-copies` pass.
 
 Notes:
 - Every limit is a configuration field: `max_manifest_bytes`,
