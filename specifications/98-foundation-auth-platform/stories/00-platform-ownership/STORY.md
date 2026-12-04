@@ -37,25 +37,51 @@ I have the startup-only setup secret and control the email address configured fo
 ## Examples
 
 The examples we extracted from the owner during the conversation.
-Each example lists its narratives in order, grouped by activity.
+Each example starts with the story in the owner's words. Under it are the narratives, then the activities.
 
-### Start first-time setup
+### Example: Start first-time setup
+
+I sign in with a supported method. I supply the configured setup secret. I receive a verification message at the configured owner address.
+
+#### Narratives
 
 1. I sign in with a supported method.
 2. I supply the configured setup secret.
 3. I receive a verification message at the configured owner address.
 
-### Become the owner
+#### Activities
+
+- Prove control of the owner address: I sign in, I supply the setup secret, I receive the message.
+
+### Example: Become the owner
+
+I submit the token from the verification message. I become the only SuperAdmin. I use the platform administration app before any tenant exists.
+
+#### Narratives
 
 1. I submit the token from the verification message.
 2. I become the only SuperAdmin.
 3. I use the platform administration app before any tenant exists.
 
-### Fail to start first-time setup with the wrong secret
+#### Activities
+
+- Become the owner: I submit the token, I become the only SuperAdmin, I use the administration app.
+
+### Example: Fail to start first-time setup with the wrong secret
+
+I sign in and supply an incorrect setup secret. The platform rejects the attempt. Setup stays open and I gain no owner authority.
+
+#### Narratives
 
 1. I sign in with a supported method.
 2. I supply an incorrect setup secret.
-3. The platform rejects the attempt. Setup stays open and I gain no owner authority.
+3. The platform rejects the attempt.
+4. Setup stays open and I gain no owner authority.
+
+#### Activities
+
+- Fail to start setup: I sign in, I supply an incorrect secret, the platform rejects the attempt.
+- Keep setup open: setup stays open, I gain no authority.
 
 ## Entities and aggregates
 

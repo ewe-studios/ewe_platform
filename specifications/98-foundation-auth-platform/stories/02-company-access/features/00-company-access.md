@@ -166,6 +166,17 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ownership 
 
 **Agentic checks.** An agent runs the scenarios against the administration page. It checks the role shown in the Acme member list and the owner policy after a transfer.
 
+## Code layout
+
+| Item | Where |
+| --- | --- |
+| `Role`, `TenantPolicy`, `RoleError`, `TenantRoleService` | `src/` |
+| `TenantRoleSpec`, `#[scenario]` methods, test accounts | `tests/` |
+| `TenantRoleProtocol`, `AcmeTenantRoleDriver` | `tests/protocol_drivers/` |
+
+`src/` holds production code. `tests/` holds the executable specification.
+The protocol driver lives in `tests/protocol_drivers/`.
+
 ## Implementation
 
 The implementation must meet these expectations:
@@ -180,8 +191,10 @@ Review it against the scenarios and the laws.
 The driver constructor creates the ready sign-in instance with Acme and Beta.
 The SuperAdmin account is `SuperAdmin`. Sam and Alex are Acme Members at the start.
 
+### `src/company_access.rs`
+
 ```rust
-use ewe_specs::{specification, scenario};
+use derive_more::{Display, Error};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
@@ -197,10 +210,13 @@ pub enum TenantPolicy {
     Membership,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Display, Error, PartialEq, Eq)]
 pub enum RoleError {
+    #[display("not authorized")]
     NotAuthorized,
+    #[display("the tenant already has an owner")]
     OwnerAlreadyExists,
+    #[display("the transfer failed")]
     TransferFailed,
 }
 
@@ -242,8 +258,36 @@ pub trait TenantRoleService {
 
     fn policies_of(&self, tenant: TenantId, account: AccountId) -> Vec<TenantPolicy>;
 
+}
+```
+
+### `tests/protocol_drivers/company_access.rs`
+
+```rust
+use crate::company_access::*;
+
+pub trait TenantRoleProtocol: TenantRoleService {
     fn make_owner_transfer_fail(&mut self, tenant: TenantId, account: AccountId);
 }
+
+// AcmeTenantRoleDriver implements TenantRoleService and TenantRoleProtocol.
+```
+
+### `tests/protocol_drivers/mod.rs`
+
+```rust
+pub mod company_access;
+```
+
+### `tests/company_access_spec.rs`
+
+```rust
+mod protocol_drivers;
+
+use ewe_specs::{scenario, specification};
+
+use crate::company_access::*;
+use protocol_drivers::company_access::{AcmeTenantRoleDriver, TenantRoleProtocol};
 
 pub struct TenantRoleSpec<D> {
     driver: D,
@@ -252,7 +296,7 @@ pub struct TenantRoleSpec<D> {
 #[specification(tests = tenant_role_spec_tests)]
 impl<D> TenantRoleSpec<D>
 where
-    D: TenantRoleService,
+    D: TenantRoleProtocol,
 {
     pub fn new(driver: D) -> Self {
         Self { driver }

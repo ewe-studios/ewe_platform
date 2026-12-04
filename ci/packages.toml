@@ -40,6 +40,9 @@
 #   powerset-exclusive = ["a,b"]  feature groups that must not be enabled
 #                             together. Each entry skips those combinations.
 #                             Only used with powerset = true.
+#   powerset-require = ["a,b"]  feature groups where at least one must be
+#                             enabled. Each entry adds `--at-least-one-of`.
+#                             Only used with powerset = true.
 #   linux-only-features (in [defaults]) = [...]  feature names that build only on
 #                             Linux. macOS and Windows test every package with
 #                             the entries of `runs`, minus each entry that
@@ -406,6 +409,8 @@ clippy-runs = ["", "multi", "test-clock", "testing", "multi,test-clock,vfs-testk
 clippy-deny-warnings = true
 # The JS event loop backends are mutually exclusive.
 powerset-exclusive = ["js-wasmbindgen,js-foundation-wasm"]
+# The core refuses a build without `std`.
+powerset-require = ["std"]
 wasm = "enforce"
 # The plain wasm build plus both JS backends: `js-foundation-wasm` is the owned
 # path (foundation_compact's `host-abi` time/entropy, no wasm-bindgen glue),
@@ -476,6 +481,8 @@ runs = [
     "--no-default-features --features thread_safe",
     "--features thread_safe,valtron",
 ]
+# The graph requires one runtime feature.
+powerset-require = ["single_threaded,thread_safe"]
 
 [packages.foundation_deployment_platform]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.

@@ -67,3 +67,14 @@ Each executable specification test is a `#[scenario]`, not a `#[when]`. The anno
 A scenario names the role of a value. The test or the scenario DSL chooses the concrete value, so a value change does not change the scenario. A literal appears only when the literal is the behaviour: a boundary, a format rule, or the exact case.
 
 `Given` is the context before the trigger. `When` is the trigger. `Then` observes the result of the `When` block and never repeats the action.
+
+A story executable specification is generic over the protocol trait. The protocol driver implements the service trait and the protocol state. The same scenarios run against HTTP, RPC, page, or in-process protocol drivers.
+A service-only spec is a unit or integration test, not a story executable specification.
+
+The story chain is goal → examples → narratives → activities → behaviours → features → executable specification → protocol driver. The protocol driver is implementation only.
+
+The example story comes first. Each example starts with the story in the owner's words. Under it are the narratives, then the activities. The behaviours link the activities to the features.
+
+Production code and test code live in separate blocks. `src/` holds the service trait, the domain types, the errors, and the production identifiers. `tests/protocol_drivers/` holds the protocol trait and one driver for each protocol. `tests/` holds the spec, the DSL, the test actor names, and the test values. A test actor name is never a service parameter.
+
+An error type uses `derive_more::{Display, Error}`. Each variant has a `#[display("...")]` message.

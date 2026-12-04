@@ -32,6 +32,8 @@ pub struct Settings {
     pub powerset: bool,
     /// Feature groups that must not be enabled together.
     pub powerset_exclusive: Vec<String>,
+    /// Feature groups where at least one member must be enabled.
+    pub powerset_require: Vec<String>,
     pub wasm_deny_warnings: bool,
     pub failure_lines: usize,
     /// Retain up to 8 KiB per diagnostic line by default.
@@ -66,6 +68,7 @@ impl Default for Settings {
             clippy_deny_warnings: false,
             powerset: false,
             powerset_exclusive: Vec::new(),
+            powerset_require: Vec::new(),
             wasm_deny_warnings: false,
             failure_lines: 200,
             failure_line_bytes: 8192,
