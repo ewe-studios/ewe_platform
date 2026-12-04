@@ -172,10 +172,14 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ownership 
 | --- | --- |
 | `Role`, `TenantPolicy`, `RoleError`, `TenantRoleService` | `src/` |
 | `TenantRoleSpec`, `#[scenario]` methods, test accounts | `tests/` |
-| `TenantRoleProtocol`, `AcmeTenantRoleDriver` | `tests/protocol_drivers/` |
+| `TenantRoleProtocol`, `AcmeTenantRoleProtocolDriver` | `tests/protocol_drivers/` |
 
 `src/` holds production code. `tests/` holds the executable specification.
 The protocol driver lives in `tests/protocol_drivers/`.
+
+The protocol driver creates the SuperAdmin, the tenants, and the accounts through aliases.
+The aliases are unique in the run, so the same test passes twice and in parallel.
+Run the scenarios against the real system.
 
 ## Implementation
 
@@ -264,13 +268,192 @@ pub trait TenantRoleService {
 ### `tests/protocol_drivers/company_access.rs`
 
 ```rust
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::company_access::*;
 
 pub trait TenantRoleProtocol: TenantRoleService {
+    fn super_admin(&self) -> AccountId;
+    fn tenant(&self, name: &str) -> TenantId;
+    fn account(&self, name: &str) -> AccountId;
     fn make_owner_transfer_fail(&mut self, tenant: TenantId, account: AccountId);
 }
 
-// AcmeTenantRoleDriver implements TenantRoleService and TenantRoleProtocol.
+fn alias(name: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{name}-{suffix}")
+}
+
+/// The concrete protocol driver. It owns the ready world and translates each
+/// role name to an alias unique in the run.
+pub struct AcmeTenantRoleProtocolDriver {
+    super_admin: AccountId,
+    tenants: BTreeMap<String, TenantId>,
+    accounts: BTreeMap<String, AccountId>,
+    roles: BTreeMap<(TenantId, AccountId), Vec<Role>>,
+    owners: BTreeMap<TenantId, AccountId>,
+    failed_transfers: Vec<(TenantId, AccountId)>,
+}
+
+impl AcmeTenantRoleProtocolDriver {
+    pub fn new() -> Self {
+        let tenants = ["Acme", "Beta"]
+            .into_iter()
+            .map(|name| (name.to_owned(), TenantId::new(&alias(name))))
+            .collect::<BTreeMap<_, _>>();
+        let accounts = ["SuperAdmin", "Sam", "Alex"]
+            .into_iter()
+            .map(|name| (name.to_owned(), AccountId::new(&alias(name))))
+            .collect::<BTreeMap<_, _>>();
+
+        let acme = tenants["Acme"].clone();
+        let mut roles = BTreeMap::new();
+        for name in ["Sam", "Alex"] {
+            roles.insert(
+                (acme.clone(), accounts[name].clone()),
+                vec![Role::OrdinaryMember],
+            );
+        }
+
+        Self {
+            super_admin: accounts["SuperAdmin"].clone(),
+            tenants,
+            accounts,
+            roles,
+            owners: BTreeMap::new(),
+            failed_transfers: Vec::new(),
+        }
+    }
+
+    fn roles_of(&self, tenant: TenantId, account: AccountId) -> Vec<Role> {
+        self.roles
+            .get(&(tenant, account))
+            .cloned()
+            .unwrap_or_default()
+    }
+}
+
+impl TenantRoleService for AcmeTenantRoleProtocolDriver {
+    fn appoint_tenant_owner(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        account: AccountId,
+    ) -> Result<(), RoleError> {
+        if actor != self.super_admin {
+            return Err(RoleError::NotAuthorized);
+        }
+        if self.owners.contains_key(&tenant) {
+            return Err(RoleError::OwnerAlreadyExists);
+        }
+        self.owners.insert(tenant.clone(), account.clone());
+        let roles = self.roles.entry((tenant, account)).or_default();
+        roles.clear();
+        roles.push(Role::TenantOwner);
+        Ok(())
+    }
+
+    fn transfer_tenant_owner(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        from: AccountId,
+        to: AccountId,
+    ) -> Result<(), RoleError> {
+        if actor != self.super_admin {
+            return Err(RoleError::NotAuthorized);
+        }
+        if self.owners.get(&tenant) != Some(&from) {
+            return Err(RoleError::NotAuthorized);
+        }
+        if self.failed_transfers.contains(&(tenant.clone(), to.clone())) {
+            return Err(RoleError::TransferFailed);
+        }
+        self.owners.insert(tenant.clone(), to.clone());
+        self.roles.insert((tenant.clone(), from), vec![Role::OrdinaryMember]);
+        self.roles.insert((tenant, to), vec![Role::TenantOwner]);
+        Ok(())
+    }
+
+    fn grant_role(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        account: AccountId,
+        role: Role,
+    ) -> Result<(), RoleError> {
+        if actor != self.super_admin {
+            return Err(RoleError::NotAuthorized);
+        }
+        let roles = self.roles.entry((tenant, account)).or_default();
+        if !roles.contains(&role) {
+            roles.push(role);
+        }
+        Ok(())
+    }
+
+    fn remove_role(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        account: AccountId,
+        role: Role,
+    ) -> Result<(), RoleError> {
+        if actor != self.super_admin {
+            return Err(RoleError::NotAuthorized);
+        }
+        if let Some(roles) = self.roles.get_mut(&(tenant, account)) {
+            roles.retain(|held| *held != role);
+        }
+        Ok(())
+    }
+
+    fn tenant_owner(&self, tenant: TenantId) -> Option<AccountId> {
+        self.owners.get(&tenant).cloned()
+    }
+
+    fn has_role(&self, tenant: TenantId, account: AccountId, role: Role) -> bool {
+        self.roles_of(tenant, account).contains(&role)
+    }
+
+    fn policies_of(&self, tenant: TenantId, account: AccountId) -> Vec<TenantPolicy> {
+        let roles = self.roles_of(tenant, account);
+        let mut policies = Vec::new();
+        if roles.contains(&Role::TenantOwner) {
+            policies.push(TenantPolicy::Owner);
+        }
+        if roles
+            .iter()
+            .any(|role| matches!(role, Role::TenantOwner | Role::Administrator))
+        {
+            policies.push(TenantPolicy::Administration);
+        }
+        if !roles.is_empty() {
+            policies.push(TenantPolicy::Membership);
+        }
+        policies
+    }
+}
+
+impl TenantRoleProtocol for AcmeTenantRoleProtocolDriver {
+    fn super_admin(&self) -> AccountId {
+        self.super_admin.clone()
+    }
+
+    fn tenant(&self, name: &str) -> TenantId {
+        self.tenants[name].clone()
+    }
+
+    fn account(&self, name: &str) -> AccountId {
+        self.accounts[name].clone()
+    }
+
+    fn make_owner_transfer_fail(&mut self, tenant: TenantId, account: AccountId) {
+        self.failed_transfers.push((tenant, account));
+    }
+}
 ```
 
 ### `tests/protocol_drivers/mod.rs`
@@ -287,7 +470,7 @@ mod protocol_drivers;
 use ewe_specs::{scenario, specification};
 
 use crate::company_access::*;
-use protocol_drivers::company_access::{AcmeTenantRoleDriver, TenantRoleProtocol};
+use protocol_drivers::company_access::{AcmeTenantRoleProtocolDriver, TenantRoleProtocol};
 
 pub struct TenantRoleSpec<D> {
     driver: D,
@@ -302,115 +485,115 @@ where
         Self { driver }
     }
 
-    fn super_admin() -> AccountId {
-        AccountId::new("SuperAdmin")
+    fn super_admin(&self) -> AccountId {
+        self.driver.super_admin()
     }
 
-    fn acme() -> TenantId {
-        TenantId::new("Acme")
+    fn acme(&self) -> TenantId {
+        self.driver.tenant("Acme")
     }
 
-    fn sam() -> AccountId {
-        AccountId::new("Sam")
+    fn sam(&self) -> AccountId {
+        self.driver.account("Sam")
     }
 
-    fn alex() -> AccountId {
-        AccountId::new("Alex")
+    fn alex(&self) -> AccountId {
+        self.driver.account("Alex")
     }
 
     #[scenario]
     pub fn the_super_admin_appoints_sam_as_the_acme_tenant_owner(&mut self) {
         self.driver
-            .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
+            .appoint_tenant_owner(self.super_admin(), self.acme(), self.sam())
             .unwrap();
 
-        assert_eq!(self.driver.tenant_owner(Self::acme()), Some(Self::sam()));
-        assert!(self.driver.has_role(Self::acme(), Self::sam(), Role::TenantOwner));
+        assert_eq!(self.driver.tenant_owner(self.acme()), Some(self.sam()));
+        assert!(self.driver.has_role(self.acme(), self.sam(), Role::TenantOwner));
         assert!(self
             .driver
-            .policies_of(Self::acme(), Self::sam())
+            .policies_of(self.acme(), self.sam())
             .contains(&TenantPolicy::Owner));
     }
 
     #[scenario]
     pub fn acme_denies_a_tenant_owner_transfer_request(&mut self) {
         self.driver
-            .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
+            .appoint_tenant_owner(self.super_admin(), self.acme(), self.sam())
             .unwrap();
 
         let result = self.driver.transfer_tenant_owner(
-            Self::sam(),
-            Self::acme(),
-            Self::sam(),
-            Self::alex(),
+            self.sam(),
+            self.acme(),
+            self.sam(),
+            self.alex(),
         );
 
         assert_eq!(result, Err(RoleError::NotAuthorized));
-        assert_eq!(self.driver.tenant_owner(Self::acme()), Some(Self::sam()));
+        assert_eq!(self.driver.tenant_owner(self.acme()), Some(self.sam()));
         assert!(self
             .driver
-            .has_role(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_role(self.acme(), self.alex(), Role::OrdinaryMember));
     }
 
     #[scenario]
     pub fn acme_denies_an_admin_request_to_appoint_a_tenant_owner(&mut self) {
         self.driver
             .grant_role(
-                Self::super_admin(),
-                Self::acme(),
-                Self::sam(),
+                self.super_admin(),
+                self.acme(),
+                self.sam(),
                 Role::Administrator,
             )
             .unwrap();
 
         let result =
             self.driver
-                .appoint_tenant_owner(Self::sam(), Self::acme(), Self::alex());
+                .appoint_tenant_owner(self.sam(), self.acme(), self.alex());
 
         assert_eq!(result, Err(RoleError::NotAuthorized));
-        assert_eq!(self.driver.tenant_owner(Self::acme()), None);
+        assert_eq!(self.driver.tenant_owner(self.acme()), None);
     }
 
     #[scenario]
     pub fn the_super_admin_cannot_appoint_a_second_tenant_owner(&mut self) {
         self.driver
-            .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
+            .appoint_tenant_owner(self.super_admin(), self.acme(), self.sam())
             .unwrap();
 
         let result =
             self.driver
-                .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::alex());
+                .appoint_tenant_owner(self.super_admin(), self.acme(), self.alex());
 
         assert_eq!(result, Err(RoleError::OwnerAlreadyExists));
-        assert_eq!(self.driver.tenant_owner(Self::acme()), Some(Self::sam()));
+        assert_eq!(self.driver.tenant_owner(self.acme()), Some(self.sam()));
     }
 
     #[scenario]
     pub fn the_super_admin_transfers_acme_ownership_from_sam_to_alex(&mut self) {
         self.driver
-            .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
+            .appoint_tenant_owner(self.super_admin(), self.acme(), self.sam())
             .unwrap();
 
         self.driver
-            .transfer_tenant_owner(Self::super_admin(), Self::acme(), Self::sam(), Self::alex())
+            .transfer_tenant_owner(self.super_admin(), self.acme(), self.sam(), self.alex())
             .unwrap();
 
-        assert_eq!(self.driver.tenant_owner(Self::acme()), Some(Self::alex()));
+        assert_eq!(self.driver.tenant_owner(self.acme()), Some(self.alex()));
         assert!(self
             .driver
-            .has_role(Self::acme(), Self::alex(), Role::TenantOwner));
+            .has_role(self.acme(), self.alex(), Role::TenantOwner));
         assert!(self
             .driver
-            .policies_of(Self::acme(), Self::alex())
+            .policies_of(self.acme(), self.alex())
             .contains(&TenantPolicy::Owner));
         assert!(self
             .driver
-            .has_role(Self::acme(), Self::sam(), Role::OrdinaryMember));
+            .has_role(self.acme(), self.sam(), Role::OrdinaryMember));
         assert!(!self
             .driver
-            .has_role(Self::acme(), Self::sam(), Role::TenantOwner));
+            .has_role(self.acme(), self.sam(), Role::TenantOwner));
         assert_eq!(
-            self.driver.policies_of(Self::acme(), Self::sam()),
+            self.driver.policies_of(self.acme(), self.sam()),
             vec![TenantPolicy::Membership]
         );
     }
@@ -418,26 +601,26 @@ where
     #[scenario]
     pub fn a_failed_transfer_leaves_the_current_owner_in_place(&mut self) {
         self.driver
-            .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
+            .appoint_tenant_owner(self.super_admin(), self.acme(), self.sam())
             .unwrap();
-        self.driver.make_owner_transfer_fail(Self::acme(), Self::alex());
+        self.driver.make_owner_transfer_fail(self.acme(), self.alex());
 
         let result = self.driver.transfer_tenant_owner(
-            Self::super_admin(),
-            Self::acme(),
-            Self::sam(),
-            Self::alex(),
+            self.super_admin(),
+            self.acme(),
+            self.sam(),
+            self.alex(),
         );
 
         assert_eq!(result, Err(RoleError::TransferFailed));
-        assert_eq!(self.driver.tenant_owner(Self::acme()), Some(Self::sam()));
+        assert_eq!(self.driver.tenant_owner(self.acme()), Some(self.sam()));
         assert!(self
             .driver
-            .policies_of(Self::acme(), Self::sam())
+            .policies_of(self.acme(), self.sam())
             .contains(&TenantPolicy::Owner));
         assert!(!self
             .driver
-            .policies_of(Self::acme(), Self::alex())
+            .policies_of(self.acme(), self.alex())
             .contains(&TenantPolicy::Owner));
     }
 
@@ -445,122 +628,122 @@ where
     pub fn the_super_admin_appoints_sam_as_an_acme_admin(&mut self) {
         self.driver
             .grant_role(
-                Self::super_admin(),
-                Self::acme(),
-                Self::sam(),
+                self.super_admin(),
+                self.acme(),
+                self.sam(),
                 Role::Administrator,
             )
             .unwrap();
 
         assert!(self
             .driver
-            .has_role(Self::acme(), Self::sam(), Role::Administrator));
+            .has_role(self.acme(), self.sam(), Role::Administrator));
     }
 
     #[scenario]
     pub fn the_super_admin_removes_sam_as_an_acme_admin(&mut self) {
         self.driver
             .grant_role(
-                Self::super_admin(),
-                Self::acme(),
-                Self::sam(),
+                self.super_admin(),
+                self.acme(),
+                self.sam(),
                 Role::Administrator,
             )
             .unwrap();
 
         self.driver
             .remove_role(
-                Self::super_admin(),
-                Self::acme(),
-                Self::sam(),
+                self.super_admin(),
+                self.acme(),
+                self.sam(),
                 Role::Administrator,
             )
             .unwrap();
 
         assert!(!self
             .driver
-            .has_role(Self::acme(), Self::sam(), Role::Administrator));
+            .has_role(self.acme(), self.sam(), Role::Administrator));
     }
 
     #[scenario]
     pub fn acme_denies_an_admin_grant_request(&mut self) {
         self.driver
             .grant_role(
-                Self::super_admin(),
-                Self::acme(),
-                Self::sam(),
+                self.super_admin(),
+                self.acme(),
+                self.sam(),
                 Role::Administrator,
             )
             .unwrap();
 
         let result = self.driver.grant_role(
-            Self::sam(),
-            Self::acme(),
-            Self::alex(),
+            self.sam(),
+            self.acme(),
+            self.alex(),
             Role::Administrator,
         );
 
         assert_eq!(result, Err(RoleError::NotAuthorized));
         assert!(self
             .driver
-            .has_role(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_role(self.acme(), self.alex(), Role::OrdinaryMember));
     }
 
     #[scenario]
     pub fn acme_denies_an_admin_remove_request(&mut self) {
         self.driver
             .grant_role(
-                Self::super_admin(),
-                Self::acme(),
-                Self::sam(),
+                self.super_admin(),
+                self.acme(),
+                self.sam(),
                 Role::Administrator,
             )
             .unwrap();
         self.driver
             .grant_role(
-                Self::super_admin(),
-                Self::acme(),
-                Self::alex(),
+                self.super_admin(),
+                self.acme(),
+                self.alex(),
                 Role::Administrator,
             )
             .unwrap();
 
         let result = self.driver.remove_role(
-            Self::sam(),
-            Self::acme(),
-            Self::alex(),
+            self.sam(),
+            self.acme(),
+            self.alex(),
             Role::Administrator,
         );
 
         assert_eq!(result, Err(RoleError::NotAuthorized));
         assert!(self
             .driver
-            .has_role(Self::acme(), Self::alex(), Role::Administrator));
+            .has_role(self.acme(), self.alex(), Role::Administrator));
     }
 
     #[scenario]
     pub fn acme_denies_a_beta_tenant_owner_request_to_change_an_acme_role(&mut self) {
         self.driver
             .appoint_tenant_owner(
-                Self::super_admin(),
-                TenantId::new("Beta"),
-                Self::sam(),
+                self.super_admin(),
+                self.driver.tenant("Beta"),
+                self.sam(),
             )
             .unwrap();
 
         let result = self.driver.grant_role(
-            Self::sam(),
-            Self::acme(),
-            Self::alex(),
+            self.sam(),
+            self.acme(),
+            self.alex(),
             Role::Administrator,
         );
 
         assert_eq!(result, Err(RoleError::NotAuthorized));
         assert!(self
             .driver
-            .has_role(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_role(self.acme(), self.alex(), Role::OrdinaryMember));
     }
 }
 
-tenant_role_spec_tests!(acme, AcmeTenantRoleDriver, AcmeTenantRoleDriver::new());
+tenant_role_spec_tests!(acme, AcmeTenantRoleProtocolDriver, AcmeTenantRoleProtocolDriver::new());
 ```

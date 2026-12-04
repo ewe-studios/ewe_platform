@@ -166,9 +166,16 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are sign-in an
 | Domain types, errors, service trait | `src/` |
 | Spec, scenarios, test values | `tests/` |
 | Protocol driver, protocol trait | `tests/protocol_drivers/` |
+| `IdentityProvider`, `GoogleIdentity` | `src/` |
+| `IdentityProviderStub` | `tests/stubs/` |
 
 `src/` holds production code. `tests/` holds the executable specification.
 The protocol driver lives in `tests/protocol_drivers/`.
+
+The protocol driver creates each account through an alias unique in the run.
+The identity provider is outside the feature. It has the `IdentityProvider` port in `src/`
+and the `IdentityProviderStub` in `tests/stubs/`.
+Run the scenarios against the real system. Stub only the identity provider outside its boundary.
 
 ## Implementation
 
@@ -238,12 +245,25 @@ pub trait AppSignInService {
     fn read_report(&mut self, user: UserId, report: Report) -> ReportOutcome;
     fn can_read_report(&self, account: Account, report: Report) -> bool;
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoogleIdentity {
+    pub email: String,
+}
+
+/// The port for the external identity provider.
+pub trait IdentityProvider {
+    fn verify(&self, code: &str) -> Option<GoogleIdentity>;
+}
 ```
 
 ### `tests/protocol_drivers/application_sign_in.rs`
 
 ```rust
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::application_sign_in::*;
+use crate::stubs::identity_provider::IdentityProviderStub;
 
 pub enum Actor {
     Alex,
@@ -258,6 +278,7 @@ impl Actor {
 }
 
 pub trait AppSignInProtocol {
+    fn account(&self, name: &str) -> Account;
     fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome;
     fn read_report(&mut self, actor: Actor, report: Report) -> ReportOutcome;
     fn can_read_report(&self, account: Account, report: Report) -> bool;
@@ -265,8 +286,102 @@ pub trait AppSignInProtocol {
     fn change_google_email(&mut self, actor: Actor, email: &str);
 }
 
-// AcmeAppSignInDriver implements AppSignInService and AppSignInProtocol.
-// Each protocol method maps Actor to the production UserId.
+fn alias(name: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{name}-{suffix}")
+}
+
+/// The concrete protocol driver. It owns the app session and the account.
+pub struct AcmeAppSignInProtocolDriver {
+    account: Account,
+    signed_in: bool,
+    pending_report: Option<Report>,
+    google_email: String,
+    identity: IdentityProviderStub,
+}
+
+impl AcmeAppSignInProtocolDriver {
+    pub fn new() -> Self {
+        let alias = alias("alex");
+        let account = Account {
+            tenant: TenantId::new(&alias("acme")),
+            id: AccountId::new(&alias),
+        };
+        let mut identity = IdentityProviderStub::default();
+        identity.set_email("google", "alex@example.test");
+        Self {
+            account,
+            signed_in: false,
+            pending_report: None,
+            google_email: "alex@example.test".to_owned(),
+            identity,
+        }
+    }
+}
+
+impl AppSignInService for AcmeAppSignInProtocolDriver {
+    fn sign_in(&mut self, _user: UserId, method: SignInMethod) -> SignInOutcome {
+        match method {
+            SignInMethod::Unconfirmed => return SignInOutcome::Refused,
+            SignInMethod::Google => {
+                if self.identity.verify("google").is_none() {
+                    return SignInOutcome::Refused;
+                }
+            }
+            SignInMethod::Linked => {}
+        }
+
+        let requested_report = self.pending_report.take();
+        self.signed_in = true;
+        SignInOutcome::SignedIn {
+            account: self.account.clone(),
+            requested_report,
+        }
+    }
+
+    fn read_report(&mut self, _user: UserId, report: Report) -> ReportOutcome {
+        if !self.signed_in {
+            self.pending_report = Some(report);
+            return ReportOutcome::SignInRequired;
+        }
+        match report {
+            Report::Sales => ReportOutcome::Report(Report::Sales),
+            Report::Payroll => ReportOutcome::Denied,
+        }
+    }
+
+    fn can_read_report(&self, _account: Account, report: Report) -> bool {
+        matches!(report, Report::Sales)
+    }
+}
+
+impl AppSignInProtocol for AcmeAppSignInProtocolDriver {
+    fn account(&self, _name: &str) -> Account {
+        self.account.clone()
+    }
+
+    fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome {
+        <Self as AppSignInService>::sign_in(self, actor.user(), method)
+    }
+
+    fn read_report(&mut self, actor: Actor, report: Report) -> ReportOutcome {
+        <Self as AppSignInService>::read_report(self, actor.user(), report)
+    }
+
+    fn can_read_report(&self, account: Account, report: Report) -> bool {
+        <Self as AppSignInService>::can_read_report(self, account, report)
+    }
+
+    fn expire_sign_in(&mut self, _actor: Actor) {
+        self.signed_in = false;
+    }
+
+    fn change_google_email(&mut self, _actor: Actor, email: &str) {
+        self.google_email = email.to_owned();
+        self.identity.set_email("google", email);
+    }
+}
 ```
 
 ### `tests/protocol_drivers/mod.rs`
@@ -275,15 +390,49 @@ pub trait AppSignInProtocol {
 pub mod application_sign_in;
 ```
 
+### `tests/stubs/identity_provider.rs`
+
+```rust
+use std::collections::BTreeMap;
+
+use crate::application_sign_in::{GoogleIdentity, IdentityProvider};
+
+#[derive(Default)]
+pub struct IdentityProviderStub {
+    emails: BTreeMap<String, String>,
+}
+
+impl IdentityProviderStub {
+    pub fn set_email(&mut self, code: &str, email: &str) {
+        self.emails.insert(code.to_owned(), email.to_owned());
+    }
+}
+
+impl IdentityProvider for IdentityProviderStub {
+    fn verify(&self, code: &str) -> Option<GoogleIdentity> {
+        self.emails.get(code).map(|email| GoogleIdentity {
+            email: email.clone(),
+        })
+    }
+}
+```
+
+### `tests/stubs/mod.rs`
+
+```rust
+pub mod identity_provider;
+```
+
 ### `tests/application_sign_in_spec.rs`
 
 ```rust
 mod protocol_drivers;
+mod stubs;
 
 use ewe_specs::{scenario, specification};
 
 use crate::application_sign_in::*;
-use protocol_drivers::application_sign_in::{AcmeAppSignInDriver, Actor, AppSignInProtocol};
+use protocol_drivers::application_sign_in::{AcmeAppSignInProtocolDriver, Actor, AppSignInProtocol};
 
 pub struct AppSignInSpec<D> {
     driver: D,
@@ -298,11 +447,8 @@ where
         Self { driver }
     }
 
-    fn alex_acme() -> Account {
-        Account {
-            tenant: TenantId::new("Acme"),
-            id: AccountId::new("Alex"),
-        }
+    fn alex_acme(&self) -> Account {
+        self.driver.account("Alex")
     }
 
     fn sign_in(&mut self) -> SignInOutcome {
@@ -316,7 +462,7 @@ where
         assert_eq!(
             outcome,
             SignInOutcome::SignedIn {
-                account: Self::alex_acme(),
+                account: self.alex_acme(),
                 requested_report: None,
             }
         );
@@ -338,7 +484,7 @@ where
         assert_eq!(
             outcome,
             SignInOutcome::SignedIn {
-                account: Self::alex_acme(),
+                account: self.alex_acme(),
                 requested_report: None,
             }
         );
@@ -346,7 +492,10 @@ where
 
     #[scenario]
     pub fn alex_needs_to_sign_in_again_after_expiry(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
         self.driver.expire_sign_in(Actor::Alex);
 
         let outcome = self.driver.read_report(Actor::Alex, Report::Sales);
@@ -356,7 +505,10 @@ where
 
     #[scenario]
     pub fn alex_returns_to_the_acme_account_after_expiry(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
         self.driver.expire_sign_in(Actor::Alex);
 
         let outcome = self.sign_in();
@@ -364,7 +516,7 @@ where
         assert_eq!(
             outcome,
             SignInOutcome::SignedIn {
-                account: Self::alex_acme(),
+                account: self.alex_acme(),
                 requested_report: None,
             }
         );
@@ -372,7 +524,10 @@ where
 
     #[scenario]
     pub fn alex_continues_to_the_requested_report_after_signing_in_again(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
         self.driver.expire_sign_in(Actor::Alex);
         let expired = self.driver.read_report(Actor::Alex, Report::Sales);
         assert_eq!(expired, ReportOutcome::SignInRequired);
@@ -382,7 +537,7 @@ where
         assert_eq!(
             outcome,
             SignInOutcome::SignedIn {
-                account: Self::alex_acme(),
+                account: self.alex_acme(),
                 requested_report: Some(Report::Sales),
             }
         );
@@ -394,7 +549,10 @@ where
 
     #[scenario]
     pub fn alex_reads_a_report_with_permission(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
 
         let outcome = self.driver.read_report(Actor::Alex, Report::Sales);
 
@@ -403,7 +561,10 @@ where
 
     #[scenario]
     pub fn alex_cannot_read_a_report_without_permission(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
 
         let outcome = self.driver.read_report(Actor::Alex, Report::Payroll);
 
@@ -414,18 +575,21 @@ where
     pub fn alex_report_permissions_do_not_change_after_sign_in_and_a_report_read(
         &mut self,
     ) {
-        let before_sales = self.driver.can_read_report(Self::alex_acme(), Report::Sales);
-        let before_payroll = self.driver.can_read_report(Self::alex_acme(), Report::Payroll);
+        let before_sales = self.driver.can_read_report(self.alex_acme(), Report::Sales);
+        let before_payroll = self.driver.can_read_report(self.alex_acme(), Report::Payroll);
         assert!(before_sales, "Acme permits Alex to read sales before sign-in");
         assert!(!before_payroll, "Acme denies Alex payroll before sign-in");
 
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
         assert_eq!(
-            self.driver.can_read_report(Self::alex_acme(), Report::Sales),
+            self.driver.can_read_report(self.alex_acme(), Report::Sales),
             before_sales
         );
         assert_eq!(
-            self.driver.can_read_report(Self::alex_acme(), Report::Payroll),
+            self.driver.can_read_report(self.alex_acme(), Report::Payroll),
             before_payroll
         );
 
@@ -433,15 +597,15 @@ where
         assert_eq!(outcome, ReportOutcome::Report(Report::Sales));
 
         assert_eq!(
-            self.driver.can_read_report(Self::alex_acme(), Report::Sales),
+            self.driver.can_read_report(self.alex_acme(), Report::Sales),
             before_sales
         );
         assert_eq!(
-            self.driver.can_read_report(Self::alex_acme(), Report::Payroll),
+            self.driver.can_read_report(self.alex_acme(), Report::Payroll),
             before_payroll
         );
     }
 }
 
-app_sign_in_spec_tests!(acme, AcmeAppSignInDriver, AcmeAppSignInDriver::new());
+app_sign_in_spec_tests!(acme, AcmeAppSignInProtocolDriver, AcmeAppSignInProtocolDriver::new());
 ```
