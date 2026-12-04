@@ -43,7 +43,7 @@ Beta requires its own membership. The central administration app also requires i
 These boundaries come from the product's membership rules. OpenID Connect leaves the organisation of company accounts to the issuer.
 Ewe still needs to specify how the issuer and subject identify each company account for its applications. [Company boundaries](../../../discovery/02-ownership-and-tenancy.md#establish-company-boundaries) · [Application sign-in research](../../03-company-application-sign-in/research/00-openid-login-system.md)
 
-This distinction explains one condition in the application sign-in feature. Acme explicitly permits ordinary members to read reports.
+This distinction explains one condition in the application sign-in feature. Acme explicitly permits its Members to read reports.
 Without that permission, Alex can sign in successfully and still receive a denial for the report.
 The application must therefore establish Alex's company identity and enforce Acme's decision for that report. [Application sign-in feature](../../03-company-application-sign-in/features/00-application-sign-in.md)
 

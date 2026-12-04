@@ -4,7 +4,7 @@
 
 A tenant can represent a product, a company, or a marketplace. Acme is the tenant in these examples.
 Acme's reporting app recognises a signed-in person through their Acme account.
-A linked sign-in method proves control of that account. An app session records the signed-in access.
+A linked sign-in method proves control of that account. An app session records the signed-in access for one account in one tenant.
 Acme grants report permission to an account for a specific report.
 
 ## Scenarios
@@ -21,7 +21,7 @@ Feature: Sign in to a tenant app
     Scenario: Alex signs in to the Acme reporting app
       Given Alex is signed out and has a linked sign-in method
       When Alex signs in with the linked method
-      Then the app recognises Alex as signed in to the Acme account
+      Then the app recognises Alex's Acme account as signed in
 
     Scenario: Alex stays signed out when account confirmation fails
       Given Alex is signed out and the sign-in proof cannot confirm the Acme account
@@ -33,7 +33,7 @@ Feature: Sign in to a tenant app
     Scenario: Alex returns after the Google email address changes
       Given Alex's linked Google account now has a different email address
       When Alex signs in with that Google account
-      Then the app recognises Alex as signed in to the existing Acme account
+      Then the app recognises Alex's existing Acme account as signed in
 
   Rule: An expired sign-in requires new proof before the app grants access
 
@@ -44,17 +44,20 @@ Feature: Sign in to a tenant app
       Then the app asks Alex to sign in again
 
     Scenario: Alex returns to the Acme account after expiry
-      Given the app has asked Alex to sign in again for the sales report
+      Given Alex's Acme sign-in has expired
+      And Alex has no pending report request
       And Alex has a linked sign-in method
       When Alex signs in again with the linked method
-      Then the app recognises Alex as signed in to the existing Acme account
+      Then the app recognises Alex's existing Acme account as signed in
+      And the app opens no report
 
     Scenario: Alex continues to the requested report after signing in again
       Given the sales report is Alex's pending request after expiry
       And Acme permits Alex to read the sales report
       And Alex has a linked sign-in method
       When Alex signs in again with the linked method
-      Then the app opens the requested sales report
+      Then the app recognises Alex's existing Acme account as signed in
+      And the app opens the requested sales report
 
   Rule: A signed-in member receives a report only when Acme permits the account to read it
 
@@ -93,7 +96,7 @@ Feature: Sign in to a tenant app
 
 | Entity | Meaning | Sole writer |
 |---|---|---|
-| App session | Signed-in access to the reporting app as a confirmed account. | The reporting app. |
+| App session | Signed-in access to the reporting app for one confirmed account in one tenant. | The reporting app. |
 | Tenant account and sign-in link | The member's Acme account and its relation to a sign-in method. | The tenant account service. |
 | Report permission | The account's right to read a report. | Acme's access management. |
 
@@ -121,7 +124,7 @@ The separate [account boundaries feature](01-company-account-boundaries.md) cove
 
 | Invariant | Statement |
 |---|---|
-| I1 | An app session identifies an account within its own tenant. |
+| I1 | An app session identifies one account within its own tenant. |
 | I2 | An unconfirmed account has no new signed-in access. |
 | I3 | A Google email address change preserves the link to the existing Acme account. |
 | I4 | An expired sign-in gives no report access. |
@@ -154,7 +157,7 @@ CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can cat
 We run the executable specification tests in the Implementation section with each driver.
 We assessed Lean and Bend. We do not add a formal proof. The laws are sign-in and report access rules. The executable specification checks every outcome.
 
-**Agentic checks.** An agent runs the scenarios through the reporting app. It checks the sign-in result, the report shown, and the sign-in request after expiry.
+**Agentic checks.** An agent runs the scenarios through the reporting app. It checks the sign-in result, the account shown, the report shown, and the sign-in request after expiry.
 
 ## Implementation
 
@@ -169,7 +172,7 @@ Review it against the scenarios and the laws.
 
 The driver starts a ready reporting app for Acme.
 Alex has an Acme account and a linked sign-in method.
-Acme permits Alex to read the sales report.
+Acme permits Alex to read the sales report and grants Alex no permission to read the payroll report.
 
 ```rust
 use ewe_specs::{specification, when};
@@ -192,14 +195,18 @@ pub enum Report {
     Payroll,
 }
 
+/// One account in one tenant. The account identifier is unique within the tenant.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Account(String);
+pub struct Account {
+    pub tenant: TenantId,
+    pub id: AccountId,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SignInOutcome {
     SignedIn {
         account: Account,
-        pending_report: Option<Report>,
+        requested_report: Option<Report>,
     },
     Refused,
 }
@@ -232,8 +239,11 @@ where
         Self { driver }
     }
 
-    fn acme() -> Account {
-        Account("Acme".into())
+    fn alex_acme() -> Account {
+        Account {
+            tenant: TenantId::new("Acme"),
+            id: AccountId::new("Alex"),
+        }
     }
 
     fn sign_in(&mut self) -> SignInOutcome {
@@ -247,8 +257,8 @@ where
         assert_eq!(
             outcome,
             SignInOutcome::SignedIn {
-                account: Self::acme(),
-                pending_report: None,
+                account: Self::alex_acme(),
+                requested_report: None,
             }
         );
     }
@@ -269,8 +279,8 @@ where
         assert_eq!(
             outcome,
             SignInOutcome::SignedIn {
-                account: Self::acme(),
-                pending_report: None,
+                account: Self::alex_acme(),
+                requested_report: None,
             }
         );
     }
@@ -289,15 +299,14 @@ where
     pub fn alex_returns_to_the_acme_account_after_expiry(&mut self) {
         let _ = self.sign_in();
         self.driver.expire_sign_in(Actor::Alex);
-        let _ = self.driver.read_report(Actor::Alex, Report::Sales);
 
         let outcome = self.sign_in();
 
         assert_eq!(
             outcome,
             SignInOutcome::SignedIn {
-                account: Self::acme(),
-                pending_report: None,
+                account: Self::alex_acme(),
+                requested_report: None,
             }
         );
     }
@@ -306,16 +315,21 @@ where
     pub fn alex_continues_to_the_requested_report_after_signing_in_again(&mut self) {
         let _ = self.sign_in();
         self.driver.expire_sign_in(Actor::Alex);
-        let _ = self.driver.read_report(Actor::Alex, Report::Sales);
+        let expired = self.driver.read_report(Actor::Alex, Report::Sales);
+        assert_eq!(expired, ReportOutcome::SignInRequired);
 
         let outcome = self.sign_in();
 
         assert_eq!(
             outcome,
             SignInOutcome::SignedIn {
-                account: Self::acme(),
-                pending_report: Some(Report::Sales),
+                account: Self::alex_acme(),
+                requested_report: Some(Report::Sales),
             }
+        );
+        assert_eq!(
+            self.driver.read_report(Actor::Alex, Report::Sales),
+            ReportOutcome::Report(Report::Sales)
         );
     }
 
@@ -341,19 +355,30 @@ where
     pub fn alex_report_permissions_do_not_change_after_sign_in_and_a_report_read(
         &mut self,
     ) {
-        let before_sales = self.driver.can_read_report(Self::acme(), Report::Sales);
-        let before_payroll = self.driver.can_read_report(Self::acme(), Report::Payroll);
+        let before_sales = self.driver.can_read_report(Self::alex_acme(), Report::Sales);
+        let before_payroll = self.driver.can_read_report(Self::alex_acme(), Report::Payroll);
+        assert!(before_sales, "Acme permits Alex to read sales before sign-in");
+        assert!(!before_payroll, "Acme denies Alex payroll before sign-in");
 
         let _ = self.sign_in();
+        assert_eq!(
+            self.driver.can_read_report(Self::alex_acme(), Report::Sales),
+            before_sales
+        );
+        assert_eq!(
+            self.driver.can_read_report(Self::alex_acme(), Report::Payroll),
+            before_payroll
+        );
+
         let outcome = self.driver.read_report(Actor::Alex, Report::Sales);
         assert_eq!(outcome, ReportOutcome::Report(Report::Sales));
 
         assert_eq!(
-            self.driver.can_read_report(Self::acme(), Report::Sales),
+            self.driver.can_read_report(Self::alex_acme(), Report::Sales),
             before_sales
         );
         assert_eq!(
-            self.driver.can_read_report(Self::acme(), Report::Payroll),
+            self.driver.can_read_report(Self::alex_acme(), Report::Payroll),
             before_payroll
         );
     }

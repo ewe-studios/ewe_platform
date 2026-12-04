@@ -8,7 +8,7 @@ A tenant member can use a linked sign-in method. A tenant app can identify that 
 | Story | Capability at launch |
 | --- | --- |
 | [Establish instance ownership](stories/00-platform-ownership/STORY.md) | The provider claims the instance once and becomes its sole SuperAdmin. |
-| [Manage tenant membership](stories/02-company-access/STORY.md) | An authorised administrator invites a person. The recipient activates an ordinary tenant account. |
+| [Manage tenant membership](stories/02-company-access/STORY.md) | An authorised administrator invites a person. The recipient activates a tenant account with the invited role. |
 | [Use a tenant app](stories/03-company-application-sign-in/STORY.md) | A tenant app recognises the member and grants access to a resource only with permission. |
 
 ## Evidence required for release

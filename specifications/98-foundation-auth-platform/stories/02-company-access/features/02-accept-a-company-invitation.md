@@ -2,9 +2,12 @@
 
 ## Context
 
-An invitation offers ordinary membership in a tenant that the provider already created.
+An invitation offers a target role in a tenant that the provider already created.
+Member is the default target role. The TenantOwner can invite a Member or an Admin. An Admin can invite a Member.
 The service sends the invitation by email by default. The recipient proves control of the invited mailbox and accepts the offer.
-The invited account becomes active when the recipient completes sign-in setup.
+The invited account becomes active with the invited role when the recipient completes sign-in setup.
+The service must not grant a role that the invitation does not offer.
+A suspended tenant denies all tenant app access. The suspension keeps membership records and role assignments.
 OpenID Connect lets the service verify sign-in through an external account, such as Google.
 
 ## Scenarios
@@ -15,83 +18,119 @@ Feature: Accept a tenant invitation
   Background:
     Given a ready sign-in instance with Acme and Beta tenants
 
-  Rule: Mailbox proof is required before invitation acceptance and choice of sign-in method
+  Rule: L1 Mailbox proof is required before invitation acceptance and choice of sign-in method
 
     Scenario: Alex accepts the invitation by proving mailbox control
-      Given Sam has invited alex@example.com to Acme as an ordinary member
+      Given Sam has invited alex@example.com to Acme as a Member
       When Alex accepts the Acme invitation with proof of control of alex@example.com
       Then Acme accepts the invitation
 
     Scenario: Acme denies invitation acceptance without mailbox proof
-      Given Sam has invited alex@example.com to Acme as an ordinary member
+      Given Sam has invited alex@example.com to Acme as a Member
       When Alex requests invitation acceptance without proof of mailbox control
       Then Acme denies acceptance without offering setup or granting membership
+      And the invitation remains pending
+      And Alex has no Acme membership
 
-  Rule: An accepted invitation activates the account only when sign-in setup completes
+  Rule: L5 Acceptance grants only the invited role
 
-    Scenario: Acceptance alone leaves Alex’s account inactive
-      Given Sam has invited alex@example.com to Acme as an ordinary member
+    Scenario: Alex accepts a Member invitation
+      Given Sam has invited alex@example.com to Acme as a Member
+      When Alex accepts the invitation and completes sign-in setup with a password
+      Then Acme activates Alex's Acme Member account
+      And Alex has no Acme Admin role
+
+    Scenario: Alex accepts an Admin invitation
+      Given Sam has invited alex@example.com to Acme as an Admin
+      When Alex accepts the invitation and completes sign-in setup with a password
+      Then Acme activates Alex's Acme Admin account
+      And Alex has no Acme TenantOwner role
+
+  Rule: L2 An accepted invitation activates the account only when sign-in setup completes
+
+    Scenario: Acceptance alone leaves Alex's account inactive
+      Given Sam has invited alex@example.com to Acme as a Member
       When Alex accepts the Acme invitation with mailbox proof
-      Then Alex’s Acme account remains inactive
+      Then Alex's Acme account remains inactive
+      And Alex has no Acme membership
 
     Scenario: Alex activates the account by setting a password
       Given Alex has accepted the Acme invitation and sign-in setup is pending
       When Alex completes username and password setup by setting a password
-      Then Acme activates Alex’s ordinary member account
+      Then Acme activates Alex's invited account
 
     Scenario: Alex activates the account through OpenID Connect
       Given Alex has accepted the Acme invitation at alex@example.com and setup is pending
       When Alex completes setup with the Google account alex@social.example through OpenID Connect
-      Then Acme activates Alex’s ordinary member account
+      Then Acme activates Alex's invited account
 
-  Rule: An activated account links the chosen method to ordinary membership in the inviting tenant
+  Rule: L3 An activated account links the chosen method to the invited role in the inviting tenant
 
-    Scenario: Sam sees Alex’s linked username and password method
-      Given Alex has an active ordinary Acme account linked to the username and password method
-      When Sam as an Acme administrator reads Alex’s entry in the member list
-      Then Acme shows Alex’s linked username and password method
+    Scenario: Sam sees Alex's linked username and password method
+      Given Alex has an active Acme Member account linked to the username and password method
+      When Sam as an Acme administrator reads Alex's entry in the member list
+      Then Acme shows Alex's linked username and password method
 
-    Scenario: Sam sees Alex’s linked Google method
-      Given Alex has an active ordinary Acme account linked to Google through OpenID Connect
-      When Sam as an Acme administrator reads Alex’s entry in the member list
-      Then Acme shows Alex’s linked Google method
+    Scenario: Sam sees Alex's linked Google method
+      Given Alex has an active Acme Member account linked to Google through OpenID Connect
+      When Sam as an Acme administrator reads Alex's entry in the member list
+      Then Acme shows Alex's linked Google method
 
-  Rule: Ordinary membership grants access only within the inviting tenant
+  Rule: L4 Tenant membership grants access only within the inviting tenant
 
     Scenario: Acme membership gives Alex no access to Beta
-      Given Alex has only ordinary Acme membership
+      Given Alex has an active Acme Member account
+      And Alex has no Beta membership
       When Alex requests access to Beta with the Acme account
       Then Beta denies access
 
     Scenario: Acme membership gives Alex no central administration access
-      Given Alex has only ordinary Acme membership
+      Given Alex has an active Acme Member account
       When Alex requests access to the central administration app with the Acme account
       Then the central administration app denies access
+
+  Rule: L6 A suspended tenant denies tenant app access and keeps membership
+
+    Scenario: A suspended tenant denies a Member's app access
+      Given Alex has an active Acme Member account
+      And Acme is suspended
+      When Alex requests access to the Acme app
+      Then the Acme app denies access
+      And Alex still has the Acme Member role
+
+    Scenario: A suspended tenant denies the TenantOwner's app access
+      Given Sam is the sole Acme TenantOwner
+      And Acme is suspended
+      When Sam requests access to the Acme app
+      Then the Acme app denies access
+      And Sam is still the sole Acme TenantOwner
 ```
 
 ## Verbs (actions)
 
 | Verb | Kind | Trigger | Effect |
 | --- | --- | --- | --- |
-| accept_invitation | Entity | The recipient accepts the invitation with proof of control of the invited mailbox | The service records acceptance. |
-| complete_sign_in_setup | Behaviour | The recipient sets a password or proves control of a social account through OpenID Connect | The tenant account becomes active with ordinary membership and a linked method. |
-| view_linked_methods | Entity | An administrator checks the activated account in the member list | The service shows the linked method. |
-| request_access | Entity | A member uses the account to request access | The selected service checks its own access rules. |
+| `accept_invitation` | Entity | The recipient accepts the invitation with proof of control of the invited mailbox | The service records acceptance. The account stays inactive. |
+| `complete_sign_in_setup` | Behaviour | The recipient sets a password or proves control of a social account through OpenID Connect | The tenant account becomes active with the invited role and a linked method. |
+| `view_linked_methods` | Entity | An administrator checks the activated account in the member list | The service shows the linked method. |
+| `request_access` | Entity | A member uses the account to request access | The selected service checks its own access rules. |
 
 ## Scope
 
-**Inside.** Invitation acceptance owns acceptance and completion of sign-in setup. It writes the invited account’s activation state and initial method link.
+**Inside.** Invitation acceptance owns acceptance and completion of sign-in setup. It writes the invited account's activation state, granted role, and initial method link.
 
-**Outside.** Member management creates the invitation offer and reads linked methods. The SuperAdmin provisions tenants. The social provider authenticates its own account. Tenant and central apps check their own access rules.
+**Outside.** Member management creates the invitation offer with its target role and reads linked methods. The role feature appoints the TenantOwner and changes roles directly. The SuperAdmin provisions tenants and suspends them. The social provider authenticates its own account. Tenant and central apps check their own access rules.
 
 ## Laws
 
 | Law | Kind | Statement |
 | --- | --- | --- |
-| L1 | Ordering | Mailbox proof is required before invitation acceptance and choice of sign-in method |
-| L2 | Ordering | An accepted invitation activates the account only when sign-in setup completes |
-| L3 | Linkage | An activated account links the chosen method to ordinary membership in the inviting tenant |
-| L4 | Bound | Ordinary membership grants access only within the inviting tenant |
+| L1 | Ordering | Mailbox proof is required before invitation acceptance and choice of sign-in method. |
+| L2 | Ordering | An accepted invitation activates the account only when sign-in setup completes. |
+| L3 | Linkage | An activated account links the chosen method to the invited role in the inviting tenant. |
+| L4 | Bound | Tenant membership grants access only within the inviting tenant. |
+| L5 | Bound | Acceptance grants only the role that the invitation offers. |
+| L6 | Bound | A suspended tenant denies tenant app access and keeps membership records. |
 
 ## Invariants
 
@@ -100,6 +139,8 @@ Feature: Accept a tenant invitation
 | I1 | Account activation applies to an account in an existing tenant. |
 | I2 | A pending invitation gives no active membership. |
 | I3 | A linked social account can use an email address different from the invitation address. |
+| I4 | Acceptance grants only the invited role. |
+| I5 | A suspended tenant denies tenant app access and keeps membership records. |
 
 ## Verification
 
@@ -126,9 +167,9 @@ make ci-package PACKAGE=<crate>
 CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
 
 We run the executable specification tests in the Implementation section with each driver.
-We assessed Lean and Bend. We do not add a formal proof. The laws are ordering and linkage rules. The executable specification checks the invitation and account state after each step.
+We assessed Lean and Bend. We do not add a formal proof. The laws are ordering, linkage, and access rules. The executable specification checks the invitation and account state after each step.
 
-**Agentic checks.** An agent runs the scenarios against the page. It checks the invitation message, the account state, and the linked method in the member list.
+**Agentic checks.** An agent runs the scenarios against the page. It checks the invitation message, the account state, the granted role, and the linked method in the member list.
 
 ## Implementation
 
@@ -142,6 +183,7 @@ The executable specification below shows every scenario and its test.
 Review it against the scenarios and the laws.
 
 The driver constructor creates the ready sign-in instance with Acme and Beta.
+The fixture has a Member invitation `inv-member` and an Admin invitation `inv-admin`.
 `MailboxProof` is the value from the setup message. It proves that the recipient controls the invited mailbox.
 
 ```rust
@@ -157,28 +199,54 @@ impl MailboxProof {
     }
 }
 
-pub enum InvitationState {
-    Pending,
-    Accepted,
-}
-
-pub enum AccountState {
-    Inactive,
-    Active,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum InvitationError {
-    MailboxProofRequired,
-    NotAuthorized,
-}
-
 pub struct Password(String);
 
 impl Password {
     pub fn new(secret: &str) -> Self {
         Self(secret.to_owned())
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    TenantOwner,
+    Administrator,
+    OrdinaryMember,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InvitationState {
+    Pending,
+    Accepted,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountState {
+    Inactive,
+    Active,
+}
+
+pub enum SignInMethod {
+    Password(Password),
+    Google,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkedMethod {
+    UsernamePassword,
+    Google,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccessDecision {
+    Allowed,
+    Denied,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum InvitationError {
+    MailboxProofRequired,
+    NotAuthorized,
 }
 
 pub trait InvitationService {
@@ -196,6 +264,8 @@ pub trait InvitationService {
     ) -> Result<(), InvitationError>;
 
     fn invitation_state(&self, invitation: InvitationId) -> InvitationState;
+
+    fn invitation_role(&self, invitation: InvitationId) -> Role;
 
     fn account_state(&self, account: AccountId) -> AccountState;
 
@@ -220,6 +290,8 @@ pub trait InvitationService {
         account: AccountId,
         service: ServiceId,
     ) -> AccessDecision;
+
+    fn suspend_tenant(&mut self, tenant: TenantId);
 }
 
 pub struct InvitationSpec<D> {
@@ -235,146 +307,177 @@ where
         Self { driver }
     }
 
+    fn alex() -> AccountId {
+        AccountId::new("Alex")
+    }
+
+    fn acme() -> TenantId {
+        TenantId::new("Acme")
+    }
+
+    fn member_invitation() -> InvitationId {
+        InvitationId::new("inv-member")
+    }
+
+    fn admin_invitation() -> InvitationId {
+        InvitationId::new("inv-admin")
+    }
+
+    fn activate_member(&mut self) {
+        self.driver
+            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
+            .unwrap();
+        self.driver
+            .complete_sign_in_setup(
+                Self::alex(),
+                SignInMethod::Password(Password::new("secret")),
+            )
+            .unwrap();
+    }
+
     #[when]
     pub fn alex_accepts_the_invitation_by_proving_mailbox_control(&mut self) {
-        let invitation = InvitationId::new("inv-1");
-
         let result = self.driver.accept_invitation(
-            invitation.clone(),
+            Self::member_invitation(),
             MailboxProof::new("code-123"),
         );
 
         assert_eq!(result, Ok(()));
         assert_eq!(
-            self.driver.invitation_state(invitation),
+            self.driver.invitation_state(Self::member_invitation()),
             InvitationState::Accepted
         );
-    }
-
-    #[when]
-    pub fn acme_membership_gives_alex_no_access_to_beta(&mut self) {
-        let decision = self.driver.request_access(
-            TenantId::new("Beta"),
-            AccountId::new("Alex"),
-            ServiceId::new("beta"),
+        assert_eq!(
+            self.driver.invitation_role(Self::member_invitation()),
+            Role::OrdinaryMember
         );
-
-        assert_eq!(decision, AccessDecision::Denied);
     }
 
     #[when]
     pub fn acme_denies_invitation_acceptance_without_mailbox_proof(&mut self) {
-        let invitation = InvitationId::new("inv-1");
-
-        let result = self.driver.request_acceptance(invitation.clone(), None);
+        let result = self
+            .driver
+            .request_acceptance(Self::member_invitation(), None);
 
         assert_eq!(result, Err(InvitationError::MailboxProofRequired));
         assert_eq!(
-            self.driver.invitation_state(invitation),
+            self.driver.invitation_state(Self::member_invitation()),
             InvitationState::Pending
-        );
-    }
-
-    #[when]
-    pub fn acceptance_alone_leaves_the_account_inactive(&mut self) {
-        let alex = AccountId::new("Alex");
-        let acme = TenantId::new("Acme");
-
-        self.driver
-            .accept_invitation(
-                InvitationId::new("inv-1"),
-                MailboxProof::new("code-123"),
-            )
-            .unwrap();
-
-        assert_eq!(
-            self.driver.account_state(alex.clone()),
-            AccountState::Inactive
         );
         assert!(!self
             .driver
-            .has_membership(acme, alex, Role::OrdinaryMember));
+            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+        assert!(!self
+            .driver
+            .has_membership(Self::acme(), Self::alex(), Role::Administrator));
     }
 
     #[when]
-    pub fn alex_activates_the_account_by_setting_a_password(&mut self) {
-        let alex = AccountId::new("Alex");
-        let acme = TenantId::new("Acme");
+    pub fn alex_accepts_a_member_invitation(&mut self) {
+        self.activate_member();
 
+        assert_eq!(
+            self.driver.account_state(Self::alex()),
+            AccountState::Active
+        );
+        assert!(self
+            .driver
+            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+        assert!(!self
+            .driver
+            .has_membership(Self::acme(), Self::alex(), Role::Administrator));
+    }
+
+    #[when]
+    pub fn alex_accepts_an_admin_invitation(&mut self) {
         self.driver
-            .accept_invitation(
-                InvitationId::new("inv-1"),
-                MailboxProof::new("code-123"),
-            )
+            .accept_invitation(Self::admin_invitation(), MailboxProof::new("code-456"))
             .unwrap();
         self.driver
             .complete_sign_in_setup(
-                alex.clone(),
+                Self::alex(),
                 SignInMethod::Password(Password::new("secret")),
             )
             .unwrap();
 
         assert_eq!(
-            self.driver.account_state(alex.clone()),
+            self.driver.account_state(Self::alex()),
             AccountState::Active
         );
         assert!(self
             .driver
-            .has_membership(acme, alex, Role::OrdinaryMember));
+            .has_membership(Self::acme(), Self::alex(), Role::Administrator));
+        assert!(!self
+            .driver
+            .has_membership(Self::acme(), Self::alex(), Role::TenantOwner));
     }
 
     #[when]
-    pub fn alex_activates_the_account_through_open_id_connect(&mut self) {
-        let alex = AccountId::new("Alex");
-        let acme = TenantId::new("Acme");
-
+    pub fn acceptance_alone_leaves_the_account_inactive(&mut self) {
         self.driver
-            .accept_invitation(
-                InvitationId::new("inv-1"),
-                MailboxProof::new("code-123"),
-            )
+            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
+            .unwrap();
+
+        assert_eq!(
+            self.driver.account_state(Self::alex()),
+            AccountState::Inactive
+        );
+        assert!(!self
+            .driver
+            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+    }
+
+    #[when]
+    pub fn alex_activates_the_account_by_setting_a_password(&mut self) {
+        self.driver
+            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
             .unwrap();
         self.driver
             .complete_sign_in_setup(
-                alex.clone(),
-                SignInMethod::OpenIdConnect("alex@social.example"),
+                Self::alex(),
+                SignInMethod::Password(Password::new("secret")),
             )
             .unwrap();
 
         assert_eq!(
-            self.driver.account_state(alex.clone()),
+            self.driver.account_state(Self::alex()),
             AccountState::Active
         );
         assert!(self
             .driver
-            .has_membership(acme.clone(), alex.clone(), Role::OrdinaryMember));
+            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+    }
+
+    #[when]
+    pub fn alex_activates_the_account_through_open_id_connect(&mut self) {
+        self.driver
+            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
+            .unwrap();
+        self.driver
+            .complete_sign_in_setup(Self::alex(), SignInMethod::Google)
+            .unwrap();
+
+        assert_eq!(
+            self.driver.account_state(Self::alex()),
+            AccountState::Active
+        );
         assert!(self
             .driver
-            .view_linked_methods(acme, AccountId::new("Sam"), alex)
+            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+        assert!(self
+            .driver
+            .view_linked_methods(Self::acme(), AccountId::new("Sam"), Self::alex())
             .unwrap()
             .contains(&LinkedMethod::Google));
     }
 
     #[when]
     pub fn sam_sees_the_linked_username_and_password_method(&mut self) {
-        let alex = AccountId::new("Alex");
-
-        self.driver
-            .accept_invitation(
-                InvitationId::new("inv-1"),
-                MailboxProof::new("code-123"),
-            )
-            .unwrap();
-        self.driver
-            .complete_sign_in_setup(
-                alex.clone(),
-                SignInMethod::Password(Password::new("secret")),
-            )
-            .unwrap();
+        self.activate_member();
 
         let methods = self
             .driver
-            .view_linked_methods(TenantId::new("Acme"), AccountId::new("Sam"), alex)
+            .view_linked_methods(Self::acme(), AccountId::new("Sam"), Self::alex())
             .unwrap();
 
         assert!(methods.contains(&LinkedMethod::UsernamePassword));
@@ -382,38 +485,84 @@ where
 
     #[when]
     pub fn sam_sees_the_linked_google_method(&mut self) {
-        let alex = AccountId::new("Alex");
-
         self.driver
-            .accept_invitation(
-                InvitationId::new("inv-1"),
-                MailboxProof::new("code-123"),
-            )
+            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
             .unwrap();
         self.driver
-            .complete_sign_in_setup(
-                alex.clone(),
-                SignInMethod::OpenIdConnect(EmailAddress::new("alex@social.example")),
-            )
+            .complete_sign_in_setup(Self::alex(), SignInMethod::Google)
             .unwrap();
 
         let methods = self
             .driver
-            .view_linked_methods(TenantId::new("Acme"), AccountId::new("Sam"), alex)
+            .view_linked_methods(Self::acme(), AccountId::new("Sam"), Self::alex())
             .unwrap();
 
         assert!(methods.contains(&LinkedMethod::Google));
     }
 
     #[when]
+    pub fn acme_membership_gives_alex_no_access_to_beta(&mut self) {
+        self.activate_member();
+        assert!(self
+            .driver
+            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+
+        let decision = self.driver.request_access(
+            TenantId::new("Beta"),
+            Self::alex(),
+            ServiceId::new("beta"),
+        );
+
+        assert_eq!(decision, AccessDecision::Denied);
+    }
+
+    #[when]
     pub fn acme_membership_gives_no_central_administration_access(&mut self) {
+        self.activate_member();
+        assert!(self
+            .driver
+            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+
         let decision = self.driver.request_access(
             TenantId::new("CentralAdmin"),
-            AccountId::new("Alex"),
+            Self::alex(),
             ServiceId::new("central-admin"),
         );
 
         assert_eq!(decision, AccessDecision::Denied);
+    }
+
+    #[when]
+    pub fn a_suspended_tenant_denies_a_member_app_access(&mut self) {
+        self.activate_member();
+        self.driver.suspend_tenant(Self::acme());
+
+        let decision = self.driver.request_access(
+            Self::acme(),
+            Self::alex(),
+            ServiceId::new("acme-app"),
+        );
+
+        assert_eq!(decision, AccessDecision::Denied);
+        assert!(self
+            .driver
+            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+    }
+
+    #[when]
+    pub fn a_suspended_tenant_denies_the_tenant_owner_app_access(&mut self) {
+        self.driver.suspend_tenant(Self::acme());
+
+        let decision = self.driver.request_access(
+            Self::acme(),
+            AccountId::new("Sam"),
+            ServiceId::new("acme-app"),
+        );
+
+        assert_eq!(decision, AccessDecision::Denied);
+        assert!(self
+            .driver
+            .has_membership(Self::acme(), AccountId::new("Sam"), Role::TenantOwner));
     }
 }
 

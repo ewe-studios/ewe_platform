@@ -31,13 +31,13 @@ The [membership story](../02-company-access/STORY.md) explains how Alex joins Ac
 - B2. Alex reads a report when Acme grants the Acme account permission.
 - B3. Alex returns to the same Acme account after the linked Google account's email address changes.
 - B4. Alex needs to sign in again to read a report after the earlier sign-in expires.
-- B5. Alex returns to the existing Acme account after an expired sign-in.
+- B5. Alex returns to the existing Acme account after an expired sign-in with no pending report request.
 - B6. Alex stays signed out when the app cannot confirm the Acme account.
 - B7. Alex cannot read a report without permission, even with a valid Acme sign-in.
 - B8. Alex cannot enter Beta with an Acme sign-in and no membership in Beta.
 - B9. Alex cannot enter an existing Acme account through an unlinked method that reports the same email address.
 - B10. Alex cannot enter the central administration app with an Acme sign-in and no access to the instance.
-- B11. Alex continues to the requested report after signing in again.
+- B11. Alex continues to the requested report after signing in again with a pending report request.
 
 ## Examples
 
@@ -58,13 +58,19 @@ The [membership story](../02-company-access/STORY.md) explains how Alex joins Ac
 1. Alex signs in and reads the sales report that Acme permits.
 2. Acme still permits the sales report and still denies the payroll report.
 
+### Return after an expired sign-in
+
+1. Alex's Acme sign-in expires.
+2. Without a pending report request, Alex signs in again. The app recognises Alex's existing Acme account and opens no report.
+3. With a pending sales report request, Alex signs in again. The app recognises Alex's existing Acme account and opens the sales report.
+
 ## Entities and aggregates
 
 | Entity | Meaning |
 |---|---|
 | Tenant account | The account that represents a member within one tenant. |
 | Sign-in link | The relation between a sign-in method and an existing account. |
-| App session | The app's record of signed-in access for an account. |
+| App session | The app's record of signed-in access for one account in one tenant. |
 | Report permission | The tenant's decision about whether an account may read a report. |
 
 The tenant app uses the account and the sign-in link to establish an app session.

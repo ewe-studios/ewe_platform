@@ -19,14 +19,16 @@
 - Sign-in methods include username and password, X, Google, Facebook, emailed magic links, and emailed tokens.
 - Phone proof remains optional if free delivery proves viable.
 - After setup, a person joins the main AuthApp only by invitation or explicit addition.
-- A tenant administrator can invite an ordinary member. Email is the default invitation method.
+- A tenant administrator can invite a Member. The TenantOwner can invite a Member or an Admin. Email is the default invitation method.
 - The recipient proves control of the invited mailbox before choosing a sign-in provider.
 - The recipient can use Google with an address different from the invitation address.
 - The mailbox proof establishes eligibility for the invitation.
-- The recipient accepts the invitation and completes the chosen sign-in method. These steps activate an ordinary account in the inviting tenant.
+- The invitation names the target role. Member is the default target role.
+- The recipient accepts the invitation and completes the chosen sign-in method. These steps activate an account with the invited role in the inviting tenant.
 - For username and password, the recipient sets a password. The preferred social path uses an OpenID Connect account.
 - A person with a main account needs explicit access to link to a company account. Company-only membership is also possible.
 - When a person selects an authorized company, the platform issues a separate company session for the linked local account.
+- A suspended tenant denies all tenant app access. The suspension keeps membership records and role assignments.
 
 ### Preserve sign-in identity
 
@@ -38,13 +40,13 @@
 
 ```mermaid
 sequenceDiagram
-    participant Admin as Company Admin
+    participant Admin as Admin or TenantOwner
     participant App as Company sign-in
     participant Member as Recipient
-    Admin->>App: Invite an ordinary member by email
+    Admin->>App: Invite a person with a target role
     Member->>App: Prove control of the invited mailbox
     Member->>App: Choose and prove a sign-in method
-    App->>App: Record ordinary company membership
+    App->>App: Record company membership with the invited role
     App-->>Member: Issue company session
 ```
 

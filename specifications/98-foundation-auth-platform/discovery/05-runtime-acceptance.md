@@ -26,7 +26,7 @@ The current storage fixture and browser sealer test cover individual components.
 | Complete a callback after eviction | Start a provider login and persist its pending state. Evict the DO before the callback. Route the callback to the same object identifier and complete the issuer flow. |
 | Race two callbacks | Send concurrent callbacks for the same state. Verify that only one reaches provider exchange and that a later replay fails. |
 | Expire pending state | Run the same expiry cases against memory, D1, DO SQLite, libSQL, and Turso. Use an injected clock and separate records with the same configured lifetime. With cleanup disabled, verify consumption just before the stored deadline and denial at and after it. |
-| Enforce company access | Allow an administrator session to perform a company administration operation. Deny the same operation for an ordinary member and for an administrator session from another company. |
+| Enforce company access | Allow an administrator session to perform a company administration operation. Deny the same operation for a Member and for an administrator session from another company. |
 | Read an invitation using a bookmark | Create an invitation through the company repository. Read it in a related request through the public interface without passing a D1 bookmark. Verify that the read sees the invitation. |
 | Keep revocation authoritative | Start a company session before an independent administrator revokes access. Retry the protected operation through that session. Verify that the fresh Cedar check reads from the primary and denies the operation. |
 

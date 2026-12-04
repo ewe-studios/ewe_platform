@@ -6,8 +6,10 @@ The [release record](RELEASE.md) describes the agreed launch capability.
 ## Story records
 
 - The provider establishes sole ownership of the instance before any tenant exists. [Instance ownership](stories/00-platform-ownership/STORY.md)
-- A tenant administrator invites a person. The person accepts and completes sign-in setup to activate an ordinary tenant account. [Tenant membership](stories/02-company-access/STORY.md)
+- A tenant administrator invites a person with a target role. The person accepts and completes sign-in setup to activate the invited role. The SuperAdmin appoints or transfers each tenant's sole TenantOwner. [Tenant membership](stories/02-company-access/STORY.md)
 - A tenant app identifies the member. Access to a report depends on that tenant's permission for the account. [Tenant app access](stories/03-company-application-sign-in/STORY.md)
+
+The tenant stories now record the sole TenantOwner lifecycle, the invitation target role, suspension, and ownership transfer. [Tenant ownership decisions](discovery/02-ownership-and-tenancy.md#establish-company-boundaries)
 
 Each feature document contains the business scenarios, the laws they check, and the expected results.
 The [story map](stories/context-map.md) connects the actors and activities.
@@ -18,3 +20,7 @@ The feature documents specify checks for the service. Passing the document check
 The launch requires separate runtime evidence for the deployed service and an independent tenant application. [Runtime acceptance](discovery/05-runtime-acceptance.md)
 
 The [discovery records](discovery/index.md) preserve earlier decisions about account boundaries, storage, runtime support, and public interfaces.
+
+## Next
+
+- Issue #1549 tracks the per-crate feature configuration. Each crate must run every feature flag. The configuration isolates features that fail together or are mutually exclusive. The current `[defaults]` setting runs every combination for every package.

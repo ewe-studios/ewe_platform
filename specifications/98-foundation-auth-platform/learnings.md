@@ -16,7 +16,7 @@ The repository owns read continuity. The D1 adapter interprets the bookmark. App
 
 The social callback already passes its stored context to the current store. Constructor injection removes that repeated argument. [Storage discovery](discovery/04-runtime-and-storage.md)
 
-Company invitations grant ordinary membership. Role grants and revocations require the sole SuperAdmin. [Company authority](discovery/02-ownership-and-tenancy.md)
+Company invitations grant the invited role. Member is the default role. The sole SuperAdmin appoints or transfers the TenantOwner and changes other roles directly. [Company authority](discovery/02-ownership-and-tenancy.md)
 
 Buffa generates one Rust message type with support for binary Protocol Buffers and JavaScript Object Notation (JSON) through Serde. Both interfaces use the same authorization rules.
 
@@ -47,5 +47,17 @@ A marketplace can be a tenant. A tenant app uses that tenant’s accounts. The c
 An agreed definition applies only to the term the owner defines.
 
 Invitation acceptance and account activation have different results.
-The recipient activates an ordinary tenant account by completing sign-in setup after accepting the invitation.
+The recipient activates the invited tenant account by completing sign-in setup after accepting the invitation. The account becomes active with the invited role.
 A website and a mobile app can recognise the same tenant account. Each resource request still needs the tenant's permission.
+
+A tenant has one TenantOwner. Only the SuperAdmin appoints or transfers it. A transfer replaces every tenant policy of the former owner. The former owner becomes a Member with only the membership policy. The new owner receives the full owner policy set.
+
+Member is the default invitation role. An Admin invites a Member. The TenantOwner invites a Member or an Admin. Acceptance grants only the role that the invitation offers.
+
+A suspended tenant denies all tenant app access. The suspension keeps membership records and role assignments. The SuperAdmin keeps platform access.
+
+Two sign-in examples described the same steps with different results. One now starts with no pending report request. The other starts with a pending sales report and ends with the report open.
+
+The `Account` value identifies one account in one tenant. A tenant name alone cannot detect a switch to another account in the same tenant.
+
+`[defaults] powerset = true` runs every feature combination for every package. This selects mutually exclusive configurations and live-service tests. Issue #1549 tracks the per-crate mapping that isolates these features while it still runs every flag.

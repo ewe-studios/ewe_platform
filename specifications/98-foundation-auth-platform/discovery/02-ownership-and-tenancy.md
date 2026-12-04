@@ -7,7 +7,9 @@
 | Deployer | The person or system that configures a new platform deployment. |
 | Bootstrap | The first setup that establishes the platform owner. |
 | SuperAdmin | The single owner account for one platform deployment. |
-| Company Admin | A company role that permits selected administration operations within that company. |
+| TenantOwner | The single owner account for one tenant. The SuperAdmin appoints it. |
+| Admin | A tenant role that permits member management within that tenant. |
+| Member | Ordinary tenant membership. |
 | Company | One example of what a tenant can represent. |
 | Tenant | A group of users and access rules that the provider manages separately within one login service instance. |
 | Cedar | The policy language and evaluator that decides whether a principal can perform an action on a resource. |
@@ -33,8 +35,12 @@
 - Selecting a company issues a separate company session for the linked local user. The company uses local attributes for authorization.
 - The platform's sole owner has a linked local record. A company administrator grant never gives SuperAdmin authority.
 - Company roles use Cedar. Evaluate the local principal, action, and resource within the selected company.
-- A Company Admin can invite ordinary members and view linked sign-in methods within their own company.
-- Only the sole SuperAdmin can grant or revoke roles.
+- A tenant has exactly one TenantOwner. The SuperAdmin appoints the first TenantOwner and transfers the role to another account.
+- Only the sole SuperAdmin appoints or transfers the TenantOwner.
+- An Admin can invite a Member and view linked sign-in methods within their own tenant. A TenantOwner can also invite an Admin.
+- Only the sole SuperAdmin grants or removes other tenant roles directly.
+- A transfer replaces all of the former owner's tenant policies. The former owner becomes a Member with only the membership policy. The new owner receives the full TenantOwner policy set. The transfer is atomic.
+- While a tenant is suspended, the tenant denies all tenant app access. The suspension keeps membership records and role assignments. The SuperAdmin keeps platform access.
 
 ```mermaid
 flowchart LR
