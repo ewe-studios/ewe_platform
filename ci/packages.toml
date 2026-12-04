@@ -34,6 +34,9 @@
 #                             it to false with a `reason` until its list is
 #                             empty, and must keep every feature tree in
 #                             `clippy-runs` so the list stays complete.
+#   powerset        = true    run `cargo hack --feature-powerset` in the clippy
+#                             and test steps. Every feature combination runs.
+#                             Needs `cargo-hack` in the CI image. Default false.
 #   linux-only-features (in [defaults]) = [...]  feature names that build only on
 #                             Linux. macOS and Windows test every package with
 #                             the entries of `runs`, minus each entry that
@@ -148,6 +151,9 @@ test = "enforce"
 # compile for Cloudflare Workers opt in below.
 wasm = "off"
 runs = [""]
+# Run every feature combination in the clippy and test steps.
+# A package with mutually exclusive features sets this to false and states why.
+powerset = true
 timeout-minutes = 60
 # A doc-test holds the Cargo build-unit locks while it reads its inputs, so a
 # concurrent build in another worktree cannot replace them. This is the longest

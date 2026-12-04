@@ -1,19 +1,63 @@
-# Research notes
+# Research findings
 
-Ewe plays two roles. It checks upstream identities and issues its own identity tokens to applications.
-The two exchanges use separate client registrations and proofs.
-Cloudflare can host either runtime. Persistent account state and signing keys have a lifecycle beyond an individual process.
-[Evidence and sources](research.md)
+- The issuer callback looks up a verified email. A separate service already supports stable provider account links. [Login and membership](discovery/03-login-and-membership.md)
+- A hostname selects an account boundary. A company session identifies a local company user, including when the service owner enters the company. [Ownership and tenancy](discovery/02-ownership-and-tenancy.md)
+- Durable Objects can host request handling while an injected repository stores permanent company records in D1. [Runtime and storage](discovery/04-runtime-and-storage.md)
+- A D1 bookmark guarantees a minimum database version. Another administrator can change a role after that version. [Runtime and storage](discovery/04-runtime-and-storage.md)
+- The existing storage fixture exercises object storage. The launch also requires a provider callback after restart and a Cedar permission decision. [Runtime acceptance](discovery/05-runtime-acceptance.md)
 
-`foundation_auth` is an API-only issuer. This research covers web apps only.
-`foundation_auth_ui` and `foundation_admin_ui` own separate planned apps and screens. The application supplies its theme.
-The current auth UI crate exports types only. `ewe_ui` and `foundation_ui_native` provide the web app system and renderer.
-Embedded login is the default. JavaScript mounts the login app. Custom clients can use the API directly.
-The backend can run on a Worker, Durable Object, Cloudflare Container, or another compatible host.
-The hosted example updates the database, redirects to the admin app, and checks authorization.
-The apps may use separate or colocated Durable Objects. The backend remains independent of them.
-The proof list includes X, Google, Facebook, emailed magic links, and emailed tokens. Free phone delivery is unverified.
-Twilio trial delivery restricts recipients and message content, so it supports controlled tests only.
-OpenID Connect redirects, discovery, and token operations keep standard HTTP behavior.
-OpenAPI describes HTTP operations. ConnectRPC uses Protobuf service definitions.
-The sole next owner decision is the canonical source for HTTP/OpenAPI and ConnectRPC contracts.
+The [earlier research](research.md) preserves provider details, platform comparisons, and links to the original source evidence.
+
+A controlled provider permits repeatable callback failures. A live sign-in verifies the deployed provider registration and the resulting company session.
+
+Native and Workers test runners can call the same behavior scenarios. Each runner supplies drivers for its runtime.
+
+The repository owns read continuity. The D1 adapter interprets the bookmark. Application callers use the repository without handling a provider token.
+
+The social callback already passes its stored context to the current store. Constructor injection removes that repeated argument. [Storage discovery](discovery/04-runtime-and-storage.md)
+
+Company invitations grant the invited role. Member is the default role. The sole SuperAdmin appoints or transfers the TenantOwner and changes other roles directly. [Company authority](discovery/02-ownership-and-tenancy.md)
+
+Buffa generates one Rust message type with support for binary Protocol Buffers and JavaScript Object Notation (JSON) through Serde. Both interfaces use the same authorization rules.
+
+OpenAPI describes the web endpoints. Buffa generates their shared message types from Protocol Buffers definitions. Each adapter maps core results to its protocol.
+
+A company session proves only part of sign-in. An independent application also needs to verify the issuer’s signed identity statement.
+
+One reusable service can serve a product with many tenants. Each tenant keeps its own members and access rules.
+
+Enterprise customers need evidence that the service meets their requirements.
+
+Company access and application sign-in have different success checks. Company access requires membership and permission to use the application. Application sign-in requires the application to confirm the local company identity. [Company access research](stories/02-company-access/research/00-company-access.md) · [Application sign-in research](stories/03-company-application-sign-in/research/00-openid-login-system.md)
+
+A verified company identity can support both an allowed report request and a denied report request. Company policy determines the result.
+
+An account link lets sign-in methods change independently of the permissions a company gives its member.
+
+The company access scenario starts with an established platform owner and an existing company. Its starting conditions depend on earlier outcomes.
+
+The owner can manage the platform before any company exists. Creating a company gives the owner a separate place to act for that company.
+
+The person who requests an invitation and the person who accepts it have different authority. Sending an invitation leaves membership unchanged.
+
+The word “platform” needs a shared meaning before it can define what a person owns.
+
+A marketplace can be a tenant. A tenant app uses that tenant’s accounts. The central administration app uses instance accounts.
+
+An agreed definition applies only to the term the owner defines.
+
+Invitation acceptance and account activation have different results.
+The recipient activates the invited tenant account by completing sign-in setup after accepting the invitation. The account becomes active with the invited role.
+A website and a mobile app can recognise the same tenant account. Each resource request still needs the tenant's permission.
+
+A tenant has one TenantOwner. Only the SuperAdmin appoints or transfers it. A transfer replaces every tenant policy of the former owner. The former owner becomes a Member with only the membership policy. The new owner receives the full owner policy set.
+
+Member is the default invitation role. An Admin invites a Member. The TenantOwner invites a Member or an Admin. Acceptance grants only the role that the invitation offers.
+
+A suspended tenant denies all tenant app access. The suspension keeps membership records and role assignments. The SuperAdmin keeps platform access.
+
+Two sign-in examples described the same steps with different results. One now starts with no pending report request. The other starts with a pending sales report and ends with the report open.
+
+The `Account` value identifies one account in one tenant. A tenant name alone cannot detect a switch to another account in the same tenant.
+
+`[defaults] powerset = true` runs every feature combination for every package. This selects mutually exclusive configurations and live-service tests. Issue #1549 tracks the per-crate mapping that isolates these features while it still runs every flag.

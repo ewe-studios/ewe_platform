@@ -100,11 +100,7 @@ impl TaskIterator for AlwaysRunnable {
 type ParkingStream<T> = StreamParkingFutureStream<DrivenStreamIterator<T>>;
 
 /// Build the adapter over `producer` and register the runnable sibling.
-fn build<T>(
-    producer: T,
-    sibling: AlwaysRunnable,
-    budget: usize,
-) -> (ParkingStream<T>, WakeCount)
+fn build<T>(producer: T, sibling: AlwaysRunnable, budget: usize) -> (ParkingStream<T>, WakeCount)
 where
     T: TaskIterator + 'static,
     T::Ready: 'static,

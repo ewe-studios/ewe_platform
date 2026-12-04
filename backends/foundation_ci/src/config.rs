@@ -10,6 +10,8 @@ pub struct ExpectedError {
     pub contains: String,
 }
 
+/// A configuration record. Each flag is independent and maps to one TOML key.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Deserialize, Clone)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct Settings {
@@ -26,6 +28,8 @@ pub struct Settings {
     pub test_args: Vec<String>,
     pub browser_preparation: bool,
     pub clippy_deny_warnings: bool,
+    /// Run `cargo hack --feature-powerset` in the clippy and test steps.
+    pub powerset: bool,
     pub wasm_deny_warnings: bool,
     pub failure_lines: usize,
     /// Retain up to 8 KiB per diagnostic line by default.
@@ -58,6 +62,7 @@ impl Default for Settings {
             test_args: Vec::new(),
             browser_preparation: false,
             clippy_deny_warnings: false,
+            powerset: false,
             wasm_deny_warnings: false,
             failure_lines: 200,
             failure_line_bytes: 8192,

@@ -239,8 +239,7 @@ async fn sse_coverage_valtron_task_reads_the_model_sse_stream() {
         .stream(interaction("hi"), None)
         .expect("the model stream starts");
 
-    let mut driven =
-        valtron::execute(ModelDrive { stream }, None).expect("the valtron task runs");
+    let mut driven = valtron::execute(ModelDrive { stream }, None).expect("the valtron task runs");
     let mut text = String::new();
     let mut output = None;
     for _ in 0..4000 {
@@ -265,7 +264,10 @@ async fn sse_coverage_valtron_task_reads_the_model_sse_stream() {
 
     restore_fetch();
     let text = output.expect("the valtron task must complete, not stay parked");
-    assert_eq!(text, "Hello world", "the valtron consumer reads every delta");
+    assert_eq!(
+        text, "Hello world",
+        "the valtron consumer reads every delta"
+    );
 }
 
 /// The same provider stream, collected by a task on the valtron executor.

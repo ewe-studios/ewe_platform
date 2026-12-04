@@ -17,8 +17,8 @@
 //! while it waits: that absence of a poll loop is the proof that it does not
 //! spin.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use foundation_core::valtron::{Stream, WakeResult, WakeableStream};
 use foundation_netio::event_source::{Event, ParseResult};
