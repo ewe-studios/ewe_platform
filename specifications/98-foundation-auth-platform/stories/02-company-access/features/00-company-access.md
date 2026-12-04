@@ -268,6 +268,9 @@ pub trait TenantRoleService {
 ### `tests/protocol_drivers/company_access.rs`
 
 ```rust
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::company_access::*;
 
 pub trait TenantRoleProtocol: TenantRoleService {
@@ -277,8 +280,180 @@ pub trait TenantRoleProtocol: TenantRoleService {
     fn make_owner_transfer_fail(&mut self, tenant: TenantId, account: AccountId);
 }
 
-// AcmeTenantRoleDriver implements TenantRoleService and TenantRoleProtocol.
-// It creates each named tenant and account through an alias unique in the run.
+fn alias(name: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{name}-{suffix}")
+}
+
+/// The concrete protocol driver. It owns the ready world and translates each
+/// role name to an alias unique in the run.
+pub struct AcmeTenantRoleDriver {
+    super_admin: AccountId,
+    tenants: BTreeMap<String, TenantId>,
+    accounts: BTreeMap<String, AccountId>,
+    roles: BTreeMap<(TenantId, AccountId), Vec<Role>>,
+    owners: BTreeMap<TenantId, AccountId>,
+    failed_transfers: Vec<(TenantId, AccountId)>,
+}
+
+impl AcmeTenantRoleDriver {
+    pub fn new() -> Self {
+        let tenants = ["Acme", "Beta"]
+            .into_iter()
+            .map(|name| (name.to_owned(), TenantId::new(&alias(name))))
+            .collect::<BTreeMap<_, _>>();
+        let accounts = ["SuperAdmin", "Sam", "Alex"]
+            .into_iter()
+            .map(|name| (name.to_owned(), AccountId::new(&alias(name))))
+            .collect::<BTreeMap<_, _>>();
+
+        let acme = tenants["Acme"].clone();
+        let mut roles = BTreeMap::new();
+        for name in ["Sam", "Alex"] {
+            roles.insert(
+                (acme.clone(), accounts[name].clone()),
+                vec![Role::OrdinaryMember],
+            );
+        }
+
+        Self {
+            super_admin: accounts["SuperAdmin"].clone(),
+            tenants,
+            accounts,
+            roles,
+            owners: BTreeMap::new(),
+            failed_transfers: Vec::new(),
+        }
+    }
+
+    fn roles_of(&self, tenant: TenantId, account: AccountId) -> Vec<Role> {
+        self.roles
+            .get(&(tenant, account))
+            .cloned()
+            .unwrap_or_default()
+    }
+}
+
+impl TenantRoleService for AcmeTenantRoleDriver {
+    fn appoint_tenant_owner(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        account: AccountId,
+    ) -> Result<(), RoleError> {
+        if actor != self.super_admin {
+            return Err(RoleError::NotAuthorized);
+        }
+        if self.owners.contains_key(&tenant) {
+            return Err(RoleError::OwnerAlreadyExists);
+        }
+        self.owners.insert(tenant.clone(), account.clone());
+        let roles = self.roles.entry((tenant, account)).or_default();
+        roles.clear();
+        roles.push(Role::TenantOwner);
+        Ok(())
+    }
+
+    fn transfer_tenant_owner(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        from: AccountId,
+        to: AccountId,
+    ) -> Result<(), RoleError> {
+        if actor != self.super_admin {
+            return Err(RoleError::NotAuthorized);
+        }
+        if self.owners.get(&tenant) != Some(&from) {
+            return Err(RoleError::NotAuthorized);
+        }
+        if self.failed_transfers.contains(&(tenant.clone(), to.clone())) {
+            return Err(RoleError::TransferFailed);
+        }
+        self.owners.insert(tenant.clone(), to.clone());
+        self.roles.insert((tenant.clone(), from), vec![Role::OrdinaryMember]);
+        self.roles.insert((tenant, to), vec![Role::TenantOwner]);
+        Ok(())
+    }
+
+    fn grant_role(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        account: AccountId,
+        role: Role,
+    ) -> Result<(), RoleError> {
+        if actor != self.super_admin {
+            return Err(RoleError::NotAuthorized);
+        }
+        let roles = self.roles.entry((tenant, account)).or_default();
+        if !roles.contains(&role) {
+            roles.push(role);
+        }
+        Ok(())
+    }
+
+    fn remove_role(
+        &mut self,
+        actor: AccountId,
+        tenant: TenantId,
+        account: AccountId,
+        role: Role,
+    ) -> Result<(), RoleError> {
+        if actor != self.super_admin {
+            return Err(RoleError::NotAuthorized);
+        }
+        if let Some(roles) = self.roles.get_mut(&(tenant, account)) {
+            roles.retain(|held| *held != role);
+        }
+        Ok(())
+    }
+
+    fn tenant_owner(&self, tenant: TenantId) -> Option<AccountId> {
+        self.owners.get(&tenant).cloned()
+    }
+
+    fn has_role(&self, tenant: TenantId, account: AccountId, role: Role) -> bool {
+        self.roles_of(tenant, account).contains(&role)
+    }
+
+    fn policies_of(&self, tenant: TenantId, account: AccountId) -> Vec<TenantPolicy> {
+        let roles = self.roles_of(tenant, account);
+        let mut policies = Vec::new();
+        if roles.contains(&Role::TenantOwner) {
+            policies.push(TenantPolicy::Owner);
+        }
+        if roles
+            .iter()
+            .any(|role| matches!(role, Role::TenantOwner | Role::Administrator))
+        {
+            policies.push(TenantPolicy::Administration);
+        }
+        if !roles.is_empty() {
+            policies.push(TenantPolicy::Membership);
+        }
+        policies
+    }
+}
+
+impl TenantRoleProtocol for AcmeTenantRoleDriver {
+    fn super_admin(&self) -> AccountId {
+        self.super_admin.clone()
+    }
+
+    fn tenant(&self, name: &str) -> TenantId {
+        self.tenants[name].clone()
+    }
+
+    fn account(&self, name: &str) -> AccountId {
+        self.accounts[name].clone()
+    }
+
+    fn make_owner_transfer_fail(&mut self, tenant: TenantId, account: AccountId) {
+        self.failed_transfers.push((tenant, account));
+    }
+}
 ```
 
 ### `tests/protocol_drivers/mod.rs`

@@ -341,9 +341,12 @@ pub trait IdentityProvider {
 ### `tests/protocol_drivers/accept_company_invitation.rs`
 
 ```rust
-use crate::accept_company_invitation::{
-    AccountId, EmailAddress, InvitationId, InvitationMail, InvitationService, ServiceId, TenantId,
-};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::accept_company_invitation::*;
+use crate::stubs::identity_provider::IdentityProviderStub;
+use crate::stubs::mail::MailStub;
 
 pub trait InvitationProtocol: InvitationService {
     fn tenant(&self, name: &str) -> TenantId;
@@ -355,8 +358,255 @@ pub trait InvitationProtocol: InvitationService {
     fn set_google_email(&mut self, email: &str);
 }
 
-// AcmeInvitationDriver implements InvitationService and InvitationProtocol.
-// It creates each named tenant, account, mailbox, and invitation through an alias unique in the run.
+fn alias(name: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{name}-{suffix}")
+}
+
+/// The concrete protocol driver. It owns the ready world and translates each
+/// role name to an alias unique in the run.
+pub struct AcmeInvitationDriver {
+    tenants: BTreeMap<String, TenantId>,
+    accounts: BTreeMap<String, AccountId>,
+    emails: BTreeMap<String, EmailAddress>,
+    invitations: BTreeMap<String, InvitationId>,
+    invitation_roles: BTreeMap<InvitationId, Role>,
+    invitation_states: BTreeMap<InvitationId, InvitationState>,
+    account_states: BTreeMap<AccountId, AccountState>,
+    memberships: BTreeMap<(TenantId, AccountId), Vec<Role>>,
+    linked: BTreeMap<(TenantId, AccountId), Vec<LinkedMethod>>,
+    suspended: Vec<TenantId>,
+    services: BTreeMap<String, ServiceId>,
+    accepted_role: Option<Role>,
+    mail: MailStub,
+    identity: IdentityProviderStub,
+}
+
+impl AcmeInvitationDriver {
+    pub fn new() -> Self {
+        let tenants = ["Acme", "Beta", "CentralAdmin"]
+            .into_iter()
+            .map(|name| (name.to_owned(), TenantId::new(&alias(name))))
+            .collect::<BTreeMap<_, _>>();
+        let accounts = ["Alex", "Sam"]
+            .into_iter()
+            .map(|name| (name.to_owned(), AccountId::new(&alias(name))))
+            .collect::<BTreeMap<_, _>>();
+        let services = ["acme-app", "beta", "central-admin"]
+            .into_iter()
+            .map(|name| (name.to_owned(), ServiceId::new(&alias(name))))
+            .collect::<BTreeMap<_, _>>();
+
+        let acme = tenants["Acme"].clone();
+        let alex = accounts["Alex"].clone();
+        let sam = accounts["Sam"].clone();
+
+        let mailbox = EmailAddress::new(&alias("alex"));
+        let emails = BTreeMap::from([
+            ("Alex".to_owned(), mailbox.clone()),
+            ("alex@example.com".to_owned(), mailbox),
+        ]);
+
+        let member = InvitationId::new(&alias("member"));
+        let admin = InvitationId::new(&alias("admin"));
+        let invitations = BTreeMap::from([
+            ("member".to_owned(), member.clone()),
+            ("admin".to_owned(), admin.clone()),
+        ]);
+        let invitation_roles = BTreeMap::from([
+            (member.clone(), Role::OrdinaryMember),
+            (admin.clone(), Role::Administrator),
+        ]);
+        let invitation_states = BTreeMap::from([
+            (member, InvitationState::Pending),
+            (admin, InvitationState::Pending),
+        ]);
+
+        let account_states = BTreeMap::from([
+            (alex.clone(), AccountState::Inactive),
+            (sam.clone(), AccountState::Active),
+        ]);
+        let memberships = BTreeMap::from([(
+            (acme.clone(), sam.clone()),
+            vec![Role::TenantOwner],
+        )]);
+
+        Self {
+            tenants,
+            accounts,
+            emails,
+            invitations,
+            invitation_roles,
+            invitation_states,
+            account_states,
+            memberships,
+            linked: BTreeMap::new(),
+            suspended: Vec::new(),
+            services,
+            accepted_role: None,
+            mail: MailStub::default(),
+            identity: IdentityProviderStub::default(),
+        }
+    }
+
+    fn accept(&mut self, invitation: InvitationId) {
+        self.invitation_states
+            .insert(invitation.clone(), InvitationState::Accepted);
+        self.accepted_role = self.invitation_roles.get(&invitation).copied();
+    }
+
+    fn can_view(&self, tenant: &TenantId, actor: &AccountId) -> bool {
+        self.memberships
+            .get(&(tenant.clone(), actor.clone()))
+            .is_some_and(|roles| {
+                roles.contains(&Role::TenantOwner) || roles.contains(&Role::Administrator)
+            })
+    }
+}
+
+impl InvitationService for AcmeInvitationDriver {
+    fn accept_invitation(
+        &mut self,
+        invitation: InvitationId,
+        _proof: MailboxProof,
+    ) -> Result<(), InvitationError> {
+        self.accept(invitation);
+        Ok(())
+    }
+
+    fn request_acceptance(
+        &mut self,
+        invitation: InvitationId,
+        proof: Option<MailboxProof>,
+    ) -> Result<(), InvitationError> {
+        let proof = proof.ok_or(InvitationError::MailboxProofRequired)?;
+        self.accept_invitation(invitation, proof)
+    }
+
+    fn invitation_state(&self, invitation: InvitationId) -> InvitationState {
+        self.invitation_states
+            .get(&invitation)
+            .copied()
+            .unwrap_or(InvitationState::Pending)
+    }
+
+    fn invitation_role(&self, invitation: InvitationId) -> Role {
+        self.invitation_roles
+            .get(&invitation)
+            .copied()
+            .unwrap_or(Role::OrdinaryMember)
+    }
+
+    fn account_state(&self, account: AccountId) -> AccountState {
+        self.account_states
+            .get(&account)
+            .copied()
+            .unwrap_or(AccountState::Inactive)
+    }
+
+    fn has_membership(&self, tenant: TenantId, account: AccountId, role: Role) -> bool {
+        self.memberships
+            .get(&(tenant, account))
+            .is_some_and(|roles| roles.contains(&role))
+    }
+
+    fn complete_sign_in_setup(
+        &mut self,
+        account: AccountId,
+        method: SignInMethod,
+    ) -> Result<(), InvitationError> {
+        let role = self.accepted_role.ok_or(InvitationError::NotAuthorized)?;
+        let acme = self.tenants["Acme"].clone();
+        self.account_states.insert(account.clone(), AccountState::Active);
+        self.memberships
+            .entry((acme.clone(), account.clone()))
+            .or_default()
+            .push(role);
+
+        let linked = self.linked.entry((acme, account)).or_default();
+        match method {
+            SignInMethod::Password(_) => linked.push(LinkedMethod::UsernamePassword),
+            SignInMethod::Google => {
+                self.identity.set_email("google", "alex@example.test");
+                linked.push(LinkedMethod::Google);
+            }
+        }
+        Ok(())
+    }
+
+    fn view_linked_methods(
+        &self,
+        tenant: TenantId,
+        actor: AccountId,
+        member: AccountId,
+    ) -> Result<Vec<LinkedMethod>, InvitationError> {
+        if !self.can_view(&tenant, &actor) {
+            return Err(InvitationError::NotAuthorized);
+        }
+        Ok(self
+            .linked
+            .get(&(tenant, member))
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn request_access(
+        &self,
+        tenant: TenantId,
+        account: AccountId,
+        _service: ServiceId,
+    ) -> AccessDecision {
+        if self.suspended.contains(&tenant) {
+            return AccessDecision::Denied;
+        }
+        if self
+            .memberships
+            .get(&(tenant, account))
+            .is_some_and(|roles| !roles.is_empty())
+        {
+            AccessDecision::Allowed
+        } else {
+            AccessDecision::Denied
+        }
+    }
+
+    fn suspend_tenant(&mut self, tenant: TenantId) {
+        if !self.suspended.contains(&tenant) {
+            self.suspended.push(tenant);
+        }
+    }
+}
+
+impl InvitationProtocol for AcmeInvitationDriver {
+    fn tenant(&self, name: &str) -> TenantId {
+        self.tenants[name].clone()
+    }
+
+    fn account(&self, name: &str) -> AccountId {
+        self.accounts[name].clone()
+    }
+
+    fn email(&self, name: &str) -> EmailAddress {
+        self.emails[name].clone()
+    }
+
+    fn invitation(&self, name: &str) -> InvitationId {
+        self.invitations[name].clone()
+    }
+
+    fn service(&self, name: &str) -> ServiceId {
+        self.services[name].clone()
+    }
+
+    fn sent_mail(&self) -> Vec<InvitationMail> {
+        self.mail.sent().to_vec()
+    }
+
+    fn set_google_email(&mut self, email: &str) {
+        self.identity.set_email("google", email);
+    }
+}
 ```
 
 ### `tests/protocol_drivers/mod.rs`

@@ -82,3 +82,5 @@ An error type uses `derive_more::{Display, Error}`. Each variant has a `#[displa
 A step used by two scenarios lives in the shared layer. A scenario keeps a local DSL to show its own steps. The local DSL calls the shared steps.
 
 The executable examples name roles. The protocol driver maps each role to an alias unique in the run. External systems have a port in `src/` and a stub in `tests/stubs/`.
+
+Each feature has a concrete protocol driver in the example. The driver owns the ready world, maps each name to an alias, and uses the stub for the external system.

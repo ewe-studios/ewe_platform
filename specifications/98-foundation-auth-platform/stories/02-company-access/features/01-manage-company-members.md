@@ -273,9 +273,10 @@ pub trait MailSender {
 ### `tests/protocol_drivers/manage_company_members.rs`
 
 ```rust
-use crate::manage_company_members::{
-    AccountId, EmailAddress, InvitationMail, MemberManagementService, TenantId,
-};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::manage_company_members::*;
 
 pub trait MemberManagementProtocol: MemberManagementService {
     fn tenant(&self, name: &str) -> TenantId;
@@ -284,8 +285,173 @@ pub trait MemberManagementProtocol: MemberManagementService {
     fn sent_mail(&self) -> Vec<InvitationMail>;
 }
 
-// AcmeMemberManagementDriver implements MemberManagementService and MemberManagementProtocol.
-// It creates each named tenant, account, and mailbox through an alias unique in the run.
+fn alias(name: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{name}-{suffix}")
+}
+
+/// The concrete protocol driver. It owns the ready world and translates each
+/// role name to an alias unique in the run.
+pub struct AcmeMemberManagementDriver {
+    tenants: BTreeMap<String, TenantId>,
+    accounts: BTreeMap<String, AccountId>,
+    emails: BTreeMap<String, EmailAddress>,
+    roles: BTreeMap<(TenantId, AccountId), Vec<Role>>,
+    invitations: BTreeMap<TenantId, Vec<Invitation>>,
+    linked: BTreeMap<(TenantId, AccountId), Vec<LinkedMethod>>,
+    mail: MailStub,
+}
+
+impl AcmeMemberManagementDriver {
+    pub fn new() -> Self {
+        let tenants = ["Acme", "Beta"]
+            .into_iter()
+            .map(|name| (name.to_owned(), TenantId::new(&alias(name))))
+            .collect::<BTreeMap<_, _>>();
+        let accounts = [
+            "SamAdmin",
+            "SamOwner",
+            "SamMember",
+            "SamFormer",
+            "SamBetaAdmin",
+            "SamBetaOwner",
+            "Alex",
+        ]
+        .into_iter()
+        .map(|name| (name.to_owned(), AccountId::new(&alias(name))))
+        .collect::<BTreeMap<_, _>>();
+
+        let acme = tenants["Acme"].clone();
+        let beta = tenants["Beta"].clone();
+        let mut roles = BTreeMap::new();
+        for (name, tenant, role) in [
+            ("SamAdmin", &acme, Role::Administrator),
+            ("SamOwner", &acme, Role::TenantOwner),
+            ("Alex", &acme, Role::OrdinaryMember),
+            ("SamMember", &acme, Role::OrdinaryMember),
+            ("SamBetaAdmin", &beta, Role::Administrator),
+            ("SamBetaOwner", &beta, Role::TenantOwner),
+        ] {
+            roles.insert((tenant.clone(), accounts[name].clone()), vec![role]);
+        }
+
+        let mailbox = EmailAddress::new(&alias("alex"));
+        let emails = BTreeMap::from([
+            ("Alex".to_owned(), mailbox.clone()),
+            ("alex@example.com".to_owned(), mailbox),
+        ]);
+        let mut linked = BTreeMap::new();
+        linked.insert(
+            (acme.clone(), accounts["Alex"].clone()),
+            vec![LinkedMethod::UsernamePassword],
+        );
+
+        Self {
+            tenants,
+            accounts,
+            emails,
+            roles,
+            invitations: BTreeMap::new(),
+            linked,
+            mail: MailStub::default(),
+        }
+    }
+
+    fn roles_of(&self, tenant: &TenantId, account: &AccountId) -> &[Role] {
+        self.roles
+            .get(&(tenant.clone(), account.clone()))
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    fn can_manage(&self, tenant: &TenantId, actor: &AccountId) -> bool {
+        let roles = self.roles_of(tenant, actor);
+        roles.contains(&Role::TenantOwner) || roles.contains(&Role::Administrator)
+    }
+}
+
+impl MemberManagementService for AcmeMemberManagementDriver {
+    fn invite_member(
+        &mut self,
+        tenant: TenantId,
+        actor: AccountId,
+        recipient: EmailAddress,
+        role: Option<Role>,
+    ) -> Result<Invitation, MemberError> {
+        if !self.can_manage(&tenant, &actor) {
+            return Err(MemberError::NotAuthorized);
+        }
+
+        let target = role.unwrap_or(Role::OrdinaryMember);
+        if target == Role::TenantOwner {
+            return Err(MemberError::NotAuthorized);
+        }
+
+        let roles = self.roles_of(&tenant, &actor);
+        let is_owner = roles.contains(&Role::TenantOwner);
+        if !is_owner && target != Role::OrdinaryMember {
+            return Err(MemberError::NotAuthorized);
+        }
+
+        let invitation = Invitation {
+            tenant: tenant.clone(),
+            recipient: recipient.clone(),
+            role: target,
+        };
+        self.invitations
+            .entry(tenant)
+            .or_default()
+            .push(invitation.clone());
+        self.mail.send(InvitationMail {
+            recipient,
+            role: target,
+        });
+        Ok(invitation)
+    }
+
+    fn view_linked_methods(
+        &self,
+        tenant: TenantId,
+        actor: AccountId,
+        member: AccountId,
+    ) -> Result<Vec<LinkedMethod>, MemberError> {
+        if !self.can_manage(&tenant, &actor) {
+            return Err(MemberError::NotAuthorized);
+        }
+        Ok(self
+            .linked
+            .get(&(tenant, member))
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn invitations(&self, tenant: TenantId) -> Vec<Invitation> {
+        self.invitations.get(&tenant).cloned().unwrap_or_default()
+    }
+
+    fn has_membership(&self, tenant: TenantId, account: AccountId, role: Role) -> bool {
+        self.roles_of(&tenant, &account).contains(&role)
+    }
+}
+
+impl MemberManagementProtocol for AcmeMemberManagementDriver {
+    fn tenant(&self, name: &str) -> TenantId {
+        self.tenants[name].clone()
+    }
+
+    fn account(&self, name: &str) -> AccountId {
+        self.accounts[name].clone()
+    }
+
+    fn email(&self, name: &str) -> EmailAddress {
+        self.emails[name].clone()
+    }
+
+    fn sent_mail(&self) -> Vec<InvitationMail> {
+        self.mail.sent().to_vec()
+    }
+}
 ```
 
 ### `tests/protocol_drivers/mod.rs`

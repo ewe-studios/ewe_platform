@@ -260,7 +260,10 @@ pub trait IdentityProvider {
 ### `tests/protocol_drivers/application_sign_in.rs`
 
 ```rust
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::application_sign_in::*;
+use crate::stubs::identity_provider::IdentityProviderStub;
 
 pub enum Actor {
     Alex,
@@ -283,8 +286,102 @@ pub trait AppSignInProtocol {
     fn change_google_email(&mut self, actor: Actor, email: &str);
 }
 
-// AcmeAppSignInDriver implements AppSignInService and AppSignInProtocol.
-// Each protocol method maps Actor to the production UserId.
+fn alias(name: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{name}-{suffix}")
+}
+
+/// The concrete protocol driver. It owns the app session and the account.
+pub struct AcmeAppSignInDriver {
+    account: Account,
+    signed_in: bool,
+    pending_report: Option<Report>,
+    google_email: String,
+    identity: IdentityProviderStub,
+}
+
+impl AcmeAppSignInDriver {
+    pub fn new() -> Self {
+        let alias = alias("alex");
+        let account = Account {
+            tenant: TenantId::new(&alias("acme")),
+            id: AccountId::new(&alias),
+        };
+        let mut identity = IdentityProviderStub::default();
+        identity.set_email("google", "alex@example.test");
+        Self {
+            account,
+            signed_in: false,
+            pending_report: None,
+            google_email: "alex@example.test".to_owned(),
+            identity,
+        }
+    }
+}
+
+impl AppSignInService for AcmeAppSignInDriver {
+    fn sign_in(&mut self, _user: UserId, method: SignInMethod) -> SignInOutcome {
+        match method {
+            SignInMethod::Unconfirmed => return SignInOutcome::Refused,
+            SignInMethod::Google => {
+                if self.identity.verify("google").is_none() {
+                    return SignInOutcome::Refused;
+                }
+            }
+            SignInMethod::Linked => {}
+        }
+
+        let requested_report = self.pending_report.take();
+        self.signed_in = true;
+        SignInOutcome::SignedIn {
+            account: self.account.clone(),
+            requested_report,
+        }
+    }
+
+    fn read_report(&mut self, _user: UserId, report: Report) -> ReportOutcome {
+        if !self.signed_in {
+            self.pending_report = Some(report);
+            return ReportOutcome::SignInRequired;
+        }
+        match report {
+            Report::Sales => ReportOutcome::Report(Report::Sales),
+            Report::Payroll => ReportOutcome::Denied,
+        }
+    }
+
+    fn can_read_report(&self, _account: Account, report: Report) -> bool {
+        matches!(report, Report::Sales)
+    }
+}
+
+impl AppSignInProtocol for AcmeAppSignInDriver {
+    fn account(&self, _name: &str) -> Account {
+        self.account.clone()
+    }
+
+    fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome {
+        <Self as AppSignInService>::sign_in(self, actor.user(), method)
+    }
+
+    fn read_report(&mut self, actor: Actor, report: Report) -> ReportOutcome {
+        <Self as AppSignInService>::read_report(self, actor.user(), report)
+    }
+
+    fn can_read_report(&self, account: Account, report: Report) -> bool {
+        <Self as AppSignInService>::can_read_report(self, account, report)
+    }
+
+    fn expire_sign_in(&mut self, _actor: Actor) {
+        self.signed_in = false;
+    }
+
+    fn change_google_email(&mut self, _actor: Actor, email: &str) {
+        self.google_email = email.to_owned();
+        self.identity.set_email("google", email);
+    }
+}
 ```
 
 ### `tests/protocol_drivers/mod.rs`

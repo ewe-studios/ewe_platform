@@ -199,7 +199,10 @@ pub trait IdentityProvider {
 ### `tests/protocol_drivers/company_account_boundaries.rs`
 
 ```rust
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::company_account_boundaries::*;
+use crate::stubs::identity_provider::IdentityProviderStub;
 
 pub enum Actor {
     Alex,
@@ -218,8 +221,58 @@ pub trait AppAccessProtocol {
     fn enter_app(&mut self, actor: Actor, app: App) -> AccessDecision;
 }
 
-// AcmeAppAccessDriver implements AppAccessService and AppAccessProtocol.
-// Each protocol method maps Actor to the production UserId.
+fn alias(name: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{name}-{suffix}")
+}
+
+/// The concrete protocol driver. It owns the Acme account and the app session.
+pub struct AcmeAppAccessDriver {
+    account: Account,
+    signed_in: bool,
+    identity: IdentityProviderStub,
+}
+
+impl AcmeAppAccessDriver {
+    pub fn new() -> Self {
+        let mut identity = IdentityProviderStub::default();
+        identity.set_email("google", "alex@example.test");
+        Self {
+            account: Account(alias("acme-account")),
+            signed_in: false,
+            identity,
+        }
+    }
+}
+
+impl AppAccessService for AcmeAppAccessDriver {
+    fn sign_in(&mut self, _user: UserId, method: SignInMethod) -> SignInOutcome {
+        match method {
+            SignInMethod::AcmeSignIn => {
+                self.signed_in = true;
+                SignInOutcome::SignedIn(self.account.clone())
+            }
+            SignInMethod::Unlinked => SignInOutcome::Refused,
+        }
+    }
+
+    fn enter_app(&mut self, _user: UserId, app: App) -> AccessDecision {
+        match app {
+            App::Beta | App::CentralAdministration => AccessDecision::Denied,
+        }
+    }
+}
+
+impl AppAccessProtocol for AcmeAppAccessDriver {
+    fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome {
+        <Self as AppAccessService>::sign_in(self, actor.user(), method)
+    }
+
+    fn enter_app(&mut self, actor: Actor, app: App) -> AccessDecision {
+        <Self as AppAccessService>::enter_app(self, actor.user(), app)
+    }
+}
 ```
 
 ### `tests/protocol_drivers/mod.rs`

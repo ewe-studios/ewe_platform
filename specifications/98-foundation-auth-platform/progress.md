@@ -27,6 +27,8 @@ The [discovery records](discovery/index.md) preserve earlier decisions about acc
 
 The executable examples use per-run aliases. External systems have a port in `src/` and a stub in `tests/stubs/`.
 
+The six feature documents show concrete protocol drivers. Each driver owns its ready world and maps role names to aliases.
+
 ## Next
 
 - Issue #1549 tracks the per-crate feature configuration. Each crate must run every feature flag. The configuration isolates features that fail together or are mutually exclusive. The current `[defaults]` setting runs every combination for every package.
