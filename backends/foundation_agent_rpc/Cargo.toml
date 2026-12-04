@@ -27,7 +27,7 @@ foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20",
 # caller lookup. It depends on `foundation_auth`; the RPC crate does not.
 foundation_connectrpc_auth = { path = "../foundation_connectrpc_auth", version = "0.0.2" }
 # The listener (h1 + h2c, TLS) and the client/TLS plumbing.
-foundation_http = { path = "../foundation_http", version = "0.0.18", default-features = false, optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, optional = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, optional = true }
 # Entropy for bootstrap secrets (the cross-platform substrate).
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }

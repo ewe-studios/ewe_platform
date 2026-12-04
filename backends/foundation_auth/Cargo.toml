@@ -17,7 +17,7 @@ foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_infracore = { workspace = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }
 foundation_db = { workspace = true }
-foundation_http = { path = "../foundation_http", version = "0.0.18", optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", optional = true }
 # `crypto-chacha` gives the key store its sealed-blob cipher.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["crypto-chacha"] }
