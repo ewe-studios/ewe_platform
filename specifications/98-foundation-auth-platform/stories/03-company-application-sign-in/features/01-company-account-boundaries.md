@@ -125,7 +125,7 @@ The driver starts a ready system. Alex is signed in to Acme and has no Beta memb
 An unlinked sign-in method reports Alex's Acme email address.
 
 ```rust
-use ewe_specs::{specification, when};
+use ewe_specs::{specification, scenario};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Actor {
@@ -177,21 +177,21 @@ where
         Self { driver }
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_cannot_use_the_acme_sign_in_to_enter_beta(&mut self) {
         let decision = self.driver.enter_app(Actor::Alex, App::Beta);
 
         assert_eq!(decision, AccessDecision::Denied);
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_cannot_enter_acme_with_an_unlinked_method(&mut self) {
         let outcome = self.driver.sign_in(Actor::Alex, SignInMethod::Unlinked);
 
         assert_eq!(outcome, SignInOutcome::Refused);
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_cannot_use_the_acme_sign_in_to_enter_the_central_administration_app(
         &mut self,
     ) {
