@@ -84,7 +84,7 @@ foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 foundation_core = { path = "../foundation_core", version = "0.0.27" }
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", optional = true }
-which = { version = "7", optional = true }
+which = { version = "8", optional = true }
 base64 = "0.22"
 bytes = "1"
 tracing = "0.1"

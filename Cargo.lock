@@ -6486,7 +6486,7 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
- "which 7.0.3",
+ "which 8.0.5",
  "whoami",
  "xz2",
 ]
@@ -7243,7 +7243,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-bindgen-test-macro",
  "web-sys",
- "which 7.0.3",
+ "which 8.0.5",
 ]
 
 [[package]]
@@ -7298,7 +7298,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tracing-test",
- "which 7.0.3",
+ "which 8.0.5",
 ]
 
 [[package]]
@@ -18961,6 +18961,9 @@ name = "which"
 version = "8.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f3ef584124b911bcc3875c2f1472e80f24361ceb789bd1c62b3e9a3df9ff43c"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "whoami"
