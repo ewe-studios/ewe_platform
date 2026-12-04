@@ -16,8 +16,10 @@ crate-type = ["rlib", "cdylib"]
 # The shared context (Ctx, Clock) on every target.
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # Seed -> key derivation (decision 03: HKDF-BLAKE2s).
-hkdf = "0.12"
-blake2 = "0.10"
+hkdf = "0.13"
+# hkdf 0.13 uses digest 0.11, so the direct BLAKE2s uses blake2 0.11.
+# foundation_boringtun keeps blake2 0.10 (root rule 17).
+blake2 = "0.11"
 getrandom = { version = "0.2", features = ["std"] }
 base64 = "0.22"
 hex = { workspace = true }

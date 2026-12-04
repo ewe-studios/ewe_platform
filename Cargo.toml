@@ -150,7 +150,9 @@ foundation_browser = { path = "backends/foundation_browser", version = "0.0.10" 
 foundation_testbed = { path = "backends/foundation_testbed", default-features = false }
 trybuild = "1.0.125"
 hex = "0.4.3"
-# BoringTun uses SimpleHmac with blake2 0.10. The upstream hkdf 0.12 also needs hmac 0.12.
+# The foundation_keychain Bitwarden test uses hmac 0.12 with the digest-0.10
+# sha2. The workspace uses hmac 0.13. The two majors are recorded here
+# (root rule 17).
 hmac = "0.13.0"
 # The upstream scrypt library requires pbkdf2 0.12.
 pbkdf2 = "0.13.0"
