@@ -301,7 +301,7 @@ impl Job {
                     }
                 }
             }
-            Phase::Verify(mut download) => {
+            Phase::Verify(download) => {
                 download.finish()?;
                 match self.spec.kind {
                     ArtifactKind::File => {

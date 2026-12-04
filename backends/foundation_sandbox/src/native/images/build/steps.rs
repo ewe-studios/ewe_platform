@@ -746,6 +746,8 @@ pub async fn download(
             }
         }
     }
+    // `finish` consumes the download and closes the file handle before the
+    // rename. An open handle blocks a rename on Windows.
     if let Err(error) = download.finish() {
         let _ = context.fs.remove_file(&temporary);
         return Err(error);

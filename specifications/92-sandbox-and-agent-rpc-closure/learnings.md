@@ -966,3 +966,13 @@ drives the future and its `wake` reaches the same consumer. A detached
   (18 storage, 9 container running) before the create was driven in-request, and zero after.
   The reproduction confirms the rule: the `mixed` mode, where another object first polls the
   fetch, fails; the `started` mode, where the owner first polls it, passes (#1515).
+- **Windows refuses a directory rename while a file in it is open.** The artifact store
+  renamed the temporary directory after `Download::finish`. `finish` checked the hash but
+  left the writer open. Unix allows the rename. Windows returns `Access is denied (os error
+  5)`. Make `finish` consume the download, so the writer drops first (#1539).
+- **A guest path must not use the host path type.** `Path::push` adds `\` on Windows. A
+  guest path is a POSIX path on every host. Split the parts on `/` and join them with `/`
+  (#1540).
+- **A `cfg(unix)` constructor needs a non-Unix twin when a binary builds everywhere.** The
+  `cli` feature builds `agent-sandbox` on Windows, and the binary calls
+  `SandboxHost::native` (#1541).
