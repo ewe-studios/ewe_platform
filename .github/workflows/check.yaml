@@ -360,7 +360,7 @@ jobs:
         # Spec 88 T8. The task installs `chrome-headless-shell` into this
         # directory; later runs restore it instead of downloading it again.
         if: matrix.package == 'wasm-tests'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/foundation/chromium
           key: chromium-${{ runner.os }}-157.0.8103.51
@@ -1001,7 +1001,7 @@ jobs:
           node-version: "24.21.0"
 
       - name: Cache the npm downloads
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           # The script holds the suite versions, so a version change refreshes
