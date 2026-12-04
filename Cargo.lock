@@ -101,7 +101,7 @@ dependencies = [
  "chacha20poly1305",
  "cipher 0.4.4",
  "cookie-factory",
- "hkdf",
+ "hkdf 0.12.4",
  "hmac 0.12.1",
  "hpke",
  "i18n-embed",
@@ -131,7 +131,7 @@ dependencies = [
  "bech32",
  "chacha20poly1305",
  "cookie-factory",
- "hkdf",
+ "hkdf 0.12.4",
  "hpke",
  "io_tee",
  "nom 8.0.0",
@@ -383,7 +383,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c3610892ee6e0cbce8ae2700349fcf8f98adb0dbfbee85aec3c9179d29cc072"
 dependencies = [
  "base64ct",
- "blake2",
+ "blake2 0.10.6",
  "cpufeatures 0.2.17",
  "password-hash",
 ]
@@ -929,9 +929,9 @@ dependencies = [
 
 [[package]]
 name = "aws-lc-rs"
-version = "1.18.2"
+version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "faac5829c2b74c28f830747e7818ccfb684261b5f48a1118b1e2a13d36dfab13"
+checksum = "048006790404103c488e6c5616b3e7e702a71292aadda08e8f7698a9e0d2eb53"
 dependencies = [
  "aws-lc-sys",
  "untrusted 0.7.1",
@@ -940,9 +940,9 @@ dependencies = [
 
 [[package]]
 name = "aws-lc-sys"
-version = "0.46.0"
+version = "0.47.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1622d8446a2d4b2ce0c7eefc73dd43a99779028d5ee5c2dd8073a658ba8a2bc"
+checksum = "8bfbe32ac36b3c428696ce315464181bc4029d689fd58e3f2a4e58c252242f52"
 dependencies = [
  "cc",
  "cmake",
@@ -1237,7 +1237,7 @@ dependencies = [
  "bitflags 2.13.1",
  "cexpr",
  "clang-sys",
- "itertools 0.12.1",
+ "itertools 0.10.5",
  "lazy_static",
  "lazycell",
  "log",
@@ -1397,6 +1397,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "46502ad458c9a52b69d4d4d32775c788b7a1b85e8bc9d482d92250fc0e3f8efe"
 dependencies = [
  "digest 0.10.7",
+]
+
+[[package]]
+name = "blake2"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b5d4d889834ee8ecfc0f8426ad30faf7cdcb10f741a8e6d7224d95325479f6f"
+dependencies = [
+ "digest 0.11.3",
 ]
 
 [[package]]
@@ -4260,7 +4269,7 @@ dependencies = [
  "ff",
  "generic-array",
  "group",
- "hkdf",
+ "hkdf 0.12.4",
  "pem-rfc7468",
  "pkcs8 0.10.2",
  "rand_core 0.6.4",
@@ -5074,8 +5083,8 @@ dependencies = [
  "futures-lite",
  "js-sys",
  "loom",
- "prost 0.12.6",
- "prost-types 0.12.6",
+ "prost 0.14.1",
+ "prost-types",
  "qrcode",
  "ring",
  "serde",
@@ -5247,7 +5256,7 @@ version = "0.7.2"
 dependencies = [
  "aead",
  "base64 0.22.1",
- "blake2",
+ "blake2 0.10.6",
  "chacha20poly1305",
  "criterion 0.8.2",
  "etherparse",
@@ -6073,8 +6082,8 @@ dependencies = [
  "futures",
  "futures-lite",
  "libc",
- "prost 0.12.6",
- "prost-types 0.12.6",
+ "prost 0.14.1",
+ "prost-types",
  "serde",
  "serde_json",
  "serial_test",
@@ -6103,9 +6112,9 @@ name = "foundation_connectrpc_codegen"
 version = "0.0.7"
 dependencies = [
  "buffa-build",
- "prost 0.12.6",
+ "prost 0.14.1",
  "prost-build",
- "prost-types 0.12.6",
+ "prost-types",
  "tempfile",
 ]
 
@@ -6368,8 +6377,8 @@ dependencies = [
  "foundation_sshkit",
  "futures",
  "futures-lite",
- "prost 0.12.6",
- "prost-types 0.12.6",
+ "prost 0.14.1",
+ "prost-types",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -6680,7 +6689,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_http",
  "foundation_netio",
- "hkdf",
+ "hkdf 0.13.0",
  "hmac 0.12.1",
  "pbkdf2 0.13.0",
  "rmp-serde",
@@ -6949,8 +6958,8 @@ dependencies = [
  "ipnet",
  "libc",
  "p256",
- "prost 0.12.6",
- "prost-types 0.12.6",
+ "prost 0.14.1",
+ "prost-types",
  "rand_core 0.6.4",
  "rcgen",
  "rustls-pki-types",
@@ -7005,8 +7014,8 @@ dependencies = [
  "futures",
  "futures-lite",
  "futures-util",
- "prost 0.12.6",
- "prost-types 0.12.6",
+ "prost 0.14.1",
+ "prost-types",
  "rustls 0.23.40",
  "serde",
  "serde_json",
@@ -7594,7 +7603,7 @@ version = "0.0.11"
 dependencies = [
  "base64 0.22.1",
  "bincode 2.0.1",
- "blake2",
+ "blake2 0.11.0",
  "derive_more",
  "foundation_boringtun",
  "foundation_compact",
@@ -7607,7 +7616,7 @@ dependencies = [
  "foundation_testbed",
  "getrandom 0.2.17",
  "hex",
- "hkdf",
+ "hkdf 0.13.0",
  "js-sys",
  "serde",
  "serde_json",
@@ -8655,6 +8664,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hkdf"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018"
+dependencies = [
+ "hmac 0.13.0",
+]
+
+[[package]]
 name = "hmac"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8716,7 +8734,7 @@ dependencies = [
  "chacha20poly1305",
  "digest 0.10.7",
  "generic-array",
- "hkdf",
+ "hkdf 0.12.4",
  "hmac 0.12.1",
  "p256",
  "rand_core 0.6.4",
@@ -9746,15 +9764,6 @@ dependencies = [
 
 [[package]]
 name = "itertools"
-version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba291022dbbd398a455acf126c1e341954079855bc60dfdda641363bd6922569"
-dependencies = [
- "either",
-]
-
-[[package]]
-name = "itertools"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "413ee7dfc52ee1a4949ceeb7dbc8a33f2d6c088194d9f922fb8318faf1f01186"
@@ -10377,15 +10386,16 @@ dependencies = [
 
 [[package]]
 name = "libssh2-sys"
-version = "0.3.2"
+version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c04141a07bb0c0bc461cb657808764de571702a59bc5c726c400ac9a7625e3ab"
+checksum = "fce5a0b125f6aeac93b304b35f7f1e9f054aad29ddac57091928e41df3ccd233"
 dependencies = [
  "cc",
  "libc",
  "libz-sys",
  "openssl-sys",
  "pkg-config",
+ "semver",
  "vcpkg",
 ]
 
@@ -12715,7 +12725,7 @@ dependencies = [
  "petgraph 0.7.1",
  "prettyplease 0.2.37",
  "prost 0.14.1",
- "prost-types 0.14.1",
+ "prost-types",
  "regex",
  "syn 2.0.119",
  "tempfile",
@@ -12728,7 +12738,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "81bddcdb20abf9501610992b6759a4c888aef7d1a7247ef75e2404275ac24af1"
 dependencies = [
  "anyhow",
- "itertools 0.12.1",
+ "itertools 0.10.5",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -12745,15 +12755,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "prost-types"
-version = "0.12.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9091c90b0a32608e984ff2fa4091273cbdd755d54935c51d520887f4a1dbd5b0"
-dependencies = [
- "prost 0.12.6",
 ]
 
 [[package]]
@@ -14749,7 +14750,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "599b506ccc4aff8cf7844bc42cf783009a434c1e26c964432560fb6d6ad02d82"
 dependencies = [
  "aes-gcm",
- "blake2",
+ "blake2 0.10.6",
  "chacha20poly1305",
  "curve25519-dalek",
  "getrandom 0.3.4",
@@ -14960,9 +14961,9 @@ dependencies = [
 
 [[package]]
 name = "ssh2"
-version = "0.9.6"
+version = "0.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c95eb3c09e378543395a3fa9796f897861862466ee331d59140ade4ea0dcfdfc"
+checksum = "c85be00ec7fc67b19b590c6eb3cfb03c9ab663923fa8bdd18b7e1ba3a414a210"
 dependencies = [
  "bitflags 2.13.1",
  "libc",

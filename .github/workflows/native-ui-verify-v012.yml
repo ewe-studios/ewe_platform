@@ -123,7 +123,7 @@ jobs:
           ref: b00b5e70c99f433822af9e872e454e5da394e6e7
           persist-credentials: false
       - *setup-public-rust
-      - uses: jdx/mise-action@v5.3.0
+      - uses: jdx/mise-action@v5.4.0
         with:
           install: false
       - uses: actions/setup-python@v7
