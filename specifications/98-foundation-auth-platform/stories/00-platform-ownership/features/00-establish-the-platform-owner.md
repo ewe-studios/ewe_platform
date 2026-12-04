@@ -183,7 +183,9 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ownership 
 | `Actor` (the example's names) | `tests/` |
 | `OwnershipProtocol`, `AcmeOwnershipProtocolDriver` | `tests/protocol_drivers/` |
 | `OwnershipSpec`, `UnknownOwnershipSpec`, `#[scenario]` methods, DSLs | `tests/` |
-| Test secrets and addresses | `tests/` |
+| Test alias values | `tests/` |
+| `MailSender`, `SetupMail` | `src/` |
+| `MailStub` | `tests/stubs/` |
 | `service_rejects_an_incorrect_secret` | `tests/` |
 
 `src/` holds production code. It has no `#[scenario]`, no `#[specification]`,
@@ -193,6 +195,12 @@ and it maps an `Actor` to a production `UserId`.
 
 The service uses `UserId`. The example uses `Actor::Lee` and `Actor::Jo` to name
 the people. The test maps each name to a `UserId`.
+
+The protocol driver creates the owner address and the secrets through an `Alias`.
+The alias is unique in the run, so the same test passes twice and in parallel.
+The email system is outside the feature. It has the `MailSender` port in `src/`
+and the `MailStub` in `tests/stubs/`.
+Run the scenarios against the real system. Stub only the email system outside its boundary.
 
 ## Implementation
 
@@ -236,6 +244,18 @@ pub struct Token(String);
 pub struct SetupStarted {
     pub recipient: String,
     pub token: Token,
+}
+
+/// The message that the setup sends to the owner address.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SetupMail {
+    pub recipient: String,
+    pub token: Token,
+}
+
+/// The port for the email system, which is outside the system under test.
+pub trait MailSender {
+    fn send(&mut self, mail: SetupMail);
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -293,14 +313,37 @@ pub trait OwnershipService {
 ### `tests/protocol_drivers/acme_ownership.rs`
 
 ```rust
-use crate::ownership::{
-    Ownership, OwnershipEstablished, OwnershipService, SetupError, SetupStarted, SetupState,
-    StoredSetupMaterial, Token, UserId,
-};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-pub(crate) const SETUP_SECRET: &str = "test-setup-secret";
-pub(crate) const WRONG_SETUP_SECRET: &str = "wrong-setup-secret";
-pub(crate) const OWNER_ADDRESS: &str = "owner@example.com";
+use crate::ownership::{
+    MailSender, Ownership, OwnershipEstablished, OwnershipService, SetupError, SetupStarted,
+    SetupState, StoredSetupMaterial, SetupMail, Token, UserId,
+};
+use crate::stubs::mail::MailStub;
+
+/// A unique value for this run. The test names the role; the alias makes the
+/// value unique, so the same test passes twice and in parallel.
+pub(crate) struct Alias(String);
+
+impl Alias {
+    pub(crate) fn new(name: &str) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
+        Self(format!("{name}-{suffix}"))
+    }
+
+    pub(crate) fn email(&self, domain: &str) -> String {
+        format!("{}@{domain}", self.0)
+    }
+
+    pub(crate) fn secret(&self) -> String {
+        format!("{}-secret", self.0)
+    }
+
+    pub(crate) fn wrong_secret(&self) -> String {
+        format!("{}-wrong", self.0)
+    }
+}
 
 /// The example's names. They are test data, not production identifiers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -323,6 +366,10 @@ impl Actor {
 pub trait OwnershipProtocol: OwnershipService {
     fn is_signed_in(&self, actor: Actor) -> bool;
     fn stored_setup_material(&self) -> StoredSetupMaterial;
+    fn owner_address(&self) -> &str;
+    fn setup_secret(&self) -> &str;
+    fn wrong_setup_secret(&self) -> String;
+    fn sent_mail(&self) -> Vec<SetupMail>;
     fn claim_together(
         &mut self,
         first: (Actor, &Token),
@@ -340,10 +387,14 @@ pub struct AcmeOwnershipProtocolDriver {
     signed_in: Vec<Actor>,
     pending: Option<(UserId, SetupStarted)>,
     setup_material: StoredSetupMaterial,
+    owner_address: String,
+    secret: String,
+    mail: MailStub,
 }
 
 impl AcmeOwnershipProtocolDriver {
     pub fn new() -> Self {
+        let alias = Alias::new("owner");
         Self {
             ownership: Ownership {
                 state: SetupState::Open,
@@ -353,10 +404,14 @@ impl AcmeOwnershipProtocolDriver {
             signed_in: vec![Actor::Lee, Actor::Jo],
             pending: None,
             setup_material: StoredSetupMaterial::None,
+            owner_address: alias.email("example.test"),
+            secret: alias.secret(),
+            mail: MailStub::default(),
         }
     }
 
     pub fn with_unknown_ownership() -> Self {
+        let alias = Alias::new("owner");
         Self {
             ownership: Ownership {
                 state: SetupState::Unknown,
@@ -366,6 +421,9 @@ impl AcmeOwnershipProtocolDriver {
             signed_in: vec![Actor::Lee, Actor::Jo],
             pending: None,
             setup_material: StoredSetupMaterial::None,
+            owner_address: alias.email("example.test"),
+            secret: alias.secret(),
+            mail: MailStub::default(),
         }
     }
 }
@@ -377,14 +435,18 @@ impl OwnershipService for AcmeOwnershipProtocolDriver {
             SetupState::Closed => return Err(SetupError::OwnershipClosed),
             SetupState::Open => {}
         }
-        if secret != SETUP_SECRET {
+        if secret != self.secret.as_str() {
             return Err(SetupError::IncorrectSecret);
         }
 
         let started = SetupStarted {
-            recipient: OWNER_ADDRESS.to_owned(),
+            recipient: self.owner_address.clone(),
             token: Token("token".to_owned()),
         };
+        self.mail.send(SetupMail {
+            recipient: started.recipient.clone(),
+            token: started.token.clone(),
+        });
         self.pending = Some((actor, started.clone()));
         self.setup_material = StoredSetupMaterial::None;
         Ok(started)
@@ -427,6 +489,22 @@ impl OwnershipProtocol for AcmeOwnershipProtocolDriver {
         self.setup_material
     }
 
+    fn owner_address(&self) -> &str {
+        &self.owner_address
+    }
+
+    fn setup_secret(&self) -> &str {
+        &self.secret
+    }
+
+    fn wrong_setup_secret(&self) -> String {
+        format!("{}-wrong", &self.secret)
+    }
+
+    fn sent_mail(&self) -> Vec<SetupMail> {
+        self.mail.sent().to_vec()
+    }
+
     fn claim_together(
         &mut self,
         first: (Actor, &Token),
@@ -449,10 +527,40 @@ impl OwnershipProtocol for AcmeOwnershipProtocolDriver {
 pub mod acme_ownership;
 ```
 
+### `tests/stubs/mail.rs`
+
+```rust
+use crate::ownership::{MailSender, SetupMail};
+
+#[derive(Default)]
+pub struct MailStub {
+    sent: Vec<SetupMail>,
+}
+
+impl MailStub {
+    pub fn sent(&self) -> &[SetupMail] {
+        &self.sent
+    }
+}
+
+impl MailSender for MailStub {
+    fn send(&mut self, mail: SetupMail) {
+        self.sent.push(mail);
+    }
+}
+```
+
+### `tests/stubs/mod.rs`
+
+```rust
+pub mod mail;
+```
+
 ### `tests/ownership_spec.rs`
 
 ```rust
 mod protocol_drivers;
+mod stubs;
 
 use ewe_specs::{scenario, specification};
 
@@ -461,8 +569,7 @@ use crate::ownership::{
     Token,
 };
 use protocol_drivers::acme_ownership::{
-    AcmeOwnershipProtocolDriver, Actor, OwnershipProtocol, OWNER_ADDRESS, SETUP_SECRET,
-    WRONG_SETUP_SECRET,
+    AcmeOwnershipProtocolDriver, Actor, OwnershipProtocol,
 };
 
 /// Shared steps. Each function takes the protocol driver and does one thing.
@@ -514,10 +621,12 @@ where
     pub fn correct_secret_starts_mailbox_verification(&mut self) {
         platform_is_ready_and_has_no_owner(&mut self.protocol_driver);
 
+        let owner_address = self.protocol_driver.owner_address().to_owned();
+        let secret = self.protocol_driver.setup_secret().to_owned();
         let mut dsl = MailboxDsl {
             protocol_driver: &mut self.protocol_driver,
-            owner_address: OWNER_ADDRESS,
-            secret: SETUP_SECRET,
+            owner_address,
+            secret,
             setup: None,
         };
         dsl.and_i_am_signed_in_with_the_configured_owner_address();
@@ -526,8 +635,8 @@ where
 
         struct MailboxDsl<'a, D> {
             protocol_driver: &'a mut D,
-            owner_address: &'static str,
-            secret: &'static str,
+            owner_address: String,
+            secret: String,
             setup: Option<SetupStarted>,
         }
 
@@ -537,12 +646,14 @@ where
             }
 
             fn when_i_start_setup_with_the_correct_secret(&mut self) {
-                self.setup = Some(pending_setup(self.protocol_driver, Actor::Lee, self.secret));
+                self.setup = Some(pending_setup(self.protocol_driver, Actor::Lee, &self.secret));
             }
 
             fn then_my_setup_enters_mailbox_verification_at_the_address_i_entered(&mut self) {
                 let setup = self.setup.as_ref().expect("the setup started");
                 assert_eq!(setup.recipient, self.owner_address);
+                let mail = self.protocol_driver.sent_mail();
+                assert_eq!(mail[0].recipient, self.owner_address);
             }
         }
     }
@@ -551,9 +662,10 @@ where
     pub fn verified_deployer_becomes_owner_before_any_tenant_exists(&mut self) {
         platform_is_ready_and_has_no_owner(&mut self.protocol_driver);
 
+        let secret = self.protocol_driver.setup_secret().to_owned();
         let mut dsl = OwnerClaimDsl {
             protocol_driver: &mut self.protocol_driver,
-            secret: SETUP_SECRET,
+            secret,
             token: None,
         };
         dsl.given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup();
@@ -562,14 +674,14 @@ where
 
         struct OwnerClaimDsl<'a, D> {
             protocol_driver: &'a mut D,
-            secret: &'static str,
+            secret: String,
             token: Option<Token>,
         }
 
         impl<'a, D: OwnershipProtocol> OwnerClaimDsl<'a, D> {
             fn given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup(&mut self) {
                 assert_signed_in(self.protocol_driver, Actor::Lee);
-                self.token = Some(pending_setup(self.protocol_driver, Actor::Lee, self.secret).token);
+                self.token = Some(pending_setup(self.protocol_driver, Actor::Lee, &self.secret).token);
             }
 
             fn when_i_claim_ownership_with_that_token(&mut self) {
@@ -595,9 +707,10 @@ where
     pub fn incorrect_secret_leaves_setup_open(&mut self) {
         platform_is_ready_and_has_no_owner(&mut self.protocol_driver);
 
+        let wrong_secret = self.protocol_driver.wrong_setup_secret();
         let mut dsl = WrongSecretDsl {
             protocol_driver: &mut self.protocol_driver,
-            wrong_secret: WRONG_SETUP_SECRET,
+            wrong_secret,
         };
         dsl.and_i_am_signed_in();
         dsl.when_i_start_setup_with_an_incorrect_secret();
@@ -605,7 +718,7 @@ where
 
         struct WrongSecretDsl<'a, D> {
             protocol_driver: &'a mut D,
-            wrong_secret: &'static str,
+            wrong_secret: String,
         }
 
         impl<'a, D: OwnershipProtocol> WrongSecretDsl<'a, D> {
@@ -616,7 +729,7 @@ where
             fn when_i_start_setup_with_an_incorrect_secret(&mut self) {
                 assert_eq!(
                     self.protocol_driver
-                        .start_setup(Actor::Lee.user_id(), self.wrong_secret),
+                        .start_setup(Actor::Lee.user_id(), &self.wrong_secret),
                     Err(SetupError::IncorrectSecret)
                 );
             }
@@ -633,9 +746,10 @@ where
     pub fn incomplete_verification_leaves_setup_open(&mut self) {
         platform_is_ready_and_has_no_owner(&mut self.protocol_driver);
 
+        let secret = self.protocol_driver.setup_secret().to_owned();
         let mut dsl = PendingVerificationDsl {
             protocol_driver: &mut self.protocol_driver,
-            secret: SETUP_SECRET,
+            secret,
             token: None,
             ownership: None,
         };
@@ -645,7 +759,7 @@ where
 
         struct PendingVerificationDsl<'a, D> {
             protocol_driver: &'a mut D,
-            secret: &'static str,
+            secret: String,
             token: Option<Token>,
             ownership: Option<Ownership>,
         }
@@ -653,7 +767,7 @@ where
         impl<'a, D: OwnershipProtocol> PendingVerificationDsl<'a, D> {
             fn given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup(&mut self) {
                 assert_signed_in(self.protocol_driver, Actor::Lee);
-                self.token = Some(pending_setup(self.protocol_driver, Actor::Lee, self.secret).token);
+                self.token = Some(pending_setup(self.protocol_driver, Actor::Lee, &self.secret).token);
             }
 
             fn when_i_check_ownership_before_completing_verification(&mut self) {
@@ -670,9 +784,10 @@ where
 
     #[scenario]
     pub fn existing_owner_blocks_first_time_setup(&mut self) {
+        let secret = self.protocol_driver.setup_secret().to_owned();
         let mut dsl = ExistingOwnerDsl {
             protocol_driver: &mut self.protocol_driver,
-            secret: SETUP_SECRET,
+            secret,
             token: None,
         };
         dsl.given_lee_is_the_owner_of_the_platform();
@@ -682,14 +797,14 @@ where
 
         struct ExistingOwnerDsl<'a, D> {
             protocol_driver: &'a mut D,
-            secret: &'static str,
+            secret: String,
             token: Option<Token>,
         }
 
         impl<'a, D: OwnershipProtocol> ExistingOwnerDsl<'a, D> {
             fn given_lee_is_the_owner_of_the_platform(&mut self) {
                 assert_signed_in(self.protocol_driver, Actor::Lee);
-                let token = pending_setup(self.protocol_driver, Actor::Lee, self.secret).token;
+                let token = pending_setup(self.protocol_driver, Actor::Lee, &self.secret).token;
                 assert_eq!(
                     establish_owner(self.protocol_driver, Actor::Lee, &token),
                     Ok(OwnershipEstablished {
@@ -706,7 +821,7 @@ where
             fn when_jo_starts_setup_with_the_correct_secret(&mut self) {
                 assert_eq!(
                     self.protocol_driver
-                        .start_setup(Actor::Jo.user_id(), self.secret),
+                        .start_setup(Actor::Jo.user_id(), &self.secret),
                     Err(SetupError::OwnershipClosed)
                 );
             }
@@ -723,9 +838,10 @@ where
     pub fn concurrent_claims_establish_one_owner(&mut self) {
         platform_is_ready_and_has_no_owner(&mut self.protocol_driver);
 
+        let secret = self.protocol_driver.setup_secret().to_owned();
         let mut dsl = ConcurrentClaimDsl {
             protocol_driver: &mut self.protocol_driver,
-            secret: SETUP_SECRET,
+            secret,
             tokens: Vec::new(),
             claim: None,
         };
@@ -735,7 +851,7 @@ where
 
         struct ConcurrentClaimDsl<'a, D> {
             protocol_driver: &'a mut D,
-            secret: &'static str,
+            secret: String,
             tokens: Vec<(Actor, Token)>,
             claim: Option<(
                 Result<OwnershipEstablished, SetupError>,
@@ -745,8 +861,8 @@ where
 
         impl<'a, D: OwnershipProtocol> ConcurrentClaimDsl<'a, D> {
             fn and_lee_and_jo_each_hold_the_token_for_their_eligible_setup(&mut self) {
-                let lee = pending_setup(self.protocol_driver, Actor::Lee, self.secret).token;
-                let jo = pending_setup(self.protocol_driver, Actor::Jo, self.secret).token;
+                let lee = pending_setup(self.protocol_driver, Actor::Lee, &self.secret).token;
+                let jo = pending_setup(self.protocol_driver, Actor::Jo, &self.secret).token;
                 self.tokens = vec![(Actor::Lee, lee), (Actor::Jo, jo)];
             }
 
@@ -779,9 +895,10 @@ where
     pub fn setup_stores_no_deployer_secret_or_used_flag(&mut self) {
         platform_is_ready_and_has_no_owner(&mut self.protocol_driver);
 
+        let secret = self.protocol_driver.setup_secret().to_owned();
         let mut dsl = StoredMaterialDsl {
             protocol_driver: &mut self.protocol_driver,
-            secret: SETUP_SECRET,
+            secret,
             token: None,
         };
         dsl.given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup();
@@ -790,14 +907,14 @@ where
 
         struct StoredMaterialDsl<'a, D> {
             protocol_driver: &'a mut D,
-            secret: &'static str,
+            secret: String,
             token: Option<Token>,
         }
 
         impl<'a, D: OwnershipProtocol> StoredMaterialDsl<'a, D> {
             fn given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup(&mut self) {
                 assert_signed_in(self.protocol_driver, Actor::Lee);
-                self.token = Some(pending_setup(self.protocol_driver, Actor::Lee, self.secret).token);
+                self.token = Some(pending_setup(self.protocol_driver, Actor::Lee, &self.secret).token);
             }
 
             fn when_i_complete_first_time_setup(&mut self) {
@@ -841,9 +958,10 @@ where
 
     #[scenario]
     pub fn unconfirmed_ownership_blocks_first_time_setup(&mut self) {
+        let secret = self.protocol_driver.setup_secret().to_owned();
         let mut dsl = UnknownOwnerDsl {
             protocol_driver: &mut self.protocol_driver,
-            secret: SETUP_SECRET,
+            secret,
         };
         dsl.given_the_platform_cannot_confirm_whether_it_has_an_owner();
         dsl.and_jo_is_signed_in();
@@ -852,7 +970,7 @@ where
 
         struct UnknownOwnerDsl<'a, D> {
             protocol_driver: &'a mut D,
-            secret: &'static str,
+            secret: String,
         }
 
         impl<'a, D: OwnershipProtocol> UnknownOwnerDsl<'a, D> {
@@ -870,7 +988,7 @@ where
             fn when_jo_starts_setup_with_the_correct_secret(&mut self) {
                 assert_eq!(
                     self.protocol_driver
-                        .start_setup(Actor::Jo.user_id(), self.secret),
+                        .start_setup(Actor::Jo.user_id(), &self.secret),
                     Err(SetupError::OwnershipUnknown)
                 );
             }
@@ -897,7 +1015,7 @@ fn service_rejects_an_incorrect_secret() {
     let mut service = AcmeOwnershipProtocolDriver::new();
 
     assert_eq!(
-        service.start_setup(Actor::Lee.user_id(), WRONG_SETUP_SECRET),
+        service.start_setup(Actor::Lee.user_id(), "wrong-secret"),
         Err(SetupError::IncorrectSecret)
     );
     assert_eq!(service.read_ownership().state, SetupState::Open);

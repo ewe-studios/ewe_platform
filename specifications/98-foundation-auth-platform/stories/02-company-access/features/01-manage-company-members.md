@@ -180,11 +180,15 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are tenant acc
 | Item | Where |
 | --- | --- |
 | Domain types, errors, service trait | `src/` |
+| `InvitationMail`, `MailSender` | `src/` |
 | Spec, scenarios, test values | `tests/` |
-| Protocol driver | `tests/protocol_drivers/` |
+| `MemberManagementProtocol`, `AcmeMemberManagementDriver` | `tests/protocol_drivers/` |
+| `MailStub` | `tests/stubs/` |
 
 `src/` holds production code. `tests/` holds the executable specification.
-The protocol driver lives in `tests/protocol_drivers/`.
+The protocol driver creates each named tenant, account, and mailbox through an alias unique in the run.
+The email system is outside the feature. It has the `MailSender` port in `src/` and the `MailStub` in `tests/stubs/`.
+Run the scenarios against the real system. Stub only the email system outside its boundary.
 
 ## Implementation
 
@@ -253,11 +257,36 @@ pub trait MemberManagementService {
 
     fn has_membership(&self, tenant: TenantId, account: AccountId, role: Role) -> bool;
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InvitationMail {
+    pub recipient: EmailAddress,
+    pub role: Role,
+}
+
+/// The port for the email system, which is outside the system under test.
+pub trait MailSender {
+    fn send(&mut self, mail: InvitationMail);
+}
 ```
 
 ### `tests/protocol_drivers/manage_company_members.rs`
 
-`AcmeMemberManagementDriver` implements `MemberManagementService` here.
+```rust
+use crate::manage_company_members::{
+    AccountId, EmailAddress, InvitationMail, MemberManagementService, TenantId,
+};
+
+pub trait MemberManagementProtocol: MemberManagementService {
+    fn tenant(&self, name: &str) -> TenantId;
+    fn account(&self, name: &str) -> AccountId;
+    fn email(&self, name: &str) -> EmailAddress;
+    fn sent_mail(&self) -> Vec<InvitationMail>;
+}
+
+// AcmeMemberManagementDriver implements MemberManagementService and MemberManagementProtocol.
+// It creates each named tenant, account, and mailbox through an alias unique in the run.
+```
 
 ### `tests/protocol_drivers/mod.rs`
 
@@ -265,15 +294,47 @@ pub trait MemberManagementService {
 pub mod manage_company_members;
 ```
 
+### `tests/stubs/mail.rs`
+
+```rust
+use crate::manage_company_members::{InvitationMail, MailSender};
+
+#[derive(Default)]
+pub struct MailStub {
+    sent: Vec<InvitationMail>,
+}
+
+impl MailStub {
+    pub fn sent(&self) -> &[InvitationMail] {
+        &self.sent
+    }
+}
+
+impl MailSender for MailStub {
+    fn send(&mut self, mail: InvitationMail) {
+        self.sent.push(mail);
+    }
+}
+```
+
+### `tests/stubs/mod.rs`
+
+```rust
+pub mod mail;
+```
+
 ### `tests/manage_company_members_spec.rs`
 
 ```rust
 mod protocol_drivers;
+mod stubs;
 
 use ewe_specs::{scenario, specification};
 
 use crate::manage_company_members::*;
-use protocol_drivers::manage_company_members::AcmeMemberManagementDriver;
+use protocol_drivers::manage_company_members::{
+    AcmeMemberManagementDriver, MemberManagementProtocol,
+};
 
 pub struct MemberManagementSpec<D> {
     driver: D,
@@ -282,41 +343,45 @@ pub struct MemberManagementSpec<D> {
 #[specification(tests = member_management_spec_tests)]
 impl<D> MemberManagementSpec<D>
 where
-    D: MemberManagementService,
+    D: MemberManagementProtocol,
 {
     pub fn new(driver: D) -> Self {
         Self { driver }
     }
 
-    fn acme() -> TenantId {
-        TenantId::new("Acme")
+    fn acme(&self) -> TenantId {
+        self.driver.tenant("Acme")
     }
 
-    fn alex() -> AccountId {
-        AccountId::new("Alex")
+    fn alex(&self) -> AccountId {
+        self.driver.account("Alex")
     }
 
     #[scenario]
     pub fn an_acme_admin_invites_alex_as_a_member(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamAdmin"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamAdmin"),
+            self.driver.email("alex@example.com"),
             None,
         );
 
         let invitation = result.unwrap();
-        assert_eq!(invitation.tenant, Self::acme());
-        assert_eq!(invitation.recipient, EmailAddress::new("alex@example.com"));
+        assert_eq!(invitation.tenant, self.acme());
+        assert_eq!(invitation.recipient, self.driver.email("alex@example.com"));
         assert_eq!(invitation.role, Role::OrdinaryMember);
+
+        let mail = self.driver.sent_mail();
+        assert_eq!(mail[0].recipient, self.driver.email("Alex"));
+        assert_eq!(mail[0].role, Role::OrdinaryMember);
     }
 
     #[scenario]
     pub fn the_acme_tenant_owner_invites_alex_as_an_admin(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamOwner"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamOwner"),
+            self.driver.email("alex@example.com"),
             Some(Role::Administrator),
         );
 
@@ -327,9 +392,9 @@ where
     #[scenario]
     pub fn the_acme_tenant_owner_invites_alex_as_a_member(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamOwner"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamOwner"),
+            self.driver.email("alex@example.com"),
             Some(Role::OrdinaryMember),
         );
 
@@ -341,7 +406,7 @@ where
     pub fn acme_allows_a_linked_method_request_from_an_acme_admin(&mut self) {
         let methods = self
             .driver
-            .view_linked_methods(Self::acme(), AccountId::new("SamAdmin"), Self::alex())
+            .view_linked_methods(self.acme(), self.driver.account("SamAdmin"), self.alex())
             .unwrap();
 
         assert!(methods.contains(&LinkedMethod::UsernamePassword));
@@ -351,7 +416,7 @@ where
     pub fn acme_allows_a_linked_method_request_from_the_acme_tenant_owner(&mut self) {
         let methods = self
             .driver
-            .view_linked_methods(Self::acme(), AccountId::new("SamOwner"), Self::alex())
+            .view_linked_methods(self.acme(), self.driver.account("SamOwner"), self.alex())
             .unwrap();
 
         assert!(methods.contains(&LinkedMethod::UsernamePassword));
@@ -360,22 +425,22 @@ where
     #[scenario]
     pub fn acme_denies_an_invitation_request_from_an_acme_member(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamMember"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamMember"),
+            self.driver.email("alex@example.com"),
             Some(Role::OrdinaryMember),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
-        assert!(self.driver.invitations(Self::acme()).is_empty());
+        assert!(self.driver.invitations(self.acme()).is_empty());
     }
 
     #[scenario]
     pub fn acme_denies_a_linked_method_request_from_an_acme_member(&mut self) {
         let result = self.driver.view_linked_methods(
-            Self::acme(),
-            AccountId::new("SamMember"),
-            Self::alex(),
+            self.acme(),
+            self.driver.account("SamMember"),
+            self.alex(),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
@@ -384,22 +449,22 @@ where
     #[scenario]
     pub fn acme_denies_an_invitation_request_from_a_former_acme_admin(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamFormer"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamFormer"),
+            self.driver.email("alex@example.com"),
             Some(Role::OrdinaryMember),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
-        assert!(self.driver.invitations(Self::acme()).is_empty());
+        assert!(self.driver.invitations(self.acme()).is_empty());
     }
 
     #[scenario]
     pub fn acme_denies_a_linked_method_request_from_a_former_acme_admin(&mut self) {
         let result = self.driver.view_linked_methods(
-            Self::acme(),
-            AccountId::new("SamFormer"),
-            Self::alex(),
+            self.acme(),
+            self.driver.account("SamFormer"),
+            self.alex(),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
@@ -408,74 +473,74 @@ where
     #[scenario]
     pub fn acme_denies_an_admin_invitation_for_an_admin(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamAdmin"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamAdmin"),
+            self.driver.email("alex@example.com"),
             Some(Role::Administrator),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
-        assert!(self.driver.invitations(Self::acme()).is_empty());
+        assert!(self.driver.invitations(self.acme()).is_empty());
     }
 
     #[scenario]
     pub fn acme_denies_an_admin_invitation_for_the_tenant_owner(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamAdmin"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamAdmin"),
+            self.driver.email("alex@example.com"),
             Some(Role::TenantOwner),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
-        assert!(self.driver.invitations(Self::acme()).is_empty());
+        assert!(self.driver.invitations(self.acme()).is_empty());
     }
 
     #[scenario]
     pub fn acme_denies_a_tenant_owner_invitation_for_a_second_tenant_owner(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamOwner"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamOwner"),
+            self.driver.email("alex@example.com"),
             Some(Role::TenantOwner),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
-        assert!(self.driver.invitations(Self::acme()).is_empty());
+        assert!(self.driver.invitations(self.acme()).is_empty());
     }
 
     #[scenario]
     pub fn acme_denies_an_invitation_request_from_a_beta_admin(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamBetaAdmin"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamBetaAdmin"),
+            self.driver.email("alex@example.com"),
             Some(Role::OrdinaryMember),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
-        assert!(self.driver.invitations(Self::acme()).is_empty());
+        assert!(self.driver.invitations(self.acme()).is_empty());
     }
 
     #[scenario]
     pub fn acme_denies_an_invitation_request_from_the_beta_tenant_owner(&mut self) {
         let result = self.driver.invite_member(
-            Self::acme(),
-            AccountId::new("SamBetaOwner"),
-            EmailAddress::new("alex@example.com"),
+            self.acme(),
+            self.driver.account("SamBetaOwner"),
+            self.driver.email("alex@example.com"),
             Some(Role::OrdinaryMember),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
-        assert!(self.driver.invitations(Self::acme()).is_empty());
+        assert!(self.driver.invitations(self.acme()).is_empty());
     }
 
     #[scenario]
     pub fn acme_denies_a_linked_method_request_from_a_beta_admin(&mut self) {
         let result = self.driver.view_linked_methods(
-            Self::acme(),
-            AccountId::new("SamBetaAdmin"),
-            Self::alex(),
+            self.acme(),
+            self.driver.account("SamBetaAdmin"),
+            self.alex(),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
@@ -484,9 +549,9 @@ where
     #[scenario]
     pub fn acme_denies_a_linked_method_request_from_the_beta_tenant_owner(&mut self) {
         let result = self.driver.view_linked_methods(
-            Self::acme(),
-            AccountId::new("SamBetaOwner"),
-            Self::alex(),
+            self.acme(),
+            self.driver.account("SamBetaOwner"),
+            self.alex(),
         );
 
         assert_eq!(result, Err(MemberError::NotAuthorized));
@@ -496,18 +561,18 @@ where
     pub fn alex_membership_does_not_change_when_sam_reads_the_linked_methods(&mut self) {
         let before = self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember);
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember);
         assert!(before, "Alex starts with active Acme membership");
 
         let methods = self
             .driver
-            .view_linked_methods(Self::acme(), AccountId::new("SamAdmin"), Self::alex())
+            .view_linked_methods(self.acme(), self.driver.account("SamAdmin"), self.alex())
             .unwrap();
 
         assert!(methods.contains(&LinkedMethod::UsernamePassword));
         assert!(self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
     }
 }
 

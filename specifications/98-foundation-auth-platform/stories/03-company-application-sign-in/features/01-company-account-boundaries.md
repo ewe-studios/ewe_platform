@@ -117,9 +117,15 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are tenant bou
 | Domain types, errors, service trait | `src/` |
 | Spec, scenarios, test values | `tests/` |
 | Protocol driver | `tests/protocol_drivers/` |
+| `IdentityProvider`, `GoogleIdentity` | `src/` |
+| `IdentityProviderStub` | `tests/stubs/` |
 
 `src/` holds production code. `tests/` holds the executable specification.
 The protocol driver lives in `tests/protocol_drivers/`.
+
+The identity provider is outside the feature. It has the `IdentityProvider` port in `src/`
+and the `IdentityProviderStub` in `tests/stubs/`.
+Run the scenarios against the real system. Stub only the systems outside its boundary.
 
 ## Implementation
 
@@ -178,6 +184,16 @@ pub trait AppAccessService {
     fn sign_in(&mut self, user: UserId, method: SignInMethod) -> SignInOutcome;
     fn enter_app(&mut self, user: UserId, app: App) -> AccessDecision;
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoogleIdentity {
+    pub email: String,
+}
+
+/// The port for the external identity provider.
+pub trait IdentityProvider {
+    fn verify(&self, code: &str) -> Option<GoogleIdentity>;
+}
 ```
 
 ### `tests/protocol_drivers/company_account_boundaries.rs`
@@ -212,10 +228,44 @@ pub trait AppAccessProtocol {
 pub mod company_account_boundaries;
 ```
 
+### `tests/stubs/identity_provider.rs`
+
+```rust
+use std::collections::BTreeMap;
+
+use crate::company_account_boundaries::{GoogleIdentity, IdentityProvider};
+
+#[derive(Default)]
+pub struct IdentityProviderStub {
+    emails: BTreeMap<String, String>,
+}
+
+impl IdentityProviderStub {
+    pub fn set_email(&mut self, code: &str, email: &str) {
+        self.emails.insert(code.to_owned(), email.to_owned());
+    }
+}
+
+impl IdentityProvider for IdentityProviderStub {
+    fn verify(&self, code: &str) -> Option<GoogleIdentity> {
+        self.emails.get(code).map(|email| GoogleIdentity {
+            email: email.clone(),
+        })
+    }
+}
+```
+
+### `tests/stubs/mod.rs`
+
+```rust
+pub mod identity_provider;
+```
+
 ### `tests/company_account_boundaries_spec.rs`
 
 ```rust
 mod protocol_drivers;
+mod stubs;
 
 use ewe_specs::{scenario, specification};
 

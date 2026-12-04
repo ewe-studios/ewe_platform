@@ -176,11 +176,15 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ordering, 
 | Item | Where |
 | --- | --- |
 | Domain types, errors, service trait | `src/` |
+| `InvitationMail`, `MailSender`, `GoogleIdentity`, `IdentityProvider` | `src/` |
 | Spec, scenarios, test values | `tests/` |
-| Protocol driver | `tests/protocol_drivers/` |
+| `InvitationProtocol`, `AcmeInvitationDriver` | `tests/protocol_drivers/` |
+| `MailStub`, `IdentityProviderStub` | `tests/stubs/` |
 
 `src/` holds production code. `tests/` holds the executable specification.
-The protocol driver lives in `tests/protocol_drivers/`.
+The protocol driver creates each named tenant, account, mailbox, and invitation through an alias unique in the run.
+The email system and the identity provider are outside the feature. Each has a port in `src/` and a stub in `tests/stubs/`.
+Run the scenarios against the real system. Stub only those systems outside its boundary.
 
 ## Implementation
 
@@ -311,11 +315,49 @@ pub trait InvitationService {
 
     fn suspend_tenant(&mut self, tenant: TenantId);
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InvitationMail {
+    pub recipient: EmailAddress,
+    pub invitation: InvitationId,
+}
+
+/// The port for the email system, which is outside the system under test.
+pub trait MailSender {
+    fn send(&mut self, mail: InvitationMail);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoogleIdentity {
+    pub email: String,
+}
+
+/// The port for the external identity provider.
+pub trait IdentityProvider {
+    fn verify(&self, code: &str) -> Option<GoogleIdentity>;
+}
 ```
 
 ### `tests/protocol_drivers/accept_company_invitation.rs`
 
-`AcmeInvitationDriver` implements `InvitationService` here.
+```rust
+use crate::accept_company_invitation::{
+    AccountId, EmailAddress, InvitationId, InvitationMail, InvitationService, ServiceId, TenantId,
+};
+
+pub trait InvitationProtocol: InvitationService {
+    fn tenant(&self, name: &str) -> TenantId;
+    fn account(&self, name: &str) -> AccountId;
+    fn email(&self, name: &str) -> EmailAddress;
+    fn invitation(&self, name: &str) -> InvitationId;
+    fn service(&self, name: &str) -> ServiceId;
+    fn sent_mail(&self) -> Vec<InvitationMail>;
+    fn set_google_email(&mut self, email: &str);
+}
+
+// AcmeInvitationDriver implements InvitationService and InvitationProtocol.
+// It creates each named tenant, account, mailbox, and invitation through an alias unique in the run.
+```
 
 ### `tests/protocol_drivers/mod.rs`
 
@@ -323,15 +365,75 @@ pub trait InvitationService {
 pub mod accept_company_invitation;
 ```
 
+### `tests/stubs/mail.rs`
+
+```rust
+use crate::accept_company_invitation::{InvitationMail, MailSender};
+
+#[derive(Default)]
+pub struct MailStub {
+    sent: Vec<InvitationMail>,
+}
+
+impl MailStub {
+    pub fn sent(&self) -> &[InvitationMail] {
+        &self.sent
+    }
+}
+
+impl MailSender for MailStub {
+    fn send(&mut self, mail: InvitationMail) {
+        self.sent.push(mail);
+    }
+}
+```
+
+### `tests/stubs/identity_provider.rs`
+
+```rust
+use std::collections::BTreeMap;
+
+use crate::accept_company_invitation::{GoogleIdentity, IdentityProvider};
+
+#[derive(Default)]
+pub struct IdentityProviderStub {
+    emails: BTreeMap<String, String>,
+}
+
+impl IdentityProviderStub {
+    pub fn set_email(&mut self, code: &str, email: &str) {
+        self.emails.insert(code.to_owned(), email.to_owned());
+    }
+}
+
+impl IdentityProvider for IdentityProviderStub {
+    fn verify(&self, code: &str) -> Option<GoogleIdentity> {
+        self.emails.get(code).map(|email| GoogleIdentity {
+            email: email.clone(),
+        })
+    }
+}
+```
+
+### `tests/stubs/mod.rs`
+
+```rust
+pub mod identity_provider;
+pub mod mail;
+```
+
 ### `tests/accept_company_invitation_spec.rs`
 
 ```rust
 mod protocol_drivers;
+mod stubs;
 
 use ewe_specs::{scenario, specification};
 
 use crate::accept_company_invitation::*;
-use protocol_drivers::accept_company_invitation::AcmeInvitationDriver;
+use protocol_drivers::accept_company_invitation::{
+    AcmeInvitationDriver, InvitationProtocol,
+};
 
 pub struct InvitationSpec<D> {
     driver: D,
@@ -340,35 +442,35 @@ pub struct InvitationSpec<D> {
 #[specification(tests = invitation_spec_tests)]
 impl<D> InvitationSpec<D>
 where
-    D: InvitationService,
+    D: InvitationProtocol,
 {
     pub fn new(driver: D) -> Self {
         Self { driver }
     }
 
-    fn alex() -> AccountId {
-        AccountId::new("Alex")
+    fn alex(&self) -> AccountId {
+        self.driver.account("Alex")
     }
 
-    fn acme() -> TenantId {
-        TenantId::new("Acme")
+    fn acme(&self) -> TenantId {
+        self.driver.tenant("Acme")
     }
 
-    fn member_invitation() -> InvitationId {
-        InvitationId::new("inv-member")
+    fn member_invitation(&self) -> InvitationId {
+        self.driver.invitation("member")
     }
 
-    fn admin_invitation() -> InvitationId {
-        InvitationId::new("inv-admin")
+    fn admin_invitation(&self) -> InvitationId {
+        self.driver.invitation("admin")
     }
 
     fn activate_member(&mut self) {
         self.driver
-            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
+            .accept_invitation(self.member_invitation(), MailboxProof::new("code-123"))
             .unwrap();
         self.driver
             .complete_sign_in_setup(
-                Self::alex(),
+                self.alex(),
                 SignInMethod::Password(Password::new("secret")),
             )
             .unwrap();
@@ -377,17 +479,17 @@ where
     #[scenario]
     pub fn alex_accepts_the_invitation_by_proving_mailbox_control(&mut self) {
         let result = self.driver.accept_invitation(
-            Self::member_invitation(),
+            self.member_invitation(),
             MailboxProof::new("code-123"),
         );
 
         assert_eq!(result, Ok(()));
         assert_eq!(
-            self.driver.invitation_state(Self::member_invitation()),
+            self.driver.invitation_state(self.member_invitation()),
             InvitationState::Accepted
         );
         assert_eq!(
-            self.driver.invitation_role(Self::member_invitation()),
+            self.driver.invitation_role(self.member_invitation()),
             Role::OrdinaryMember
         );
     }
@@ -396,19 +498,19 @@ where
     pub fn acme_denies_invitation_acceptance_without_mailbox_proof(&mut self) {
         let result = self
             .driver
-            .request_acceptance(Self::member_invitation(), None);
+            .request_acceptance(self.member_invitation(), None);
 
         assert_eq!(result, Err(InvitationError::MailboxProofRequired));
         assert_eq!(
-            self.driver.invitation_state(Self::member_invitation()),
+            self.driver.invitation_state(self.member_invitation()),
             InvitationState::Pending
         );
         assert!(!self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
         assert!(!self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::Administrator));
+            .has_membership(self.acme(), self.alex(), Role::Administrator));
     }
 
     #[scenario]
@@ -416,96 +518,96 @@ where
         self.activate_member();
 
         assert_eq!(
-            self.driver.account_state(Self::alex()),
+            self.driver.account_state(self.alex()),
             AccountState::Active
         );
         assert!(self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
         assert!(!self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::Administrator));
+            .has_membership(self.acme(), self.alex(), Role::Administrator));
     }
 
     #[scenario]
     pub fn alex_accepts_an_admin_invitation(&mut self) {
         self.driver
-            .accept_invitation(Self::admin_invitation(), MailboxProof::new("code-456"))
+            .accept_invitation(self.admin_invitation(), MailboxProof::new("code-456"))
             .unwrap();
         self.driver
             .complete_sign_in_setup(
-                Self::alex(),
+                self.alex(),
                 SignInMethod::Password(Password::new("secret")),
             )
             .unwrap();
 
         assert_eq!(
-            self.driver.account_state(Self::alex()),
+            self.driver.account_state(self.alex()),
             AccountState::Active
         );
         assert!(self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::Administrator));
+            .has_membership(self.acme(), self.alex(), Role::Administrator));
         assert!(!self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::TenantOwner));
+            .has_membership(self.acme(), self.alex(), Role::TenantOwner));
     }
 
     #[scenario]
     pub fn acceptance_alone_leaves_the_account_inactive(&mut self) {
         self.driver
-            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
+            .accept_invitation(self.member_invitation(), MailboxProof::new("code-123"))
             .unwrap();
 
         assert_eq!(
-            self.driver.account_state(Self::alex()),
+            self.driver.account_state(self.alex()),
             AccountState::Inactive
         );
         assert!(!self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
     }
 
     #[scenario]
     pub fn alex_activates_the_account_by_setting_a_password(&mut self) {
         self.driver
-            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
+            .accept_invitation(self.member_invitation(), MailboxProof::new("code-123"))
             .unwrap();
         self.driver
             .complete_sign_in_setup(
-                Self::alex(),
+                self.alex(),
                 SignInMethod::Password(Password::new("secret")),
             )
             .unwrap();
 
         assert_eq!(
-            self.driver.account_state(Self::alex()),
+            self.driver.account_state(self.alex()),
             AccountState::Active
         );
         assert!(self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
     }
 
     #[scenario]
     pub fn alex_activates_the_account_through_open_id_connect(&mut self) {
         self.driver
-            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
+            .accept_invitation(self.member_invitation(), MailboxProof::new("code-123"))
             .unwrap();
         self.driver
-            .complete_sign_in_setup(Self::alex(), SignInMethod::Google)
+            .complete_sign_in_setup(self.alex(), SignInMethod::Google)
             .unwrap();
 
         assert_eq!(
-            self.driver.account_state(Self::alex()),
+            self.driver.account_state(self.alex()),
             AccountState::Active
         );
         assert!(self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
         assert!(self
             .driver
-            .view_linked_methods(Self::acme(), AccountId::new("Sam"), Self::alex())
+            .view_linked_methods(self.acme(), self.driver.account("Sam"), self.alex())
             .unwrap()
             .contains(&LinkedMethod::Google));
     }
@@ -516,7 +618,7 @@ where
 
         let methods = self
             .driver
-            .view_linked_methods(Self::acme(), AccountId::new("Sam"), Self::alex())
+            .view_linked_methods(self.acme(), self.driver.account("Sam"), self.alex())
             .unwrap();
 
         assert!(methods.contains(&LinkedMethod::UsernamePassword));
@@ -525,15 +627,15 @@ where
     #[scenario]
     pub fn sam_sees_the_linked_google_method(&mut self) {
         self.driver
-            .accept_invitation(Self::member_invitation(), MailboxProof::new("code-123"))
+            .accept_invitation(self.member_invitation(), MailboxProof::new("code-123"))
             .unwrap();
         self.driver
-            .complete_sign_in_setup(Self::alex(), SignInMethod::Google)
+            .complete_sign_in_setup(self.alex(), SignInMethod::Google)
             .unwrap();
 
         let methods = self
             .driver
-            .view_linked_methods(Self::acme(), AccountId::new("Sam"), Self::alex())
+            .view_linked_methods(self.acme(), self.driver.account("Sam"), self.alex())
             .unwrap();
 
         assert!(methods.contains(&LinkedMethod::Google));
@@ -544,12 +646,12 @@ where
         self.activate_member();
         assert!(self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
 
         let decision = self.driver.request_access(
-            TenantId::new("Beta"),
-            Self::alex(),
-            ServiceId::new("beta"),
+            self.driver.tenant("Beta"),
+            self.alex(),
+            self.driver.service("beta"),
         );
 
         assert_eq!(decision, AccessDecision::Denied);
@@ -560,12 +662,12 @@ where
         self.activate_member();
         assert!(self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
 
         let decision = self.driver.request_access(
-            TenantId::new("CentralAdmin"),
-            Self::alex(),
-            ServiceId::new("central-admin"),
+            self.driver.tenant("CentralAdmin"),
+            self.alex(),
+            self.driver.service("central-admin"),
         );
 
         assert_eq!(decision, AccessDecision::Denied);
@@ -574,34 +676,34 @@ where
     #[scenario]
     pub fn a_suspended_tenant_denies_a_member_app_access(&mut self) {
         self.activate_member();
-        self.driver.suspend_tenant(Self::acme());
+        self.driver.suspend_tenant(self.acme());
 
         let decision = self.driver.request_access(
-            Self::acme(),
-            Self::alex(),
-            ServiceId::new("acme-app"),
+            self.acme(),
+            self.alex(),
+            self.driver.service("acme-app"),
         );
 
         assert_eq!(decision, AccessDecision::Denied);
         assert!(self
             .driver
-            .has_membership(Self::acme(), Self::alex(), Role::OrdinaryMember));
+            .has_membership(self.acme(), self.alex(), Role::OrdinaryMember));
     }
 
     #[scenario]
     pub fn a_suspended_tenant_denies_the_tenant_owner_app_access(&mut self) {
-        self.driver.suspend_tenant(Self::acme());
+        self.driver.suspend_tenant(self.acme());
 
         let decision = self.driver.request_access(
-            Self::acme(),
-            AccountId::new("Sam"),
-            ServiceId::new("acme-app"),
+            self.acme(),
+            self.driver.account("Sam"),
+            self.driver.service("acme-app"),
         );
 
         assert_eq!(decision, AccessDecision::Denied);
         assert!(self
             .driver
-            .has_membership(Self::acme(), AccountId::new("Sam"), Role::TenantOwner));
+            .has_membership(self.acme(), self.driver.account("Sam"), Role::TenantOwner));
     }
 }
 

@@ -80,3 +80,5 @@ Production code and test code live in separate blocks. `src/` holds the service 
 An error type uses `derive_more::{Display, Error}`. Each variant has a `#[display("...")]` message.
 
 A step used by two scenarios lives in the shared layer. A scenario keeps a local DSL to show its own steps. The local DSL calls the shared steps.
+
+The executable examples name roles. The protocol driver maps each role to an alias unique in the run. External systems have a port in `src/` and a stub in `tests/stubs/`.

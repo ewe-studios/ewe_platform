@@ -25,6 +25,8 @@ The launch requires separate runtime evidence for the deployed service and an in
 
 The [discovery records](discovery/index.md) preserve earlier decisions about account boundaries, storage, runtime support, and public interfaces.
 
+The executable examples use per-run aliases. External systems have a port in `src/` and a stub in `tests/stubs/`.
+
 ## Next
 
 - Issue #1549 tracks the per-crate feature configuration. Each crate must run every feature flag. The configuration isolates features that fail together or are mutually exclusive. The current `[defaults]` setting runs every combination for every package.
