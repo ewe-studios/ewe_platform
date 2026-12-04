@@ -97,9 +97,7 @@ where
     for number in 1..=total {
         match attempt().await {
             Ok(value) => return value,
-            Err(error)
-                if is_transport_retryable(error.current_context()) && number < total =>
-            {
+            Err(error) if is_transport_retryable(error.current_context()) && number < total => {
                 let retry_index = number - 1;
                 let delay_ms = retry_delay_ms(retry_index);
                 attempts.push(format!(
@@ -158,7 +156,9 @@ fn retry_predicate_covers_transport_and_timeout_only() {
         message: "the container runtime is busy".to_string(),
     };
     assert!(!is_transport_retryable(&busy));
-    assert!(!is_transport_retryable(&SandboxError::LocalContainerPortLimit));
+    assert!(!is_transport_retryable(
+        &SandboxError::LocalContainerPortLimit
+    ));
     assert!(!is_transport_retryable(&SandboxError::Unauthorized));
     assert!(!is_transport_retryable(&SandboxError::NotFound {
         what: "x".to_string(),

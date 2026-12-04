@@ -163,12 +163,17 @@ jobs:
     name: ${{ matrix.package }}
     needs: [plan, image]
     # The usual path: the image is in the registry (it existed, or the image
-    # job just pushed it).
-    if: needs.plan.outputs.count != '0' && needs.image.outputs.image-source == 'registry'
+    # job just pushed it) and this run can pull it with credentials. A
+    # Dependabot or fork pull request has no secrets, so `package-artifact`
+    # runs instead and pulls the public image anonymously (issue #1547).
+    if: >-
+      needs.plan.outputs.count != '0' &&
+      needs.image.outputs.image-source == 'registry' &&
+      needs.image.outputs.registry-username != ''
     runs-on: ubuntu-latest
     container:
       image: ${{ needs.image.outputs.image-ref }}
-      # Empty for forks (no secrets): the runner then pulls anonymously.
+      # This job runs only when the credentials are present.
       credentials:
         username: ${{ needs.image.outputs.registry-username }}
         password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
@@ -355,7 +360,7 @@ jobs:
         # Spec 88 T8. The task installs `chrome-headless-shell` into this
         # directory; later runs restore it instead of downloading it again.
         if: matrix.package == 'wasm-tests'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/foundation/chromium
           key: chromium-${{ runner.os }}-157.0.8103.51
@@ -396,11 +401,15 @@ jobs:
   package-artifact:
     name: ${{ matrix.package }}
     needs: [plan, image]
-    # Pull requests without registry credentials (forks, Dependabot) whose
-    # changes need an image that isn't in the registry yet: the image job
-    # built it as an artifact. `container:` can only pull from a registry, so
-    # load the image and run the same steps in it with `docker exec`.
-    if: needs.plan.outputs.count != '0' && needs.image.outputs.image-source == 'artifact'
+    # Pull requests without registry credentials (forks, Dependabot): the
+    # image job built a new image as an artifact, or the image is already in
+    # the registry. `container:` rejects an empty credential, so this job loads
+    # the artifact or pulls the public image, then runs the same steps with
+    # `docker exec` (issue #1547).
+    if: >-
+      needs.plan.outputs.count != '0' &&
+      (needs.image.outputs.image-source == 'artifact' ||
+       needs.image.outputs.registry-username == '')
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
@@ -430,16 +439,23 @@ jobs:
           git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
 
       - name: Download the image
+        if: needs.image.outputs.image-source == 'artifact'
         uses: actions/download-artifact@v8
         with:
           name: ${{ needs.image.outputs.artifact-name }}
           path: ${{ runner.temp }}/image
 
+      - name: Pull the image
+        if: needs.image.outputs.image-source == 'registry'
+        run: docker pull "$IMAGE"
+
       - name: Start the image
         run: |
           set -euo pipefail
-          docker load --input "$RUNNER_TEMP/image/image.tar"
-          rm -rf "$RUNNER_TEMP/image"
+          if [ "${{ needs.image.outputs.image-source }}" = "artifact" ]; then
+            docker load --input "$RUNNER_TEMP/image/image.tar"
+            rm -rf "$RUNNER_TEMP/image"
+          fi
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
           # The runner's Docker socket goes in too, as it does for the
           # `container:` jobs above: Docker-backed tests (the
@@ -689,7 +705,7 @@ jobs:
       - &todo-test-tool-manager
         name: Set up the Todo test tool manager
         if: contains(format(' {0} ', matrix.packages), ' ui_todo ')
-        uses: jdx/mise-action@v5.2.10
+        uses: jdx/mise-action@v5.4.0
         with:
           install: false
 
@@ -985,7 +1001,7 @@ jobs:
           node-version: "24.21.0"
 
       - name: Cache the npm downloads
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           # The script holds the suite versions, so a version change refreshes

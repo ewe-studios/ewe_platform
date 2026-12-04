@@ -1533,3 +1533,20 @@ The owner asked to schedule the remaining work after the current set. The order 
 8. #447 waits for an upstream release. Check it when deno or libsql updates.
 
 Features 07, 08 and 09 need the owner's explicit approval before implementation.
+
+## Windows checks on master (2026-12-04)
+
+Pull request #1546 fixes the three Windows failures of `foundation_sandbox`:
+
+| Issue | Fix |
+|---|---|
+| #1539 | `Download::finish` consumes the download, flushes the writer, and lets the drop close the file handle before the atomic rename |
+| #1540 | `resolve_guest_path` splits guest paths on `/` and never uses the host path separator |
+| #1541 | `SandboxHost::native` has a non-Unix constructor, so `agent-sandbox` builds on Windows |
+
+The rename failure was real. Windows refuses a directory rename while a file
+inside it is open. The open handle came from the download writer.
+
+All three fixes pass the local macOS checks. Windows CI is the proof for #1539,
+#1540 and #1541. The `create_retry` test is now rustfmt-clean for the package
+fmt step (#455).
