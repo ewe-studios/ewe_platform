@@ -11,7 +11,7 @@ The [release record](RELEASE.md) describes the agreed launch capability.
 
 The tenant stories now record the sole TenantOwner lifecycle, the invitation target role, suspension, and ownership transfer. [Tenant ownership decisions](discovery/02-ownership-and-tenancy.md#establish-company-boundaries)
 
-The 98 stories use `#[scenario]` for each executable specification test. A scenario names the role of a value; the test or the DSL chooses the concrete value. The platform-owner feature uses a shared DSL. [Ownership feature](stories/00-platform-ownership/features/00-establish-the-platform-owner.md)
+The 98 stories use `#[scenario]` for each executable specification test. A scenario names the role of a value; the test or the DSL chooses the concrete value. The platform-owner feature uses a protocol driver: the story spec is generic over `OwnershipProtocol`, and the service-only test is an integration test. [Ownership feature](stories/00-platform-ownership/features/00-establish-the-platform-owner.md)
 
 Each feature document contains the business scenarios, the laws they check, and the expected results.
 The [story map](stories/context-map.md) connects the actors and activities.

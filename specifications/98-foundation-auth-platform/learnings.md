@@ -67,3 +67,8 @@ Each executable specification test is a `#[scenario]`, not a `#[when]`. The anno
 A scenario names the role of a value. The test or the scenario DSL chooses the concrete value, so a value change does not change the scenario. A literal appears only when the literal is the behaviour: a boundary, a format rule, or the exact case.
 
 `Given` is the context before the trigger. `When` is the trigger. `Then` observes the result of the `When` block and never repeats the action.
+
+A story executable specification is generic over the protocol trait. The protocol driver implements the service trait and the protocol state. The same scenarios run against HTTP, RPC, page, or in-process protocol drivers.
+A service-only spec is a unit or integration test, not a story executable specification.
+
+The story chain is goal → examples → narratives → activities → behaviours → features → executable specification → protocol driver. The protocol driver is implementation only.
