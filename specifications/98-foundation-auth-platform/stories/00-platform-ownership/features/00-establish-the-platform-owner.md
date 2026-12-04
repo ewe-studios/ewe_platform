@@ -174,6 +174,21 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ownership 
 
 **Agentic checks.** An agent runs the scenarios against the page. It checks the verification message, the administration access, and the rejection when setup is closed.
 
+## Code layout
+
+| Item | Where |
+| --- | --- |
+| `OwnershipService`, `Ownership`, `SetupState`, `SetupError`, `StoredSetupMaterial` | `src/` |
+| Production ownership service | `src/` |
+| `OwnershipProtocol`, `AcmeOwnershipProtocolDriver` | `tests/` |
+| `OwnershipSpec`, `UnknownOwnershipSpec`, `#[scenario]` methods, DSLs | `tests/` |
+| Test secrets and addresses | `tests/` |
+| `service_rejects_an_incorrect_secret` | `tests/` |
+
+`src/` holds production code. It has no `#[scenario]`, no `#[specification]`,
+no protocol trait, no protocol driver, no DSL, and no test values.
+`tests/` holds the executable specification. It uses the service trait from `src/`.
+
 ## Implementation
 
 The implementation must meet these expectations:
