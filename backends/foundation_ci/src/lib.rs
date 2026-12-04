@@ -5,6 +5,7 @@ mod config;
 pub mod development;
 mod execution;
 pub mod images;
+mod manifest_contract;
 mod plan;
 pub mod rustdoc_lock;
 pub mod services;
@@ -25,6 +26,7 @@ pub fn set() -> Result<TaskSet, TaskError> {
     let mut set = TaskSet::new("foundation_ci").with_namespace("ci");
     plan::register(&mut set)?;
     execution::register(&mut set)?;
+    manifest_contract::register(&mut set)?;
     Ok(set)
 }
 

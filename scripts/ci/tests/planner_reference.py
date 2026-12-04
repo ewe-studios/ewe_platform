@@ -945,8 +945,8 @@ def manifest_contract_commands() -> dict[str, list[list[str]]]:
     """
     plan: dict[str, list[list[str]]] = {step: [] for step in STEPS}
     plan["build"] = [
-        [sys.executable, "scripts/ci/manifest_contract.py", "--check-schema"],
-        [sys.executable, "scripts/ci/manifest_contract.py", "--check-copies"],
+        ["foundation-ci", "manifest-contract", "--check-schema"],
+        ["foundation-ci", "manifest-contract", "--check-copies"],
     ]
     return plan
 
