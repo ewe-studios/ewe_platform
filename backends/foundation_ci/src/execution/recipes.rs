@@ -683,6 +683,9 @@ fn powerset_commands(
     for group in &s.powerset_exclusive {
         args.extend(["--mutually-exclusive-features", group.as_str()]);
     }
+    for group in &s.powerset_require {
+        args.extend(["--at-least-one-of", group.as_str()]);
+    }
     let mut c = cargo(&args);
     match step {
         "clippy" => {
