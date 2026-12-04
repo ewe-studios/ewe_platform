@@ -467,7 +467,7 @@ use protocol_drivers::acme_ownership::{
 
 /// Shared steps. Each function takes the protocol driver and does one thing.
 fn platform_is_ready_and_has_no_owner<D: OwnershipProtocol>(driver: &mut D) {
-    let ownership = driver.read_ownership();
+    let ownership = read_ownership(driver);
     assert_eq!(ownership.state, SetupState::Open);
     assert_eq!(ownership.owner, None);
     assert_eq!(ownership.tenant_count, 0);
@@ -483,6 +483,18 @@ fn pending_setup<D: OwnershipProtocol>(
     secret: &str,
 ) -> SetupStarted {
     driver.start_setup(actor.user_id(), secret).expect("the setup starts")
+}
+
+fn read_ownership<D: OwnershipProtocol>(driver: &D) -> Ownership {
+    driver.read_ownership()
+}
+
+fn establish_owner<D: OwnershipProtocol>(
+    driver: &mut D,
+    actor: Actor,
+    token: &Token,
+) -> Result<OwnershipEstablished, SetupError> {
+    driver.establish_owner(actor.user_id(), token)
 }
 
 pub struct OwnershipSpec<D> {
@@ -563,7 +575,7 @@ where
             fn when_i_claim_ownership_with_that_token(&mut self) {
                 let token = self.token.as_ref().expect("the setup sent a token");
                 assert_eq!(
-                    self.protocol_driver.establish_owner(Actor::Lee.user_id(), token),
+                    establish_owner(self.protocol_driver, Actor::Lee, token),
                     Ok(OwnershipEstablished {
                         owner: Actor::Lee.user_id()
                     })
@@ -571,7 +583,7 @@ where
             }
 
             fn then_setup_grants_me_sole_platform_administration_authority_and_closes(&mut self) {
-                let ownership = self.protocol_driver.read_ownership();
+                let ownership = read_ownership(self.protocol_driver);
                 assert_eq!(ownership.state, SetupState::Closed);
                 assert_eq!(ownership.owner, Some(Actor::Lee.user_id()));
                 assert_eq!(ownership.tenant_count, 0);
@@ -610,7 +622,7 @@ where
             }
 
             fn then_the_platform_rejects_setup_and_preserves_the_open_ownership_state(&mut self) {
-                let ownership = self.protocol_driver.read_ownership();
+                let ownership = read_ownership(self.protocol_driver);
                 assert_eq!(ownership.state, SetupState::Open);
                 assert_eq!(ownership.owner, None);
             }
@@ -645,7 +657,7 @@ where
             }
 
             fn when_i_check_ownership_before_completing_verification(&mut self) {
-                self.ownership = Some(self.protocol_driver.read_ownership());
+                self.ownership = Some(read_ownership(self.protocol_driver));
             }
 
             fn then_the_platform_still_has_open_setup_and_no_owner(&mut self) {
@@ -679,7 +691,7 @@ where
                 assert_signed_in(self.protocol_driver, Actor::Lee);
                 let token = pending_setup(self.protocol_driver, Actor::Lee, self.secret).token;
                 assert_eq!(
-                    self.protocol_driver.establish_owner(Actor::Lee.user_id(), &token),
+                    establish_owner(self.protocol_driver, Actor::Lee, &token),
                     Ok(OwnershipEstablished {
                         owner: Actor::Lee.user_id()
                     })
@@ -700,7 +712,7 @@ where
             }
 
             fn then_the_platform_rejects_setup_and_preserves_lees_sole_ownership(&mut self) {
-                let ownership = self.protocol_driver.read_ownership();
+                let ownership = read_ownership(self.protocol_driver);
                 assert_eq!(ownership.state, SetupState::Closed);
                 assert_eq!(ownership.owner, Some(Actor::Lee.user_id()));
             }
@@ -756,7 +768,7 @@ where
                 };
                 assert_ne!(winner, loser);
 
-                let ownership = self.protocol_driver.read_ownership();
+                let ownership = read_ownership(self.protocol_driver);
                 assert_eq!(ownership.state, SetupState::Closed);
                 assert_eq!(ownership.owner, Some(winner.user_id()));
             }
@@ -791,7 +803,7 @@ where
             fn when_i_complete_first_time_setup(&mut self) {
                 let token = self.token.as_ref().expect("the setup sent a token");
                 assert_eq!(
-                    self.protocol_driver.establish_owner(Actor::Lee.user_id(), token),
+                    establish_owner(self.protocol_driver, Actor::Lee, token),
                     Ok(OwnershipEstablished {
                         owner: Actor::Lee.user_id()
                     })
@@ -846,7 +858,7 @@ where
         impl<'a, D: OwnershipProtocol> UnknownOwnerDsl<'a, D> {
             fn given_the_platform_cannot_confirm_whether_it_has_an_owner(&mut self) {
                 assert_eq!(
-                    self.protocol_driver.read_ownership().state,
+                    read_ownership(self.protocol_driver).state,
                     SetupState::Unknown
                 );
             }
@@ -864,7 +876,7 @@ where
             }
 
             fn then_the_platform_rejects_setup_without_granting_jo_owner_authority(&mut self) {
-                let ownership = self.protocol_driver.read_ownership();
+                let ownership = read_ownership(self.protocol_driver);
                 assert_eq!(ownership.state, SetupState::Unknown);
                 assert_eq!(ownership.owner, None);
             }
