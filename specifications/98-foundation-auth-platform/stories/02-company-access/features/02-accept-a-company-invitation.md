@@ -178,7 +178,7 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ordering, 
 | Domain types, errors, service trait | `src/` |
 | `InvitationMail`, `MailSender`, `GoogleIdentity`, `IdentityProvider` | `src/` |
 | Spec, scenarios, test values | `tests/` |
-| `InvitationProtocol`, `AcmeInvitationDriver` | `tests/protocol_drivers/` |
+| `InvitationProtocol`, `AcmeInvitationProtocolDriver` | `tests/protocol_drivers/` |
 | `MailStub`, `IdentityProviderStub` | `tests/stubs/` |
 
 `src/` holds production code. `tests/` holds the executable specification.
@@ -366,7 +366,7 @@ fn alias(name: &str) -> String {
 
 /// The concrete protocol driver. It owns the ready world and translates each
 /// role name to an alias unique in the run.
-pub struct AcmeInvitationDriver {
+pub struct AcmeInvitationProtocolDriver {
     tenants: BTreeMap<String, TenantId>,
     accounts: BTreeMap<String, AccountId>,
     emails: BTreeMap<String, EmailAddress>,
@@ -383,7 +383,7 @@ pub struct AcmeInvitationDriver {
     identity: IdentityProviderStub,
 }
 
-impl AcmeInvitationDriver {
+impl AcmeInvitationProtocolDriver {
     pub fn new() -> Self {
         let tenants = ["Acme", "Beta", "CentralAdmin"]
             .into_iter()
@@ -465,7 +465,7 @@ impl AcmeInvitationDriver {
     }
 }
 
-impl InvitationService for AcmeInvitationDriver {
+impl InvitationService for AcmeInvitationProtocolDriver {
     fn accept_invitation(
         &mut self,
         invitation: InvitationId,
@@ -578,7 +578,7 @@ impl InvitationService for AcmeInvitationDriver {
     }
 }
 
-impl InvitationProtocol for AcmeInvitationDriver {
+impl InvitationProtocol for AcmeInvitationProtocolDriver {
     fn tenant(&self, name: &str) -> TenantId {
         self.tenants[name].clone()
     }
@@ -682,7 +682,7 @@ use ewe_specs::{scenario, specification};
 
 use crate::accept_company_invitation::*;
 use protocol_drivers::accept_company_invitation::{
-    AcmeInvitationDriver, InvitationProtocol,
+    AcmeInvitationProtocolDriver, InvitationProtocol,
 };
 
 pub struct InvitationSpec<D> {
@@ -957,5 +957,5 @@ where
     }
 }
 
-invitation_spec_tests!(acme, AcmeInvitationDriver, AcmeInvitationDriver::new());
+invitation_spec_tests!(acme, AcmeInvitationProtocolDriver, AcmeInvitationProtocolDriver::new());
 ```

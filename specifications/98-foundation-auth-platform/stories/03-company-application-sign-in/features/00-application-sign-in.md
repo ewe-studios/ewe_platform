@@ -293,7 +293,7 @@ fn alias(name: &str) -> String {
 }
 
 /// The concrete protocol driver. It owns the app session and the account.
-pub struct AcmeAppSignInDriver {
+pub struct AcmeAppSignInProtocolDriver {
     account: Account,
     signed_in: bool,
     pending_report: Option<Report>,
@@ -301,7 +301,7 @@ pub struct AcmeAppSignInDriver {
     identity: IdentityProviderStub,
 }
 
-impl AcmeAppSignInDriver {
+impl AcmeAppSignInProtocolDriver {
     pub fn new() -> Self {
         let alias = alias("alex");
         let account = Account {
@@ -320,7 +320,7 @@ impl AcmeAppSignInDriver {
     }
 }
 
-impl AppSignInService for AcmeAppSignInDriver {
+impl AppSignInService for AcmeAppSignInProtocolDriver {
     fn sign_in(&mut self, _user: UserId, method: SignInMethod) -> SignInOutcome {
         match method {
             SignInMethod::Unconfirmed => return SignInOutcome::Refused,
@@ -356,7 +356,7 @@ impl AppSignInService for AcmeAppSignInDriver {
     }
 }
 
-impl AppSignInProtocol for AcmeAppSignInDriver {
+impl AppSignInProtocol for AcmeAppSignInProtocolDriver {
     fn account(&self, _name: &str) -> Account {
         self.account.clone()
     }
@@ -432,7 +432,7 @@ mod stubs;
 use ewe_specs::{scenario, specification};
 
 use crate::application_sign_in::*;
-use protocol_drivers::application_sign_in::{AcmeAppSignInDriver, Actor, AppSignInProtocol};
+use protocol_drivers::application_sign_in::{AcmeAppSignInProtocolDriver, Actor, AppSignInProtocol};
 
 pub struct AppSignInSpec<D> {
     driver: D,
@@ -607,5 +607,5 @@ where
     }
 }
 
-app_sign_in_spec_tests!(acme, AcmeAppSignInDriver, AcmeAppSignInDriver::new());
+app_sign_in_spec_tests!(acme, AcmeAppSignInProtocolDriver, AcmeAppSignInProtocolDriver::new());
 ```

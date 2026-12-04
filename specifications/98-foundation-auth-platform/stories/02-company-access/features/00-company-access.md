@@ -172,7 +172,7 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ownership 
 | --- | --- |
 | `Role`, `TenantPolicy`, `RoleError`, `TenantRoleService` | `src/` |
 | `TenantRoleSpec`, `#[scenario]` methods, test accounts | `tests/` |
-| `TenantRoleProtocol`, `AcmeTenantRoleDriver` | `tests/protocol_drivers/` |
+| `TenantRoleProtocol`, `AcmeTenantRoleProtocolDriver` | `tests/protocol_drivers/` |
 
 `src/` holds production code. `tests/` holds the executable specification.
 The protocol driver lives in `tests/protocol_drivers/`.
@@ -288,7 +288,7 @@ fn alias(name: &str) -> String {
 
 /// The concrete protocol driver. It owns the ready world and translates each
 /// role name to an alias unique in the run.
-pub struct AcmeTenantRoleDriver {
+pub struct AcmeTenantRoleProtocolDriver {
     super_admin: AccountId,
     tenants: BTreeMap<String, TenantId>,
     accounts: BTreeMap<String, AccountId>,
@@ -297,7 +297,7 @@ pub struct AcmeTenantRoleDriver {
     failed_transfers: Vec<(TenantId, AccountId)>,
 }
 
-impl AcmeTenantRoleDriver {
+impl AcmeTenantRoleProtocolDriver {
     pub fn new() -> Self {
         let tenants = ["Acme", "Beta"]
             .into_iter()
@@ -335,7 +335,7 @@ impl AcmeTenantRoleDriver {
     }
 }
 
-impl TenantRoleService for AcmeTenantRoleDriver {
+impl TenantRoleService for AcmeTenantRoleProtocolDriver {
     fn appoint_tenant_owner(
         &mut self,
         actor: AccountId,
@@ -437,7 +437,7 @@ impl TenantRoleService for AcmeTenantRoleDriver {
     }
 }
 
-impl TenantRoleProtocol for AcmeTenantRoleDriver {
+impl TenantRoleProtocol for AcmeTenantRoleProtocolDriver {
     fn super_admin(&self) -> AccountId {
         self.super_admin.clone()
     }
@@ -470,7 +470,7 @@ mod protocol_drivers;
 use ewe_specs::{scenario, specification};
 
 use crate::company_access::*;
-use protocol_drivers::company_access::{AcmeTenantRoleDriver, TenantRoleProtocol};
+use protocol_drivers::company_access::{AcmeTenantRoleProtocolDriver, TenantRoleProtocol};
 
 pub struct TenantRoleSpec<D> {
     driver: D,
@@ -745,5 +745,5 @@ where
     }
 }
 
-tenant_role_spec_tests!(acme, AcmeTenantRoleDriver, AcmeTenantRoleDriver::new());
+tenant_role_spec_tests!(acme, AcmeTenantRoleProtocolDriver, AcmeTenantRoleProtocolDriver::new());
 ```

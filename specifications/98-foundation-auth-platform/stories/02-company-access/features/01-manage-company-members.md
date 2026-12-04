@@ -182,7 +182,7 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are tenant acc
 | Domain types, errors, service trait | `src/` |
 | `InvitationMail`, `MailSender` | `src/` |
 | Spec, scenarios, test values | `tests/` |
-| `MemberManagementProtocol`, `AcmeMemberManagementDriver` | `tests/protocol_drivers/` |
+| `MemberManagementProtocol`, `AcmeMemberManagementProtocolDriver` | `tests/protocol_drivers/` |
 | `MailStub` | `tests/stubs/` |
 
 `src/` holds production code. `tests/` holds the executable specification.
@@ -293,7 +293,7 @@ fn alias(name: &str) -> String {
 
 /// The concrete protocol driver. It owns the ready world and translates each
 /// role name to an alias unique in the run.
-pub struct AcmeMemberManagementDriver {
+pub struct AcmeMemberManagementProtocolDriver {
     tenants: BTreeMap<String, TenantId>,
     accounts: BTreeMap<String, AccountId>,
     emails: BTreeMap<String, EmailAddress>,
@@ -303,7 +303,7 @@ pub struct AcmeMemberManagementDriver {
     mail: MailStub,
 }
 
-impl AcmeMemberManagementDriver {
+impl AcmeMemberManagementProtocolDriver {
     pub fn new() -> Self {
         let tenants = ["Acme", "Beta"]
             .into_iter()
@@ -371,7 +371,7 @@ impl AcmeMemberManagementDriver {
     }
 }
 
-impl MemberManagementService for AcmeMemberManagementDriver {
+impl MemberManagementService for AcmeMemberManagementProtocolDriver {
     fn invite_member(
         &mut self,
         tenant: TenantId,
@@ -435,7 +435,7 @@ impl MemberManagementService for AcmeMemberManagementDriver {
     }
 }
 
-impl MemberManagementProtocol for AcmeMemberManagementDriver {
+impl MemberManagementProtocol for AcmeMemberManagementProtocolDriver {
     fn tenant(&self, name: &str) -> TenantId {
         self.tenants[name].clone()
     }
@@ -499,7 +499,7 @@ use ewe_specs::{scenario, specification};
 
 use crate::manage_company_members::*;
 use protocol_drivers::manage_company_members::{
-    AcmeMemberManagementDriver, MemberManagementProtocol,
+    AcmeMemberManagementProtocolDriver, MemberManagementProtocol,
 };
 
 pub struct MemberManagementSpec<D> {
@@ -742,5 +742,5 @@ where
     }
 }
 
-member_management_spec_tests!(acme, AcmeMemberManagementDriver, AcmeMemberManagementDriver::new());
+member_management_spec_tests!(acme, AcmeMemberManagementProtocolDriver, AcmeMemberManagementProtocolDriver::new());
 ```

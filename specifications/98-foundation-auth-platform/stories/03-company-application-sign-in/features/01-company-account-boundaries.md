@@ -228,13 +228,13 @@ fn alias(name: &str) -> String {
 }
 
 /// The concrete protocol driver. It owns the Acme account and the app session.
-pub struct AcmeAppAccessDriver {
+pub struct AcmeAppAccessProtocolDriver {
     account: Account,
     signed_in: bool,
     identity: IdentityProviderStub,
 }
 
-impl AcmeAppAccessDriver {
+impl AcmeAppAccessProtocolDriver {
     pub fn new() -> Self {
         let mut identity = IdentityProviderStub::default();
         identity.set_email("google", "alex@example.test");
@@ -246,7 +246,7 @@ impl AcmeAppAccessDriver {
     }
 }
 
-impl AppAccessService for AcmeAppAccessDriver {
+impl AppAccessService for AcmeAppAccessProtocolDriver {
     fn sign_in(&mut self, _user: UserId, method: SignInMethod) -> SignInOutcome {
         match method {
             SignInMethod::AcmeSignIn => {
@@ -264,7 +264,7 @@ impl AppAccessService for AcmeAppAccessDriver {
     }
 }
 
-impl AppAccessProtocol for AcmeAppAccessDriver {
+impl AppAccessProtocol for AcmeAppAccessProtocolDriver {
     fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome {
         <Self as AppAccessService>::sign_in(self, actor.user(), method)
     }
@@ -323,7 +323,7 @@ mod stubs;
 use ewe_specs::{scenario, specification};
 
 use crate::company_account_boundaries::*;
-use protocol_drivers::company_account_boundaries::{AcmeAppAccessDriver, Actor, AppAccessProtocol};
+use protocol_drivers::company_account_boundaries::{AcmeAppAccessProtocolDriver, Actor, AppAccessProtocol};
 
 pub struct AppAccessSpec<D> {
     driver: D,
@@ -364,5 +364,5 @@ where
     }
 }
 
-app_access_spec_tests!(acme, AcmeAppAccessDriver, AcmeAppAccessDriver::new());
+app_access_spec_tests!(acme, AcmeAppAccessProtocolDriver, AcmeAppAccessProtocolDriver::new());
 ```
