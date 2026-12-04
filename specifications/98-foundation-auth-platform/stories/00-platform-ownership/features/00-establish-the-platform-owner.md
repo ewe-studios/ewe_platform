@@ -181,7 +181,7 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ownership 
 | `OwnershipService`, `UserId`, `Token`, `SetupStarted`, `OwnershipEstablished`, `SetupError`, `SetupState`, `Ownership`, `StoredSetupMaterial` | `src/` |
 | Production ownership implementation | `src/` |
 | `Actor` (the example's names) | `tests/` |
-| `OwnershipProtocol`, `AcmeOwnershipProtocolDriver` | `tests/` |
+| `OwnershipProtocol`, `AcmeOwnershipProtocolDriver` | `tests/protocol_drivers/` |
 | `OwnershipSpec`, `UnknownOwnershipSpec`, `#[scenario]` methods, DSLs | `tests/` |
 | Test secrets and addresses | `tests/` |
 | `service_rejects_an_incorrect_secret` | `tests/` |
@@ -290,19 +290,17 @@ pub trait OwnershipService {
 }
 ```
 
-### `tests/ownership_spec.rs`
+### `tests/protocol_drivers/acme_ownership.rs`
 
 ```rust
-use ewe_specs::{scenario, specification};
-
 use crate::ownership::{
     Ownership, OwnershipEstablished, OwnershipService, SetupError, SetupStarted, SetupState,
     StoredSetupMaterial, Token, UserId,
 };
 
-const SETUP_SECRET: &str = "test-setup-secret";
-const WRONG_SETUP_SECRET: &str = "wrong-setup-secret";
-const OWNER_ADDRESS: &str = "owner@example.com";
+pub(crate) const SETUP_SECRET: &str = "test-setup-secret";
+pub(crate) const WRONG_SETUP_SECRET: &str = "wrong-setup-secret";
+pub(crate) const OWNER_ADDRESS: &str = "owner@example.com";
 
 /// The example's names. They are test data, not production identifiers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -312,7 +310,7 @@ pub enum Actor {
 }
 
 impl Actor {
-    fn user_id(self) -> UserId {
+    pub(crate) fn user_id(self) -> UserId {
         match self {
             Self::Lee => UserId::new("lee"),
             Self::Jo => UserId::new("jo"),
@@ -442,6 +440,30 @@ impl OwnershipProtocol for AcmeOwnershipProtocolDriver {
         (first, second)
     }
 }
+
+```
+
+### `tests/protocol_drivers/mod.rs`
+
+```rust
+pub mod acme_ownership;
+```
+
+### `tests/ownership_spec.rs`
+
+```rust
+mod protocol_drivers;
+
+use ewe_specs::{scenario, specification};
+
+use crate::ownership::{
+    Ownership, OwnershipEstablished, SetupError, SetupStarted, SetupState, StoredSetupMaterial,
+    Token,
+};
+use protocol_drivers::acme_ownership::{
+    AcmeOwnershipProtocolDriver, Actor, OwnershipProtocol, OWNER_ADDRESS, SETUP_SECRET,
+    WRONG_SETUP_SECRET,
+};
 
 /// Shared steps. Each function takes the protocol driver and does one thing.
 fn platform_is_ready_and_has_no_owner<D: OwnershipProtocol>(driver: &mut D) {
