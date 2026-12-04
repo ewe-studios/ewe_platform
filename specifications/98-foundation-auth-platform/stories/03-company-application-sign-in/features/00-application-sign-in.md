@@ -492,7 +492,10 @@ where
 
     #[scenario]
     pub fn alex_needs_to_sign_in_again_after_expiry(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
         self.driver.expire_sign_in(Actor::Alex);
 
         let outcome = self.driver.read_report(Actor::Alex, Report::Sales);
@@ -502,7 +505,10 @@ where
 
     #[scenario]
     pub fn alex_returns_to_the_acme_account_after_expiry(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
         self.driver.expire_sign_in(Actor::Alex);
 
         let outcome = self.sign_in();
@@ -518,7 +524,10 @@ where
 
     #[scenario]
     pub fn alex_continues_to_the_requested_report_after_signing_in_again(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
         self.driver.expire_sign_in(Actor::Alex);
         let expired = self.driver.read_report(Actor::Alex, Report::Sales);
         assert_eq!(expired, ReportOutcome::SignInRequired);
@@ -540,7 +549,10 @@ where
 
     #[scenario]
     pub fn alex_reads_a_report_with_permission(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
 
         let outcome = self.driver.read_report(Actor::Alex, Report::Sales);
 
@@ -549,7 +561,10 @@ where
 
     #[scenario]
     pub fn alex_cannot_read_a_report_without_permission(&mut self) {
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
 
         let outcome = self.driver.read_report(Actor::Alex, Report::Payroll);
 
@@ -565,7 +580,10 @@ where
         assert!(before_sales, "Acme permits Alex to read sales before sign-in");
         assert!(!before_payroll, "Acme denies Alex payroll before sign-in");
 
-        let _ = self.sign_in();
+        assert!(matches!(
+            self.sign_in(),
+            SignInOutcome::SignedIn { .. }
+        ));
         assert_eq!(
             self.driver.can_read_report(self.alex_acme(), Report::Sales),
             before_sales
