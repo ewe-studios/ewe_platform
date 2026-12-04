@@ -30,6 +30,8 @@ pub struct Settings {
     pub clippy_deny_warnings: bool,
     /// Run `cargo hack --feature-powerset` in the clippy and test steps.
     pub powerset: bool,
+    /// Feature groups that must not be enabled together.
+    pub powerset_exclusive: Vec<String>,
     pub wasm_deny_warnings: bool,
     pub failure_lines: usize,
     /// Retain up to 8 KiB per diagnostic line by default.
@@ -63,6 +65,7 @@ impl Default for Settings {
             browser_preparation: false,
             clippy_deny_warnings: false,
             powerset: false,
+            powerset_exclusive: Vec::new(),
             wasm_deny_warnings: false,
             failure_lines: 200,
             failure_line_bytes: 8192,
