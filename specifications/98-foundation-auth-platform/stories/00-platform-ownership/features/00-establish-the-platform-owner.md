@@ -235,12 +235,30 @@ pub trait OwnershipService {
     fn mail_for(&self, actor: Actor) -> Option<Mail>;
     fn stored_setup_values(&self) -> Vec<StoredSetupValue>;
     fn can_administer_platform(&self, actor: Actor) -> bool;
+    fn is_signed_in(&self, actor: Actor) -> bool;
     fn make_main_database_unavailable(&mut self);
     fn claim_together(
         &mut self,
         first: (Actor, &Token),
         second: (Actor, &Token),
     ) -> (bool, bool);
+}
+
+/// Shared steps. Each function takes the driver and does one thing.
+fn platform_is_ready_and_has_no_owner<D: OwnershipService>(driver: &mut D) {
+    let ownership = driver.read_ownership();
+    assert_eq!(ownership.state, SetupState::Open);
+    assert_eq!(ownership.owner, None);
+    assert_eq!(ownership.tenant_count, 0);
+}
+
+fn assert_signed_in<D: OwnershipService>(driver: &D, actor: Actor) {
+    assert!(driver.is_signed_in(actor));
+}
+
+fn pending_token<D: OwnershipService>(driver: &mut D, actor: Actor, secret: &str) -> Token {
+    assert!(driver.start_setup(actor, secret));
+    driver.mail_for(actor).unwrap().token
 }
 
 pub struct OwnershipSpec<D> {
@@ -258,243 +276,318 @@ where
 
     #[scenario]
     pub fn correct_secret_starts_mailbox_verification(&mut self) {
-        let mut dsl = OwnershipDsl::new(&mut self.driver);
-        dsl.given_the_platform_is_ready_and_has_no_owner();
+        platform_is_ready_and_has_no_owner(&mut self.driver);
+
+        let mut dsl = MailboxDsl {
+            driver: &mut self.driver,
+            owner_address: OWNER_ADDRESS,
+            secret: SETUP_SECRET,
+            mail: None,
+        };
         dsl.and_i_am_signed_in_with_the_configured_owner_address();
         dsl.when_i_start_setup_with_the_correct_secret();
         dsl.then_my_setup_enters_mailbox_verification_at_the_address_i_entered();
+
+        struct MailboxDsl<'a, D> {
+            driver: &'a mut D,
+            owner_address: &'static str,
+            secret: &'static str,
+            mail: Option<Mail>,
+        }
+
+        impl<'a, D: OwnershipService> MailboxDsl<'a, D> {
+            fn and_i_am_signed_in_with_the_configured_owner_address(&mut self) {
+                assert_signed_in(self.driver, Actor::Lee);
+            }
+
+            fn when_i_start_setup_with_the_correct_secret(&mut self) {
+                assert!(self.driver.start_setup(Actor::Lee, self.secret));
+                self.mail = self.driver.mail_for(Actor::Lee);
+            }
+
+            fn then_my_setup_enters_mailbox_verification_at_the_address_i_entered(&mut self) {
+                let mail = self.mail.as_ref().expect("the setup sent a message");
+                assert_eq!(mail.recipient, self.owner_address);
+            }
+        }
     }
 
     #[scenario]
     pub fn verified_deployer_becomes_owner_before_any_tenant_exists(&mut self) {
-        let mut dsl = OwnershipDsl::new(&mut self.driver);
-        dsl.given_the_platform_is_ready_with_no_owner_or_tenant();
-        dsl.and_i_am_signed_in_and_hold_the_token_for_my_eligible_setup();
+        platform_is_ready_and_has_no_owner(&mut self.driver);
+
+        let mut dsl = OwnerClaimDsl {
+            driver: &mut self.driver,
+            secret: SETUP_SECRET,
+            token: None,
+        };
+        dsl.given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup();
         dsl.when_i_claim_ownership_with_that_token();
         dsl.then_setup_grants_me_sole_platform_administration_authority_and_closes();
+
+        struct OwnerClaimDsl<'a, D> {
+            driver: &'a mut D,
+            secret: &'static str,
+            token: Option<Token>,
+        }
+
+        impl<'a, D: OwnershipService> OwnerClaimDsl<'a, D> {
+            fn given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup(&mut self) {
+                assert_signed_in(self.driver, Actor::Lee);
+                self.token = Some(pending_token(self.driver, Actor::Lee, self.secret));
+            }
+
+            fn when_i_claim_ownership_with_that_token(&mut self) {
+                let token = self.token.as_ref().expect("the setup sent a token");
+                assert!(self.driver.establish_owner(Actor::Lee, token));
+            }
+
+            fn then_setup_grants_me_sole_platform_administration_authority_and_closes(&mut self) {
+                let ownership = self.driver.read_ownership();
+                assert_eq!(ownership.state, SetupState::Closed);
+                assert_eq!(ownership.owner, Some(Actor::Lee));
+                assert_eq!(ownership.tenant_count, 0);
+                assert!(self.driver.can_administer_platform(Actor::Lee));
+            }
+        }
     }
 
     #[scenario]
     pub fn incorrect_secret_leaves_setup_open(&mut self) {
-        let mut dsl = OwnershipDsl::new(&mut self.driver);
-        dsl.given_the_platform_is_ready_and_has_no_owner();
+        platform_is_ready_and_has_no_owner(&mut self.driver);
+
+        let mut dsl = WrongSecretDsl {
+            driver: &mut self.driver,
+            wrong_secret: WRONG_SETUP_SECRET,
+        };
         dsl.and_i_am_signed_in();
         dsl.when_i_start_setup_with_an_incorrect_secret();
         dsl.then_the_platform_rejects_setup_and_preserves_the_open_ownership_state();
+
+        struct WrongSecretDsl<'a, D> {
+            driver: &'a mut D,
+            wrong_secret: &'static str,
+        }
+
+        impl<'a, D: OwnershipService> WrongSecretDsl<'a, D> {
+            fn and_i_am_signed_in(&mut self) {
+                assert_signed_in(self.driver, Actor::Lee);
+            }
+
+            fn when_i_start_setup_with_an_incorrect_secret(&mut self) {
+                assert!(!self.driver.start_setup(Actor::Lee, self.wrong_secret));
+            }
+
+            fn then_the_platform_rejects_setup_and_preserves_the_open_ownership_state(&mut self) {
+                let ownership = self.driver.read_ownership();
+                assert_eq!(ownership.state, SetupState::Open);
+                assert_eq!(ownership.owner, None);
+            }
+        }
     }
 
     #[scenario]
     pub fn incomplete_verification_leaves_setup_open(&mut self) {
-        let mut dsl = OwnershipDsl::new(&mut self.driver);
+        platform_is_ready_and_has_no_owner(&mut self.driver);
+
+        let mut dsl = PendingVerificationDsl {
+            driver: &mut self.driver,
+            secret: SETUP_SECRET,
+            token: None,
+            ownership: None,
+        };
         dsl.given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup();
         dsl.when_i_check_ownership_before_completing_verification();
         dsl.then_the_platform_still_has_open_setup_and_no_owner();
+
+        struct PendingVerificationDsl<'a, D> {
+            driver: &'a mut D,
+            secret: &'static str,
+            token: Option<Token>,
+            ownership: Option<Ownership>,
+        }
+
+        impl<'a, D: OwnershipService> PendingVerificationDsl<'a, D> {
+            fn given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup(&mut self) {
+                assert_signed_in(self.driver, Actor::Lee);
+                self.token = Some(pending_token(self.driver, Actor::Lee, self.secret));
+            }
+
+            fn when_i_check_ownership_before_completing_verification(&mut self) {
+                self.ownership = Some(self.driver.read_ownership());
+            }
+
+            fn then_the_platform_still_has_open_setup_and_no_owner(&mut self) {
+                let ownership = self.ownership.as_ref().expect("the check ran");
+                assert_eq!(ownership.state, SetupState::Open);
+                assert_eq!(ownership.owner, None);
+            }
+        }
     }
 
     #[scenario]
     pub fn existing_owner_blocks_first_time_setup(&mut self) {
-        let mut dsl = OwnershipDsl::new(&mut self.driver);
+        let mut dsl = ExistingOwnerDsl {
+            driver: &mut self.driver,
+            secret: SETUP_SECRET,
+            token: None,
+        };
         dsl.given_lee_is_the_owner_of_the_platform();
         dsl.and_jo_is_signed_in();
         dsl.when_jo_starts_setup_with_the_correct_secret();
         dsl.then_the_platform_rejects_setup_and_preserves_lees_sole_ownership();
+
+        struct ExistingOwnerDsl<'a, D> {
+            driver: &'a mut D,
+            secret: &'static str,
+            token: Option<Token>,
+        }
+
+        impl<'a, D: OwnershipService> ExistingOwnerDsl<'a, D> {
+            fn given_lee_is_the_owner_of_the_platform(&mut self) {
+                assert_signed_in(self.driver, Actor::Lee);
+                let token = pending_token(self.driver, Actor::Lee, self.secret);
+                assert!(self.driver.establish_owner(Actor::Lee, &token));
+                self.token = Some(token);
+            }
+
+            fn and_jo_is_signed_in(&mut self) {
+                assert_signed_in(self.driver, Actor::Jo);
+            }
+
+            fn when_jo_starts_setup_with_the_correct_secret(&mut self) {
+                assert!(!self.driver.start_setup(Actor::Jo, self.secret));
+            }
+
+            fn then_the_platform_rejects_setup_and_preserves_lees_sole_ownership(&mut self) {
+                let ownership = self.driver.read_ownership();
+                assert_eq!(ownership.state, SetupState::Closed);
+                assert_eq!(ownership.owner, Some(Actor::Lee));
+            }
+        }
     }
 
     #[scenario]
     pub fn unconfirmed_ownership_blocks_first_time_setup(&mut self) {
-        let mut dsl = OwnershipDsl::new(&mut self.driver);
+        let mut dsl = UnknownOwnerDsl {
+            driver: &mut self.driver,
+            secret: SETUP_SECRET,
+        };
         dsl.given_the_platform_cannot_confirm_whether_it_has_an_owner();
         dsl.and_jo_is_signed_in();
         dsl.when_jo_starts_setup_with_the_correct_secret();
         dsl.then_the_platform_rejects_setup_without_granting_jo_owner_authority();
+
+        struct UnknownOwnerDsl<'a, D> {
+            driver: &'a mut D,
+            secret: &'static str,
+        }
+
+        impl<'a, D: OwnershipService> UnknownOwnerDsl<'a, D> {
+            fn given_the_platform_cannot_confirm_whether_it_has_an_owner(&mut self) {
+                self.driver.make_main_database_unavailable();
+            }
+
+            fn and_jo_is_signed_in(&mut self) {
+                assert_signed_in(self.driver, Actor::Jo);
+            }
+
+            fn when_jo_starts_setup_with_the_correct_secret(&mut self) {
+                assert!(!self.driver.start_setup(Actor::Jo, self.secret));
+            }
+
+            fn then_the_platform_rejects_setup_without_granting_jo_owner_authority(&mut self) {
+                assert!(!self.driver.can_administer_platform(Actor::Jo));
+            }
+        }
     }
 
     #[scenario]
     pub fn concurrent_claims_establish_one_owner(&mut self) {
-        let mut dsl = OwnershipDsl::new(&mut self.driver);
-        dsl.given_the_platform_is_ready_and_has_no_owner();
+        platform_is_ready_and_has_no_owner(&mut self.driver);
+
+        let mut dsl = ConcurrentClaimDsl {
+            driver: &mut self.driver,
+            secret: SETUP_SECRET,
+            tokens: Vec::new(),
+            claim: None,
+        };
         dsl.and_lee_and_jo_each_hold_the_token_for_their_eligible_setup();
         dsl.when_lee_and_jo_claim_ownership_together();
         dsl.then_one_claim_succeeds_and_the_other_fails_with_setup_closed();
+
+        struct ConcurrentClaimDsl<'a, D> {
+            driver: &'a mut D,
+            secret: &'static str,
+            tokens: Vec<(Actor, Token)>,
+            claim: Option<(bool, bool)>,
+        }
+
+        impl<'a, D: OwnershipService> ConcurrentClaimDsl<'a, D> {
+            fn and_lee_and_jo_each_hold_the_token_for_their_eligible_setup(&mut self) {
+                let lee = pending_token(self.driver, Actor::Lee, self.secret);
+                let jo = pending_token(self.driver, Actor::Jo, self.secret);
+                self.tokens = vec![(Actor::Lee, lee), (Actor::Jo, jo)];
+            }
+
+            fn when_lee_and_jo_claim_ownership_together(&mut self) {
+                let lee = self.tokens[0].1.clone();
+                let jo = self.tokens[1].1.clone();
+                let (lee_won, jo_won) = self.driver.claim_together(
+                    (Actor::Lee, &lee),
+                    (Actor::Jo, &jo),
+                );
+                self.claim = Some((lee_won, jo_won));
+            }
+
+            fn then_one_claim_succeeds_and_the_other_fails_with_setup_closed(&mut self) {
+                let (lee_won, jo_won) = self.claim.expect("the claims ran");
+                assert_ne!(lee_won, jo_won);
+
+                let ownership = self.driver.read_ownership();
+                assert_eq!(ownership.state, SetupState::Closed);
+                assert_eq!(
+                    ownership.owner,
+                    Some(if lee_won { Actor::Lee } else { Actor::Jo })
+                );
+            }
+        }
     }
 
     #[scenario]
     pub fn setup_stores_no_deployer_secret_or_used_flag(&mut self) {
-        let mut dsl = OwnershipDsl::new(&mut self.driver);
+        platform_is_ready_and_has_no_owner(&mut self.driver);
+
+        let mut dsl = StoredSecretDsl {
+            driver: &mut self.driver,
+            secret: SETUP_SECRET,
+            token: None,
+        };
         dsl.given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup();
         dsl.when_i_complete_first_time_setup();
         dsl.then_stored_ownership_contains_no_setup_secret_its_hash_or_used_flag();
-    }
-}
 
-/// The business steps for the ownership scenarios.
-///
-/// The DSL holds the values that the test chooses and the state that `When`
-/// produces. The `Then` steps assert on that state. They do not repeat the
-/// `When` action.
-struct OwnershipDsl<'a, D> {
-    driver: &'a mut D,
-    owner_address: String,
-    secret: String,
-    wrong_secret: String,
-    token: Option<Token>,
-    tokens: Vec<(Actor, Token)>,
-    mail: Option<Mail>,
-    ownership: Option<Ownership>,
-    claim: Option<(bool, bool)>,
-}
-
-impl<'a, D> OwnershipDsl<'a, D>
-where
-    D: OwnershipService,
-{
-    fn new(driver: &'a mut D) -> Self {
-        Self {
-            driver,
-            owner_address: OWNER_ADDRESS.to_owned(),
-            secret: SETUP_SECRET.to_owned(),
-            wrong_secret: WRONG_SETUP_SECRET.to_owned(),
-            token: None,
-            tokens: Vec::new(),
-            mail: None,
-            ownership: None,
-            claim: None,
+        struct StoredSecretDsl<'a, D> {
+            driver: &'a mut D,
+            secret: &'static str,
+            token: Option<Token>,
         }
-    }
 
-    fn pending_token(&mut self, actor: Actor) -> Token {
-        assert!(self.driver.start_setup(actor, &self.secret));
-        self.driver.mail_for(actor).unwrap().token
-    }
+        impl<'a, D: OwnershipService> StoredSecretDsl<'a, D> {
+            fn given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup(&mut self) {
+                assert_signed_in(self.driver, Actor::Lee);
+                self.token = Some(pending_token(self.driver, Actor::Lee, self.secret));
+            }
 
-    fn given_the_platform_is_ready_and_has_no_owner(&mut self) {
-        let ownership = self.driver.read_ownership();
-        assert_eq!(ownership.state, SetupState::Open);
-        assert_eq!(ownership.owner, None);
-        assert_eq!(ownership.tenant_count, 0);
-    }
+            fn when_i_complete_first_time_setup(&mut self) {
+                let token = self.token.as_ref().expect("the setup sent a token");
+                assert!(self.driver.establish_owner(Actor::Lee, token));
+            }
 
-    fn given_the_platform_is_ready_with_no_owner_or_tenant(&mut self) {
-        self.given_the_platform_is_ready_and_has_no_owner();
-    }
-
-    fn and_i_am_signed_in_with_the_configured_owner_address(&mut self) {
-        assert_eq!(self.owner_address, OWNER_ADDRESS);
-    }
-
-    fn and_i_am_signed_in(&mut self) {}
-
-    fn when_i_start_setup_with_the_correct_secret(&mut self) {
-        assert!(self.driver.start_setup(Actor::Lee, &self.secret));
-        self.mail = self.driver.mail_for(Actor::Lee);
-    }
-
-    fn then_my_setup_enters_mailbox_verification_at_the_address_i_entered(&mut self) {
-        let mail = self.mail.as_ref().expect("the setup sent a message");
-        assert_eq!(mail.recipient, self.owner_address);
-    }
-
-    fn and_i_am_signed_in_and_hold_the_token_for_my_eligible_setup(&mut self) {
-        self.token = Some(self.pending_token(Actor::Lee));
-    }
-
-    fn given_i_am_signed_in_and_hold_the_token_for_my_eligible_setup(&mut self) {
-        self.and_i_am_signed_in_and_hold_the_token_for_my_eligible_setup();
-    }
-
-    fn when_i_claim_ownership_with_that_token(&mut self) {
-        let token = self.token.as_ref().expect("the setup sent a token");
-        assert!(self.driver.establish_owner(Actor::Lee, token));
-    }
-
-    fn then_setup_grants_me_sole_platform_administration_authority_and_closes(&mut self) {
-        let ownership = self.driver.read_ownership();
-        assert_eq!(ownership.state, SetupState::Closed);
-        assert_eq!(ownership.owner, Some(Actor::Lee));
-        assert_eq!(ownership.tenant_count, 0);
-        assert!(self.driver.can_administer_platform(Actor::Lee));
-    }
-
-    fn when_i_start_setup_with_an_incorrect_secret(&mut self) {
-        assert!(!self.driver.start_setup(Actor::Lee, &self.wrong_secret));
-    }
-
-    fn then_the_platform_rejects_setup_and_preserves_the_open_ownership_state(&mut self) {
-        let ownership = self.driver.read_ownership();
-        assert_eq!(ownership.state, SetupState::Open);
-        assert_eq!(ownership.owner, None);
-    }
-
-    fn when_i_check_ownership_before_completing_verification(&mut self) {
-        self.ownership = Some(self.driver.read_ownership());
-    }
-
-    fn then_the_platform_still_has_open_setup_and_no_owner(&mut self) {
-        let ownership = self.ownership.as_ref().expect("the check ran");
-        assert_eq!(ownership.state, SetupState::Open);
-        assert_eq!(ownership.owner, None);
-    }
-
-    fn given_lee_is_the_owner_of_the_platform(&mut self) {
-        let token = self.pending_token(Actor::Lee);
-        assert!(self.driver.establish_owner(Actor::Lee, &token));
-    }
-
-    fn and_jo_is_signed_in(&mut self) {}
-
-    fn when_jo_starts_setup_with_the_correct_secret(&mut self) {
-        assert!(!self.driver.start_setup(Actor::Jo, &self.secret));
-    }
-
-    fn then_the_platform_rejects_setup_and_preserves_lees_sole_ownership(&mut self) {
-        let ownership = self.driver.read_ownership();
-        assert_eq!(ownership.state, SetupState::Closed);
-        assert_eq!(ownership.owner, Some(Actor::Lee));
-    }
-
-    fn given_the_platform_cannot_confirm_whether_it_has_an_owner(&mut self) {
-        self.driver.make_main_database_unavailable();
-    }
-
-    fn then_the_platform_rejects_setup_without_granting_jo_owner_authority(&mut self) {
-        assert!(!self.driver.can_administer_platform(Actor::Jo));
-    }
-
-    fn and_lee_and_jo_each_hold_the_token_for_their_eligible_setup(&mut self) {
-        let lee = self.pending_token(Actor::Lee);
-        let jo = self.pending_token(Actor::Jo);
-        self.tokens = vec![(Actor::Lee, lee), (Actor::Jo, jo)];
-    }
-
-    fn when_lee_and_jo_claim_ownership_together(&mut self) {
-        let lee = self.tokens[0].1.clone();
-        let jo = self.tokens[1].1.clone();
-        let (lee_won, jo_won) = self.driver.claim_together(
-            (Actor::Lee, &lee),
-            (Actor::Jo, &jo),
-        );
-        self.claim = Some((lee_won, jo_won));
-    }
-
-    fn then_one_claim_succeeds_and_the_other_fails_with_setup_closed(&mut self) {
-        let (lee_won, jo_won) = self.claim.expect("the claims ran");
-        assert_ne!(lee_won, jo_won);
-
-        let ownership = self.driver.read_ownership();
-        assert_eq!(ownership.state, SetupState::Closed);
-        assert_eq!(
-            ownership.owner,
-            Some(if lee_won { Actor::Lee } else { Actor::Jo })
-        );
-    }
-
-    fn when_i_complete_first_time_setup(&mut self) {
-        let token = self.token.as_ref().expect("the setup sent a token");
-        assert!(self.driver.establish_owner(Actor::Lee, token));
-    }
-
-    fn then_stored_ownership_contains_no_setup_secret_its_hash_or_used_flag(&mut self) {
-        assert!(self.driver.stored_setup_values().is_empty());
+            fn then_stored_ownership_contains_no_setup_secret_its_hash_or_used_flag(&mut self) {
+                assert!(self.driver.stored_setup_values().is_empty());
+            }
+        }
     }
 }
 
