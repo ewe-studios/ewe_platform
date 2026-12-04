@@ -61,3 +61,9 @@ Two sign-in examples described the same steps with different results. One now st
 The `Account` value identifies one account in one tenant. A tenant name alone cannot detect a switch to another account in the same tenant.
 
 `[defaults] powerset = true` runs every feature combination for every package. This selects mutually exclusive configurations and live-service tests. Issue #1549 tracks the per-crate mapping that isolates these features while it still runs every flag.
+
+Each executable specification test is a `#[scenario]`, not a `#[when]`. The annotation marks the whole scenario; the method body holds the Given, When, and Then calls.
+
+A scenario names the role of a value. The test or the scenario DSL chooses the concrete value, so a value change does not change the scenario. A literal appears only when the literal is the behaviour: a boundary, a format rule, or the exact case.
+
+`Given` is the context before the trigger. `When` is the trigger. `Then` observes the result of the `When` block and never repeats the action.

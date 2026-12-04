@@ -15,21 +15,21 @@ Feature: Manage members within one tenant
   Background:
     Given a ready sign-in instance with Acme and Beta tenants
 
-  Rule: L1 Member management requires tenant authority in the selected tenant
+  Rule: Member management requires tenant authority in the selected tenant
 
     Scenario: An Acme Admin invites Alex as a Member
       Given Sam is an Acme Admin
-      When Sam invites Alex at alex@example.com to Acme without choosing a role
+      When Sam invites Alex at the invited address to Acme without choosing a role
       Then Alex receives an email invitation for Acme Member access
 
     Scenario: The Acme TenantOwner invites Alex as an Admin
       Given Sam is the sole Acme TenantOwner
-      When Sam invites Alex at alex@example.com to Acme as an Admin
+      When Sam invites Alex at the invited address to Acme as an Admin
       Then Alex receives an email invitation for Acme Admin access
 
     Scenario: The Acme TenantOwner invites Alex as a Member
       Given Sam is the sole Acme TenantOwner
-      When Sam invites Alex at alex@example.com to Acme as a Member
+      When Sam invites Alex at the invited address to Acme as a Member
       Then Alex receives an email invitation for Acme Member access
 
     Scenario: Acme allows a linked method request from an Acme Admin
@@ -44,7 +44,7 @@ Feature: Manage members within one tenant
 
     Scenario: Acme denies an invitation request from an Acme Member
       Given Sam is an Acme Member
-      When Sam invites Alex at alex@example.com to Acme as a Member
+      When Sam invites Alex at the invited address to Acme as a Member
       Then Acme denies the invitation request
       And Acme sends no invitation
 
@@ -55,7 +55,7 @@ Feature: Manage members within one tenant
 
     Scenario: Acme denies an invitation request from a former Acme Admin
       Given Sam has lost the Acme Admin role
-      When Sam invites Alex at alex@example.com to Acme as a Member
+      When Sam invites Alex at the invited address to Acme as a Member
       Then Acme denies the invitation request
       And Acme sends no invitation
 
@@ -64,36 +64,36 @@ Feature: Manage members within one tenant
       When Sam requests Alex's linked methods in Acme
       Then Acme denies the linked method request
 
-  Rule: L2 An invitation offers only a role that the inviter may grant
+  Rule: An invitation offers only a role that the inviter may grant
 
     Scenario: Acme denies an Admin's invitation for an Admin
       Given Sam is an Acme Admin
-      When Sam invites Alex at alex@example.com to Acme as an Admin
+      When Sam invites Alex at the invited address to Acme as an Admin
       Then Acme denies the invitation request
       And Acme sends no invitation
 
     Scenario: Acme denies an Admin's invitation for the TenantOwner
       Given Sam is an Acme Admin
-      When Sam invites Alex at alex@example.com to Acme as the TenantOwner
+      When Sam invites Alex at the invited address to Acme as the TenantOwner
       Then Acme denies the invitation request
       And Acme sends no invitation
 
     Scenario: Acme denies a TenantOwner's invitation for a second TenantOwner
       Given Sam is the sole Acme TenantOwner
-      When Sam invites Alex at alex@example.com to Acme as the TenantOwner
+      When Sam invites Alex at the invited address to Acme as the TenantOwner
       Then Acme denies the invitation request
       And Acme sends no invitation
 
-  Rule: L3 Authority in one tenant gives no member management access in another tenant
+  Rule: Authority in one tenant gives no member management access in another tenant
 
     Scenario: Acme denies an invitation request from a Beta Admin
       Given Sam is a Beta Admin with no Acme Admin role
-      When Sam invites Alex at alex@example.com to Acme as a Member
+      When Sam invites Alex at the invited address to Acme as a Member
       Then Acme denies the invitation request
 
     Scenario: Acme denies an invitation request from the Beta TenantOwner
       Given Sam is the sole Beta TenantOwner
-      When Sam invites Alex at alex@example.com to Acme as a Member
+      When Sam invites Alex at the invited address to Acme as a Member
       Then Acme denies the invitation request
 
     Scenario: Acme denies a linked method request from a Beta Admin
@@ -191,7 +191,7 @@ The ready world has an Acme Admin, the Acme TenantOwner, an Acme Member, a forme
 Alex has a password linked to an Acme account.
 
 ```rust
-use ewe_specs::{specification, when};
+use ewe_specs::{specification, scenario};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
@@ -254,7 +254,7 @@ where
         AccountId::new("Alex")
     }
 
-    #[when]
+    #[scenario]
     pub fn an_acme_admin_invites_alex_as_a_member(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -269,7 +269,7 @@ where
         assert_eq!(invitation.role, Role::OrdinaryMember);
     }
 
-    #[when]
+    #[scenario]
     pub fn the_acme_tenant_owner_invites_alex_as_an_admin(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -282,7 +282,7 @@ where
         assert_eq!(invitation.role, Role::Administrator);
     }
 
-    #[when]
+    #[scenario]
     pub fn the_acme_tenant_owner_invites_alex_as_a_member(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -295,7 +295,7 @@ where
         assert_eq!(invitation.role, Role::OrdinaryMember);
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_allows_a_linked_method_request_from_an_acme_admin(&mut self) {
         let methods = self
             .driver
@@ -305,7 +305,7 @@ where
         assert!(methods.contains(&LinkedMethod::UsernamePassword));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_allows_a_linked_method_request_from_the_acme_tenant_owner(&mut self) {
         let methods = self
             .driver
@@ -315,7 +315,7 @@ where
         assert!(methods.contains(&LinkedMethod::UsernamePassword));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_invitation_request_from_an_acme_member(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -328,7 +328,7 @@ where
         assert!(self.driver.invitations(Self::acme()).is_empty());
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_a_linked_method_request_from_an_acme_member(&mut self) {
         let result = self.driver.view_linked_methods(
             Self::acme(),
@@ -339,7 +339,7 @@ where
         assert_eq!(result, Err(MemberError::NotAuthorized));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_invitation_request_from_a_former_acme_admin(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -352,7 +352,7 @@ where
         assert!(self.driver.invitations(Self::acme()).is_empty());
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_a_linked_method_request_from_a_former_acme_admin(&mut self) {
         let result = self.driver.view_linked_methods(
             Self::acme(),
@@ -363,7 +363,7 @@ where
         assert_eq!(result, Err(MemberError::NotAuthorized));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_admin_invitation_for_an_admin(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -376,7 +376,7 @@ where
         assert!(self.driver.invitations(Self::acme()).is_empty());
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_admin_invitation_for_the_tenant_owner(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -389,7 +389,7 @@ where
         assert!(self.driver.invitations(Self::acme()).is_empty());
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_a_tenant_owner_invitation_for_a_second_tenant_owner(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -402,7 +402,7 @@ where
         assert!(self.driver.invitations(Self::acme()).is_empty());
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_invitation_request_from_a_beta_admin(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -415,7 +415,7 @@ where
         assert!(self.driver.invitations(Self::acme()).is_empty());
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_invitation_request_from_the_beta_tenant_owner(&mut self) {
         let result = self.driver.invite_member(
             Self::acme(),
@@ -428,7 +428,7 @@ where
         assert!(self.driver.invitations(Self::acme()).is_empty());
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_a_linked_method_request_from_a_beta_admin(&mut self) {
         let result = self.driver.view_linked_methods(
             Self::acme(),
@@ -439,7 +439,7 @@ where
         assert_eq!(result, Err(MemberError::NotAuthorized));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_a_linked_method_request_from_the_beta_tenant_owner(&mut self) {
         let result = self.driver.view_linked_methods(
             Self::acme(),
@@ -450,7 +450,7 @@ where
         assert_eq!(result, Err(MemberError::NotAuthorized));
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_membership_does_not_change_when_sam_reads_the_linked_methods(&mut self) {
         let before = self
             .driver

@@ -16,7 +16,7 @@ Feature: Manage tenant roles and ownership
   Background:
     Given a ready sign-in instance with Acme and Beta tenants
 
-  Rule: L1 Only the SuperAdmin appoints or transfers the sole TenantOwner
+  Rule: Only the SuperAdmin appoints or transfers the sole TenantOwner
 
     Scenario: The SuperAdmin appoints Sam as the Acme TenantOwner
       Given Sam is an Acme Member
@@ -40,7 +40,7 @@ Feature: Manage tenant roles and ownership
       Then Acme denies the appointment
       And Acme still has no TenantOwner
 
-  Rule: L2 A tenant has at most one TenantOwner
+  Rule: A tenant has at most one TenantOwner
 
     Scenario: The SuperAdmin cannot appoint a second TenantOwner
       Given Sam is the sole Acme TenantOwner
@@ -49,7 +49,7 @@ Feature: Manage tenant roles and ownership
       Then Acme rejects the appointment
       And Sam is still the sole Acme TenantOwner
 
-  Rule: L3 A transfer replaces the former owner's policies in one transaction
+  Rule: A transfer replaces the former owner's policies in one transaction
 
     Scenario: The SuperAdmin transfers Acme ownership from Sam to Alex
       Given Sam is the sole Acme TenantOwner
@@ -68,7 +68,7 @@ Feature: Manage tenant roles and ownership
       And Sam keeps every Acme owner policy
       And Alex gains no Acme owner policy
 
-  Rule: L4 Only the SuperAdmin changes another tenant role directly
+  Rule: Only the SuperAdmin changes another tenant role directly
 
     Scenario: The SuperAdmin appoints Sam as an Acme Admin
       Given Sam is an Acme Member
@@ -93,7 +93,7 @@ Feature: Manage tenant roles and ownership
       Then Acme denies the role change
       And Alex remains an Acme Admin
 
-  Rule: L5 A tenant role applies only in its tenant
+  Rule: A tenant role applies only in its tenant
 
     Scenario: Acme denies a Beta TenantOwner's request to change an Acme role
       Given Sam is the sole Beta TenantOwner
@@ -181,7 +181,7 @@ The driver constructor creates the ready sign-in instance with Acme and Beta.
 The SuperAdmin account is `SuperAdmin`. Sam and Alex are Acme Members at the start.
 
 ```rust
-use ewe_specs::{specification, when};
+use ewe_specs::{specification, scenario};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
@@ -274,7 +274,7 @@ where
         AccountId::new("Alex")
     }
 
-    #[when]
+    #[scenario]
     pub fn the_super_admin_appoints_sam_as_the_acme_tenant_owner(&mut self) {
         self.driver
             .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
@@ -288,7 +288,7 @@ where
             .contains(&TenantPolicy::Owner));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_a_tenant_owner_transfer_request(&mut self) {
         self.driver
             .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
@@ -308,7 +308,7 @@ where
             .has_role(Self::acme(), Self::alex(), Role::OrdinaryMember));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_admin_request_to_appoint_a_tenant_owner(&mut self) {
         self.driver
             .grant_role(
@@ -327,7 +327,7 @@ where
         assert_eq!(self.driver.tenant_owner(Self::acme()), None);
     }
 
-    #[when]
+    #[scenario]
     pub fn the_super_admin_cannot_appoint_a_second_tenant_owner(&mut self) {
         self.driver
             .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
@@ -341,7 +341,7 @@ where
         assert_eq!(self.driver.tenant_owner(Self::acme()), Some(Self::sam()));
     }
 
-    #[when]
+    #[scenario]
     pub fn the_super_admin_transfers_acme_ownership_from_sam_to_alex(&mut self) {
         self.driver
             .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
@@ -371,7 +371,7 @@ where
         );
     }
 
-    #[when]
+    #[scenario]
     pub fn a_failed_transfer_leaves_the_current_owner_in_place(&mut self) {
         self.driver
             .appoint_tenant_owner(Self::super_admin(), Self::acme(), Self::sam())
@@ -397,7 +397,7 @@ where
             .contains(&TenantPolicy::Owner));
     }
 
-    #[when]
+    #[scenario]
     pub fn the_super_admin_appoints_sam_as_an_acme_admin(&mut self) {
         self.driver
             .grant_role(
@@ -413,7 +413,7 @@ where
             .has_role(Self::acme(), Self::sam(), Role::Administrator));
     }
 
-    #[when]
+    #[scenario]
     pub fn the_super_admin_removes_sam_as_an_acme_admin(&mut self) {
         self.driver
             .grant_role(
@@ -438,7 +438,7 @@ where
             .has_role(Self::acme(), Self::sam(), Role::Administrator));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_admin_grant_request(&mut self) {
         self.driver
             .grant_role(
@@ -462,7 +462,7 @@ where
             .has_role(Self::acme(), Self::alex(), Role::OrdinaryMember));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_an_admin_remove_request(&mut self) {
         self.driver
             .grant_role(
@@ -494,7 +494,7 @@ where
             .has_role(Self::acme(), Self::alex(), Role::Administrator));
     }
 
-    #[when]
+    #[scenario]
     pub fn acme_denies_a_beta_tenant_owner_request_to_change_an_acme_role(&mut self) {
         self.driver
             .appoint_tenant_owner(

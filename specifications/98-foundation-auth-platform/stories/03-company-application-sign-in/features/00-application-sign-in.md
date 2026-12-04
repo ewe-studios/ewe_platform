@@ -175,7 +175,7 @@ Alex has an Acme account and a linked sign-in method.
 Acme permits Alex to read the sales report and grants Alex no permission to read the payroll report.
 
 ```rust
-use ewe_specs::{specification, when};
+use ewe_specs::{specification, scenario};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Actor {
@@ -250,7 +250,7 @@ where
         self.driver.sign_in(Actor::Alex, SignInMethod::Linked)
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_signs_in_to_the_acme_reporting_app(&mut self) {
         let outcome = self.sign_in();
 
@@ -263,14 +263,14 @@ where
         );
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_stays_signed_out_when_account_confirmation_fails(&mut self) {
         let outcome = self.driver.sign_in(Actor::Alex, SignInMethod::Unconfirmed);
 
         assert_eq!(outcome, SignInOutcome::Refused);
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_returns_after_the_google_email_address_changes(&mut self) {
         self.driver
             .change_google_email(Actor::Alex, "alex@social.example");
@@ -285,7 +285,7 @@ where
         );
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_needs_to_sign_in_again_after_expiry(&mut self) {
         let _ = self.sign_in();
         self.driver.expire_sign_in(Actor::Alex);
@@ -295,7 +295,7 @@ where
         assert_eq!(outcome, ReportOutcome::SignInRequired);
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_returns_to_the_acme_account_after_expiry(&mut self) {
         let _ = self.sign_in();
         self.driver.expire_sign_in(Actor::Alex);
@@ -311,7 +311,7 @@ where
         );
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_continues_to_the_requested_report_after_signing_in_again(&mut self) {
         let _ = self.sign_in();
         self.driver.expire_sign_in(Actor::Alex);
@@ -333,7 +333,7 @@ where
         );
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_reads_a_report_with_permission(&mut self) {
         let _ = self.sign_in();
 
@@ -342,7 +342,7 @@ where
         assert_eq!(outcome, ReportOutcome::Report(Report::Sales));
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_cannot_read_a_report_without_permission(&mut self) {
         let _ = self.sign_in();
 
@@ -351,7 +351,7 @@ where
         assert_eq!(outcome, ReportOutcome::Denied);
     }
 
-    #[when]
+    #[scenario]
     pub fn alex_report_permissions_do_not_change_after_sign_in_and_a_report_read(
         &mut self,
     ) {
