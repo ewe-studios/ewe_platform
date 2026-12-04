@@ -10,8 +10,8 @@ created: 2026-11-14
 ## Agent Workflow
 
 1. Read `requirements.md` (the format, the rules, the fixtures and tasks M1 to M4).
-2. Read `../../.agents/skills/rust-clean-code/skill.md` only if the task adds the drift script
-   in Rust. The schema and fixtures are JSON and Python.
+2. Read `../../.agents/skills/rust-clean-code/skill.md` when you change the drift check.
+   The drift check is the `manifest-contract` task in `foundation_ci`. The schema and fixtures are JSON.
 3. Read `LEARNINGS.md` (why the contract is separate from the installer).
 4. Read `.agents/AGENTS.md` and your agent file.
 5. Generate `compacted.md` with `.agents/skills/context-compaction/skill.md`.

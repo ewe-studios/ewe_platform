@@ -2,7 +2,7 @@
 
 These files are the canonical fixtures of the manifest contract (spec 78). The installer
 (spec 79) and the registrar sidecar (spec 82) copy the files they use into their own
-`tests/fixtures/manifest/` directory. `scripts/ci/manifest_contract.py --check-copies`
+`tests/fixtures/manifest/` directory. `foundation-ci manifest-contract --check-copies`
 compares each copy with the file here by SHA-256.
 
 ## Valid fixtures
@@ -31,7 +31,7 @@ Each file breaks one rule. The file name names the rule. The check reports the J
 
 A standard JSON Schema validator accepts `invalid/v5-duplicate-name.json`. Draft 2020-12 has no
 keyword for uniqueness by one property. V5 is a semantic rule: the readers and
-`scripts/ci/manifest_contract.py --check-schema` enforce it.
+`foundation-ci manifest-contract --check-schema` enforce it.
 
 ## Marks
 

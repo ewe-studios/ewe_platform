@@ -262,7 +262,7 @@ V6 and scenario 4 of spec 78 apply to both readers. The sidecar therefore reads 
 to reject an unknown value, even though it ignores the other source fields.
 
 A change to a canonical file changes the copy in the same change.
-`scripts/ci/manifest_contract.py --check-copies` compares each copy with the canonical file by
+`foundation-ci manifest-contract --check-copies` compares each copy with the canonical file by
 SHA-256 and fails on a difference.
 
 ### 4.2 Discovery: installed, running, version

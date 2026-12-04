@@ -17,7 +17,7 @@
     "entries": {
       "type": "array",
       "description": "The entries of the manifest. May be empty. List order is install order. Names are unique; the readers enforce that rule (V5).",
-      "$comment": "V5: entry names are unique. JSON Schema draft 2020-12 cannot express uniqueness by one property. The readers and scripts/ci/manifest_contract.py enforce the rule.",
+      "$comment": "V5: entry names are unique. JSON Schema draft 2020-12 cannot express uniqueness by one property. The readers and the foundation_ci manifest-contract check enforce the rule.",
       "items": {
         "$ref": "#/$defs/entry"
       }

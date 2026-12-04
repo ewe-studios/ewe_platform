@@ -64,7 +64,7 @@ Three boundaries matter:
    id must resolve in the fake, or the start gets a false 404.
 
 8. **The canonical fixtures are a copy, not a link.**
-   `scripts/ci/manifest_contract.py --check-copies` compares every file under
+   `foundation-ci manifest-contract --check-copies` compares every file under
    `tests/fixtures/manifest/` with the spec 78 file by SHA-256. Copy the
    `README.md` and `manifest.schema.json` too; the script expects a canonical
    file for each copy.
