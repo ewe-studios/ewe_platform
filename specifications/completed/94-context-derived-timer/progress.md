@@ -40,7 +40,9 @@ are._
 - `backends/foundation_core/tests/valtron/ctx_timer.rs`:
   `advancing_the_clock_wakes_a_ctx_timer_sleep`.
 
-## What is next
+## Follow-up
+
+The feature is complete for the agreed scope. T6 is a separate follow-up.
 
 - T6: add a JavaScript default timer for a wasm context with no `Env`. GitHub issue #1093
   records it at severity medium. The change needs a host `setTimeout` binding; this feature

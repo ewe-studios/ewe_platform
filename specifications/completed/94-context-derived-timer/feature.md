@@ -1,6 +1,6 @@
 ---
 feature: "Context-derived async timer"
-status: "in progress"
+status: "complete"
 priority: "high"
 model: "sonnet"
 crates: ["foundation_context", "foundation_core", "foundation_event_stream", "foundation_ai_agentrpc", "foundation_ci"]
@@ -110,7 +110,8 @@ impl Timer for ContextTimer {
 - [x] **T5 — wasm guard.** Return the `Env` timer on wasm; add `try_timer()` for a typed error
       when none is installed. Test: `wasm_without_env_timer_is_a_typed_error`.
 - [ ] **T6 — JS default (follow-up).** Add a JS `setTimeout` default for a wasm context with no
-      `Env`. Until then, GitHub issue #1093 records the gap, at severity medium.
+      `Env`. This task is outside this feature's scope. GitHub issue #1093 records the gap, at
+      severity medium.
 
 ## 5. Verify commands
 
