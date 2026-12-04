@@ -175,6 +175,17 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are tenant acc
 
 **Agentic checks.** An agent runs the scenarios against the page. It checks the invitation email, the target role, and the member list.
 
+## Code layout
+
+| Item | Where |
+| --- | --- |
+| Domain types, errors, service trait | `src/` |
+| Spec, scenarios, test values | `tests/` |
+| Protocol driver | `tests/protocol_drivers/` |
+
+`src/` holds production code. `tests/` holds the executable specification.
+The protocol driver lives in `tests/protocol_drivers/`.
+
 ## Implementation
 
 The implementation must meet these expectations:
@@ -190,8 +201,10 @@ The driver constructor creates the ready sign-in instance with Acme and Beta.
 The ready world has an Acme Admin, the Acme TenantOwner, an Acme Member, a former Acme Admin, a Beta Admin, and the Beta TenantOwner.
 Alex has a password linked to an Acme account.
 
+### `src/manage_company_members.rs`
+
 ```rust
-use ewe_specs::{specification, scenario};
+use derive_more::{Display, Error};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
@@ -200,11 +213,19 @@ pub enum Role {
     OrdinaryMember,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkedMethod {
+    UsernamePassword,
+    Google,
+}
+
+#[derive(Debug, Display, Error, PartialEq, Eq)]
 pub enum MemberError {
+    #[display("not authorized")]
     NotAuthorized,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invitation {
     pub tenant: TenantId,
     pub recipient: EmailAddress,
@@ -232,6 +253,27 @@ pub trait MemberManagementService {
 
     fn has_membership(&self, tenant: TenantId, account: AccountId, role: Role) -> bool;
 }
+```
+
+### `tests/protocol_drivers/manage_company_members.rs`
+
+`AcmeMemberManagementDriver` implements `MemberManagementService` here.
+
+### `tests/protocol_drivers/mod.rs`
+
+```rust
+pub mod manage_company_members;
+```
+
+### `tests/manage_company_members_spec.rs`
+
+```rust
+mod protocol_drivers;
+
+use ewe_specs::{scenario, specification};
+
+use crate::manage_company_members::*;
+use protocol_drivers::manage_company_members::AcmeMemberManagementDriver;
 
 pub struct MemberManagementSpec<D> {
     driver: D,

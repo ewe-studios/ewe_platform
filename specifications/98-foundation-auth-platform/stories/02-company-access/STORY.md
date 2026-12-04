@@ -47,57 +47,127 @@ The SuperAdmin can appoint Sam as the Acme TenantOwner.
 
 ## Examples
 
-### Appoint the tenant owner
+Each example starts with the story in the owner's words. Under it are the narratives, then the activities.
+
+### Example: Appoint the tenant owner
+
+The SuperAdmin creates Acme and appoints Sam as the sole Acme TenantOwner. Sam can invite Members or Admins.
+
+#### Narratives
 
 1. The SuperAdmin creates Acme.
 2. The SuperAdmin appoints Sam as the sole Acme TenantOwner.
 3. Sam can invite Members or Admins to Acme.
 
-### Transfer the tenant owner
+#### Activities
 
-1. Sam is the sole Acme TenantOwner and Alex is an Acme Member.
-2. The SuperAdmin transfers Acme ownership from Sam to Alex.
-3. Alex becomes the sole Acme TenantOwner.
-4. Sam becomes an Acme Member. Sam keeps only the Acme membership policy.
+- Create the tenant: the SuperAdmin creates Acme.
+- Appoint the owner: the SuperAdmin appoints Sam.
+- Delegate invitations: Sam can invite Members or Admins.
 
-### Invite and activate a Member
+### Example: Transfer the tenant owner
 
-1. Sam is the Acme TenantOwner. Sam invites Alex to Acme as a Member. The service sends the invitation by email by default.
-2. Alex proves control of the invited mailbox and accepts the invitation.
-3. Alex completes username and password setup by setting a password for the Acme account.
-4. The Acme account becomes active with the Member role.
-5. Sam sees Alex and the linked sign-in method in the Acme member list.
+Sam is the sole Acme TenantOwner and Alex is an Acme Member. The SuperAdmin transfers Acme ownership from Sam to Alex. Alex becomes the sole Acme TenantOwner. Sam becomes an Acme Member and keeps only the membership policy.
+
+#### Narratives
+
+1. Sam is the sole Acme TenantOwner.
+2. Alex is an Acme Member.
+3. The SuperAdmin transfers Acme ownership from Sam to Alex.
+4. Alex becomes the sole Acme TenantOwner.
+5. Sam becomes an Acme Member and keeps only the membership policy.
+
+#### Activities
+
+- Transfer ownership: the SuperAdmin transfers, Alex becomes the owner.
+- Replace the former owner's policies: Sam becomes a Member with only the membership policy.
+
+### Example: Invite and activate a Member
+
+Sam is the Acme TenantOwner and invites Alex to Acme as a Member. The service sends the invitation by email. Alex proves control of the invited mailbox, accepts, and sets a password. The Acme account becomes a Member. Sam sees Alex and the linked method.
+
+#### Narratives
+
+1. Sam invites Alex to Acme as a Member.
+2. The service sends the invitation by email.
+3. Alex proves control of the invited mailbox and accepts.
+4. Alex sets a password for the Acme account.
+5. The Acme account becomes an active Member.
+6. Sam sees Alex and the linked method.
+
+#### Activities
+
+- Invite: Sam invites, the service sends the email.
+- Accept: Alex proves mailbox control.
+- Activate: Alex sets a password, the account becomes a Member.
+- Observe: Sam sees the linked method.
 
 Alex can instead complete setup with a preferred social account through OpenID Connect, which lets the service verify an external sign-in.
 For example, Alex can use a Google account with an email address different from the invitation address.
 
-### Invite and activate an Admin
+### Example: Invite and activate an Admin
 
-1. Sam is the Acme TenantOwner. Sam invites Alex to Acme as an Admin.
-2. Alex proves control of the invited mailbox, accepts the invitation, and completes sign-in setup.
-3. The Acme account becomes active with the Admin role.
-4. Alex can invite Acme Members and read their linked sign-in methods.
+Sam, the TenantOwner, invites Alex as an Admin. Alex accepts and completes setup. The account becomes an Admin. Alex can invite Members and read linked methods.
 
-An Acme Admin can invite a Member. An Acme Admin cannot invite an Admin.
+#### Narratives
 
-### Reject a recipient without mailbox proof
+1. Sam invites Alex as an Admin.
+2. Alex proves mailbox control, accepts, and completes setup.
+3. The account becomes an Admin.
+4. Alex can invite Members and read linked methods.
 
-1. Alex tries to accept the invitation without proving control of the invited mailbox.
-2. The service denies acceptance. The invitation grants no membership.
+#### Activities
 
-### Suspend a tenant
+- Invite an Admin: Sam invites Alex.
+- Activate: Alex accepts and completes setup, the account becomes an Admin.
+- Use Admin authority: Alex invites Members and reads linked methods.
+
+An Admin can invite a Member. An Admin cannot invite an Admin.
+
+### Example: Reject a recipient without mailbox proof
+
+Alex tries to accept the invitation without proving mailbox control. The service denies acceptance. The invitation grants no membership.
+
+#### Narratives
+
+1. Alex tries to accept without proof.
+2. The service denies acceptance.
+3. The invitation grants no membership.
+
+#### Activities
+
+- Reject acceptance: the service denies, the invitation stays pending.
+
+### Example: Suspend a tenant
+
+Alex has an active Acme Member account. The SuperAdmin suspends Acme. The Acme app denies Alex access. Alex's membership stays.
+
+#### Narratives
 
 1. Alex has an active Acme Member account.
 2. The SuperAdmin suspends Acme.
 3. The Acme app denies Alex access.
-4. Alex's Acme membership stays active. The suspension keeps the membership record.
+4. Alex's membership stays active.
+
+#### Activities
+
+- Suspend the tenant: the SuperAdmin suspends Acme.
+- Deny access: the app denies Alex, the membership stays.
 
 A suspended tenant denies the TenantOwner and every Admin in the same way.
 
-### Read a member's linked methods
+### Example: Read a member's linked methods
 
-1. Sam reads Alex's linked sign-in method in the Acme member list.
-2. Alex is still an Acme Member with the same role.
+Sam reads Alex's linked sign-in method in the Acme member list. Alex is still an Acme Member with the same role.
+
+#### Narratives
+
+1. Sam reads Alex's linked method.
+2. Alex is still a Member with the same role.
+
+#### Activities
+
+- Read the linked method: Sam reads, Alex's role stays.
 
 ## Entities and aggregates
 

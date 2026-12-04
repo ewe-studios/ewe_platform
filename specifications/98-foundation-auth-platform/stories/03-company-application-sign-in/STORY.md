@@ -41,28 +41,67 @@ The [membership story](../02-company-access/STORY.md) explains how Alex joins Ac
 
 ## Examples
 
-### Use Acme's reporting app
+Each example starts with the story in the owner's words. Under it are the narratives, then the activities.
+
+### Example: Use Acme's reporting app
+
+Alex signs in with a method linked to the Acme account. The reporting app recognises Alex's Acme account. Alex asks for the sales report. The app shows the sales report that Acme permits.
+
+#### Narratives
 
 1. Alex signs in with a method linked to the Acme account.
 2. The reporting app recognises Alex's Acme account.
 3. Alex asks to read the sales report.
-4. The app shows the sales report that Acme permits Alex to read.
+4. The app shows the sales report.
 
-### Ask for a report without permission
+#### Activities
 
-1. Alex asks to read the payroll report while signed in to Acme.
-2. The app denies the request because Acme grants Alex no permission to read that report.
+- Sign in: Alex signs in, the app recognises the account.
+- Read the report: Alex asks, the app shows the report.
 
-### Read a report without changing permissions
+### Example: Ask for a report without permission
 
-1. Alex signs in and reads the sales report that Acme permits.
-2. Acme still permits the sales report and still denies the payroll report.
+Alex asks for the payroll report while signed in to Acme. The app denies the request because Acme grants no permission.
 
-### Return after an expired sign-in
+#### Narratives
 
-1. Alex's Acme sign-in expires.
-2. Without a pending report request, Alex signs in again. The app recognises Alex's existing Acme account and opens no report.
-3. With a pending sales report request, Alex signs in again. The app recognises Alex's existing Acme account and opens the sales report.
+1. Alex asks for the payroll report.
+2. The app denies the request.
+
+#### Activities
+
+- Deny the report: Acme grants no permission, the app denies.
+
+### Example: Read a report without changing permissions
+
+Alex signs in and reads the sales report that Acme permits. Acme still permits sales and denies payroll.
+
+#### Narratives
+
+1. Alex signs in.
+2. Alex reads the sales report.
+3. Acme still permits sales.
+4. Acme still denies payroll.
+
+#### Activities
+
+- Read the report: Alex signs in, reads sales.
+- Keep permissions: Acme's decisions stay.
+
+### Example: Return after an expired sign-in
+
+Alex's sign-in expires. Without a pending request, Alex signs in again; the app recognises the account and opens no report. With a pending sales request, Alex signs in again; the app recognises the account and opens the sales report.
+
+#### Narratives
+
+1. Alex's sign-in expires.
+2. Without a pending request, Alex signs in again; the app recognises the account and opens no report.
+3. With a pending sales request, Alex signs in again; the app recognises the account and opens the sales report.
+
+#### Activities
+
+- Return without a request: the app recognises the account, no report.
+- Continue the pending request: the app recognises the account, opens the sales report.
 
 ## Entities and aggregates
 

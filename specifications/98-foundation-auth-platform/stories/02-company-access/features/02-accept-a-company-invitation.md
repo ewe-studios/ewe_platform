@@ -171,6 +171,17 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are ordering, 
 
 **Agentic checks.** An agent runs the scenarios against the page. It checks the invitation message, the account state, the granted role, and the linked method in the member list.
 
+## Code layout
+
+| Item | Where |
+| --- | --- |
+| Domain types, errors, service trait | `src/` |
+| Spec, scenarios, test values | `tests/` |
+| Protocol driver | `tests/protocol_drivers/` |
+
+`src/` holds production code. `tests/` holds the executable specification.
+The protocol driver lives in `tests/protocol_drivers/`.
+
 ## Implementation
 
 The implementation must meet these expectations:
@@ -186,11 +197,14 @@ The driver constructor creates the ready sign-in instance with Acme and Beta.
 The fixture has a Member invitation `inv-member` and an Admin invitation `inv-admin`.
 `MailboxProof` is the value from the setup message. It proves that the recipient controls the invited mailbox.
 
+### `src/accept_company_invitation.rs`
+
 ```rust
-use ewe_specs::{specification, scenario};
+use derive_more::{Display, Error};
 
 /// Proof that the recipient controls the invited mailbox.
 /// The setup message carries this value.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MailboxProof(String);
 
 impl MailboxProof {
@@ -199,6 +213,7 @@ impl MailboxProof {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Password(String);
 
 impl Password {
@@ -226,6 +241,7 @@ pub enum AccountState {
     Active,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SignInMethod {
     Password(Password),
     Google,
@@ -243,9 +259,11 @@ pub enum AccessDecision {
     Denied,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Display, Error, PartialEq, Eq)]
 pub enum InvitationError {
+    #[display("mailbox proof is required")]
     MailboxProofRequired,
+    #[display("not authorized")]
     NotAuthorized,
 }
 
@@ -293,6 +311,27 @@ pub trait InvitationService {
 
     fn suspend_tenant(&mut self, tenant: TenantId);
 }
+```
+
+### `tests/protocol_drivers/accept_company_invitation.rs`
+
+`AcmeInvitationDriver` implements `InvitationService` here.
+
+### `tests/protocol_drivers/mod.rs`
+
+```rust
+pub mod accept_company_invitation;
+```
+
+### `tests/accept_company_invitation_spec.rs`
+
+```rust
+mod protocol_drivers;
+
+use ewe_specs::{scenario, specification};
+
+use crate::accept_company_invitation::*;
+use protocol_drivers::accept_company_invitation::AcmeInvitationDriver;
 
 pub struct InvitationSpec<D> {
     driver: D,

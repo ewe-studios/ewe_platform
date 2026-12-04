@@ -159,6 +159,17 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are sign-in an
 
 **Agentic checks.** An agent runs the scenarios through the reporting app. It checks the sign-in result, the account shown, the report shown, and the sign-in request after expiry.
 
+## Code layout
+
+| Item | Where |
+| --- | --- |
+| Domain types, errors, service trait | `src/` |
+| Spec, scenarios, test values | `tests/` |
+| Protocol driver, protocol trait | `tests/protocol_drivers/` |
+
+`src/` holds production code. `tests/` holds the executable specification.
+The protocol driver lives in `tests/protocol_drivers/`.
+
 ## Implementation
 
 The implementation must meet these expectations:
@@ -174,12 +185,16 @@ The driver starts a ready reporting app for Acme.
 Alex has an Acme account and a linked sign-in method.
 Acme permits Alex to read the sales report and grants Alex no permission to read the payroll report.
 
-```rust
-use ewe_specs::{specification, scenario};
+### `src/application_sign_in.rs`
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Actor {
-    Alex,
+```rust
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UserId(String);
+
+impl UserId {
+    pub fn new(id: &str) -> Self {
+        Self(id.to_owned())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -219,12 +234,56 @@ pub enum ReportOutcome {
 }
 
 pub trait AppSignInService {
-    fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome;
-    fn read_report(&mut self, actor: Actor, report: Report) -> ReportOutcome;
-    fn expire_sign_in(&mut self, actor: Actor);
-    fn change_google_email(&mut self, actor: Actor, email: &str);
+    fn sign_in(&mut self, user: UserId, method: SignInMethod) -> SignInOutcome;
+    fn read_report(&mut self, user: UserId, report: Report) -> ReportOutcome;
     fn can_read_report(&self, account: Account, report: Report) -> bool;
 }
+```
+
+### `tests/protocol_drivers/application_sign_in.rs`
+
+```rust
+use crate::application_sign_in::*;
+
+pub enum Actor {
+    Alex,
+}
+
+impl Actor {
+    fn user(&self) -> UserId {
+        match self {
+            Actor::Alex => UserId::new("Alex"),
+        }
+    }
+}
+
+pub trait AppSignInProtocol {
+    fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome;
+    fn read_report(&mut self, actor: Actor, report: Report) -> ReportOutcome;
+    fn can_read_report(&self, account: Account, report: Report) -> bool;
+    fn expire_sign_in(&mut self, actor: Actor);
+    fn change_google_email(&mut self, actor: Actor, email: &str);
+}
+
+// AcmeAppSignInDriver implements AppSignInService and AppSignInProtocol.
+// Each protocol method maps Actor to the production UserId.
+```
+
+### `tests/protocol_drivers/mod.rs`
+
+```rust
+pub mod application_sign_in;
+```
+
+### `tests/application_sign_in_spec.rs`
+
+```rust
+mod protocol_drivers;
+
+use ewe_specs::{scenario, specification};
+
+use crate::application_sign_in::*;
+use protocol_drivers::application_sign_in::{AcmeAppSignInDriver, Actor, AppSignInProtocol};
 
 pub struct AppSignInSpec<D> {
     driver: D,
@@ -233,7 +292,7 @@ pub struct AppSignInSpec<D> {
 #[specification(tests = app_sign_in_spec_tests)]
 impl<D> AppSignInSpec<D>
 where
-    D: AppSignInService,
+    D: AppSignInProtocol,
 {
     pub fn new(driver: D) -> Self {
         Self { driver }

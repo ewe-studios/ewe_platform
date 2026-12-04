@@ -110,6 +110,17 @@ We assessed Lean and Bend. We do not add a formal proof. The laws are tenant bou
 
 **Agentic checks.** An agent runs each request through its app. It checks the denial shown by the Beta app, the Acme app, and the central administration app.
 
+## Code layout
+
+| Item | Where |
+| --- | --- |
+| Domain types, errors, service trait | `src/` |
+| Spec, scenarios, test values | `tests/` |
+| Protocol driver | `tests/protocol_drivers/` |
+
+`src/` holds production code. `tests/` holds the executable specification.
+The protocol driver lives in `tests/protocol_drivers/`.
+
 ## Implementation
 
 The implementation must meet these expectations:
@@ -124,12 +135,16 @@ Review it against the scenarios and the laws.
 The driver starts a ready system. Alex is signed in to Acme and has no Beta membership and no instance access.
 An unlinked sign-in method reports Alex's Acme email address.
 
-```rust
-use ewe_specs::{specification, scenario};
+### `src/company_account_boundaries.rs`
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Actor {
-    Alex,
+```rust
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UserId(String);
+
+impl UserId {
+    pub fn new(id: &str) -> Self {
+        Self(id.to_owned())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,9 +175,52 @@ pub enum AccessDecision {
 }
 
 pub trait AppAccessService {
+    fn sign_in(&mut self, user: UserId, method: SignInMethod) -> SignInOutcome;
+    fn enter_app(&mut self, user: UserId, app: App) -> AccessDecision;
+}
+```
+
+### `tests/protocol_drivers/company_account_boundaries.rs`
+
+```rust
+use crate::company_account_boundaries::*;
+
+pub enum Actor {
+    Alex,
+}
+
+impl Actor {
+    fn user(&self) -> UserId {
+        match self {
+            Actor::Alex => UserId::new("Alex"),
+        }
+    }
+}
+
+pub trait AppAccessProtocol {
     fn sign_in(&mut self, actor: Actor, method: SignInMethod) -> SignInOutcome;
     fn enter_app(&mut self, actor: Actor, app: App) -> AccessDecision;
 }
+
+// AcmeAppAccessDriver implements AppAccessService and AppAccessProtocol.
+// Each protocol method maps Actor to the production UserId.
+```
+
+### `tests/protocol_drivers/mod.rs`
+
+```rust
+pub mod company_account_boundaries;
+```
+
+### `tests/company_account_boundaries_spec.rs`
+
+```rust
+mod protocol_drivers;
+
+use ewe_specs::{scenario, specification};
+
+use crate::company_account_boundaries::*;
+use protocol_drivers::company_account_boundaries::{AcmeAppAccessDriver, Actor, AppAccessProtocol};
 
 pub struct AppAccessSpec<D> {
     driver: D,
@@ -171,7 +229,7 @@ pub struct AppAccessSpec<D> {
 #[specification(tests = app_access_spec_tests)]
 impl<D> AppAccessSpec<D>
 where
-    D: AppAccessService,
+    D: AppAccessProtocol,
 {
     pub fn new(driver: D) -> Self {
         Self { driver }
