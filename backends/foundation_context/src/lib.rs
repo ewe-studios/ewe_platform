@@ -42,6 +42,26 @@
 //! assert!(Arc::ptr_eq(&engine_ctx.clock(), &sibling.clock()));
 //! ```
 //!
+//! ## Run-scoped aliases
+//!
+//! `ctx.alias(key)` returns the stable alias for `key`. It creates the alias
+//! on the first call. `ctx.unique(key)` returns a new alias on every call.
+//! Both draw the random part from the context RNG. One `Ctx` is one run. A
+//! seeded `Ctx` repeats the values.
+//!
+//! ```
+//! use std::sync::Arc;
+//! use foundation_context::{Ctx, MonotonicClock};
+//!
+//! let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+//! let first = ctx.alias("owner");
+//! let second = ctx.alias("owner");
+//! assert_eq!(first, second);
+//!
+//! let fresh = ctx.unique("owner");
+//! assert_ne!(first, fresh);
+//! ```
+//!
 //! # Requirements
 //!
 //! This crate needs `std` (`HashMap`, `Arc`, `TypeId`, `dyn Any`). It always enables the
@@ -57,6 +77,9 @@ pub mod sync {
 }
 
 pub mod env;
+
+pub mod alias;
+pub use alias::ContextualAlias;
 
 #[cfg(not(target_family = "wasm"))]
 pub mod timer;
@@ -212,6 +235,8 @@ pub(crate) struct CtxInner {
     clock: Option<Arc<dyn Clock>>,
     config: Option<Arc<Config>>,
     rng: Option<Arc<Mutex<ChaCha8Rng>>>,
+    /// The state for each alias key. The first alias call creates the entry.
+    aliases: Mutex<HashMap<String, alias::AliasScope>>,
     /// The cached timer derived from the clock.
     ///
     /// It holds the clock, never the `Ctx`, so it cannot close an `Arc` cycle.
@@ -296,6 +321,7 @@ impl Ctx {
             clock: Some(clock),
             config: Some(Arc::new(Config::new())),
             rng: Some(Arc::new(Mutex::new(rng))),
+            aliases: Mutex::new(HashMap::new()),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
         }))
@@ -355,6 +381,7 @@ impl Ctx {
             config: (missing != MinimumElement::Config).then(|| Arc::new(Config::new())),
             rng: (missing != MinimumElement::Rng)
                 .then(|| Arc::new(Mutex::new(ChaCha8Rng::seed_from_u64(0)))),
+            aliases: Mutex::new(HashMap::new()),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
         }))
@@ -620,11 +647,18 @@ impl Ctx {
     #[must_use]
     pub fn fork(&self) -> Ctx {
         let map = self.0.map.read().expect("Ctx map poisoned").clone();
+        let aliases = self
+            .0
+            .aliases
+            .lock()
+            .expect("Ctx alias map poisoned")
+            .clone();
         Ctx(Arc::new(CtxInner {
             map: RwLock::new(map),
             clock: self.0.clock.clone(),
             config: self.0.config.clone(),
             rng: self.0.rng.clone(),
+            aliases: Mutex::new(aliases),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
         }))
@@ -642,6 +676,7 @@ impl Ctx {
             clock: self.0.clock.clone(),
             config: self.0.config.clone(),
             rng: self.0.rng.clone(),
+            aliases: Mutex::new(HashMap::new()),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
         }))
@@ -660,11 +695,18 @@ impl Ctx {
     #[must_use]
     pub fn rebase(&self, sources: &Ctx) -> Ctx {
         let map = self.0.map.read().expect("Ctx map poisoned").clone();
+        let aliases = self
+            .0
+            .aliases
+            .lock()
+            .expect("Ctx alias map poisoned")
+            .clone();
         Ctx(Arc::new(CtxInner {
             map: RwLock::new(map),
             clock: sources.0.clock.clone(),
             config: sources.0.config.clone(),
             rng: sources.0.rng.clone(),
+            aliases: Mutex::new(aliases),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
         }))
@@ -686,11 +728,18 @@ impl Ctx {
     #[must_use]
     pub fn with_clock(&self, clock: Arc<dyn Clock>) -> Ctx {
         let map = self.0.map.read().expect("Ctx map poisoned").clone();
+        let aliases = self
+            .0
+            .aliases
+            .lock()
+            .expect("Ctx alias map poisoned")
+            .clone();
         Ctx(Arc::new(CtxInner {
             map: RwLock::new(map),
             clock: Some(clock),
             config: self.0.config.clone(),
             rng: self.0.rng.clone(),
+            aliases: Mutex::new(aliases),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
         }))
