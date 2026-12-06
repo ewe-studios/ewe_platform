@@ -9,7 +9,7 @@ use foundation_core::valtron::{sync_one, valtron_test};
 
 // The two generated machines and the `YieldOnce` helper live with their
 // dual-target cases; these cases only drive them through `sync_one`.
-use super::state_task_wasm::{async_count_down, count_down};
+use super::state_task_wasm::{async_count_down, count_down, ref_count_down};
 
 /// The generated struct schedules on the real executor like any other task and
 /// collects its single `Ready` value.
@@ -24,5 +24,13 @@ fn task_macro_sync_schedules_on_pool() {
 #[valtron_test]
 fn task_macro_async_schedules_on_pool() {
     let results = sync_one(async_count_down::new(3)).expect("engine must be initialized");
+    assert_eq!(results, vec![1]);
+}
+
+/// A transition that takes `ctx: &Ctx` schedules on the pool like any other
+/// task, with no `clippy::needless_pass_by_value` expect.
+#[valtron_test]
+fn task_macro_sync_borrowed_ctx_schedules_on_pool() {
+    let results = sync_one(ref_count_down::new(3)).expect("engine must be initialized");
     assert_eq!(results, vec![1]);
 }

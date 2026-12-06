@@ -571,9 +571,13 @@ pub fn tasks(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// `#[valtron::task]` — wrap a transition function into a state-machine task.
 ///
 /// Applied to a transition `fn` or `async fn` of the shape
-/// `fn name(ctx: Ctx, state: T) -> Option<(T, TaskStatus<R, P>)>`, it generates
+/// `fn name(ctx: &Ctx, state: T) -> Option<(T, TaskStatus<R, P>)>`, it generates
 /// a same-named struct `name` that implements `TaskIterator` and whose `new(T)`
 /// seeds the state. The transition stays callable under its own name.
+///
+/// The first argument is `ctx: &Ctx` or `ctx: Ctx`. Prefer `&Ctx`: the
+/// transition only borrows the engine context, so an owned parameter is
+/// needless. `&mut Ctx` is not supported.
 ///
 /// Also exported as `foundation_core::valtron::task`.
 #[proc_macro_attribute]

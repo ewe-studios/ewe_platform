@@ -287,6 +287,24 @@ Consolidated from `64-valtron-state-task`, `65-valtron-stream-cleanup`, and
 - `FutureTask`'s poll loop (drain stale wake tokens → poll once → `Depends`/`Pending`).
 - The `multi`/`!multi` cfg-split for `Send`/`!Send` impls.
 
+## 2026-12-07 — `ctx: &Ctx` transitions
+
+Clippy's `needless_pass_by_value` fired on every sync `#[task]` transition that
+only borrowed `ctx`. The lint has one rule: the function takes an owned value
+and never uses that ownership. It does not model the cheap clone of an `Arc`.
+`Ctx` is `Arc`-backed but not `Copy`, so the lint treated it like `String`.
+
+The lint does not fire on `async fn` transitions. The argument moves into the
+future, so the future owns it.
+
+`#[task]` now accepts `ctx: &Ctx` and `ctx: Ctx`. For a sync `&Ctx` transition,
+the macro emits a hidden `fn(Ctx, T)` shim that borrows the context. For an
+async `&Ctx` transition, the generated async block owns the context it borrows.
+`&mut Ctx` is rejected with a compile error.
+
+This removes the `#[expect(clippy::needless_pass_by_value, ...)]` attribute from
+each sync transition.
+
 ---
 
 _Version: 1.0 — Created 2026-10-18_

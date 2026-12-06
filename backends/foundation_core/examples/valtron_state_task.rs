@@ -41,12 +41,8 @@ struct House {
 
 /// One building step per poll. The final step emits `Ready(House)` and advances
 /// to `Stage::Done`; that variant's `None` is what ends the machine.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn build_house(ctx: Ctx, stage: Stage) -> Option<(Stage, TaskStatus<House, ()>)> {
+fn build_house(ctx: &Ctx, stage: Stage) -> Option<(Stage, TaskStatus<House, ()>)> {
     let _ = ctx;
     match stage {
         Stage::Foundation => Some((Stage::Walls, TaskStatus::Ignore)),
@@ -73,12 +69,8 @@ struct Cake {
 
 /// Advances the struct state one field at a time. `baked` doubles as the
 /// completion marker: once it is set, the next turn returns `None`.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn bake_cake(ctx: Ctx, recipe: Recipe) -> Option<(Recipe, TaskStatus<Cake, ()>)> {
+fn bake_cake(ctx: &Ctx, recipe: Recipe) -> Option<(Recipe, TaskStatus<Cake, ()>)> {
     let _ = ctx;
     match (recipe.mixed, recipe.baked) {
         (false, _) => Some((
@@ -129,12 +121,12 @@ async fn main() {
 
     // The transition functions themselves remain directly callable:
     assert_eq!(
-        build_house(Ctx::host(), Stage::Walls),
+        build_house(&Ctx::host(), Stage::Walls),
         Some((Stage::Roof, TaskStatus::Ignore))
     );
     assert_eq!(
         bake_cake(
-            Ctx::host(),
+            &Ctx::host(),
             Recipe {
                 mixed: false,
                 baked: false

@@ -61,7 +61,7 @@ enum Building {
 /// and moves to `Building::Done`, so the next turn (`Done => None`) ends the
 /// machine.
 #[task]
-async fn build_house(ctx: Ctx, walls: Building) -> Option<(Building, TaskStatus<House, ()>)> {
+async fn build_house(ctx: &Ctx, walls: Building) -> Option<(Building, TaskStatus<House, ()>)> {
     let _ = ctx;
     match walls {
         Building::Done => None,
