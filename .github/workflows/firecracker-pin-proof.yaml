@@ -1,0 +1,42 @@
+name: Verify Firecracker release pin
+on:
+  push:
+    branches:
+      - diagnose/firecracker-release-pin
+permissions:
+  contents: read
+concurrency:
+  group: firecracker-release-pin
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
+      - name: Verify the upstream release and regenerate
+        run: |
+          python3 scripts/sandbox/check-firecracker-release.py
+          cargo check --offline --locked -p foundation_sandbox --features firecracker,installer || cargo check --locked -p foundation_sandbox --features firecracker,installer
+      - name: Save generated API
+        if: always()
+        run: |
+          git diff --binary -- backends/foundation_sandbox/Cargo.toml backends/foundation_sandbox/src/native/firecracker/generated > firecracker-api.patch
+          test -s firecracker-api.patch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firecracker-api
+          path: firecracker-api.patch
+          if-no-files-found: error
+      - name: Run Firecracker and installer tests
+        run: |
+          cargo test --locked --profile uat -p foundation_sandbox --features cli,firecracker,installer,testing --test mod firecracker::
+          cargo test --locked --profile uat -p foundation_sandbox --features cli,firecracker,installer,testing --test mod install::

@@ -839,8 +839,9 @@ fn network_interface_leaves_mtu_unset() {
         lock: None,
     };
     let body = network_interface(&plan).expect("the plan has a network");
-    assert_eq!(
-        body.mtu, None,
+    let payload = serde_json::to_value(&body).expect("serialize the request body");
+    assert!(
+        payload.get("mtu").is_none(),
         "Firecracker 1.15 rejects the mtu field (#1446)"
     );
     assert_eq!(body.host_dev_name, "fc-tap0");

@@ -1,0 +1,9 @@
+# The stable release used by the installer, driver generator and runtime checks.
+firecracker_version = "1.15.0"
+firecracker_commit = "7db02adc28eaeb5f54a0d4a8c312e7e9954070b6"
+firecracker_swagger_sha256 = "4b778cd6cab8c5878ace89888fd174cdaa0efde18c94536daa1659e5a7f57693"
+min_firecracker_version = "1.15.0"
+firecracker_x86_64_sha256 = "00cadf7f21e709e939dc0c8d16e2d2ce7b975a62bec6c50f74b421cc8ab3cab4"
+firecracker_x86_64_executable_sha256 = "abbb763119b7519d204336b19ffd7629c0967c99f6266815fb072c837d70be06"
+firecracker_aarch64_sha256 = "58325e6c3c539482a412ec0b60e6f539c3320adebcf8179c7629d06736aee0bd"
+firecracker_aarch64_executable_sha256 = "3b5487ff3863c12318cc2cf3b4c182f6ccf9a0791d93bdb83fffb776158eac23"
