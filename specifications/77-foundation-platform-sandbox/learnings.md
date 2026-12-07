@@ -2279,3 +2279,9 @@ Alpine's default command exits when its input is closed.
 The sidecar fixture starts nginx so the sandbox can first reach readiness.
 A direct Docker signal exits the main process and exercises normal cleanup.
 [Sidecar regression](https://github.com/ewe-studios/ewe_platform/issues/1610)
+
+A detached manager can still watch a container that a new manager has restored.
+Docker can reject the second removal request while the first request runs.
+The driver waits for the exact container to be removed on that response.
+Other conflicts remain errors. Create errors now identify the Engine operation.
+[Removal race](https://github.com/ewe-studios/ewe_platform/issues/1612) · [Create diagnostic](https://github.com/ewe-studios/ewe_platform/issues/1613)

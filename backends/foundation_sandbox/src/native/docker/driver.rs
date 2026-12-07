@@ -27,6 +27,7 @@ use foundation_deployment_docker::generated::create::{ContainerCreateResponse, C
 use foundation_deployment_docker::generated::json::{
     ContainerConfig, ContainerInspectResponse, HostConfig,
 };
+use foundation_errstacks::ErrorTrace;
 use futures::future::{select, Either};
 use serde_json::{json, Map, Value};
 
@@ -333,7 +334,13 @@ impl SandboxDriver for DockerDriver {
                     capabilities: capabilities_of(&config, max_vcpus),
                 };
             };
-            let info = call_with_timeout(&ctx, limits.rpc_timeout, api.system_info()).await;
+            let info = call_with_timeout(
+                &ctx,
+                limits.rpc_timeout,
+                "read Docker Engine information",
+                api.system_info(),
+            )
+            .await;
             let (daemon_ok, daemon_message) = match &info {
                 Ok(info) => {
                     if let Some(ncpu) = info
@@ -461,6 +468,7 @@ impl SandboxDriver for DockerDriver {
     ) -> BoxFuture<'_, SandboxResult<Option<Substrate>>> {
         let id = record.id.clone();
         let config = self.config.clone();
+        let removal_timeout = record.spec.limits.rpc_timeout;
         let api = self.api.clone();
         Box::pin(async move {
             let Some(api) = api else {
@@ -481,7 +489,7 @@ impl SandboxDriver for DockerDriver {
                 remove_run_dir(&ctx, &id)?;
                 return Ok(None);
             }
-            let substrate = build_substrate(&ctx, &api, &config, &id, &inspected)?;
+            let substrate = build_substrate(&ctx, &api, &config, &id, &inspected, removal_timeout)?;
             Ok(Some(substrate))
         })
     }
@@ -716,22 +724,28 @@ async fn prepare(
     };
     let host = match SandboxHost::from_ctx(ctx) {
         Ok(host) => host,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
-    let info = match call_with_timeout(ctx, spec.limits.rpc_timeout, state.api.system_info()).await
+    let info = match call_with_timeout(
+        ctx,
+        spec.limits.rpc_timeout,
+        "read Docker Engine information",
+        state.api.system_info(),
+    )
+    .await
     {
         Ok(info) => info,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
     let arch = daemon_arch(info.architecture.as_deref());
     let slave_path = match resolve_slave(&host, arch) {
         Ok(path) => path,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
     let run_dir = if state.config.link == DockerLink::Unix {
         let dir = host.config.state_dir.join(id.as_str());
         if let Err(error) = host.fs.create_dir_all(&dir, 0o700) {
-            return fail(state, error.current_context().clone()).await;
+            return fail(state, error).await;
         }
         state.guard.arm_run_dir(Arc::clone(&host.fs), dir.clone());
         Some(dir)
@@ -809,7 +823,12 @@ async fn pull(
                 return fail(state, map_error(error)).await;
             }
             Err(CallFailure::Timeout) => {
-                return fail(state, timeout_error(plan.spec.limits.rpc_timeout)).await;
+                return fail(
+                    state,
+                    ErrorTrace::new(timeout_error(plan.spec.limits.rpc_timeout))
+                        .attach("inspect the Docker image"),
+                )
+                .await;
             }
         }
         // The pull has its own deadline: the daemon keeps the request open
@@ -817,12 +836,13 @@ async fn pull(
         match call_with_timeout(
             ctx,
             plan.config.pull_timeout,
+            "pull the Docker image",
             state.api.image_pull(&plan.image),
         )
         .await
         {
             Ok(stream) => stream,
-            Err(error) => return fail(state, error.current_context().clone()).await,
+            Err(error) => return fail(state, error).await,
         }
     };
     let now = ctx.clock().now();
@@ -898,6 +918,7 @@ async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (Docke
     let created: ContainerCreateResponse = match call_with_timeout(
         ctx,
         plan.spec.limits.rpc_timeout,
+        "create the Docker container",
         state
             .api
             .create_container(&body, Some(&plan.container_name)),
@@ -905,7 +926,7 @@ async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (Docke
     .await
     {
         Ok(created) => created,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
     state.guard.arm_container(created.id.clone());
     (
@@ -931,20 +952,21 @@ async fn inject(
 ) -> (DockerState, Status) {
     let host = match SandboxHost::from_ctx(ctx) {
         Ok(host) => host,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
     let tar = match slave_tar(&host.fs, &plan.slave_path) {
         Ok(tar) => tar,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
     if let Err(error) = call_with_timeout(
         ctx,
         plan.spec.limits.rpc_timeout,
+        "upload the guest program",
         state.api.upload_to_container(&container, "/", tar),
     )
     .await
     {
-        return fail(state, error.current_context().clone()).await;
+        return fail(state, error).await;
     }
     (
         DockerState::new(
@@ -970,25 +992,34 @@ async fn start(
     if let Err(error) = call_with_timeout(
         ctx,
         plan.spec.limits.rpc_timeout,
+        "start the Docker container",
         state.api.start_container(&container),
     )
     .await
     {
-        return fail(state, error.current_context().clone()).await;
+        return fail(state, error).await;
     }
     let inspected = match call_with_timeout(
         ctx,
         plan.spec.limits.rpc_timeout,
+        "inspect the Docker container",
         state.api.inspect_container(&container),
     )
     .await
     {
         Ok(inspected) => inspected,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
-    let substrate = match build_substrate(ctx, &state.api, &plan.config, &plan.id, &inspected) {
+    let substrate = match build_substrate(
+        ctx,
+        &state.api,
+        &plan.config,
+        &plan.id,
+        &inspected,
+        plan.spec.limits.rpc_timeout,
+    ) {
         Ok(substrate) => substrate,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
     let next = if plan.config.slave_mode == SlaveMode::Sidecar {
         DockerLaunch::Sidecar {
@@ -1019,18 +1050,20 @@ async fn sidecar(
     let created = match call_with_timeout(
         ctx,
         plan.spec.limits.rpc_timeout,
+        "create the guest sidecar process",
         state.api.exec_create(&container, &argv),
     )
     .await
     {
         Ok(created) => created,
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     };
     // Detached: the slave runs for the life of the container, so this call must
     // not wait for its exit.
     match call_with_timeout(
         ctx,
         plan.spec.limits.rpc_timeout,
+        "start the guest sidecar process",
         state.api.exec_start(&created.id, true),
     )
     .await
@@ -1040,7 +1073,7 @@ async fn sidecar(
             // connection closes at once.
             while stream.next().await.is_some() {}
         }
-        Err(error) => return fail(state, error.current_context().clone()).await,
+        Err(error) => return fail(state, error).await,
     }
     (
         DockerState::new(DockerLaunch::EmitReady { substrate }, &state.guard, state),
@@ -1050,7 +1083,11 @@ async fn sidecar(
 
 /// Ends the launch with `error`, after it removes the container and the run
 /// directory (invariant I5).
-async fn fail(state: &DockerState, error: SandboxError) -> (DockerState, Status) {
+async fn fail(
+    state: &DockerState,
+    error: impl Into<ErrorTrace<SandboxError>>,
+) -> (DockerState, Status) {
+    let error = error.into();
     if let Some(parts) = state.guard.take() {
         if let (Some(api), Some(container)) = (parts.api, parts.container) {
             // A missing container is fine: the launch may fail before create.
@@ -1063,7 +1100,7 @@ async fn fail(state: &DockerState, error: SandboxError) -> (DockerState, Status)
     state.guard.disarm();
     (
         DockerState::new(DockerLaunch::Done, &state.guard, state),
-        TaskStatus::Ready(Err(error.into())),
+        TaskStatus::Ready(Err(error)),
     )
 }
 
@@ -1074,6 +1111,7 @@ fn build_substrate(
     config: &DockerDriverConfig,
     id: &SandboxId,
     inspected: &ContainerInspectResponse,
+    removal_timeout: Duration,
 ) -> SandboxResult<Substrate> {
     let endpoint = endpoint_of(ctx, config, id, inspected)?;
     let run_dir = if config.link == DockerLink::Unix {
@@ -1087,7 +1125,10 @@ fn build_substrate(
         .as_ref()
         .and_then(|config| config.image.clone())
         .unwrap_or_default();
-    let handle = DockerHandle::new(Arc::clone(api), ctx.clone(), container, run_dir, image);
+    let handle = DockerHandle {
+        removal_timeout,
+        ..DockerHandle::new(Arc::clone(api), ctx.clone(), container, run_dir, image)
+    };
     Ok(Substrate {
         endpoint,
         root: RootSetup {
@@ -1332,14 +1373,19 @@ where
 }
 
 /// Calls one Engine operation with a time limit, and maps its error.
-async fn call_with_timeout<T, F>(ctx: &Ctx, timeout: Duration, work: F) -> SandboxResult<T>
+async fn call_with_timeout<T, F>(
+    ctx: &Ctx,
+    timeout: Duration,
+    operation: &'static str,
+    work: F,
+) -> SandboxResult<T>
 where
     F: std::future::Future<Output = Result<T, DockerError>> + Send,
 {
     match call_raw(ctx, timeout, work).await {
         Ok(value) => Ok(value),
-        Err(CallFailure::Docker(error)) => Err(map_error(error).into()),
-        Err(CallFailure::Timeout) => Err(timeout_error(timeout).into()),
+        Err(CallFailure::Docker(error)) => Err(ErrorTrace::new(map_error(error)).attach(operation)),
+        Err(CallFailure::Timeout) => Err(ErrorTrace::new(timeout_error(timeout)).attach(operation)),
     }
 }
 
@@ -1454,6 +1500,7 @@ pub struct DockerHandle {
     run_dir: Option<PathBuf>,
     image: String,
     forced: AtomicBool,
+    removal_timeout: Duration,
 }
 
 impl DockerHandle {
@@ -1473,6 +1520,32 @@ impl DockerHandle {
             run_dir,
             image,
             forced: AtomicBool::new(false),
+            removal_timeout: SandboxLimits::default().rpc_timeout,
+        }
+    }
+
+    async fn remove(&self) -> SandboxResult<()> {
+        match self.api.remove_container(&self.container, true).await {
+            Ok(()) => return Ok(()),
+            Err(error) if is_not_found(&error) => return Ok(()),
+            Err(DockerError::Api {
+                status: 409,
+                message,
+            }) if message.starts_with("removal of container ")
+                && message.ends_with(" is already in progress") => {}
+            Err(error) => return Err(map_error(error).into()),
+        }
+        match call_raw(
+            &self.ctx,
+            self.removal_timeout,
+            self.api.wait_removed(&self.container),
+        )
+        .await
+        {
+            Ok(()) => Ok(()),
+            Err(CallFailure::Docker(error)) if is_not_found(&error) => Ok(()),
+            Err(CallFailure::Docker(error)) => Err(map_error(error).into()),
+            Err(CallFailure::Timeout) => Err(timeout_error(self.removal_timeout).into()),
         }
     }
 
@@ -1518,15 +1591,9 @@ impl SubstrateHandle for DockerHandle {
     }
 
     fn kill(&self) -> BoxFuture<'_, SandboxResult<SubstrateExit>> {
-        let api = Arc::clone(&self.api);
-        let container = self.container.clone();
         self.forced.store(true, Ordering::SeqCst);
         Box::pin(async move {
-            match api.remove_container(&container, true).await {
-                Ok(()) => {}
-                Err(error) if is_not_found(&error) => {}
-                Err(error) => return Err(map_error(error).into()),
-            }
+            self.remove().await?;
             Ok(SubstrateExit {
                 code: None,
                 signal: Some(9),
@@ -1542,20 +1609,12 @@ impl SubstrateHandle for DockerHandle {
     }
 
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {
-        let api = Arc::clone(&self.api);
-        let container = self.container.clone();
-        let ctx = self.ctx.clone();
-        let run_dir = self.run_dir.clone();
         Box::pin(async move {
-            match api.remove_container(&container, true).await {
-                Ok(()) => {}
-                Err(error) if is_not_found(&error) => {}
-                Err(error) => return Err(map_error(error).into()),
-            }
-            if let Some(run_dir) = run_dir {
-                let host = SandboxHost::from_ctx(&ctx)?;
-                if host.fs.exists(&run_dir) {
-                    host.fs.remove_dir_all(&run_dir)?;
+            self.remove().await?;
+            if let Some(run_dir) = &self.run_dir {
+                let host = SandboxHost::from_ctx(&self.ctx)?;
+                if host.fs.exists(run_dir) {
+                    host.fs.remove_dir_all(run_dir)?;
                 }
             }
             Ok(())

@@ -1020,3 +1020,8 @@ The job loads Alpine and nginx before it runs the sandbox tests.
 The sidecar exit test reaches readiness, signals the main process, and verifies cleanup.
 The required suite still finds a Docker daemon timeout and a concurrent removal error.
 [Linux Docker evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47878799042/job/146837597805)
+
+All 17 Docker simulation tests pass with the removal and error reporting changes.
+A real Docker daemon confirms that its removal wait completes after deletion.
+The required Linux run is in progress. The Engine time limits stay the same.
+[Linux Docker rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/47882688217)
