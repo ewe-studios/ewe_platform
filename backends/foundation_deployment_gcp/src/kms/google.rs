@@ -6,8 +6,8 @@
 //!
 //! WHAT: [`GcpKmsDeployment`] starts localgcp (the emulator layer) or reaches
 //! the real account (the live layer), makes a key ring and two keys, and
-//! returns a typed deployment. [`Deployable::destroy`] removes the keys and the
-//! service again.
+//! returns a typed deployment. [`Deployable::destroy`] stops the emulator or
+//! schedules destruction of the live key versions.
 //!
 //! HOW: localgcp is a Go binary, not a container. The provider downloads the
 //! pinned release, checks its sha256, starts it, and makes the keys over
@@ -18,7 +18,6 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -42,9 +41,11 @@ use super::util::{free_port, hex_lower, read_error, read_text, run_process, wait
 /// The pinned localgcp release. It serves Cloud KMS over gRPC on the KMS port.
 const DEFAULT_RELEASE: &str = "0.6.0";
 
-/// The default key ring of the live layer. Google Cloud cannot delete a key
-/// ring, so one fixed ring stays in the project.
+/// The shared test ring. The live test keeps the ring and its key metadata.
 const DEFAULT_KEY_RING: &str = "ewe-live-test";
+
+/// Cloud KMS creates version 1 when it creates a new test key.
+const INITIAL_KEY_VERSION: &str = "1";
 
 /// The endpoint of the real Cloud KMS REST API.
 const LIVE_ENDPOINT: &str = "https://cloudkms.googleapis.com";
@@ -147,6 +148,7 @@ pub struct GcpKmsDeployment {
     project: String,
     location: String,
     key_ring: String,
+    access_token: Option<Zeroizing<String>>,
     port: Option<u16>,
     release: String,
     binary: Option<PathBuf>,
@@ -166,6 +168,7 @@ impl GcpKmsDeployment {
     }
 
     /// A deployment against the real Google Cloud account.
+    /// Its client context must contain the effects bundle for key identifiers.
     #[must_use]
     pub fn live(project: impl Into<String>, location: impl Into<String>) -> Self {
         Self::new(KmsLayer::Live, project, location)
@@ -177,6 +180,7 @@ impl GcpKmsDeployment {
             project: project.into(),
             location: location.into(),
             key_ring: DEFAULT_KEY_RING.to_string(),
+            access_token: None,
             port: None,
             release: DEFAULT_RELEASE.to_string(),
             binary: None,
@@ -184,6 +188,20 @@ impl GcpKmsDeployment {
             ready_timeout: Duration::from_secs(READY_TIMEOUT_SECONDS),
             poll: Duration::from_millis(POLL_MILLISECONDS),
             children: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    /// Use an explicit live access token for the deployment.
+    #[must_use]
+    pub fn with_access_token(mut self, token: Zeroizing<String>) -> Self {
+        self.access_token = Some(token);
+        self
+    }
+
+    fn live_token(&self) -> Result<Zeroizing<String>, DeploymentError> {
+        match &self.access_token {
+            Some(token) => Ok(token.clone()),
+            None => live_token(),
         }
     }
 
@@ -249,6 +267,20 @@ impl GcpKmsDeployment {
     ) -> Result<GcpKmsTestResource, DeploymentError> {
         let ctx = client.ctx.clone();
         let store = self.store(&client);
+        let state_key = instance_id.to_string();
+        if self.layer == KmsLayer::Live
+            && store
+                .get_typed::<GcpKmsState>(&state_key)
+                .await
+                .map_err(|error| DeploymentError::StateFailed(error.to_string()))?
+                .is_some()
+        {
+            return Err(DeploymentError::StateFailed(
+                "the live deployment has an existing record".to_string(),
+            ));
+        }
+        let mut live_key_versions = Vec::new();
+        let mut create_error = None;
 
         let (endpoint, token, service, right_id, wrong_id) = match self.layer {
             KmsLayer::Emulator => {
@@ -287,11 +319,27 @@ impl GcpKmsDeployment {
                 )
             }
             KmsLayer::Live => {
-                let token = live_token()?;
-                let right_id = unique_key("ewe-live-test");
-                let wrong_id = unique_key("ewe-live-test-wrong");
-                self.create_live_keys(&client.http_client, &token, &right_id, &wrong_id)
-                    .await?;
+                let effects = ctx
+                    .require_env()
+                    .map_err(|error| DeploymentError::Generic(error.to_string()))?;
+                let run_id = effects.ids().next_id();
+                let right_id = format!("ewe-live-test-{run_id}");
+                let wrong_id = format!("ewe-live-test-wrong-{run_id}");
+                let token = self.live_token()?;
+                if let Err(error) = self
+                    .create_live_keys(
+                        &client.http_client,
+                        &token,
+                        [&right_id, &wrong_id],
+                        &mut live_key_versions,
+                    )
+                    .await
+                {
+                    if live_key_versions.is_empty() {
+                        return Err(error);
+                    }
+                    create_error = Some(error);
+                }
                 (
                     LIVE_ENDPOINT.to_string(),
                     token,
@@ -312,12 +360,39 @@ impl GcpKmsDeployment {
             key_ring: self.key_ring.clone(),
             key_name: key_name.clone(),
             wrong_key_name: wrong_key_name.clone(),
+            live_key_versions,
             service,
         };
-        store
-            .store_typed(&instance_id.to_string(), &state, &ctx)
-            .await
-            .map_err(|e| DeploymentError::StateFailed(e.to_string()))?;
+        let saved = match self.layer {
+            KmsLayer::Emulator => store
+                .store_typed(&state_key, &state, &ctx)
+                .await
+                .map_err(|error| DeploymentError::StateFailed(error.to_string())),
+            KmsLayer::Live => match store.store_typed_if_absent(&state_key, &state, &ctx).await {
+                Ok(true) => Ok(()),
+                Ok(false) => Err(DeploymentError::StateFailed(
+                    "another live deployment wrote the record".to_string(),
+                )),
+                Err(error) => Err(DeploymentError::StateFailed(error.to_string())),
+            },
+        };
+        if let Err(error) = saved {
+            let cleanup = match state.service {
+                Some(ServiceState::LocalGcp { pid }) => {
+                    self.stop_process(pid, self.ready_timeout, self.poll, &ctx)
+                        .await
+                }
+                None => {
+                    schedule_live_versions(&client.http_client, &token, &state.live_key_versions)
+                        .await
+                }
+            };
+            return Err(with_cleanup_error(error, cleanup));
+        }
+        if let Some(error) = create_error {
+            let cleanup = self.destroy_inner(instance_id, client).await;
+            return Err(with_cleanup_error(error, cleanup));
+        }
 
         Ok(GcpKmsTestResource {
             layer: self.layer,
@@ -346,16 +421,42 @@ impl GcpKmsDeployment {
         let Some(state) = state else {
             return Ok(());
         };
+        if state.layer != layer_name(self.layer) {
+            return Err(DeploymentError::StateFailed(
+                "the saved deployment layer does not match".to_string(),
+            ));
+        }
         match &state.service {
             Some(ServiceState::LocalGcp { pid }) => {
                 self.stop_process(*pid, self.ready_timeout, self.poll, &ctx)
                     .await?;
             }
             None => {
-                let token = live_token()?;
-                let http = &client.http_client;
-                self.delete_live_key(http, &token, &state.key_name).await?;
-                self.delete_live_key(http, &token, &state.wrong_key_name)
+                if state.project != self.project
+                    || state.location != self.location
+                    || state.key_ring != self.key_ring
+                    || state.live_key_versions.is_empty()
+                {
+                    return Err(DeploymentError::StateFailed(
+                        "the live record has no version ownership data for this deployment"
+                            .to_string(),
+                    ));
+                }
+                let expected_versions = [
+                    initial_key_version(&state.key_name),
+                    initial_key_version(&state.wrong_key_name),
+                ];
+                if !state
+                    .live_key_versions
+                    .iter()
+                    .all(|version| expected_versions.contains(version))
+                {
+                    return Err(DeploymentError::StateFailed(
+                        "the live record names an unexpected key version".to_string(),
+                    ));
+                }
+                let token = self.live_token()?;
+                schedule_live_versions(&client.http_client, &token, &state.live_key_versions)
                     .await?;
             }
         }
@@ -506,94 +607,41 @@ impl GcpKmsDeployment {
         Ok(())
     }
 
-    /// Make the key ring and both keys over the Cloud KMS REST API.
+    /// Create both keys and record only the versions this request creates.
     async fn create_live_keys(
         &self,
         http: &DynNetClient,
         token: &str,
-        right_id: &str,
-        wrong_id: &str,
+        key_ids: [&str; 2],
+        owned_versions: &mut Vec<String>,
     ) -> Result<(), DeploymentError> {
         let url = format!(
             "{LIVE_ENDPOINT}/v1/{}/keyRings?keyRingId={}",
             self.parent(),
             self.key_ring
         );
-        let answer = rest_request(http, "POST", &url, token, Some("{}")).await?;
+        let answer = rest_request(http, "POST", &url, token, Some("{}"), false).await?;
         if !is_success(answer.status) && !is_already_exists(&answer) {
             return Err(rest_error("CreateKeyRing", &answer));
         }
-        let mut created: Vec<String> = Vec::new();
-        for key_id in [right_id, wrong_id] {
+        let body = serde_json::json!({
+            "purpose": "ENCRYPT_DECRYPT",
+            "versionTemplate": { "algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION" },
+            "labels": { "purpose": "ewe-live-test" }
+        })
+        .to_string();
+        for key_id in key_ids {
             let url = format!(
                 "{LIVE_ENDPOINT}/v1/{}?cryptoKeyId={key_id}",
                 self.key_ring_name()
             );
-            let body = serde_json::json!({ "purpose": "ENCRYPT_DECRYPT" }).to_string();
-            match rest_request(http, "POST", &url, token, Some(&body)).await {
-                Ok(answer) if is_success(answer.status) || is_already_exists(&answer) => {}
-                Ok(answer) => {
-                    for name in &created {
-                        let _ = self.delete_live_key(http, token, name).await;
-                    }
-                    return Err(rest_error("CreateCryptoKey", &answer));
-                }
-                Err(error) => {
-                    for name in &created {
-                        let _ = self.delete_live_key(http, token, name).await;
-                    }
-                    return Err(error);
-                }
+            let answer = rest_request(http, "POST", &url, token, Some(&body), false).await?;
+            if !is_success(answer.status) {
+                return Err(rest_error("CreateCryptoKey", &answer));
             }
-            created.push(self.key_name(key_id));
+            owned_versions.push(initial_key_version(&self.key_name(key_id)));
         }
         Ok(())
-    }
-
-    /// Destroy every version of `key_name`, then delete the key.
-    async fn delete_live_key(
-        &self,
-        http: &DynNetClient,
-        token: &str,
-        key_name: &str,
-    ) -> Result<(), DeploymentError> {
-        let url = format!("{LIVE_ENDPOINT}/v1/{key_name}/cryptoKeyVersions");
-        let answer = rest_request(http, "GET", &url, token, None).await?;
-        if is_success(answer.status) {
-            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&answer.body) {
-                let versions = value
-                    .get("cryptoKeyVersions")
-                    .and_then(serde_json::Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                for version in versions {
-                    let Some(name) = version.get("name").and_then(serde_json::Value::as_str) else {
-                        continue;
-                    };
-                    let state = version
-                        .get("state")
-                        .and_then(serde_json::Value::as_str)
-                        .unwrap_or_default();
-                    if matches!(state, "DESTROYED" | "DESTROY_SCHEDULED") {
-                        continue;
-                    }
-                    let url = format!("{LIVE_ENDPOINT}/v1/{name}:destroy");
-                    let destroyed = rest_request(http, "POST", &url, token, Some("{}")).await?;
-                    if !is_success(destroyed.status) {
-                        return Err(rest_error("DestroyCryptoKeyVersion", &destroyed));
-                    }
-                }
-            }
-        } else if answer.status != 404 {
-            return Err(rest_error("ListCryptoKeyVersions", &answer));
-        }
-        let url = format!("{LIVE_ENDPOINT}/v1/{key_name}");
-        let deleted = rest_request(http, "DELETE", &url, token, None).await?;
-        if is_success(deleted.status) || deleted.status == 404 {
-            Ok(())
-        } else {
-            Err(rest_error("DeleteCryptoKey", &deleted))
-        }
     }
 
     /// `projects/{project}/locations/{location}`.
@@ -661,6 +709,8 @@ struct GcpKmsState {
     key_ring: String,
     key_name: String,
     wrong_key_name: String,
+    #[serde(default)]
+    live_key_versions: Vec<String>,
     service: Option<ServiceState>,
 }
 
@@ -680,14 +730,74 @@ fn layer_name(layer: KmsLayer) -> &'static str {
     }
 }
 
-/// A key identifier that no earlier live run used.
-fn unique_key(prefix: &str) -> String {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    format!(
-        "{prefix}-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    )
+fn initial_key_version(key: &str) -> String {
+    format!("{key}/cryptoKeyVersions/{INITIAL_KEY_VERSION}")
+}
+
+/// Attempt all recorded versions and report every failure.
+async fn schedule_live_versions(
+    http: &DynNetClient,
+    token: &str,
+    versions: &[String],
+) -> Result<(), DeploymentError> {
+    let mut failures = Vec::new();
+    for version in versions {
+        if let Err(error) = schedule_live_version(http, token, version).await {
+            failures.push(format!("{version}: {error}"));
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(DeploymentError::Generic(failures.join("\n")))
+    }
+}
+
+/// Schedule one version and verify the state the service reports.
+async fn schedule_live_version(
+    http: &DynNetClient,
+    token: &str,
+    version: &str,
+) -> Result<(), DeploymentError> {
+    let url = format!("{LIVE_ENDPOINT}/v1/{version}");
+    let answer = rest_request(http, "GET", &url, token, None, true).await?;
+    if destruction_pending("GetCryptoKeyVersion", &answer)? {
+        return Ok(());
+    }
+
+    let url = format!("{url}:destroy");
+    let answer = rest_request(http, "POST", &url, token, Some("{}"), true).await?;
+    if destruction_pending("DestroyCryptoKeyVersion", &answer)? {
+        Ok(())
+    } else {
+        Err(DeploymentError::Generic(
+            "Cloud KMS did not confirm version destruction".to_string(),
+        ))
+    }
+}
+
+/// Check the state in a successful Cloud KMS version response.
+fn destruction_pending(step: &str, answer: &RestAnswer) -> Result<bool, DeploymentError> {
+    if !is_success(answer.status) {
+        return Err(rest_error(step, answer));
+    }
+    let value: serde_json::Value = serde_json::from_str(&answer.body)
+        .map_err(|error| DeploymentError::Generic(format!("{step}: {error}")))?;
+    let state = value["state"]
+        .as_str()
+        .ok_or_else(|| DeploymentError::Generic(format!("{step}: the version has no state")))?;
+    Ok(matches!(state, "DESTROY_SCHEDULED" | "DESTROYED"))
+}
+
+/// Keep the operation error and any cleanup error.
+fn with_cleanup_error(
+    error: DeploymentError,
+    cleanup: Result<(), DeploymentError>,
+) -> DeploymentError {
+    match cleanup {
+        Ok(()) => error,
+        Err(cleanup) => DeploymentError::Generic(format!("{error}. Cleanup failed. {cleanup}")),
+    }
 }
 
 /// The access token of the real account: the environment first, then the
@@ -938,11 +1048,11 @@ async fn rest_request(
     url: &str,
     token: &str,
     body: Option<&str>,
+    read_success_body: bool,
 ) -> Result<RestAnswer, DeploymentError> {
     let builder = match method {
         "GET" => PreparedRequestBuilder::get(url),
         "POST" => PreparedRequestBuilder::post(url),
-        "DELETE" => PreparedRequestBuilder::delete(url),
         other => {
             return Err(DeploymentError::Generic(format!(
                 "Cloud KMS REST method {other} is not supported"
@@ -952,7 +1062,9 @@ async fn rest_request(
     .map_err(|e| DeploymentError::Generic(format!("the Cloud KMS URL {url}: {e}")))?;
     let mut builder = builder.header("Authorization".to_string(), format!("Bearer {token}"));
     if let Some(body) = body {
-        builder = builder.body_text(body);
+        builder = builder
+            .header("Content-Type".to_string(), "application/json".to_string())
+            .body_text(body);
     }
     let response = http
         .send_async(builder.build())
@@ -960,10 +1072,12 @@ async fn rest_request(
         .map_err(|e| DeploymentError::Generic(format!("the Cloud KMS request: {e}")))?;
     let status: usize = response.get_status().into();
     let body = response.take_async_body();
-    let text = if is_success(status) {
+    let text = if !is_success(status) {
+        read_error(body).await
+    } else if read_success_body {
         read_text(body).await?
     } else {
-        read_error(body).await
+        String::new()
     };
     Ok(RestAnswer { status, body: text })
 }

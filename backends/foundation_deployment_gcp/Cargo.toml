@@ -36,6 +36,7 @@ name = "kms_tests"
 path = "tests/kms/mod.rs"
 
 [dev-dependencies]
+async-trait = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]

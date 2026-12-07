@@ -3,7 +3,7 @@
 //! The `foundation_deployment` provider uses the access token of the
 //! environment (or the Google Cloud command-line interface) to make a key ring
 //! and two keys in the real project. The test consumes that typed deployment
-//! and destroys it again.
+//! and schedules destruction of the versions it creates.
 //!
 //! The live layer is behind the `kms-gcp` feature. Without it each test prints
 //! the reason and returns: a skip is not a pass. The workflow that sets the
@@ -53,13 +53,14 @@ async fn gcp_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     let location = std::env::var("GCP_LOCATION").unwrap_or_else(|_| "global".to_string());
     let dir = tempfile::tempdir().expect("a temporary directory");
     let client = foundation_deployment_gcp::test_client(dir.path());
+    let (_, env) = test_ctx();
+    client.ctx.store(env.clone());
     let deployment = GcpKmsDeployment::live(project, location);
     let deployed = deployment
         .deploy(0, client.clone())
         .await
         .expect("deploy the real Cloud KMS keys");
 
-    let (_ctx, env) = test_ctx();
     let cipher = sealer(deployed.key_name(), deployed.token(), &env);
     let wrong = sealer(deployed.wrong_key_name(), deployed.token(), &env);
 
@@ -74,8 +75,8 @@ async fn gcp_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
 
         match wrong.open(aad, &sealed).await {
             Ok(_) => panic!("the wrong Cloud KMS key opened the blob"),
-            Err(KeyStoreError::Storage(message)) => {
-                eprintln!("the wrong Cloud KMS key was refused: {message}");
+            Err(KeyStoreError::Storage(_)) => {
+                println!("Cloud KMS refused the wrong test key.");
             }
             Err(other) => panic!("the wrong key was refused before the KMS call: {other}"),
         }
@@ -83,19 +84,21 @@ async fn gcp_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     .catch_unwind()
     .await;
 
-    // The deployment destroys the key versions and deletes both keys.
+    // The deployment checks that the service schedules both versions for destruction.
     let destroyed = deployment.destroy(0, client).await;
     if let Err(payload) = outcome {
         std::panic::resume_unwind(payload);
     }
-    destroyed.expect("destroy the Cloud KMS keys");
+    destroyed.expect("schedule both Cloud KMS key versions for destruction");
 
-    let aad = b"record:ca:1";
-
-    let after = sealer(deployed.key_name(), deployed.token(), &env);
-    let refused = after
-        .seal(aad, b"a private key in PKCS#8 DER")
-        .await
-        .is_err();
-    assert!(refused, "the deleted Cloud KMS key still encrypts");
+    for cipher in [cipher, wrong] {
+        let after = cipher
+            .seal(b"record:ca:1", b"a private key in PKCS#8 DER")
+            .await;
+        assert!(
+            matches!(after, Err(KeyStoreError::Storage(_))),
+            "Cloud KMS must reject encryption after scheduling destruction"
+        );
+    }
+    println!("Cloud KMS confirmed destruction scheduling and refused use of both versions.");
 }

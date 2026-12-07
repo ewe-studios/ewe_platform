@@ -6391,6 +6391,7 @@ dependencies = [
 name = "foundation_deployment_gcp"
 version = "0.0.1"
 dependencies = [
+ "async-trait",
  "bytes",
  "flate2",
  "foundation_connectrpc",
