@@ -100,7 +100,7 @@ async fn serve_reports_a_gguf_cpu_model() {
     assert_eq!(model.kind, pb::ModelKind::MODEL_KIND_GGUF);
     assert_eq!(model.state, pb::ModelLoadState::MODEL_LOAD_STATE_LOADED);
     assert_eq!(
-        model.device.as_ref().expect("device").kind,
+        model.device.as_option().expect("device").kind,
         pb::DeviceKind::DEVICE_KIND_CPU
     );
     server.graceful_shutdown().expect("clean shutdown");

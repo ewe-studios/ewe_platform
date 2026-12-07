@@ -1562,3 +1562,8 @@ The fix uses the listener security mode for the default URL.
 The local Durable Object test passes with the pinned Wrangler runtime.
 It migrates an old instance and its memory and document rows.
 It verifies the owner scope, the interrupted copy, the restart, and the model call.
+
+The native binary starts with the manifest flag and the manifest environment variable.
+The API model appears in the capabilities response, and the host stops on SIGTERM.
+A second native build loads the checked-in GGUF fixture through the same command.
+The capabilities response reports a loaded model on the central processing unit (CPU).
