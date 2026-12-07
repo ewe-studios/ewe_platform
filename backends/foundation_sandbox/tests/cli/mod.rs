@@ -3,6 +3,8 @@
 //! The argument tests need no sandbox. The two slave tests start the real
 //! `agent-slave` program; they need Linux and the `slave` feature.
 
+mod entry;
+
 use clap::Parser as _;
 
 use foundation_sandbox::cli::sandbox::{run, SandboxCli, SandboxCommand};

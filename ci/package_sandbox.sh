@@ -144,6 +144,14 @@ if [[ "$target" == *-linux-gnu ]]; then
             grep -F 'verified Linux' "$stage/install.log"
         fi
     done
+    if "$binary" install --check > "$stage/check.log" 2>&1; then
+        cat "$stage/check.log"
+    else
+        cat "$stage/check.log" >&2
+        grep -E 'cannot open /dev/(kvm|net/tun)|namespace check failed' "$stage/check.log"
+    fi
+    grep -F "ok: slave: the slave is at $guest_install" "$stage/check.log"
+    grep -F 'ok: firecracker_version:' "$stage/check.log"
 elif [[ "$target" == aarch64-apple-darwin ]]; then
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"

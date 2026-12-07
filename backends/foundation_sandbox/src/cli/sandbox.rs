@@ -81,6 +81,9 @@ pub struct SandboxCli {
 /// The sub-commands.
 #[derive(Debug, Subcommand)]
 pub enum SandboxCommand {
+    /// Install or check the tools for this host.
+    #[cfg(feature = "installer")]
+    Install(crate::cli::install::InstallArgs),
     /// Create one sandbox, run one command in it and print the output.
     Run(RunArgs),
     /// Serve the control plane on a Unix domain socket or TCP.
@@ -360,6 +363,16 @@ pub struct ImageBuildArgs {
 pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
     let limits = SandboxLimits::default();
     match cli.command {
+        #[cfg(feature = "installer")]
+        SandboxCommand::Install(args) => {
+            match block_on_future(async move { crate::native::install::run(&ctx, args).await }) {
+                Ok(()) => 0,
+                Err(error) => {
+                    eprintln!("agent_sandbox install: {error}");
+                    EXIT_FAILURE
+                }
+            }
+        }
         SandboxCommand::Run(args) => run_command(ctx, args, limits),
         SandboxCommand::Serve(args) => serve_command(ctx, args, limits),
         SandboxCommand::Create(args) => create_command(ctx, args, limits),

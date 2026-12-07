@@ -1,6 +1,6 @@
 # Firecracker command-line demo
 
-Build a Linux kernel and a guest image, then run two Firecracker guests with `agent-sandbox`.
+Build a Linux kernel and a guest image, then run two Firecracker guests with `agent_sandbox`.
 Each guest runs its own Python web service. The host reaches both services while they run.
 Each guest also resolves and reaches an external HTTPS endpoint.
 
@@ -42,15 +42,14 @@ export PATH="$protoc_dir/bin:$PATH"
 rustup component add rustfmt
 rustup target add x86_64-unknown-linux-musl
 cargo build --locked -p foundation_sandbox --profile uat --features "cli images" \
-  --bin agent-sandbox --bin agent-fc-net
+  --bin agent_sandbox
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
   cargo build --locked -p foundation_sandbox --profile agent \
-  --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent-slave
+  --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent_sandbox
 cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | \
   python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-install -m 0755 "$cargo_target/uat/agent-sandbox" "$artifact_dir/agent-sandbox"
-install -m 0755 "$cargo_target/uat/agent-fc-net" "$artifact_dir/agent-fc-net"
-install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent-slave" "$artifact_dir/agent-slave"
+install -m 0755 "$cargo_target/uat/agent_sandbox" "$artifact_dir/agent_sandbox"
+install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent_sandbox" "$artifact_dir/agent_sandbox-x86_64"
 ```
 
 ## Create the image and compile the kernel
@@ -72,7 +71,7 @@ sudo install -m 0644 examples/firecracker-sandbox-demo/{server,check_internet}.p
 sudo chroot "$stage/root" /usr/bin/dpkg-query -W python3 ca-certificates
 sudo chroot "$stage/root" /usr/bin/python3 --version
 
-image_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$stage/cache" "$artifact_dir/agent-sandbox" \
+image_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$stage/cache" "$artifact_dir/agent_sandbox" \
   image create --from-dir "$stage/root" --size-mib 512)
 sudo cp --sparse=always "$stage/cache/images/store/$image_key/rootfs.ext4" "$artifact_dir/rootfs.ext4"
 sudo chown "$(id -u):$(id -g)" "$artifact_dir/rootfs.ext4"
@@ -80,7 +79,7 @@ sudo chown "$(id -u):$(id -g)" "$artifact_dir/rootfs.ext4"
 examples/firecracker-sandbox-demo/kernel/build.sh "$artifact_dir"
 (
   cd "$artifact_dir"
-  sha256sum agent-sandbox agent-fc-net agent-slave rootfs.ext4 vmlinux kernel-release \
+  sha256sum agent_sandbox agent_sandbox-x86_64 rootfs.ext4 vmlinux kernel-release \
     kernel-provenance.txt > SHA256SUMS
   sha256sum --strict --check SHA256SUMS
 )
@@ -97,9 +96,9 @@ The guests send their DNS queries through the first IPv4 resolver in the host co
 
 ```sh
 (cd "$artifact_dir" && sha256sum --strict --check SHA256SUMS)
-cli="$artifact_dir/agent-sandbox"
-export EWE_SANDBOX_SLAVE="$artifact_dir/agent-slave"
-export EWE_FIRECRACKER_NET="$artifact_dir/agent-fc-net"
+cli="$artifact_dir/agent_sandbox"
+export EWE_SANDBOX_SLAVE="$artifact_dir/agent_sandbox-x86_64"
+export EWE_FIRECRACKER_NET="$artifact_dir/agent_sandbox"
 chmod u+x "$cli" "$EWE_SANDBOX_SLAVE" "$EWE_FIRECRACKER_NET"
 work=$(mktemp -d /tmp/ewe-fc-manual.XXXXXX)
 export EWE_SANDBOX_STATE_DIR="$work/state"
@@ -221,7 +220,7 @@ Replace the example host and directory with your destination.
 The destination needs Firecracker and a checkout of this project.
 
 ```sh
-scp -p "$artifact_dir"/{agent-sandbox,agent-fc-net,agent-slave,rootfs.ext4,vmlinux,kernel-release,kernel-provenance.txt,SHA256SUMS} \
+scp -p "$artifact_dir"/{agent_sandbox,agent_sandbox-x86_64,rootfs.ext4,vmlinux,kernel-release,kernel-provenance.txt,SHA256SUMS} \
   operator@kvm-host.example:/srv/firecracker-demo/
 ssh operator@kvm-host.example 'cd /srv/firecracker-demo && sha256sum --strict --check SHA256SUMS'
 ```

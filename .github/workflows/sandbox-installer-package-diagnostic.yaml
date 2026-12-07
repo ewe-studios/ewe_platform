@@ -1,0 +1,59 @@
+name: Sandbox installer package verification
+
+on:
+  push:
+    branches: [diagnose/sandbox-installer-package-77]
+
+concurrency:
+  group: sandbox-package-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox-plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parallel: ${{ steps.limit.outputs.parallel }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+      - name: Read the matrix limit
+        id: limit
+        run: |
+          python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open("ci/packages.toml", "rb") as file:
+              defaults = tomllib.load(file)["defaults"]
+          print("parallel=" + str(min(defaults[f"max-parallel-{os}"] for os in ("linux", "macos", "windows"))))
+          PYTHON
+
+  sandbox:
+    name: Sandbox package on ${{ matrix.runner }}
+    needs: sandbox-plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.sandbox-plan.outputs.parallel) }}
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-26, windows-latest]
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Build and check the sandbox package
+        id: build
+        shell: bash
+        run: bash ci/package_sandbox.sh "$GITHUB_REF_NAME"
+      - name: Upload the sandbox package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: dist/${{ steps.build.outputs.name }}.tar.gz*
+          if-no-files-found: error

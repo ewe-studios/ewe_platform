@@ -792,6 +792,9 @@ async fn spawn(
         };
         let child_fd: std::os::fd::OwnedFd = child_end.into();
         let mut args = config.helper_args();
+        if crate::shared::host::is_unified_program(&helper) {
+            args.insert(0, "fc_net".to_string());
+        }
         args.push(plan.firecracker.display().to_string());
         args.extend(vmm_args);
         let spec = ProcessSpec {

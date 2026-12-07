@@ -13,11 +13,11 @@ out=$(cd -- "$1" && pwd)
     cd -- "$out"
     sha256sum --strict --check SHA256SUMS
 )
-cli="$out/agent-sandbox"
-export EWE_SANDBOX_SLAVE="$out/agent-slave"
-export EWE_FIRECRACKER_NET="$out/agent-fc-net"
-chmod u+x -- "$cli" "$EWE_SANDBOX_SLAVE" "$EWE_FIRECRACKER_NET"
-test -x "$cli" && test -x "$EWE_SANDBOX_SLAVE" && test -x "$EWE_FIRECRACKER_NET"
+cli="$out/agent_sandbox"
+export EWE_SANDBOX_SLAVE="$out/agent_sandbox-x86_64"
+export EWE_FIRECRACKER_NET="$out/agent_sandbox"
+chmod u+x -- "$cli" "$EWE_SANDBOX_SLAVE"
+test -x "$cli" && test -x "$EWE_SANDBOX_SLAVE"
 test -r /dev/kvm && test -w /dev/kvm || {
     echo "The current user needs read and write access to /dev/kvm." >&2
     exit 1
