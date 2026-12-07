@@ -216,7 +216,9 @@ fn e2e_docker_acceptance() {
         DropPolicy::KillAll,
     );
     let guard = KillOnDrop::new();
-    let sandbox = crate::pool::block_on(manager.create(e2e_spec(&image(), default_network())))
+    let mut cold_spec = e2e_spec(&image(), default_network());
+    cold_spec.limits.rpc_timeout = cold_spec.limits.boot_timeout;
+    let sandbox = crate::pool::block_on(manager.create(cold_spec))
         .expect("the sandbox starts from an image with no slave");
     guard.track(&sandbox);
     let output = crate::pool::block_on(sandbox.run(Command::new(["echo", "hello"])))

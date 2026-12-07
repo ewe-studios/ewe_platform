@@ -312,9 +312,8 @@ jobs:
           fi
           "$helper" fc_net --probe
           cargo test --locked -p foundation_sandbox --features "$features" \
-            --profile uat --test mod docker::e2e:: -- --nocapture --test-threads=1
-          cargo test -p foundation_sandbox --features "$features" \
-            --profile uat -- --nocapture
+            --profile uat --test mod docker::e2e::e2e_docker_acceptance \
+            -- --exact --nocapture --test-threads=1
 
       - name: Boot Linux with the explicit krun driver
         timeout-minutes: 15

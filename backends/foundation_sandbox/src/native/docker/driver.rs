@@ -915,6 +915,7 @@ async fn pull(
 /// The `Create` step: make the container.
 async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (DockerState, Status) {
     let body = sandbox_body(&plan);
+    let request_started = ctx.clock().now();
     let created: ContainerCreateResponse = match call_with_timeout(
         ctx,
         plan.spec.limits.rpc_timeout,
@@ -928,6 +929,8 @@ async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (Docke
         Ok(created) => created,
         Err(error) => return fail(state, error).await,
     };
+    let elapsed = ctx.clock().now().saturating_duration_since(request_started);
+    eprintln!("Docker Engine returned a container identifier after {} ms", elapsed.as_millis());
     state.guard.arm_container(created.id.clone());
     (
         DockerState::new(
