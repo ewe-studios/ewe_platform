@@ -18,7 +18,7 @@ fn skip(reason: &str) {
 
 /// The path of a temporary directory (the Linux build only).
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The real tests: a Linux host with Firecracker and the Docker Engine.
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
@@ -648,7 +648,7 @@ mod real {
     ///
     /// It hides the paths that the drivers mount (`/proc`, `/sys`, `/dev`,
     /// `/run`) and the four entries that `docker export` adds or replaces
-    /// (feature 13, section 6.4). Every form works in the BusyBox of Alpine
+    /// (feature 13, section 6.4). Every form works in the `BusyBox` of Alpine
     /// 3.22: `find -xdev`, `find -not`, `stat -c` with `%F` and `%N`,
     /// `sha256sum`, and `find -exec ... +`.
     const TREE_LIST: &str = r#"find / -xdev \
@@ -922,7 +922,7 @@ find / -xdev \
 mod krun {
     use std::io::{Read as _, Write as _};
     use std::net::TcpListener;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::sync::Arc;
 
     use foundation_context::Ctx;
@@ -996,20 +996,6 @@ mod krun {
         ))
     }
 
-    /// A fresh directory below the temporary directory.
-    fn temp_dir(tag: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!(
-            "ewe-e2e-images-{tag}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |duration| duration.as_nanos())
-        ));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).expect("the temporary directory is made");
-        path
-    }
-
     /// A server on the host loopback that answers one request.
     fn start_http_server() -> (String, std::thread::JoinHandle<()>) {
         let listener =
@@ -1039,7 +1025,7 @@ mod krun {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let directory = temp_dir("build-network-krun");
+        let directory = super::temp_dir("build-network-krun");
         let (url, server) = match std::env::var("EWE_TEST_HTTP_URL") {
             Ok(url) => (url, None),
             Err(_) => {
@@ -1086,19 +1072,24 @@ fn write_file(root: &Path, relative: &str, data: &[u8]) {
     std::fs::write(path, data).expect("the test file is written");
 }
 
-/// A fresh directory below the temporary directory.
-#[cfg(all(target_os = "linux", feature = "firecracker"))]
-fn temp_dir(tag: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "ewe-e2e-images-{tag}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |duration| duration.as_nanos())
-    ));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).expect("the temporary directory is made");
-    path
+/// Create a test directory without replacing an existing directory.
+#[cfg(any(feature = "libkrun", all(target_os = "linux", feature = "firecracker")))]
+fn temp_dir(tag: &str) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    loop {
+        let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "ewe-e2e-images-{tag}-{}-{sequence}",
+            std::process::id()
+        ));
+        match std::fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => panic!("create the temporary directory: {error}"),
+        }
+    }
 }
 
 /// The test wrappers. Every build defines the same names.
@@ -1160,12 +1151,10 @@ fn e2e_build_network() {
     #[cfg(feature = "libkrun")]
     {
         krun::build_network();
-        return;
     }
     #[cfg(all(target_os = "linux", feature = "firecracker", not(feature = "libkrun")))]
     {
         real::build_network();
-        return;
     }
     #[cfg(not(any(
         feature = "libkrun",

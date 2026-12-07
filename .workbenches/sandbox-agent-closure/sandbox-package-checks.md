@@ -52,3 +52,12 @@ The existing Docker and testing Clippy profile reports seven unused Cloudflare d
 Load each helper with the feature that enables its caller.
 Keep the retry predicate and seeded delay tests available with the testing feature.
 [Issue 1573](https://github.com/ewe-studios/ewe_platform/issues/1573)
+
+## Strict feature check findings
+
+The hosted Linux run completes the finite checks without a memory kill.
+Strict lint checks find existing warnings in the no-default, slave, and image profiles.
+Gate the pool helpers and slave stage reports at their callers.
+Create image test directories without the system wall clock.
+Keep the image paths and all named test profiles.
+[Issue 1581](https://github.com/ewe-studios/ewe_platform/issues/1581)

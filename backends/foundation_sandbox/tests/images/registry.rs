@@ -647,16 +647,16 @@ fn layer_streams() {
     let file = std::fs::File::open(&path).expect("the cached layer opens");
     let mut decoder = flate2::read::GzDecoder::new(std::io::BufReader::new(file));
     let mut buffer = vec![0_u8; 64 * 1024];
-    let mut decoded = 0_u64;
+    let mut output_size = 0_u64;
     loop {
         let read = decoder.read(&mut buffer).expect("the layer decodes");
         if read == 0 {
             break;
         }
-        decoded = decoded.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
+        output_size = output_size.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
     }
     assert_eq!(
-        decoded,
+        output_size,
         512 + payload + 1024,
         "the decoded layer is the tar header, the payload and the end blocks"
     );

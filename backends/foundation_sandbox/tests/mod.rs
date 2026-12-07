@@ -2,6 +2,20 @@
 //!
 //! Every test is a module of this binary, registered here.
 
+#[cfg(any(
+    all(
+        not(target_family = "wasm"),
+        any(feature = "artifacts", feature = "cloudflare")
+    ),
+    all(unix, feature = "control"),
+    all(
+        unix,
+        feature = "testing",
+        any(feature = "docker", feature = "libkrun")
+    ),
+    all(feature = "control", feature = "testing"),
+    all(target_os = "linux", feature = "slave")
+))]
 mod pool;
 
 mod contract;
