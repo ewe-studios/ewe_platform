@@ -41,6 +41,17 @@ CONFIG ./packet-capture.config
 
 Read the quoted address literally. Record the address and archive checksum in the lock file.
 
+An author can add `WITH_SHA` after the address to verify the first download.
+Supply the Secure Hash Algorithm 256-bit (SHA-256) checksum of the compressed archive as 64 hexadecimal digits.
+
+```dockerfile
+FROM "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.1.155.tar.xz" WITH_SHA c29387aeee085fbcbd91236224b9df805063bac43615e75cea2c6b29604a5c73
+```
+
+Check the supplied checksum and any existing lock before extracting the archive.
+Reject malformed values at the recipe line.
+On mismatch, preserve the lock file and the previous kernel tag.
+
 Save this setting in `packet-capture.config`.
 
 ```text
@@ -97,6 +108,17 @@ Scenario: Build from a complete source address
   Then the builder uses that address literally
   And the lock file records that address and the archive checksum
   And a later build checks the archive against that checksum
+
+Scenario: Verify an author-supplied archive checksum on the first build
+  Given a source address with WITH_SHA and no lock file
+  When the archive checksum matches the recipe
+  Then the builder accepts the archive and records its verified checksum
+
+Scenario: Reject an archive with the wrong checksum
+  Given a source address with WITH_SHA
+  When the downloaded archive differs from the supplied checksum
+  Then the builder fails before extraction
+  And the builder publishes neither a lock file update nor a kernel tag update
 
 Scenario: Reject a configuration that prevents boot
   Given a tag that identifies a verified kernel
