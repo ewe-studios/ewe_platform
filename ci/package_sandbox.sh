@@ -7,7 +7,7 @@ tag=${tag//\//-}
 [[ "$tag" =~ ^[[:alnum:]_.-]+$ ]] || { echo "Invalid release tag." >&2; exit 2; }
 
 toolchain=$(cat ci/release-rust-toolchain)
-rustup toolchain install "$toolchain" --profile minimal
+rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
 cargo=(cargo "+$toolchain")
 target=$(rustc "+$toolchain" -vV | sed -n 's/^host: //p')
 python=python3

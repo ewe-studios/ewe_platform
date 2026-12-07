@@ -2190,3 +2190,7 @@ A Windows client checks the driver reports from its configured execution host.
 The Windows installer check needs the short Cargo home used by the main workflow.
 The Durable Streams source includes paths longer than the default Windows limit.
 [Durable Streams checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+
+The Firecracker generator uses rustfmt. The release and test toolchains must include that component.
+The Arm64 release job builds and verifies the Linux guest before it reaches the host generator.
+[Arm64 host package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47842586684/job/146711842164)
