@@ -974,14 +974,16 @@ Only the native installer feature enables `foundation_tasks`.
   [Linux command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113376)
 - Windows passes 16 command-line tests and 5 installer tests.
   [Windows command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113377)
-- The macOS command check is in progress.
-  [Command and task matrix](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523)
+- macOS passes 17 command-line tests and 7 installer tests.
+  [macOS command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113550)
 - The Linux x86-64 and Arm64 packages contain one command and pass both installation runs.
 - Both packages verify the static guest, reuse both installed files, and discover them during a later check.
 - Both package hosts report missing Kernel-based Virtual Machine (KVM) access.
   [Linux x86-64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768965)
   [Linux Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768938)
-- The Windows and macOS release package checks are pending.
+- The Windows package passes. It reports a missing Linux endpoint with setup instructions.
+  [Windows package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768813)
+- Two macOS package attempts were cancelled before a runner began the package steps.
   [Package matrix](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
 - The release generator and Windows path fixes pass their setup checks.
   [Closed build settings issue](https://github.com/ewe-studios/ewe_platform/issues/1596)
@@ -1012,7 +1014,7 @@ connected to a Linux sandbox service also need runtime evidence.
 
 The installer, generator, and Linux runtime job now use release 1.15.0
 from one manifest. The manifest records the upstream commit and file digests.
-The release job verifies the tag and API files before it builds the driver.
-The hosted Linux check regenerates the API and passes the Firecracker and installer tests.
+The sandbox workflow verifies the tag and API files before it builds the driver.
+The hosted Linux check regenerates the API and passes 58 Firecracker tests and 7 installer tests.
 [Verification job](https://github.com/ewe-studios/ewe_platform/actions/runs/47858057395/job/146764296277)
 [Issue 1602](https://github.com/ewe-studios/ewe_platform/issues/1602)

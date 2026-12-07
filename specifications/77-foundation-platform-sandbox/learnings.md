@@ -2238,3 +2238,11 @@ The corrected Fedora run opens `/usr/lib64/libkrunfw.so.5` and boots the guest.
 The guest prints `Linux x86_64` and the expected marker, then returns status 7.
 The check also confirms that the run directory is empty except for records.
 [Linux libkrun proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160/job/146752787271)
+
+## Match the Firecracker API to the installed release
+
+The development API described fields that the stable executable rejects.
+The stable release has no network interface `mtu` field. The regression
+asserts that the serialized request omits that field.
+The generator left the removed enclave module on disk. Remove the unused
+module and check the generated tree after the build.
