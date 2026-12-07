@@ -31,6 +31,61 @@ fn run_parses_a_program_after_two_hyphens() {
 }
 
 #[test]
+fn create_and_run_parse_published_ports() {
+    for command in ["create", "run"] {
+        let mut arguments = vec![
+            "agent-sandbox",
+            command,
+            "--network",
+            "host",
+            "--dns",
+            "127.0.0.53",
+            "--publish",
+            "127.0.0.1:8160:8080",
+            "--publish",
+            "127.0.0.1:8161:8080",
+        ];
+        if command == "run" {
+            arguments.extend(["--", "true"]);
+        }
+        let cli = SandboxCli::try_parse_from(arguments).expect("the command parses");
+        let spec = match cli.command {
+            SandboxCommand::Create(args) => args.spec,
+            SandboxCommand::Run(args) => args.spec,
+            _ => panic!("the command uses a sandbox spec"),
+        };
+        assert_eq!(spec.dns, Some(std::net::IpAddr::from([127, 0, 0, 53])));
+        assert_eq!(spec.publish, ["127.0.0.1:8160:8080", "127.0.0.1:8161:8080"]);
+    }
+}
+
+#[test]
+fn run_dispatches_explicit_remote_addresses_to_the_connector() {
+    let cli = SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "run",
+        "--connect",
+        "invalid-address",
+        "--",
+        "true",
+    ])
+    .expect("the arguments parse");
+    assert_eq!(run(foundation_context::Ctx::host(), cli), 64);
+}
+
+#[test]
+fn run_dispatches_without_a_remote_address_to_the_local_manager() {
+    if std::env::var_os("EWE_SANDBOX_CONNECT").is_some() {
+        return;
+    }
+    let cli = SandboxCli::try_parse_from(["agent-sandbox", "run", "--", "true"])
+        .expect("the arguments parse");
+    // This context has no sandbox host. The local manager must report that
+    // error instead of a missing remote address.
+    assert_eq!(run(foundation_context::Ctx::host(), cli), 125);
+}
+
+#[test]
 fn every_subcommand_parses() {
     for command in [
         vec!["agent-sandbox", "serve", "--listen", "unix:/tmp/sb.sock"],
@@ -553,4 +608,95 @@ fn docker_config_auth() {
     let (auth, helper) = docker_auth_from_config("not a JSON document", "registry.example");
     assert!(auth.is_none());
     assert!(!helper);
+}
+
+#[test]
+fn create_selects_an_image_key_and_explicit_kernel() {
+    let cli = SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "create",
+        "--connect",
+        "unix:/tmp/control.sock",
+        "--driver",
+        "firecracker",
+        "--image-key",
+        "0123456789abcdef0123456789abcdef",
+        "--kernel",
+        "/artifacts/vmlinux",
+    ])
+    .expect("image and kernel arguments");
+    let SandboxCommand::Create(args) = cli.command else {
+        panic!("the command is not create");
+    };
+    assert_eq!(
+        args.spec.image_key.as_deref(),
+        Some("0123456789abcdef0123456789abcdef")
+    );
+    assert_eq!(
+        args.spec.kernel.as_deref(),
+        Some(std::path::Path::new("/artifacts/vmlinux"))
+    );
+}
+
+#[test]
+fn image_and_kernel_options_reject_conflicts() {
+    assert!(SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "create",
+        "--rootfs",
+        "/artifacts/root.ext4",
+        "--image-key",
+        "0123456789abcdef0123456789abcdef",
+    ])
+    .is_err());
+    assert!(SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "create",
+        "--kernel",
+        "/artifacts/vmlinux",
+        "--kernel-name",
+        "firecracker-kernel-x86_64",
+    ])
+    .is_err());
+}
+
+#[test]
+fn only_stop_accepts_a_clean_exit_requirement() {
+    let cli =
+        SandboxCli::try_parse_from(["agent-sandbox", "stop", "--require-clean", "aaaaaaaaaaaa"])
+            .expect("the stop options");
+    let SandboxCommand::Stop(args) = cli.command else {
+        panic!("the command is not stop");
+    };
+    assert!(args.require_clean);
+    assert!(SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "kill",
+        "--require-clean",
+        "aaaaaaaaaaaa",
+    ])
+    .is_err());
+}
+
+#[cfg(feature = "images")]
+#[test]
+fn image_create_accepts_a_staging_directory_without_a_build_file() {
+    let cli = SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "image",
+        "create",
+        "--from-dir",
+        "/staging/root",
+        "--size-mib",
+        "512",
+    ])
+    .expect("the image creation options");
+    let SandboxCommand::Image(args) = cli.command else {
+        panic!("the command is not image");
+    };
+    let foundation_sandbox::cli::sandbox::ImageCommand::Create(args) = args.command else {
+        panic!("the command is not image create");
+    };
+    assert_eq!(args.from_dir, std::path::Path::new("/staging/root"));
+    assert_eq!(args.size_mib, 512);
 }

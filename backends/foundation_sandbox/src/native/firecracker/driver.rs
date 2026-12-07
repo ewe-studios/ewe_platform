@@ -1232,6 +1232,7 @@ async fn prepare_plan(
     let network = match (spec.network, network_config) {
         (NetworkMode::Host, Some(config)) => {
             let mut config = config.clone();
+            config.published_tcp.clone_from(&spec.published_tcp);
             for server in &spec.dns {
                 let address = server.parse::<std::net::Ipv4Addr>().map_err(|_| {
                     SandboxError::InvalidSpec {
@@ -1733,6 +1734,14 @@ impl SubstrateHandle for FcHandle {
             }
             Ok(())
         })
+    }
+
+    fn dns_proxy(&self) -> Option<std::net::IpAddr> {
+        self.network
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .and_then(NetworkRuntime::dns_proxy)
     }
 
     fn exit_error(&self, exit: &SubstrateExit, log_tail: Vec<u8>) -> SandboxError {

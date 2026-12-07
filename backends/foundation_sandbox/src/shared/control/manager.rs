@@ -630,10 +630,7 @@ impl SandboxManager {
                     workdir: stored.spec.effective_workdir().to_string(),
                     env: stored.spec.env.clone(),
                     mounts,
-                    dns: match stored.spec.network {
-                        crate::shared::spec::NetworkMode::Host => stored.spec.dns.clone(),
-                        crate::shared::spec::NetworkMode::None => Vec::new(),
-                    },
+                    dns: crate::shared::control::create::guest_dns(&stored.spec, handle.as_ref()),
                     limits: crate::shared::control::create::slave_limits(&stored.spec.limits),
                 };
                 let call = ProbeCall {

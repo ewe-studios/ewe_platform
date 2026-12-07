@@ -7,7 +7,7 @@ use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::spec::{
-    HostMount, ImageRef, NetworkMode, RootFs, RootMode, SandboxSpec,
+    HostMount, ImageRef, NetworkMode, PublishedTcpPort, RootFs, RootMode, SandboxSpec,
 };
 
 /// Capabilities that allow every rule.
@@ -332,4 +332,31 @@ fn a_relative_guest_path_cannot_leave_the_workdir() {
     assert_eq!(resolve_guest_path("/workspace", ""), None);
     assert_eq!(resolve_guest_path("/workspace", "."), None);
     assert_eq!(resolve_guest_path("workspace", "tmp/a"), None);
+}
+
+#[test]
+fn published_tcp_requires_a_unique_loopback_listener_and_a_network() {
+    let caps = capabilities();
+    let mut spec = spec();
+    let port = PublishedTcpPort {
+        host: "127.0.0.1:8160".parse().expect("host address"),
+        guest_port: 8080,
+    };
+    spec.driver = Some(DriverId::Firecracker);
+    spec.published_tcp.push(port);
+    assert_invalid(spec.validate(&caps), "published_tcp");
+
+    spec.network = NetworkMode::Host;
+    assert!(spec.validate(&caps).is_ok());
+
+    spec.published_tcp.push(port);
+    assert_invalid(spec.validate(&caps), "published_tcp");
+
+    spec.published_tcp.truncate(1);
+    spec.published_tcp[0].host = "0.0.0.0:8160".parse().expect("wildcard address");
+    assert_invalid(spec.validate(&caps), "published_tcp");
+
+    spec.published_tcp[0] = port;
+    spec.driver = Some(DriverId::Docker);
+    assert_invalid(spec.validate(&caps), "published_tcp");
 }

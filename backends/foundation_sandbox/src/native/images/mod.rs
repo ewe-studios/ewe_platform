@@ -18,9 +18,9 @@ use futures::future::{select, Either};
 use sha2::{Digest as _, Sha256};
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{HostFs, ProcessSpec, SandboxHost};
+use crate::shared::host::{EntryKind, HostFs, ProcessSpec, SandboxHost};
 use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
-use crate::shared::spec::ImageRef;
+use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::BoxFuture;
 
 /// The importer that turns a Docker image, a tar file or the Alpine archive
@@ -159,6 +159,47 @@ impl ImageStore {
     /// [`SandboxError::BinaryNotFound`] when `mkfs.ext4` is absent, and
     /// [`SandboxError::Io`] with the program output tail when it fails.
     pub async fn create_blank(&self, size_mib: u32) -> SandboxResult<PathBuf> {
+        self.create_work_image(size_mib, None).await
+    }
+
+    /// Creates and commits an ext4 image from a host directory.
+    ///
+    /// The formatter copies the directory into the image without mounting it.
+    /// A size of zero uses the configured default.
+    ///
+    /// # Errors
+    /// Returns an error when the directory, formatter, or image store fails.
+    pub async fn create_from_directory(
+        &self,
+        root: &Path,
+        size_mib: u32,
+        tag: Option<&str>,
+    ) -> SandboxResult<ImageRef> {
+        let root = self.host.fs.canonicalize(root)?;
+        if self.host.fs.entry_meta(&root)?.kind != EntryKind::Directory {
+            return Err(SandboxError::InvalidSpec {
+                field: "root directory".to_string(),
+                reason: format!("{} is not a directory", root.display()),
+            }
+            .into());
+        }
+        let work = self.create_work_image(size_mib, Some(&root)).await?;
+        let mut manifest = ImageManifest::new(String::new(), GuestArch::host(), String::new(), 0);
+        manifest.source = format!("directory:{}", root.display());
+        match self.commit(work.clone(), manifest, tag).await {
+            Ok(image) => Ok(image),
+            Err(error) => {
+                self.host.fs.remove_file(&work)?;
+                Err(error)
+            }
+        }
+    }
+
+    async fn create_work_image(
+        &self,
+        size_mib: u32,
+        root: Option<&Path>,
+    ) -> SandboxResult<PathBuf> {
         let size_mib = if size_mib == 0 {
             self.limits().default_size_mib
         } else {
@@ -171,7 +212,7 @@ impl ImageStore {
         // Make the file before the program runs. `mkfs.ext4` writes only
         // metadata, so the file stays sparse.
         drop(self.host.fs.create_file(&path)?);
-        let output = self.run_mkfs(&mkfs, &path, size_mib).await;
+        let output = self.run_mkfs(&mkfs, &path, size_mib, root).await;
         match output {
             Ok(()) => Ok(path),
             Err(error) => {
@@ -181,23 +222,29 @@ impl ImageStore {
         }
     }
 
-    async fn run_mkfs(&self, mkfs: &Path, path: &Path, size_mib: u32) -> SandboxResult<()> {
+    async fn run_mkfs(
+        &self,
+        mkfs: &Path,
+        path: &Path,
+        size_mib: u32,
+        root: Option<&Path>,
+    ) -> SandboxResult<()> {
         let dir = self.work_dir().join(format!("{}.run", self.random_name()?));
         self.host.fs.create_dir_all(&dir, 0o700)?;
         let stdout = dir.join("stdout");
         let stderr = dir.join("stderr");
+        let mut args = ["-q", "-F", "-m", "0", "-E", "root_owner=0:0"]
+            .map(ToString::to_string)
+            .to_vec();
+        if let Some(root) = root {
+            args.push("-d".to_string());
+            args.push(root.display().to_string());
+        }
+        args.push(path.display().to_string());
+        args.push(format!("{size_mib}M"));
         let spec = ProcessSpec {
             program: mkfs.to_path_buf(),
-            args: vec![
-                "-q".to_string(),
-                "-F".to_string(),
-                "-m".to_string(),
-                "0".to_string(),
-                "-E".to_string(),
-                "root_owner=0:0".to_string(),
-                path.display().to_string(),
-                format!("{size_mib}M"),
-            ],
+            args,
             env: Vec::new(),
             cwd: dir.clone(),
             stdout: stdout.clone(),

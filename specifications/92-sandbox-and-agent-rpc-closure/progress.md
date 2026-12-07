@@ -1550,3 +1550,26 @@ inside it is open. The open handle came from the download writer.
 All three fixes pass the local macOS checks. Windows CI is the proof for #1539,
 #1540 and #1541. The `create_retry` test is now rustfmt-clean for the package
 fmt step (#455).
+
+
+## Firecracker internet access and guest services
+
+The server can configure the Firecracker link when it finds the network helper.
+The link supports public Internet Protocol version 4 (IPv4) connections and forwards name queries.
+The command line can publish distinct host loopback ports for guest services.
+Local run selects the local manager. Remote run selects the client.
+
+The Linux Kernel-based Virtual Machine (KVM) example must verify both guests.
+
+## Firecracker command-line demo
+
+The [runnable demo](../../examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
+It installs Python and compiles a pinned Linux kernel. The build job uploads both files with their digests.
+A separate Kernel-based Virtual Machine (KVM) job downloads and verifies the artifact before it boots two guests.
+Both guests report Linux 6.1.155 and Python 3.12.3. Both run a file round-trip and reach a public secure endpoint.
+The host receives both Python service replies while both services run.
+The second service still responds after the first guest stops. Both listeners and run directories are removed.
+The diagnostic job reuses the verified kernel and guest image and compiles the current sandbox programs.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/artifacts/16060162372)
+[Clean build and runtime run](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113)

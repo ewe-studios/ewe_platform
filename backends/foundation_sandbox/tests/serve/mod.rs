@@ -386,3 +386,65 @@ fn unix_path_too_long() {
     );
     assert!(matches!(bound, Err(ServeError::SocketPathTooLong { .. })));
 }
+
+#[cfg(feature = "cli")]
+#[test]
+fn cli_exec_leaves_existing_sandbox_running() {
+    with_watchdog(|| {
+        use std::process::{Command as Process, Stdio};
+
+        let _serial = crate::control::support::serial();
+        let ctx = ctx(89);
+        let slave = Arc::new(ScriptedSlave::new());
+        let driver = SimDriver::new(DriverId::Firecracker);
+        slave.with_shutdown_exit(driver.substrate());
+        for _ in 0..2 {
+            slave.with_exec_events(vec![
+                ExecEventKind::Started { pid: 7 },
+                ExecEventKind::Stdout {
+                    data: b"hi\n".to_vec(),
+                },
+                ExecEventKind::Exit {
+                    code: Some(0),
+                    signal: None,
+                },
+            ]);
+        }
+        let manager = manager(&ctx, driver, slave);
+        let socket = SocketPath::new("cli-exec");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let listen = ListenAddress::Unix {
+            path: socket.0.clone(),
+        };
+        let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
+            .expect("the Unix listener binds");
+        let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+        let server = serve(ctx.clone(), control, bound, None);
+        let sandbox = crate::pool::block_on(manager.create(spec())).expect("the sandbox starts");
+        let address = format!("unix:{}", socket.0.display());
+        let id = sandbox.id().as_str();
+
+        let outputs = [0, 1].map(|_| {
+            Process::new(env!("CARGO_BIN_EXE_agent-sandbox"))
+                .env_remove("EWE_SANDBOX_TOKEN")
+                .args(["exec", "--connect", &address, id, "--", "echo", "hi"])
+                .stdin(Stdio::null())
+                .output()
+                .expect("the CLI process starts")
+        });
+        let live = crate::pool::block_on(manager.list()).expect("the sandbox list");
+        crate::pool::block_on(sandbox.stop()).expect("explicit stop");
+        shutdown.turn_on();
+        server.join().expect("the server thread ends");
+
+        assert_eq!(live.len(), 1, "both exec calls leave the sandbox running");
+        for output in outputs {
+            assert!(
+                output.status.success(),
+                "the command failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert_eq!(output.stdout, b"hi\n");
+        }
+    });
+}

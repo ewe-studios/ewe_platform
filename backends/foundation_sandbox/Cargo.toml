@@ -350,8 +350,3 @@ required-features = ["slave"]
 
 [lints]
 workspace = true
-
-[[example]]
-name = "firecracker-sandbox-demo"
-path = "examples/firecracker-sandbox-demo/main.rs"
-required-features = ["control", "firecracker"]
