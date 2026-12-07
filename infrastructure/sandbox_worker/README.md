@@ -25,20 +25,32 @@ nobody called it stays until the first call to it. `List` therefore means
 
 ## Deploy
 
-The primary path is the Rust deployer of `foundation_deployment_cloudflare`:
-`CloudflareDeployer::deploy` applies the plan from
-`DeploymentPlan::sandbox_worker()`. The deploy host supplies the Cloudflare
-application programming interface (API) client, the Docker client and the secret
-store. The deployer does not ship that client today; the generated Worker module
-upload is the missing part (GitHub issue). Until it lands, use the fallback.
+The Rust library exposes `FoundationCloudflareDeployer::deploy`. It applies
+`DeploymentPlan::sandbox_worker()` with a Cloudflare API client, an injected
+image builder, and a secret store. The image builder uses
+[`foundation_deployment_docker`](../../backends/foundation_deployment_docker)
+for Docker Engine operations. It needs a reachable Engine and credentials
+for image publication. The [generated API adapter](../../backends/cloudflare/deployment/src/deploy/generated_api.rs)
+implements Worker version upload. Applications that use this path supply the
+deployment context. For operator deployment, use Wrangler. The
+`agent_sandbox` command handles runtime control requests.
 
-The fallback is the `wrangler` command line interface (CLI). These are the
-manual steps:
+From the repository root, install Node and the Wrangler and Worker build tool
+versions pinned in [ci/sandbox.toml](../../ci/sandbox.toml). Use the installed
+Wrangler executable for the following steps. Set `token_file` to the absolute
+path of the protected bearer token file.
 
-1. Install Node, `wrangler` and `worker-build`.
-2. Build the static slave and copy it here: `mise run sandbox:worker-image`.
-3. Set the token: `npx wrangler secret put SANDBOX_TOKEN`.
-4. Deploy: `npx wrangler deploy`.
+```bash
+mise run sandbox:worker-image
+wrangler deploy --config infrastructure/sandbox_worker/wrangler.toml
+wrangler secret put SANDBOX_TOKEN --config infrastructure/sandbox_worker/wrangler.toml < "$token_file"
+```
+
+The secret file holds the sandbox service bearer token. See the
+[operator guide](../../docs/sandbox.md#connect-to-cloudflare) for the protected
+client file and the create, exec, and stop commands. The
+[deployed deadline proof](../../specifications/77-foundation-platform-sandbox/progress.md)
+uses a temporary Wrangler deployment and verifies resource removal afterward.
 
 `wrangler.toml` is a view of the deployment plan. The plan is the source of
 truth.

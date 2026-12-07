@@ -1,7 +1,7 @@
 ---
 feature: "22. Deploy the sandbox control plane to Cloudflare"
 status: "approved, queued"
-crates: ["foundation_sandbox", "foundation_deployment_cloudflare"]
+crates: ["foundation_sandbox", "foundation_deployment_cloudflare", "foundation_deployment_docker"]
 ---
 
 # Deploy the sandbox control plane to Cloudflare
@@ -60,6 +60,8 @@ The credential used to publish the Worker stays on the deployment host.
 1. Register a typed deployment command through the existing sandbox task system.
 2. Use [the sandbox plan](../../../../backends/cloudflare/deployment/src/deploy/plan.rs) as the source of resource names and bindings.
 3. Supply the generated Cloudflare client, image builder, command runner, and secret store to the [Rust deployer](../../../../backends/cloudflare/deployment/src/deploy/foundation.rs).
+   Use [`foundation_deployment_docker`](../../../../backends/foundation_deployment_docker) for Docker Engine operations in the injected image builder.
+   Check Engine availability and registry access on the deployment host.
 4. Audit the real adapters for first deployment, Worker module upload, container image publication, secret creation, and account routing.
 5. Supply compatible Worker and guest image inputs for the released command. Document how the release provides or retrieves them.
 6. Check inputs and credentials before modifying account resources. Identify missing prerequisites by name.
