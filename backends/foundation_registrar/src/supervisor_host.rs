@@ -266,14 +266,14 @@ fn account(name: &str, limit: usize) -> io::Result<(libc::uid_t, libc::gid_t)> {
                 account.as_mut_ptr(),
                 data.as_mut_ptr(),
                 data.len(),
-                &mut result,
+                &raw mut result,
             ),
             None => libc::getpwnam_r(
                 name.as_ptr(),
                 account.as_mut_ptr(),
                 data.as_mut_ptr(),
                 data.len(),
-                &mut result,
+                &raw mut result,
             ),
         }
     };
