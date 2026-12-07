@@ -166,15 +166,18 @@ The transition has this shape:
 
 ```rust
 // synchronous:
-fn transition(ctx: Ctx, state: T) -> Option<(T, TaskStatus<R, P>)>
+fn transition(ctx: &Ctx, state: T) -> Option<(T, TaskStatus<R, P>)>
 
 // asynchronous (same shape, with `.await` inside the body):
-async fn transition(ctx: Ctx, state: T) -> Option<(T, TaskStatus<R, P>)>
+async fn transition(ctx: &Ctx, state: T) -> Option<(T, TaskStatus<R, P>)>
 ```
+
+The first argument is `ctx: &Ctx` or `ctx: Ctx`. Prefer `&Ctx`: the transition
+only borrows the engine context. `&mut Ctx` is not supported.
 
 `#[task]` generates a **same-named struct** (`transition::new(state)`) that
 implements `TaskIterator`, and leaves the function untouched, so you can keep
-calling `transition(ctx, state)` directly. The `Ctx` is the same engine `Ctx`
+calling `transition(&ctx, state)` directly. The `Ctx` is the same engine `Ctx`
 every task receives on `next_status` — use it for spawning, deadlines, or
 whatever the turn needs.
 
@@ -193,7 +196,7 @@ struct House { walls: u32 }
 // `Ready(House)` and advances to `Stage::Done`, whose `None` ends the machine.
 // Intermediate turns use `Ignore` — "nothing produced yet, keep driving me".
 #[task]
-fn build_house(ctx: Ctx, stage: Stage) -> Option<(Stage, TaskStatus<House, ()>)> {
+fn build_house(ctx: &Ctx, stage: Stage) -> Option<(Stage, TaskStatus<House, ()>)> {
     let _ = ctx;
     match stage {
         Stage::Foundation => Some((Stage::Walls, TaskStatus::Ignore)),
@@ -215,7 +218,7 @@ async fn main() {
     assert_eq!(house, House { walls: 4 });
 
     // The transition itself stays directly callable:
-    let (next, status) = build_house(Ctx::host(), Stage::Walls).unwrap();
+    let (next, status) = build_house(&Ctx::host(), Stage::Walls).unwrap();
     assert_eq!((next, status), (Stage::Roof, TaskStatus::Ignore));
 }
 ```
@@ -258,7 +261,7 @@ struct House { walls: u32 }
 enum Building { Raising(u32), Done }
 
 #[task]
-async fn build_house(ctx: Ctx, walls: Building) -> Option<(Building, TaskStatus<House, ()>)> {
+async fn build_house(ctx: &Ctx, walls: Building) -> Option<(Building, TaskStatus<House, ()>)> {
     let _ = ctx;
     match walls {
         Building::Done => None,

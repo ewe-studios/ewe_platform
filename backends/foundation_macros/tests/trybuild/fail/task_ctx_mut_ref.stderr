@@ -1,0 +1,5 @@
+error: #[task] first argument must be `ctx: Ctx` or `ctx: &Ctx`, not `&mut Ctx`
+ --> tests/trybuild/fail/task_ctx_mut_ref.rs:5:25
+  |
+5 | fn bad_ctx_mut_ref(ctx: &mut Ctx, state: u32) -> Option<(u32, TaskStatus<u32, ()>)> {
+  |                         ^^^^^^^^

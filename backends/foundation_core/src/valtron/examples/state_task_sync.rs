@@ -42,7 +42,7 @@ struct House {
 /// `Ready(House)` and advances to `Stage::Done`, whose `None` is what ends the
 /// machine. The engine `Ctx` is available on every turn if you need it.
 #[task]
-fn build_house(ctx: Ctx, stage: Stage) -> Option<(Stage, TaskStatus<House, ()>)> {
+fn build_house(ctx: &Ctx, stage: Stage) -> Option<(Stage, TaskStatus<House, ()>)> {
     let _ = ctx;
     match stage {
         Stage::Foundation => Some((Stage::Walls, TaskStatus::Ignore)),
@@ -65,7 +65,7 @@ async fn main() {
     println!("sync  build_house -> {house:?}");
 
     // The transition itself remains directly callable:
-    let (next, status) = build_house(Ctx::host(), Stage::Walls).expect("transition step");
+    let (next, status) = build_house(&Ctx::host(), Stage::Walls).expect("transition step");
     assert_eq!(next, Stage::Roof);
     assert_eq!(status, TaskStatus::Ignore);
 }

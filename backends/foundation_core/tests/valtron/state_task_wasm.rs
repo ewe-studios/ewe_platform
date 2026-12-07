@@ -213,12 +213,8 @@ fn async_state_task_parks_then_resumes_on_wake() {
 
 /// A countdown that emits `Ignore` for the intermediate steps and a single
 /// final `Ready(1)`, then terminates by returning `None`.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-pub(crate) fn count_down(ctx: Ctx, n: u32) -> Option<(u32, TaskStatus<u32, ()>)> {
+pub(crate) fn count_down(ctx: &Ctx, n: u32) -> Option<(u32, TaskStatus<u32, ()>)> {
     let _ = ctx;
     match n {
         0 => None,
@@ -231,19 +227,61 @@ pub(crate) fn count_down(ctx: Ctx, n: u32) -> Option<(u32, TaskStatus<u32, ()>)>
 ///      and drive the machine to `Ready` while keeping the transition callable.
 ///
 /// WHAT: `count_down::new(3)` yields `Ignore`, `Ignore`, `Ready(1)`, then ends;
-///       `count_down(ctx, n)` still runs as the raw transition.
+///       `count_down(&ctx, n)` still runs as the raw transition.
 #[test]
 fn task_macro_sync_drives_to_ready_and_stays_callable() {
     let ctx = Ctx::host();
 
     // The transition itself remains directly callable (value namespace).
-    assert_eq!(count_down(ctx.clone(), 5), Some((4, TaskStatus::Ignore)));
+    assert_eq!(count_down(&ctx, 5), Some((4, TaskStatus::Ignore)));
 
     // The generated struct drives the machine through its states.
     let mut task = count_down::new(3);
     assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ignore));
     assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ignore));
     assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ready(1)));
+    assert_eq!(task.next_status(ctx.clone()), None);
+}
+
+/// A marker the borrowed-context case seeds into `Ctx`.
+#[derive(Debug, PartialEq)]
+pub(crate) struct RefSeed(pub(crate) u32);
+
+/// A sync countdown that reads its context through a borrow.
+#[task]
+pub(crate) fn ref_count_down(ctx: &Ctx, n: u32) -> Option<(u32, TaskStatus<u32, ()>)> {
+    match n {
+        0 => None,
+        1 => {
+            let seed = ctx.get::<RefSeed>().map_or(1, |seed| seed.0);
+            Some((0, TaskStatus::Ready(seed)))
+        }
+        k => Some((k - 1, TaskStatus::Ignore)),
+    }
+}
+
+/// WHY: a `&Ctx` transition must compile without a
+///      `clippy::needless_pass_by_value` expect and still read the engine
+///      context.
+///
+/// WHAT: seed `RefSeed(42)`, call the transition directly with a borrow, then
+///       drive `ref_count_down::new(3)` and assert it reads the seed.
+#[test]
+fn task_macro_sync_borrows_the_engine_ctx() {
+    let ctx = Ctx::host();
+    ctx.insert::<RefSeed>(Arc::new(RefSeed(42)));
+
+    // The transition remains directly callable with a borrowed `Ctx`.
+    assert_eq!(
+        ref_count_down(&ctx, 5),
+        Some((4, TaskStatus::Ignore)),
+        "the transition takes `&Ctx`"
+    );
+
+    let mut task = ref_count_down::new(3);
+    assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ignore));
+    assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ignore));
+    assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ready(42)));
     assert_eq!(task.next_status(ctx.clone()), None);
 }
 
@@ -323,12 +361,8 @@ enum Once {
 }
 
 /// Reads the engine-seeded value out of `ctx` on its single transition.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn read_seeded_ctx(ctx: Ctx, state: Once) -> Option<(Once, TaskStatus<u32, ()>)> {
+fn read_seeded_ctx(ctx: &Ctx, state: Once) -> Option<(Once, TaskStatus<u32, ()>)> {
     match state {
         Once::Done => None,
         Once::Go => {
@@ -378,6 +412,38 @@ fn async_transition_owns_ctx_across_await() {
     ctx.insert::<Seed>(Arc::new(Seed(7)));
 
     let mut task = async_read_seeded_ctx::new(Once::Go);
+    assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ignore)); // self-wake
+    assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ready(7)));
+    assert_eq!(task.next_status(ctx.clone()), None);
+}
+
+/// Reads the engine-seeded value through a borrowed `ctx` after an `.await`.
+#[task]
+async fn async_read_seeded_ctx_ref(
+    ctx: &Ctx,
+    state: Once,
+) -> Option<(Once, TaskStatus<u32, ()>)> {
+    match state {
+        Once::Done => None,
+        Once::Go => {
+            YieldOnce(false).await; // suspend, then read `ctx` on resume
+            let seed = ctx.get::<Seed>().expect("seed visible across await").0;
+            Some((Once::Done, TaskStatus::Ready(seed)))
+        }
+    }
+}
+
+/// WHY: the generated future for an `async fn` transition that takes `&Ctx`
+///      must own the context it borrows across `.await`.
+///
+/// WHAT: seed the `Ctx`, drive `async_read_seeded_ctx_ref::new(Once::Go)`
+///       (self-wake `Ignore`, then `Ready(seed)` after the yield).
+#[test]
+fn async_transition_with_borrowed_ctx_reads_seed_across_await() {
+    let ctx = Ctx::host();
+    ctx.insert::<Seed>(Arc::new(Seed(7)));
+
+    let mut task = async_read_seeded_ctx_ref::new(Once::Go);
     assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ignore)); // self-wake
     assert_eq!(task.next_status(ctx.clone()), Some(TaskStatus::Ready(7)));
     assert_eq!(task.next_status(ctx.clone()), None);
@@ -445,12 +511,8 @@ enum Phase {
 }
 
 /// A transition that reports `Pending`, then two `Ready` values, then ends.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn staged(ctx: Ctx, phase: Phase) -> Option<(Phase, TaskStatus<u32, ()>)> {
+fn staged(ctx: &Ctx, phase: Phase) -> Option<(Phase, TaskStatus<u32, ()>)> {
     let _ = ctx;
     match phase {
         Phase::Start => Some((Phase::Wait, TaskStatus::Pending(()))),

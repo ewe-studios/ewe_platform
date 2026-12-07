@@ -1,4 +1,4 @@
-//! Compile-fail: the first `#[task]` argument must have type `Ctx`.
+//! Compile-fail: the first `#[task]` argument must have type `Ctx` or `&Ctx`.
 use foundation_macros::task;
 
 #[task]

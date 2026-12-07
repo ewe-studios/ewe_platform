@@ -200,17 +200,16 @@ fn reject_spec(spec: &SandboxSpec, config: &CloudflareConfig) -> Option<SandboxE
 #[task]
 #[allow(
     clippy::too_many_lines,
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro needs `ctx: Ctx` by value, and one state machine keeps the start, retry and exit order visible"
+    reason = "one state machine keeps the start, retry and exit order visible"
 )]
 fn launch_container(
-    ctx: Ctx,
+    ctx: &Ctx,
     mut run: LaunchRun,
 ) -> Option<(
     LaunchRun,
     TaskStatus<SandboxResult<Substrate>, CreateProgress>,
 )> {
-    let _ = &ctx;
+    let _ = ctx;
     let state = std::mem::replace(&mut run.state, LaunchState::Done);
     match state {
         LaunchState::Check {

@@ -26,12 +26,8 @@ struct Eggs {
     fried: bool,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn fry_eggs(ctx: Ctx, stage: EggStage) -> Option<(EggStage, TaskStatus<Eggs, ()>)> {
+fn fry_eggs(ctx: &Ctx, stage: EggStage) -> Option<(EggStage, TaskStatus<Eggs, ()>)> {
     let _ = ctx;
     match stage {
         EggStage::Raw => Some((EggStage::Frying, TaskStatus::Ignore)),
@@ -52,12 +48,8 @@ struct Coffee {
     cups: u32,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn brew_coffee(ctx: Ctx, stage: CoffeeStage) -> Option<(CoffeeStage, TaskStatus<Coffee, ()>)> {
+fn brew_coffee(ctx: &Ctx, stage: CoffeeStage) -> Option<(CoffeeStage, TaskStatus<Coffee, ()>)> {
     let _ = ctx;
     match stage {
         CoffeeStage::Beans => Some((CoffeeStage::Brewing, TaskStatus::Ignore)),
@@ -78,12 +70,8 @@ struct Toast {
     slices: u32,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn toast_bread(ctx: Ctx, stage: ToastStage) -> Option<(ToastStage, TaskStatus<Toast, ()>)> {
+fn toast_bread(ctx: &Ctx, stage: ToastStage) -> Option<(ToastStage, TaskStatus<Toast, ()>)> {
     let _ = ctx;
     match stage {
         ToastStage::Bread => Some((ToastStage::Toasting, TaskStatus::Ignore)),
@@ -115,12 +103,8 @@ enum Ordering {
 
 /// A one-shot task: take the order, emit it as the single `Ready` value, then
 /// move to `Taken`, whose arm (`Taken => None`) terminates.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn take_order(ctx: Ctx, state: Ordering) -> Option<(Ordering, TaskStatus<Order, ()>)> {
+fn take_order(ctx: &Ctx, state: Ordering) -> Option<(Ordering, TaskStatus<Order, ()>)> {
     let _ = ctx;
     match state {
         Ordering::Taken => None,
@@ -141,12 +125,8 @@ enum Cooking {
     Done,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn cook(ctx: Ctx, state: Cooking) -> Option<(Cooking, TaskStatus<Meal, ()>)> {
+fn cook(ctx: &Ctx, state: Cooking) -> Option<(Cooking, TaskStatus<Meal, ()>)> {
     let _ = ctx;
     match state {
         Cooking::Done => None,
@@ -173,12 +153,8 @@ enum Serving {
     Done,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the #[task] macro generates a fn(Ctx, T) transition, so ctx is by value"
-)]
 #[task]
-fn serve(ctx: Ctx, state: Serving) -> Option<(Serving, TaskStatus<String, ()>)> {
+fn serve(ctx: &Ctx, state: Serving) -> Option<(Serving, TaskStatus<String, ()>)> {
     let _ = ctx;
     match state {
         Serving::Done => None,

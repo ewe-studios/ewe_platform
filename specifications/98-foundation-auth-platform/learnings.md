@@ -83,4 +83,4 @@ A step used by two scenarios lives in the shared layer. A scenario keeps a local
 
 The executable examples name roles. The protocol driver maps each role to an alias unique in the run. External systems have a port in `src/` and a stub in `tests/stubs/`.
 
-Each feature has a concrete protocol driver in the example. The driver owns the ready world, maps each name to an alias, and uses the stub for the external system.
+A sample protocol driver that implements the service is a fake system under test. It hides the system and lets the specification pass without it. The mutation check catches it: change a production operation and the locked specification must fail.

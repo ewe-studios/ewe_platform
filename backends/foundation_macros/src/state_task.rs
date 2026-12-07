@@ -6,6 +6,10 @@
 //! namespace, so it stays directly callable; the generated struct is a **braced**
 //! struct, which lives only in the *type* namespace (no value-namespace
 //! constructor) and therefore never collides with the function.
+//!
+//! The first transition argument is `ctx: &Ctx` or `ctx: Ctx`. Prefer `&Ctx`:
+//! the transition only borrows the engine context, so an owned parameter is
+//! needless.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -87,12 +91,12 @@ fn expand(func: &syn::ItemFn) -> syn::Result<TokenStream> {
         ));
     }
 
-    // --- inputs: `ctx: Ctx, state: T` ---
+    // --- inputs: `ctx: &Ctx` (or `ctx: Ctx`), `state: T` ---
     let inputs: Vec<&syn::FnArg> = func.sig.inputs.iter().collect();
     if inputs.len() != 2 {
         return Err(syn::Error::new_spanned(
             &func.sig.inputs,
-            "#[task] transition must take exactly two arguments: `ctx: Ctx, state: T`",
+            "#[task] transition must take exactly two arguments: `ctx: &Ctx, state: T`",
         ));
     }
     let (ctx_arg, state_arg) = (inputs[0], inputs[1]);
@@ -103,14 +107,38 @@ fn expand(func: &syn::ItemFn) -> syn::Result<TokenStream> {
         ));
     }
     let ctx_ty = fn_arg_type(ctx_arg).ok_or_else(|| {
-        syn::Error::new_spanned(ctx_arg, "#[task] first argument must be `ctx: Ctx`")
+        syn::Error::new_spanned(
+            ctx_arg,
+            "#[task] first argument must be `ctx: Ctx` or `ctx: &Ctx`",
+        )
     })?;
-    if !type_is(ctx_ty, "Ctx") {
-        return Err(syn::Error::new_spanned(
-            ctx_ty,
-            "#[task] first argument must have type `Ctx`",
-        ));
-    }
+    // `ctx: &Ctx` borrows the engine context, so clippy does not report a
+    // needless owned parameter. `ctx: Ctx` stays valid for transitions that
+    // need to keep the context.
+    let ctx_by_ref = match ctx_ty {
+        syn::Type::Reference(reference) => {
+            if reference.mutability.is_some() {
+                return Err(syn::Error::new_spanned(
+                    ctx_ty,
+                    "#[task] first argument must be `ctx: Ctx` or `ctx: &Ctx`, not `&mut Ctx`",
+                ));
+            }
+            if !type_is(&reference.elem, "Ctx") {
+                return Err(syn::Error::new_spanned(
+                    ctx_ty,
+                    "#[task] first argument must be `ctx: Ctx` or `ctx: &Ctx`",
+                ));
+            }
+            true
+        }
+        _ if type_is(ctx_ty, "Ctx") => false,
+        _ => {
+            return Err(syn::Error::new_spanned(
+                ctx_ty,
+                "#[task] first argument must be `ctx: Ctx` or `ctx: &Ctx`",
+            ))
+        }
+    };
     let ty_t = fn_arg_type(state_arg)
         .ok_or_else(|| {
             syn::Error::new_spanned(state_arg, "#[task] second argument must be `state: T`")
@@ -203,30 +231,64 @@ fn expand(func: &syn::ItemFn) -> syn::Result<TokenStream> {
 
     let pending_assoc = quote! { #ty_p };
 
-    // `new(state)` seeds the transition. `#name` in value position is the fn; the
-    // braced struct introduces no value-namespace constructor, so there is no
-    // collision. The async form boxes both the transition and the future (an
-    // `async fn`'s future type is unnameable).
-    let new_body = if is_async {
+    // A `&Ctx` sync transition needs a shim: `StateTask` names an explicit
+    // `fn(Ctx, T)` pointer, so the borrow happens in this hidden function.
+    let transition_item = if ctx_by_ref && !is_async {
         quote! {
-            #name {
-                inner: #fc::valtron::AsyncStateTask::new(
-                    state,
-                    ::std::boxed::Box::new(move |ctx, s| ::std::boxed::Box::pin(#name(ctx, s))),
-                ),
+            #[allow(
+                clippy::needless_pass_by_value,
+                reason = "the shim takes Ctx by value to match StateTask's fn(Ctx, T) pointer; it passes a borrow to the user transition"
+            )]
+            fn __transition(
+                ctx: #fc::valtron::Ctx,
+                state: #ty_t,
+            ) -> ::core::option::Option<(#ty_t, #fc::valtron::TaskStatus<#ty_r, #ty_p>)> {
+                #name(&ctx, state)
             }
         }
     } else {
+        quote! {}
+    };
+
+    // `new(state)` seeds the transition. `#name` in value position is the fn; the
+    // braced struct introduces no value-namespace constructor, so there is no
+    // collision. The async form boxes both the transition and the future (an
+    // `async fn`'s future type is unnameable). An async `&Ctx` transition runs
+    // inside an `async move` block, so its future owns the context it borrows.
+    let new_body = if is_async {
+        let transition = if ctx_by_ref {
+            quote! {
+                ::std::boxed::Box::new(move |ctx, s| {
+                    ::std::boxed::Box::pin(async move { #name(&ctx, s).await })
+                })
+            }
+        } else {
+            quote! {
+                ::std::boxed::Box::new(move |ctx, s| ::std::boxed::Box::pin(#name(ctx, s)))
+            }
+        };
         quote! {
             #name {
-                inner: #fc::valtron::StateTask::new(state, #name),
+                inner: #fc::valtron::AsyncStateTask::new(state, #transition),
+            }
+        }
+    } else {
+        let transition = if ctx_by_ref {
+            quote! { Self::__transition }
+        } else {
+            quote! { #name }
+        };
+        quote! {
+            #name {
+                inner: #fc::valtron::StateTask::new(state, #transition),
             }
         }
     };
 
     Ok(quote! {
-        // The transition itself, unchanged — still directly callable as
-        // `#name(ctx, state)` (and `.await`ed in the async form).
+        // The transition itself, unchanged and directly callable: as
+        // `name(ctx, state)` for `ctx: Ctx`, or `name(&ctx, state)` for
+        // `ctx: &Ctx` (and `.await`ed in the async form).
         #func
 
         #[allow(non_camel_case_types)]
@@ -235,6 +297,7 @@ fn expand(func: &syn::ItemFn) -> syn::Result<TokenStream> {
         }
 
         impl #name {
+            #transition_item
             pub fn new(state: #ty_t) -> Self {
                 #new_body
             }
