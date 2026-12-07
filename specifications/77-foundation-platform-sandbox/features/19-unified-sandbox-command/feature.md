@@ -36,6 +36,26 @@ Include installation, diagnostics, serving, guest startup, sandbox lifecycle, ex
 For each gap, expose the existing behavior through the library and call it from the command adapter.
 Verify the public surface from an external crate test. Keep command tests for argument parsing, presentation, and exit status.
 
+### Command inventory
+
+| Command or role | Public operation | Work needed |
+| --- | --- | --- |
+| `install` | The registered installation task calls `native::install::run` with `TaskContext`. | Move request types out of the parser and report checks through the existing task service. |
+| `doctor` | `SandboxProvider::probe` returns driver reports. | Expose how the native control plane is assembled from a host context. |
+| `serve` | `native::serve::bind_control` and `serve_bound` use typed settings. | Reuse the native control plane factory. Keep signal and terminal setup in the adapter. |
+| `create` | `SandboxSpec::select_creation_target` and `SandboxProvider::create_with_progress` preserve explicit selection. | Use the typed request in the command adapter. |
+| `run` | The provider creates a sandbox. Its handle executes and stops it. | Expose the one-command lifecycle with cleanup and a typed command stream. |
+| `exec`, `list`, `stop`, and `kill` | `SandboxHandle::exec` and the provider's lifecycle methods. | Keep printing and exit conversion at the command boundary. |
+| File calls | `SandboxHandle::read_file`, `write_file`, and `unpack`; the service also supports streamed upload calls. | Use the public calls for file operations. There is no top-level file command. |
+| `image create`, `image list`, and `image rm` | `ImageStore::create_from_directory`, `list`, and `remove`. | Keep image selection and presentation in the adapter. |
+| `image import` and `image build` | `ImageImporter::import_with_progress` and `ImageBuilder::build_with_progress`. | Reuse the typed registry and image options. The adapter reads user input and credentials. |
+| `slave` | `native::slave::Slave` serves the guest protocol. The startup entry takes `SlaveArgs` and returns an exit status. | Separate typed startup and shutdown results from bootstrap and exit presentation. |
+| Internal unpack child | `UnpackSessions` manages streamed file uploads. The archive extractor takes a reader and typed settings. | Keep the child protocol as an adapter around the extractor and its typed result. |
+| `krun` | `KrunLibrary::load`, `probe`, and `run` already return typed results. | Keep configuration file decoding and result printing in the adapter. |
+| `fc_net` | `make_namespace_with` supplies a typed namespace primitive. | Expose the complete probe and launch operations that the helper adapter uses. |
+| `kernel build` | Feature 20 exposes `ArtifactStore::build_kernel` with typed options. | Verify the typed operation and command adapter with the Feature 20 proof. |
+| `deploy cloudflare` | The Rust deployer accepts a typed plan and host context. | Feature 22 must expose the account deployment and service verification operation. |
+
 ## User story
 
 An operator installs the sandbox tools with `agent_sandbox install`.
