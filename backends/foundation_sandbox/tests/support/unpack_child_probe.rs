@@ -1,6 +1,6 @@
 //! The probe unpack child of issue #977.
 //!
-//! It behaves like `agent-slave --unpack-child` for the protocol only: it
+//! It behaves like `agent_sandbox --unpack-child` for the protocol only: it
 //! writes the `ready` line, waits, then drains its standard input and writes
 //! one `ok` result. It does not `chroot`, so the test needs no root.
 //!

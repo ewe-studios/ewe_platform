@@ -41,7 +41,7 @@ if [ -n "${missing}" ]; then
     echo "the live proof needs:${missing}" >&2
     exit 2
 fi
-for file in build/index.js agent-slave; do
+for file in build/index.js agent_sandbox; do
     if [ ! -f "${file}" ]; then
         echo "run \`mise run build\` first: ${file} is absent" >&2
         exit 2

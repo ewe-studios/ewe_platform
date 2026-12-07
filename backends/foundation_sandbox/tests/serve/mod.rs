@@ -425,7 +425,7 @@ fn cli_exec_leaves_existing_sandbox_running() {
         let id = sandbox.id().as_str();
 
         let outputs = [0, 1].map(|_| {
-            Process::new(env!("CARGO_BIN_EXE_agent-sandbox"))
+            Process::new(env!("CARGO_BIN_EXE_agent_sandbox"))
                 .env_remove("EWE_SANDBOX_TOKEN")
                 .args(["exec", "--connect", &address, id, "--", "echo", "hi"])
                 .stdin(Stdio::null())

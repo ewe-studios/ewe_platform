@@ -4,4 +4,4 @@
 # directory and runs this file there. The image has one layer and no other
 # entry.
 FROM scratch
-COPY agent-slave /usr/local/bin/agent-slave
+COPY agent_sandbox /usr/local/bin/agent_sandbox

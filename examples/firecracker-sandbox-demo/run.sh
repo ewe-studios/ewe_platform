@@ -13,16 +13,16 @@ out=$(cd -- "$1" && pwd)
     cd -- "$out"
     sha256sum --strict --check SHA256SUMS
 )
-cli="$out/agent-sandbox"
-export EWE_SANDBOX_SLAVE="$out/agent-slave"
-export EWE_FIRECRACKER_NET="$out/agent-fc-net"
-chmod u+x -- "$cli" "$EWE_SANDBOX_SLAVE" "$EWE_FIRECRACKER_NET"
-test -x "$cli" && test -x "$EWE_SANDBOX_SLAVE" && test -x "$EWE_FIRECRACKER_NET"
+cli="$out/agent_sandbox"
+export EWE_SANDBOX_SLAVE="$out/agent_sandbox-x86_64"
+export EWE_FIRECRACKER_NET="$out/agent_sandbox"
+chmod u+x -- "$cli" "$EWE_SANDBOX_SLAVE"
+test -x "$cli" && test -x "$EWE_SANDBOX_SLAVE"
 test -r /dev/kvm && test -w /dev/kvm || {
     echo "The current user needs read and write access to /dev/kvm." >&2
     exit 1
 }
-unset EWE_SANDBOX_TOKEN
+unset EWE_SANDBOX_TOKEN EWE_SANDBOX_CONNECT
 dns=$(awk '$1 == "nameserver" && $2 ~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/ { print $2; exit }' /etc/resolv.conf)
 if [[ -z "$dns" ]]; then
     echo "No IPv4 DNS resolver is listed in /etc/resolv.conf." >&2
@@ -104,6 +104,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+sandbox install --driver firecracker
+
 trace "$cli" serve --listen "$address" --driver-order firecracker
 "$cli" serve --listen "$address" --driver-order firecracker >"$work/server.log" 2>&1 &
 server_pid=$!
@@ -132,6 +134,9 @@ for id in "$first_id" "$second_id"; do
     fi
     printf 'Guest %s reports Linux %s.\n' "$id" "$release"
     sandbox exec --connect "$address" "$id" -- /usr/bin/python3 --version </dev/null
+    sandbox exec --connect "$address" "$id" -- /usr/bin/python3 -c \
+        'import pathlib; argv = pathlib.Path("/proc/1/cmdline").read_bytes(); assert argv == b"/init\0slave\0", repr(argv); print("Process 1 is /init slave")' \
+        </dev/null
 done
 
 write_file() {

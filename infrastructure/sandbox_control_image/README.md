@@ -1,6 +1,6 @@
 # The sandbox control plane in a container
 
-This directory runs `agent-sandbox serve` in a container. The control plane then
+This directory runs `agent_sandbox serve` in a container. The control plane then
 starts sibling containers on the Docker Engine of the host. This is the
 operator's choice (spec 77 feature 10, section 6.8).
 
@@ -22,7 +22,7 @@ host. The compose file publishes the port on `127.0.0.1` only.
 
 ## What it does
 
-- The container runs `agent-sandbox serve --listen tcp:0.0.0.0:7070`.
+- The container runs `agent_sandbox serve --listen tcp:0.0.0.0:7070`.
 - It binds the host socket `/var/run/docker.sock`.
 - It binds the host directory `/var/run/ewe-sbx` at the same path. The control
   plane and the Engine then see the same run directory path. The UDS link works
@@ -30,23 +30,24 @@ host. The compose file publishes the port on `127.0.0.1` only.
 - It reads the bearer token from the secret file `sandbox_token`.
 
 The driver is the Docker driver (`EWE_SANDBOX_DRIVERS=docker`). The driver puts
-`agent-slave` into each sandbox container and gives the control plane the
+`agent_sandbox slave` into each sandbox container and gives the control plane the
 endpoint of that slave.
 
 ## Build
 
-The image holds three programs. Build them first, then copy them into this
-directory:
+Build the host executable and both static Linux guest variants on the Linux Docker host.
 
 ```bash
-mise run sandbox:bin
-cp target/agent/agent-sandbox infrastructure/sandbox_control_image/
-cp target/agent/agent-slave-x86_64 infrastructure/sandbox_control_image/
-cp target/agent/agent-slave-aarch64 infrastructure/sandbox_control_image/
+cargo build --locked -p foundation_sandbox --profile uat --features cli,docker --bin agent_sandbox
+mise run sandbox:slave
+cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+cp "$cargo_target/uat/agent_sandbox" infrastructure/sandbox_control_image/
+cp target/sandbox/agent_sandbox-x86_64 infrastructure/sandbox_control_image/
+cp target/sandbox/agent_sandbox-aarch64 infrastructure/sandbox_control_image/
 ```
 
 The Dockerfile copies the two slave names as they are. `HostConfig::discover`
-finds `agent-slave-<arch>` beside `agent-sandbox`.
+finds `agent_sandbox-<arch>` beside `agent_sandbox`.
 
 ## Run
 
@@ -73,7 +74,7 @@ finds `agent-slave-<arch>` beside `agent-sandbox`.
 4. Run a command in a sandbox through the published port:
 
    ```bash
-   agent-sandbox run \
+   agent_sandbox run \
      --connect tcp:127.0.0.1:7070 \
      --token-file infrastructure/sandbox_control_image/sandbox_token \
      --driver docker \

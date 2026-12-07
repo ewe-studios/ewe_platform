@@ -258,7 +258,7 @@ pub struct CloudflareConfig {
     pub slave_port: u16,
     /// The path of the slave in the container.
     ///
-    /// Default `/usr/local/bin/agent-slave`.
+    /// Default `/usr/local/bin/agent_sandbox`.
     pub slave_path: String,
     /// The time with no request after which the sandbox stops.
     ///
@@ -307,7 +307,7 @@ impl Default for CloudflareConfig {
             image_name: "sandbox".to_string(),
             name: "sandbox".to_string(),
             slave_port: 1024,
-            slave_path: "/usr/local/bin/agent-slave".to_string(),
+            slave_path: "/usr/local/bin/agent_sandbox".to_string(),
             idle_timeout: Duration::from_secs(600),
             boot_timeout: Duration::from_secs(60),
             call_timeout: Duration::from_secs(30),
@@ -408,6 +408,7 @@ impl CloudflareConfig {
     pub fn slave_entrypoint(&self) -> Vec<String> {
         vec![
             self.slave_path.clone(),
+            "slave".to_string(),
             "--listen".to_string(),
             format!("tcp:0.0.0.0:{}", self.slave_port),
         ]

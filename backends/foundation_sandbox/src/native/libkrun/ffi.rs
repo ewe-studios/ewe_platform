@@ -241,7 +241,7 @@ impl KrunLibrary {
         Ok(unsafe { get() })
     }
 
-    /// The one line of `sandbox-krun --probe`.
+    /// The one line of `agent_sandbox krun --probe`.
     ///
     /// # Errors
     /// [`LoadError::MissingSymbol`] when the library has no
@@ -384,6 +384,7 @@ impl KrunLibrary {
                     message: "the address has a zero byte".to_string(),
                 })?;
             let argv = [
+                c"slave".as_ptr(),
                 LISTEN_FLAG.as_ptr(),
                 listen_address.as_ptr(),
                 std::ptr::null::<c_char>(),

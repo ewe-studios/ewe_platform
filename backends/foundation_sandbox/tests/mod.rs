@@ -86,7 +86,7 @@ mod native_host;
 #[cfg(all(unix, feature = "libkrun", feature = "testing"))]
 mod libkrun;
 
-/// The libkrun runner tests (feature 09). They run the real `sandbox-krun`
+/// The libkrun runner tests (feature 09). They run the real `agent_sandbox krun`
 /// program, which needs no libkrun for these two cases.
 #[cfg(all(
     any(target_os = "linux", target_os = "macos"),
@@ -100,7 +100,7 @@ mod libkrun_runner;
 mod serve;
 
 /// The command-line tests of feature 06.
-#[cfg(all(not(target_family = "wasm"), feature = "cli"))]
+#[cfg(all(not(target_family = "wasm"), feature = "cli", feature = "control"))]
 mod cli;
 
 /// The source scans of invariants I10 and I12 (feature 06).
@@ -118,3 +118,7 @@ mod docker;
 /// prints the probe report and returns.
 #[cfg(all(unix, feature = "control", feature = "docker", feature = "testing"))]
 mod nested;
+
+/// The execution host installer.
+#[cfg(all(not(target_family = "wasm"), feature = "installer"))]
+mod install;

@@ -33,7 +33,7 @@ bytes = "1"
 derive_more = { workspace = true }
 futures = "0.3"
 tracing = { workspace = true }
-# The run-time loader of libkrun (feature 09). Only the `sandbox-krun` runner
+# The run-time loader of libkrun (feature 09). Only the `agent_sandbox krun` role
 # uses it: the library is not linked at build time. This crate takes the latest
 # stable version; two upstream crates in the workspace still pin 0.7 and 0.8, so
 # `Cargo.lock` holds those versions too.
@@ -48,6 +48,7 @@ clap = { workspace = true, optional = true }
 # The wasm build must not enable it: it would turn on `multi` for the wasm
 # netio, whose single-threaded code has no `Send` bound.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_tasks = { workspace = true, optional = true }
 # The control plane runs its tasks and its watchers on the shared thread pool.
 # The feature is native only: single-threaded wasm keeps the one-thread executor.
 foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
@@ -79,9 +80,9 @@ foundation_api_common = { workspace = true, optional = true }
 # is not optional: the control-plane server (`native::serve`) is part of the
 # `control` feature, and the slave server is part of `slave`.
 foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, features = ["netio-core"] }
-# The signal support of `agent-sandbox run` (feature 06) and the fd readiness of
+# The signal support of `agent_sandbox run` (feature 06) and the fd readiness of
 # the slave (feature 01). The `signal` feature is also the platform handle that
-# `agent-sandbox` parks on; `fd` is added by the `slave` feature.
+# `agent_sandbox` parks on; `fd` is added by the `slave` feature.
 foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.18", default-features = false, features = ["signal"], optional = true }
 # The `Provider` trait and its identifier types (feature 06). The trait stays in
 # the deployment crate; only the sandbox facade lives here (decision D1).
@@ -157,8 +158,8 @@ artifacts-remote = [
     "foundation_netio/ssl",
 ]
 # The command structures and the two programs (feature 06). Native only. The
-# feature pulls the signal handle of `agent-sandbox run` and the HTTP server of
-# `serve`; it pulls no C TLS library, so `agent-slave` stays a static musl
+# feature pulls the signal handle of `agent_sandbox run` and the HTTP server of
+# `serve`; it pulls no C TLS library, so the guest stays a static musl
 # program (decision D11).
 cli = [
     "dep:clap",
@@ -275,13 +276,15 @@ firecracker_vm = []
 firecracker_vsock = []
 # The libkrun driver (feature 09). Native Unix only.
 libkrun = []
+# The execution host installer. The Linux guest build leaves this feature off.
+installer = ["cli", "control", "artifacts-remote", "libkrun", "libkrun-runner", "dep:foundation_tasks"]
 # The image importer (feature 13): the Docker source, the tar source and the
 # Alpine source. It needs the image store (`control`), the Alpine archive
 # (`artifacts`) and the Docker Engine client (`docker`). The store itself stays
 # under `control`, so a default build keeps it.
 images = ["control", "artifacts", "docker"]
 # The runner program: it loads libkrun and becomes the virtual machine.
-libkrun-runner = ["dep:libloading"]
+libkrun-runner = ["cli", "dep:libloading"]
 # The `Provider` facade over any control plane (feature 06). The `Provider`
 # trait itself stays in `foundation_deployment_platform` (decision D1).
 provider = ["dep:foundation_deployment_platform"]
@@ -300,34 +303,11 @@ testing = []
 # native tests of `tests/e2e_cloudflare`; it adds no code to the library.
 dual-container = []
 
-# The control-plane program (feature 06). `serve` needs the control plane; the
-# `run` path also needs a driver, which this build gives when a driver feature
-# is on. The static program of `agent-slave` needs `slave` and `cli` only.
+# Host and guest builds share the same command.
 [[bin]]
-name = "agent-sandbox"
+name = "agent_sandbox"
 path = "src/bin/agent_sandbox.rs"
-required-features = ["cli", "control"]
-
-# The guest program (feature 06). `default-features = false, features = ["slave",
-# "cli"]` builds it with no TLS library and no Docker client (decision D11).
-[[bin]]
-name = "agent-slave"
-path = "src/bin/agent_slave.rs"
-required-features = ["cli", "slave"]
-
-# The libkrun runner: one process that becomes one virtual machine.
-[[bin]]
-name = "sandbox-krun"
-path = "src/bin/sandbox_krun.rs"
-required-features = ["libkrun-runner"]
-
-# The Firecracker guest network helper (spec 92, feature 02, task T11). It makes
-# the private user and network namespace and the TAP device of one microVM, and
-# bridges the device frames to the control plane.
-[[bin]]
-name = "agent-fc-net"
-path = "src/bin/agent_fc_net.rs"
-required-features = ["firecracker"]
+required-features = ["cli"]
 
 # The slave process of the tests. A libtest test cannot be that process: the
 # harness starts a thread before the test, and the process main thread keeps

@@ -521,6 +521,9 @@ pub fn valtron_bindgen(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// `foundation_core::valtron::initialize_pool_with_slow_poll_warning` and holds
 /// the returned `PoolGuard` until the function body has fully returned.
 ///
+/// An entry function can take arguments when it has no timeout.
+/// For example, `ctx = ctx.clone()` starts the pool with the context from a function argument.
+///
 /// Arguments (all optional): `#[valtron(seed = 42, threads = 4, slow_poll = 50)]`.
 /// `threads` supplied → `Some(N)`, absent → `None` (engine default). Without
 /// `seed`, a random `RandomState`-derived u64 is used. `slow_poll = ms` warns

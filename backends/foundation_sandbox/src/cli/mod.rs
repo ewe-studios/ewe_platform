@@ -1,11 +1,14 @@
-//! The command-line structures of the two programs (feature 06).
+//! The command-line structures of the sandbox roles (feature 06).
 //!
-//! [`sandbox`] holds `agent-sandbox`; [`slave`] holds `agent-slave`. The shared
+//! [`sandbox`] holds host commands; [`slave`] holds the guest command. The shared
 //! helpers parse the `--listen` and `--connect` forms.
 
 use std::net::ToSocketAddrs as _;
 
 use crate::shared::listen::ListenAddress;
+
+#[cfg(feature = "installer")]
+pub mod install;
 
 #[cfg(feature = "control")]
 pub mod sandbox;

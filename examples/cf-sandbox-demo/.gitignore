@@ -7,7 +7,7 @@
 # The local Worker secrets of `wrangler dev`.
 /.dev.vars
 # The static program that `mise run build` copies into the image context.
-/agent-slave
+/agent_sandbox
 # The preview configuration that `test/live.sh` writes.
 /wrangler.preview.toml
 # The logs of the local Worker.

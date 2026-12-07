@@ -3,7 +3,7 @@
 //! WHY: A Firecracker guest sends Ethernet frames through a virtio-net device, and a
 //! TAP device carries those frames on the host. A TAP device has one holder, so the
 //! Firecracker process cannot share it with a user-space stack. The guest network
-//! therefore has two parts. The `agent-fc-net` helper creates a private user and
+//! therefore has two parts. The `agent_sandbox fc_net` role creates a private user and
 //! network namespace, makes the TAP device there, and bridges its frames to this
 //! process over a Unix datagram pair with an `AF_PACKET` socket. This process runs the
 //! smoltcp stack from `foundation_nativeapis` in Ethernet mode.
@@ -1210,19 +1210,90 @@ impl Flag {
 // The helper program
 // ---------------------------------------------------------------------------
 
-/// Run the helper program and return its exit code.
-///
-/// This function is the whole body of the `agent-fc-net` program. It is not async:
-/// the program has one job and one thread.
-#[must_use]
-pub fn run_helper() -> i32 {
-    match helper_main() {
+fn helper_result(result: std::io::Result<i32>) -> i32 {
+    match result {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("agent-fc-net: {error}");
+            eprintln!("agent_sandbox fc_net: {error}");
             70
         }
     }
+}
+
+/// Arguments for the Firecracker network role.
+#[cfg(feature = "cli")]
+#[derive(clap::Args, Debug)]
+pub struct HelperCli {
+    /// Check that this process can create a namespace, device and packet socket.
+    #[arg(long)]
+    probe: bool,
+    /// The interface name in the guest network namespace.
+    #[arg(long, required_unless_present = "probe", conflicts_with = "probe")]
+    tap: Option<String>,
+    /// The maximum transmission unit of the network interface.
+    #[arg(long, required_unless_present = "probe", conflicts_with = "probe")]
+    mtu: Option<u32>,
+    /// The maximum wait between frame checks in milliseconds.
+    #[arg(long, required_unless_present = "probe", conflicts_with = "probe", value_parser = clap::value_parser!(i32).range(0..))]
+    poll: Option<i32>,
+    /// The process identifier of the control plane.
+    #[arg(long, required_unless_present = "probe", conflicts_with = "probe")]
+    parent: Option<libc::pid_t>,
+    /// The Firecracker program and its arguments.
+    #[arg(
+        last = true,
+        required_unless_present = "probe",
+        conflicts_with = "probe"
+    )]
+    command: Vec<String>,
+}
+
+/// Run a network probe or start Firecracker with its network.
+#[cfg(feature = "cli")]
+#[must_use]
+pub fn run_cli(cli: HelperCli) -> i32 {
+    if cli.probe {
+        return helper_result(probe_helper());
+    }
+    let (Some(tap), Some(mtu), Some(poll_ms), Some(parent), Some((program, args))) = (
+        cli.tap,
+        cli.mtu,
+        cli.poll,
+        cli.parent,
+        cli.command.split_first(),
+    ) else {
+        return helper_result(Err(invalid(
+            "the helper needs network settings and a program",
+        )));
+    };
+    helper_result(helper_main(HelperArgs {
+        tap,
+        mtu,
+        poll_ms,
+        parent,
+        program: program.clone(),
+        program_args: args.to_vec(),
+    }))
+}
+
+fn probe_helper() -> std::io::Result<i32> {
+    let config = GuestNetworkConfig::default();
+    let mtu = u32::try_from(config.mtu).map_err(std::io::Error::other)?;
+    let (_packet, _interface) = open_network(&config.tap, mtu)?;
+    println!("Firecracker network namespace, device and packet socket are available");
+    Ok(0)
+}
+
+fn open_network(tap: &str, mtu: u32) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
+    make_namespace().map_err(|error| step_context("make the private namespaces", &error))?;
+    create_tap(tap, mtu).map_err(|error| step_context("make the TAP device", &error))?;
+    let (packet, interface) =
+        open_packet_socket(tap).map_err(|error| step_context("open the packet socket", &error))?;
+    // SAFETY: the successful open gives this process the descriptor.
+    Ok((
+        unsafe { std::os::fd::OwnedFd::from_raw_fd(packet) },
+        interface,
+    ))
 }
 
 /// The arguments of the helper.
@@ -1237,87 +1308,6 @@ struct HelperArgs {
     program_args: Vec<String>,
 }
 
-impl HelperArgs {
-    /// Parse `--tap <name> --mtu <n> --poll <ms> --parent <pid> -- <program> <args...>`.
-    fn parse(mut args: Vec<String>) -> std::io::Result<Self> {
-        let mut tap = None;
-        let mut mtu = None;
-        let mut poll_ms = None;
-        let mut parent = None;
-        loop {
-            let Some(argument) = args.first().cloned() else {
-                return Err(invalid(
-                    "the helper needs --tap, --mtu, --poll and --parent",
-                ));
-            };
-            args.remove(0);
-            match argument.as_str() {
-                "--tap" => {
-                    let value = args
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| invalid("--tap needs a name"))?;
-                    args.remove(0);
-                    tap = Some(value);
-                }
-                "--mtu" => {
-                    let value = args
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| invalid("--mtu needs a number"))?;
-                    args.remove(0);
-                    mtu = Some(
-                        value
-                            .parse::<u32>()
-                            .map_err(|_| invalid("--mtu is not a number"))?,
-                    );
-                }
-                "--poll" => {
-                    let value = args
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| invalid("--poll needs a number"))?;
-                    args.remove(0);
-                    let millis = value
-                        .parse::<u64>()
-                        .map_err(|_| invalid("--poll is not a number"))?;
-                    poll_ms =
-                        Some(i32::try_from(millis).map_err(|_| invalid("--poll is too large"))?);
-                }
-                "--parent" => {
-                    let value = args
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| invalid("--parent needs a process identifier"))?;
-                    args.remove(0);
-                    parent = Some(
-                        value
-                            .parse::<libc::pid_t>()
-                            .map_err(|_| invalid("--parent is not a process identifier"))?,
-                    );
-                }
-                "--" => break,
-                other => {
-                    return Err(invalid_owned(format!("unknown helper argument {other}")));
-                }
-            }
-        }
-        let program = args
-            .first()
-            .cloned()
-            .ok_or_else(|| invalid("the helper needs a program after --"))?;
-        args.remove(0);
-        Ok(Self {
-            tap: tap.ok_or_else(|| invalid("the helper needs --tap"))?,
-            mtu: mtu.ok_or_else(|| invalid("the helper needs --mtu"))?,
-            poll_ms: poll_ms.ok_or_else(|| invalid("the helper needs --poll"))?,
-            parent: parent.ok_or_else(|| invalid("the helper needs --parent"))?,
-            program,
-            program_args: args,
-        })
-    }
-}
-
 /// Adds the name of the failed step to an operating system error.
 ///
 /// The helper reports one line on standard error. The name of the step says
@@ -1327,9 +1317,7 @@ fn step_context(step: &str, error: &std::io::Error) -> std::io::Error {
 }
 
 /// The body of the helper.
-fn helper_main() -> std::io::Result<i32> {
-    let parsed = HelperArgs::parse(std::env::args().skip(1).collect())
-        .map_err(|error| step_context("parse the arguments", &error))?;
+fn helper_main(parsed: HelperArgs) -> std::io::Result<i32> {
     // Set the parent-death signal for this process, so a control plane that
     // dies ends the VM. An exec of a binary without file capabilities keeps
     // the signal that the spawner set; this call also keeps the guarantee if a
@@ -1350,11 +1338,7 @@ fn helper_main() -> std::io::Result<i32> {
             "the control plane died before the helper started",
         ));
     }
-    make_namespace().map_err(|error| step_context("make the private namespaces", &error))?;
-    create_tap(&parsed.tap, parsed.mtu)
-        .map_err(|error| step_context("make the TAP device", &error))?;
-    let (packet, interface) = open_packet_socket(&parsed.tap)
-        .map_err(|error| step_context("open the packet socket", &error))?;
+    let (packet, interface) = open_network(&parsed.tap, parsed.mtu)?;
     // SAFETY: descriptor 3 is the frame channel that the control plane passed.
     let frames = unsafe { UnixDatagram::from_raw_fd(FRAME_DESCRIPTOR) };
     frames
@@ -1370,8 +1354,14 @@ fn helper_main() -> std::io::Result<i32> {
     }
     let mut child = spawn_program(&parsed.program, &parsed.program_args)
         .map_err(|error| step_context("start Firecracker", &error))?;
-    pump_frames(packet, interface, &frames, &mut child, parsed.poll_ms)
-        .map_err(|error| step_context("copy the frames", &error))
+    pump_frames(
+        packet.as_raw_fd(),
+        interface,
+        &frames,
+        &mut child,
+        parsed.poll_ms,
+    )
+    .map_err(|error| step_context("copy the frames", &error))
 }
 
 /// A host user and group identifier, read before the user namespace exists.
@@ -1727,7 +1717,7 @@ fn pump_frames(
                     if !logged_guest {
                         logged_guest = true;
                         eprintln!(
-                            "agent-fc-net: first guest frame {}",
+                            "agent_sandbox fc_net: first guest frame {}",
                             describe_ethernet_frame(&buffer[..len])
                         );
                     }
@@ -1758,7 +1748,7 @@ fn pump_frames(
                     if !logged_host {
                         logged_host = true;
                         eprintln!(
-                            "agent-fc-net: first host frame {}",
+                            "agent_sandbox fc_net: first host frame {}",
                             describe_ethernet_frame(&buffer[..len])
                         );
                     }

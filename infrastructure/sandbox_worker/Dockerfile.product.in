@@ -8,9 +8,9 @@
 # control-plane Durable Object starts the slave with an entry point, so the
 # image `CMD` does not run for a sandbox.
 FROM @SANDBOX_TOOLS_IMAGE@ AS sandbox-tools
-FROM @SLAVE_IMAGE@ AS agent-slave
+FROM @SLAVE_IMAGE@ AS sandbox_donor
 
 FROM @BASE_IMAGE@
 COPY --from=sandbox-tools /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
-COPY --from=agent-slave /usr/local/bin/agent-slave /usr/local/bin/agent-slave
+COPY --from=sandbox_donor /usr/local/bin/agent_sandbox /usr/local/bin/agent_sandbox
 CMD ["sleep", "infinity"]

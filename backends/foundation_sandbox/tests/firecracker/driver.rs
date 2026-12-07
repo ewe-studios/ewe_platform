@@ -95,7 +95,7 @@ fn sim_ctx(seed: u64, below: Duration) -> (Ctx, Arc<SimulatedClock>, Arc<Thresho
 fn seeded_fs() -> FakeHostFs {
     let fs = FakeHostFs::new();
     fs.insert_file("/bin/firecracker", b"firecracker");
-    fs.insert_file("/bin/agent-slave", b"slave-bytes");
+    fs.insert_file("/bin/agent_sandbox-x86_64", b"slave-bytes");
     fs.insert_file("/kernel", b"kernel");
     fs.insert_file("/rootfs.squashfs", b"rootfs");
     fs
@@ -105,7 +105,7 @@ fn host_config() -> foundation_sandbox::shared::host::HostConfig {
     foundation_sandbox::shared::host::HostConfig {
         state_dir: PathBuf::from("/state"),
         cache_dir: PathBuf::from("/cache"),
-        slave_path: Some(PathBuf::from("/bin/agent-slave")),
+        slave_path: Some(PathBuf::from("/bin/agent_sandbox-x86_64")),
         firecracker_path: Some(PathBuf::from("/bin/firecracker")),
         firecracker_net_path: None,
         krun_runner_path: None,
@@ -254,7 +254,10 @@ fn launch_ok() {
     }
     match &calls[2] {
         ApiCall::BootSource(body) => {
-            let expected = boot_args(foundation_sandbox::shared::spec::GuestArch::host());
+            let expected = format!(
+                "{} -- slave",
+                boot_args(foundation_sandbox::shared::spec::GuestArch::host())
+            );
             assert_eq!(body.kernel_image_path, "/kernel");
             assert!(body.initrd_path.is_some());
             assert_eq!(body.boot_args.as_deref(), Some(expected.as_str()));
@@ -359,7 +362,7 @@ fn vmm_exit_early() {
     let fs = seeded_fs();
     fs.insert_file(
         run_dir().join("console.log"),
-        b"agent-slave: no listen address\n",
+        b"agent_sandbox slave: no listen address\n",
     );
     let spawner = FakeProcessSpawner::new();
     spawner.exit_next_with(152);
@@ -372,7 +375,7 @@ fn vmm_exit_early() {
         Err(error) => match error.current_context() {
             SandboxError::SubstrateExited { code, log_tail } => {
                 assert_eq!(*code, Some(152));
-                assert!(String::from_utf8_lossy(log_tail).contains("agent-slave"));
+                assert!(String::from_utf8_lossy(log_tail).contains("agent_sandbox"));
             }
             other => panic!("expected SubstrateExited, got {other:?}"),
         },
@@ -613,7 +616,7 @@ fn probe_missing_binary() {
     let _guard = serial();
     let (ctx, _clock, _timer) = sim_ctx(19, Duration::from_millis(1));
     let fs = FakeHostFs::new();
-    fs.insert_file("/bin/agent-slave", b"slave");
+    fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     let spawner = FakeProcessSpawner::new();
     let mut config = host_config();
     config.firecracker_path = Some(PathBuf::from("/bin/missing-firecracker"));
@@ -984,4 +987,23 @@ fn dns_replies_follow_their_guest_source_ports() {
         std::thread::sleep(Duration::from_millis(2));
     }
     assert_eq!(replies, [Some(1), Some(2)]);
+}
+
+#[test]
+fn guest_boot_args_keep_kernel_and_init_arguments_in_order() {
+    use foundation_sandbox::native::firecracker::driver::guest_boot_args;
+
+    assert_eq!(
+        guest_boot_args("ewe.listen=vsock:1024", None),
+        "ewe.listen=vsock:1024 -- slave"
+    );
+    let custom = "console=ttyS0 param=\"some -- text\" -- --help extra";
+    assert_eq!(
+        guest_boot_args(custom, Some("ewe.iface=eth0")),
+        "console=ttyS0 param=\"some -- text\" ewe.iface=eth0 -- slave --help extra"
+    );
+    assert_eq!(
+        guest_boot_args(custom, None),
+        "console=ttyS0 param=\"some -- text\" -- slave --help extra"
+    );
 }

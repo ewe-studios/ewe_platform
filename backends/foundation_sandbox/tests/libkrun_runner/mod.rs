@@ -1,13 +1,14 @@
-//! The `sandbox-krun` runner tests (feature 09, section 7).
+//! The `agent_sandbox krun` runner tests (feature 09, section 7).
 //!
 //! These tests run the real runner program. They need no libkrun: the two
 //! cases stop before a library call.
 
 fn runner(args: &[&str]) -> std::process::Output {
-    std::process::Command::new(env!("CARGO_BIN_EXE_sandbox-krun"))
+    std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
+        .arg("krun")
         .args(args)
         .output()
-        .expect("the sandbox-krun program starts")
+        .expect("the agent_sandbox krun program starts")
 }
 
 #[test]
@@ -16,7 +17,7 @@ fn config_parse_error_exit_64() {
     assert_eq!(output.status.code(), Some(64));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("sandbox-krun:"),
+        stderr.contains("agent_sandbox krun:"),
         "the runner explains the bad configuration: {stderr}"
     );
 }
@@ -27,7 +28,7 @@ fn probe_without_library_exit_71() {
     assert_eq!(output.status.code(), Some(71));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("sandbox-krun:"),
+        stderr.contains("agent_sandbox krun:"),
         "the runner explains the missing library: {stderr}"
     );
 }

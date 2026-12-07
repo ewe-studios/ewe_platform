@@ -312,9 +312,12 @@ fn expand(attr: TokenStream, item: TokenStream, is_test: bool) -> TokenStream {
     // `.await` points park on the valtron engine (Decision 00 Level 1). A sync fn
     // keeps today's expansion byte-for-byte.
     let is_async = func.sig.asyncness.is_some();
-    if !func.sig.inputs.is_empty() {
-        return syn::Error::new_spanned(&func.sig.inputs, "#[valtron] functions take no arguments")
-            .to_compile_error();
+    if !func.sig.inputs.is_empty() && (is_test || args.timeout.is_some()) {
+        return syn::Error::new_spanned(
+            &func.sig.inputs,
+            "Valtron test and timeout functions take no arguments",
+        )
+        .to_compile_error();
     }
 
     let fc = foundation_core_path();
@@ -352,6 +355,9 @@ fn expand(attr: TokenStream, item: TokenStream, is_test: bool) -> TokenStream {
             quote! {},
             quote! { #fc::valtron::__private::block_on_future(async move #block) },
         )
+    } else if !func.sig.inputs.is_empty() {
+        // The wrapper owns the arguments. Its guard stays alive until the body returns.
+        (quote! {}, quote! { #block })
     } else {
         (
             quote! {

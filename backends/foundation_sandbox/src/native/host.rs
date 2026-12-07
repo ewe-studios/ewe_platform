@@ -100,6 +100,13 @@ impl HostFs for NativeFs {
             .map_err(|error| io_error("create_dir_all", path, &error).into())
     }
 
+    #[cfg(unix)]
+    fn set_executable(&self, path: &Path) -> SandboxResult<()> {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+            .map_err(|error| io_error("set executable permission", path, &error).into())
+    }
+
     fn remove_dir_all(&self, path: &Path) -> SandboxResult<()> {
         match std::fs::remove_dir_all(path) {
             Ok(()) => Ok(()),
@@ -957,11 +964,11 @@ impl HostConfig {
     /// |---|---|
     /// | `state_dir` | `EWE_SANDBOX_STATE_DIR`; `$XDG_RUNTIME_DIR/ewe-sbx`; `/tmp/ewe-sbx-<uid>` |
     /// | `cache_dir` | `EWE_SANDBOX_CACHE_DIR`; `$XDG_CACHE_HOME/ewe-sandbox`; `$HOME/.cache/ewe-sandbox` |
-    /// | `slave_path` | `EWE_SANDBOX_SLAVE`; `<exe_dir>/agent-slave-<guest_arch>` |
-    /// | `firecracker_path` | `EWE_FIRECRACKER`; `firecracker` on `PATH` |
-    /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/sandbox-krun` |
+    /// | `slave_path` | `EWE_SANDBOX_SLAVE`; managed guest; `<exe_dir>/agent_sandbox-<guest_arch>` |
+    /// | `firecracker_path` | `EWE_FIRECRACKER`; managed runtime; `firecracker` on `PATH` |
+    /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/agent_sandbox` |
     /// | `libkrun_path` | `EWE_LIBKRUN`; none |
-    /// | `driver_order` | `EWE_SANDBOX_DRIVERS` (comma list); `firecracker, libkrun, docker` |
+    /// | `driver_order` | `EWE_SANDBOX_DRIVERS` (comma list); platform preference |
     #[must_use]
     pub fn discover(env: impl Fn(&str) -> Option<String>, exe_dir: &Path) -> Self {
         let state_dir = env("EWE_SANDBOX_STATE_DIR")
@@ -974,29 +981,36 @@ impl HostConfig {
             .or_else(|| env("HOME").map(|dir| PathBuf::from(dir).join(".cache/ewe-sandbox")))
             .unwrap_or_else(|| PathBuf::from(".cache/ewe-sandbox"));
         let arch = GuestArch::host();
-        let slave_path = env("EWE_SANDBOX_SLAVE").map_or_else(
-            || exe_dir.join(format!("agent-slave-{}", arch.as_str())),
-            PathBuf::from,
-        );
+        let slave_path = env("EWE_SANDBOX_SLAVE")
+            .map(PathBuf::from)
+            .or_else(|| existing_program(crate::shared::host::managed_guest(&cache_dir, arch)))
+            .or_else(|| sibling_program(exe_dir, &format!("agent_sandbox-{}", arch.as_str())))
+            .unwrap_or_else(|| exe_dir.join(format!("agent_sandbox-{}", arch.as_str())));
         let firecracker_path = env("EWE_FIRECRACKER")
             .map(PathBuf::from)
+            .or_else(|| existing_program(crate::shared::host::managed_firecracker(&cache_dir)))
             .or_else(|| find_on_path(&env, "firecracker"));
-        // The guest network helper sits next to the program that runs the tests, or
-        // one directory above a test binary in `deps/`.
-        let firecracker_net_path = env("EWE_FIRECRACKER_NET")
+        let unified_host = sibling_program(exe_dir, "agent_sandbox");
+        let firecracker_net_path = env("EWE_FIRECRACKER_NET").map(PathBuf::from).or_else(|| {
+            unified_host
+                .clone()
+                .filter(|_| cfg!(all(feature = "firecracker", target_os = "linux")))
+        });
+        let krun_runner_path = env("EWE_SANDBOX_KRUN")
             .map(PathBuf::from)
-            .or_else(|| sibling_program(exe_dir, "agent-fc-net"));
-        let krun_runner_path = Some(
-            env("EWE_SANDBOX_KRUN").map_or_else(|| exe_dir.join("sandbox-krun"), PathBuf::from),
-        );
+            .or_else(|| unified_host.filter(|_| cfg!(feature = "libkrun-runner")));
         let libkrun_path = env("EWE_LIBKRUN").map(PathBuf::from);
         let mkfs_ext4_path = env("EWE_MKFS_EXT4")
             .map(PathBuf::from)
-            .or_else(|| find_on_path(&env, "mkfs.ext4"));
+            .or_else(|| find_on_path(&env, "mkfs.ext4"))
+            .or_else(|| {
+                let system = PathBuf::from("/usr/sbin/mkfs.ext4");
+                system.is_file().then_some(system)
+            });
         let driver_order = env("EWE_SANDBOX_DRIVERS")
             .map(|list| parse_driver_order(&list))
             .filter(|order| !order.is_empty())
-            .unwrap_or_else(|| vec![DriverId::Firecracker, DriverId::Libkrun, DriverId::Docker]);
+            .unwrap_or_else(crate::shared::host::default_driver_order);
         Self {
             state_dir,
             cache_dir,
@@ -1027,6 +1041,10 @@ fn user_id(env: &impl Fn(&str) -> Option<String>) -> u32 {
     {
         0
     }
+}
+
+fn existing_program(path: PathBuf) -> Option<PathBuf> {
+    path.is_file().then_some(path)
 }
 
 /// Finds a program on `PATH`.

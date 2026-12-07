@@ -20,6 +20,38 @@ use crate::shared::limits::{ArtifactLimits, SandboxLimits};
 #[cfg(unix)]
 use crate::shared::BoxFuture;
 
+/// The platform preference for compatible native drivers.
+#[must_use]
+pub fn default_driver_order() -> Vec<DriverId> {
+    #[cfg(target_os = "linux")]
+    {
+        vec![DriverId::Firecracker, DriverId::Libkrun, DriverId::Docker]
+    }
+    #[cfg(target_os = "macos")]
+    {
+        vec![DriverId::Libkrun, DriverId::Docker]
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        vec![DriverId::Docker]
+    }
+}
+
+/// The Firecracker executable installed under the given cache.
+#[must_use]
+pub fn managed_firecracker(cache: &Path) -> PathBuf {
+    cache.join("tools/firecracker")
+}
+
+/// The Linux guest executable installed for the given architecture.
+#[must_use]
+pub fn managed_guest(cache: &Path, arch: crate::shared::spec::GuestArch) -> PathBuf {
+    cache
+        .join("tools/guest")
+        .join(arch.as_str())
+        .join("agent_sandbox")
+}
+
 /// The side effects of the native control plane.
 #[derive(Clone)]
 pub struct SandboxHost {
@@ -68,11 +100,11 @@ pub struct HostConfig {
     pub state_dir: PathBuf,
     /// The directory for downloaded and built files.
     pub cache_dir: PathBuf,
-    /// The path of `agent-slave` for the guest architecture.
+    /// The path of the Linux `agent_sandbox` guest executable.
     pub slave_path: Option<PathBuf>,
     /// The path of the Firecracker program.
     pub firecracker_path: Option<PathBuf>,
-    /// The path of the `agent-fc-net` helper, which makes the private network
+    /// The path of `agent_sandbox` for the `fc_net` role, which makes the private network
     /// namespace and the TAP device of a Firecracker guest network (spec 92).
     pub firecracker_net_path: Option<PathBuf>,
     /// The path of the libkrun runner program.
@@ -100,7 +132,7 @@ impl Default for HostConfig {
             krun_runner_path: None,
             libkrun_path: None,
             mkfs_ext4_path: None,
-            driver_order: vec![DriverId::Firecracker, DriverId::Libkrun, DriverId::Docker],
+            driver_order: default_driver_order(),
             artifact_limits: ArtifactLimits::default(),
             image_limits: crate::shared::limits::ImageLimits::default(),
         }
@@ -245,6 +277,22 @@ pub trait HostFs: Send + Sync + 'static {
     /// # Errors
     /// [`SandboxError::Io`] when the directory cannot be created.
     fn create_dir_all(&self, path: &Path, mode: u32) -> SandboxResult<()>;
+
+    /// Make a staged program executable by its owner.
+    ///
+    /// # Errors
+    /// Returns a file error when the permission change fails.
+    #[cfg(unix)]
+    fn set_executable(&self, path: &Path) -> SandboxResult<()> {
+        Err(SandboxError::Io {
+            op: "set executable permission".to_string(),
+            message: format!(
+                "{}: the host cannot change file permissions",
+                path.display()
+            ),
+        }
+        .into())
+    }
 
     /// Removes a directory and its contents.
     ///

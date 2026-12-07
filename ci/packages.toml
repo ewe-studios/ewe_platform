@@ -956,6 +956,7 @@ runs = [
     "testing",
     "slave cli testing",
     "cli provider testing",
+    "installer",
     "cloudflare testing",
     "libkrun libkrun-runner testing",
     # The Docker driver and the nested driver tests (features 10 and 11): the
@@ -968,7 +969,7 @@ runs = [
 # Lint each feature tree of this phase: a warning in the CLI, the slave, the
 # provider, the Cloudflare part, the libkrun driver or the Docker driver must
 # fail CI too.
-clippy-runs = ["", "slave cli testing", "cli provider testing", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
+clippy-runs = ["", "slave cli testing", "cli provider testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
 clippy-deny-warnings = true
 # The slave tests are Linux only: "the slave is a Linux guest program". It calls
 # fork, signalfd, mount and the process identifier 1 duties, which no other
@@ -980,8 +981,8 @@ clippy-deny-warnings = true
 # no Firecracker program or no `mkfs.ext4` (issues #994 and #996). Windows keeps
 # the contract, control and CLI runs: the import needs Docker and the image store
 # is Unix only.
-macos-runs = ["", "testing", "cli testing", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli"]
-windows-runs = ["", "testing", "cli testing", "cloudflare testing"]
+macos-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli"]
+windows-runs = ["", "testing", "cli testing", "installer", "cloudflare testing"]
 
 [packages.foundation_event_stream]
 # The shared subscription core is the Cloudflare Worker surface, so it must

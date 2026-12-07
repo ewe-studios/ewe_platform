@@ -1,5 +1,4 @@
 # The static slave that `mise run sandbox:worker-image` copies here.
-/agent-slave
 # The image files that `mise run sandbox:product-dockerfile` and the fault test
 # write from the templates.
 Dockerfile.product
@@ -17,3 +16,4 @@ node_modules/
 target/
 # The local Durable Object state of `wrangler dev --persist-to`.
 .wrangler/
+/agent_sandbox

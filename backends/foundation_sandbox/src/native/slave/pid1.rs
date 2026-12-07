@@ -127,7 +127,7 @@ pub fn finish_and_power_off(host: &Arc<SlaveHost>) -> ! {
     match power_off(host) {
         Ok(never) => match never {},
         Err(error) => {
-            let text = format!("agent-slave: the power off failed: {error}\n");
+            let text = format!("agent_sandbox slave: the power off failed: {error}\n");
             // The console is descriptor 2. A failed write has no other report.
             let _ = sys::write(2, text.as_bytes());
             sys::pause_forever()

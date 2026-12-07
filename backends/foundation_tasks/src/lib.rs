@@ -86,6 +86,15 @@ pub struct TaskContext {
 }
 
 impl TaskContext {
+    /// Use the host services and their shared cancellation token.
+    #[must_use]
+    pub fn new(root: Ctx) -> Self {
+        let cancellation = root
+            .get::<TaskEnv>()
+            .map_or_else(Cancellation::new, |env| env.cancellation.clone());
+        Self { root, cancellation }
+    }
+
     /// Return the context shared with the executable host.
     #[must_use]
     pub fn context(&self) -> &Ctx {
@@ -493,15 +502,28 @@ impl TaskRunner {
                  .1
                 .clone()
         };
-        let cancellation = self
-            .root
-            .get::<TaskEnv>()
-            .map_or_else(Cancellation::new, |env| env.cancellation.clone());
-        let ctx = TaskContext {
-            root: self.root,
-            cancellation,
-        };
-        (self.tasks[&name].1.handler)(ctx, arguments.clone())
+        self.invoke(name, arguments.clone()).await
+    }
+
+    /// Run an exposed command from arguments parsed by the host command tree.
+    ///
+    /// # Errors
+    /// Returns an error if the path is not registered or the task fails.
+    pub async fn run_direct_matches(
+        self,
+        path: &[&'static str],
+        arguments: ArgMatches,
+    ) -> TaskResult {
+        let (_, task) = self
+            .aliases
+            .get(path)
+            .ok_or_else(|| TaskError::InvalidName(path.join(" ")))?;
+        let name = task.clone();
+        self.invoke(name, arguments).await
+    }
+
+    async fn invoke(self, name: String, arguments: ArgMatches) -> TaskResult {
+        (self.tasks[&name].1.handler)(TaskContext::new(self.root), arguments)
             .await
             .map_err(|source| TaskError::Task {
                 task: name,

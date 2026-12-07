@@ -142,7 +142,7 @@ impl FcPlan {
         self.run_dir.join("console.log")
     }
 
-    /// The standard error of the `agent-fc-net` helper.
+    /// The standard error of the `agent_sandbox fc_net` helper.
     ///
     /// The helper is the process that starts Firecracker, so Firecracker
     /// inherits this stream. A helper that refuses a step writes one line with
@@ -177,6 +177,37 @@ pub fn boot_args(arch: GuestArch) -> String {
         args.push_str(" pci=off i8042.noaux i8042.nomux i8042.dumbkbd");
     }
     args
+}
+
+/// Add guest network settings and the unified process role to a kernel line.
+#[must_use]
+pub fn guest_boot_args(base: &str, network: Option<&str>) -> String {
+    let mut quoted = false;
+    let mut start = 0;
+    let mut delimiter = None;
+    for (index, ch) in base.char_indices().chain([(base.len(), ' ')]) {
+        if ch == '"' {
+            quoted = !quoted;
+        } else if !quoted && ch.is_ascii_whitespace() {
+            let token = &base[start..index];
+            if token == "--" || token == "\"--\"" {
+                delimiter = Some((start, index));
+                break;
+            }
+            start = index + ch.len_utf8();
+        }
+    }
+    let (kernel, custom) = delimiter.map_or((base, None), |(start, end)| {
+        (&base[..start], Some(&base[end..]))
+    });
+    let mut output = kernel.trim_end().to_string();
+    if let Some(network) = network {
+        output.push(' ');
+        output.push_str(network);
+    }
+    output.push_str(" -- slave");
+    output.push_str(custom.unwrap_or_default());
+    output
 }
 
 /// The API of one Firecracker process, so a test can replace it.
@@ -312,7 +343,7 @@ impl FirecrackerDriver {
     /// Control Protocol (TCP) and User Datagram Protocol (UDP) ports in `config`
     /// through the user-space stack of this process; it has no other host route. A
     /// host that cannot make a user and network namespace, or that has no
-    /// `agent-fc-net` program, fails the launch with a clear error.
+    /// `agent_sandbox fc_net` program, fails the launch with a clear error.
     #[must_use]
     pub fn with_network(mut self, config: GuestNetworkConfig) -> Self {
         self.network = Some(config);
@@ -770,7 +801,7 @@ async fn spawn(
     {
         let Some(helper) = host.config.firecracker_net_path.clone() else {
             let error = SandboxError::BinaryNotFound {
-                name: "agent-fc-net".to_string(),
+                name: "agent_sandbox fc_net".to_string(),
             };
             return fail(guard, api_factory, error, &ctx).await;
         };
@@ -792,6 +823,7 @@ async fn spawn(
         };
         let child_fd: std::os::fd::OwnedFd = child_end.into();
         let mut args = config.helper_args();
+        args.insert(0, "fc_net".to_string());
         args.push(plan.firecracker.display().to_string());
         args.extend(vmm_args);
         let spec = ProcessSpec {
@@ -1171,7 +1203,11 @@ async fn prepare_plan(
         host.config.firecracker_path.as_deref(),
         "firecracker",
     )?;
-    let slave = resolve_program(&host, host.config.slave_path.as_deref(), "agent-slave")?;
+    let slave = resolve_program(
+        &host,
+        host.config.slave_path.as_deref(),
+        "agent_sandbox guest",
+    )?;
     let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
     let kernel = match &spec.kernel {
         Some(KernelSource::Path(path)) => {
@@ -1248,12 +1284,9 @@ async fn prepare_plan(
         }
         _ => None,
     };
-    let mut boot_line =
-        boot_args_override.map_or_else(|| boot_args(GuestArch::host()), ToString::to_string);
-    if let Some(network) = &network {
-        boot_line.push(' ');
-        boot_line.push_str(&network.boot_args());
-    }
+    let base = boot_args_override.map_or_else(|| boot_args(GuestArch::host()), ToString::to_string);
+    let net_args = network.as_ref().map(GuestNetworkConfig::boot_args);
+    let boot_line = guest_boot_args(&base, net_args.as_deref());
     Ok(FcPlan {
         id: id.clone(),
         run_dir,
@@ -1782,7 +1815,7 @@ pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8
 /// does not exist, or that has no `pid` file and is older than `boot_timeout`.
 ///
 /// A control plane that crashes with a record store in memory cannot call
-/// `attach`, so its run directories stay. `agent-sandbox` calls this before it
+/// `attach`, so its run directories stay. `agent_sandbox` calls this before it
 /// serves.
 ///
 /// # Errors
