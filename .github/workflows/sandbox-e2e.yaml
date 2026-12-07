@@ -399,7 +399,9 @@ jobs:
 
       - name: Check sandbox CLI arguments
         run: |
-          cargo test --locked -p foundation_sandbox --profile uat             --features "cli images" --test mod cli:: -- --nocapture
+          cargo test --locked -p foundation_sandbox --profile uat             --features "cli images testing" --test mod cli:: -- --nocapture
+          cargo test --locked -p foundation_sandbox --profile uat \
+            --features "cli images testing" --test mod serve::cli_exec_leaves_existing_sandbox_running -- --nocapture
 
       - name: Upload the kernel, image, and checksums
         id: upload

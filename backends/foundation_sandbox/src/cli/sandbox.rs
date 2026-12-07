@@ -404,7 +404,14 @@ fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
         Err(error) => return failure(&error),
     };
     let signals = start_signal_task(&ctx);
-    block_on_future(run_events(ctx, sandbox, command, limits, signals))
+    block_on_future(run_events(
+        ctx,
+        sandbox,
+        command,
+        limits,
+        signals,
+        CommandScope::NewSandbox,
+    ))
 }
 
 /// `serve`: bind, serve and stop every sandbox at the end.
@@ -546,7 +553,14 @@ fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
         Err(error) => return failure(&error),
     };
     let signals = start_signal_task(&ctx);
-    block_on_future(run_events(ctx, sandbox, command, limits, signals))
+    block_on_future(run_events(
+        ctx,
+        sandbox,
+        command,
+        limits,
+        signals,
+        CommandScope::ExistingSandbox,
+    ))
 }
 
 /// `list`: one line for each live sandbox.
@@ -1499,6 +1513,11 @@ fn wait_create(
     }
 }
 
+enum CommandScope {
+    NewSandbox,
+    ExistingSandbox,
+}
+
 /// Runs one command and copies its output, with signal handling.
 async fn run_events(
     ctx: Ctx,
@@ -1506,11 +1525,13 @@ async fn run_events(
     command: Command,
     limits: SandboxLimits,
     signals: Option<foundation_core::valtron::EventQueue<SignalEvent>>,
+    scope: CommandScope,
 ) -> i32 {
+    let owned = matches!(scope, CommandScope::NewSandbox).then_some(&sandbox);
     let mut handle = match sandbox.exec(command).await {
         Ok(handle) => handle,
         Err(error) => {
-            let _ = sandbox.kill().await;
+            kill_owned_sandbox(owned).await;
             eprintln!("agent-sandbox: {error}");
             return EXIT_FAILURE;
         }
@@ -1528,26 +1549,28 @@ async fn run_events(
             Next::Event(Some(Ok(ExecEvent::Stdout(data)))) => write_stdout(&data),
             Next::Event(Some(Ok(ExecEvent::Stderr(data)))) => write_stderr(&data),
             Next::Event(Some(Ok(ExecEvent::Exit(status)))) => {
-                if let Err(error) = sandbox.stop().await {
-                    eprintln!("agent-sandbox: the stop failed: {error}");
-                    return EXIT_FAILURE;
+                if let Some(sandbox) = owned {
+                    if let Err(error) = sandbox.stop().await {
+                        eprintln!("agent-sandbox: the stop failed: {error}");
+                        return EXIT_FAILURE;
+                    }
                 }
                 return exit_code(status);
             }
             Next::Event(Some(Err(error))) => {
-                let _ = sandbox.kill().await;
+                kill_owned_sandbox(owned).await;
                 eprintln!("agent-sandbox: {error}");
                 return EXIT_FAILURE;
             }
             Next::Event(None) => {
-                let _ = sandbox.kill().await;
+                kill_owned_sandbox(owned).await;
                 eprintln!("agent-sandbox: the event stream ended without an exit");
                 return EXIT_FAILURE;
             }
             Next::Signal(event) => {
                 return interrupted(
                     &ctx,
-                    &sandbox,
+                    owned,
                     &handle,
                     &mut events,
                     signals.as_ref(),
@@ -1556,6 +1579,15 @@ async fn run_events(
                 )
                 .await;
             }
+        }
+    }
+}
+
+/// Kills a sandbox only when this invocation created it.
+async fn kill_owned_sandbox(owned: Option<&SandboxHandle>) {
+    if let Some(sandbox) = owned {
+        if let Err(error) = sandbox.kill().await {
+            eprintln!("agent-sandbox: the sandbox kill failed: {error}");
         }
     }
 }
@@ -1587,10 +1619,10 @@ fn spawn_input(stdin: crate::shared::handles::ExecStdin) {
         });
 }
 
-/// Handles the first SIGINT or SIGTERM of a run.
+/// Handles a signal for one command.
 async fn interrupted(
     ctx: &Ctx,
-    sandbox: &SandboxHandle,
+    owned: Option<&SandboxHandle>,
     handle: &crate::shared::handles::ExecHandle,
     events: &mut ExecEvents,
     signals: Option<&foundation_core::valtron::EventQueue<SignalEvent>>,
@@ -1599,7 +1631,7 @@ async fn interrupted(
 ) -> i32 {
     let original = event.kind;
     if let Err(error) = handle.signal(15).await {
-        let _ = sandbox.kill().await;
+        kill_owned_sandbox(owned).await;
         eprintln!("agent-sandbox: the signal failed: {error}");
         return EXIT_FAILURE;
     }
@@ -1621,29 +1653,46 @@ async fn interrupted(
             Timed::Event(Some(Ok(ExecEvent::Stdout(data)))) => write_stdout(&data),
             Timed::Event(Some(Ok(ExecEvent::Stderr(data)))) => write_stderr(&data),
             Timed::Event(Some(Ok(ExecEvent::Exit(_)))) => {
-                let _ = sandbox.stop().await;
+                if let Some(sandbox) = owned {
+                    if let Err(error) = sandbox.stop().await {
+                        eprintln!("agent-sandbox: the stop failed: {error}");
+                        return EXIT_FAILURE;
+                    }
+                }
                 return interrupted_code(original);
             }
             Timed::Event(Some(Err(error))) => {
-                let _ = sandbox.kill().await;
+                kill_owned_sandbox(owned).await;
                 eprintln!("agent-sandbox: {error}");
                 return EXIT_FAILURE;
             }
             Timed::Event(None) => {
-                let _ = sandbox.kill().await;
+                kill_owned_sandbox(owned).await;
                 return interrupted_code(original);
             }
             Timed::Signal => {
-                eprintln!("agent-sandbox: a second signal; killing the sandbox");
-                let _ = sandbox.kill().await;
+                eprintln!("agent-sandbox: a second signal; forcing shutdown");
+                force_command_shutdown(owned, handle).await;
                 return EXIT_FAILURE;
             }
             Timed::Timeout => {
-                eprintln!("agent-sandbox: the program did not stop; killing the sandbox");
-                let _ = sandbox.kill().await;
+                eprintln!("agent-sandbox: the program did not stop; forcing shutdown");
+                force_command_shutdown(owned, handle).await;
                 return interrupted_code(original);
             }
         }
+    }
+}
+
+/// Forces the process to exit without stopping a sandbox this command opened.
+async fn force_command_shutdown(
+    owned: Option<&SandboxHandle>,
+    handle: &crate::shared::handles::ExecHandle,
+) {
+    if owned.is_some() {
+        kill_owned_sandbox(owned).await;
+    } else if let Err(error) = handle.signal(9).await {
+        eprintln!("agent-sandbox: the program kill failed: {error}");
     }
 }
 

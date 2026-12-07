@@ -44,11 +44,21 @@ sandbox() {
     "$cli" "$@"
 }
 
+wait_for_exit() {
+    local pid=$1
+    for _ in {1..100}; do
+        if ! kill -0 "$pid" 2>/dev/null; then return 0; fi
+        sleep 0.1
+    done
+    return 1
+}
+
 cleanup() {
     local status=$? id pid
     trap - EXIT
     for id in "$first_id" "$second_id"; do
-        if [[ -n "$id" ]] && ! sandbox stop --connect "$address" "$id"; then
+        if [[ -n "$id" ]] && ! timeout --kill-after=2s 15s "$cli" stop --connect "$address" "$id"; then
+            echo "Cleanup failed for guest $id." >&2
             status=1
         fi
     done
@@ -56,11 +66,21 @@ cleanup() {
         if kill -0 "$server_pid" 2>/dev/null; then
             kill -TERM "$server_pid" || status=1
         fi
+        if ! wait_for_exit "$server_pid"; then
+            echo "The control plane did not stop within ten seconds." >&2
+            kill -KILL "$server_pid" || :
+            status=1
+        fi
         wait "$server_pid" || status=1
     fi
     for pid in "$first_service" "$second_service"; do
         if [[ -n "$pid" ]]; then
             # Guest shutdown closes the command stream.
+            if ! wait_for_exit "$pid"; then
+                echo "The guest service command did not stop within ten seconds." >&2
+                kill -KILL "$pid" || :
+                status=1
+            fi
             wait "$pid" || :
         fi
     done
@@ -96,12 +116,15 @@ second_id=$(sandbox create --connect "$address" --driver firecracker \
     --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host \
     --publish "127.0.0.1:$DEMO_SECOND_PORT:$DEMO_GUEST_PORT")
 [[ "$first_id" =~ ^[a-f0-9]{12}$ && "$second_id" =~ ^[a-f0-9]{12}$ && "$first_id" != "$second_id" ]]
-printf 'Started two independent guests.\n'
+printf 'Started two independent guests, %s and %s.\n' "$first_id" "$second_id"
 
 read -r expected_kernel < "$out/kernel-release"
 for id in "$first_id" "$second_id"; do
     release=$(sandbox exec --connect "$address" "$id" -- /usr/bin/uname -r </dev/null)
-    [[ "$release" == "$expected_kernel" ]]
+    if [[ "$release" != "$expected_kernel" ]]; then
+        printf 'Guest %s reports Linux %s. Expected %s.\n' "$id" "$release" "$expected_kernel" >&2
+        exit 1
+    fi
     printf 'Guest %s reports Linux %s.\n' "$id" "$release"
     sandbox exec --connect "$address" "$id" -- /usr/bin/python3 --version </dev/null
 done
@@ -116,9 +139,13 @@ read_file() {
 }
 write_file "$first_id" firecracker-first
 write_file "$second_id" firecracker-second
-[[ $(read_file "$first_id") == firecracker-first ]]
-[[ $(read_file "$second_id") == firecracker-second ]]
-printf 'Each guest reads back its own file contents.\n'
+first_contents=$(read_file "$first_id")
+second_contents=$(read_file "$second_id")
+if [[ "$first_contents" != firecracker-first || "$second_contents" != firecracker-second ]]; then
+    echo "The guest file round-trip returned unexpected contents." >&2
+    exit 1
+fi
+printf 'Guest file round-trip returned %s and %s.\n' "$first_contents" "$second_contents"
 
 for id in "$first_id" "$second_id"; do
     sandbox exec --connect "$address" "$id" -- /usr/bin/python3 \
@@ -147,8 +174,9 @@ wait_for_reply() {
     for _ in {1..50}; do
         kill -0 "$pid" || return 1
         if reply=$(service_reply "$port" 2>/dev/null); then
-            [[ "$reply" == "$expected" ]]
-            return
+            if [[ "$reply" == "$expected" ]]; then return 0; fi
+            printf 'Host port %s answered %s. Expected %s.\n' "$port" "$reply" "$expected" >&2
+            return 1
         fi
         sleep 0.2
     done
@@ -158,9 +186,10 @@ wait_for_reply() {
 wait_for_reply "$DEMO_FIRST_PORT" firecracker-first "$first_service"
 wait_for_reply "$DEMO_SECOND_PORT" firecracker-second "$second_service"
 kill -0 "$first_service" "$second_service"
-[[ $(service_reply "$DEMO_FIRST_PORT") == firecracker-first ]]
-[[ $(service_reply "$DEMO_SECOND_PORT") == firecracker-second ]]
-printf 'The host received distinct replies while both Python services were running.\n'
+first_reply=$(service_reply "$DEMO_FIRST_PORT")
+second_reply=$(service_reply "$DEMO_SECOND_PORT")
+[[ "$first_reply" == firecracker-first && "$second_reply" == firecracker-second ]]
+printf 'Both Python services are running. The host received %s and %s.\n' "$first_reply" "$second_reply"
 
 sandbox stop --connect "$address" --require-clean "$first_id"
 test ! -e "$EWE_SANDBOX_STATE_DIR/$first_id"
