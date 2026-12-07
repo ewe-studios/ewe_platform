@@ -10,3 +10,6 @@ backends/foundation_wasm_ui/runtimes/foundation-ui-vocab.js text eol=lf
 backends/foundation_ui_wire/fixtures/native/*.expected.json text eol=lf
 mobile/android/core/src/test/resources/native/*.expected.json text eol=lf
 mobile/ios/Tests/EweUITests/Fixtures/*.expected.json text eol=lf
+
+# Retain the original bytes covered by the Cloud KMS checksum manifest.
+backends/foundation_gcp_kms_types/proto/**/*.proto -text

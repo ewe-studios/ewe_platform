@@ -45,3 +45,9 @@ The package audit detects a cycle through the emulator and deployment test depen
 Move the vendored protocol generator into a crate that has no backend or deployment dependencies.
 Keep the existing generated module path as a public re-export. Run the unchanged package check.
 [Issue 1586](https://github.com/ewe-studios/ewe_platform/issues/1586)
+
+The generated types no longer introduce a package publishing cycle. The hosted publish dry run passes.
+Windows converts the vendored source line endings during checkout and fails the exact-byte manifest check.
+The Git attribute preserves the original protocol bytes on each host.
+[Publish dry run](https://github.com/ewe-studios/ewe_platform/actions/runs/47826900947/job/146665708786)
+[Issue 1592](https://github.com/ewe-studios/ewe_platform/issues/1592)
