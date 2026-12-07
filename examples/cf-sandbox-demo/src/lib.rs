@@ -27,7 +27,7 @@ use crate::config::DemoConfig;
 // The Durable Object classes of the reused sandbox Worker. They are exported
 // from this dependency, and `wrangler.toml` names them. This `pub use` keeps
 // the dependency linked in a way the linker cannot drop.
-pub use sandbox_worker::{ModelSlaveDo, SandboxDo, SandboxIndexDo};
+pub use sandbox_worker::{AgentDo, SandboxDo, SandboxIndexDo};
 
 static CTX: OnceLock<Ctx> = OnceLock::new();
 static POOL: OnceLock<PoolGuard> = OnceLock::new();

@@ -16,7 +16,6 @@ use foundation_netio::shared::http::{
     Proto, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleIncomingRequest, SimpleMethod,
 };
 
-use crate::shared::cloudflare::model_slave::ModelRequest;
 use crate::shared::cloudflare::{
     CloudflareHost, ContainerApi, ContainerStart, DoAlarm, DoStorage, PortError, PortRequest,
     PortResponse, SandboxIndex, ServiceBinding,
@@ -823,81 +822,6 @@ impl SandboxIndex for FailingIndex {
             }
             .into())
         })
-    }
-}
-
-/// A fake model client.
-pub struct FakeModelClient {
-    answer: Vec<u8>,
-    never: bool,
-    fail: bool,
-    prompts: Mutex<Vec<String>>,
-}
-
-impl FakeModelClient {
-    /// A client that answers `answer`.
-    #[must_use]
-    pub fn answer(answer: impl Into<Vec<u8>>) -> Self {
-        Self {
-            answer: answer.into(),
-            never: false,
-            fail: false,
-            prompts: Mutex::new(Vec::new()),
-        }
-    }
-
-    /// A client that never answers.
-    #[must_use]
-    pub fn never() -> Self {
-        Self {
-            answer: Vec::new(),
-            never: true,
-            fail: false,
-            prompts: Mutex::new(Vec::new()),
-        }
-    }
-
-    /// A client that fails.
-    #[must_use]
-    pub fn failing() -> Self {
-        Self {
-            answer: Vec::new(),
-            never: false,
-            fail: true,
-            prompts: Mutex::new(Vec::new()),
-        }
-    }
-
-    /// The prompts that the client received.
-    #[must_use]
-    pub fn prompts(&self) -> Vec<String> {
-        self.prompts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
-    }
-}
-
-impl crate::shared::cloudflare::model_slave::ModelClient for FakeModelClient {
-    fn complete(&self, _ctx: Ctx, request: ModelRequest) -> BoxFuture<'_, SandboxResult<Vec<u8>>> {
-        self.prompts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(request.prompt);
-        if self.never {
-            return Box::pin(futures::future::pending());
-        }
-        if self.fail {
-            return Box::pin(async {
-                Err(SandboxError::Io {
-                    op: "model".to_string(),
-                    message: "the model is down".to_string(),
-                }
-                .into())
-            });
-        }
-        let answer = self.answer.clone();
-        Box::pin(async move { Ok(answer) })
     }
 }
 

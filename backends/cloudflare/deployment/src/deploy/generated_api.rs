@@ -376,10 +376,19 @@ impl DeploymentApi for GeneratedCloudflareApi {
 
 /// One Durable Object migration in the version metadata.
 fn migration_json(migration: &DoMigration) -> Value {
-    json!({
-        "tag": migration.tag,
-        "new_sqlite_classes": migration.new_sqlite_classes,
-    })
+    let mut value = json!({"tag": migration.tag});
+    if !migration.new_sqlite_classes.is_empty() {
+        value["new_sqlite_classes"] = json!(migration.new_sqlite_classes);
+    }
+    if !migration.renamed_classes.is_empty() {
+        let entries: Vec<_> = migration
+            .renamed_classes
+            .iter()
+            .map(|(from, to)| json!({"from": from, "to": to}))
+            .collect();
+        value["renamed_classes"] = json!(entries);
+    }
+    value
 }
 
 /// The public address of one route pattern.

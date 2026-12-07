@@ -8,7 +8,7 @@
 //! function, the typed client and the procedure paths.
 //!
 //! HOW: both need `protoc` (`PROTOC` env var, else `protoc` on PATH) — the
-//! same requirement as `foundation_agent_rpc`.
+//! same requirement as `foundation_ai_agentrpc`.
 
 use prost::Message;
 use prost_types::FileDescriptorSet;

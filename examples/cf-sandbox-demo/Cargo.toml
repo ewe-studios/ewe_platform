@@ -31,7 +31,7 @@ foundation_netio = { path = "../../backends/foundation_netio", default-features 
 foundation_ai = { path = "../../backends/foundation_ai", default-features = false }
 # The remote model catalog (`RemoteCatalog`) over that provider, and the
 # generated `AgentService` messages that the DO agent route encodes.
-foundation_agent_rpc = { path = "../../backends/foundation_agent_rpc", default-features = false, features = ["model"] }
+foundation_ai_agentrpc = { path = "../../backends/foundation_ai_agentrpc", default-features = false, features = ["model"] }
 # The message codec of the generated `AgentService` request and reply types.
 buffa = "0.9.2"
 # The static page of the example.

@@ -1,6 +1,6 @@
 ---
 feature: "The ai_agentrpc rename and the model runtime out of the sandbox"
-status: "pending"
+status: "in progress"
 priority: "high"
 model: "sonnet"
 phase: "1"
@@ -56,6 +56,32 @@ does not travel on `exec`.
 | T4 | Add `ai_agentrpc serve`: start `NativeHost` with a model source (`Gguf` from a file path, or an API provider), an endpoint and a token policy, with every value from the manifest or the environment. Today the binary exposes only `keys`. |
 | T5 | The capability report is the one channel. A caller reads `GetCapabilities` (`ModelKind::{Api,Gguf,Candle}`, `Device::{Cpu,Gpu,Metal}`) from `ai_agentrpc`; `SlaveInfo` gains no model field. |
 
+### Implementation order
+
+1. Rename the Cargo packages and executable. Update callers, package checks, and lock files.
+2. Preserve the protocol package and procedure paths so existing clients can still make calls.
+3. Route model calls to a separate Durable Object that uses the shared agent service.
+4. Remove the model driver and model client from the sandbox crate.
+5. Add the native serve command and exercise its configuration and capability report.
+
+Keep the existing Cloudflare class migrations. Add a class rename for the
+retired model class and for the separate agent proof. The mixed demo keeps
+its sandbox namespace and copies agent rows to the new object before serving.
+The source keeps its rows. A retired sandbox record reports a typed error
+and stays in storage.
+
+```mermaid
+flowchart LR
+    Client -->|SandboxService| SandboxDo
+    SandboxDo -->|SlaveService| Container
+    Client -->|AgentService| AgentDo
+    AgentDo --> Provider
+    Client -->|AgentService| NativeHost
+    NativeHost --> Catalog
+```
+
+The sandbox and model services have separate hosts.
+
 ## 4. Behaviour the tests must prove
 
 | # | Scenario | Given | When | Then |
@@ -65,7 +91,7 @@ does not travel on `exec`.
 | B3 | The model server reports what it can run | `ai_agentrpc serve` with one GGUF | the caller sends `GetCapabilities` | it answers `Gguf` on `Cpu` with the model name |
 | B4 | A DO hosts the model runtime | the Worker with the DO class | the caller creates an instance and starts a turn | the turn streams; no `exec` call is made |
 | B5 | The sandbox crate has no models | the `foundation_sandbox` dependency tree | a build runs | the tree has no `foundation_ai` edge and no model type |
-| B6 | The old name is gone | the workspace | a search runs | no `foundation_agent_rpc` path and no `agent-rpc` binary remains |
+| B6 | The old name is gone | the workspace | a search runs | no `foundation_ai_agentrpc` path and no `agent-rpc` binary remains |
 
 ## 5. Tests, drivers and oracles
 

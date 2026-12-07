@@ -127,4 +127,4 @@ The B3 check adds generated waiter actions and verifies the outcome count after 
 The check includes a restored in-flight batch and a stopped producer.
 The baseline retained one extra outcome after detach.
 The fix keeps outcomes for live callers. The Cargo regression check passes on Linux.
-[Linux test](https://github.com/ewe-studios/ewe_platform/actions/runs/47835826530/job/146695257082)
+[Linux regression and baseline](https://github.com/ewe-studios/ewe_platform/actions/runs/47840213202)

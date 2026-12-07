@@ -8,15 +8,13 @@
 use std::sync::Arc;
 
 use foundation_compact::SendWrapper;
-use foundation_context::Ctx;
 use futures::{Stream, StreamExt};
 use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
     port_error_from_text, CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm,
-    DoRecordStore, DoStorage, ModelBackend, ModelClient, ModelRequest, SandboxIndex,
-    ServiceBinding,
+    DoRecordStore, DoStorage, SandboxIndex,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
@@ -499,175 +497,5 @@ impl CloudflareHost {
             host_spawn: Some(Arc::new(WorkerHostSpawn::new(state))),
             config: Arc::new(config),
         })
-    }
-
-    /// The same host with the service binding of the model slave.
-    #[must_use]
-    pub fn with_service(mut self, service: Arc<dyn ServiceBinding>) -> Self {
-        self.service = Some(service);
-        self
-    }
-}
-
-/// The model client over the Worker's `OpenRouter` fetch or the `AI` binding.
-pub struct WorkerModelClient {
-    env: SendWrapper<worker::Env>,
-    ai_binding: String,
-    max_answer_bytes: usize,
-}
-
-impl WorkerModelClient {
-    /// A client over one Worker environment.
-    #[must_use]
-    pub fn new(env: worker::Env) -> Self {
-        Self {
-            env: SendWrapper::new(env),
-            ai_binding: "AI".to_string(),
-            max_answer_bytes: crate::shared::cloudflare::ModelConfig::default().max_answer_bytes,
-        }
-    }
-
-    /// The same client with another `AI` binding name.
-    #[must_use]
-    pub fn with_ai_binding(mut self, binding: impl Into<String>) -> Self {
-        self.ai_binding = binding.into();
-        self
-    }
-
-    /// The same client with the cap on one streamed answer.
-    #[must_use]
-    pub fn with_max_answer_bytes(mut self, max: usize) -> Self {
-        self.max_answer_bytes = max;
-        self
-    }
-}
-
-impl ModelClient for WorkerModelClient {
-    fn complete(&self, _ctx: Ctx, request: ModelRequest) -> BoxFuture<'_, SandboxResult<Vec<u8>>> {
-        Box::pin(SendWrapper::new(async move {
-            match request.backend {
-                ModelBackend::CloudflareAi { model } => {
-                    let ai = self
-                        .env
-                        .ai(&self.ai_binding)
-                        .map_err(worker_error("cloudflare ai binding"))?;
-                    let input = serde_json::json!({ "prompt": request.prompt });
-                    let output: serde_json::Value = ai
-                        .run(&model, input)
-                        .await
-                        .map_err(worker_error("cloudflare ai run"))?;
-                    let text = output
-                        .get("response")
-                        .and_then(serde_json::Value::as_str)
-                        .map_or_else(|| output.to_string(), str::to_string);
-                    Ok(text.into_bytes())
-                }
-                ModelBackend::OpenRouter { base_url, model } => {
-                    let Some(key) = request.api_key else {
-                        return Err(foundation_errstacks::ErrorTrace::new(
-                            SandboxError::HostNotConfigured,
-                        ));
-                    };
-                    let headers = worker::Headers::new();
-                    headers
-                        .set("content-type", "application/json")
-                        .map_err(worker_error("cloudflare model headers"))?;
-                    headers
-                        .set("authorization", &format!("Bearer {}", key.expose()))
-                        .map_err(worker_error("cloudflare model headers"))?;
-                    let body = serde_json::json!({
-                        "model": model,
-                        "messages": [{ "role": "user", "content": request.prompt }],
-                        "stream": true,
-                    });
-                    let init = worker::RequestInit::new();
-                    let mut init = init;
-                    init.with_method(worker::Method::Post);
-                    init.with_headers(headers);
-                    init.with_body(Some(JsValue::from_str(&body.to_string())));
-                    let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
-                    let worker_request = worker::Request::new_with_init(&url, &init)
-                        .map_err(worker_error("cloudflare model request"))?;
-                    let mut response = worker::Fetch::Request(worker_request)
-                        .send()
-                        .await
-                        .map_err(worker_error("cloudflare model send"))?;
-                    let status = response.status_code();
-                    if !(200..300).contains(&status) {
-                        return Err(foundation_errstacks::ErrorTrace::new(SandboxError::Rpc {
-                            code: "unavailable".to_string(),
-                            message: format!("the model API answered status {status}"),
-                        }));
-                    }
-                    let mut stream = response
-                        .stream()
-                        .map_err(worker_error("cloudflare model stream"))?;
-                    let mut buffer = Vec::new();
-                    let mut answer = Vec::new();
-                    let mut saw_event = false;
-                    while let Some(chunk) = stream.next().await {
-                        let chunk = chunk.map_err(worker_error("cloudflare model chunk"))?;
-                        buffer.extend_from_slice(&chunk);
-                        while let Some(end) = buffer.iter().position(|byte| *byte == b'\n') {
-                            let line = String::from_utf8_lossy(&buffer[..end]).trim().to_string();
-                            buffer.drain(..=end);
-                            if !line.starts_with("data:") {
-                                continue;
-                            }
-                            saw_event = true;
-                            if let Some(delta) = crate::shared::cloudflare::open_router_delta(&line)
-                            {
-                                if !crate::shared::cloudflare::push_answer(
-                                    &mut answer,
-                                    delta.as_bytes(),
-                                    self.max_answer_bytes,
-                                ) {
-                                    return Err(foundation_errstacks::ErrorTrace::new(
-                                        SandboxError::Rpc {
-                                            code: "resource_exhausted".to_string(),
-                                            message: format!(
-                                                "the answer is larger than the cap of {} bytes",
-                                                self.max_answer_bytes
-                                            ),
-                                        },
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                    if saw_event {
-                        return Ok(answer);
-                    }
-                    // The provider ignored `stream`; read the one JSON message.
-                    let value: serde_json::Value =
-                        serde_json::from_slice(&buffer).map_err(|error| {
-                            worker_error("cloudflare model json")(worker::Error::SerdeJsonError(
-                                error,
-                            ))
-                        })?;
-                    let text = value
-                        .get("choices")
-                        .and_then(|choices| choices.get(0))
-                        .and_then(|choice| choice.get("message"))
-                        .and_then(|message| message.get("content"))
-                        .and_then(serde_json::Value::as_str)
-                        .unwrap_or_default();
-                    if !crate::shared::cloudflare::push_answer(
-                        &mut answer,
-                        text.as_bytes(),
-                        self.max_answer_bytes,
-                    ) {
-                        return Err(foundation_errstacks::ErrorTrace::new(SandboxError::Rpc {
-                            code: "resource_exhausted".to_string(),
-                            message: format!(
-                                "the answer is larger than the cap of {} bytes",
-                                self.max_answer_bytes
-                            ),
-                        }));
-                    }
-                    Ok(answer)
-                }
-            }
-        }))
     }
 }
