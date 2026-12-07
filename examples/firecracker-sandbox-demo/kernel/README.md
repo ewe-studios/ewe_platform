@@ -41,11 +41,33 @@ sockets into the kernel. The sandbox driver supplies an uncompressed
 `newc` archive as its initial memory file system. The build also verifies
 support for gzip-compressed archives. [Pinned Firecracker configuration](https://github.com/firecracker-microvm/firecracker/blob/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/resources/guest_configs/microvm-kernel-ci-x86_64-6.1.config)
 
+## Source verification and compiler commands
+
+The build script checks these two input files before it extracts Linux or
+uses the Firecracker configuration.
+
+```sh
+printf '%s  %s\n' \
+  c29387aeee085fbcbd91236224b9df805063bac43615e75cea2c6b29604a5c73 linux-6.1.155.tar.xz \
+  391d8d498f89e56b391be5ea4a7501ebc44e6d094331ecaabdefed1da6b28a96 firecracker-x86_64-6.1.config \
+  | sha256sum --check --strict
+```
+
+After it prepares the configuration in the build directory, the script
+runs these compiler commands. It sets `source_dir` to the extracted Linux
+source and `build_dir` to the separate build directory.
+
+```sh
+make -C "$source_dir" "O=$build_dir" ARCH=x86_64 "CROSS_COMPILE=${CROSS_COMPILE:-}" olddefconfig
+make -C "$source_dir" "O=$build_dir" ARCH=x86_64 "CROSS_COMPILE=${CROSS_COMPILE:-}" \
+  -j "${JOBS:-$(nproc)}" vmlinux
+```
+
 ## Build check
 
 The Ubuntu 24.04 Linux cross build uses GCC 13.3.0 to produce Linux 6.1.155.
 The kernel is a static 64-bit x86-64 ELF executable.
-Both source checks and both artifact checks pass.
+Both source checks and both artifact checks pass. The build check verifies the kernel file and its resolved configuration.
 
 The `vmlinux` SHA-256 for this build is
 `f7b6b236a0d89b6135b70cd9b22852d5ee61a652638f550be7d56fad2190768a`.
