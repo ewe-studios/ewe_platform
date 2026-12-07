@@ -1004,7 +1004,7 @@ Two guests reach the internet and serve Python requests. Both listeners are remo
 
 The command and installer tests pass on Linux, macOS and Windows. Both Linux
 packages install twice and reuse the verified files. The Windows package reports
-a missing Linux endpoint with instructions. The macOS package proof is pending.
+a missing Linux endpoint with instructions. The local macOS package check passes.
 [Command tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523)
 [Package tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
 
@@ -1013,6 +1013,15 @@ prove the Cloudflare path. The native macOS libkrun guest and a Windows client
 connected to a Linux sandbox service also need runtime evidence.
 [Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127843)
 [Pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1567/checks)
+
+### macOS release archive check
+
+The package script passes on Apple Silicon with Rust 1.98.0 at `242f2922b`.
+The archive checksum passes. It contains one arm64 executable named `agent_sandbox`.
+Strict signature verification passes. The executable has the hypervisor entitlement.
+The first install extracts the static Linux arm64 guest. The second verifies and reuses it.
+Both runs report the available hypervisor, libkrun 1.19.8, and block device support.
+The later macOS guest boot uses the file descriptor repair and has its own runtime evidence.
 
 ### Firecracker release alignment
 
