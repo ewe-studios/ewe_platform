@@ -908,7 +908,7 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 - Linux prefers Firecracker. macOS prefers libkrun. The `krun` and `libkrun` names select the same driver.
 - The native executable is `agent_sandbox`. The Linux guest artifacts are `agent_sandbox-x86_64` and `agent_sandbox-aarch64`.
 - The Firecracker demo builds a Linux x86-64 host executable and an x86-64 static Linux guest.
-- The launch paths also accept the separate legacy executables.
+- The host, slave, libkrun runner, and network helper use the one `agent_sandbox` command.
 - The Linux runner checks the Firecracker kernel and image from a downloaded build artifact.
 - Linux kernel-based virtual machine (KVM) proof runs in [47843551219](https://github.com/ewe-studios/ewe_platform/actions/runs/47843551219).
 - The Linux libkrun check uses Fedora 44. It records the firmware library, the guest kernel version, and exit status.

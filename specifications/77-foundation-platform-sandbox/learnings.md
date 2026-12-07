@@ -2176,4 +2176,4 @@ A pending connection now reports that the write must wait. A closed connection s
 - Firecracker adds `slave` first after the kernel argument delimiter. This keeps the unified process as process identifier 1.
 - Network settings must precede the delimiter. The driver keeps the order of the operator's arguments for `/init`.
 - Firecracker uses the guest executable's digest to select its initramfs. The host executable can have a different processor or operating system.
-- The libkrun and Docker drivers supply `slave` to the unified guest binary. They keep the arguments of legacy binaries.
+- The libkrun and Docker drivers supply `slave` to the unified guest binary.

@@ -241,7 +241,7 @@ impl KrunLibrary {
         Ok(unsafe { get() })
     }
 
-    /// The one line of `sandbox-krun --probe`.
+    /// The one line of `agent_sandbox krun --probe`.
     ///
     /// # Errors
     /// [`LoadError::MissingSymbol`] when the library has no
@@ -383,15 +383,12 @@ impl KrunLibrary {
                     op: "encode the slave listen address",
                     message: "the address has a zero byte".to_string(),
                 })?;
-            let mut argv = Vec::with_capacity(4);
-            if crate::shared::host::is_unified_program(&config.slave_path) {
-                argv.push(c"slave".as_ptr());
-            }
-            argv.extend([
+            let argv = [
+                c"slave".as_ptr(),
                 LISTEN_FLAG.as_ptr(),
                 listen_address.as_ptr(),
                 std::ptr::null::<c_char>(),
-            ]);
+            ];
             // An explicit empty environment. `NULL` would copy the runner
             // environment into the guest (invariant I4).
             let envp = [std::ptr::null::<c_char>()];

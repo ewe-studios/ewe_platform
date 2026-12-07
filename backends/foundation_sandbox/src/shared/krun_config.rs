@@ -87,7 +87,7 @@ pub struct KrunRunnerConfig {
     pub lifeline_fd: Option<i32>,
 }
 
-/// The one line that `sandbox-krun --probe` prints.
+/// The one line that `agent_sandbox krun --probe` prints.
 ///
 /// The runner builds it; the driver reads it during the host check.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

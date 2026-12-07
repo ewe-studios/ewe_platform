@@ -1190,15 +1190,13 @@ description = "Build the sandbox command and sign the libkrun runner on macOS"
 run = """
 set -euo pipefail
 cargo build -p foundation_sandbox --profile uat --features cli,libkrun,libkrun-runner \
-  --bin agent_sandbox --bin sandbox-krun
+  --bin agent_sandbox
 cargo_target=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 mkdir -p target/sandbox
-for program in agent_sandbox sandbox-krun; do
-  cp "$cargo_target/uat/$program" "target/sandbox/$program"
-  if [ "$(uname -s)" = "Darwin" ]; then
-    codesign --entitlements backends/foundation_sandbox/hvf-entitlements.plist --force -s - "target/sandbox/$program"
-  fi
-done
+cp "$cargo_target/uat/agent_sandbox" target/sandbox/agent_sandbox
+if [ "$(uname -s)" = "Darwin" ]; then
+  codesign --entitlements backends/foundation_sandbox/hvf-entitlements.plist --force -s - target/sandbox/agent_sandbox
+fi
 """
 
 [tasks."sandbox:slave"]
@@ -1215,11 +1213,9 @@ mkdir -p target/sandbox
 for arch in x86_64 aarch64; do
   target="$arch-unknown-linux-musl"
   RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-    cargo build -p foundation_sandbox --bin agent_sandbox --bin agent-slave --profile agent \
+    cargo build -p foundation_sandbox --bin agent_sandbox --profile agent \
       --no-default-features --features slave,cli,control,firecracker --target "$target"
-  for program in agent_sandbox agent-slave; do
-    cp "$cargo_target/$target/agent/$program" "target/sandbox/$program-$arch"
-  done
+  cp "$cargo_target/$target/agent/agent_sandbox" "target/sandbox/agent_sandbox-$arch"
 done
 """
 

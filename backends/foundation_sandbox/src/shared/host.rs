@@ -94,11 +94,11 @@ pub struct HostConfig {
     pub state_dir: PathBuf,
     /// The directory for downloaded and built files.
     pub cache_dir: PathBuf,
-    /// The path of `agent-slave` for the guest architecture.
+    /// The path of the Linux `agent_sandbox` guest executable.
     pub slave_path: Option<PathBuf>,
     /// The path of the Firecracker program.
     pub firecracker_path: Option<PathBuf>,
-    /// The path of the `agent-fc-net` helper, which makes the private network
+    /// The path of `agent_sandbox` for the `fc_net` role, which makes the private network
     /// namespace and the TAP device of a Firecracker guest network (spec 92).
     pub firecracker_net_path: Option<PathBuf>,
     /// The path of the libkrun runner program.
@@ -499,20 +499,4 @@ pub trait GuestPower: Send + Sync + 'static {
     /// # Errors
     /// The operating system error of the reboot call.
     fn power_off(&self) -> std::io::Result<std::convert::Infallible>;
-}
-
-/// Identify the shipped unified binary names for host and guest launches.
-#[must_use]
-pub fn is_unified_program(path: &std::path::Path) -> bool {
-    matches!(
-        path.file_name().and_then(std::ffi::OsStr::to_str),
-        Some(
-            "agent_sandbox"
-                | "agent-sandbox"
-                | "agent_sandbox.exe"
-                | "agent-sandbox.exe"
-                | "agent_sandbox-x86_64"
-                | "agent_sandbox-aarch64"
-        )
-    )
 }

@@ -1,6 +1,6 @@
 //! The libkrun driver (feature 09).
 //!
-//! One `sandbox-krun` process is one microVM. The driver writes the runner
+//! One `agent_sandbox krun` process is one microVM. The driver writes the runner
 //! configuration, starts the runner, and returns a
 //! [`Substrate`](crate::shared::driver::Substrate) with the Unix domain socket
 //! that libkrun makes for the slave.
@@ -146,7 +146,7 @@ pub struct KrunPlan {
     pub run_dir: PathBuf,
     /// The private boot root, with the four empty directories.
     pub boot_root: PathBuf,
-    /// The `sandbox-krun` program.
+    /// The `agent_sandbox krun` program.
     pub runner: PathBuf,
     /// The full runner description, as written to `krun.json`.
     pub config: KrunRunnerConfig,
@@ -622,9 +622,13 @@ fn prepare_plan(
     let runner = resolve_program(
         &host,
         host.config.krun_runner_path.as_deref(),
-        "sandbox-krun",
+        "agent_sandbox krun",
     )?;
-    let slave = resolve_program(&host, host.config.slave_path.as_deref(), "agent-slave")?;
+    let slave = resolve_program(
+        &host,
+        host.config.slave_path.as_deref(),
+        "agent_sandbox guest",
+    )?;
     let run_dir = host.config.state_dir.join(id.as_str());
     let boot_root = run_dir.join("root");
 
@@ -751,10 +755,7 @@ fn resolve_program(
 /// Starts the runner process of one plan.
 fn spawn_runner(host: &SandboxHost, plan: &mut KrunPlan) -> SandboxResult<()> {
     let (extra_fds, lifeline) = make_lifeline()?;
-    let mut args = vec![plan.config_path().display().to_string()];
-    if crate::shared::host::is_unified_program(&plan.runner) {
-        args.insert(0, "krun".to_string());
-    }
+    let args = vec!["krun".to_string(), plan.config_path().display().to_string()];
     let spec = ProcessSpec {
         program: plan.runner.clone(),
         args,
@@ -1175,7 +1176,7 @@ async fn check_runner_signed(ctx: &Ctx, host: &SandboxHost, deadline: Instant) -
     }
 }
 
-/// Runs `sandbox-krun --probe` and reads its one JSON line.
+/// Runs `agent_sandbox krun --probe` and reads its one JSON line.
 async fn probe_library(
     ctx: &Ctx,
     host: &SandboxHost,
@@ -1186,10 +1187,7 @@ async fn probe_library(
         .krun_runner_path
         .clone()
         .ok_or_else(|| "no runner program configured".to_string())?;
-    let mut args = vec!["--probe".to_string()];
-    if crate::shared::host::is_unified_program(&runner) {
-        args.insert(0, "krun".to_string());
-    }
+    let mut args = vec!["krun".to_string(), "--probe".to_string()];
     if let Some(library) = &host.config.libkrun_path {
         args.push("--libkrun".to_string());
         args.push(library.display().to_string());
