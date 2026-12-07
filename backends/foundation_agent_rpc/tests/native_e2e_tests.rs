@@ -199,3 +199,5 @@ async fn native_enroll_mtls_create_stream_and_destroy() {
     drop(client);
     server.graceful_shutdown().expect("clean shutdown");
 }
+
+mod native_key_migration;

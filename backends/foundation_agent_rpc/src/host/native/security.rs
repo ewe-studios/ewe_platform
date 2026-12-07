@@ -9,7 +9,7 @@
 //! `server_identity`, and [`NativeSecurityParts`] (the TLS identity, the trust
 //! store, the enrollment service and the client-auth provider).
 //!
-//! HOW: each key is read from its environment override or its file. The CA
+//! The host reads each operator override or opens its state directory record. The CA
 //! certificate and the server certificate are made from the operator keys and
 //! written to the state directory. The client-certificate check reads the
 //! in-memory trust index only; it does no Input/Output (I/O).
@@ -19,11 +19,15 @@ use std::path::Path;
 use std::sync::Arc;
 
 use foundation_auth::client_auth::{AccessPolicy, AnyOf, ClientAuth, MtlsAuth, SignedSecretAuth};
+use foundation_auth::keystore::{
+    FsKeyStore, KeyId, KeyMaterial, KeyProtection, KeyStore, KeyStoreError,
+};
 use foundation_auth::pki::{CaKey, CertificateAuthority, PkiError, ServerIdentity, CA_CERT_FILE};
 use foundation_auth::secret::{
     SecretDomain, SecretIssuer, SecretVerifier, SigningKey, VerifyPolicy,
 };
 use foundation_auth::trust::TrustedClients;
+use foundation_compact::crypto::SecureBytes;
 use foundation_compact::Duration;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
@@ -64,6 +68,13 @@ fn pki_error(error: &PkiError) -> ErrorTrace<AgentRpcError> {
     AgentRpcError::Config(format!("certificate authority: {error}")).into()
 }
 
+fn environment_key(config: &OperatorKeyConfig) -> Option<(&str, std::ffi::OsString)> {
+    let var = config.env_var.as_deref()?;
+    std::env::var_os(var)
+        .filter(|value| !value.is_empty())
+        .map(|value| (var, value))
+}
+
 /// Read one operator key.
 ///
 /// The environment override comes first: an inline Privacy-Enhanced Mail (PEM)
@@ -71,15 +82,13 @@ fn pki_error(error: &PkiError) -> ErrorTrace<AgentRpcError> {
 /// host never substitutes another key. Otherwise the file is read. A missing
 /// key gives an error that names `make_command`.
 fn read_key(config: &OperatorKeyConfig, role: &str, make_command: &str) -> AgentRpcResult<String> {
-    if let Some(var) = &config.env_var {
-        if let Some(value) = std::env::var_os(var).filter(|value| !value.is_empty()) {
-            let value = value.to_string_lossy().into_owned();
-            if value.trim_start().starts_with("-----BEGIN") {
-                return Ok(value);
-            }
-            return std::fs::read_to_string(value.trim())
-                .map_err(|error| config_error(format!("{role} key from ${var}: {error}")));
+    if let Some((var, value)) = environment_key(config) {
+        let value = value.to_string_lossy().into_owned();
+        if value.trim_start().starts_with("-----BEGIN") {
+            return Ok(value);
         }
+        return std::fs::read_to_string(value.trim())
+            .map_err(|error| config_error(format!("{role} key from ${var}: {error}")));
     }
     match std::fs::read_to_string(&config.path) {
         Ok(pem) => Ok(pem),
@@ -94,63 +103,163 @@ fn read_key(config: &OperatorKeyConfig, role: &str, make_command: &str) -> Agent
     }
 }
 
-/// Load the bootstrap signing key, the CA key and the server key.
+fn key_store_error(error: &KeyStoreError) -> ErrorTrace<AgentRpcError> {
+    config_error(format!("the server key store: {error}"))
+}
+
+struct OperatorKeyLoader<'a> {
+    config: &'a NativeHostConfig,
+    ctx: &'a Ctx,
+    store: Arc<FsKeyStore>,
+    material: Option<KeyMaterial>,
+}
+
+impl OperatorKeyLoader<'_> {
+    async fn open(
+        &mut self,
+        name: &str,
+        source: &OperatorKeyConfig,
+        explicit_file: bool,
+    ) -> AgentRpcResult<Option<SecureBytes>> {
+        if explicit_file || environment_key(source).is_some() {
+            return Ok(None);
+        }
+        let id = KeyId::new(name).map_err(|error| key_store_error(&error))?;
+        let Some(record) = self
+            .store
+            .stored_record(&id)
+            .await
+            .map_err(|error| key_store_error(&error))?
+        else {
+            return Ok(None);
+        };
+        let material = match &mut self.material {
+            Some(material) => material,
+            slot @ None => {
+                let env = self
+                    .ctx
+                    .require_env()
+                    .map_err(|error| config_error(error.to_string()))?;
+                let sealer = crate::keys::select_native_kek(
+                    self.config.kek.as_ref(),
+                    &env,
+                    self.ctx.clock(),
+                )
+                .await
+                .map_err(|error| key_store_error(&error))?;
+                slot.insert(KeyMaterial::new(
+                    Arc::clone(&self.store) as Arc<dyn KeyStore>,
+                    KeyProtection::new(sealer),
+                    self.ctx.clone(),
+                ))
+            }
+        };
+        material
+            .open_private(&record)
+            .await
+            .map(Some)
+            .map_err(|error| key_store_error(&error))
+    }
+
+    async fn pki_key(
+        &mut self,
+        name: &str,
+        role: &str,
+        source: &OperatorKeyConfig,
+        explicit_file: bool,
+    ) -> AgentRpcResult<CaKey> {
+        if let Some(key) = self.open(name, source, explicit_file).await? {
+            let pem = std::str::from_utf8(&key)
+                .map_err(|error| config_error(format!("{role} private key: {error}")))?;
+            return CaKey::from_pem(pem).map_err(|error| pki_error(&error));
+        }
+        read_pki_key(source, role)
+    }
+}
+
+fn read_pki_key(source: &OperatorKeyConfig, role: &str) -> AgentRpcResult<CaKey> {
+    let make = format!(
+        "openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out {}",
+        source.path.display()
+    );
+    let pem = read_key(source, role, &make)?;
+    CaKey::from_pem(&pem).map_err(|error| {
+        config_error(format!(
+            "{role} key {}: {error}; make a new one with `{make}`",
+            source.path.display()
+        ))
+    })
+}
+
+fn read_signing_key(source: &OperatorKeyConfig) -> AgentRpcResult<SigningKey> {
+    let make = format!(
+        "openssl genpkey -algorithm ED25519 -out {}",
+        source.path.display()
+    );
+    let pem = read_key(source, "bootstrap signing", &make)?;
+    SigningKey::from_pkcs8_pem(&pem, None).map_err(|error| {
+        config_error(format!(
+            "bootstrap signing key {}: {error}; make a new one with `{make}`",
+            source.path.display()
+        ))
+    })
+}
+
+/// Read the operator keys from their original file and environment sources.
 ///
 /// # Errors
-/// [`AgentRpcError::Config`] when a key is missing or does not parse. The
-/// message names the `ssh-keygen` or `openssl` command that makes the key.
+/// Returns a configuration error when a key is absent or invalid.
 pub fn load_operator_keys(config: &NativeHostConfig) -> AgentRpcResult<OperatorKeys> {
-    let signing_source = config.signing_key_source();
-    let signing_pem = read_key(
-        &signing_source,
-        "bootstrap signing",
-        &format!(
-            "openssl genpkey -algorithm ED25519 -out {}",
-            signing_source.path.display()
-        ),
-    )?;
-    let signing = SigningKey::from_pkcs8_pem(&signing_pem, None).map_err(|error| {
-        config_error(format!(
-            "bootstrap signing key {}: {error}; make a new one with `openssl genpkey -algorithm ED25519 -out {}`",
-            signing_source.path.display(),
-            signing_source.path.display()
-        ))
-    })?;
+    Ok(OperatorKeys {
+        signing: read_signing_key(&config.signing_key_source())?,
+        ca: read_pki_key(&config.ca_key_source(), "certificate authority")?,
+        server: read_pki_key(&config.server_key_source(), "server")?,
+    })
+}
 
-    let ca_source = config.ca_key_source();
-    let ca_pem = read_key(
-        &ca_source,
-        "certificate authority",
-        &format!(
-            "openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out {}",
-            ca_source.path.display()
-        ),
-    )?;
-    let ca = CaKey::from_pem(&ca_pem).map_err(|error| {
-        config_error(format!(
-            "certificate authority key {}: {error}; make a new one with `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out {}`",
-            ca_source.path.display(),
-            ca_source.path.display()
-        ))
-    })?;
+/// Load the private keys for signing and for both TLS listeners.
+///
+/// # Errors
+/// Returns a configuration error when a key or its encryption key is absent or invalid.
+pub(crate) async fn load_configured_operator_keys(
+    config: &NativeHostConfig,
+    ctx: &Ctx,
+) -> AgentRpcResult<OperatorKeys> {
+    let mut loader = OperatorKeyLoader {
+        config,
+        ctx,
+        store: Arc::new(FsKeyStore::new(&config.state_dir)),
+        material: None,
+    };
 
-    let server_source = config.server_key_source();
-    let server_pem = read_key(
-        &server_source,
-        "server",
-        &format!(
-            "openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out {}",
-            server_source.path.display()
-        ),
-    )?;
-    let server = CaKey::from_pem(&server_pem).map_err(|error| {
-        config_error(format!(
-            "server key {}: {error}; make a new one with `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out {}`",
-            server_source.path.display(),
-            server_source.path.display()
-        ))
-    })?;
+    let source = config.signing_key_source();
+    let signing = if let Some(bytes) = loader
+        .open(KeyId::SECRET_SIGNING, &source, config.signing_key.is_some())
+        .await?
+    {
+        // The legacy issuer did not set a key identifier.
+        SigningKey::from_pkcs8_der(&bytes, None)
+            .map_err(|error| config_error(format!("bootstrap signing key: {error}")))?
+    } else {
+        read_signing_key(&source)?
+    };
 
+    let ca = loader
+        .pki_key(
+            KeyId::CA,
+            "certificate authority",
+            &config.ca_key_source(),
+            config.ca_key.is_some(),
+        )
+        .await?;
+    let server = loader
+        .pki_key(
+            KeyId::SERVER_IDENTITY,
+            "server",
+            &config.server_key_source(),
+            config.server_key.is_some(),
+        )
+        .await?;
     Ok(OperatorKeys {
         signing,
         ca,

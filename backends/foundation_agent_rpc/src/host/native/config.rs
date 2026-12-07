@@ -180,6 +180,8 @@ pub struct NativeHostConfig {
     /// The server key source. `None`: [`SERVER_KEY_FILE`] in `state_dir`,
     /// overridable by [`SERVER_KEY_ENV`].
     pub server_key: Option<OperatorKeyConfig>,
+    /// The key encryption key source for the sealed records in the state directory.
+    pub kek: Option<crate::keys::KekConfig>,
     /// Workers in the valtron pool. Default 16: at least 8, as LEARNINGS 01
     /// task T6 says.
     pub workers: usize,
@@ -209,6 +211,7 @@ impl std::fmt::Debug for NativeHostConfig {
             .field("signing_key", &self.signing_key)
             .field("ca_key", &self.ca_key)
             .field("server_key", &self.server_key)
+            .field("kek", &self.kek)
             .field("workers", &self.workers)
             .field("shutdown_grace", &self.shutdown_grace)
             .finish_non_exhaustive()
@@ -243,6 +246,7 @@ impl Default for NativeHostConfig {
             signing_key: None,
             ca_key: None,
             server_key: None,
+            kek: None,
             workers: 16,
             shutdown_grace: Duration::from_secs(30),
         }
