@@ -31,6 +31,9 @@ The link opens on an explicit request for `--network host`.
 Its outbound setting excludes private and link-local networks.
 Existing configured relays can reach a particular host service.
 The no-network mode starts no link, resolver, or published listener.
+Set `--dns IP` on `create` or `run` to select a resolver that the host can reach.
+Use an IPv4 address for Firecracker. The flag replaces the default resolver list.
+Initial preparation and preparation after attachment select the resolver in the same way.
 
 Test the guest path with DNS, TCP, and HTTPS calls.
 Check two simultaneous DNS queries from different sockets. Send the replies in reverse order.

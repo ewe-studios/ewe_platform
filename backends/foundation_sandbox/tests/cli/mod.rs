@@ -38,6 +38,8 @@ fn create_and_run_parse_published_ports() {
             command,
             "--network",
             "host",
+            "--dns",
+            "127.0.0.53",
             "--publish",
             "127.0.0.1:8160:8080",
             "--publish",
@@ -52,6 +54,7 @@ fn create_and_run_parse_published_ports() {
             SandboxCommand::Run(args) => args.spec,
             _ => panic!("the command uses a sandbox spec"),
         };
+        assert_eq!(spec.dns, Some(std::net::IpAddr::from([127, 0, 0, 53])));
         assert_eq!(spec.publish, ["127.0.0.1:8160:8080", "127.0.0.1:8161:8080"]);
     }
 }

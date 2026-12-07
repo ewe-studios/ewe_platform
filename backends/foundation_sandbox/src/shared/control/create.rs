@@ -1270,12 +1270,7 @@ async fn prepare(
         workdir: spec.effective_workdir().to_string(),
         env: spec.env.clone(),
         mounts,
-        dns: match spec.network {
-            NetworkMode::Host => substrate
-                .dns_proxy()
-                .map_or_else(|| spec.dns.clone(), |address| vec![address.to_string()]),
-            NetworkMode::None => Vec::new(),
-        },
+        dns: guest_dns(&spec, substrate.as_ref()),
         limits: slave_limits(&spec.limits),
     };
     let cancel_guard = Arc::clone(&task.guard);
@@ -1382,6 +1377,15 @@ async fn fail_without_kill(task: CreateTask, error: SandboxError) -> (CreateTask
         task.next(CreateState::Done),
         TaskStatus::Ready(Err(error.into())),
     )
+}
+
+pub(super) fn guest_dns(spec: &SandboxSpec, substrate: &dyn SubstrateHandle) -> Vec<String> {
+    match spec.network {
+        NetworkMode::Host => substrate
+            .dns_proxy()
+            .map_or_else(|| spec.dns.clone(), |address| vec![address.to_string()]),
+        NetworkMode::None => Vec::new(),
+    }
 }
 
 /// The `Prepare` limits of one spec.
