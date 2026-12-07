@@ -91,15 +91,36 @@ build_guest_artifacts() {
     debugfs -R 'cat /opt/firecracker-demo/server.py' "$out/rootfs.ext4" | cmp - "$demo_dir/server.py"
     printf 'The ext4 image contains the Python binary, certificate bundle, and service source.\n'
 
-    "$demo_dir/kernel/build.sh" "$out"
+    if [[ ${EWE_DEMO_NAMED_KERNEL:-0} == 1 ]]; then
+        bash "$demo_dir/kernel/build-named.sh" "$out/agent_sandbox" "$out/cache" "$work/kernel-recipe"
+        printf 'FROM image:%s\nKERNEL packet-capture\n' "$image_key" > "$work/Sandboxfile"
+        named_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$cache" "$out/agent_sandbox" image build \
+            --file "$work/Sandboxfile" --size-mib "$DEMO_IMAGE_SIZE_MIB" "$work")
+        [[ "$named_key" =~ ^[a-f0-9]{32}$ ]]
+        mkdir -p -- "$out/cache/images/store/$named_key"
+        named_store="$out/cache/images/store/$named_key"
+        sudo cp --sparse=always -- "$cache/images/store/$named_key/rootfs.ext4" "$named_store/rootfs.ext4"
+        sudo cp -- "$cache/images/store/$named_key/manifest.json" "$named_store/manifest.json"
+        sudo chown "$(id -u):$(id -g)" "$named_store/"*
+        jq -e '.kernel == "packet-capture"' "$named_store/manifest.json"
+        printf '%s\n' "$named_key" > "$out/named-image-key"
+        rm -- "$out/rootfs.ext4"
+    else
+        "$demo_dir/kernel/build.sh" "$out"
+    fi
 }
 
 if [[ -n "${EWE_DEMO_REUSE_GUESTS:-}" ]]; then
     prior=$(cd -- "$EWE_DEMO_REUSE_GUESTS" && pwd)
     (cd -- "$prior" && sha256sum --strict --check SHA256SUMS)
-    for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do
-        cp --sparse=always -- "$prior/$file" "$out/$file"
-    done
+    if [[ -f "$prior/named-image-key" ]]; then
+        cp -R --sparse=always -- "$prior/cache" "$out/cache"
+        cp -- "$prior/named-image-key" "$out/named-image-key"
+    else
+        for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do
+            cp --sparse=always -- "$prior/$file" "$out/$file"
+        done
+    fi
     printf 'Reused the verified guest image and kernel. The current host command will use those files.\n'
 else
     build_guest_artifacts
@@ -107,6 +128,11 @@ fi
 
 (
     cd -- "$out"
-    sha256sum "${programs[@]}" rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
+    if [[ -f named-image-key ]]; then
+        sha256sum "${programs[@]}" named-image-key > SHA256SUMS
+        find cache -type f -print0 | sort -z | xargs -0 sha256sum >> SHA256SUMS
+    else
+        sha256sum "${programs[@]}" rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
+    fi
     sha256sum --strict --check SHA256SUMS
 )

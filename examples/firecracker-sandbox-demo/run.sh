@@ -36,6 +36,22 @@ fi
 work=$(mktemp -d /tmp/ewe-fc-run.XXXXXX)
 export EWE_SANDBOX_STATE_DIR="$work/state"
 export EWE_SANDBOX_CACHE_DIR="$work/cache"
+root_args=(--rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux")
+kernel_release_file="$out/kernel-release"
+kernel_checksum=
+if [[ -f "$out/named-image-key" ]]; then
+    read -r named_image < "$out/named-image-key"
+    [[ "$named_image" =~ ^[a-f0-9]{32}$ ]]
+    cp -R --sparse=always -- "$out/cache" "$EWE_SANDBOX_CACHE_DIR"
+    name_dir="$EWE_SANDBOX_CACHE_DIR/kernel-build"
+    kernel_key=$(cat "$name_dir/tags/packet-capture")
+    [[ "$kernel_key" =~ ^[a-f0-9]{64}$ ]]
+    kernel_entry="$name_dir/entries/$kernel_key"
+    kernel_checksum=$(sha256sum "$kernel_entry/vmlinux" | cut -d ' ' -f 1)
+    kernel_release_file="$kernel_entry/kernel-release"
+    jq -e --arg sha "$kernel_checksum" '.kernel_sha256 == $sha' "$kernel_entry/build.json"
+    root_args=(--image-key "$named_image")
+fi
 address="unix:$work/control.sock"
 server_pid=
 first_id=
@@ -127,16 +143,20 @@ done
 test -S "$work/control.sock"
 
 first_id=$(sandbox create --connect "$address" --driver firecracker \
-    --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host --dns "$dns" \
+    "${root_args[@]}" --network host --dns "$dns" \
     --publish "127.0.0.1:$DEMO_FIRST_PORT:$DEMO_GUEST_PORT")
 second_id=$(sandbox create --connect "$address" --driver firecracker \
-    --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host --dns "$dns" \
+    "${root_args[@]}" --network host --dns "$dns" \
     --publish "127.0.0.1:$DEMO_SECOND_PORT:$DEMO_GUEST_PORT")
 [[ "$first_id" =~ ^[a-f0-9]{12}$ && "$second_id" =~ ^[a-f0-9]{12}$ && "$first_id" != "$second_id" ]]
 printf 'Started two independent guests, %s and %s.\n' "$first_id" "$second_id"
 
-read -r expected_kernel < "$out/kernel-release"
+read -r expected_kernel < "$kernel_release_file"
 for id in "$first_id" "$second_id"; do
+    if [[ -n "$kernel_checksum" ]]; then
+        test "$(cat "$EWE_SANDBOX_STATE_DIR/$id/kernel.sha256")" = "$kernel_checksum"
+        printf 'Guest %s selected verified kernel %s.\n' "$id" "$kernel_checksum"
+    fi
     release=$(sandbox exec --connect "$address" "$id" -- /usr/bin/uname -r </dev/null)
     if [[ "$release" != "$expected_kernel" ]]; then
         printf 'Guest %s reports Linux %s. Expected %s.\n' "$id" "$release" "$expected_kernel" >&2

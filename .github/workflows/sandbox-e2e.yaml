@@ -516,6 +516,7 @@ jobs:
 
       - name: Build kernel and Python guest image
         env:
+          EWE_DEMO_NAMED_KERNEL: "1"
           EWE_DEMO_REUSE_GUESTS: ${{ inputs.demo_reuse_run != '' && format('{0}/firecracker-demo-prior', runner.temp) || '' }}
         run: examples/firecracker-sandbox-demo/build.sh --source "$RUNNER_TEMP/firecracker-demo-built"
 

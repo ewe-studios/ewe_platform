@@ -103,6 +103,9 @@ pub enum SandboxCommand {
     /// Manage the local sandbox images (feature 13).
     #[cfg(feature = "images")]
     Image(ImageArgs),
+    /// Build and register a Firecracker kernel on this host.
+    #[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+    Kernel(KernelArgs),
 }
 
 /// The options of a sandbox request.
@@ -123,7 +126,7 @@ pub struct SpecArgs {
     /// A Linux kernel file on the control plane host.
     #[arg(long, conflicts_with = "kernel_name")]
     pub kernel: Option<PathBuf>,
-    /// The name of a pinned Linux kernel.
+    /// The name of a pinned or locally built Linux kernel.
     #[arg(long)]
     pub kernel_name: Option<String>,
     /// The number of virtual CPUs.
@@ -358,6 +361,69 @@ pub struct ImageBuildArgs {
     pub context: PathBuf,
 }
 
+/// The Firecracker kernel commands.
+#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+#[derive(Debug, Args)]
+pub struct KernelArgs {
+    #[command(subcommand)]
+    command: KernelCommand,
+}
+
+#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+#[derive(Debug, Subcommand)]
+enum KernelCommand {
+    /// Build a Kernelfile and publish a local tag.
+    Build {
+        /// The recipe path.
+        #[arg(short, long, default_value = "Kernelfile")]
+        file: PathBuf,
+        /// The name to use in the Sandboxfile.
+        #[arg(long)]
+        tag: String,
+        /// The number of parallel make jobs.
+        #[arg(short = 'j', long)]
+        jobs: Option<usize>,
+    },
+}
+
+#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
+    use crate::native::artifacts::{kernelfile::KernelBuildOptions, ArtifactStore};
+
+    let KernelCommand::Build { file, tag, jobs } = args.command;
+    let host = match SandboxHost::from_ctx(&ctx) {
+        Ok(host) => host,
+        Err(error) => return failure(&error),
+    };
+    let path = match std::env::var("PATH") {
+        Ok(path) => path,
+        Err(error) => return usage(&format!("cannot read PATH: {error}")),
+    };
+    let jobs = jobs.unwrap_or_else(|| {
+        std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+    });
+    let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone());
+    match block_on_future(async move {
+        store
+            .build_kernel(
+                KernelBuildOptions {
+                    file,
+                    tag,
+                    path,
+                    jobs,
+                },
+                &host,
+            )
+            .await
+    }) {
+        Ok((path, record)) => {
+            println!("{}  {}", record.kernel_sha256, path.display());
+            0
+        }
+        Err(error) => failure(&error),
+    }
+}
+
 /// Runs one sub-command and returns its exit code.
 #[must_use]
 pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
@@ -387,6 +453,8 @@ pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         SandboxCommand::Doctor(args) => doctor_command(ctx, args),
         #[cfg(feature = "images")]
         SandboxCommand::Image(args) => image_command(ctx, args),
+        #[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+        SandboxCommand::Kernel(args) => kernel_command(ctx, args),
     }
 }
 
