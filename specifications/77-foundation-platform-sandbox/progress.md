@@ -880,3 +880,16 @@ closed by decisions D15 and D17: a signed secret or Cloudflare's own mTLS, throu
 
 Decision D9: no issue is filed while the spec is in review. Feature 06, section 6.10, has
 the list to file when the owner approves.
+
+## Firecracker command-line demo
+
+The [runnable demo](../../examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
+It installs Python and compiles a pinned Linux kernel. The build job uploads both files with their digests.
+A separate Kernel-based Virtual Machine (KVM) job downloads and verifies the artifact before it boots two guests.
+Both guests report Linux 6.1.155 and Python 3.12.3. Both run a file round-trip and reach a public secure endpoint.
+The host receives both Python service replies while both services run.
+The second service still responds after the first guest stops. Both listeners and run directories are removed.
+The diagnostic job reuses the verified kernel and guest image and compiles the current sandbox programs.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/artifacts/16060162372)
+[Clean build and runtime run](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113)

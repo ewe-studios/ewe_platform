@@ -19,7 +19,7 @@ The demo table matches the names and states of all six buttons. [Issue 1366](htt
 
 | Item | Next proof |
 | --- | --- |
-| Firecracker example, commit `30e924c34` | The hosted Linux example passes. [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47804407120/job/146578467011) |
+| Firecracker command-line demo, commit `af4e4543c` | Both guests pass the hosted runtime checks. [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907) |
 | Agent feature combinations | Compile the agent service with its optional model dependency disabled. [Issue 1560](https://github.com/ewe-studios/ewe_platform/issues/1560) |
 | Sandbox feature combinations | Identify why the Linux runner terminates Clippy with signal 9. [Issue 1561](https://github.com/ewe-studios/ewe_platform/issues/1561) |
 | Key service emulators | Verify workflow selection when a change touches only a provider crate. [Issue 1562](https://github.com/ewe-studios/ewe_platform/issues/1562) |
@@ -35,6 +35,23 @@ The two-guest command-line example replaces the earlier fixture-based example.
 The build job makes and uploads the image and kernel. The Linux runtime job downloads and verifies them.
 The runnable proof checks both Python services, guest Internet access, and independent cleanup.
 
-The full hosted run checks the build and the two guests.
-It replaces the earlier build-only run and includes the same image checks.
-[Two-job Firecracker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47812754581)
+The first two-job run builds a 536870912-byte ext4 image from an empty directory.
+The build installs Python 3.12.3 and Ubuntu certificate package 20240203.
+The runtime verifies the download and boots Linux 6.1.155 in both guests.
+Both guests pass the Python file check, domain lookup, public certificate check, and Hypertext Transfer Protocol (HTTP) response check.
+Host requests to the published ports fail during the TCP handshake.
+TCP means Transmission Control Protocol.
+[Two-job run](https://github.com/ewe-studios/ewe_platform/actions/runs/47815196750)
+[Verified build artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47815196750/artifacts/16059731429)
+
+The relay fix waits for the guest TCP handshake before sending data.
+The runtime also checks each server inside its guest before testing its published port.
+The diagnostic run uses the image and kernel from the verified build and compiles the current sandbox programs.
+[Diagnostic run](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002)
+
+The diagnostic verifies the artifact and passes all two-guest runtime checks.
+Both services reply from both the guest and the host. The second service survives the first stop.
+Both guests stop cleanly. Their published ports and run directories are gone.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Diagnostic artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/artifacts/16060162372)
+[Clean build and runtime run](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113)

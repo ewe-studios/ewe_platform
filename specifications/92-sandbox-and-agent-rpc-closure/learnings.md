@@ -987,3 +987,11 @@ This lets the host open a separate Transmission Control Protocol (TCP) connectio
 A Firecracker guest must use the link address as its name resolver.
 The host forwards name queries to the selected upstream server.
 The slave receives the link address when it prepares the guest root.
+
+## Firecracker command-line demo
+
+The [demo](../../examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
+The Transmission Control Protocol (TCP) relay must wait for the guest handshake before it sends data.
+A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
