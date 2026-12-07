@@ -394,7 +394,11 @@ jobs:
           npm install -g "wrangler@${version}"
           build=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['worker_build_version'])")
           cargo install worker-build --version "${build}"
-          wrangler --version
+          wrangler_bin="$(npm prefix -g)/bin/wrangler"
+          actual_version="$("$wrangler_bin" --version | tail -n 1)"
+          test "$actual_version" = "$version"
+          printf 'WRANGLER_BIN=%s\n' "$wrangler_bin" >> "$GITHUB_ENV"
+          printf 'Wrangler %s\n' "$actual_version"
           worker-build --version
 
       - name: Install mise

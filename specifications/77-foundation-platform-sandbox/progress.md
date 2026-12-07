@@ -987,3 +987,8 @@ The Worker release build succeeds after the duration parser returns the sandbox 
 The native stream deadline test also passes in this run.
 The local Worker starts. Its agent capability test stops on a gzip response.
 [Worker build and test job](https://github.com/ewe-studios/ewe_platform/actions/runs/47860370792/job/146772535670)
+
+The Cloudflare product suite runs the unified guest as process identifier 1.
+The route, shell, JSON stream, and separate missing-guest checks pass.
+The local runtime still skips the full acceptance case under issue #1526.
+[Cloudflare product job](https://github.com/ewe-studios/ewe_platform/actions/runs/47865956688/job/146792231971)
