@@ -1,0 +1,85 @@
+---
+feature: "One sandbox command for host and guest"
+status: "in-progress"
+priority: "high"
+depends_on: ["06-programs-rpc-provider", "09-libkrun-driver"]
+crates: ["foundation_sandbox"]
+---
+
+# Feature 19. One sandbox command for host and guest
+
+The owner approves the feature and its implementation on December 7.
+
+## Glossary
+
+- The host runs the command that creates a sandbox.
+- The guest runs programs inside the sandbox.
+- A driver starts the guest using a host runtime.
+- Kernel-based Virtual Machine (KVM) provides hardware virtualization on Linux.
+- A target identifies the operating system and processor for an executable.
+
+## User story
+
+An operator installs the sandbox tools with `agent_sandbox install`.
+The operator uses the same command name on Linux, macOS, and Windows.
+Each target gets its own executable.
+The host creates a guest. Guest startup invokes the Linux build as `agent_sandbox slave`.
+
+```mermaid
+sequenceDiagram
+    participant Operator
+    participant Host as Host agent_sandbox
+    participant Driver
+    participant Guest as Linux guest
+    Operator->>Host: install
+    Host-->>Operator: Report installed tools and host capability
+    Operator->>Host: create or run
+    Host->>Driver: Start guest using selected driver
+    Driver->>Guest: Start agent_sandbox slave
+    Operator->>Host: exec
+    Host->>Guest: Run command
+    Guest-->>Operator: Return output through host
+```
+
+The host selects the driver. The guest agent serves commands after boot.
+
+## Command contract
+
+1. Publish `agent_sandbox` as the command name. Preserve the existing `agent-sandbox` spelling for callers.
+2. Define `install`, `slave`, `krun`, and `fc_net` in Clap alongside the existing host commands.
+3. Parse the role before starting worker threads. Help and argument errors must work without virtualization.
+4. For host commands that need Valtron, use `#[valtron]` and the same context for host services and the executor.
+5. Preserve command output, exit codes, explicit driver selection, and existing remote connections.
+6. For `slave`, block the child-exit signal before starting threads. Preserve guest initialization and the unpack child path.
+7. For `krun`, run the libkrun guest in a child process. Preserve its probe mode and macOS signing requirements.
+8. For `fc_net`, run the Linux network helper in a child process. Preserve inherited descriptors and Firecracker arguments.
+9. Select Firecracker by default on Linux. Select libkrun by default on macOS. Accept both `--driver krun` and the existing `libkrun` spelling.
+10. Report the selected driver's missing requirements. Preserve explicit alternate drivers and remote service use on Windows.
+11. Update boot images, driver launches, packages, and examples to use the new command and role.
+12. Keep the guest build static and specific to its processor. Include only the dependencies the guest needs.
+
+## Installation
+
+Install the tools on the machine where the runtime executes. Check the operating system and processor before selecting artifacts.
+Verify downloads against pinned checksums before activating them. Preserve a working installation if an update fails.
+A second install must recognize valid files. Host discovery must find the installation without manual path settings.
+
+On Linux, check KVM access, the network device, and namespace support for Firecracker.
+Install its matching release, the Linux guest executable, and the system tools required by the selected operation.
+Cover the image and kernel build prerequisites used by the Firecracker example.
+On macOS, install and verify the native libkrun runtime and the signed host executable.
+On Windows, check the selected supported runtime or configured Linux host. Report any missing execution host and the next setup step.
+Use the existing installer and artifact code where it meets these requirements.
+
+## Acceptance scenarios
+
+- Given a Linux host with KVM, when the operator installs and runs the demo, then two Firecracker guests serve distinct replies.
+- Given a macOS host, when the operator creates a guest, then libkrun starts the Linux guest agent.
+- Given a Linux host with libkrun, when the operator selects `--driver krun`, then that driver boots the guest.
+- Given a Windows client, when the operator checks or installs its runtime, then the result identifies the actual execution host.
+- Given a guest, when it starts `agent_sandbox slave`, then it serves a command and collects the child exit status.
+- Given a missing host capability, when installation finishes, then its report identifies the missing requirement.
+- Given a corrupt download, when the operator retries installation, then the previous installation still works.
+- Given either public command spelling, when the operator requests help, then Clap lists the same host and guest roles.
+
+Record executable paths, target architectures, test names, and test results. Record any missing platform proof in the specification progress file.
