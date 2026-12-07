@@ -22,7 +22,10 @@ use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx};
 use foundation_context::Ctx;
 use foundation_core::valtron::{execute, StreamIteratorExt};
 use foundation_errstacks::ErrorTrace;
+use foundation_netio::http::NativeHttpClient;
 use foundation_netio::shared::client::request_task::HttpExchange;
+use foundation_netio::shared::client::{ClientConfig, HttpClient};
+use foundation_netio::shared::http::timeout::{TimeoutCalculator, TimeoutConfig};
 use foundation_netio::shared::http::{SimpleHeader, SimpleMethod};
 use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
 use foundation_sandbox::native::connect::ConnectAddr;
@@ -338,8 +341,16 @@ fn raw_stream(path: &str, message: &Value, timeout: Duration) -> (u16, Vec<WireF
         .header(SimpleHeader::AUTHORIZATION, format!("Bearer {}", token()))
         .body_bytes(body)
         .build();
-    // The transport uses this deadline for the response head and body reads.
-    let client = HttpClientBuilder::new().read_timeout(timeout).build();
+    // The exchange uses separate limits for the response head and body idle time.
+    let config = ClientConfig {
+        timeout_calculator: TimeoutCalculator::with_config(TimeoutConfig {
+            ttfb_timeout: timeout,
+            max_read_timeout: timeout,
+            ..TimeoutConfig::default()
+        }),
+        ..ClientConfig::default()
+    };
+    let client = NativeHttpClient::default().config(config);
     let driven = execute(client.open_exchange(request), None).expect("the request starts");
     let mut stream = Box::pin(driven.into_next_stream());
     let mut status = 0_u16;
