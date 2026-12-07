@@ -115,6 +115,10 @@ fn image_ready(image: &str) -> bool {
 fn skip_without_images(images: &[&str]) -> bool {
     for image in images {
         if !image_ready(image) {
+            assert!(
+                std::env::var("EWE_SANDBOX_E2E_REQUIRED").as_deref() != Ok("1"),
+                "required Docker image {image} is absent and pull is disabled"
+            );
             eprintln!(
                 "skip: the image {image} is not in the local store and a pull is not allowed"
             );
