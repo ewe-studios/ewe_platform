@@ -186,10 +186,7 @@ pub async fn fetch(
         }
         headers.set(FORWARDED_PRINCIPAL_HEADER, &principal)?;
         let stub = env.durable_object(AGENT_BINDING)?.get_by_name(&principal)?;
-        return stub
-            .fetch_with_request(request)
-            .await
-            .map(preserve_body_encoding);
+        return stub.fetch_with_request(request).await;
     }
 
     let limit = limits().max_message_bytes;
@@ -325,9 +322,11 @@ pub(crate) fn worker_response(parts: HttpResponseParts) -> worker::Result<Respon
         headers.append(name, value)?;
     }
     let response = Response::from_stream(body)?;
-    Ok(preserve_body_encoding(
-        response.with_status(parts.status).with_headers(headers),
-    ))
+    // Connect already applies the encoding in the response headers.
+    Ok(response
+        .with_status(parts.status)
+        .with_headers(headers)
+        .with_encode_body(worker::EncodeBody::Manual))
 }
 
 /// The shared error as a Connect error response.
@@ -425,12 +424,5 @@ async fn forward(
     }
     let url = format!("https://sandbox.rpc{}", request.path());
     let forwarded = Request::new_with_init(&url, &init)?;
-    stub.fetch_with_request(forwarded)
-        .await
-        .map(preserve_body_encoding)
-}
-
-/// Preserve the encoding that the Connect response already applies.
-fn preserve_body_encoding(response: Response) -> Response {
-    response.with_encode_body(worker::EncodeBody::Manual)
+    stub.fetch_with_request(forwarded).await
 }
