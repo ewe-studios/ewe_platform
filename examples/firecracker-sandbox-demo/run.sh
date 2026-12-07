@@ -169,6 +169,10 @@ service_reply() {
     curl --noproxy '*' --fail --silent --show-error --connect-timeout 1 --max-time 2 \
         "http://127.0.0.1:$1/identity"
 }
+port_is_open() {
+    timeout 2 bash -c 'exec 3<>"/dev/tcp/127.0.0.1/$1"' _ "$1" 2>/dev/null
+}
+
 wait_for_reply() {
     local port=$1 expected=$2 pid=$3 reply
     for _ in {1..50}; do
@@ -194,7 +198,7 @@ printf 'Both Python services are running. The host received %s and %s.\n' "$firs
 sandbox stop --connect "$address" --require-clean "$first_id"
 test ! -e "$EWE_SANDBOX_STATE_DIR/$first_id"
 first_id=
-if service_reply "$DEMO_FIRST_PORT" >/dev/null 2>&1; then
+if port_is_open "$DEMO_FIRST_PORT"; then
     echo "The first guest port remains open after shutdown." >&2
     exit 1
 fi
@@ -204,7 +208,7 @@ printf 'The second Python service still responds after the first guest stops.\n'
 sandbox stop --connect "$address" --require-clean "$second_id"
 test ! -e "$EWE_SANDBOX_STATE_DIR/$second_id"
 second_id=
-if service_reply "$DEMO_SECOND_PORT" >/dev/null 2>&1; then
+if port_is_open "$DEMO_SECOND_PORT"; then
     echo "The second guest port remains open after shutdown." >&2
     exit 1
 fi

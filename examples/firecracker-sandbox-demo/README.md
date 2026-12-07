@@ -171,7 +171,7 @@ kill -TERM "$control_pid"
 wait "$control_pid"
 ```
 
-The run script also checks that each published port closes after its guest stops.
+The run script also checks that each published port refuses a new TCP connection after its guest stops.
 It stops guests and the control plane on errors.
 
 ## Run the same steps with the scripts
