@@ -396,15 +396,15 @@ jobs:
         with:
           key: firecracker-demo-${{ runner.os }}
 
-      - name: Build kernel and Python guest image
-        run: examples/firecracker-sandbox-demo/build.sh "$RUNNER_TEMP/firecracker-demo-built"
-
       - name: Check sandbox CLI arguments
         run: |
           cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod cli:: -- --nocapture
           cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod serve::cli_exec_leaves_existing_sandbox_running -- --nocapture
+
+      - name: Build kernel and Python guest image
+        run: examples/firecracker-sandbox-demo/build.sh "$RUNNER_TEMP/firecracker-demo-built"
 
       - name: Upload the kernel, image, and checksums
         id: upload

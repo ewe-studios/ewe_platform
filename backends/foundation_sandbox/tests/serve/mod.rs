@@ -398,16 +398,18 @@ fn cli_exec_leaves_existing_sandbox_running() {
         let slave = Arc::new(ScriptedSlave::new());
         let driver = SimDriver::new(DriverId::Firecracker);
         slave.with_shutdown_exit(driver.substrate());
-        slave.with_exec_events(vec![
-            ExecEventKind::Started { pid: 7 },
-            ExecEventKind::Stdout {
-                data: b"hi\n".to_vec(),
-            },
-            ExecEventKind::Exit {
-                code: Some(0),
-                signal: None,
-            },
-        ]);
+        for _ in 0..2 {
+            slave.with_exec_events(vec![
+                ExecEventKind::Started { pid: 7 },
+                ExecEventKind::Stdout {
+                    data: b"hi\n".to_vec(),
+                },
+                ExecEventKind::Exit {
+                    code: Some(0),
+                    signal: None,
+                },
+            ]);
+        }
         let manager = manager(&ctx, driver, slave);
         let socket = SocketPath::new("cli-exec");
         let shutdown = Arc::new(ShutdownSignal::new());
