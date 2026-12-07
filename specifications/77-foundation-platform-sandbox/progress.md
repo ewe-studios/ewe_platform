@@ -1030,3 +1030,7 @@ The Linux runner passes the real Docker restore and cleanup test.
 A diagnostic run measures a successful cold Engine Create at 6,100 milliseconds.
 The next required run uses the remaining sandbox boot deadline for Create.
 [Cold Create evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47885488762/job/146861386742) · [Required Linux proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47889752167)
+
+The normal Linux run passes cold Docker Create, restore, and sidecar exit.
+The sidecar HTTP check now waits for the server. A delayed nginx listener confirms the check.
+[Linux result](https://github.com/ewe-studios/ewe_platform/actions/runs/47889752167/job/146876532272)

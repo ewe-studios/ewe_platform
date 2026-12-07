@@ -2291,3 +2291,8 @@ Create now uses the time left in the configured sandbox boot deadline.
 The launch does not send Create when that deadline has passed.
 The other Engine operations and guest calls still use their configured limits.
 [Cold Create evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47885488762/job/146861386742)
+
+Guest readiness and nginx readiness are separate events.
+The HTTP check waits for nginx before it reads the response prefix.
+The shell checks the download status before it runs the output command.
+[Server readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1615)
