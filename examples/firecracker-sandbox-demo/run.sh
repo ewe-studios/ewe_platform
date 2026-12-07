@@ -14,10 +14,14 @@ out=$(cd -- "$1" && pwd)
     sha256sum --strict --check SHA256SUMS
 )
 cli="$out/agent_sandbox"
-export EWE_SANDBOX_SLAVE="$out/agent_sandbox-x86_64"
-export EWE_FIRECRACKER_NET="$out/agent_sandbox"
-chmod u+x -- "$cli" "$EWE_SANDBOX_SLAVE"
-test -x "$cli" && test -x "$EWE_SANDBOX_SLAVE"
+export EWE_FIRECRACKER_NET="$cli"
+unset EWE_SANDBOX_SLAVE
+chmod u+x -- "$cli"
+if grep -Eq '^[[:xdigit:]]{64}  agent_sandbox-x86_64$' "$out/SHA256SUMS"; then
+    export EWE_SANDBOX_SLAVE="$out/agent_sandbox-x86_64"
+    chmod u+x -- "$EWE_SANDBOX_SLAVE"
+fi
+test -x "$cli"
 test -r /dev/kvm && test -w /dev/kvm || {
     echo "The current user needs read and write access to /dev/kvm." >&2
     exit 1
@@ -105,6 +109,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 sandbox install --driver firecracker
+if [[ -z ${EWE_SANDBOX_SLAVE:-} ]]; then
+    test -x "$EWE_SANDBOX_CACHE_DIR/tools/guest/x86_64/agent_sandbox" || {
+        echo 'The host package must contain the embedded x86-64 Linux guest.' >&2
+        exit 1
+    }
+fi
 
 trace "$cli" serve --listen "$address" --driver-order firecracker
 "$cli" serve --listen "$address" --driver-order firecracker >"$work/server.log" 2>&1 &

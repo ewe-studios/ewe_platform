@@ -59,7 +59,7 @@ agent_sandbox run --image app
 | Instruction | Form |
 |---|---|
 | `FROM` | `alpine:<version>`, `image:<tag-or-key>`, `docker:<name>` or `tar:<path>`. `oci:` needs feature 15. |
-| `KERNEL` | A kernel name of the artifact manifest, or `default`. At most one. |
+| `KERNEL` | A pinned kernel name such as `firecracker-kernel-x86_64`. At most one. Omit it to use the driver default. |
 | `ENV` | `KEY=value`. The value is the rest of the line. |
 | `WORKDIR` | An absolute path. |
 | `USER` | `uid`, `uid:gid`, `name` or `name:group`. |

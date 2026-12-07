@@ -24,6 +24,24 @@ that runs it.
 
 ## Install the host command
 
+On Linux, Apple Silicon macOS or Windows with Git Bash, download and install
+the current suitable official package from a repository checkout. The script
+needs Bash, curl and Python 3.
+
+```bash
+scripts/sandbox/install-release.sh
+export PATH="$HOME/.local/bin:$PATH"
+agent_sandbox --help
+```
+
+Use `--tag RELEASE_TAG` to select a release and `--bin-dir DIRECTORY` to
+choose the installation location. Without a tag the script finds the newest
+stable release that has both assets for this platform. It verifies the archive
+before replacing the installed command and verifies the macOS signature.
+If no release has the required assets, use the source build or the CI artifact
+path below.
+
+
 Get the archive and its `.sha256` file from the same trusted
 [release](https://github.com/ewe-studios/ewe_platform/releases) or
 [release workflow run](../.github/workflows/release.yaml). Choose the target that matches the machine.
