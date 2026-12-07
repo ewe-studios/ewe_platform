@@ -589,6 +589,48 @@ fn ethernet_gateway_accepts_a_tcp_connection_for_a_routed_address() {
     assert_eq!(client.peer_addr(), target);
 }
 
+/// A host relay can receive client data before its guest connection opens.
+#[cfg(feature = "tap")]
+#[test]
+fn ethernet_host_can_retry_a_guest_write_after_the_handshake() {
+    let (host_wire, guest_wire) = wire_pair();
+    let mut host = ethernet_plane(host_wire, TAP_HOST_IP, TAP_HOST_MAC);
+    let mut guest = ethernet_plane(guest_wire, TAP_GUEST_IP, TAP_GUEST_MAC);
+    let target = SocketAddr::from((TAP_GUEST_IP, 8080));
+    let mut listener = guest
+        .stack()
+        .clone()
+        .tcp_listen(target)
+        .expect("the guest has a service");
+    let client = host
+        .stack()
+        .clone()
+        .tcp_connect(target)
+        .expect("start the host connection");
+    assert!(!client.writable());
+    assert_eq!(
+        client
+            .write(b"request")
+            .expect_err("the handshake is pending")
+            .kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+
+    let mut server = None;
+    pump_ethernet(&mut host, &mut guest, || {
+        if server.is_none() {
+            server = listener.accept().ok();
+        }
+        server.is_some() && client.writable()
+    });
+    let server = server.expect("the connection reaches the guest service");
+    assert_eq!(client.write(b"request").expect("retry the request"), 7);
+    pump_ethernet(&mut host, &mut guest, || server.readable());
+    let mut request = [0; 7];
+    assert_eq!(server.read(&mut request).expect("read the request"), 7);
+    assert_eq!(&request, b"request");
+}
+
 /// WHY: the Ethernet mode of the data plane is the path a Firecracker guest uses: the
 /// TAP carries Ethernet frames, so the stack must resolve an address, complete a
 /// transmission control protocol (TCP) handshake and answer with frames of its own.
