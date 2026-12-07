@@ -42,14 +42,17 @@ The current installer, release files, and external Firecracker path remain the d
 
 | Evidence | Effect on the proposal |
 |---|---|
-| The current API pin is commit `778a26c0594c80025ed798088a66c2511ba618de`, version `1.19.0-dev`. | Use this source as the review anchor. Select and record the release pin before publishing. |
-| At that pin, the Firecracker library exports `api_server`. The binary owns startup and the monitor run loop. | A small tracked adapter must expose startup to the private child. Validate it against the unchanged upstream binary. |
+| The installer pins the Firecracker runtime to `1.15.0`. The upstream release points to commit `7db02adc28eaeb5f54a0d4a8c312e7e9954070b6`. | Use this stable executable as the runtime comparison. Select and record a supported stable source before publishing. |
+| The generated API uses commit `778a26c0594c80025ed798088a66c2511ba618de`, version `1.19.0-dev`. | Verify the selected stable runtime against every generated operation that the driver uses. |
+| At both pins, the Firecracker library exports `api_server`. The binary owns startup and the monitor run loop. | A small tracked adapter must expose startup to the private child. Validate it against the unchanged upstream binary. |
 | Upstream startup sets the logger and panic hook. It also registers signals, configures file descriptors, and loads seccomp. | Run startup inside the child before the sandbox controller installs its own process-wide services. |
 | The upstream build can use an empty seccomp filter for debug builds or targets with no matching filter. | Prove which filter the release embeds and uses. Require an active filter for each supported release target. |
 | Upstream KVM initialization checks the interface version and required capabilities. | The controller checks device access before launch. The child must still report compatibility errors from upstream startup. |
 | The existing driver checks the external executable, builds a launch plan, and uses the API socket. | Retain the existing configuration and monitor control path. Change how the plan selects the executable and arguments. |
 
-Sources for the pin and startup are the [vendored API record](../../backends/foundation_sandbox/specs/README.md), [upstream library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/lib.rs), [upstream startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/main.rs), [seccomp compiler](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/build.rs), [KVM initialization](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/vmm/src/vstate/kvm.rs), and [sandbox driver](../../backends/foundation_sandbox/src/native/firecracker/driver.rs).
+The [installer runtime pin](https://github.com/ewe-studios/ewe_platform/blob/39752cbac41d1b5ea08c8ca81583c4d2c5781513/backends/foundation_sandbox/src/native/install/artifact.rs) supplies version and artifact digests.
+The stable release has its own [library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/src/lib.rs), [startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/src/main.rs), and [seccomp build](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/build.rs).
+The development pin and current driver are documented in the [vendored API record](../../backends/foundation_sandbox/specs/README.md), [upstream library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/lib.rs), [upstream startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/main.rs), [seccomp compiler](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/build.rs), [KVM initialization](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/vmm/src/vstate/kvm.rs), and [sandbox driver](../../backends/foundation_sandbox/src/native/firecracker/driver.rs).
 
 ## Proposed structure
 
@@ -155,7 +158,8 @@ The bundle includes the kernel and other artifacts. Individual executable measur
 Check the new upstream source, dependency changes, release notices, and security advisories.
 Refresh the source pin and digest. Reapply each recorded patch or remove it when upstream includes it.
 Compare startup, supported targets, signals, exit codes, and seccomp changes with the last pin.
-Keep the generated API description aligned with its selected upstream version.
+Check the selected stable runtime with every generated call that the driver uses.
+Record request and response compatibility. Regenerate from a compatible API description if the contract changes.
 Rebuild on both Linux architectures. Run the full acceptance table and refresh the measurements.
 Keep the previous supported release available until the upgrade passes.
 
@@ -166,6 +170,7 @@ Keep the previous supported release available until the upgrade passes.
 | Linked host | An installation without an external Firecracker binary boots a guest with no Firecracker download or extraction. |
 | Public interface | `agent_sandbox create` and `agent_sandbox run` work. The private role remains absent from public help. |
 | Build matrix | Linux x86-64 and Arm64 compile and boot. Unsupported targets and the lean guest exclude Firecracker from their dependency graphs. |
+| Runtime and generated API | The chosen stable runtime accepts every generated operation used by the driver. The test records the runtime and API description versions. |
 | Kernel refusal | A host without usable KVM rejects the launch before a monitor starts and gives a specific error. |
 | Network continuity | Two guests boot and serve requests. The host reaches both published ports. The second works after the first stops. |
 | Process lifecycle | Successful starts, startup errors, signal exits, timeout, and controller exit account for each child and clean its resources. |
@@ -175,7 +180,7 @@ Keep the previous supported release available until the upgrade passes.
 
 ## Open decisions
 
-1. Which stable upstream commit can replace the development API pin with required compatibility?
+1. Which stable runtime should the release vendor, and does it support the generated API operations?
 2. Which smallest startup patch preserves upstream behavior and supports both target architectures?
 3. Which target environment and jailer-equivalent constraints meet the release security requirement?
 4. Can the network helper use the same executable without changes to privileges, descriptors, or cleanup?

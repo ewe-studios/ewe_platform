@@ -2,12 +2,19 @@
 
 ## 2026-12-07
 
-The pinned Firecracker library exports one application programming interface (API) server module.
+The installer pins Firecracker `1.15.0` at upstream release commit `7db02adc28eaeb5f54a0d4a8c312e7e9954070b6`.
+The generated application programming interface (API) uses a different `1.19.0-dev` source pin.
+Verify each generated operation that the driver uses against the stable runtime selected for release.
+[Installer artifact definition](https://github.com/ewe-studios/ewe_platform/blob/39752cbac41d1b5ea08c8ca81583c4d2c5781513/backends/foundation_sandbox/src/native/install/artifact.rs) · [API description pin](../../backends/foundation_sandbox/specs/README.md)
+
+Both Firecracker libraries export one API server module.
 The full startup sequence lives in the binary and applies process-wide settings.
 A linked child must preserve that sequence. The adapter remains untested.
-[Upstream library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/lib.rs) · [Upstream binary](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/main.rs)
+[Development library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/lib.rs) · [Development startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/main.rs)
 
-The review source is commit `778a26c0594c80025ed798088a66c2511ba618de`.
+The [stable library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/src/lib.rs) and [stable startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/src/main.rs) have the same startup boundary.
+
+The development source is commit `778a26c0594c80025ed798088a66c2511ba618de`.
 The downloaded archive has the Secure Hash Algorithm 256-bit (SHA-256) digest below.
 Record a new digest if the owner selects another source artifact.
 
@@ -17,10 +24,18 @@ Record a new digest if the owner selects another source artifact.
 
 [Review archive](https://codeload.github.com/firecracker-microvm/firecracker/tar.gz/778a26c0594c80025ed798088a66c2511ba618de)
 
-The upstream build permits an empty secure computing mode (seccomp) filter for debug or unlisted targets.
+The stable archive has this SHA-256 digest.
+
+```text
+6f4a82e16ff3e5067d5b40e95b8c32088c7ab7a6a0a6db77387dbc3371fef4ac
+```
+
+[Stable archive](https://codeload.github.com/firecracker-microvm/firecracker/tar.gz/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6)
+
+Both upstream builds permit an empty secure computing mode (seccomp) filter for debug or unlisted targets.
 A successful build does not prove that the release applies a production filter.
 The controller needs a bounded way to stop a child if signal handling does not finish.
-[Build script](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/build.rs) · [Production guidance](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/docs/prod-host-setup.md)
+[Development build](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/build.rs) · [Stable build](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/build.rs) · [Production guidance](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/docs/prod-host-setup.md)
 
 The current helper starts a child and stays active to transfer network frames.
 Its process boundary can remain if both roles enter the same executable.
