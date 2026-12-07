@@ -8,3 +8,8 @@ The Firecracker example uses the pinned guest artifacts from the sandbox test su
 The example compares each file chunk with the expected bytes during the transfer.
 The Mac cross-check with the default features needs a Linux C compiler for the transport dependency.
 The hosted Linux job builds those features and runs the guest.
+
+The Amazon emulator filters both pull requests and master pushes.
+The Google emulator filters pull requests to master and platform/release.
+It runs every push to those branches.
+Both test builds use the shared signer through the authentication crate.

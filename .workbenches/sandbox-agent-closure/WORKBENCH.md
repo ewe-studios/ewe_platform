@@ -20,7 +20,7 @@ The owner also requires a working Firecracker example with real guest tests.
 | 14, then 07 | Prove secure transport locally. Then [run the two-service Cloud Run demonstration](stories/03-cloud-run-demo/features/07-live-services.md). |
 | 08, then 09 | Move model serving out of the sandbox. [Verify service supervision](stories/02-service-supervision/features/09-supervisor.md). |
 | 11 and 12 | Check the merged changes against each original acceptance test. |
-| 13 | Check emulator runs, live test execution, and resource cleanup separately. |
+| 13 | [Check emulator workflow selection](kms-emulator-filters.md), live test execution, and resource cleanup separately. |
 | 15 | Check the tracked fixes and identify outstanding upstream dependencies. |
 
 [Active work](progress.md) · [Verification findings](learnings.md)

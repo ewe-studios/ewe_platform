@@ -30,3 +30,8 @@ The terminal example checks guest startup, command output, file transfer, and gr
 The Sandbox E2E workflow runs the same example with Linux hardware virtualization.
 The hosted example checks command output, file contents, a zero exit status, and removal of the run directory.
 [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47804407120/job/146578467011)
+
+## Key management emulator filters
+
+The emulator workflows select changes to their matching provider crates and shared dependencies.
+All 17 scheduling cases pass, and both workflows pass syntax checks.
