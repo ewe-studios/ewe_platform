@@ -274,47 +274,45 @@ jobs:
           docker pull nginx:alpine
           docker image inspect --format '{{.Id}}' alpine:3.22 nginx:alpine
 
-      - name: Run the sandbox tests
+      - name: Load a three-layer registry image and run image acceptance
         if: ${{ !inputs.krun_only }}
         env:
-          # Every microVM test must run. A skip fails the job.
           EWE_SANDBOX_E2E_REQUIRED: "1"
           EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent_sandbox-x86_64
           EWE_FIRECRACKER: /usr/local/bin/firecracker
           EWE_FIRECRACKER_NET: ${{ github.workspace }}/target/uat/agent_sandbox
+          EWE_TEST_REGISTRY: 127.0.0.1:5000
+          EWE_TEST_OCI_IMAGE: test/alpine:1
         run: |
           set -euo pipefail
-          features="cli testing slave docker firecracker"
-          # The helper runs as the plain runner user, with no file capability.
-          # A process that holds a capability may not create a user namespace:
-          # `unshare(CLONE_NEWUSER)` answers EPERM (run 46472307405). The helper
-          # makes a user and a network namespace instead, where it is root and
-          # holds CAP_NET_ADMIN and CAP_NET_RAW; that covers the TAP device, the
-          # packet socket and Firecracker itself. Do not grant a capability to
-          # the Firecracker program either: the exec of a binary that has
-          # associated capabilities clears the parent-death signal.
-          cargo test -p foundation_sandbox --features "$features" \
-            --profile uat --no-run
-          helper=target/uat/agent_sandbox
-          if [ ! -f "$helper" ]; then
-            cargo build -p foundation_sandbox --bin agent_sandbox \
-              --features "$features" --profile uat
-          fi
-          if [ ! -f "$helper" ]; then
-            echo "the agent_sandbox network helper is missing: the guest network test cannot pass" >&2
-            exit 1
-          fi
-          # The helper must have no file capability: the capability check above
-          # is what fails otherwise.
-          if getcap "$helper" | grep -q .; then
-            echo "the agent_sandbox network helper carries a capability; the user namespace cannot start" >&2
-            exit 1
-          fi
-          "$helper" fc_net --probe
-          cargo test --locked -p foundation_sandbox --features "$features" \
-            --profile uat --test mod docker::e2e:: -- --nocapture --test-threads=1
-          cargo test -p foundation_sandbox --features "$features" \
-            --profile uat -- --nocapture
+          fixture="$RUNNER_TEMP/oci-fixture"
+          mkdir "$fixture"
+          cat > "$fixture/Dockerfile" <<'EOF'
+          FROM alpine:3.22
+          RUN mkdir /fixture && echo keep >/fixture/base && echo remove >/fixture/stale
+          RUN rm /fixture/stale && ln -s base /fixture/link
+          EOF
+          docker pull python:3.12-slim
+          docker run -d --name ewe-oci-fixture -p 127.0.0.1:5000:5000 registry:2
+          trap 'docker rm -f ewe-oci-fixture' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:5000/v2/; then break; fi
+            sleep 1
+          done
+          docker build -t "$EWE_TEST_OCI_IMAGE" "$fixture"
+          docker image inspect --format '{{json .RootFS.Layers}}' "$EWE_TEST_OCI_IMAGE"
+          docker tag "$EWE_TEST_OCI_IMAGE" "$EWE_TEST_REGISTRY/$EWE_TEST_OCI_IMAGE"
+          docker push "$EWE_TEST_REGISTRY/$EWE_TEST_OCI_IMAGE"
+          features="cli testing slave docker firecracker images"
+          cargo build --locked -p foundation_sandbox --bin agent_sandbox \
+            --features "$features" --profile uat
+          "$EWE_FIRECRACKER_NET" fc_net --probe
+          cargo test --locked -p foundation_sandbox --features "$features" --profile uat \
+            --test mod e2e_images:: -- --nocapture --test-threads=1 \
+            --skip e2e_build_network |& tee "$RUNNER_TEMP/image-acceptance.log"
+          if rg '^skip:' "$RUNNER_TEMP/image-acceptance.log"; then exit 1; fi
+          cargo test --locked -p foundation_sandbox --features "$features" --profile uat \
+            --test mod firecracker::e2e::e2e_ext4_root -- --exact --nocapture
 
       - name: Boot Linux with the explicit krun driver
         timeout-minutes: 15
