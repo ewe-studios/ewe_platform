@@ -302,9 +302,20 @@ fn e2e_docker_sidecar() {
     let output = crate::pool::block_on(sandbox.run(Command::new([
         "sh",
         "-c",
-        "wget -q -O- http://127.0.0.1/ | head -c 15",
+        "for attempt in 1 2 3 4 5; do \
+            if wget -T 1 -O /tmp/ewe-nginx-response http://127.0.0.1/; then \
+                head -c 15 /tmp/ewe-nginx-response; exit $?; \
+            fi; \
+            sleep 1; \
+        done; exit 1",
     ])))
-    .expect("the image server answers");
+    .expect("run the image server readiness request");
+    assert_eq!(
+        output.status.exit_code(),
+        Some(0),
+        "the image server did not become ready: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(
         output.stdout.starts_with(b"<!DOCTYPE html>"),
         "the image's own server answers: {:?}",
