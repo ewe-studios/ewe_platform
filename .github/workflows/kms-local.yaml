@@ -1,6 +1,6 @@
 # Local AWS KMS test against moto (spec 92 features 00 and 13)
 #
-# The `foundation_deployment` provider starts moto, makes two keys and returns
+# The `foundation_deployment_aws` provider starts moto, makes two keys and returns
 # them in a typed deployment. The test consumes that deployment, seals and
 # opens a secret, refuses a wrong key, and destroys the keys and the container.
 # The test needs no secret and no cloud account.
@@ -18,6 +18,9 @@ on:
     paths:
       - 'backends/foundation_auth/**'
       - 'backends/foundation_deployment/**'
+      - 'backends/foundation_deployment_aws/**'
+      - 'backends/foundation_infracore/**'
+      - 'backends/foundation_api_common/**'
       - 'backends/foundation_netio/**'
       - 'backends/foundation_core/**'
       - 'backends/foundation_context/**'
@@ -37,6 +40,9 @@ on:
     paths:
       - 'backends/foundation_auth/**'
       - 'backends/foundation_deployment/**'
+      - 'backends/foundation_deployment_aws/**'
+      - 'backends/foundation_infracore/**'
+      - 'backends/foundation_api_common/**'
       - 'backends/foundation_netio/**'
       - 'backends/foundation_core/**'
       - 'backends/foundation_context/**'
