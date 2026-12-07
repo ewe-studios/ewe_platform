@@ -31,3 +31,12 @@ The provider rejects existing key names and checks both versions during cleanup.
 A failed cleanup keeps its local record for a retry.
 The live test waits for the ownership checks before it creates resources.
 [Issue 1566](https://github.com/ewe-studios/ewe_platform/issues/1566)
+
+The pending provider revision must use generated key and version payloads.
+The hosted package check also requires a shorter deployment function.
+[Hosted package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47808946439/job/146596733380)
+
+The simulated requests found a missing `cryptoKeys` path segment in the create call.
+[Issue 1582](https://github.com/ewe-studios/ewe_platform/issues/1582)
+The repair adds that segment and reuses generated Cloud KMS message types for the REST body and version state.
+The provider extracts emulator startup to keep live ownership checks separate from local process management.

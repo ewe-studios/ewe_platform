@@ -22,8 +22,9 @@ foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", default-features = false }
 # The runtime of the generated messages, and the Google well-known types those
 # messages name (for example `google.protobuf.Timestamp`).
-buffa = { workspace = true }
-buffa-types = { workspace = true }
+buffa = { workspace = true, features = ["json"] }
+buffa-types = { workspace = true, features = ["json"] }
+serde = { workspace = true }
 
 [build-dependencies]
 # Message generation from the vendored Cloud KMS protos. `buffa-build` runs

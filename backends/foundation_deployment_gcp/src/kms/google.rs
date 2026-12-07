@@ -27,6 +27,11 @@ use foundation_connectrpc::{
 };
 use foundation_context::Ctx;
 use foundation_db::core::state::FileStateStore;
+use foundation_gcp_kms::proto::google::cloud::kms::v1::{
+    crypto_key::CryptoKeyPurpose,
+    crypto_key_version::{CryptoKeyVersionAlgorithm, CryptoKeyVersionState},
+    CryptoKey, CryptoKeyVersion, CryptoKeyVersionTemplate, KeyRing,
+};
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
@@ -61,6 +66,14 @@ const EMULATOR_TOKEN: &str = "localgcp";
 
 /// The Cloud KMS gRPC service path.
 const SERVICE: &str = "google.cloud.kms.v1.KeyManagementService";
+
+type PreparedKeys = (
+    String,
+    Zeroizing<String>,
+    Option<ServiceState>,
+    String,
+    String,
+);
 
 /// The GCP Cloud KMS test resource: the endpoint, the token and both keys.
 pub struct GcpKmsTestResource {
@@ -283,41 +296,7 @@ impl GcpKmsDeployment {
         let mut create_error = None;
 
         let (endpoint, token, service, right_id, wrong_id) = match self.layer {
-            KmsLayer::Emulator => {
-                let port = match self.port {
-                    Some(port) => port,
-                    None => free_port()?,
-                };
-                let binary = self.install()?;
-                let child = spawn_localgcp(&binary, port)?;
-                let pid = child.id();
-                self.register_child(child);
-                let endpoint = format!("http://127.0.0.1:{port}");
-                if let Err(error) = wait_for_port(port, self.ready_timeout, self.poll, &ctx).await {
-                    let _ = self
-                        .stop_process(pid, self.ready_timeout, self.poll, &ctx)
-                        .await;
-                    return Err(error);
-                }
-                let right_id = "ewe-live-test";
-                let wrong_id = "ewe-live-test-wrong";
-                if let Err(error) = self
-                    .create_emulator_keys(&endpoint, right_id, wrong_id, &ctx)
-                    .await
-                {
-                    let _ = self
-                        .stop_process(pid, self.ready_timeout, self.poll, &ctx)
-                        .await;
-                    return Err(error);
-                }
-                (
-                    endpoint,
-                    Zeroizing::new(EMULATOR_TOKEN.to_string()),
-                    Some(ServiceState::LocalGcp { pid }),
-                    right_id.to_string(),
-                    wrong_id.to_string(),
-                )
-            }
+            KmsLayer::Emulator => self.start_emulator(&ctx).await?,
             KmsLayer::Live => {
                 let effects = ctx
                     .require_env()
@@ -363,19 +342,7 @@ impl GcpKmsDeployment {
             live_key_versions,
             service,
         };
-        let saved = match self.layer {
-            KmsLayer::Emulator => store
-                .store_typed(&state_key, &state, &ctx)
-                .await
-                .map_err(|error| DeploymentError::StateFailed(error.to_string())),
-            KmsLayer::Live => match store.store_typed_if_absent(&state_key, &state, &ctx).await {
-                Ok(true) => Ok(()),
-                Ok(false) => Err(DeploymentError::StateFailed(
-                    "another live deployment wrote the record".to_string(),
-                )),
-                Err(error) => Err(DeploymentError::StateFailed(error.to_string())),
-            },
-        };
+        let saved = self.save_deployment(&client, &state_key, &state).await;
         if let Err(error) = saved {
             let cleanup = match state.service {
                 Some(ServiceState::LocalGcp { pid }) => {
@@ -404,6 +371,69 @@ impl GcpKmsDeployment {
             wrong_key_name,
             token,
         })
+    }
+
+    /// Save each live ownership record only once.
+    async fn save_deployment(
+        &self,
+        client: &ProviderClient<FileStateStore>,
+        state_key: &str,
+        state: &GcpKmsState,
+    ) -> Result<(), DeploymentError> {
+        let store = self.store(client);
+        match self.layer {
+            KmsLayer::Emulator => store
+                .store_typed(state_key, state, &client.ctx)
+                .await
+                .map_err(|error| DeploymentError::StateFailed(error.to_string())),
+            KmsLayer::Live => match store
+                .store_typed_if_absent(state_key, state, &client.ctx)
+                .await
+            {
+                Ok(true) => Ok(()),
+                Ok(false) => Err(DeploymentError::StateFailed(
+                    "another live deployment wrote the record".to_string(),
+                )),
+                Err(error) => Err(DeploymentError::StateFailed(error.to_string())),
+            },
+        }
+    }
+
+    /// Start the emulator and make both test keys.
+    async fn start_emulator(&self, ctx: &Ctx) -> Result<PreparedKeys, DeploymentError> {
+        let port = match self.port {
+            Some(port) => port,
+            None => free_port()?,
+        };
+        let binary = self.install()?;
+        let child = spawn_localgcp(&binary, port)?;
+        let pid = child.id();
+        self.register_child(child);
+        let endpoint = format!("http://127.0.0.1:{port}");
+        if let Err(error) = wait_for_port(port, self.ready_timeout, self.poll, ctx).await {
+            let _ = self
+                .stop_process(pid, self.ready_timeout, self.poll, ctx)
+                .await;
+            return Err(error);
+        }
+        let right_id = "ewe-live-test";
+        let wrong_id = "ewe-live-test-wrong";
+        if let Err(error) = self
+            .create_emulator_keys(&endpoint, right_id, wrong_id, ctx)
+            .await
+        {
+            let _ = self
+                .stop_process(pid, self.ready_timeout, self.poll, ctx)
+                .await;
+            return Err(error);
+        }
+        Ok((
+            endpoint,
+            Zeroizing::new(EMULATOR_TOKEN.to_string()),
+            Some(ServiceState::LocalGcp { pid }),
+            right_id.to_string(),
+            wrong_id.to_string(),
+        ))
     }
 
     async fn destroy_inner(
@@ -620,19 +650,29 @@ impl GcpKmsDeployment {
             self.parent(),
             self.key_ring
         );
-        let answer = rest_request(http, "POST", &url, token, Some("{}"), false).await?;
+        let ring = json_body("CreateKeyRing", &KeyRing::default())?;
+        let answer = rest_request(http, "POST", &url, token, Some(&ring), false).await?;
         if !is_success(answer.status) && !is_already_exists(&answer) {
             return Err(rest_error("CreateKeyRing", &answer));
         }
-        let body = serde_json::json!({
-            "purpose": "ENCRYPT_DECRYPT",
-            "versionTemplate": { "algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION" },
-            "labels": { "purpose": "ewe-live-test" }
-        })
-        .to_string();
+        let template = CryptoKeyVersionTemplate {
+            algorithm: buffa::EnumValue::Known(
+                CryptoKeyVersionAlgorithm::GOOGLE_SYMMETRIC_ENCRYPTION,
+            ),
+            ..Default::default()
+        };
+        let key = CryptoKey {
+            purpose: buffa::EnumValue::Known(CryptoKeyPurpose::ENCRYPT_DECRYPT),
+            version_template: buffa::MessageField::some(template),
+            labels: [("purpose".to_string(), "ewe-live-test".to_string())]
+                .into_iter()
+                .collect(),
+            ..Default::default()
+        };
+        let body = json_body("CreateCryptoKey", &key)?;
         for key_id in key_ids {
             let url = format!(
-                "{LIVE_ENDPOINT}/v1/{}?cryptoKeyId={key_id}",
+                "{LIVE_ENDPOINT}/v1/{}/cryptoKeys?cryptoKeyId={key_id}",
                 self.key_ring_name()
             );
             let answer = rest_request(http, "POST", &url, token, Some(&body), false).await?;
@@ -766,7 +806,7 @@ async fn schedule_live_version(
     }
 
     let url = format!("{url}:destroy");
-    let answer = rest_request(http, "POST", &url, token, Some("{}"), true).await?;
+    let answer = rest_request(http, "POST", &url, token, None, true).await?;
     if destruction_pending("DestroyCryptoKeyVersion", &answer)? {
         Ok(())
     } else {
@@ -781,12 +821,21 @@ fn destruction_pending(step: &str, answer: &RestAnswer) -> Result<bool, Deployme
     if !is_success(answer.status) {
         return Err(rest_error(step, answer));
     }
-    let value: serde_json::Value = serde_json::from_str(&answer.body)
+    let version: CryptoKeyVersion = serde_json::from_str(&answer.body)
         .map_err(|error| DeploymentError::Generic(format!("{step}: {error}")))?;
-    let state = value["state"]
-        .as_str()
-        .ok_or_else(|| DeploymentError::Generic(format!("{step}: the version has no state")))?;
-    Ok(matches!(state, "DESTROY_SCHEDULED" | "DESTROYED"))
+    if version.state
+        == buffa::EnumValue::Known(CryptoKeyVersionState::CRYPTO_KEY_VERSION_STATE_UNSPECIFIED)
+    {
+        return Err(DeploymentError::Generic(format!(
+            "{step}: the version has no state"
+        )));
+    }
+    Ok(matches!(
+        version.state,
+        buffa::EnumValue::Known(
+            CryptoKeyVersionState::DESTROY_SCHEDULED | CryptoKeyVersionState::DESTROYED
+        )
+    ))
 }
 
 /// Keep the operation error and any cleanup error.
@@ -1030,6 +1079,12 @@ fn is_success(status: usize) -> bool {
 /// Whether the answer says that the resource already exists.
 fn is_already_exists(answer: &RestAnswer) -> bool {
     answer.status == 409 || answer.body.contains("ALREADY_EXISTS")
+}
+
+/// Encode the generated message for the Cloud KMS REST binding.
+fn json_body(step: &str, message: &impl Serialize) -> Result<String, DeploymentError> {
+    serde_json::to_string(message)
+        .map_err(|error| DeploymentError::Generic(format!("{step}: {error}")))
 }
 
 /// The error for a failed REST call.

@@ -64,7 +64,7 @@ async fn gcp_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     let cipher = sealer(deployed.key_name(), deployed.token(), &env);
     let wrong = sealer(deployed.wrong_key_name(), deployed.token(), &env);
 
-    // Catch a failed assertion so the deployment still removes both keys.
+    // Catch a failed assertion so cleanup still attempts both versions.
     let outcome = std::panic::AssertUnwindSafe(async {
         let aad = b"record:ca:1";
         let secret = b"a private key in PKCS#8 DER";
@@ -87,9 +87,17 @@ async fn gcp_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     // The deployment checks that the service schedules both versions for destruction.
     let destroyed = deployment.destroy(0, client).await;
     if let Err(payload) = outcome {
+        if let Err(error) = destroyed {
+            eprintln!("Cloud KMS cleanup also failed: {error}");
+        }
         std::panic::resume_unwind(payload);
     }
     destroyed.expect("schedule both Cloud KMS key versions for destruction");
+    println!(
+        "Cloud KMS scheduled destruction of version 1 for {} and {}.",
+        deployed.key_name(),
+        deployed.wrong_key_name(),
+    );
 
     for cipher in [cipher, wrong] {
         let after = cipher

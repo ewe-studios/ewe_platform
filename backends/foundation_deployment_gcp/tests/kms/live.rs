@@ -70,6 +70,18 @@ impl HttpClient for CloudKms {
             request.url.to_string(),
             format!("https://cloudkms.googleapis.com/v1/{}", reply.target)
         );
+        if reply.target.contains("?cryptoKeyId=") {
+            let SendSafeBody::Text(body) = &request.body else {
+                panic!("key creation requires a JSON body");
+            };
+            assert!(body.contains(r#""purpose":"ENCRYPT_DECRYPT""#));
+            assert!(
+                body.contains(r#""versionTemplate":{"algorithm":"GOOGLE_SYMMETRIC_ENCRYPTION"}"#)
+            );
+            assert!(body.contains(r#""labels":{"purpose":"ewe-live-test"}"#));
+        } else if reply.target.ends_with(":destroy") {
+            assert!(matches!(&request.body, SendSafeBody::None));
+        }
         Ok(SimpleResponse::new(
             reply.status,
             SimpleHeaders::new(),

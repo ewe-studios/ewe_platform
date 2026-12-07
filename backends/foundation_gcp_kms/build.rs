@@ -31,9 +31,8 @@ fn main() {
     buffa_build::Config::new()
         .files(&files)
         .includes(&[root.as_str()])
-        // The client speaks binary protobuf only, so the JSON impls are not
-        // generated and no serde feature is needed.
-        .generate_json(false)
+        // The deployment provider shares these messages over REST.
+        .generate_json(true)
         // Owned messages only: the client sends and receives owned values, so
         // the zero-copy views are not used and only cost build time.
         .generate_views(false)

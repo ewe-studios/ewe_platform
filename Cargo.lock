@@ -6392,6 +6392,7 @@ name = "foundation_deployment_gcp"
 version = "0.0.1"
 dependencies = [
  "async-trait",
+ "buffa",
  "bytes",
  "flate2",
  "foundation_connectrpc",
@@ -6399,6 +6400,7 @@ dependencies = [
  "foundation_core",
  "foundation_db",
  "foundation_deployment",
+ "foundation_gcp_kms",
  "foundation_netio",
  "serde",
  "serde_json",
@@ -6539,6 +6541,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_deployment_gcp",
+ "serde",
  "sha2 0.11.1",
  "tempfile",
 ]
