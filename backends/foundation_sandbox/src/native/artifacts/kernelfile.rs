@@ -1,6 +1,6 @@
 //! Recipes and the verified local kernel cache.
 
-use std::io::Write;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -196,25 +196,11 @@ fn checked_text(fs: &dyn HostFs, path: &Path, limit: usize) -> SandboxResult<Str
 fn digest(fs: &dyn HostFs, path: &Path) -> SandboxResult<String> {
     let mut file = fs.open_read(path)?;
     let mut hash = Sha256::new();
-    let mut writer = HashWriter(&mut hash);
-    std::io::copy(&mut file, &mut writer).map_err(|error| SandboxError::Io {
+    io::copy(&mut file, &mut hash).map_err(|error| SandboxError::Io {
         op: format!("hash {}", path.display()),
         message: error.to_string(),
     })?;
     Ok(fetch::hex(&hash.finalize()))
-}
-
-struct HashWriter<'a>(&'a mut Sha256);
-
-impl Write for HashWriter<'_> {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.update(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
 }
 
 fn verify_digest(expected: &str, actual: &str) -> SandboxResult<()> {
@@ -393,6 +379,8 @@ impl ArtifactStore {
             "kernel-build".into(),
             options.jobs.to_string(),
             expected_version.into(),
+            self.limits.max_unpacked_bytes.to_string(),
+            self.limits.max_entries.to_string(),
         ];
         script_args.extend(args);
         let stderr = stage.join("stderr");

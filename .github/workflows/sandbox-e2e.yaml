@@ -489,6 +489,8 @@ jobs:
           cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod cli:: -- --nocapture
           cargo test --locked -p foundation_sandbox --profile uat \
+            --features "cli images testing" --test mod artifacts::kernelfile:: -- --nocapture
+          cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod serve::cli_exec_leaves_existing_sandbox_running -- --nocapture
 
       - name: Check the earlier build run

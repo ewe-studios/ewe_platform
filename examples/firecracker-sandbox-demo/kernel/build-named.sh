@@ -29,7 +29,7 @@ file="$work/Kernelfile"
 sed -i "1c FROM \"$url\" WITH_SHA $source_sha" "$file"
 "$cli" kernel build --file "$file" --tag packet-capture
 tag="$cache/kernel-build/tags/packet-capture"
-read -r key < <(cat "$tag"; printf '\n')
+key=$(cat "$tag")
 entry="$cache/kernel-build/entries/$key"
 grep -Fx 'CONFIG_PACKET=y' "$entry/resolved.config"
 grep -Fx 'CONFIG_PACKET_DIAG=y' "$entry/resolved.config"

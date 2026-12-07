@@ -101,3 +101,24 @@ fn named_kernel_rejects_changed_cache_data() {
         SandboxError::ArtifactHashMismatch { .. }
     ));
 }
+
+#[test]
+fn explicit_kernel_overrides_named_image_kernel() {
+    use foundation_sandbox::shared::images::{apply_manifest, ImageManifest};
+    use foundation_sandbox::shared::spec::{GuestArch, KernelSource, RootFs, SandboxSpec};
+
+    let kernel = PathBuf::from("/custom/vmlinux");
+    let rootfs = PathBuf::from("/image/rootfs.ext4");
+    let mut manifest = ImageManifest::new(String::new(), GuestArch::X86_64, SHA.into(), 4096);
+    manifest.kernel = Some("packet-capture".into());
+    let mut spec = SandboxSpec::new(RootFs::Ext4Image(rootfs.clone()));
+    assert_eq!(
+        apply_manifest(&spec, rootfs.clone(), &manifest).kernel,
+        Some(KernelSource::Named("packet-capture".into()))
+    );
+    spec.kernel = Some(KernelSource::Path(kernel.clone()));
+    assert_eq!(
+        apply_manifest(&spec, rootfs, &manifest).kernel,
+        Some(KernelSource::Path(kernel))
+    );
+}

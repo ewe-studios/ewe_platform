@@ -36,22 +36,6 @@ fi
 work=$(mktemp -d /tmp/ewe-fc-run.XXXXXX)
 export EWE_SANDBOX_STATE_DIR="$work/state"
 export EWE_SANDBOX_CACHE_DIR="$work/cache"
-root_args=(--rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux")
-kernel_release_file="$out/kernel-release"
-kernel_checksum=
-if [[ -f "$out/named-image-key" ]]; then
-    read -r named_image < "$out/named-image-key"
-    [[ "$named_image" =~ ^[a-f0-9]{32}$ ]]
-    cp -R --sparse=always -- "$out/cache" "$EWE_SANDBOX_CACHE_DIR"
-    name_dir="$EWE_SANDBOX_CACHE_DIR/kernel-build"
-    kernel_key=$(cat "$name_dir/tags/packet-capture")
-    [[ "$kernel_key" =~ ^[a-f0-9]{64}$ ]]
-    kernel_entry="$name_dir/entries/$kernel_key"
-    kernel_checksum=$(sha256sum "$kernel_entry/vmlinux" | cut -d ' ' -f 1)
-    kernel_release_file="$kernel_entry/kernel-release"
-    jq -e --arg sha "$kernel_checksum" '.kernel_sha256 == $sha' "$kernel_entry/build.json"
-    root_args=(--image-key "$named_image")
-fi
 address="unix:$work/control.sock"
 server_pid=
 first_id=
@@ -123,6 +107,23 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+root_args=(--rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux")
+kernel_release_file="$out/kernel-release"
+kernel_checksum=
+if [[ -f "$out/named-image-key" ]]; then
+    read -r named_image < "$out/named-image-key"
+    [[ "$named_image" =~ ^[a-f0-9]{32}$ ]]
+    cp -R --sparse=always -- "$out/cache" "$EWE_SANDBOX_CACHE_DIR"
+    name_dir="$EWE_SANDBOX_CACHE_DIR/kernel-build"
+    kernel_key=$(cat "$name_dir/tags/packet-capture")
+    [[ "$kernel_key" =~ ^[a-f0-9]{64}$ ]]
+    kernel_entry="$name_dir/entries/$kernel_key"
+    kernel_checksum=$(sha256sum "$kernel_entry/vmlinux" | cut -d ' ' -f 1)
+    kernel_release_file="$kernel_entry/kernel-release"
+    jq -e --arg sha "$kernel_checksum" '.kernel_sha256 == $sha' "$kernel_entry/build.json"
+    root_args=(--image-key "$named_image")
+fi
 
 sandbox install --driver firecracker
 if [[ -z ${EWE_SANDBOX_SLAVE:-} ]]; then
