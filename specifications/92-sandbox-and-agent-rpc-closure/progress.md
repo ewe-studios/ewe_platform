@@ -11,6 +11,7 @@ _Last updated: 2026-11-29._
 | 02 Sandbox follow-ups | in review: pull request #1111, 12 issues closed, #1104 fixed |
 | 03 GCP KMS over gRPC | in review: pull request #1121, conflicts resolved |
 | 04 Live cloud resources with the CLI | done: pull request #1103 merged; four live tests passed on 2026-11-28 |
+| 08 Agent service names and host separation | The Worker WebAssembly build passes with the user acceptance test (UAT) profile. Native tests and the Worker restart proof are in progress. |
 | 05 Remove the auth back edge from connectrpc | in review: new crate `foundation_connectrpc_auth`; fixes #1107 and #756 |
 
 ## What is already true
@@ -1550,3 +1551,14 @@ inside it is open. The open handle came from the download writer.
 All three fixes pass the local macOS checks. Windows CI is the proof for #1539,
 #1540 and #1541. The `create_retry` test is now rustfmt-clean for the package
 fmt step (#455).
+
+## Feature 08 verification
+
+The standalone Worker build and its strict lint check pass with the user
+acceptance test (UAT) profile. The native manifest tests pass their parse and
+catalog checks. The HTTP test found a plaintext listener URL defect (#1576).
+The fix uses the listener security mode for the default URL.
+
+The local Durable Object test passes with the pinned Wrangler runtime.
+It migrates an old instance and its memory and document rows.
+It verifies the owner scope, the interrupted copy, the restart, and the model call.

@@ -7,7 +7,6 @@ mod handle_boundary;
 mod host_boundary;
 mod host_storage;
 mod lifetime;
-mod model_slave;
 mod probe;
 mod routing;
 mod stream_cost;

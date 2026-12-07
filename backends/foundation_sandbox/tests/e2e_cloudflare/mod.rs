@@ -221,13 +221,6 @@ fn container_spec() -> SandboxSpec {
     SandboxSpec::new(RootFs::ContainerImage("sandbox".to_string()))
 }
 
-/// A model slave sandbox spec (decision D16).
-fn model_spec() -> SandboxSpec {
-    let mut spec = container_spec();
-    spec.driver = Some(DriverId::CloudflareDo);
-    spec
-}
-
 /// Whether an error is the named variant.
 fn is(error: &ErrorTrace<SandboxError>, predicate: impl Fn(&SandboxError) -> bool) -> bool {
     predicate(error.current_context())
@@ -869,55 +862,6 @@ fn e2e_cloudflare_versions() {
         }
         first.stop().await.expect("the first stop");
         second.stop().await.expect("the second stop");
-    });
-}
-
-/// A model sandbox starts no container and runs one turn (I14, decision D16).
-#[test]
-fn e2e_cloudflare_model_sandbox() {
-    if skip("e2e_cloudflare_model_sandbox") || skip_without(DOCKER, "e2e_cloudflare_model_sandbox")
-    {
-        return;
-    }
-    run(async {
-        let before = docker_containers().len();
-        let control = client(Some(&token()));
-        let Some(sandbox) = create(&control, model_spec(), "the create").await else {
-            return;
-        };
-        let after = docker_containers().len();
-        assert_eq!(before, after, "a model sandbox starts no container");
-        if skip_local_container_binding("e2e_cloudflare_model_sandbox") {
-            return;
-        }
-        let turn = sandbox
-            .run(SandboxCommand::new(["echo", "hello"]))
-            .await
-            .expect("the turn");
-        assert_eq!(turn.stdout, b"hello from the fake model server");
-        assert_eq!(turn.status.exit_code(), Some(0));
-        write_file(&sandbox, "notes/a.txt", b"kept").await;
-        assert_eq!(read_all(&sandbox, "notes/a.txt").await, b"kept");
-        sandbox.stop().await.expect("the stop");
-    });
-}
-
-/// The token check covers the slave path (I14).
-#[test]
-fn e2e_cloudflare_model_token() {
-    if skip("e2e_cloudflare_model_token") {
-        return;
-    }
-    run(async {
-        let wrong = client(Some("wrong"));
-        let create = SandboxProvider::create(&wrong, model_spec()).await;
-        assert!(
-            create.is_err_and(|error| is(&error, |error| matches!(
-                error,
-                SandboxError::Unauthorized
-            ))),
-            "a model sandbox with a wrong token is Unauthorized"
-        );
     });
 }
 

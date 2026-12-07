@@ -1,6 +1,6 @@
 ---
 name: verify-agent-rpc-shutdown
-description: "Model-check the agent-RPC turn shutdown wake handshake with loom. Use when you change TurnShutdown, the register/fire order, or turn wake paths in foundation_agent_rpc."
+description: "Model-check the agent-RPC turn shutdown wake handshake with loom. Use when you change TurnShutdown, the register/fire order, or turn wake paths in foundation_ai_agentrpc."
 ---
 
 # Verify agent-RPC shutdown wake
@@ -15,7 +15,7 @@ A retry can run the turn twice.
 
 ## What this check covers
 
-- The register/fire handshake in `backends/foundation_agent_rpc/src/core/turn.rs`.
+- The register/fire handshake in `backends/foundation_ai_agentrpc/src/core/turn.rs`.
 - One `TurnShutdown` instance.
 - Two tasks: one turn registers a waker; one shutdown fires the signal.
 - The waker list models each waker as an identifier.
@@ -32,13 +32,13 @@ What it does not cover:
 
 | Path | Lines | Role |
 | --- | --- | --- |
-| `backends/foundation_agent_rpc/src/core/turn.rs` | 46-48 | `fired: AtomicBool` and `wakers: Mutex<Vec<Waker>>`. |
-| `backends/foundation_agent_rpc/src/core/turn.rs` | 61-71 | `fire()`: swap the flag, then lock and drain. |
-| `backends/foundation_agent_rpc/src/core/turn.rs` | 81-90 | `register()`: check `is_fired()` before the lock, then push. |
-| `backends/foundation_agent_rpc/src/core/turn.rs` | 403 | `GuardedTurn` registers `cx.waker()` on each `Pending` poll. |
-| `backends/foundation_agent_rpc/src/core/registry/local.rs` | 447-453 | The shutdown driver. |
-| `backends/foundation_agent_rpc/src/host/native/listener.rs` | 381-389 | The native wiring. |
-| `backends/foundation_agent_rpc/tests/native_shutdown_tests.rs` | 179-213 | The existing shutdown test. It fires before the first poll, so it misses the race. |
+| `backends/foundation_ai_agentrpc/src/core/turn.rs` | 46-48 | `fired: AtomicBool` and `wakers: Mutex<Vec<Waker>>`. |
+| `backends/foundation_ai_agentrpc/src/core/turn.rs` | 61-71 | `fire()`: swap the flag, then lock and drain. |
+| `backends/foundation_ai_agentrpc/src/core/turn.rs` | 81-90 | `register()`: check `is_fired()` before the lock, then push. |
+| `backends/foundation_ai_agentrpc/src/core/turn.rs` | 403 | `GuardedTurn` registers `cx.waker()` on each `Pending` poll. |
+| `backends/foundation_ai_agentrpc/src/core/registry/local.rs` | 447-453 | The shutdown driver. |
+| `backends/foundation_ai_agentrpc/src/host/native/listener.rs` | 381-389 | The native wiring. |
+| `backends/foundation_ai_agentrpc/tests/native_shutdown_tests.rs` | 179-213 | The existing shutdown test. It fires before the first poll, so it misses the race. |
 
 ## Tool
 
@@ -110,13 +110,13 @@ This makes the claim at `turn.rs:81-82` true: a signal that fires before the reg
 The model proves the handshake, not the compiled crate.
 To check the real code:
 
-1. Add `loom = "0.7.2"` to the `foundation_agent_rpc` dev-dependencies.
+1. Add `loom = "0.7.2"` to the `foundation_ai_agentrpc` dev-dependencies.
 2. In `turn.rs`, alias the sync types under `cfg(loom)`:
    - `loom::sync::atomic::AtomicBool` and `loom::sync::Mutex` when `loom` is set.
    - `std::sync::atomic::AtomicBool` and `std::sync::Mutex` otherwise.
-3. Move the handshake into a loom test under `backends/foundation_agent_rpc/tests/`.
+3. Move the handshake into a loom test under `backends/foundation_ai_agentrpc/tests/`.
    Register it in the crate's `tests/mod.rs`, in the same style as `native_shutdown_tests`.
-4. Run `RUSTFLAGS="--cfg loom" cargo test -p foundation_agent_rpc --test <name>`.
+4. Run `RUSTFLAGS="--cfg loom" cargo test -p foundation_ai_agentrpc --test <name>`.
 
 Step 3 follows the project rule: tests live in `tests/`, never inline.
 The production path must not change for a normal build.

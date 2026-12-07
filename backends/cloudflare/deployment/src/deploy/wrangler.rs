@@ -350,17 +350,33 @@ pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
     }
 
     for migration in &plan.migrations {
-        let classes: Vec<String> = migration
-            .new_sqlite_classes
-            .iter()
-            .map(|class| toml_string(class))
-            .collect();
         let _ = write!(
             toml,
-            "\n[[migrations]]\ntag = {}\nnew_sqlite_classes = [{}]\n",
-            toml_string(&migration.tag),
-            classes.join(", ")
+            "\n[[migrations]]\ntag = {}\n",
+            toml_string(&migration.tag)
         );
+        if !migration.new_sqlite_classes.is_empty() {
+            let classes: Vec<String> = migration
+                .new_sqlite_classes
+                .iter()
+                .map(|class| toml_string(class))
+                .collect();
+            let _ = writeln!(toml, "new_sqlite_classes = [{}]", classes.join(", "));
+        }
+        if !migration.renamed_classes.is_empty() {
+            let classes: Vec<String> = migration
+                .renamed_classes
+                .iter()
+                .map(|(from, to)| {
+                    format!(
+                        "{{ from = {}, to = {} }}",
+                        toml_string(from),
+                        toml_string(to)
+                    )
+                })
+                .collect();
+            let _ = writeln!(toml, "renamed_classes = [{}]", classes.join(", "));
+        }
     }
 
     for container in &plan.containers {
