@@ -340,6 +340,35 @@ fn register_socket_readiness(stream: &H2Socket) -> Option<Arc<FdReadiness>> {
     }
 }
 
+/// Register readiness before the pump can miss a connect completion.
+#[cfg(unix)]
+fn connect_readiness(stream: &H2Socket, in_flight: bool) -> (Option<Arc<FdReadiness>>, bool) {
+    let socket = register_socket_readiness(stream);
+    let mut watching_writes = false;
+    if in_flight {
+        if let Some(readiness) = &socket {
+            match readiness.set_writable(true) {
+                Ok(()) => watching_writes = true,
+                Err(error) => {
+                    tracing::debug!(
+                        %error,
+                        "h2 pump: cannot arm the in-flight connect for write readiness"
+                    );
+                }
+            }
+        }
+    }
+    (socket, watching_writes)
+}
+
+/// Return the request host with brackets around an IPv6 address.
+fn request_host(request: &RequestDescriptor) -> String {
+    request
+        .request_uri
+        .host_enum()
+        .map_or_else(|| "localhost".into(), Host::to_string_for_display)
+}
+
 // ── H2Transport ────────────────────────────────────────────────────────────
 
 #[cfg(feature = "h2-tls")]
@@ -610,8 +639,8 @@ impl H2Transport {
             })?;
             let resolve = resolver.resolve(&host, port);
             let timeout = std::pin::pin!(valtron::sleep_async(self.connect_timeout, ctx));
-            let resolved = futures::future::select(resolve, timeout).await;
-            match resolved {
+            let lookup = futures::future::select(resolve, timeout).await;
+            match lookup {
                 futures::future::Either::Left((result, _)) => {
                     result.map_err(|error| TransportError::Connect(Arc::new(error)))?
                 }
@@ -651,15 +680,11 @@ impl H2Transport {
         (stream, in_flight): (H2Socket, bool),
         #[cfg(feature = "h2-tls")] secure: Option<SecureDial>,
     ) -> Result<TransportStream, TransportError> {
-        let host = request
-            .request_uri
-            .host_enum()
-            .map(Host::to_string_for_display)
-            .unwrap_or_else(|| "localhost".into());
+        let host = request_host(&request);
         let port = request.request_uri.port_or_default();
         let path = request.request_uri.path().to_string();
-        let method = request.method.clone();
-        let req_headers = request.headers.clone();
+        let method = request.method.to_string();
+        let req_headers = request.headers;
 
         let scheme = if request.request_uri.scheme().as_str() == "https" {
             Bytes::from_static(b"https")
@@ -680,31 +705,8 @@ impl H2Transport {
         let (body_tx, body_rx) = Pipe::<Bytes>::new();
         let (trailer_tx, trailer_rx) = Pipe::<SimpleHeaders>::with_depth(1);
 
-        // ── Park signals ─────────────────────────────────────────────────────
-        // Register before the pump's first turn, so a connect that completes
-        // early cannot be missed. The socket is non-blocking, so the reactor
-        // can watch it now. While the connect is in flight the fd is armed
-        // WRITABLE (its edge is the completion); the pump disarms it when the
-        // connection resolves. Otherwise WRITABLE starts off, and `write_out`
-        // turns it on only while output is queued.
         #[cfg(unix)]
-        let socket = register_socket_readiness(&stream);
-        #[cfg(unix)]
-        let mut watching_writes = false;
-        #[cfg(unix)]
-        if in_flight {
-            if let Some(socket) = &socket {
-                match socket.set_writable(true) {
-                    Ok(()) => watching_writes = true,
-                    Err(e) => {
-                        tracing::debug!(
-                            error = %e,
-                            "h2 pump: cannot arm the in-flight connect for write readiness"
-                        );
-                    }
-                }
-            }
-        }
+        let (socket, watching_writes) = connect_readiness(&stream, in_flight);
         #[cfg(unix)]
         let body_queued: EventReadinessPtr = Arc::new(send_rx.readiness());
 
@@ -763,7 +765,7 @@ impl H2Transport {
             body_queued,
             polls: &H2_PUMP_POLLS,
             trailer_tx,
-            method: method.to_string(),
+            method,
             host,
             port,
             scheme,
@@ -818,11 +820,7 @@ impl Transport for H2Transport {
                 "secure HTTP/2 requires the h2-tls feature and a caller context",
             ));
         }
-        let host = request
-            .request_uri
-            .host_enum()
-            .map(Host::to_string_for_display)
-            .unwrap_or_else(|| "localhost".into());
+        let host = request_host(&request);
         let dial = self.start_dial(&host, request.request_uri.port_or_default())?;
         self.open_dialed(
             request,
