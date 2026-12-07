@@ -910,4 +910,6 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 - The Firecracker demo builds a Linux x86-64 host executable and an x86-64 static Linux guest.
 - The launch paths also accept the separate legacy executables.
 - The Linux runner checks the Firecracker kernel and image from a downloaded build artifact.
-- Linux kernel-based virtual machine (KVM) proof and macOS guest boot proof are pending for the unified command.
+- Linux kernel-based virtual machine (KVM) proof runs in [47843551219](https://github.com/ewe-studios/ewe_platform/actions/runs/47843551219).
+- The Linux libkrun check uses Fedora 44. It records the firmware library, the guest kernel version, and exit status.
+- The macOS proof uses libkrun 1.19.8 and the checksummed Alpine arm64 root file system. The guest boot is pending.

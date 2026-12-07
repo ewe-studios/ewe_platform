@@ -296,6 +296,47 @@ jobs:
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat -- --nocapture
 
+      - name: Boot Linux with the explicit krun driver
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          cargo build --locked --profile uat -p foundation_sandbox \
+            --features "cli libkrun libkrun-runner" --bin agent_sandbox
+          proof=$(mktemp -d "$RUNNER_TEMP/ewe-krun-proof.XXXXXX")
+          mkdir "$proof/rootfs"
+          install -m 0755 target/uat/agent_sandbox "$proof/agent_sandbox"
+          install -m 0755 target/sandbox/agent_sandbox-x86_64 "$proof/agent_sandbox-x86_64"
+          curl -fsSL --retry 2 \
+            https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/alpine-minirootfs-3.22.8-x86_64.tar.gz \
+            -o "$proof/alpine.tar.gz"
+          printf '%s  %s\n' \
+            2d7f46af9b7e86ad64ebeba3fe9b75b62dd5b259e708afb2ab21268f627696e5 \
+            "$proof/alpine.tar.gz" | sha256sum -c -
+          tar -xzf "$proof/alpine.tar.gz" -C "$proof/rootfs"
+          docker run --rm --device /dev/kvm \
+            --mount "type=bind,source=$proof,target=/proof,readonly" \
+            --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
+            registry.fedoraproject.org/fedora:44 bash -s <<'SCRIPT'
+          set -euo pipefail
+          dnf -y install libkrun strace
+          rpm -q libkrun libkrunfw
+          rpm -qf /usr/lib64/libkrunfw.so.5
+          /proof/agent_sandbox krun --probe --libkrun "$EWE_LIBKRUN"
+          set +e
+          output=$(timeout 120s strace -f -e trace=openat -o /tmp/krun-files.log \
+            /proof/agent_sandbox run --driver krun --rootfs /proof/rootfs -- \
+            /bin/sh -c 'uname -sm; uname -r; printf "libkrun guest completed\n"; exit 7' </dev/null)
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          printf 'Guest exit status: %s\n' "$status"
+          test "$status" -eq 7
+          grep -Fx 'Linux x86_64' <<<"$output"
+          grep -Fx 'libkrun guest completed' <<<"$output"
+          grep -m1 -E 'openat.*libkrunfw[.]so[.]5.* = [0-9]+$' /tmp/krun-files.log
+          test -z "$(find /tmp/ewe-sbx-0 -mindepth 1 -maxdepth 1 -type d ! -name records -print -quit)"
+          SCRIPT
+
   # The Cloudflare path (spec 77 feature 08). `wrangler dev` runs the Worker,
   # its Durable Objects and the Docker container on the runner.
   sandbox-cloudflare:
