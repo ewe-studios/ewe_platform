@@ -546,18 +546,6 @@ jobs:
           sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
           unshare -Urn true
 
-      - name: Install the pinned Firecracker binary
-        run: |
-          version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['firecracker_version'])")
-          sha=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['firecracker_x86_64_sha256'])")
-          tarball="$RUNNER_TEMP/firecracker-demo.tgz"
-          curl -fsSL "https://github.com/firecracker-microvm/firecracker/releases/download/v${version}/firecracker-v${version}-x86_64.tgz" -o "$tarball"
-          echo "$sha  $tarball" | sha256sum -c -
-          tar -xzf "$tarball" -C "$RUNNER_TEMP"
-          binary="$RUNNER_TEMP/release-v${version}-x86_64/firecracker-v${version}-x86_64"
-          "$binary" --version
-          echo "EWE_FIRECRACKER=$binary" >> "$GITHUB_ENV"
-
       - name: Download the exact build artifact
         uses: actions/download-artifact@v8
         with:
