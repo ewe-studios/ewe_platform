@@ -904,7 +904,11 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 The required Linux run passes `cloudflare::stream_cost_linux::stream_cap_kills_program`.
 The test starts a real slave through its Unix domain socket. It exercises the control plane cap.
 The stream ends with `deadline_exceeded`. The original process is gone, and another guest command runs.
-The separate deployed Worker proof is pending. The deployed harness takes `--stream-cap` and a temporary Worker address.
+The deployed Worker also passes the required stream deadline test.
+The guest starts process 11. The Worker returns `deadline_exceeded`.
+The guest removes process 11, runs a second command, and stops.
+The account lists no temporary container app or image after cleanup.
+The deleted Worker URL returns HTTP 404.
 [Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
 
 ## Unified sandbox command

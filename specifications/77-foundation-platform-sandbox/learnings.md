@@ -2260,3 +2260,13 @@ The Durable Object must return these bytes with manual encoding.
 The outer Worker keeps automatic encoding because its internal fetch decodes the body.
 The Python check requests gzip and decodes it once. It also checks the streamed turn.
 [Response encoding issue](https://github.com/ewe-studios/ewe_platform/issues/1607)
+
+### 2026-12-08 · Deployed stream deadline
+
+The temporary Worker uses an eight-second cap and a Linux x86-64 guest.
+The deployed test uses `infrastructure/sandbox_worker/test/run.sh --stream-cap --url "$WORKER_URL"`.
+The release comes from commit `7ea450a3d` and Wrangler 4.170.0.
+The real guest starts process 11 and removes it when the stream cap expires.
+A later command succeeds in the same guest. The harness stops that guest.
+The registry image digest is `sha256:29fb665b05e7a9957f5deaec8c65dc4fb311e705abfaccc4805c80cfd119654a`.
+The Worker returns HTTP 404 after deletion. Both cloud inventory checks find no test resource.
