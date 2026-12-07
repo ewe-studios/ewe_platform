@@ -750,13 +750,7 @@ fn fire_ready_wakers(inner: &mut Inner) {
 
     for (handle, socket) in inner.sockets.iter() {
         let (can_read, can_write) = match socket {
-            smoltcp::socket::Socket::Tcp(s) => {
-                // Readable when data is buffered or the receive half has closed (EOF).
-                let readable = s.can_recv() || !s.may_recv();
-                // Writable when the send half accepts data, or fully closed (error surfaced).
-                let writable = s.can_send() || !s.is_active();
-                (readable, writable)
-            }
+            smoltcp::socket::Socket::Tcp(s) => (tcp_readable(s), tcp_writable(s)),
             smoltcp::socket::Socket::Udp(s) => (s.can_recv(), s.can_send()),
         };
         if can_read && inner.read_wakers.contains_key(&handle) {
@@ -951,6 +945,14 @@ fn still_connecting(state: tcp::State) -> bool {
     )
 }
 
+fn tcp_readable(socket: &tcp::Socket<'_>) -> bool {
+    socket.can_recv() || (!socket.may_recv() && !still_connecting(socket.state()))
+}
+
+fn tcp_writable(socket: &tcp::Socket<'_>) -> bool {
+    socket.can_send() || (!socket.may_send() && !still_connecting(socket.state()))
+}
+
 impl OverlayStream {
     /// WHY: Overlay streams behave like non-blocking TCP sockets for the driver task.
     ///
@@ -989,7 +991,7 @@ impl OverlayStream {
     /// the send buffer is full.
     ///
     /// # Errors
-    /// [`io::ErrorKind::WouldBlock`] when the send buffer is full;
+    /// [`io::ErrorKind::WouldBlock`] during the handshake or when the send buffer is full;
     /// [`io::ErrorKind::BrokenPipe`] when the send half is closed.
     ///
     /// # Panics
@@ -1001,10 +1003,10 @@ impl OverlayStream {
             socket
                 .send_slice(buf)
                 .map_err(|e| io::Error::other(format!("tcp send: {e}")))
-        } else if socket.may_send() {
+        } else if socket.may_send() || still_connecting(socket.state()) {
             Err(io::Error::new(
                 io::ErrorKind::WouldBlock,
-                "send buffer full",
+                "stream is not ready to send",
             ))
         } else {
             Err(io::Error::new(
@@ -1042,7 +1044,7 @@ impl OverlayStream {
     pub fn readable(&self) -> bool {
         let inner = self.inner.lock().expect("netstack mutex poisoned");
         let socket = inner.sockets.get::<tcp::Socket>(self.handle);
-        socket.can_recv() || (!socket.may_recv() && !still_connecting(socket.state()))
+        tcp_readable(socket)
     }
 
     /// True when the next [`Self::write`] will not return `WouldBlock`: the send
@@ -1058,7 +1060,7 @@ impl OverlayStream {
     pub fn writable(&self) -> bool {
         let inner = self.inner.lock().expect("netstack mutex poisoned");
         let socket = inner.sockets.get::<tcp::Socket>(self.handle);
-        socket.can_send() || !socket.may_send()
+        tcp_writable(socket)
     }
 
     /// True once the connection is established and its send half is open — i.e. the

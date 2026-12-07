@@ -40,3 +40,8 @@ Check two simultaneous DNS queries from different sockets. Send the replies in r
 Start two guest services on the same guest port and publish different host ports.
 Check that each host port reaches the correct guest.
 Stop both guests and check that the host can bind both ports again.
+
+The hosted two-guest run resolves Domain Name System (DNS) names and validates
+public Hypertext Transfer Protocol Secure (HTTPS) certificates in both guests.
+The host can send its request before the network stack completes the guest
+connection. Check that the relay waits for the handshake and sends those bytes.
