@@ -232,6 +232,13 @@ jobs:
           mise install protoc
           mise run sandbox:slave
 
+      - name: Run the Firecracker sandbox example
+        env:
+          EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent-slave-x86_64
+          EWE_FIRECRACKER: /usr/local/bin/firecracker
+        run: |
+          cargo run --locked -p foundation_sandbox --example firecracker-sandbox-demo --profile uat
+
       - name: Build the nested host image
         # Feature 11: one container that holds many micro virtual machines
         # (VMs). The image pins Firecracker, the kernel and the CI root image.

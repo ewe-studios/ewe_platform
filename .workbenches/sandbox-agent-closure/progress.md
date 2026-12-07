@@ -10,3 +10,9 @@ The next verification task covers the current Cloudflare stream failure.
 | Live key management | The December 6 workflow skips the live test step. Real-account verification remains open for this run. [Run](https://github.com/ewe-studios/ewe_platform/actions/runs/47647385909) |
 | Firecracker networking | The guest networking issue remains open. [Issue 1095](https://github.com/ewe-studios/ewe_platform/issues/1095) |
 | Container model host | The container model host depends on the serving command and service supervision. [Issue 1276](https://github.com/ewe-studios/ewe_platform/issues/1276) |
+
+## Firecracker example
+
+The terminal example checks guest startup, command output, file transfer, and graceful shutdown.
+The Sandbox E2E workflow runs the same example with Linux hardware virtualization.
+The hosted run supplies the guest proof.

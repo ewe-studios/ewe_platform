@@ -3,3 +3,8 @@
 Check individual test steps when a workflow permits a credential skip.
 The December 6 live key management workflow succeeds while the live test step skips.
 [Workflow evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47647385909)
+
+The Firecracker example uses the pinned guest artifacts from the sandbox test suite.
+The example compares each file chunk with the expected bytes during the transfer.
+The Mac cross-check with the default features needs a Linux C compiler for the transport dependency.
+The hosted Linux job builds those features and runs the guest.
