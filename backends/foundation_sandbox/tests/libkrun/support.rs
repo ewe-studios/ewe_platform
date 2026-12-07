@@ -73,8 +73,8 @@ pub fn sim_ctx(seed: u64, below: Duration) -> (Ctx, Arc<SimulatedClock>) {
 /// A host file system with the programs and files that a launch needs.
 pub fn seeded_fs() -> FakeHostFs {
     let fs = FakeHostFs::new();
-    fs.insert_file("/bin/sandbox-krun", b"runner");
-    fs.insert_file("/bin/agent-slave", b"slave-bytes");
+    fs.insert_file("/bin/agent_sandbox", b"runner");
+    fs.insert_file("/bin/agent_sandbox-x86_64", b"slave-bytes");
     fs.insert_dir("/root");
     fs
 }
@@ -84,10 +84,10 @@ pub fn host_config() -> HostConfig {
     HostConfig {
         state_dir: PathBuf::from("/state"),
         cache_dir: PathBuf::from("/cache"),
-        slave_path: Some(PathBuf::from("/bin/agent-slave")),
+        slave_path: Some(PathBuf::from("/bin/agent_sandbox-x86_64")),
         firecracker_path: None,
         firecracker_net_path: None,
-        krun_runner_path: Some(PathBuf::from("/bin/sandbox-krun")),
+        krun_runner_path: Some(PathBuf::from("/bin/agent_sandbox")),
         libkrun_path: None,
         mkfs_ext4_path: None,
         driver_order: vec![DriverId::Libkrun],

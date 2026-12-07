@@ -43,9 +43,9 @@ fn simulated(tag: &str) -> (Ctx, FakeHostFs, DockerDriverConfig) {
     let environment = env::simulated(&ctx, seed(tag)).expect("the simulated environment builds");
     ctx.store(environment);
     let fs = FakeHostFs::new();
-    fs.insert_file("/bin/agent-slave", b"slave");
-    fs.insert_file("/bin/agent-slave-x86_64", b"slave");
-    fs.insert_file("/bin/agent-slave-aarch64", b"slave");
+    fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
+    fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
+    fs.insert_file("/bin/agent_sandbox-aarch64", b"slave");
     let host = SandboxHost {
         processes: Arc::new(FakeProcessSpawner::new()),
         fs: Arc::new(fs.clone()),
@@ -73,7 +73,7 @@ fn host_config() -> HostConfig {
     HostConfig {
         state_dir: PathBuf::from("/state"),
         cache_dir: PathBuf::from("/cache"),
-        slave_path: Some(PathBuf::from("/bin/agent-slave")),
+        slave_path: Some(PathBuf::from("/bin/agent_sandbox-x86_64")),
         firecracker_path: None,
         firecracker_net_path: None,
         krun_runner_path: None,
@@ -170,7 +170,7 @@ fn plan(
         image: "alpine:3.22".to_string(),
         container_name: container_name(&id),
         run_dir,
-        slave_path: PathBuf::from("/bin/agent-slave"),
+        slave_path: PathBuf::from("/bin/agent_sandbox-x86_64"),
         config: DockerDriverConfig::default()
             .with_link(link)
             .with_slave_mode(mode),
@@ -193,7 +193,8 @@ fn create_body() {
     assert_eq!(
         body["Entrypoint"],
         serde_json::json!([
-            "/.ewe/agent-slave",
+            "/.ewe/agent_sandbox",
+            "slave",
             "--listen",
             "unix:/.ewe/run/slave.sock",
             "--socket-mode",
@@ -239,7 +240,12 @@ fn create_body() {
     assert_eq!(body["HostConfig"]["NetworkMode"], "bridge");
     assert_eq!(
         body["Entrypoint"],
-        serde_json::json!(["/.ewe/agent-slave", "--listen", "tcp:0.0.0.0:1024"])
+        serde_json::json!([
+            "/.ewe/agent_sandbox",
+            "slave",
+            "--listen",
+            "tcp:0.0.0.0:1024"
+        ])
     );
     assert_eq!(body["ExposedPorts"], serde_json::json!({ "1024/tcp": {} }));
     assert_eq!(
@@ -273,7 +279,8 @@ fn slave_command_of_each_link() {
     assert_eq!(
         slave_command(DockerLink::Unix),
         vec![
-            "/.ewe/agent-slave",
+            "/.ewe/agent_sandbox",
+            "slave",
             "--listen",
             "unix:/.ewe/run/slave.sock",
             "--socket-mode",
@@ -282,12 +289,18 @@ fn slave_command_of_each_link() {
     );
     assert_eq!(
         slave_command(DockerLink::Tcp),
-        vec!["/.ewe/agent-slave", "--listen", "tcp:0.0.0.0:1024"]
+        vec![
+            "/.ewe/agent_sandbox",
+            "slave",
+            "--listen",
+            "tcp:0.0.0.0:1024"
+        ]
     );
     assert_eq!(
         slave_command_for(DockerLink::Unix, true),
         vec![
-            "/.ewe/agent-slave",
+            "/.ewe/agent_sandbox",
+            "slave",
             "--listen",
             "unix:/.ewe/run/slave.sock",
             "--socket-mode",
@@ -313,7 +326,8 @@ fn create_body_nested_host() {
     assert_eq!(
         body["Entrypoint"],
         serde_json::json!([
-            "/.ewe/agent-slave",
+            "/.ewe/agent_sandbox",
+            "slave",
             "--listen",
             "unix:/.ewe/run/slave.sock",
             "--socket-mode",
@@ -325,7 +339,7 @@ fn create_body_nested_host() {
         body["Env"],
         serde_json::json!([
             "EWE_FIRECRACKER=/usr/local/bin/firecracker",
-            "EWE_SANDBOX_SLAVE=/.ewe/agent-slave",
+            "EWE_SANDBOX_SLAVE=/.ewe/agent_sandbox",
             "EWE_SANDBOX_STATE_DIR=/run/ewe-sbx",
             "EWE_SANDBOX_CACHE_DIR=/var/cache/ewe-sandbox"
         ])
@@ -371,7 +385,8 @@ fn create_body_nested_host_without_the_kvm_device() {
     assert_eq!(
         body["Entrypoint"],
         serde_json::json!([
-            "/.ewe/agent-slave",
+            "/.ewe/agent_sandbox",
+            "slave",
             "--listen",
             "unix:/.ewe/run/slave.sock",
             "--socket-mode",

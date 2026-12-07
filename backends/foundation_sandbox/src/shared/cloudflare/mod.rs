@@ -406,15 +406,12 @@ impl CloudflareConfig {
     /// The entry point of the slave in the container.
     #[must_use]
     pub fn slave_entrypoint(&self) -> Vec<String> {
-        let mut command = vec![self.slave_path.clone()];
-        if crate::shared::host::is_unified_program(std::path::Path::new(&self.slave_path)) {
-            command.push("slave".to_string());
-        }
-        command.extend([
+        vec![
+            self.slave_path.clone(),
+            "slave".to_string(),
             "--listen".to_string(),
             format!("tcp:0.0.0.0:{}", self.slave_port),
-        ]);
-        command
+        ]
     }
 }
 

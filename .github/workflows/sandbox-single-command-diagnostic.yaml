@@ -81,7 +81,9 @@ jobs:
       - name: Test host, guest, helper and install commands
         shell: bash
         run: |
+          features=installer
+          if [ "$RUNNER_OS" = Linux ]; then features="$features slave"; fi
           mise exec protoc -- cargo test --locked --profile uat -p foundation_sandbox \
-            --features 'installer slave' --test mod cli::entry:: -- --nocapture
+            --features "$features" --test mod cli:: -- --nocapture
           mise exec protoc -- cargo test --locked --profile uat -p foundation_sandbox \
-            --features 'installer slave' --test mod install:: -- --nocapture
+            --features "$features" --test mod install:: -- --nocapture
