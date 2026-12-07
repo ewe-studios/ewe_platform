@@ -42,3 +42,12 @@ device. Relative paths start at the process working directory.
   "device": "cpu"
 }
 ```
+
+## Restart with migrated keys
+
+For mutual Transport Layer Security (mTLS), the server can read sealed keys
+from its state directory. Use the same directory for `keys migrate` and
+`serve`. Set `kek_file` in the serve manifest to the secret file used by the
+migration, or configure a default native key encryption key (KEK) source.
+Keep the existing certificate authority and trusted-client database in the
+state directory.

@@ -106,7 +106,7 @@ impl NativeHost {
                     signing,
                     ca: ca_key,
                     server: server_key,
-                } = load_operator_keys(&config)?;
+                } = security::load_configured_operator_keys(&config, &ctx).await?;
                 let ca = certificate_authority(&config, ca_key, &ctx)?;
                 let identity = server_identity(&config, &ca, &server_key, &ctx)?;
                 let db_path = config.state_dir.join(TRUSTED_CLIENTS_DB_FILE);
