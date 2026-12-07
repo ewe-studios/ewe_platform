@@ -19,9 +19,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use foundation_auth::client_auth::{AccessPolicy, AnyOf, ClientAuth, MtlsAuth, SignedSecretAuth};
-use foundation_auth::keystore::{
-    FsKeyStore, KeyId, KeyMaterial, KeyProtection, KeyStore, KeyStoreError,
-};
+use foundation_auth::keystore::{KeyId, KeyMaterial, KeyStoreError};
 use foundation_auth::pki::{CaKey, CertificateAuthority, PkiError, ServerIdentity, CA_CERT_FILE};
 use foundation_auth::secret::{
     SecretDomain, SecretIssuer, SecretVerifier, SigningKey, VerifyPolicy,
@@ -35,6 +33,7 @@ use foundation_errstacks::ErrorTrace;
 use crate::core::enroll::{ClientCertIssuer, EnrollmentService, IssuedClientCert};
 use crate::error::{AgentRpcError, AgentRpcResult};
 use crate::host::native::config::{NativeHostConfig, NativeSecurity, OperatorKeyConfig};
+use crate::keys::NativeKeyStore;
 
 /// The default lifetime of an enrollment secret: 24 hours, the kubeadm
 /// bootstrap-token lifetime.
@@ -110,7 +109,7 @@ fn key_store_error(error: &KeyStoreError) -> ErrorTrace<AgentRpcError> {
 struct OperatorKeyLoader<'a> {
     config: &'a NativeHostConfig,
     ctx: &'a Ctx,
-    store: Arc<FsKeyStore>,
+    store: NativeKeyStore,
     material: Option<KeyMaterial>,
 }
 
@@ -127,6 +126,7 @@ impl OperatorKeyLoader<'_> {
         let id = KeyId::new(name).map_err(|error| key_store_error(&error))?;
         let Some(record) = self
             .store
+            .records
             .stored_record(&id)
             .await
             .map_err(|error| key_store_error(&error))?
@@ -136,22 +136,12 @@ impl OperatorKeyLoader<'_> {
         let material = match &mut self.material {
             Some(material) => material,
             slot @ None => {
-                let env = self
-                    .ctx
-                    .require_env()
-                    .map_err(|error| config_error(error.to_string()))?;
-                let sealer = crate::keys::select_native_kek(
-                    self.config.kek.as_ref(),
-                    &env,
-                    self.ctx.clock(),
-                )
-                .await
-                .map_err(|error| key_store_error(&error))?;
-                slot.insert(KeyMaterial::new(
-                    Arc::clone(&self.store) as Arc<dyn KeyStore>,
-                    KeyProtection::new(sealer),
-                    self.ctx.clone(),
-                ))
+                let material = self
+                    .store
+                    .open(self.config.kek.as_ref(), self.ctx)
+                    .await
+                    .map_err(|error| key_store_error(&error))?;
+                slot.insert(material)
             }
         };
         material
@@ -228,7 +218,7 @@ pub(crate) async fn load_configured_operator_keys(
     let mut loader = OperatorKeyLoader {
         config,
         ctx,
-        store: Arc::new(FsKeyStore::new(&config.state_dir)),
+        store: NativeKeyStore::new(&config.state_dir),
         material: None,
     };
 

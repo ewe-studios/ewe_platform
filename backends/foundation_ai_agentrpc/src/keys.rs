@@ -244,14 +244,41 @@ fn require_env(ctx: &Ctx) -> Result<Arc<Env>, KeyStoreError> {
         .map_err(|e| KeyStoreError::KekUnavailable(e.to_string()))
 }
 
-fn material(state_dir: &Path, sealers: KeyProtection, ctx: &Ctx) -> (Arc<FsKeyStore>, KeyMaterial) {
-    let store = Arc::new(FsKeyStore::new(state_dir));
-    let material = KeyMaterial::new(
-        Arc::clone(&store) as Arc<dyn foundation_auth::keystore::KeyStore>,
-        sealers,
-        ctx.clone(),
-    );
-    (store, material)
+pub(crate) struct NativeKeyStore {
+    pub(crate) records: Arc<FsKeyStore>,
+}
+
+impl NativeKeyStore {
+    pub(crate) fn new(state_dir: &Path) -> Self {
+        Self {
+            records: Arc::new(FsKeyStore::new(state_dir)),
+        }
+    }
+
+    pub(crate) async fn open(
+        &self,
+        config: Option<&KekConfig>,
+        ctx: &Ctx,
+    ) -> Result<KeyMaterial, KeyStoreError> {
+        let env = require_env(ctx)?;
+        let sealer = match config {
+            Some(KekConfig::SecretFile { path }) if path.is_absolute() => {
+                SecretFileKek::new(path)
+                    .load_with_relative_ids(&env)
+                    .await?
+            }
+            _ => select_native_kek(config, &env, ctx.clock()).await?,
+        };
+        Ok(self.with_sealers(KeyProtection::new(sealer), ctx))
+    }
+
+    fn with_sealers(&self, sealers: KeyProtection, ctx: &Ctx) -> KeyMaterial {
+        KeyMaterial::new(
+            Arc::clone(&self.records) as Arc<dyn KeyStore>,
+            sealers,
+            ctx.clone(),
+        )
+    }
 }
 
 /// Seal every clear-text key file in `state_dir` and remove it.
@@ -263,10 +290,9 @@ pub async fn migrate(
     config: Option<&KekConfig>,
     ctx: &Ctx,
 ) -> Result<KeysReport, KeyStoreError> {
-    let env = require_env(ctx)?;
-    let sealer = select_native_kek(config, &env, ctx.clock()).await?;
-    let (store, material) = material(state_dir, KeyProtection::new(sealer), ctx);
-    let report = migrate_legacy_keys(&store, &material).await?;
+    let store = NativeKeyStore::new(state_dir);
+    let material = store.open(config, ctx).await?;
+    let report = migrate_legacy_keys(&store.records, &material).await?;
     Ok(KeysReport::from_migration(report))
 }
 
@@ -287,7 +313,8 @@ pub async fn rotate_kek(
     for config in previous {
         old.push(select_native_kek(Some(config), &env, ctx.clock()).await?);
     }
-    let (_store, material) = material(state_dir, KeyProtection::with_previous(current, old), ctx);
+    let store = NativeKeyStore::new(state_dir);
+    let material = store.with_sealers(KeyProtection::with_previous(current, old), ctx);
     let rotated = material.rotate_kek().await?;
     Ok(KeysReport {
         migrated: Vec::new(),
@@ -316,9 +343,9 @@ pub async fn rotate_signing_key(
         record_aad, CreateOutcome, KeyKind, KeyRecord, StoredPrivateKey,
     };
 
-    let env = require_env(ctx)?;
-    let sealer = select_native_kek(config, &env, ctx.clock()).await?;
-    let (store, material) = material(state_dir, KeyProtection::new(sealer), ctx);
+    let store = NativeKeyStore::new(state_dir);
+    let material = store.open(config, ctx).await?;
+    let store = store.records;
     let id = KeyId::new(KeyId::SECRET_SIGNING)?;
     let current = store
         .get(&id)

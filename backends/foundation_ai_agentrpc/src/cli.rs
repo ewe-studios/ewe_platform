@@ -48,7 +48,8 @@ impl CliError {
     fn usage() -> Self {
         Self(
             "usage: ai_agentrpc serve [--manifest <file>]\n\
-             usage: ai_agentrpc keys <migrate|rotate|rotate-kek> --state-dir <dir> \
+             usage: ai_agentrpc keys migrate [--manifest <file>] [--state-dir <dir>] [--kek-file <file>]\n\
+             usage: ai_agentrpc keys <rotate|rotate-kek> --state-dir <dir> \
              [--kek-file <file>] [--previous-kek-file <file>]..."
                 .to_string(),
         )
@@ -81,11 +82,17 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, CliErro
         }
     };
 
+    #[cfg(feature = "multi")]
+    let mut manifest = None;
     let mut state_dir = None;
     let mut kek_file = None;
     let mut previous_kek_files = Vec::new();
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            #[cfg(feature = "multi")]
+            "--manifest" if command == KeysCommand::Migrate => {
+                manifest = Some(PathBuf::from(value(&mut args, "--manifest")?));
+            }
             "--state-dir" => state_dir = Some(PathBuf::from(value(&mut args, "--state-dir")?)),
             "--kek-file" => kek_file = Some(PathBuf::from(value(&mut args, "--kek-file")?)),
             "--previous-kek-file" => {
@@ -98,6 +105,12 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, CliErro
                 )))
             }
         }
+    }
+    #[cfg(feature = "multi")]
+    if let Some(path) = manifest {
+        let manifest = serve::ServeManifest::read_file(&path)?;
+        state_dir = state_dir.or(Some(manifest.state_dir));
+        kek_file = kek_file.or(manifest.kek_file);
     }
     let state_dir = state_dir
         .ok_or_else(|| CliError(format!("--state-dir is required; {}", CliError::usage())))?;
