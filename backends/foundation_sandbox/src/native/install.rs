@@ -68,7 +68,7 @@ pub async fn run(ctx: &Ctx, args: InstallArgs) -> InstallResult {
 }
 
 async fn check_remote(ctx: &Ctx, args: InstallArgs, endpoint: &str) -> InstallResult {
-    use crate::shared::{Secret, host::SandboxHost};
+    use crate::shared::{host::SandboxHost, Secret};
 
     let mut client = SandboxRpcClient::connect(
         ctx.clone(),
@@ -229,10 +229,7 @@ async fn local(ctx: &Ctx, args: &InstallArgs) -> InstallResult {
                 errors.push("cannot open /dev/net/tun for reading and writing. Load the tun module and grant this user access.".to_string());
             }
             if let Some(program) = &host.config.firecracker_net_path {
-                let mut argv = vec!["--probe".to_string()];
-                if crate::shared::host::is_unified_program(program) {
-                    argv.insert(0, "fc_net".to_string());
-                }
+                let argv = vec!["fc_net".to_string(), "--probe".to_string()];
                 if let Err(error) = tools.run(&host, &stage, program.clone(), argv).await {
                     errors.push(format!("private user and network namespace check failed. Check the host namespace policy. {error}"));
                 } else {
