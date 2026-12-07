@@ -203,3 +203,5 @@ async fn native_access_secret_is_accepted_without_a_client_certificate() {
     drop(bootstrap);
     server.graceful_shutdown().expect("clean shutdown");
 }
+
+mod native_signing_rotation;

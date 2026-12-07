@@ -291,8 +291,15 @@ closes the workspace isolation defect. Issue 1051 closes history archive sealing
 [Isolation issue](https://github.com/ewe-studios/ewe_platform/issues/1048)
 [Archive issue](https://github.com/ewe-studios/ewe_platform/issues/1051)
 
-The native Linux restart test passes with migrated keys. The current macOS
-restart run needs proof. Signing key overlap across restart remains open.
-The current deployed Worker also needs an end-to-end run.
+The native restart test passes with migrated keys on Linux and macOS.
+The current deployed Worker needs an end-to-end run.
 [Linux restart proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
-[Signing rotation issue](https://github.com/ewe-studios/ewe_platform/issues/1589)
+[macOS restart proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614)
+
+## 2026-12-08 Native signing key rotation
+
+The native host loads the active signing key and the public verification keys from earlier store records.
+The [Linux regression](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) starts a service, migrates and rotates its key, then restarts the host.
+It checks previous and active enrollment and access credentials, key identifiers, expiry, and the operator's explicit key.
+The same test fails at previous enrollment when GitHub restores the old host code.
+This verifies the fix for [#1589](https://github.com/ewe-studios/ewe_platform/issues/1589).

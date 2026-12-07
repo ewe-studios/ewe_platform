@@ -41,7 +41,7 @@ use crate::proto::v1::bootstrap_service::{
     procedure as bootstrap_procedure, register_bootstrap_service,
 };
 use crate::proto::v1::{BootstrapPayload, Capabilities};
-use foundation_auth::secret::SignedSecret;
+use foundation_auth::secret::{SignedSecret, SigningKey, VerifyingKey};
 
 /// Every `AgentService` procedure path that the agent listener routes.
 const AGENT_PROCEDURES: [&str; 7] = [
@@ -60,9 +60,9 @@ pub(crate) enum HostKeys {
     Insecure,
     /// Mutual TLS (mTLS), with enrollment.
     Mtls {
-        /// The bootstrap signing key. Boxed: the variant is much larger than
+        /// The bootstrap signing key and previous verification keys. Boxed: the variant is larger than
         /// `Insecure`, and the key is built once.
-        signing: Box<foundation_auth::secret::SigningKey>,
+        signing: Box<(SigningKey, Vec<VerifyingKey>)>,
         /// The certificate authority.
         ca: Arc<foundation_auth::pki::CertificateAuthority>,
         /// The server certificate.
@@ -101,7 +101,7 @@ pub(crate) fn serve(
             ca,
             identity,
             trust,
-        } => crate::host::native::security::build_mtls(
+        } => crate::host::native::security::build_mtls_with_signing_keys(
             config,
             *signing,
             Arc::clone(&ca),
