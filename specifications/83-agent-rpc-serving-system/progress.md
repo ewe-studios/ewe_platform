@@ -282,3 +282,11 @@ handshake case. The red test is commit `9db70f6bf`; the fix follows it.
   [Startup issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
 - The signing rotation check follows this repair. Verify old and new secrets after restart.
   [Rotation issue](https://github.com/ewe-studios/ewe_platform/issues/1589)
+
+## 2026-12-08 Native signing key rotation
+
+The native host loads the active signing key and the public verification keys from earlier store records.
+The [Linux regression](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) starts a service, migrates and rotates its key, then restarts the host.
+It checks previous and active enrollment and access credentials, key identifiers, expiry, and the operator's explicit key.
+The same test fails at previous enrollment when GitHub restores the old host code.
+This verifies the fix for [#1589](https://github.com/ewe-studios/ewe_platform/issues/1589).
