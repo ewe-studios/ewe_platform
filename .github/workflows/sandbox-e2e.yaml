@@ -394,7 +394,11 @@ jobs:
           npm install -g "wrangler@${version}"
           build=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['worker_build_version'])")
           cargo install worker-build --version "${build}"
-          wrangler --version
+          wrangler_bin="$(npm prefix -g)/bin/wrangler"
+          actual_version="$("$wrangler_bin" --version | tail -n 1)"
+          test "$actual_version" = "$version"
+          printf 'WRANGLER_BIN=%s\n' "$wrangler_bin" >> "$GITHUB_ENV"
+          printf 'Wrangler %s\n' "$actual_version"
           worker-build --version
 
       - name: Install mise
@@ -436,7 +440,7 @@ jobs:
       # builds the donor image and the product image, then runs the product
       # tests and the no-slave fault test against two local Workers.
       - name: Run the Cloudflare Sandbox product end-to-end tests
-        if: ${{ !inputs.stream_cap_only }}
+        if: ${{ !cancelled() && !inputs.stream_cap_only }}
         env:
           EWE_SANDBOX_E2E_REQUIRED: "1"
         run: infrastructure/sandbox_worker/test/product.sh
