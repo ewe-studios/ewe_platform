@@ -1,0 +1,59 @@
+name: Sandbox installer verification
+on:
+  push:
+    branches: [diagnose/sandbox-installer-unit-77]
+
+concurrency:
+  group: sandbox-installer-unit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  limits:
+    runs-on: ubuntu-latest
+    outputs:
+      parallel: ${{ steps.count.outputs.parallel }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+      - id: count
+        run: |
+          python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open("ci/packages.toml", "rb") as source:
+              defaults = tomllib.load(source)["defaults"]
+          print("parallel=" + str(min(defaults[f"max-parallel-{os}"] for os in ("linux", "macos", "windows"))))
+          PYTHON
+
+  test:
+    needs: limits
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.limits.outputs.parallel) }}
+      matrix:
+        runner: [ubuntu-latest, windows-latest, macos-26]
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: jdx/mise-action@v5.4.0
+        with:
+          install: false
+      - name: Select the repository toolchain
+        shell: bash
+        run: |
+          toolchain=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+      - name: Check installer commands and artifact activation
+        shell: bash
+        run: |
+          mise install protoc
+          mise exec protoc -- cargo test --locked --profile uat -p foundation_sandbox \
+            --features installer --test mod install:: -- --nocapture

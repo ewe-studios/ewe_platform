@@ -486,3 +486,10 @@ pub trait GuestPower: Send + Sync + 'static {
     /// The operating system error of the reboot call.
     fn power_off(&self) -> std::io::Result<std::convert::Infallible>;
 }
+
+// The unified launch branch supplies this helper in the integration tree.
+#[cfg(all(feature = "installer", target_os = "linux"))]
+pub fn is_unified_program(path: &Path) -> bool {
+    path.file_stem().and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|name| matches!(name, "agent_sandbox" | "agent-sandbox"))
+}
