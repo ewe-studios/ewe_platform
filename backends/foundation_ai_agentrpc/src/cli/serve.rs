@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use crate::cli::{value, CliError};
 use crate::core::model::{ApiModelConfig, RemoteCatalog};
-use crate::error::{AgentRpcError, AgentRpcResult};
+use crate::error::AgentRpcResult;
 use crate::host::native::{NativeHostConfig, NativeSecurity};
 
 /// The environment variable that holds the service configuration as JSON.
@@ -156,7 +156,7 @@ impl ServeManifest {
             }
             #[cfg(not(feature = "gguf"))]
             ServeModel::Gguf { .. } => {
-                return Err(AgentRpcError::Config(
+                return Err(crate::error::AgentRpcError::Config(
                     "a GGUF model requires the gguf build feature".to_string(),
                 )
                 .into());
