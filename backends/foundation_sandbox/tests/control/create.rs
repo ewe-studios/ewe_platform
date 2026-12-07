@@ -118,10 +118,14 @@ fn driver_unavailable() {
     let (ctx, _clock) = support::ctx(4);
     let slave = Arc::new(ScriptedSlave::new());
     let sim = Arc::new(SimDriver::unusable(DriverId::Firecracker, "no kvm"));
+    let fallback = Arc::new(SimDriver::new(DriverId::Docker));
     let store = Arc::new(foundation_sandbox::shared::control::MemoryRecordStore::new());
     let manager = support::manager(
         ctx,
-        vec![Arc::clone(&sim) as Arc<dyn SandboxDriver>],
+        vec![
+            Arc::clone(&sim) as Arc<dyn SandboxDriver>,
+            Arc::clone(&fallback) as Arc<dyn SandboxDriver>,
+        ],
         slave,
         ManagerConfig::default(),
         store,
@@ -137,6 +141,7 @@ fn driver_unavailable() {
         other => panic!("the error is not DriverUnavailable: {other:?}"),
     }
     assert_eq!(sim.launch_calls(), 0);
+    assert_eq!(fallback.launch_calls(), 0);
 }
 
 #[test]
