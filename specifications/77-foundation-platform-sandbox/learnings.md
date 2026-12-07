@@ -2246,3 +2246,10 @@ The stable release has no network interface `mtu` field. The regression
 asserts that the serialized request omits that field.
 The generator left the removed enclave module on disk. Remove the unused
 module and check the generated tree after the build.
+
+## Worker duration validation
+
+The stream duration parser returns `SandboxError::InvalidSpec` for an invalid setting.
+The Durable Object method already converts this type to its result error.
+A `worker::Error` cannot use that conversion. The host-only tests do not compile this part.
+[Build failure](https://github.com/ewe-studios/ewe_platform/issues/1605)

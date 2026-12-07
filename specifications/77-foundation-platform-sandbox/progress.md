@@ -1018,3 +1018,10 @@ The sandbox workflow verifies the tag and API files before it builds the driver.
 The hosted Linux check regenerates the API and passes 58 Firecracker tests and 7 installer tests.
 [Verification job](https://github.com/ewe-studios/ewe_platform/actions/runs/47858057395/job/146764296277)
 [Issue 1602](https://github.com/ewe-studios/ewe_platform/issues/1602)
+
+### 2026-12-08 · Cloudflare Worker build
+
+The Worker release build succeeds after the duration parser returns the sandbox error type.
+The native stream deadline test also passes in this run.
+The local Worker starts. Its agent capability test stops on a gzip response.
+[Worker build and test job](https://github.com/ewe-studios/ewe_platform/actions/runs/47860370792/job/146772535670)
