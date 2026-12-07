@@ -67,7 +67,7 @@ impl ContainerApi for SlavePort {
                 .await
                 .map_err(|error| PortError::Other(error.to_string()))?;
             let (status, headers, body) = response.into_async_parts();
-            let status = u16::try_from(usize::from(status)).expect("HTTP response status");
+            let status = u16::try_from(status.into_usize()).expect("HTTP response status");
             if shutdown && (200..300).contains(&status) {
                 self.container.exit();
             }
