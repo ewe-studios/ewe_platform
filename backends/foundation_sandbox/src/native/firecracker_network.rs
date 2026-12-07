@@ -672,14 +672,6 @@ impl NetworkRuntime {
     }
 }
 
-fn udp_targets_dns(config: &GuestNetworkConfig) -> bool {
-    !config.dns.is_empty()
-        || config
-            .udp_forwards
-            .iter()
-            .any(|forward| forward.guest_port == 53)
-}
-
 impl Drop for NetworkRuntime {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);

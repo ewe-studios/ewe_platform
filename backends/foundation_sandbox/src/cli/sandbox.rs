@@ -124,6 +124,9 @@ pub struct SpecArgs {
     /// The network mode: `none` or `host`.
     #[arg(long, default_value = "none")]
     pub network: String,
+    /// The upstream DNS server IP address.
+    #[arg(long, value_name = "IP")]
+    pub dns: Option<std::net::IpAddr>,
     /// Publish one guest TCP port on the host loopback interface. Repeat for each port.
     #[arg(long, value_name = "LOOPBACK:HOST_PORT:GUEST_PORT")]
     pub publish: Vec<String>,
@@ -1385,6 +1388,9 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
     spec.vcpus = args.vcpus;
     spec.memory_mib = args.memory_mib;
     spec.network = network;
+    if let Some(dns) = args.dns {
+        spec.dns = vec![dns.to_string()];
+    }
     spec.published_tcp = published_tcp;
     spec.env = env;
     spec.workdir.clone_from(&args.workdir);
