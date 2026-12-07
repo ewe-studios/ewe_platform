@@ -14,3 +14,12 @@ The next verification task covers the current Cloudflare stream failure.
 The workflow limits its token to repository read access. [Issue 1038](https://github.com/ewe-studios/ewe_platform/issues/1038)
 The Worker readiness check uses a service probe. [Issue 1045](https://github.com/ewe-studios/ewe_platform/issues/1045)
 The demo table matches the names and states of all six buttons. [Issue 1366](https://github.com/ewe-studios/ewe_platform/issues/1366)
+
+## Active checks and repairs
+
+| Item | Next proof |
+| --- | --- |
+| Firecracker example, commit `30e924c34` | Check the example step on the Linux runner. [Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/47804407120) |
+| Agent feature combinations | Compile the agent service with its optional model dependency disabled. [Issue 1560](https://github.com/ewe-studios/ewe_platform/issues/1560) |
+| Sandbox feature combinations | Identify why the Linux runner terminates Clippy with signal 9. [Issue 1561](https://github.com/ewe-studios/ewe_platform/issues/1561) |
+| Key service emulators | Verify workflow selection when a change touches only a provider crate. [Issue 1562](https://github.com/ewe-studios/ewe_platform/issues/1562) |
