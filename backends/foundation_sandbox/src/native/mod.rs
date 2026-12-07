@@ -28,6 +28,10 @@ pub mod docker;
 /// The real host file system behind `HostFs`.
 pub mod host;
 
+/// The tools for a local or remote execution host.
+#[cfg(feature = "installer")]
+pub mod install;
+
 /// The sandbox image store (feature 12). It starts `mkfs.ext4` and reads and
 /// writes real files, so it is native Unix only.
 #[cfg(all(unix, feature = "control"))]

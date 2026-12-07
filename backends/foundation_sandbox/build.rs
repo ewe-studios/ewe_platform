@@ -32,6 +32,9 @@
 
 fn main() {
     read_min_firecracker_version();
+    println!("cargo:rustc-check-cfg=cfg(sandbox_embedded_guest)");
+    #[cfg(feature = "installer")]
+    configure_embedded_guest();
     #[cfg(feature = "firecracker")]
     generate();
 }
@@ -119,4 +122,27 @@ fn generate() {
         }
         Err(error) => panic!("{error}"),
     }
+}
+
+/// Select the optional Linux guest that the release build supplies.
+#[cfg(feature = "installer")]
+fn configure_embedded_guest() {
+    println!("cargo:rerun-if-env-changed=FOUNDATION_SANDBOX_EMBED_GUEST");
+    println!("cargo:rerun-if-env-changed=FOUNDATION_SANDBOX_GUEST_SHA256");
+    let Some(path) = std::env::var_os("FOUNDATION_SANDBOX_EMBED_GUEST") else {
+        return;
+    };
+    let path = std::path::PathBuf::from(path);
+    assert!(
+        path.is_absolute() && path.is_file(),
+        "the bundled Linux guest must be an absolute file path"
+    );
+    let digest = std::env::var("FOUNDATION_SANDBOX_GUEST_SHA256")
+        .expect("the bundled Linux guest needs a SHA-256 digest");
+    assert!(
+        digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "expected a 64-digit SHA-256 digest"
+    );
+    println!("cargo:rerun-if-changed={}", path.display());
+    println!("cargo:rustc-cfg=sandbox_embedded_guest");
 }

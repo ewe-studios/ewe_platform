@@ -7,6 +7,9 @@ use std::net::ToSocketAddrs as _;
 
 use crate::shared::listen::ListenAddress;
 
+#[cfg(feature = "installer")]
+pub mod install;
+
 #[cfg(feature = "control")]
 pub mod sandbox;
 

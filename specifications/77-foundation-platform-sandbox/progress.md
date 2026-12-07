@@ -919,3 +919,20 @@ The local macOS build awaits the shared Cargo lock.
 - Linux kernel-based virtual machine (KVM) proof runs in [47843551219](https://github.com/ewe-studios/ewe_platform/actions/runs/47843551219).
 - The Linux libkrun check uses Fedora 44. It records the firmware library, the guest kernel version, and exit status.
 - The macOS proof uses libkrun 1.19.8 and the checksummed Alpine arm64 root file system. The guest boot is pending.
+
+### Installer
+
+- The release build stages `agent_sandbox` and the `agent-sandbox` alias for four host targets.
+- Linux targets are `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`.
+- The macOS target is `aarch64-apple-darwin`. The Windows client target is `x86_64-pc-windows-msvc`.
+- The Unix packages include static `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl` guests.
+- The installer places Firecracker at `<cache>/tools/firecracker`.
+- The installer places the Linux guest at `<cache>/tools/guest/<arch>/agent_sandbox`.
+- Bash syntax and release workflow checks pass. Both Firecracker release checksums match the downloaded files.
+- The executable verifier accepts both Firecracker target files and rejects the wrong processor.
+- Local Rust checks wait on the shared Cargo package cache lock.
+- Hosted installer unit checks on Linux, macOS, and Windows wait for runners.
+  [Installer unit check](https://github.com/ewe-studios/ewe_platform/actions/runs/47841430940)
+- Hosted package checks for all four targets wait for runners.
+  [Sandbox package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47842586684)
+- Guest boots through the packaged installer and a Windows remote connection need runtime proof.

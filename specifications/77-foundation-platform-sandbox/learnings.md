@@ -2184,3 +2184,24 @@ The host accepts operating system paths that contain bytes outside Unicode.
 - Network settings must precede the delimiter. The driver keeps the order of the operator's arguments for `/init`.
 - Firecracker uses the guest executable's digest to select its initramfs. The host executable can have a different processor or operating system.
 - The libkrun and Docker drivers supply `slave` to the unified guest binary. They keep the arguments of legacy binaries.
+
+## Sandbox installer
+
+The Firecracker release supplies archives for two processors. Each archive has its own digest.
+The installer checks the archive before it reads the executable.
+The installer checks the executable again before it replaces the active file.
+It checks the active file before it downloads a second copy.
+
+The Linux guest uses the host processor type. The build checks its executable header.
+The Linux guest build runs before the host package build and supplies the file and digest.
+A host build from a checkout can use an existing guest. It needs no embedded file to compile.
+
+The existing driver probes check virtualization and load the runtime library.
+The Firecracker network helper can check the private network and its device in a child process.
+The macOS package uses a signature with the hypervisor entitlement.
+Homebrew checks its libkrun package against its package metadata.
+A Windows client checks the driver reports from its configured execution host.
+
+The Windows installer check needs the short Cargo home used by the main workflow.
+The Durable Streams source includes paths longer than the default Windows limit.
+[Durable Streams checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
