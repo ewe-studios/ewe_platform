@@ -35,5 +35,6 @@ The two-guest command-line example replaces the earlier fixture-based example.
 The build job makes and uploads the image and kernel. The Linux runtime job downloads and verifies them.
 The runnable proof checks both Python services, guest Internet access, and independent cleanup.
 
-The artifact builder runs on hosted Linux before the guest networking changes merge.
-[Build-only proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47811609539)
+The full hosted run checks the build and the two guests.
+It replaces the earlier build-only run and includes the same image checks.
+[Two-job Firecracker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47812754581)

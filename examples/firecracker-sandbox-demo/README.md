@@ -204,3 +204,22 @@ gh run download RUN_ID --name firecracker-demo-build --dir "$download_dir"
 (cd "$download_dir" && sha256sum --strict --check SHA256SUMS)
 examples/firecracker-sandbox-demo/run.sh "$download_dir"
 ```
+
+## Upload your local build to another host
+
+Use an empty writable directory on an x86-64 Linux KVM host you control.
+Replace the example host and directory with your destination.
+The destination needs Firecracker and a checkout of this project.
+
+```sh
+scp -p "$artifact_dir"/{agent-sandbox,agent-fc-net,agent-slave,rootfs.ext4,vmlinux,kernel-release,kernel-provenance.txt,SHA256SUMS} \
+  operator@kvm-host.example:/srv/firecracker-demo/
+ssh operator@kvm-host.example 'cd /srv/firecracker-demo && sha256sum --strict --check SHA256SUMS'
+```
+
+On the destination, run the example from the project checkout.
+The script verifies the files again before it uses them.
+
+```sh
+examples/firecracker-sandbox-demo/run.sh /srv/firecracker-demo
+```
