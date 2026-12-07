@@ -445,6 +445,7 @@ impl SandboxDriver for DockerDriver {
                 deadline,
             },
             guard: DockerLaunchGuard::new(),
+            boot_deadline: deadline,
             config: self.config.clone(),
             api,
         };
@@ -532,8 +533,6 @@ pub struct DockerPlan {
     pub config: DockerDriverConfig,
     /// The caller's spec.
     pub spec: SandboxSpec,
-    /// The deadline that also bounds guest readiness.
-    pub boot_deadline: Instant,
     /// Whether this container maps `/dev/kvm`.
     ///
     /// A nested host maps it only when the configuration allows it and the
@@ -623,6 +622,8 @@ pub struct DockerState {
     pub guard: Arc<DockerLaunchGuard>,
     /// The configuration of the driver.
     pub config: DockerDriverConfig,
+    // The deadline that also bounds guest readiness.
+    boot_deadline: Instant,
     /// The Engine connection.
     pub api: Arc<dyn DockerApi>,
 }
@@ -633,6 +634,7 @@ impl DockerState {
             launch,
             guard: Arc::clone(guard),
             config: state.config.clone(),
+            boot_deadline: state.boot_deadline,
             api: Arc::clone(&state.api),
         }
     }
@@ -765,7 +767,6 @@ async fn prepare(
         slave_path,
         config: state.config.clone(),
         spec,
-        boot_deadline: deadline,
         kvm_device,
     });
     (
@@ -917,7 +918,7 @@ async fn pull(
 
 /// The `Create` step: make the container.
 async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (DockerState, Status) {
-    let timeout = plan
+    let timeout = state
         .boot_deadline
         .saturating_duration_since(ctx.clock().now());
     if timeout.is_zero() {
