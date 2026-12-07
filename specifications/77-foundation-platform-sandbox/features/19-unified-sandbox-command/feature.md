@@ -45,7 +45,7 @@ The host selects the driver. The guest agent serves commands after boot.
 
 ## Command contract
 
-1. Publish `agent_sandbox` as the command name. Preserve the existing `agent-sandbox` spelling for callers.
+1. Publish only `agent_sandbox`. Update existing callers to use its subcommands.
 2. Define `install`, `slave`, `krun`, and `fc_net` in Clap alongside the existing host commands.
 3. Parse the role before starting worker threads. Help and argument errors must work without virtualization.
 4. For host commands that need Valtron, use `#[valtron]` and the same context for host services and the executor.
@@ -80,6 +80,29 @@ Use the existing installer and artifact code where it meets these requirements.
 - Given a guest, when it starts `agent_sandbox slave`, then it serves a command and collects the child exit status.
 - Given a missing host capability, when installation finishes, then its report identifies the missing requirement.
 - Given a corrupt download, when the operator retries installation, then the previous installation still works.
-- Given either public command spelling, when the operator requests help, then Clap lists the same host and guest roles.
+- Given the public executable, when the operator requests help, then Clap lists the supported host and guest roles.
 
 Record executable paths, target architectures, test names, and test results. Record any missing platform proof in the specification progress file.
+
+## Proposed installation task
+
+A task is a named operation with typed arguments. The `foundation_tasks` crate registers and runs tasks.
+Register the sandbox installation operation once in a sandbox task set.
+Expose the task as `agent_sandbox install`. Other host subcommands can call the same operation with typed arguments.
+Pass the existing host context into the task. Preserve its process, output, and cancellation services.
+Keep platform selection, download verification, and capability checks in the sandbox installer.
+Keep guest startup independent of the host task runner.
+
+```mermaid
+flowchart LR
+    A[agent_sandbox install] --> T[Sandbox installation task]
+    B[Other host subcommands that need installation] --> T
+    T --> I[Platform installer]
+```
+
+Both callers use one installation operation.
+
+- Given a registered task, when the operator requests install help, then the command shows its typed arguments.
+- Given both entry paths, when each checks the same host, then each reports the same result.
+- Given a failed capability check, when the task finishes, then the command reports the failure and returns a failure status.
+- Given a guest build, when the guest starts, then it serves commands without host installation dependencies.

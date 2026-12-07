@@ -1210,26 +1210,11 @@ impl Flag {
 // The helper program
 // ---------------------------------------------------------------------------
 
-/// Run the helper program and return its exit code.
-///
-/// This function is the whole body of the `agent-fc-net` program. It is not async:
-/// the program has one job and one thread.
-#[must_use]
-pub fn run_helper() -> i32 {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.len() == 1 && args[0] == "--probe" {
-        return helper_result(probe_helper());
-    }
-    let parsed =
-        HelperArgs::parse(args).map_err(|error| step_context("parse the arguments", &error));
-    helper_result(parsed.and_then(helper_main))
-}
-
 fn helper_result(result: std::io::Result<i32>) -> i32 {
     match result {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("agent-fc-net: {error}");
+            eprintln!("agent_sandbox fc_net: {error}");
             70
         }
     }
@@ -1321,87 +1306,6 @@ struct HelperArgs {
     parent: libc::pid_t,
     program: String,
     program_args: Vec<String>,
-}
-
-impl HelperArgs {
-    /// Parse `--tap <name> --mtu <n> --poll <ms> --parent <pid> -- <program> <args...>`.
-    fn parse(mut args: Vec<String>) -> std::io::Result<Self> {
-        let mut tap = None;
-        let mut mtu = None;
-        let mut poll_ms = None;
-        let mut parent = None;
-        loop {
-            let Some(argument) = args.first().cloned() else {
-                return Err(invalid(
-                    "the helper needs --tap, --mtu, --poll and --parent",
-                ));
-            };
-            args.remove(0);
-            match argument.as_str() {
-                "--tap" => {
-                    let value = args
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| invalid("--tap needs a name"))?;
-                    args.remove(0);
-                    tap = Some(value);
-                }
-                "--mtu" => {
-                    let value = args
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| invalid("--mtu needs a number"))?;
-                    args.remove(0);
-                    mtu = Some(
-                        value
-                            .parse::<u32>()
-                            .map_err(|_| invalid("--mtu is not a number"))?,
-                    );
-                }
-                "--poll" => {
-                    let value = args
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| invalid("--poll needs a number"))?;
-                    args.remove(0);
-                    let millis = value
-                        .parse::<u64>()
-                        .map_err(|_| invalid("--poll is not a number"))?;
-                    poll_ms =
-                        Some(i32::try_from(millis).map_err(|_| invalid("--poll is too large"))?);
-                }
-                "--parent" => {
-                    let value = args
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| invalid("--parent needs a process identifier"))?;
-                    args.remove(0);
-                    parent = Some(
-                        value
-                            .parse::<libc::pid_t>()
-                            .map_err(|_| invalid("--parent is not a process identifier"))?,
-                    );
-                }
-                "--" => break,
-                other => {
-                    return Err(invalid_owned(format!("unknown helper argument {other}")));
-                }
-            }
-        }
-        let program = args
-            .first()
-            .cloned()
-            .ok_or_else(|| invalid("the helper needs a program after --"))?;
-        args.remove(0);
-        Ok(Self {
-            tap: tap.ok_or_else(|| invalid("the helper needs --tap"))?,
-            mtu: mtu.ok_or_else(|| invalid("the helper needs --mtu"))?,
-            poll_ms: poll_ms.ok_or_else(|| invalid("the helper needs --poll"))?,
-            parent: parent.ok_or_else(|| invalid("the helper needs --parent"))?,
-            program,
-            program_args: args,
-        })
-    }
 }
 
 /// Adds the name of the failed step to an operating system error.
@@ -1813,7 +1717,7 @@ fn pump_frames(
                     if !logged_guest {
                         logged_guest = true;
                         eprintln!(
-                            "agent-fc-net: first guest frame {}",
+                            "agent_sandbox fc_net: first guest frame {}",
                             describe_ethernet_frame(&buffer[..len])
                         );
                     }
@@ -1844,7 +1748,7 @@ fn pump_frames(
                     if !logged_host {
                         logged_host = true;
                         eprintln!(
-                            "agent-fc-net: first host frame {}",
+                            "agent_sandbox fc_net: first host frame {}",
                             describe_ethernet_frame(&buffer[..len])
                         );
                     }

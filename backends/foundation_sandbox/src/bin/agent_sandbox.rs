@@ -1,4 +1,4 @@
-//! Compatibility name for the sandbox executable.
+//! Select and run a sandbox process role.
 
 #[path = "../cli/entry.rs"]
 mod entry;

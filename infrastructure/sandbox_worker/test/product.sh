@@ -91,7 +91,7 @@ wait_for_worker() {
 }
 
 version=$(python3 -c "import tomllib; print(tomllib.load(open('${REPO_ROOT}/backends/foundation_sandbox/Cargo.toml', 'rb'))['package']['version'])")
-slave_image="ewe/agent-slave:${version}"
+slave_image="ewe/agent_sandbox:${version}"
 tools_image=$(python3 -c "import tomllib; print(tomllib.load(open('${REPO_ROOT}/ci/sandbox.toml', 'rb'))['cloudflare_sandbox_tools_image'])")
 
 # Invariants I4 and I5: the crate does not name the shim and does not depend on
@@ -159,7 +159,7 @@ cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat e
 
 # The fault: an image with no slave. The image is the product image without the
 # second `COPY` line, and the Worker is a second local Worker.
-grep -v '^COPY --from=agent-slave ' \
+grep -v '^COPY --from=sandbox_donor ' \
     "${WORKER_DIR}/Dockerfile.product" > "${WORKER_DIR}/Dockerfile.product.noslave"
 sed \
     -e 's/ewe-sandbox/ewe-sandbox-noslave/g' \

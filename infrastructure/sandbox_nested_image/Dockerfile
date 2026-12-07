@@ -6,8 +6,8 @@
 #
 # The kernel and the root file system sit in the artifact cache at the paths
 # that the artifact store reads. So the container downloads nothing at run time.
-# The Docker driver injects `agent-slave` at container start; this image does
-# not hold it.
+# The Docker driver injects `agent_sandbox` at container start; this image does
+# not hold it. The injected command starts with the `slave` role.
 #
 # Build it with `mise run sandbox:nested-image`. The task reads the version and
 # the SHA-256 of the x86_64 release from `ci/sandbox.toml`.

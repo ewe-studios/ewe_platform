@@ -86,7 +86,7 @@ mod native_host;
 #[cfg(all(unix, feature = "libkrun", feature = "testing"))]
 mod libkrun;
 
-/// The libkrun runner tests (feature 09). They run the real `sandbox-krun`
+/// The libkrun runner tests (feature 09). They run the real `agent_sandbox krun`
 /// program, which needs no libkrun for these two cases.
 #[cfg(all(
     any(target_os = "linux", target_os = "macos"),

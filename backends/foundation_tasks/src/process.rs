@@ -78,6 +78,21 @@ pub struct TaskEnv {
     pub cancellation: Cancellation,
 }
 
+impl TaskEnv {
+    /// Provide process and console services at a native executable boundary.
+    #[must_use]
+    pub fn native(ctx: &Ctx) -> Self {
+        Self {
+            process: Arc::new(NativeProcess::with_host_signals(
+                ctx,
+                ProcessConfig::default(),
+            )),
+            output: Arc::new(Console),
+            cancellation: Cancellation::new(),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Cancellation(async_channel::Sender<()>, async_channel::Receiver<()>);
 
@@ -1120,16 +1135,9 @@ fn host(
     let ctx = Ctx::try_host().map_err(TaskError::operation)?;
     foundation_core::env::install(&ctx, foundation_core::env::system)
         .map_err(TaskError::operation)?;
-    let cancellation = Cancellation::new();
-    let output = Arc::new(Console);
-    ctx.store(TaskEnv {
-        process: Arc::new(NativeProcess::with_host_signals(
-            &ctx,
-            ProcessConfig::default(),
-        )),
-        output: output.clone(),
-        cancellation,
-    });
+    let env = TaskEnv::native(&ctx);
+    let output = env.output.clone();
+    ctx.store(env);
     let guard = foundation_core::valtron::initialize_pool_with_ctx(100, None, ctx.clone());
     let runner =
         TaskRunner::new(ctx, std::env::args_os().collect()).with_name(label, "Run available tasks");

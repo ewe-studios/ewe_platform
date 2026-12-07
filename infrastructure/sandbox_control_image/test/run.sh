@@ -13,13 +13,16 @@ root="$(cd "${here}/../.." && pwd)"
 echo "== build the programs =="
 (
   cd "${root}"
-  mise run sandbox:bin
+  cargo build --locked -p foundation_sandbox --profile uat --features cli,docker --bin agent_sandbox
+  mise run sandbox:slave
 )
 
+cargo_target=$(cd "${root}" && cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+
 echo "== copy the programs into the build context =="
-cp "${root}/target/agent/agent-sandbox" "${here}/agent-sandbox"
-cp "${root}/target/agent/agent-slave-x86_64" "${here}/agent-slave-x86_64"
-cp "${root}/target/agent/agent-slave-aarch64" "${here}/agent-slave-aarch64"
+cp "${cargo_target}/uat/agent_sandbox" "${here}/agent_sandbox"
+cp "${root}/target/sandbox/agent_sandbox-x86_64" "${here}/agent_sandbox-x86_64"
+cp "${root}/target/sandbox/agent_sandbox-aarch64" "${here}/agent_sandbox-aarch64"
 
 echo "== prepare the host run directory and the token =="
 if [ ! -f "${here}/sandbox_token" ]; then
@@ -43,7 +46,7 @@ echo "== start the stack =="
 )
 
 echo "== run a command through the published port =="
-output="$("${root}/target/agent/agent-sandbox" run \
+output="$("${cargo_target}/uat/agent_sandbox" run \
   --connect tcp:127.0.0.1:7070 \
   --token-file "${here}/sandbox_token" \
   --driver docker \
