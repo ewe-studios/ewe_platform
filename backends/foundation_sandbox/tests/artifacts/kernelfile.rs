@@ -122,3 +122,59 @@ fn explicit_kernel_overrides_named_image_kernel() {
         Some(KernelSource::Path(kernel))
     );
 }
+
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn build_api_preserves_existing_tag_and_lock_on_checksum_conflict() {
+    use foundation_sandbox::native::artifacts::kernelfile::KernelBuildOptions;
+    use foundation_sandbox::native::artifacts::ArtifactLimits;
+    use foundation_sandbox::shared::error::SandboxError;
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+
+    use super::support::{block_on, store};
+
+    let (store, directory) = store("kernel-lock", ArtifactLimits::default());
+    let host = SandboxHost::native(HostConfig {
+        cache_dir: store.cache_dir().to_path_buf(),
+        ..HostConfig::default()
+    });
+    let file = directory.path().join("Kernelfile");
+    std::fs::write(
+        &file,
+        format!(
+            "FROM \"{URL}\" WITH_SHA {}\nPROFILE firecracker/x86_64\n",
+            "0".repeat(64)
+        ),
+    )
+    .expect("recipe");
+    let lock = file.with_extension("lock");
+    let prior = serde_json::to_vec(&serde_json::json!({
+        "source_url": URL,
+        "source_version": "6.1.155",
+        "source_sha256": SHA,
+        "profile_revision": "7db02adc28eaeb5f54a0d4a8c312e7e9954070b6",
+        "profile_sha256": "391d8d498f89e56b391be5ea4a7501ebc44e6d094331ecaabdefed1da6b28a96",
+        "fragments": [],
+    }))
+    .expect("prior lock");
+    std::fs::write(&lock, &prior).expect("locked inputs");
+    let tags = store.cache_dir().join("kernel-build/tags");
+    std::fs::create_dir_all(&tags).expect("tags");
+    let tag = tags.join("packet-capture");
+    std::fs::write(&tag, SHA).expect("previous tag");
+    let options = KernelBuildOptions {
+        file,
+        tag: "packet-capture".into(),
+        path: String::new(),
+        jobs: 1,
+    };
+    let error = block_on(store.build_kernel(&options, &host))
+        .expect_err("the supplied checksum conflicts with the prior lock");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::ArtifactHashMismatch { expected, actual }
+        if expected == SHA && actual == &"0".repeat(64)
+    ));
+    assert_eq!(std::fs::read(lock).expect("preserved lock"), prior);
+    assert_eq!(std::fs::read_to_string(tag).expect("preserved tag"), SHA);
+}
