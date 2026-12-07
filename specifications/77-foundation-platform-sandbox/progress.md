@@ -935,8 +935,8 @@ The local macOS build awaits the shared Cargo lock.
 - The same Linux run passes 393 sandbox tests. Its process identifier 1 test includes extra Firecracker boot arguments.
   [Linux sandbox test job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737128146)
 - The first Fedora libkrun check starts a container with closed standard input. No guest command runs.
-- The corrected Fedora check requires the guest reply and exit status. The focused rerun is pending.
-  [Test harness issue](https://github.com/ewe-studios/ewe_platform/issues/1603) · [Linux libkrun rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160)
+- The corrected Fedora check passes. The guest prints Linux x86_64, exits with status 7, and leaves no run directory.
+  [Test harness issue](https://github.com/ewe-studios/ewe_platform/issues/1603) · [Linux libkrun rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160/job/146752787271)
 - The macOS proof uses libkrun 1.19.8 and the checksummed Alpine arm64 root file system.
 - The library provides all 13 runner symbols. The signed host build and guest boot wait for the shared Cargo target.
 

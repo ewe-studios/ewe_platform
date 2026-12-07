@@ -2233,3 +2233,8 @@ The separate boot runner verifies the artifact before it uses either binary.
 The Fedora command passes its script through standard input.
 Docker requires `-i` for that input. The host step also checks the guest reply and exit status.
 [Linux libkrun check issue](https://github.com/ewe-studios/ewe_platform/issues/1603)
+
+The corrected Fedora run opens `/usr/lib64/libkrunfw.so.5` and boots the guest.
+The guest prints `Linux x86_64` and the expected marker, then returns status 7.
+The check also confirms that the run directory is empty except for records.
+[Linux libkrun proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160/job/146752787271)
