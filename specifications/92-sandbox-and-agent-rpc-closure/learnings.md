@@ -995,3 +995,12 @@ The Transmission Control Protocol (TCP) relay must wait for the guest handshake 
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
 [Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Dependency constraints for feature 15 (2026-12-07)
+
+Deno TLS and Deno Fetch both select the same exact `rustls` release.
+A dependency update must satisfy both constraints. [Deno TLS dependencies](https://crates.io/api/v1/crates/deno_tls/0.247.0/dependencies) · [Deno Fetch dependencies](https://crates.io/api/v1/crates/deno_fetch/0.284.0/dependencies)
+
+Tauri 2.13.0 changes its Linux `gtk` dependency. The new `gtk` release permits a fixed `glib` version.
+Several packages in the current lock file still select the older `gtk` or `glib` release.
+Check those paths after a targeted update. [Tauri dependencies](https://crates.io/api/v1/crates/tauri/2.13.0/dependencies) · [GTK dependencies](https://crates.io/api/v1/crates/gtk/0.19.0/dependencies)

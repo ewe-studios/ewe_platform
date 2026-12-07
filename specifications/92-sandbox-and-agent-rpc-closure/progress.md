@@ -1578,3 +1578,18 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 [Clean build job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146634972462)
 [Clean runtime job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
 [Download the verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/artifacts/16061956828)
+
+## Dependency updates for feature 15 (2026-12-07)
+
+Issue 447 remains open. Dependabot reports 21 open Rust alerts on the default branch.
+Several alerts can affect the same crate. [Dependency alerts](https://github.com/ewe-studios/ewe_platform/security/dependabot) · [Issue 447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+| Dependency | Current evidence |
+| --- | --- |
+| `rustls` | Deno TLS 0.247.0 and Deno Fetch 0.284.0 both require exactly 0.23.40. The reported fixes require newer versions. |
+| `hickory-resolver` | Deno Fetch 0.284.0 and Deno Net 0.252.0 both require the 0.25 series. The reported fix requires 0.26.2. |
+| `rustls-webpki` | libSQL 0.10.0 requires `hyper-rustls` 0.25. This dependency path still selects `rustls-webpki` 0.102. |
+| `glib` | The lock file selects Tauri 2.11.6 and `glib` 0.18.5. Tauri 2.13.0 permits `gtk` 0.19.0, which requires `glib` 0.22. |
+
+The Tauri update check must verify the complete dependency graph and the platform builds.
+The result must identify each remaining consumer of the affected version.
