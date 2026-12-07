@@ -5,11 +5,20 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_ai_agentrpc::host::native::{NativeHost, NativeHostConfig, SIGNING_KEY_FILE};
+use foundation_ai_agentrpc::client::{connect_mtls, generate_csr_seeded, ClientIdentity};
+use foundation_ai_agentrpc::host::native::{
+    NativeHost, NativeHostConfig, RunningServer, SIGNING_KEY_FILE,
+};
 use foundation_ai_agentrpc::keys::KekConfig;
-use foundation_ai_agentrpc::proto::v1::HealthRequest;
-use foundation_connectrpc::Request;
+use foundation_ai_agentrpc::proto::v1::__buffa::oneof::enroll_request::Credential;
+use foundation_ai_agentrpc::proto::v1::bootstrap_service::BootstrapServiceClient;
+use foundation_ai_agentrpc::proto::v1::{EnrollRequest, HealthRequest};
+use foundation_auth::secret::SignedSecret;
+use foundation_connectrpc::{ClientOptions, Code, ConnectResult, H1Transport, Request};
+use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
+use foundation_netio::netcap::ssl::SSLConnector;
+use foundation_netio::HttpClientBuilder;
 
 use super::{ctx, rpc, write_operator_keys, OneModel};
 
@@ -20,18 +29,64 @@ fn server_public_key(dir: &Path) -> Vec<u8> {
     cert.public_key().raw.to_vec()
 }
 
+async fn enroll_client(
+    server: &RunningServer,
+    token: &SignedSecret,
+    name: &str,
+    ctx: &Ctx,
+) -> ConnectResult<ClientIdentity> {
+    let (key_pem, csr_pem) = generate_csr_seeded(name, ctx).expect("client key and request");
+    let nonce: [u8; 32] = ctx
+        .require_env()
+        .expect("host environment")
+        .entropy()
+        .fill_new()
+        .expect("enrollment nonce");
+    let fingerprint = server.tls_fingerprint().expect("server fingerprint");
+    let tls = foundation_auth::mtls::client_config_pinned_default(fingerprint)
+        .expect("the pinned client configuration");
+    let transport = Arc::new(H1Transport::new(
+        HttpClientBuilder::new()
+            .with_tls_connector(SSLConnector::with_config(tls))
+            .build(),
+    ));
+    let client = BootstrapServiceClient::new(
+        transport,
+        server.bootstrap_url().expect("enrollment URL"),
+        ClientOptions::new(),
+    )?;
+    let reply = client
+        .enroll(
+            rpc(),
+            Request::new(EnrollRequest {
+                token: token.encode().to_string(),
+                client_name: name.to_owned(),
+                credential: Some(Credential::CsrPem(csr_pem)),
+                nonce: nonce.to_vec(),
+                ..Default::default()
+            }),
+        )
+        .await?
+        .msg;
+    Ok(ClientIdentity {
+        cert_pem: reply.client_cert_pem,
+        key_pem,
+        ca_pem: reply.ca_cert_pem,
+    })
+}
+
 #[valtron_test(threads = 8)]
 async fn native_key_migration_preserves_certificate_and_client_trust() {
-    use foundation_ai_agentrpc::client::{connect_mtls, enroll};
-
     let state = tempfile::tempdir().expect("agent state directory");
     let ctx = ctx();
     write_operator_keys(state.path(), &ctx);
-    let config = NativeHostConfig::default()
+    let mut config = NativeHostConfig::default()
         .with_state_dir(state.path())
         .with_bind("127.0.0.1:0")
         .with_public_urls(Some("https://localhost".into()), None)
-        .with_catalog(Arc::new(OneModel::new()));
+        .with_catalog(Arc::new(OneModel::new()))
+        .with_preload(false);
+    config.http.shutdown_grace = Duration::from_millis(250);
     let before = NativeHost::start(config.clone(), ctx.clone())
         .await
         .expect("legacy host starts");
@@ -41,14 +96,9 @@ async fn native_key_migration_preserves_certificate_and_client_trust() {
     let secret = before
         .issue_enroll_secret(Duration::from_secs(300))
         .expect("enrollment secret");
-    let identity = enroll(
-        before.bootstrap_url().expect("enrollment URL"),
-        before.tls_fingerprint().expect("server fingerprint"),
-        &secret.encode(),
-        "before-migration",
-    )
-    .await
-    .expect("enroll the client");
+    let identity = enroll_client(&before, &secret, "before-migration", &ctx)
+        .await
+        .expect("enroll the client");
     let outstanding = before
         .issue_enroll_secret(Duration::from_secs(300))
         .expect("unused enrollment secret");
@@ -97,14 +147,13 @@ async fn native_key_migration_preserves_certificate_and_client_trust() {
         .await
         .expect("the old client is still trusted");
     assert_eq!(response.msg.status, "serving");
-    enroll(
-        after.bootstrap_url().expect("enrollment URL"),
-        after.tls_fingerprint().expect("server fingerprint"),
-        &outstanding.encode(),
-        "after-migration",
-    )
-    .await
-    .expect("an unused legacy enrollment token still works");
+    enroll_client(&after, &outstanding, "after-migration", &ctx)
+        .await
+        .expect("an unused enrollment token from before migration still works");
+    let replay = enroll_client(&after, &secret, "replayed-after-migration", &ctx)
+        .await
+        .expect_err("a spent enrollment token stays spent");
+    assert_eq!(replay.current_context().code(), Code::Unauthenticated);
 
     drop(client);
     after.graceful_shutdown().expect("stop the migrated host");
