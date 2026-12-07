@@ -648,6 +648,64 @@ fn cleanup_idempotent() {
 }
 
 #[test]
+fn cleanup_waits_for_a_concurrent_removal() {
+    let (ctx, fs, _config) = simulated("cleanup_waits_for_a_concurrent_removal");
+    fs.create_dir_all(&run_dir(), 0o700).expect("the run dir");
+    let api = FakeDockerApi::new();
+    let container = "ewe-sbx-000000000001";
+    api.add_container(container, FakeContainer::default());
+    api.fail(
+        Op::Remove,
+        Failure::Status(
+            409,
+            format!("removal of container {container} is already in progress"),
+        ),
+    );
+    let handle = DockerHandle::new(
+        api.api(),
+        ctx,
+        container.to_string(),
+        Some(run_dir()),
+        "alpine:3.22".to_string(),
+    );
+    crate::pool::block_on(handle.cleanup()).expect("the existing removal finishes");
+    assert!(!api.has_container(container));
+    assert!(!fs.has_dir(&run_dir()));
+    assert_eq!(
+        api.count(|call| matches!(call, Call::WaitRemoved(id) if id == container)),
+        1
+    );
+}
+
+#[test]
+fn cleanup_reports_an_unrelated_removal_conflict() {
+    let (ctx, fs, _config) = simulated("cleanup_reports_an_unrelated_removal_conflict");
+    fs.create_dir_all(&run_dir(), 0o700).expect("the run dir");
+    let api = FakeDockerApi::new();
+    let container = "ewe-sbx-000000000001";
+    api.add_container(container, FakeContainer::default());
+    api.fail(
+        Op::Remove,
+        Failure::Status(409, "container cannot be removed".to_string()),
+    );
+    let handle = DockerHandle::new(
+        api.api(),
+        ctx,
+        container.to_string(),
+        Some(run_dir()),
+        "alpine:3.22".to_string(),
+    );
+    let error = crate::pool::block_on(handle.cleanup()).expect_err("the conflict remains an error");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::SubstrateApi { status: 409, .. }
+    ));
+    assert!(api.has_container(container));
+    assert!(fs.has_dir(&run_dir()));
+    assert_eq!(api.count(|call| matches!(call, Call::WaitRemoved(_))), 0);
+}
+
+#[test]
 fn attach_cases() {
     let (ctx, fs, config) = simulated("attach_cases");
     fs.create_dir_all(&run_dir(), 0o700).expect("the run dir");

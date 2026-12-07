@@ -311,6 +311,8 @@ jobs:
             exit 1
           fi
           "$helper" fc_net --probe
+          cargo test --locked -p foundation_sandbox --features "$features" \
+            --profile uat --test mod docker::e2e:: -- --nocapture --test-threads=1
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat -- --nocapture
 
