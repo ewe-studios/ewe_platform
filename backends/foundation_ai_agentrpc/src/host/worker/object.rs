@@ -232,7 +232,8 @@ impl AgentInstanceObject {
             .dispatch(self.ctx.fork(), incoming)
             .await
             .map_err(|error| worker::Error::RustError(format!("dispatch failed: {error:?}")))?;
-        Ok(worker::Response::from(response))
+        // Connect already applies the encoding in the response headers.
+        Ok(worker::Response::from(response).with_encode_body(worker::EncodeBody::Manual))
     }
 
     /// The alarm entry.
