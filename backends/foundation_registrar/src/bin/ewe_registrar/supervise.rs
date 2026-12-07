@@ -52,7 +52,7 @@ pub async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
     let mut supervisor = ServiceSupervisor::new(ctx.clone(), entry.services)?;
     let (task, bus) = signal_task(ctx.clone())?;
     let signals = bus.subscribe();
-    valtron::send(task)?;
+    valtron::send(task).map_err(|error| io::Error::other(error.to_string()))?;
     let mut last_report = String::new();
 
     let operation: Result<(), Box<dyn Error + Send + Sync>> = loop {
