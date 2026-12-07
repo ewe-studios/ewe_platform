@@ -70,9 +70,9 @@ done
 if (( ${#parts[@]} )); then
     "$source_dir/scripts/kconfig/merge_config.sh" -m -O "$build_dir" "$build_dir/.config" "${parts[@]}"
     for index in "${!parts[@]}"; do
-        awk -v index="$index" '
-            /^CONFIG_[A-Za-z0-9_]+=/ { split($0, parts, "="); print index "\t" parts[1] "\t" $0 }
-            /^# CONFIG_[A-Za-z0-9_]+ is not set$/ { print index "\t" $2 "\t" $0 }
+        awk -v fragment_number="$index" '
+            /^CONFIG_[A-Za-z0-9_]+=/ { split($0, parts, "="); print fragment_number "\t" parts[1] "\t" $0 }
+            /^# CONFIG_[A-Za-z0-9_]+ is not set$/ { print fragment_number "\t" $2 "\t" $0 }
         ' "${parts[index]}"
     done | awk -F '\t' '{ last[$2] = $0 } END { for (key in last) print last[key] }' > requested
 fi

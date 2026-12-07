@@ -18,6 +18,24 @@ The owner approves the feature and its implementation on December 7.
 - Kernel-based Virtual Machine (KVM) provides hardware virtualization on Linux.
 - A target identifies the operating system and processor for an executable.
 
+## Public library operations
+
+Every sandbox command calls a public, typed Rust library operation.
+A Rust application can request the same behavior with the same feature flags and platform support.
+Reuse the existing service, provider, and task interfaces when they already provide the operation.
+
+The command adapter parses arguments, configures the host context, calls the operation, and presents its result.
+Keep the binary entry point limited to calling the adapter and returning its exit status.
+Put execution, validation, driver selection, and deployment behavior in library code.
+Library callers supply typed inputs and receive values, streams, or typed errors.
+Waiting operations use the existing asynchronous interfaces.
+A library caller can use each operation without parsing command arguments, capturing terminal output, or starting the sandbox executable as a client.
+
+Inventory each supported command and process role against its public entry point.
+Include installation, diagnostics, serving, guest startup, sandbox lifecycle, execution, images, kernel builds, and platform deployment.
+For each gap, expose the existing behavior through the library and call it from the command adapter.
+Verify the public surface from an external crate test. Keep command tests for argument parsing, presentation, and exit status.
+
 ## User story
 
 An operator installs the sandbox tools with `agent_sandbox install`.

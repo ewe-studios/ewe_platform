@@ -406,7 +406,7 @@ fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
     match block_on_future(async move {
         store
             .build_kernel(
-                KernelBuildOptions {
+                &KernelBuildOptions {
                     file,
                     tag,
                     path,

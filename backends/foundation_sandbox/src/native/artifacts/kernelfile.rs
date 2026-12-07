@@ -276,7 +276,7 @@ impl ArtifactStore {
     /// Reports invalid inputs, mismatched digests or settings, and failed tools.
     pub async fn build_kernel(
         &self,
-        options: KernelBuildOptions,
+        options: &KernelBuildOptions,
         host: &SandboxHost,
     ) -> SandboxResult<(PathBuf, KernelRecord)> {
         if !valid_tag(&options.tag)
@@ -295,7 +295,7 @@ impl ArtifactStore {
         let cache = self.root.join("kernel-build");
         let stage = self.temp_beside(&cache.join("build"))?;
         fs.create_dir_all(&stage, 0o700)?;
-        let result = self.build_in_stage(&options, host, &cache, &stage).await;
+        let result = self.build_in_stage(options, host, &cache, &stage).await;
         if let Err(error) = fs.remove_dir_all(&stage) {
             tracing::warn!(%error, path = %stage.display(), "cannot remove kernel build directory");
         }
@@ -373,6 +373,43 @@ impl ArtifactStore {
             .map(|lock| lock.source_version.as_str())
             .or(recipe.source_version.as_deref())
             .unwrap_or_default();
+        self.run_kernel_build(options, host, stage, expected_version, args)
+            .await?;
+        let output = stage.join("output");
+        let release = checked_text(fs, &output.join("kernel-release"), limit)?
+            .trim()
+            .to_owned();
+        let compiler = checked_text(fs, &output.join("compiler"), limit)?
+            .trim()
+            .to_owned();
+        let inputs = InputLock {
+            source_url: recipe.source_url,
+            source_version: release.clone(),
+            source_sha256,
+            profile_revision: PROFILE_REVISION.into(),
+            profile_sha256: PROFILE_SHA.into(),
+            fragments,
+        };
+        let record = KernelRecord {
+            inputs,
+            arch: GuestArch::X86_64,
+            release,
+            compiler,
+            config_sha256: digest(fs, &output.join("resolved.config"))?,
+            kernel_sha256: digest(fs, &output.join("vmlinux"))?,
+        };
+        self.publish_kernel(cache, stage, &lock_path, &options.tag, record)
+    }
+
+    async fn run_kernel_build(
+        &self,
+        options: &KernelBuildOptions,
+        host: &SandboxHost,
+        stage: &Path,
+        expected_version: &str,
+        args: Vec<String>,
+    ) -> SandboxResult<()> {
+        let fs = self.fs.as_ref();
         let mut script_args = vec![
             "-c".into(),
             include_str!("kernel-build.sh").into(),
@@ -399,36 +436,13 @@ impl ArtifactStore {
         })?;
         let exit = child.wait().await?;
         if exit.code != Some(0) {
-            let tail = fs.tail(&stderr, limit)?;
+            let tail = fs.tail(&stderr, self.limits.max_error_message)?;
             return Err(invalid(
                 "kernel build",
                 &format!("{exit:?}: {}", String::from_utf8_lossy(&tail).trim(),),
             ));
         }
-        let output = stage.join("output");
-        let release = checked_text(fs, &output.join("kernel-release"), limit)?
-            .trim()
-            .to_owned();
-        let compiler = checked_text(fs, &output.join("compiler"), limit)?
-            .trim()
-            .to_owned();
-        let inputs = InputLock {
-            source_url: recipe.source_url,
-            source_version: release.clone(),
-            source_sha256,
-            profile_revision: PROFILE_REVISION.into(),
-            profile_sha256: PROFILE_SHA.into(),
-            fragments,
-        };
-        let record = KernelRecord {
-            inputs,
-            arch: GuestArch::X86_64,
-            release,
-            compiler,
-            config_sha256: digest(fs, &output.join("resolved.config"))?,
-            kernel_sha256: digest(fs, &output.join("vmlinux"))?,
-        };
-        self.publish_kernel(cache, stage, &lock_path, &options.tag, record)
+        Ok(())
     }
 
     async fn download_kernel_input(
