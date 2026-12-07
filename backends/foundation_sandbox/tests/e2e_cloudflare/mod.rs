@@ -143,6 +143,54 @@ fn client(token: Option<&str>) -> SandboxRpcClient {
     }
 }
 
+/// The deployed Worker caps a stream and the guest reaps the command.
+#[test]
+fn e2e_cloudflare_stream_cap_kills_program() {
+    use futures::FutureExt as _;
+
+    if std::env::var("EWE_SANDBOX_STREAM_CAP_REQUIRED").as_deref() != Ok("1") {
+        println!("stream cap proof needs test/run.sh --stream-cap --url WORKER_URL");
+        return;
+    }
+    run(async {
+        let control = client(Some(&token()));
+        let sandbox = SandboxProvider::create(&control, container_spec())
+            .await
+            .expect("the deployed Worker starts the sandbox");
+        let outcome = std::panic::AssertUnwindSafe(async {
+            let mut exec = sandbox
+                .exec(SandboxCommand::new(["/bin/sleep", "600"]))
+                .await
+                .expect("start the long guest program");
+            let pid = exec.pid().to_string();
+            println!("The deployed slave started process {pid}.");
+            let mut events = exec.events();
+            let error = loop {
+                match events.next().await {
+                    Some(Err(error)) => break error,
+                    Some(Ok(ExecEvent::Exit(_))) | None => panic!("the program stream ends without a deadline"),
+                    Some(Ok(_)) => {}
+                }
+            };
+            assert!(is(&error, |error| matches!(error, SandboxError::Rpc { code, .. } if code == "deadline_exceeded")), "{error}");
+            println!("The deployed Worker returned deadline_exceeded.");
+            let output = sandbox.run(SandboxCommand::new([
+                "/bin/sh", "-c", "for i in 1 2 3 4 5; do test ! -e /proc/\"$1\" && exit 0; sleep 1; done; exit 1", "check-process", &pid,
+            ])).await.expect("the guest still runs commands");
+            assert_eq!(output.status.exit_code(), Some(0), "guest process {pid} survives the cap");
+            println!("The guest reaped process {pid} and still runs commands.");
+        }).catch_unwind().await;
+        let cleanup = sandbox.stop().await;
+        if let Err(payload) = outcome {
+            if let Err(error) = cleanup {
+                eprintln!("The deployed sandbox cleanup also failed: {error}");
+            }
+            std::panic::resume_unwind(payload);
+        }
+        cleanup.expect("stop the deployed test sandbox");
+    });
+}
+
 /// The layer that one sandbox error names, for a one-line failure message.
 fn error_layer(error: &ErrorTrace<SandboxError>) -> &'static str {
     match error.current_context() {

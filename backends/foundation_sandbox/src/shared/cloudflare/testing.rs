@@ -1100,6 +1100,16 @@ pub fn control_exec_request(
     exec_id: &str,
     stdin: bool,
 ) -> crate::shared::cloudflare::HttpRequestParts {
+    control_exec_request_with_argv(id, exec_id, stdin, &["echo", "hi"])
+}
+
+/// Builds a framed control request for a particular program.
+pub fn control_exec_request_with_argv(
+    id: &SandboxId,
+    exec_id: &str,
+    stdin: bool,
+    argv: &[&str],
+) -> crate::shared::cloudflare::HttpRequestParts {
     use foundation_netio::shared::http::SimpleIncomingRequest;
 
     let path = "/ewe.sandbox.control.v1.SandboxService/Exec";
@@ -1109,7 +1119,10 @@ pub fn control_exec_request(
         sandbox_id: id.to_string(),
         inner: crate::shared::rpc::messages::ExecRequest {
             exec_id: exec_id.to_string(),
-            argv: vec!["echo".to_string(), "hi".to_string()],
+            argv: argv
+                .iter()
+                .map(|argument| (*argument).to_string())
+                .collect(),
             env: Vec::new(),
             cwd: None,
             stdin,

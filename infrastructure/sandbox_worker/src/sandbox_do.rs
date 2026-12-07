@@ -126,8 +126,24 @@ impl SandboxDo {
         // The model variables are read here, so a model spec reaches the model
         // driver (issue #1142).
         let model = crate::model_client::model_config_from_env(&self.env);
-        let config =
+        let mut config =
             CloudflareConfig::for_sandbox(name, model).with_idle_timeout(idle_timeout(&self.env));
+        if let Ok(value) = self.env.var("SANDBOX_STREAM_MAX_DURATION_SECONDS") {
+            // The Worker timer accepts a signed 32-bit millisecond delay.
+            let max_seconds = u64::from(i32::MAX.unsigned_abs()) / 1000;
+            let seconds = value
+                .to_string()
+                .trim()
+                .parse::<u64>()
+                .ok()
+                .filter(|seconds| (1..=max_seconds).contains(seconds))
+                .ok_or_else(|| {
+                    worker::Error::RustError(format!(
+                        "SANDBOX_STREAM_MAX_DURATION_SECONDS must be between 1 and {max_seconds}"
+                    ))
+                })?;
+            config = config.with_stream_max_duration(std::time::Duration::from_secs(seconds));
+        }
         let host = CloudflareHost::from_state(self.agent.state(), index, config)
             .map_err(worker_error_from_sandbox)?
             .with_service(

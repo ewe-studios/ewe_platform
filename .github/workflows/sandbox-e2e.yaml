@@ -349,6 +349,12 @@ jobs:
           mise trust --yes mise.toml
           mise run sandbox:worker-image
 
+      - name: Prove the Cloudflare stream cap kills a Linux slave process
+        run: |
+          cargo test --locked -p foundation_sandbox --profile uat \
+            --features "testing cloudflare slave" --test mod \
+            cloudflare::stream_cost_linux::stream_cap_kills_program -- --exact --nocapture
+
       - name: Run the Cloudflare end-to-end tests
         env:
           EWE_SANDBOX_E2E_REQUIRED: "1"
