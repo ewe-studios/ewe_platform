@@ -16,11 +16,11 @@ sudo apt-get install -y --no-install-recommends \
   flex libelf-dev libssl-dev ubuntu-keyring wget xz-utils
 ```
 
-The run host needs Firecracker, read and write access to `/dev/kvm`, and `/dev/net/tun`.
+The run host needs read and write access to `/dev/kvm` and `/dev/net/tun`.
 KVM means Kernel-based Virtual Machine. TUN is the kernel device used by the network helper.
 An unprivileged user and network namespace must work. Check it with `unshare -Urn true`.
-Put Firecracker on `PATH` or set `EWE_FIRECRACKER` to its executable path.
-Use the [pinned release](../../ci/sandbox.toml) and verify its download with the checksum in that file.
+The install command verifies Firecracker and stores it in the sandbox cache.
+It also checks the host devices and network namespace.
 The demo runs both guests as the current host user.
 
 ## Build the host and guest programs
@@ -41,7 +41,7 @@ export PATH="$protoc_dir/bin:$PATH"
 
 rustup component add rustfmt
 rustup target add x86_64-unknown-linux-musl
-cargo build --locked -p foundation_sandbox --profile uat --features "cli images" \
+cargo build --locked -p foundation_sandbox --profile uat --features "cli images installer" \
   --bin agent_sandbox
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
   cargo build --locked -p foundation_sandbox --profile agent \
@@ -113,6 +113,8 @@ address="unix:$work/control.sock"
 dns=$(awk '$1 == "nameserver" && $2 ~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/ { print $2; exit }' /etc/resolv.conf)
 test -n "$dns"
 
+unset EWE_SANDBOX_TOKEN EWE_SANDBOX_CONNECT
+"$cli" install --driver firecracker
 "$cli" serve --listen "$address" --driver-order firecracker &
 control_pid=$!
 ```

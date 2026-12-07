@@ -22,7 +22,7 @@ test -r /dev/kvm && test -w /dev/kvm || {
     echo "The current user needs read and write access to /dev/kvm." >&2
     exit 1
 }
-unset EWE_SANDBOX_TOKEN
+unset EWE_SANDBOX_TOKEN EWE_SANDBOX_CONNECT
 dns=$(awk '$1 == "nameserver" && $2 ~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/ { print $2; exit }' /etc/resolv.conf)
 if [[ -z "$dns" ]]; then
     echo "No IPv4 DNS resolver is listed in /etc/resolv.conf." >&2
@@ -103,6 +103,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+sandbox install --driver firecracker
 
 trace "$cli" serve --listen "$address" --driver-order firecracker
 "$cli" serve --listen "$address" --driver-order firecracker >"$work/server.log" 2>&1 &

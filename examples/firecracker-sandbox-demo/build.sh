@@ -29,7 +29,7 @@ trap cleanup EXIT
 
 cd -- "$repo"
 rustup target add x86_64-unknown-linux-musl
-cargo build --locked -p foundation_sandbox --profile uat --features "cli images" --bin agent_sandbox
+cargo build --locked -p foundation_sandbox --profile uat --features "cli images installer" --bin agent_sandbox
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
     cargo build --locked -p foundation_sandbox --profile agent \
     --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent_sandbox
