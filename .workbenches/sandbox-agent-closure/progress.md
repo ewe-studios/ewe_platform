@@ -8,7 +8,7 @@ The next verification task covers the current Cloudflare stream failure.
 | Sandbox proof | The December 7 native sandbox job passes. The Cloudflare product stream test times out. [Run](https://github.com/ewe-studios/ewe_platform/actions/runs/47773457576) |
 | Cloudflare failure | Seven product tests pass. The raw stream test fails at the client deadline. [Issue 1559](https://github.com/ewe-studios/ewe_platform/issues/1559) |
 | Live key management | The December 6 workflow skips the live test step. Real-account verification remains open for this run. [Run](https://github.com/ewe-studios/ewe_platform/actions/runs/47647385909) |
-| Firecracker networking | The required Linux test connects from the guest to the host. Issue 1095 closes with this evidence. [Issue 1095](https://github.com/ewe-studios/ewe_platform/issues/1095) |
+| Firecracker networking | The required Linux test connects from the guest to the host. Issue 1095 now also requires internet access and two reachable guest services. [Issue 1095](https://github.com/ewe-studios/ewe_platform/issues/1095) |
 | Container model host | The container model host depends on the serving command and service supervision. [Issue 1276](https://github.com/ewe-studios/ewe_platform/issues/1276) |
 
 The workflow limits its token to repository read access. [Issue 1038](https://github.com/ewe-studios/ewe_platform/issues/1038)
@@ -35,3 +35,9 @@ The hosted example checks command output, file contents, a zero exit status, and
 
 The emulator workflows select changes to their matching provider crates and shared dependencies.
 All 17 scheduling cases pass, and both workflows pass syntax checks.
+
+## Cloudflare product stream
+
+The wire test uses the Worker boot limit for Create and the Worker call limit for Exec.
+Each limit applies to response headers and body reads.
+All eight product tests pass on the hosted runner, including the wire stream test. [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47805838513/job/146583579771)

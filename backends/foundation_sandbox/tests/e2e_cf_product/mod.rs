@@ -15,16 +15,21 @@
 
 use std::future::Future;
 use std::process::Command;
+use std::time::Duration;
 
 use base64::Engine as _;
 use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx};
 use foundation_context::Ctx;
 use foundation_core::valtron::{execute, StreamIteratorExt};
 use foundation_errstacks::ErrorTrace;
+use foundation_netio::http::NativeHttpClient;
 use foundation_netio::shared::client::request_task::HttpExchange;
+use foundation_netio::shared::client::{ClientConfig, HttpClient};
+use foundation_netio::shared::http::timeout::{TimeoutCalculator, TimeoutConfig};
 use foundation_netio::shared::http::{SimpleHeader, SimpleMethod};
 use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
 use foundation_sandbox::native::connect::ConnectAddr;
+use foundation_sandbox::shared::cloudflare::CloudflareConfig;
 use foundation_sandbox::shared::command::{Command as SandboxCommand, ExecEvent, StdinMode};
 use foundation_sandbox::shared::control::{
     SandboxHandle, SandboxProvider, SandboxRpcClient, SandboxState,
@@ -323,7 +328,7 @@ fn request_envelope(message: &Value) -> Vec<u8> {
 
 /// Sends one server-streaming request and parses each answer envelope as it
 /// arrives.
-fn raw_stream(path: &str, message: &Value) -> (u16, Vec<WireFrame>) {
+fn raw_stream(path: &str, message: &Value, timeout: Duration) -> (u16, Vec<WireFrame>) {
     crate::pool::pool();
     let body = request_envelope(message);
     let url = format!(
@@ -336,7 +341,16 @@ fn raw_stream(path: &str, message: &Value) -> (u16, Vec<WireFrame>) {
         .header(SimpleHeader::AUTHORIZATION, format!("Bearer {}", token()))
         .body_bytes(body)
         .build();
-    let client = HttpClientBuilder::new().build();
+    // The exchange uses separate limits for the response head and body idle time.
+    let config = ClientConfig {
+        timeout_calculator: TimeoutCalculator::with_config(TimeoutConfig {
+            ttfb_timeout: timeout,
+            max_read_timeout: timeout,
+            ..TimeoutConfig::default()
+        }),
+        ..ClientConfig::default()
+    };
+    let client = NativeHttpClient::default().config(config);
     let driven = execute(client.open_exchange(request), None).expect("the request starts");
     let mut stream = Box::pin(driven.into_next_stream());
     let mut status = 0_u16;
@@ -364,7 +378,12 @@ fn raw_stream(path: &str, message: &Value) -> (u16, Vec<WireFrame>) {
                     frames.push(WireFrame { flags, payload });
                 }
             }
-            HttpExchange::Failed(error) => panic!("the raw request failed: {error}"),
+            HttpExchange::Failed(error) => {
+                panic!(
+                    "{path} failed with status {status} and {} frames: {error}",
+                    frames.len()
+                );
+            }
         }
     }
     assert!(buffer.is_empty(), "the stream ended inside one envelope");
@@ -374,7 +393,12 @@ fn raw_stream(path: &str, message: &Value) -> (u16, Vec<WireFrame>) {
 /// Creates one sandbox with one enveloped `Create` request.
 fn raw_create_stream(spec: SandboxSpec) -> (u16, Vec<WireFrame>) {
     let message = serde_json::to_value(CreateRequest { spec }).expect("the create message");
-    raw_stream("/Create", &message)
+    // The Worker completes container startup before it sends the response head.
+    raw_stream(
+        "/Create",
+        &message,
+        CloudflareConfig::default().boot_timeout,
+    )
 }
 
 /// Runs `echo hello` with one enveloped `Exec` request.
@@ -388,7 +412,7 @@ fn raw_exec_stream(id: &str) -> (u16, Vec<WireFrame>) {
         "stdin": false,
         "timeout_ms": null,
     });
-    raw_stream("/Exec", &message)
+    raw_stream("/Exec", &message, CloudflareConfig::default().call_timeout)
 }
 
 /// The first scenario: a command runs in the product image, and the shared

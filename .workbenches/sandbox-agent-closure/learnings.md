@@ -13,3 +13,10 @@ The Amazon emulator filters both pull requests and master pushes.
 The Google emulator filters pull requests to master and platform/release.
 It runs every push to those branches.
 Both test builds use the shared signer through the authentication crate.
+
+The failed product stream request times out at the default five-second response-header limit.
+The Worker finishes container creation before it sends response headers.
+The earlier hosted proof records a successful cold create in 23.8 seconds.
+That proof also records the first command exceeding five seconds.
+Use separate boot and call budgets from the Worker configuration.
+[Earlier hosted proof](https://github.com/ewe-studios/ewe_platform/pull/1144)
