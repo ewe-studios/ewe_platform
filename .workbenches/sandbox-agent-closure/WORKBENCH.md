@@ -18,7 +18,7 @@ The owner also requires a working Firecracker example with real guest tests.
 | 00–06 and 10 | Repeat the affected proof when a change touches the sandbox or the agent host. |
 | [Firecracker example](firecracker-example.md) | Boot a guest, run a command, write and read a file, and verify cleanup on Linux. |
 | 14, then 07 | Prove secure transport locally. Then run the two-service Cloud Run demonstration. |
-| 08, then 09 | Move model serving out of the sandbox. Prove service supervision against the manifest. |
+| 08, then 09 | Move model serving out of the sandbox. [Verify service supervision](stories/02-service-supervision/features/09-supervisor.md). |
 | 11 and 12 | Check the merged changes against each original acceptance test. |
 | 13 | Check emulator runs, live test execution, and resource cleanup separately. |
 | 15 | Check the tracked fixes and identify outstanding upstream dependencies. |
