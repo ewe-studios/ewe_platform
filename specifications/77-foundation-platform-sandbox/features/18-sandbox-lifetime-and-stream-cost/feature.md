@@ -204,3 +204,12 @@ The cap ends the command stream and keeps the sandbox available for the next req
 - Feed a real long-running program through the cap. Read a start marker before advancing time. Verify the terminal error and that the original process is gone before stopping the sandbox.
 - Expose the existing stream duration through a Worker variable. Run the same behavior through an authenticated deployed Worker with a short limit. Use `infrastructure/sandbox_worker/test/run.sh --stream-cap --url WORKER_URL` and a scoped test deployment. Stop the sandbox and remove the temporary Worker after the run.
 - Keep the deployed case explicit. A local container port skip cannot satisfy it. The Linux composite case records its own result without a Cloudflare credential.
+
+### Verification evidence
+
+The Linux runner executes `cloudflare::stream_cost_linux::stream_cap_kills_program`.
+The test passes against the real slave process through its Unix domain socket.
+It receives the terminal deadline error, verifies process removal, and runs a second command.
+[Linux runtime](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
+
+The separate deployed Worker check is pending. The authenticated harness is available for a temporary test Worker.
