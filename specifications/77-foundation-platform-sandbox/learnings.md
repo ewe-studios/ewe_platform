@@ -2270,3 +2270,7 @@ The real guest starts process 11 and removes it when the stream cap expires.
 A later command succeeds in the same guest. The harness stops that guest.
 The registry image digest is `sha256:29fb665b05e7a9957f5deaec8c65dc4fb311e705abfaccc4805c80cfd119654a`.
 The Worker returns HTTP 404 after deletion. Both cloud inventory checks find no test resource.
+
+The hosted Worker suite reproduces the local checks with the pinned Wrangler.
+Its runner reports the local container routing and state retention limits separately.
+[Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)

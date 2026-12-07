@@ -1008,3 +1008,8 @@ The process descriptor test passes. The run directory has no sandbox state after
 The local agent service passes its gzip capability check and streams a complete model turn.
 The pinned Wrangler test uses an actual Worker and a local test model server.
 [Response encoding issue](https://github.com/ewe-studios/ewe_platform/issues/1607)
+
+Both hosted local Worker harnesses pass on the corrected response encoding.
+The local runtime still skips the cases in issues #1526 and #1528.
+The separate deployed check proves the stream deadline and guest process removal.
+[Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
