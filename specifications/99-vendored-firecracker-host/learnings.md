@@ -4,7 +4,10 @@
 
 The installer pins Firecracker `1.15.0` at upstream release commit `7db02adc28eaeb5f54a0d4a8c312e7e9954070b6`.
 The generated application programming interface (API) uses a different `1.19.0-dev` source pin.
-Verify each generated operation that the driver uses against the stable runtime selected for release.
+The current pins differ. They can move independently and leave the driver without a matching runtime contract.
+The target uses one stable commit for the installer, vendored source, and generated driver API.
+Joint upgrades and a drift check keep the three inputs aligned.
+[Current pin mismatch](https://github.com/ewe-studios/ewe_platform/issues/1602)
 [Installer artifact definition](https://github.com/ewe-studios/ewe_platform/blob/39752cbac41d1b5ea08c8ca81583c4d2c5781513/backends/foundation_sandbox/src/native/install/artifact.rs) · [API description pin](../../backends/foundation_sandbox/specs/README.md)
 
 Both Firecracker libraries export one API server module.

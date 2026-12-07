@@ -35,6 +35,8 @@ The host starts its linked Firecracker monitor without a separate Firecracker in
 The same commands work for guests with and without a network link.
 The guest uses `agent_sandbox slave` from a lean build. [Scheduled issue](https://github.com/ewe-studios/ewe_platform/issues/1598)
 
+The installer runtime, vendored source, and generated driver API must come from one stable Firecracker revision.
+
 This specification is under review.
 The current installer, release files, and external Firecracker path remain the delivery path during review.
 
@@ -42,8 +44,8 @@ The current installer, release files, and external Firecracker path remain the d
 
 | Evidence | Effect on the proposal |
 |---|---|
-| The installer pins the Firecracker runtime to `1.15.0`. The upstream release points to commit `7db02adc28eaeb5f54a0d4a8c312e7e9954070b6`. | Use this stable executable as the runtime comparison. Select and record a supported stable source before publishing. |
-| The generated API uses commit `778a26c0594c80025ed798088a66c2511ba618de`, version `1.19.0-dev`. | Verify the selected stable runtime against every generated operation that the driver uses. |
+| The installer pins the Firecracker runtime to `1.15.0`. The upstream release points to commit `7db02adc28eaeb5f54a0d4a8c312e7e9954070b6`. | This is the current installer baseline. The release must use the shared stable pin. |
+| The generated API uses commit `778a26c0594c80025ed798088a66c2511ba618de`, version `1.19.0-dev`. | This differs from the current installer runtime. Regenerate the driver API from the shared stable pin. |
 | At both pins, the Firecracker library exports `api_server`. The binary owns startup and the monitor run loop. | A small tracked adapter must expose startup to the private child. Validate it against the unchanged upstream binary. |
 | Upstream startup sets the logger and panic hook. It also registers signals, configures file descriptors, and loads seccomp. | Run startup inside the child before the sandbox controller installs its own process-wide services. |
 | The upstream build can use an empty seccomp filter for debug builds or targets with no matching filter. | Prove which filter the release embeds and uses. Require an active filter for each supported release target. |
@@ -73,7 +75,13 @@ The controller starts one Firecracker monitor per guest and adds a helper when t
 ### Source and build
 
 Keep the pinned upstream source under `infrastructure/`.
-Record the upstream URL, commit, release version, archive digest, and dependency lock inputs.
+Record one stable release and its exact upstream commit in a shared machine-readable pin record.
+The record supplies the installer runtime, vendored source, and driver API generation.
+Record the verified archive and executable digests by architecture.
+Record the upstream API description path and digest, and the dependency lock inputs.
+Convert the API description from that commit and regenerate the driver code.
+Continuous integration (CI) must reject a different runtime or source revision, an incorrect digest, or stale generated output.
+CI must also reject a change that updates only part of the pin record or its derived files.
 Keep local patches in a separate ordered list. For each patch, record its purpose, affected files, and upstream status.
 
 Keep upstream license and notice files with the source.
@@ -156,10 +164,12 @@ The bundle includes the kernel and other artifacts. Individual executable measur
 ### Upgrade procedure
 
 Check the new upstream source, dependency changes, release notices, and security advisories.
-Refresh the source pin and digest. Reapply each recorded patch or remove it when upstream includes it.
+Update the shared pin, installer artifacts, vendored source, and generated driver API in one change.
+Check the installer artifact and source digests. Regenerate the driver API from the new commit.
+Reapply each recorded patch or remove it when upstream includes it.
 Compare startup, supported targets, signals, exit codes, and seccomp changes with the last pin.
 Check the selected stable runtime with every generated call that the driver uses.
-Record request and response compatibility. Regenerate from a compatible API description if the contract changes.
+Record request and response compatibility against the API description from that same revision.
 Rebuild on both Linux architectures. Run the full acceptance table and refresh the measurements.
 Keep the previous supported release available until the upgrade passes.
 
@@ -170,7 +180,9 @@ Keep the previous supported release available until the upgrade passes.
 | Linked host | An installation without an external Firecracker binary boots a guest with no Firecracker download or extraction. |
 | Public interface | `agent_sandbox create` and `agent_sandbox run` work. The private role remains absent from public help. |
 | Build matrix | Linux x86-64 and Arm64 compile and boot. Unsupported targets and the lean guest exclude Firecracker from their dependency graphs. |
-| Runtime and generated API | The chosen stable runtime accepts every generated operation used by the driver. The test records the runtime and API description versions. |
+| Shared stable revision | The installer runtime, vendored source, and driver API derive from the same stable release commit. |
+| Drift rejection | CI fails if any revision or digest differs, or if API regeneration produces a difference. |
+| Runtime and generated API | The runtime accepts every generated operation used by the driver. The test records the shared release and commit. |
 | Kernel refusal | A host without usable KVM rejects the launch before a monitor starts and gives a specific error. |
 | Network continuity | Two guests boot and serve requests. The host reaches both published ports. The second works after the first stops. |
 | Process lifecycle | Successful starts, startup errors, signal exits, timeout, and controller exit account for each child and clean its resources. |
@@ -180,7 +192,7 @@ Keep the previous supported release available until the upgrade passes.
 
 ## Open decisions
 
-1. Which stable runtime should the release vendor, and does it support the generated API operations?
+1. Which stable revision should supply all three inputs, and does its generated API cover the operations the driver needs?
 2. Which smallest startup patch preserves upstream behavior and supports both target architectures?
 3. Which target environment and jailer-equivalent constraints meet the release security requirement?
 4. Can the network helper use the same executable without changes to privileges, descriptors, or cleanup?
