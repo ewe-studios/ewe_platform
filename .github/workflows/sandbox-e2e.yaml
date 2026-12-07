@@ -64,6 +64,10 @@ on:
         description: Build and upload the Firecracker demo without booting the guests
         type: boolean
         default: false
+      demo_reuse_run:
+        description: Earlier Firecracker demo run ID for runtime-only checks
+        type: string
+        required: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -403,7 +407,18 @@ jobs:
           cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod serve::cli_exec_leaves_existing_sandbox_running -- --nocapture
 
+      - name: Download earlier guest artifacts for a runtime check
+        if: inputs.demo_reuse_run != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: firecracker-demo-build
+          path: ${{ runner.temp }}/firecracker-demo-prior
+          run-id: ${{ inputs.demo_reuse_run }}
+          github-token: ${{ github.token }}
+
       - name: Build kernel and Python guest image
+        env:
+          EWE_DEMO_REUSE_GUESTS: ${{ inputs.demo_reuse_run != '' && format('{0}/firecracker-demo-prior', runner.temp) || '' }}
         run: examples/firecracker-sandbox-demo/build.sh "$RUNNER_TEMP/firecracker-demo-built"
 
       - name: Upload the kernel, image, and checksums

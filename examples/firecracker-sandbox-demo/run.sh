@@ -23,6 +23,11 @@ test -r /dev/kvm && test -w /dev/kvm || {
     exit 1
 }
 unset EWE_SANDBOX_TOKEN
+dns=$(awk '$1 == "nameserver" && $2 ~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/ { print $2; exit }' /etc/resolv.conf)
+if [[ -z "$dns" ]]; then
+    echo "No IPv4 DNS resolver is listed in /etc/resolv.conf." >&2
+    exit 1
+fi
 
 work=$(mktemp -d /tmp/ewe-fc-run.XXXXXX)
 export EWE_SANDBOX_STATE_DIR="$work/state"
@@ -110,10 +115,10 @@ done
 test -S "$work/control.sock"
 
 first_id=$(sandbox create --connect "$address" --driver firecracker \
-    --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host \
+    --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host --dns "$dns" \
     --publish "127.0.0.1:$DEMO_FIRST_PORT:$DEMO_GUEST_PORT")
 second_id=$(sandbox create --connect "$address" --driver firecracker \
-    --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host \
+    --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host --dns "$dns" \
     --publish "127.0.0.1:$DEMO_SECOND_PORT:$DEMO_GUEST_PORT")
 [[ "$first_id" =~ ^[a-f0-9]{12}$ && "$second_id" =~ ^[a-f0-9]{12}$ && "$first_id" != "$second_id" ]]
 printf 'Started two independent guests, %s and %s.\n' "$first_id" "$second_id"

@@ -93,6 +93,7 @@ The image and kernel are in the same directory. The run uses those exact paths.
 
 The control plane keeps its state in a new directory.
 The two guests both listen on guest port 8080. Each gets a separate host port on the loopback interface.
+The guests send their DNS queries through the first IPv4 resolver in the host configuration.
 
 ```sh
 (cd "$artifact_dir" && sha256sum --strict --check SHA256SUMS)
@@ -104,6 +105,8 @@ work=$(mktemp -d /tmp/ewe-fc-manual.XXXXXX)
 export EWE_SANDBOX_STATE_DIR="$work/state"
 export EWE_SANDBOX_CACHE_DIR="$work/cache"
 address="unix:$work/control.sock"
+dns=$(awk '$1 == "nameserver" && $2 ~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/ { print $2; exit }' /etc/resolv.conf)
+test -n "$dns"
 
 "$cli" serve --listen "$address" --driver-order firecracker &
 control_pid=$!
@@ -116,10 +119,10 @@ The `--rootfs` argument selects the newly built guest image.
 ```sh
 first=$("$cli" create --connect "$address" --driver firecracker \
   --rootfs "$artifact_dir/rootfs.ext4" --kernel "$artifact_dir/vmlinux" \
-  --network host --publish 127.0.0.1:18081:8080)
+  --network host --dns "$dns" --publish 127.0.0.1:18081:8080)
 second=$("$cli" create --connect "$address" --driver firecracker \
   --rootfs "$artifact_dir/rootfs.ext4" --kernel "$artifact_dir/vmlinux" \
-  --network host --publish 127.0.0.1:18082:8080)
+  --network host --dns "$dns" --publish 127.0.0.1:18082:8080)
 test "$first" != "$second"
 
 for guest in "$first" "$second"; do
@@ -222,4 +225,18 @@ The script verifies the files again before it uses them.
 
 ```sh
 examples/firecracker-sandbox-demo/run.sh /srv/firecracker-demo
+```
+
+## Repeat a runtime check
+
+Keep the verified image and kernel when only the run commands change.
+Pass the same directory to `run.sh` on a KVM host.
+
+For a hosted check, name the earlier run that uploaded the artifacts.
+The builder verifies and copies its image and kernel. It builds the programs from the current branch.
+The KVM job then downloads and checks the new artifact as usual.
+Leave `demo_reuse_run` empty for a fresh build from source.
+
+```sh
+gh workflow run sandbox-e2e.yaml --ref YOUR_BRANCH -f demo_only=true -f demo_reuse_run=BUILD_RUN_ID
 ```
