@@ -6,10 +6,11 @@ Each guest also resolves and reaches an external HTTPS endpoint.
 
 ## Requirements
 
-Use an x86-64 Ubuntu Linux host. Install the repository's pinned Rust toolchain and Protocol Buffers compiler.
-The build needs Internet access to get the Linux source, Ubuntu packages, and Rust dependencies.
+Build on x86-64 Ubuntu Linux. The build needs Internet access for the Linux source and Ubuntu packages.
+The separate [source-build step](#build-the-host-and-guest-programs) lists the tools for compiling the commands.
+If you have a [verified bundle](#retrieve-a-hosted-build), use `run.sh` directly on the execution host.
 
-```sh
+```bash
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   bc bison build-essential ca-certificates curl debootstrap e2fsprogs \
@@ -26,9 +27,13 @@ The demo runs both guests as the current host user.
 ## Build the host and guest programs
 
 Run these commands from the repository root on x86-64 Linux.
+Install the pinned Rust toolchain and the Protocol Buffers compiler (`protoc`) on this build machine.
+The [Connect build script](../../backends/foundation_connectrpc/build.rs) always uses the compiler
+to generate Durable Streams types and service bindings from `durable.proto`.
+Kernel compilation, root file system preparation, Python, and prebuilt commands work without `protoc`.
 The output directory holds the programs, the guest image, and the kernel.
 
-```sh
+```bash
 artifact_dir=$(mktemp -d /tmp/firecracker-demo-artifacts.XXXXXX)
 protoc_dir=$(mktemp -d /tmp/firecracker-demo-protoc.XXXXXX)
 curl -fsSL https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip \
@@ -64,7 +69,7 @@ Create an empty directory for the guest files. Install Python and its certificat
 The package installer verifies the archive with the Ubuntu archive keyring.
 Use `sudo` for package installation and to copy the package files with their original permissions.
 
-```sh
+```bash
 stage=$(mktemp -d /tmp/firecracker-demo-stage.XXXXXX)
 mkdir "$stage/root"
 test -z "$(find "$stage/root" -mindepth 1 -maxdepth 1 -print -quit)"
@@ -100,7 +105,7 @@ The control plane keeps its state in a new directory.
 The two guests both listen on guest port 8080. Each gets a separate host port on the loopback interface.
 The guests send their DNS queries through the first IPv4 resolver in the host configuration.
 
-```sh
+```bash
 (cd "$artifact_dir" && sha256sum --strict --check SHA256SUMS)
 cli="$artifact_dir/agent_sandbox"
 export EWE_SANDBOX_SLAVE="$artifact_dir/agent_sandbox-x86_64"
@@ -123,7 +128,7 @@ After the control plane prints its listening address, start both guests.
 The `--kernel` argument selects the `vmlinux` file that the build produces.
 The `--rootfs` argument selects the newly built guest image.
 
-```sh
+```bash
 first=$("$cli" create --connect "$address" --driver firecracker \
   --rootfs "$artifact_dir/rootfs.ext4" --kernel "$artifact_dir/vmlinux" \
   --network host --dns "$dns" --publish 127.0.0.1:18081:8080)
@@ -159,7 +164,7 @@ done
 Each internet check resolves the domain, validates its certificate, and checks the HTTP reply.
 Start both Python services. Check their replies inside the guests, then check the published host ports.
 
-```sh
+```bash
 "$cli" exec --connect "$address" "$first" -- /usr/bin/python3 \
   /opt/firecracker-demo/server.py firecracker-first 8080 </dev/null &
 first_service=$!
@@ -197,7 +202,7 @@ It stops guests and the control plane on errors.
 
 From the repository root, pass an empty directory to the build script.
 
-```sh
+```bash
 artifact_dir=$(mktemp -d /tmp/firecracker-demo-artifacts.XXXXXX)
 examples/firecracker-sandbox-demo/build.sh "$artifact_dir"
 examples/firecracker-sandbox-demo/run.sh "$artifact_dir"
@@ -215,7 +220,7 @@ E2E means end-to-end.
 Dispatch the upload and run jobs, then retrieve the result in a new directory.
 Replace `YOUR_BRANCH` and `RUN_ID` with the branch and run identifier.
 
-```sh
+```bash
 gh workflow run sandbox-e2e.yaml --ref YOUR_BRANCH -f demo_only=true
 gh run list --workflow sandbox-e2e.yaml --branch YOUR_BRANCH
 download_dir=$(mktemp -d /tmp/firecracker-demo-download.XXXXXX)
@@ -231,7 +236,7 @@ Replace the example host and directory with your destination.
 The destination needs the run host access described above and a checkout of this project.
 The run script installs Firecracker in its cache.
 
-```sh
+```bash
 scp -p "$artifact_dir"/{agent_sandbox,agent_sandbox-x86_64,rootfs.ext4,vmlinux,kernel-release,kernel-provenance.txt,SHA256SUMS} \
   operator@kvm-host.example:/srv/firecracker-demo/
 ssh operator@kvm-host.example 'cd /srv/firecracker-demo && sha256sum --strict --check SHA256SUMS'
@@ -240,7 +245,7 @@ ssh operator@kvm-host.example 'cd /srv/firecracker-demo && sha256sum --strict --
 On the destination, run the example from the project checkout.
 The script verifies the files again before it uses them.
 
-```sh
+```bash
 examples/firecracker-sandbox-demo/run.sh /srv/firecracker-demo
 ```
 
@@ -254,7 +259,7 @@ The builder verifies and copies its image and kernel. It builds the programs fro
 The KVM job then downloads and checks the new artifact as usual.
 Leave `demo_reuse_run` empty for a fresh build from source.
 
-```sh
+```bash
 gh workflow run sandbox-e2e.yaml --ref YOUR_BRANCH -f demo_only=true -f demo_reuse_run=BUILD_RUN_ID
 ```
 

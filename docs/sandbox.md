@@ -1,95 +1,464 @@
-# Sandboxes
+# Operate sandbox hosts and clients
 
-This guide shows how to start one sandbox on a Linux host and how the parts fit
-together. The code is in `backends/foundation_sandbox` (spec 77).
+Use `agent_sandbox` to run a command in an isolated Linux environment. The control
+plane creates the sandbox through a driver. Inside the sandbox,
+`agent_sandbox slave` serves commands and files. A microVM starts the slave as
+process identifier 1.
 
-## The parts
+## Choose an execution host
 
-```mermaid
-graph TD
-  C[agent-sandbox or a Rust caller] --> M[SandboxManager: the control plane]
-  M --> D[Firecracker driver]
-  D --> V[One microVM]
-  V --> S[agent-slave: SlaveService]
-  S --> P[user programs]
-  C -. RPC: SandboxService .-> M
+| Where the control plane runs | Local drivers | What the host needs |
+| --- | --- | --- |
+| Linux x86-64 or Arm64 | Firecracker, libkrun, Docker | Firecracker and libkrun need Kernel-based Virtual Machine (KVM) access. Docker uses a reachable Linux Docker Engine. |
+| Apple Silicon macOS | libkrun | Apple Hypervisor Framework, libkrun, a signed Arm64 host command, and a static Arm64 Linux guest command. |
+| macOS with Docker Desktop | Docker through the Linux Engine | Use a native control plane with the Docker driver compiled in. Its slave link uses Transmission Control Protocol (TCP). Use `--network host` for that link. |
+| Cloudflare Workers | Cloudflare Containers or Durable Object operations | Deploy the Worker with its configured bindings and container image. The native command connects as a client. |
+| Windows x86-64 release | Remote client | Connect to a separate sandbox service. The Windows release has no local execution driver. |
+
+The native release packages cover Linux x86-64 and Arm64, Apple Silicon macOS,
+and Windows x86-64. Intel macOS is outside this release matrix. Match the guest
+command and the Linux kernel and image to the execution host architecture.
+Use `agent_sandbox doctor` to see the drivers built into the command and the
+checks for each. Install a driver or prepare its prerequisites on the machine
+that runs it.
+
+## Install the host command
+
+Get the archive and its `.sha256` file from the same trusted
+[release](https://github.com/ewe-studios/ewe_platform/releases) or
+[release workflow run](../.github/workflows/release.yaml). Choose the target that matches the machine.
+
+| Host | Archive target |
+| --- | --- |
+| Linux x86-64 | `x86_64-unknown-linux-gnu` |
+| Linux Arm64 | `aarch64-unknown-linux-gnu` |
+| Apple Silicon macOS | `aarch64-apple-darwin` |
+| Windows x86-64 | `x86_64-pc-windows-msvc` |
+
+The release job also uploads the archive as a workflow artifact.
+The archive name without `.tar.gz` is the name of its top-level directory.
+
+On Linux or macOS, run from the directory that holds the two downloaded files.
+Replace the example archive name with the one you downloaded. On macOS choose
+the `aarch64-apple-darwin` archive.
+
+```bash
+set -e
+archive=agent_sandbox-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz
+if [ "$(uname -s)" = Darwin ]; then
+  shasum -a 256 -c "$archive.sha256"
+else
+  sha256sum -c "$archive.sha256"
+fi
+stage=$(mktemp -d)
+tar -xzf "$archive" -C "$stage"
+host="$stage/${archive%.tar.gz}/agent_sandbox"
+if [ "$(uname -s)" = Darwin ]; then
+  codesign --verify --strict "$host"
+fi
+install -d "$HOME/.local/bin"
+install -m 0755 "$host" "$HOME/.local/bin/agent_sandbox"
+export PATH="$HOME/.local/bin:$PATH"
+agent_sandbox --help
 ```
 
-_Caption: a caller reaches one control plane; the control plane starts a microVM through a driver and talks to the slave inside it._
+Add the local bin directory to your login PATH if needed.
+On macOS, the verified signature carries the hypervisor entitlement.
 
-- **The control plane** is one library, `SandboxManager`. It validates a
-  request, starts a substrate, waits until the slave answers and cleans up.
-- **A driver** starts and stops one substrate. Firecracker is the first driver.
-- **The slave** is `agent-slave`. It is process identifier 1 in the guest and
-  serves `SlaveService`.
-- **A boundary** translates. `agent-sandbox`, `SandboxRpcClient` and the
-  `Provider` facade hold no rule about sandboxes.
+To build the Linux host command from a clean checkout, install Rust through
+rustup. The repository selects its toolchain. Install the Protocol Buffers
+compiler at the pin in [mise.lock](../mise.lock) and add it to PATH. The
+[demo build](../examples/firecracker-sandbox-demo/README.md#build-the-host-and-guest-programs)
+shows the checked compiler download for x86-64 Linux. With the repository's
+mise setup, `mise exec protoc --` selects it for the command.
 
-## What the host needs
+```bash
+rustup component add rustfmt
+mise exec protoc -- cargo build --locked -p foundation_sandbox --profile uat \
+  --no-default-features --features installer,firecracker,slave,images,libkrun-runner \
+  --bin agent_sandbox
+cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | \
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+install -d "$HOME/.local/bin"
+install -m 0755 "$cargo_target/uat/agent_sandbox" "$HOME/.local/bin/agent_sandbox"
+export PATH="$HOME/.local/bin:$PATH"
+agent_sandbox --help
+```
 
-- Linux with Kernel-based Virtual Machine (KVM). The user must open `/dev/kvm`
-  for reading and writing.
-- A `firecracker` program on `PATH`, or `EWE_FIRECRACKER=<path>`.
-- The static slave program: `mise run sandbox:slave`. The task writes
-  `target/sandbox/agent-slave-x86_64` and `target/sandbox/agent-slave-aarch64`.
-  Put the file of the host architecture beside `agent-sandbox`, or name it with
-  `EWE_SANDBOX_SLAVE`.
+Build the matching Linux guest separately on the source path. The release build embeds it.
 
-## First sandbox
+On Windows, use PowerShell and the `x86_64-pc-windows-msvc` archive. Run from
+the directory with the downloaded archive and checksum. Replace the example
+release name.
 
-1. Check the host:
+```powershell
+$archive = 'agent_sandbox-vX.Y.Z-x86_64-pc-windows-msvc.tar.gz'
+$expected = (Get-Content -LiteralPath "$archive.sha256" -TotalCount 1).Split()[0]
+$actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+if ($actual -ne $expected) { throw 'Sandbox archive checksum mismatch' }
+$stage = Join-Path $env:TEMP ("sandbox-" + [guid]::NewGuid())
+New-Item -Type Directory -Path $stage | Out-Null
+tar.exe -xzf $archive -C $stage
+if ($LASTEXITCODE -ne 0) { throw 'Sandbox archive extraction failed' }
+$package = $archive -replace '\.tar\.gz$', ''
+$bin = Join-Path $env:LOCALAPPDATA 'ewe-sandbox\bin'
+New-Item -Type Directory -Force -Path $bin | Out-Null
+Copy-Item -LiteralPath (Join-Path $stage "$package\agent_sandbox.exe") -Destination $bin
+$env:Path = "$bin;$env:Path"
+agent_sandbox.exe --help
+```
 
-   ```bash
-   agent-sandbox doctor
-   ```
+This PATH change applies to the current PowerShell session. For future
+sessions, add that directory to your user PATH.
 
-   The command prints one report for each driver. Its exit code is 0 when one
-   driver is usable, and 1 when none is.
+## Prepare a Linux KVM host
 
-2. Run one command:
+A bare-metal machine can use KVM directly. A virtual private server (VPS) must
+expose nested virtualization and give the execution user access to `/dev/kvm`.
+Ask the provider for that capability if the device is absent. Container mode or
+a privileged shell cannot supply hardware support that the provider withholds.
 
-   ```bash
-   agent-sandbox run --rootfs /images/ubuntu.squashfs -- echo hello
-   ```
+For the Firecracker network, give that same user access to `/dev/net/tun` and
+allow unprivileged user and network namespaces. Use the distribution's device
+groups or an access control list for the execution user. If you change group
+membership, start a new login and check again. Keep the control plane and
+Firecracker under a dedicated account with access only to its required files.
 
-   The command prints the output of the program and exits with the program's
-   exit code. A signal ends both the program and its sandbox.
+Run these on the execution host as that account.
 
-3. Serve the control plane for other programs:
+```bash
+test -r /dev/kvm && test -w /dev/kvm
+test -r /dev/net/tun && test -w /dev/net/tun
+unshare -Urn true
+agent_sandbox install --driver firecracker
+agent_sandbox install --driver firecracker --check
+agent_sandbox doctor
+agent_sandbox fc_net --probe
+```
 
-   ```bash
-   agent-sandbox serve --listen unix:/run/ewe-sandbox.sock
-   agent-sandbox create --connect unix:/run/ewe-sandbox.sock --rootfs /images/ubuntu.squashfs
-   agent-sandbox exec --connect unix:/run/ewe-sandbox.sock <id> -- echo ok
-   agent-sandbox list --connect unix:/run/ewe-sandbox.sock
-   agent-sandbox stop --connect unix:/run/ewe-sandbox.sock <id>
-   ```
+The installer downloads and verifies the pinned Firecracker release. A release
+package also contains the static Linux guest and installs it into the cache.
+On a source build without that embedded guest, build the guest as shown below.
+The installer checks the network setup with the same helper the runtime uses.
+Use `--demo` with the Firecracker installer when that host also builds the
+x86-64 example.
 
-4. Use a TCP listener with a token:
+If Linux libkrun is your target, install libkrun and its firmware through your
+distribution. Run `agent_sandbox install --driver krun --check` to check the
+existing setup. The [Fedora host proof](../.github/workflows/sandbox-e2e.yaml) shows
+the package and KVM device setup used in continuous integration (CI).
 
-   ```bash
-   agent-sandbox serve --listen tcp:127.0.0.1:7777 --token-file /etc/ewe/token
-   ```
+## Build or supply the Linux guest command
 
-   A TCP listener does not start without a token. The check compares the bearer
-   token in constant time before every call.
+Skip this build if `agent_sandbox install` already installs the guest from the
+release package. For a source build, run from the repository root. Use the
+pinned Rust toolchain and Protocol Buffers compiler.
 
-## Exit codes of `agent-sandbox`
+```bash
+arch=x86_64 # Use aarch64 for an Arm64 execution host.
+target="$arch-unknown-linux-musl"
+rustup target add "$target"
+RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+  cargo build --locked -p foundation_sandbox --profile agent \
+  --target "$target" --no-default-features --features cli,slave --bin agent_sandbox
+cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | \
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+guest_dir="$PWD/target/sandbox"
+mkdir -p "$guest_dir"
+install -m 0755 "$cargo_target/$target/agent/agent_sandbox" "$guest_dir/agent_sandbox-$arch"
+python3 ci/verify_sandbox_guest.py "$arch" "$guest_dir/agent_sandbox-$arch"
+export EWE_SANDBOX_SLAVE="$guest_dir/agent_sandbox-$arch"
+```
 
-| Code | Meaning |
-|---|---|
-| the program's code | `run` and `exec` ended normally |
-| `128 + n` | A signal ended the program |
-| 1 | `doctor`: no driver is usable |
-| 64 | Usage error |
-| 125 | The sandbox or the control plane failed |
+The execution host discovers a guest beside the host command as
+`agent_sandbox-<arch>`, in the managed cache, or through the explicit path
+in `EWE_SANDBOX_SLAVE`. Transfer the verified static guest to that host if you
+build it elsewhere. Set the environment variable in the control plane service
+environment, including after a restart. The driver places and starts the guest
+command. For the Firecracker example it adds it as `/init slave` through the
+initial memory file system.
 
-## Security
+## Run a command locally
 
-- The virtual machine boundary isolates the guest. The virtual machine monitor
-  (VMM) runs with the rights of the caller; this version does not confine it.
-- A Unix domain socket trusts every process that can open it. Its file has mode
-  `0600`.
-- A TCP listener uses one shared token and no TLS. Use `127.0.0.1` or a private
-  network until spec 87 adds mutual TLS.
-- A path in a request is a path on the control plane's machine.
+Without `--connect` or `EWE_SANDBOX_CONNECT`, `run` creates a local control
+plane for one command. It stops the sandbox when the command ends. The pinned
+default kernel and root image are available to local Linux Firecracker builds
+that include artifact downloads.
+
+```bash
+unset EWE_SANDBOX_CONNECT
+agent_sandbox run --driver firecracker -- /bin/echo hello
+```
+
+For an image and kernel you already built, name both files.
+
+```bash
+agent_sandbox run --driver firecracker --rootfs /srv/sandbox/rootfs.ext4 \
+  --kernel /srv/sandbox/vmlinux -- /usr/bin/python3 --version
+```
+
+The path, command and architecture must match the image. For macOS, install the
+signed package and use an Arm64 Linux root directory with `/bin/sh`. For
+example, verify and extract a trusted Alpine Arm64 root archive before this run.
+The native libkrun path supplies its own kernel.
+
+```bash
+agent_sandbox install --driver krun
+agent_sandbox install --driver krun --check
+agent_sandbox run --driver libkrun --rootfs "$HOME/sandbox/alpine-arm64" \
+  -- /bin/sh -c 'uname -sm; printf "%s\n" "guest is ready"'
+```
+
+The installer uses Homebrew for missing libkrun on macOS. Use
+`EWE_LIBKRUN=/path/to/libkrun.1.dylib` for a compatible library you manage.
+When you build the host yourself, sign it as shown in the
+[`sandbox:krun` task](../mise.toml). Keep the static guest a Linux executable.
+
+## Use Docker
+
+For a native Linux control plane, start the Docker Engine and check that the
+execution user can reach it. Ensure the guest command is present and use a
+Linux image that contains the command you run. The packaged Linux control plane
+can select the Docker driver.
+
+```bash
+docker info
+docker pull alpine:3.22
+agent_sandbox doctor
+agent_sandbox run --driver docker --image alpine:3.22 -- /bin/echo hello
+```
+
+On macOS, a Unix domain socket inside a bind mount does not pass through Docker
+Desktop file sharing. For a native macOS command built with Docker support,
+add `--network host` to the Docker request so the driver's TCP slave link works.
+Use the [containerized control plane](../infrastructure/sandbox_control_image/README.md)
+on a Linux Docker host. From the repository root, after its documented build
+and run-directory setup, start and stop its Compose stack with these commands.
+
+```bash
+compose=infrastructure/sandbox_control_image/compose.yaml
+docker compose -f "$compose" up --build -d
+agent_sandbox run --connect tcp:127.0.0.1:7070 \
+  --token-file infrastructure/sandbox_control_image/sandbox_token \
+  --driver docker --image alpine:3.22 -- /bin/echo hello
+docker compose -f "$compose" down
+```
+
+That stack reads its token from the Compose secret `sandbox_token`. It publishes
+only on host loopback. Its Docker socket access grants full control of the
+Engine and can grant host access. Keep the control plane trusted and use a
+dedicated Engine for workloads that need stronger isolation.
+
+## Serve a control plane and keep a sandbox
+
+Run the following on the execution host, using its installed driver. Keep the
+listening command in the foreground. Its Unix domain socket has mode `0600`.
+Use a private directory because any process that can open the socket can issue
+control requests.
+
+```bash
+umask 077
+mkdir -p "$HOME/.ewe-sandbox-control"
+agent_sandbox serve --listen "unix:$HOME/.ewe-sandbox-control/control.sock" \
+  --driver-order firecracker
+```
+
+In a second shell on the same host, use the kernel and root image paths that
+the control plane can read.
+
+```bash
+address="unix:$HOME/.ewe-sandbox-control/control.sock"
+id=$(agent_sandbox create --connect "$address" --driver firecracker \
+  --rootfs /srv/sandbox/rootfs.ext4 --kernel /srv/sandbox/vmlinux)
+printf '%s\n' "$id"
+agent_sandbox exec --connect "$address" "$id" -- /usr/bin/python3 --version </dev/null
+agent_sandbox list --connect "$address"
+agent_sandbox stop --connect "$address" --require-clean "$id"
+agent_sandbox list --connect "$address"
+```
+
+Save the returned identifier so you can stop the sandbox after a failed
+command. Use `kill` if a sandbox will not stop normally. Stop your live
+sandboxes before you terminate the control plane. `--require-clean` makes
+an unclean substrate exit fail the check. `run` and `exec` return the
+program's exit code on normal exit. The command uses 64 for a usage error
+and 125 for a sandbox failure.
+
+### Keep a Linux service running
+
+On a Linux host with systemd, the execution user can create
+`~/.config/systemd/user/ewe-sandbox.service`. Install the command in
+`~/.local/bin` and make the private control directory before starting it.
+Run this user service in place of the foreground command.
+
+```ini
+[Unit]
+Description=Ewe sandbox control plane
+
+[Service]
+ExecStart=%h/.local/bin/agent_sandbox serve --listen unix:%h/.ewe-sandbox-control/control.sock --driver-order firecracker
+UMask=0077
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now ewe-sandbox.service
+systemctl --user status ewe-sandbox.service
+```
+
+For a source build with a separate guest, set `EWE_SANDBOX_SLAVE` in the unit
+with its absolute path. Run `systemctl --user stop ewe-sandbox.service` after
+stopping its sandboxes. Ask the machine operator to enable lingering for this
+user if the service must run after logout.
+
+## Connect from another machine
+
+A native TCP listener requires one shared bearer token. It reads the first
+line of `--token-file`, or uses `EWE_SANDBOX_TOKEN` when no file is supplied.
+The client uses the same options. The token grants control of all sandboxes
+on that listener. A caller can name files on the execution host, within the
+control plane account's permissions. Paths in `--rootfs` and `--kernel`
+therefore refer to that host. Use `.ext4` or `.squashfs` image paths for a
+remote request. The command checks directory paths on the client when it
+parses a request. Use a dedicated execution account and limit its files.
+
+The native TCP listener sends plain traffic. Bind it to loopback and carry
+traffic through an authenticated Secure Shell (SSH) tunnel. Never configure
+a public listener for this recipe.
+
+On the execution host, create a private token file and start the service.
+
+```bash
+umask 077
+mkdir -p "$HOME/.ewe-sandbox-control"
+openssl rand -hex 32 > "$HOME/.ewe-sandbox-control/token"
+chmod 600 "$HOME/.ewe-sandbox-control/token"
+agent_sandbox serve --listen tcp:127.0.0.1:7777 \
+  --token-file "$HOME/.ewe-sandbox-control/token" --driver-order firecracker
+```
+
+On the client, use the execution host's SSH account. Replace the example host.
+Copy its token over SSH, then keep the tunnel running in its own terminal.
+
+```bash
+umask 077
+mkdir -p "$HOME/.ewe-sandbox-client"
+scp operator@kvm-host.example:.ewe-sandbox-control/token "$HOME/.ewe-sandbox-client/token"
+chmod 600 "$HOME/.ewe-sandbox-client/token"
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:17777:127.0.0.1:7777 operator@kvm-host.example
+```
+
+In another client terminal, run a one-off command, or use `create`, `exec`,
+`list` and `stop` with these same connection options. Windows clients can use
+the same loopback address with their local token path and SSH client.
+
+```bash
+token="$HOME/.ewe-sandbox-client/token"
+agent_sandbox list --connect tcp:127.0.0.1:17777 --token-file "$token"
+agent_sandbox run --connect tcp:127.0.0.1:17777 --token-file "$token" \
+  --driver firecracker --rootfs /srv/sandbox/rootfs.ext4 \
+  --kernel /srv/sandbox/vmlinux -- /usr/bin/python3 --version
+```
+
+For a Windows client, first restrict a local token directory. Use a new
+directory for the initial setup. Copy the token over SSH, then start the tunnel.
+
+```powershell
+$client = Join-Path $env:LOCALAPPDATA 'ewe-sandbox\client'
+New-Item -Type Directory -Force -Path $client | Out-Null
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+icacls $client /inheritance:r /grant:r ("${identity}:(OI)(CI)F")
+if ($LASTEXITCODE -ne 0) { throw 'Cannot restrict the client token directory' }
+$token = Join-Path $client 'token'
+scp.exe operator@kvm-host.example:.ewe-sandbox-control/token $token
+if ($LASTEXITCODE -ne 0) { throw 'Cannot copy the sandbox token' }
+ssh.exe -N -o ExitOnForwardFailure=yes -L 127.0.0.1:17777:127.0.0.1:7777 operator@kvm-host.example
+```
+
+In a second PowerShell window, use the installed executable.
+
+```powershell
+$cli = Join-Path $env:LOCALAPPDATA 'ewe-sandbox\bin\agent_sandbox.exe'
+$token = Join-Path $env:LOCALAPPDATA 'ewe-sandbox\client\token'
+& $cli list --connect tcp:127.0.0.1:17777 --token-file $token
+```
+
+Keep tokens out of shell arguments, logs, build contexts, and source control.
+For rotation, stop the native listener, replace its token file, distribute the
+new token through a protected channel, and restart. End the SSH tunnel and
+remove the client token copy when you finish a disposable test.
+
+## Connect to Cloudflare
+
+Deploy with the [Worker guide](../infrastructure/sandbox_worker/README.md).
+The deploy operator uses `CLOUDFLARE_ACCOUNT_ID` and an appropriately scoped
+`CLOUDFLARE_API_TOKEN`, or an authenticated Wrangler session. Store the
+sandbox service bearer token as the Worker secret `SANDBOX_TOKEN`. A Cloudflare
+deployment credential is separate from this caller credential.
+`EWE_SANDBOX_WORKER_TOKEN` is the test harness input for the same bearer token.
+The native command accepts it through `--token-file` or `EWE_SANDBOX_TOKEN`.
+The optional OpenRouter demo uses its own secret, `OPENROUTER_API_KEY`.
+
+After deploying the configured Worker, set its caller secret. Use the
+Wrangler version pinned in [ci/sandbox.toml](../ci/sandbox.toml). Run from the
+repository root with the same Wrangler configuration that deployed the Worker.
+Generate the token once, then share the file with authorized callers only.
+
+```bash
+umask 077
+mkdir -p "$HOME/.ewe-sandbox-client"
+token="$HOME/.ewe-sandbox-client/worker-token"
+openssl rand -hex 32 > "$token"
+chmod 600 "$token"
+wrangler secret put SANDBOX_TOKEN --config infrastructure/sandbox_worker/wrangler.toml < "$token"
+```
+
+Use the Worker HTTPS address and the configured container image name. Supply
+the bearer token in a protected local file. The Worker selects the image from
+its deployment, so a request cannot use a path from your client machine.
+
+```bash
+worker_url=https://your-sandbox.example.workers.dev
+worker_image=your-configured-image-name
+token="$HOME/.ewe-sandbox-client/worker-token"
+agent_sandbox list --connect "$worker_url" --token-file "$token"
+agent_sandbox run --connect "$worker_url" --token-file "$token" \
+  --driver cloudflare-container --image "$worker_image" -- /bin/echo hello
+```
+
+The [Cloudflare Sandbox product guide](sandbox-cloudflare-product.md) covers
+the alternate product image and service API. Use the deployed Worker for
+checks that need more than one container or the real stream deadline.
+Local Wrangler skips some runtime cases. See [#1526](https://github.com/ewe-studios/ewe_platform/issues/1526)
+and [#1528](https://github.com/ewe-studios/ewe_platform/issues/1528). Stop test sandboxes and remove
+disposable deployments, container applications, and registry images after
+testing.
+
+## Build and transfer the two-service Firecracker example
+
+Use the [complete x86-64 walkthrough](../examples/firecracker-sandbox-demo/README.md)
+for the Linux build, the two guest services, and cleanup. It builds a kernel
+from checked source with the [pinned Firecracker configuration](../examples/firecracker-sandbox-demo/kernel/README.md).
+It prepares an empty Ubuntu root tree with Python and public certificates.
+`agent_sandbox image create --from-dir` converts that tree to an ext4 image
+without a Sandboxfile. The build records kernel provenance and a checksum
+manifest for the image, kernel, host command, and static guest command.
+
+The walkthrough shows both artifact upload and download in CI and transfer
+to a different KVM host. Verify `SHA256SUMS` on the execution host before
+installing or running the files. Obtain the manifest from the trusted build
+or transfer channel. The scripts use a fresh state directory and clean up
+on failure.
+
+Each guest listens on port 8080. Firecracker maps it to a distinct host
+loopback port. The example verifies replies on both ports, stops the first
+guest and checks the second still responds, then stops the second and checks
+that both listeners and sandbox directories are gone. Firecracker starts
+without a network by default. The opt-in `--network host` path proves public
+Internet Protocol version 4 (IPv4) TCP egress and name lookup through an
+explicit resolver. The proof covers HTTPS to a public endpoint. The port
+mapping only accepts IPv4 loopback addresses for host listeners.
