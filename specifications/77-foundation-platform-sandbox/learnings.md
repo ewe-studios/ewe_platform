@@ -2285,3 +2285,9 @@ Docker can reject the second removal request while the first request runs.
 The driver waits for the exact container to be removed on that response.
 Other conflicts remain errors. Create errors now identify the Engine operation.
 [Removal race](https://github.com/ewe-studios/ewe_platform/issues/1612) · [Create diagnostic](https://github.com/ewe-studios/ewe_platform/issues/1613)
+
+The cold Engine Create can complete successfully after the general five-second call limit.
+Create now uses the time left in the configured sandbox boot deadline.
+The launch does not send Create when that deadline has passed.
+The other Engine operations and guest calls still use their configured limits.
+[Cold Create evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47885488762/job/146861386742)

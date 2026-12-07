@@ -1025,3 +1025,8 @@ All 17 Docker simulation tests pass with the removal and error reporting changes
 A real Docker daemon confirms that its removal wait completes after deletion.
 The required Linux run is in progress. The Engine time limits stay the same.
 [Linux Docker rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/47882688217)
+
+The Linux runner passes the real Docker restore and cleanup test.
+A diagnostic run measures a successful cold Engine Create at 6,100 milliseconds.
+The next required run uses the remaining sandbox boot deadline for Create.
+[Cold Create evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47885488762/job/146861386742) · [Required Linux proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47889752167)

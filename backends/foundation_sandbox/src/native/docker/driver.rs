@@ -445,6 +445,7 @@ impl SandboxDriver for DockerDriver {
                 deadline,
             },
             guard: DockerLaunchGuard::new(),
+            boot_deadline: deadline,
             config: self.config.clone(),
             api,
         };
@@ -621,6 +622,8 @@ pub struct DockerState {
     pub guard: Arc<DockerLaunchGuard>,
     /// The configuration of the driver.
     pub config: DockerDriverConfig,
+    // The deadline that also bounds guest readiness.
+    boot_deadline: Instant,
     /// The Engine connection.
     pub api: Arc<dyn DockerApi>,
 }
@@ -631,6 +634,7 @@ impl DockerState {
             launch,
             guard: Arc::clone(guard),
             config: state.config.clone(),
+            boot_deadline: state.boot_deadline,
             api: Arc::clone(&state.api),
         }
     }
@@ -914,10 +918,23 @@ async fn pull(
 
 /// The `Create` step: make the container.
 async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (DockerState, Status) {
+    let timeout = state
+        .boot_deadline
+        .saturating_duration_since(ctx.clock().now());
+    if timeout.is_zero() {
+        return fail(
+            state,
+            SandboxError::BootTimeout {
+                stage: "create the Docker container".to_string(),
+                log_tail: Vec::new(),
+            },
+        )
+        .await;
+    }
     let body = sandbox_body(&plan);
     let created: ContainerCreateResponse = match call_with_timeout(
         ctx,
-        plan.spec.limits.rpc_timeout,
+        timeout,
         "create the Docker container",
         state
             .api
