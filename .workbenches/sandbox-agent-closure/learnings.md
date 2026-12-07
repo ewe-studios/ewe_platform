@@ -24,6 +24,10 @@ The foreground CLI streams then expire while the services wait for requests.
 The next proof checks each service inside its guest before testing host port forwarding.
 [Issue 1578](https://github.com/ewe-studios/ewe_platform/issues/1578)
 
+The clean run builds both artifacts again and passes the same runtime checks from the new download.
+The two native kernel builds have the same 256-bit Secure Hash Algorithm (SHA-256) digest.
+[Clean runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
+
 The Amazon emulator filters both pull requests and master pushes.
 The Google emulator filters pull requests to master and platform/release.
 It runs every push to those branches.

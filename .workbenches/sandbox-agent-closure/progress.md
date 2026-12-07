@@ -19,7 +19,7 @@ The demo table matches the names and states of all six buttons. [Issue 1366](htt
 
 | Item | Next proof |
 | --- | --- |
-| Firecracker command-line demo, commit `af4e4543c` | Both guests pass the hosted runtime checks. [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907) |
+| Firecracker command-line demo, commit `af4e4543c` | Both guests pass the clean build and runtime proof. [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054) |
 | Agent feature combinations | Compile the agent service with its optional model dependency disabled. [Issue 1560](https://github.com/ewe-studios/ewe_platform/issues/1560) |
 | Sandbox feature combinations | Identify why the Linux runner terminates Clippy with signal 9. [Issue 1561](https://github.com/ewe-studios/ewe_platform/issues/1561) |
 | Key service emulators | Verify workflow selection when a change touches only a provider crate. [Issue 1562](https://github.com/ewe-studios/ewe_platform/issues/1562) |
@@ -52,8 +52,19 @@ Both services reply from both the guest and the host. The second service survive
 Both guests stop cleanly. Their published ports and run directories are gone.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
 [Diagnostic artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/artifacts/16060162372)
-The separate clean run builds both artifacts again and downloads them in a fresh runtime job.
-[Clean build and runtime run](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113)
+The clean run builds the image and kernel from the example source on a Linux runner.
+A second Linux runner downloads artifact `16061956828`, verifies its manifest, and passes all runtime checks.
+The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870912-byte image.
+[Clean build job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146634972462)
+[Clean runtime job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
+[Download the verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/artifacts/16061956828)
+
+The artifact contains these SHA-256 (256-bit Secure Hash Algorithm) digests.
+
+| File | Digest |
+| --- | --- |
+| `rootfs.ext4` | `971d33264273b709470eff4df139a3731e9293f897298776b2e8606fe82fb334` |
+| `vmlinux` | `531115c9fee304f3a309109aaeab40c1482a83ba273125c4b6b4e7722ebfbccd` |
 
 ## Key management emulator filters
 
