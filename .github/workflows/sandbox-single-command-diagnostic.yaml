@@ -69,6 +69,17 @@ jobs:
           binaries = {t["name"] for t in package["targets"] if "bin" in t["kind"]}
           assert binaries == {"agent_sandbox", "slave_test_driver", "unpack_child_probe"}, binaries
           '
+      - name: Resolve the task dependency and report lockfile changes
+        shell: bash
+        run: |
+          cargo tree -p foundation_sandbox --features installer > installer-dependencies.txt
+          git diff -- Cargo.lock
+      - name: Keep the resolved lockfile
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-lockfile-${{ matrix.runner }}
+          path: Cargo.lock
+          if-no-files-found: error
       - name: Check guest dependency isolation
         if: runner.os == 'Linux'
         shell: bash
