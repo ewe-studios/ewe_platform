@@ -2306,3 +2306,15 @@ It passes acceptance, no network, daemon diagnostics, restore, sidecar, main exi
 The exchange sends its response head before body data.
 The probe now checks status before it counts body bytes.
 The required tests download both artifacts directly and report download failures.
+
+### 2026-12-08 · Native image and nested runtime
+
+The Connect handlers for unpack exist. The native HTTP route tables omit their procedure paths.
+A direct request to a live libkrun guest proves that this omission sends HTTP status 404.
+The repaired guest runs the unpack child. That child rejects the Alpine archive root marker.
+[Unpack route defect](https://github.com/ewe-studios/ewe_platform/issues/1619)
+
+The Docker share from macOS does not accept the control socket used by the nested host test.
+The same slave binds the socket on a native Linux volume.
+The Arm64 image requires an explicit architecture build argument until its default is repaired.
+[Arm64 image defect](https://github.com/ewe-studios/ewe_platform/issues/1616)

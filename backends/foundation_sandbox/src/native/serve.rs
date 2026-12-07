@@ -245,6 +245,10 @@ pub fn serve_bound(
         procedure::FILE_WRITE_COMMIT,
         procedure::FILE_WRITE_ABORT,
         procedure::FILE_READ,
+        procedure::UNPACK_BEGIN,
+        procedure::UNPACK_CHUNK,
+        procedure::UNPACK_COMMIT,
+        procedure::UNPACK_ABORT,
     ] {
         app.router.add_route_any(path, &serve);
     }

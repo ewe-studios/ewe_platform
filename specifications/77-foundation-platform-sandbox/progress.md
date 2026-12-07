@@ -1045,3 +1045,16 @@ That suite reports skips for the two artifact cases and the host with no KVM.
 Both pinned artifact downloads and the probe regression pass locally with skips disabled.
 The required Linux job uses the same test changes.
 [Linux artifact run](https://github.com/ewe-studios/ewe_platform/actions/runs/47894633485)
+
+### 2026-12-08 · Native image runtime
+
+The signed Apple Silicon runner boots a real ext4 image and prints `Linux aarch64`.
+The command exits with status zero. The sandbox removes its run directory.
+The image build now reaches the native unpack child after the route repair.
+The child rejects the first directory marker in the pinned Alpine archive.
+[Missing routes](https://github.com/ewe-studios/ewe_platform/issues/1619) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47898693694)
+
+A real Linux Arm64 container starts on a Docker host with no KVM device.
+Its probe reports the missing device. The shutdown call exits with status zero.
+The direct check uses a Linux volume for the control socket and removes its test resources.
+The exact nested Rust test is still pending.
