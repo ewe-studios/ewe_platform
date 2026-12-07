@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.limits.outputs.parallel) }}
       matrix:
-        runner: [ubuntu-latest, windows-latest, macos-26]
+        runner: [ubuntu-latest, windows-2025, macos-26]
     steps:
       - uses: actions/checkout@v4.4.0
         with:
@@ -49,8 +49,14 @@ jobs:
         shell: bash
         run: |
           toolchain=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
-          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+      - name: Allow long dependency paths
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          printf 'CARGO_HOME=D:/c\nCARGO_NET_GIT_FETCH_WITH_CLI=true\n' >> "$GITHUB_ENV"
       - name: Check installer commands and artifact activation
         shell: bash
         run: |
