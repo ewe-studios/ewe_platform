@@ -2288,3 +2288,12 @@ Its runner reports the local container routing and state retention limits separa
 ## December 8, 2026. Build a named kernel
 
 The Sandboxfile kernel instruction selects a kernel by name. The Firecracker example separately verifies and compiles the Linux source.
+
+## December 8, 2026. Named kernel build and selection
+
+The image manifest already carries a kernel name and preserves an explicit kernel path.
+The new cache records the compressed archive digest before extraction.
+Linux 6.1.155 has 83,873 archive entries and 1,298,808,885 unpacked bytes.
+The failed [Linux build](https://github.com/ewe-studios/ewe_platform/actions/runs/47898340288) exposed the reserved variable name in GNU awk.
+The fragment reader uses a different name.
+The release manifest parser also needed a lint fix before strict Clippy could check the library.

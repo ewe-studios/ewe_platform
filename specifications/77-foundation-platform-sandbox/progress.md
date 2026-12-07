@@ -1073,3 +1073,14 @@ An authenticated local TCP smoke test checks exact driver rejection and an empty
 The deployed Cloudflare service offers the container target. A Durable Object manages that container.
 A new live deployment check for this command spelling remains pending.
 The local run passes 17 command tests and 25 create tests, including the direct Rust target selection test.
+
+## December 8, 2026. Named kernel checks
+
+[Feature 20](features/20-kernelfile-builder/feature.md) has a local implementation and a hosted test snapshot.
+The Linux-target library check and strict Clippy pass.
+A macOS test confirms that the default kernel name selects the pinned cache entry.
+The [first Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/47898340288) rejects an incorrect source checksum.
+That run stops before compilation because GNU awk rejects a variable name.
+The implementation fixes that error.
+The [updated two-guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900063057) waits for a runner.
+The named kernel build and both guest boots still need verification.
