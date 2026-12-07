@@ -73,6 +73,9 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
+      - name: Install the protocol compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y protobuf-compiler
+
       - name: Run the test
         run: |
           py=$(command -v python3 || command -v python)
@@ -89,6 +92,9 @@ jobs:
           for attempt in range(1, repeat + 1):
               proc = subprocess.run(cmd, env=env, capture_output=True, text=True, errors="replace")
               print(f"attempt {attempt}/{repeat}: exit {proc.returncode}", flush=True)
+              print(proc.stdout, flush=True)
+              if "running 0 tests" in proc.stdout:
+                  sys.exit(1)
               if proc.returncode != 0:
                   print(f"::group::full output of failed attempt {attempt}")
                   print(proc.stdout)

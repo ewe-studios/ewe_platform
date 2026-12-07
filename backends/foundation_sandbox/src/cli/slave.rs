@@ -45,6 +45,50 @@ fn parse_octal_mode(value: &str) -> Result<u32, String> {
     u32::from_str_radix(text, 8).map_err(|error| format!("{value} is not an octal mode: {error}"))
 }
 
+/// The Linux kernel runs `/init` directly as process identifier 1.
+#[must_use]
+pub fn is_kernel_init(program: Option<&str>, process_id: i32) -> bool {
+    process_id == 1 && program == Some("/init")
+}
+
+/// Run the hidden unpack child before starting any threads.
+#[must_use]
+pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
+    use crate::native::slave::unpack::{run_unpack_child, UNPACK_CHILD_FLAG};
+
+    if args.get(1).and_then(|arg| arg.to_str()) != Some(UNPACK_CHILD_FLAG) {
+        return None;
+    }
+    let (Some(dest), Some(options)) = (
+        args.get(2).and_then(|arg| arg.to_str()),
+        args.get(3).and_then(|arg| arg.to_str()),
+    ) else {
+        eprintln!("agent-slave: the unpack child needs a target and options");
+        return Some(64);
+    };
+    Some(run_unpack_child(dest, options))
+}
+
+/// Block child signals before a thread can start and run the slave.
+#[must_use]
+pub fn run_process(cli: SlaveCli) -> i32 {
+    if let Err(error) = crate::native::slave::block_sigchld() {
+        eprintln!("agent-slave: the signal mask failed: {error}");
+        return 70;
+    }
+    let ctx = foundation_context::Ctx::host();
+    match foundation_core::env::system(&ctx) {
+        Ok(env) => {
+            ctx.store(env);
+        }
+        Err(error) => {
+            eprintln!("agent_sandbox slave: the environment is unavailable: {error}");
+            return 70;
+        }
+    }
+    run(ctx, cli)
+}
+
 /// Parses the arguments and runs the slave.
 ///
 /// It returns the exit code when the slave is not process identifier 1, and

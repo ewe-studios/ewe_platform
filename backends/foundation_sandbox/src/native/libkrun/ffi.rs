@@ -383,11 +383,15 @@ impl KrunLibrary {
                     op: "encode the slave listen address",
                     message: "the address has a zero byte".to_string(),
                 })?;
-            let argv = [
+            let mut argv = Vec::with_capacity(4);
+            if crate::shared::host::is_unified_program(&config.slave_path) {
+                argv.push(c"slave".as_ptr());
+            }
+            argv.extend([
                 LISTEN_FLAG.as_ptr(),
                 listen_address.as_ptr(),
                 std::ptr::null::<c_char>(),
-            ];
+            ]);
             // An explicit empty environment. `NULL` would copy the runner
             // environment into the guest (invariant I4).
             let envp = [std::ptr::null::<c_char>()];
