@@ -1,7 +1,7 @@
 name: Sandbox installer verification
 on:
   push:
-    branches: [diagnose/sandbox-installer-unit-77]
+    branches: [diagnose/sandbox-installer-unit-windows-77]
 
 concurrency:
   group: sandbox-installer-unit-${{ github.ref }}
@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.limits.outputs.parallel) }}
       matrix:
-        runner: [ubuntu-latest, windows-latest, macos-26]
+        runner: [windows-2025]
     steps:
       - uses: actions/checkout@v4.4.0
         with:
@@ -51,6 +51,11 @@ jobs:
           toolchain=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+      - name: Allow long dependency paths
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          printf 'CARGO_HOME=D:/c\nCARGO_NET_GIT_FETCH_WITH_CLI=true\n' >> "$GITHUB_ENV"
       - name: Check installer commands and artifact activation
         shell: bash
         run: |
