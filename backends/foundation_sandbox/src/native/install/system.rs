@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::shared::host::{ProcessSpec, SandboxHost};
 
-use super::{InstallResult, failure};
+use super::{failure, InstallResult};
 
 /// The environment passed to external package tools.
 pub(super) struct SystemTools {

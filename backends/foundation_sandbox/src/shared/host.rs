@@ -254,8 +254,12 @@ pub trait HostFs: Send + Sync + 'static {
     fn set_executable(&self, path: &Path) -> SandboxResult<()> {
         Err(SandboxError::Io {
             op: "set executable permission".to_string(),
-            message: format!("{}: the host cannot change file permissions", path.display()),
-        }.into())
+            message: format!(
+                "{}: the host cannot change file permissions",
+                path.display()
+            ),
+        }
+        .into())
     }
 
     /// Removes a directory and its contents.

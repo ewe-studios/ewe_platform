@@ -60,7 +60,9 @@ pub async fn run(ctx: &Ctx, args: InstallArgs) -> InstallResult {
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         Err(failure(format!(
-            "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host, start `agent_sandbox serve` there, then use `agent_sandbox install --connect <address>` here.",
+            "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host. \
+             On that host, start `agent_sandbox serve --listen tcp:<host>:<port> --token-file <file>`. \
+             Then run `agent_sandbox install --connect tcp:<host>:<port> --token-file <file>` here.",
             std::env::consts::OS,
             std::env::consts::ARCH
         )))
@@ -68,7 +70,7 @@ pub async fn run(ctx: &Ctx, args: InstallArgs) -> InstallResult {
 }
 
 async fn check_remote(ctx: &Ctx, args: InstallArgs, endpoint: &str) -> InstallResult {
-    use crate::shared::{Secret, host::SandboxHost};
+    use crate::shared::{host::SandboxHost, Secret};
 
     let mut client = SandboxRpcClient::connect(
         ctx.clone(),

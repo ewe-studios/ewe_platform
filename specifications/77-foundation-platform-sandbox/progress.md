@@ -912,5 +912,9 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 - The installer places the Linux guest at `<cache>/tools/guest/<arch>/agent_sandbox`.
 - Bash syntax and release workflow checks pass. Both Firecracker release checksums match the downloaded files.
 - The executable verifier accepts both Firecracker target files and rejects the wrong processor.
-- Local Rust checks wait on the shared Cargo package cache lock. The release package checks need a hosted run.
+- Local Rust checks wait on the shared Cargo package cache lock.
+- Hosted installer unit checks on Linux, macOS, and Windows wait for runners.
+  [Installer unit check](https://github.com/ewe-studios/ewe_platform/actions/runs/47841430940)
+- Hosted package checks for all four targets wait for runners.
+  [Sandbox package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47842586684)
 - Guest boots through the packaged installer and a Windows remote connection need runtime proof.

@@ -1,4 +1,4 @@
-use clap::{Parser, error::ErrorKind};
+use clap::{error::ErrorKind, Parser};
 use foundation_sandbox::cli::install::{InstallArgs, InstallDriver};
 
 #[derive(Parser)]
