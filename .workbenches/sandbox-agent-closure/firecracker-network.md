@@ -45,3 +45,19 @@ The hosted two-guest run resolves Domain Name System (DNS) names and validates
 public Hypertext Transfer Protocol Secure (HTTPS) certificates in both guests.
 The host can send its request before the network stack completes the guest
 connection. Check that the relay waits for the handshake and sends those bytes.
+
+## Verification
+
+The Linux job recorded two successful internet checks.
+Each guest resolves the site address and validates its public certificate.
+The host receives the correct response from each Python service.
+Both published ports and run directories disappear after shutdown.
+[Two-guest Kernel-based Virtual Machine check](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+
+The earlier run showed that the host could send data during the guest handshake.
+The TCP socket now reports that it must wait while the handshake is in progress.
+[Published port regression](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+The current driver releases a saved guest record when the daemon restarts.
+It does not reattach the old guest or its network link.
+[Firecracker reattachment follow-up](https://github.com/ewe-studios/ewe_platform/issues/1580)
