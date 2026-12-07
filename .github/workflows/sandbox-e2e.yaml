@@ -83,7 +83,7 @@ concurrency:
 
 jobs:
   sandbox-e2e:
-    if: ${{ !inputs.demo_only && !inputs.stream_cap_only }}
+    if: ${{ inputs.krun_only }}
     runs-on: ubuntu-latest
     # The job builds the static slave, builds the nested host image and runs
     # the real microVM tests. It reached 90 minutes and was cancelled, not
@@ -418,6 +418,14 @@ jobs:
             --features "testing cloudflare slave" --test mod \
             cloudflare::stream_cost_linux::stream_cap_kills_program -- --exact --nocapture
 
+      - name: Build the sandbox Worker directly
+        working-directory: infrastructure/sandbox_worker
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          df -h "$PWD" "$RUNNER_TEMP"
+          worker-build --release
+
       - name: Run the Cloudflare end-to-end tests
         if: ${{ !inputs.stream_cap_only }}
         env:
@@ -434,7 +442,7 @@ jobs:
         run: infrastructure/sandbox_worker/test/product.sh
 
   firecracker-demo-build:
-    if: ${{ !inputs.stream_cap_only && !inputs.krun_only }}
+    if: ${{ inputs.krun_only }}
     name: Build the Firecracker demo artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -527,7 +535,7 @@ jobs:
         run: printf 'Firecracker demo artifact %s\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
 
   firecracker-demo-kvm:
-    if: ${{ !inputs.demo_build_only && !inputs.krun_only }}
+    if: ${{ inputs.krun_only }}
     name: Run the Firecracker demo from downloaded artifacts
     needs: firecracker-demo-build
     runs-on: ubuntu-latest
