@@ -14,3 +14,9 @@ The next verification task covers the current Cloudflare stream failure.
 The workflow limits its token to repository read access. [Issue 1038](https://github.com/ewe-studios/ewe_platform/issues/1038)
 The Worker readiness check uses a service probe. [Issue 1045](https://github.com/ewe-studios/ewe_platform/issues/1045)
 The demo table matches the names and states of all six buttons. [Issue 1366](https://github.com/ewe-studios/ewe_platform/issues/1366)
+
+## Cloudflare product stream
+
+The wire test uses the Worker boot limit for Create and the Worker call limit for Exec.
+Each limit applies to response headers and body reads.
+The hosted product suite must verify both operations with the same wire assertions.

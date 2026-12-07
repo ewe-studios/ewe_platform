@@ -17,6 +17,7 @@ The owner also requires a working Firecracker example with real guest tests.
 | --- | --- |
 | 00–06 and 10 | Repeat the affected proof when a change touches the sandbox or the agent host. |
 | Firecracker example | Boot a guest, run a command, write and read a file, and verify cleanup on Linux. |
+| [Cloudflare product stream](cloudflare-product-stream.md) | Prove container startup and command output through the Connect wire format. |
 | 14, then 07 | Prove secure transport locally. Then run the two-service Cloud Run demonstration. |
 | 08, then 09 | Move model serving out of the sandbox. Prove service supervision against the manifest. |
 | 11 and 12 | Check the merged changes against each original acceptance test. |
