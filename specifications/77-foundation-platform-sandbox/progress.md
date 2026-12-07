@@ -1058,3 +1058,8 @@ A real Linux Arm64 container starts on a Docker host with no KVM device.
 Its probe reports the missing device. The shutdown call exits with status zero.
 The direct check uses a Linux volume for the control socket and removes its test resources.
 The exact nested Rust test is still pending.
+
+The Linux unpack child now accepts the unmodified pinned Alpine archive.
+It applies 520 entries with 8,532,050 bytes of file data. The seven unpack tests pass.
+The exact Apple Silicon build then reaches Commit and reproduces a child reaper race.
+[Alpine archive defect](https://github.com/ewe-studios/ewe_platform/issues/1620)

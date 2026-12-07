@@ -199,6 +199,14 @@ pub fn unpack<R: Read>(
             });
         }
         let path = pending.path(&header);
+        // A tar directory marker does not change the destination root.
+        if header.kind == HeaderKind::Directory
+            && header.size == 0
+            && matches!(path.as_str(), "." | "./")
+        {
+            pending.clear();
+            continue;
+        }
         let relative = normalize_rel(&path).ok_or_else(|| UnpackError::BadRequest {
             path: path.clone(),
             message: "the path is empty, absolute only, or has a `..` part".to_string(),

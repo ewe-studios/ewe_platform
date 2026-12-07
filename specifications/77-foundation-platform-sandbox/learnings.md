@@ -2318,3 +2318,8 @@ The Docker share from macOS does not accept the control socket used by the neste
 The same slave binds the socket on a native Linux volume.
 The Arm64 image requires an explicit architecture build argument until its default is repaired.
 [Arm64 image defect](https://github.com/ewe-studios/ewe_platform/issues/1616)
+
+The pinned Alpine archive starts with a relative root directory marker.
+The reader now accepts that marker and keeps the destination root metadata.
+A real Linux child applies the rest of the archive.
+[Root directory marker](https://github.com/ewe-studios/ewe_platform/issues/1620)
