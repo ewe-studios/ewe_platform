@@ -439,7 +439,7 @@ impl ArtifactStore {
             let tail = fs.tail(&stderr, self.limits.max_error_message)?;
             return Err(invalid(
                 "kernel build",
-                &format!("{exit:?}: {}", String::from_utf8_lossy(&tail).trim(),),
+                &format!("{exit:?}: {}", String::from_utf8_lossy(&tail).trim()),
             ));
         }
         Ok(())
