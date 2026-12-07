@@ -7,6 +7,8 @@
 #   test/run.sh --keep-running  leave the Worker up and print its PID
 #   test/run.sh --url <url>     run the tests against a deployed Worker; set
 #                               EWE_SANDBOX_WORKER_TOKEN
+#   test/run.sh --stream-cap --url <url>
+#                             prove guest process cleanup at the deployed cap
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,11 +18,13 @@ REQUIRED="${EWE_SANDBOX_E2E_REQUIRED:-0}"
 
 KEEP_RUNNING=0
 SELF_TEST=0
+STREAM_CAP=0
 DEPLOYED_URL=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --keep-running) KEEP_RUNNING=1 ;;
         --self-test) SELF_TEST=1 ;;
+        --stream-cap) STREAM_CAP=1 ;;
         --url)
             shift
             DEPLOYED_URL="${1:-}"
@@ -32,6 +36,11 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+if [ "${STREAM_CAP}" = "1" ] && [ -z "${DEPLOYED_URL}" ]; then
+    echo "--stream-cap requires --url for a deployed Worker." >&2
+    exit 2
+fi
 
 need() {
     command -v "$1" >/dev/null 2>&1
@@ -219,6 +228,13 @@ fi
 
 export EWE_SANDBOX_WORKER_URL="${DEPLOYED_URL}"
 cd "${REPO_ROOT}"
+
+if [ "${STREAM_CAP}" = "1" ]; then
+    export EWE_SANDBOX_STREAM_CAP_REQUIRED=1
+    exec cargo test --locked -p foundation_sandbox --features "testing cloudflare" \
+        --profile uat --test mod e2e_cloudflare::e2e_cloudflare_stream_cap_kills_program \
+        -- --exact --nocapture --test-threads=1
+fi
 
 if [ "${LOCAL}" = "1" ]; then
     # The local runtime binds container input/output of an isolate to the first

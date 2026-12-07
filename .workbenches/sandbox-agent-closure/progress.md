@@ -102,7 +102,7 @@ This table reports the evidence and gaps for the required scenarios in each row.
 | 15 Registry pull | Partial | The OCI registry and differential tests are present. Verify the daemon-free CLI import and the three-layer comparison with Docker export. |
 | 16 Docker Sandboxes product | Rejected | The owner's decision D18 excludes the `sbx` driver. |
 | 17 Cloudflare Sandbox product | Partial | The hosted wire stream and missing-slave checks pass. Full local product acceptance skips because of issue 1526. |
-| 18 Lifetime and stream cost | Partial | The one-alarm lifecycle and deadline frame have native simulation tests. Linux proves that dropping a slave stream kills its program. A composite test must prove that the control-plane cap removes the real guest process. |
+| 18 Lifetime and stream cost | Linux verified | The cap returns the deadline and removes the real slave process. The deployed Worker proof is pending. [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369) |
 
 KVM means Kernel-based Virtual Machine. OCI means Open Container Initiative.
 [Required Linux runtime](https://github.com/ewe-studios/ewe_platform/actions/runs/47812567426/job/146606495143)

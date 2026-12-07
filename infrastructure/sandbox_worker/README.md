@@ -70,3 +70,18 @@ is a starting value: change it in `wrangler.toml` and in
 
 The model requests use `OpenRouter` with `MODEL_API_KEY`, or the Cloudflare
 Model API through the `AI` binding with no key.
+
+## Verify that the stream deadline stops a command
+
+Set `SANDBOX_STREAM_MAX_DURATION_SECONDS` under `[vars]` in the test Worker configuration.
+The default is one hour. The maximum is the Worker's signed 32-bit millisecond timer limit.
+For this check, choose eight seconds and deploy a temporary Worker with the standard sandbox image.
+Set `EWE_SANDBOX_WORKER_TOKEN` to the temporary Worker's bearer token in your shell.
+
+```bash
+infrastructure/sandbox_worker/test/run.sh --stream-cap --url "$WORKER_URL"
+```
+
+The test checks the deadline error and that the guest removes the original process.
+It runs a second command in the same guest and stops the guest if a check fails.
+Delete the temporary Worker when the check finishes.

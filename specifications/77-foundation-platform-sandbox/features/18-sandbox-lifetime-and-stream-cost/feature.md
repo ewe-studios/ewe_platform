@@ -177,3 +177,39 @@ cargo check -p foundation_sandbox --no-default-features --features "control clou
 - A stream that passes `stream_max_duration` ends with `DeadlineExceeded`, and the program
   does not survive.
 - `research.md` holds the reason for each choice, with the Cloudflare fact that supports it.
+
+## 9. Composite process cleanup proof
+
+The simulation verifies the deadline frame. The Linux slave test verifies process cleanup after a direct disconnect.
+The composite test must connect both behaviors through the same control-plane request.
+
+```mermaid
+sequenceDiagram
+    participant Test as Test client
+    participant Control as Durable Object control plane
+    participant Slave as Linux agent slave
+    Test->>Control: Open an Exec stream for a long command
+    Control->>Slave: Start the command through the container port
+    Slave-->>Control: Return the process identifier and a start marker
+    Control-->>Test: Send the start marker
+    Control->>Slave: Close the command stream at the deadline
+    Control-->>Test: Send the deadline_exceeded end frame
+    Test->>Slave: Check that the started process is gone
+    Test->>Control: Run another command and stop the sandbox
+```
+
+The cap ends the command stream and keeps the sandbox available for the next request.
+
+- Run `stream_cap_kills_program` on Linux with the existing slave test program on a Unix domain socket. Bridge the native stream into the container port fixture. Use the normal `DoControlPlane::handle` route and its simulated timer.
+- Feed a real long-running program through the cap. Read a start marker before advancing time. Verify the terminal error and that the original process is gone before stopping the sandbox.
+- Expose the existing stream duration through a Worker variable. Run the same behavior through an authenticated deployed Worker with a short limit. Use `infrastructure/sandbox_worker/test/run.sh --stream-cap --url WORKER_URL` and a scoped test deployment. Stop the sandbox and remove the temporary Worker after the run.
+- Keep the deployed case explicit. A local container port skip cannot satisfy it. The Linux composite case records its own result without a Cloudflare credential.
+
+### Verification evidence
+
+The Linux runner executes `cloudflare::stream_cost_linux::stream_cap_kills_program`.
+The test passes against the real slave process through its Unix domain socket.
+It receives the terminal deadline error, verifies process removal, and runs a second command.
+[Linux runtime](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
+
+The separate deployed Worker check is pending. The authenticated harness is available for a temporary test Worker.

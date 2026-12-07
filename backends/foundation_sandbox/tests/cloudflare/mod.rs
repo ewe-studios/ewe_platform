@@ -11,5 +11,7 @@ mod model_slave;
 mod probe;
 mod routing;
 mod stream_cost;
+#[cfg(all(target_os = "linux", feature = "slave"))]
+mod stream_cost_linux;
 mod support;
 mod transport;

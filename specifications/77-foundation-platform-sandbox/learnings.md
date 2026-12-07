@@ -2169,3 +2169,10 @@ The Transmission Control Protocol (TCP) relay must wait for the guest handshake 
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
 [Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Cleanup at the stream deadline
+
+A fake container can route its port to the real slave through a Unix domain socket.
+This lets the control-plane test check actual process removal after it receives the deadline error.
+The deployed check uses a Worker variable for the existing stream duration.
+[Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
