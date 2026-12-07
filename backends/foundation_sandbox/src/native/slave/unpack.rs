@@ -458,10 +458,18 @@ impl UnpackSessions {
             }
         };
         self.stage(&upload_id, 2);
-        let _status = session.child.wait().map_err(|error| SandboxError::Io {
-            op: "wait for the unpack child".to_string(),
-            message: error.to_string(),
-        })?;
+        match session.child.wait() {
+            Ok(_) => {}
+            // The slave reaper can collect the child before this wait.
+            Err(error) if error.raw_os_error() == Some(libc::ECHILD) => {}
+            Err(error) => {
+                return Err(SandboxError::Io {
+                    op: "wait for the unpack child".to_string(),
+                    message: error.to_string(),
+                }
+                .into());
+            }
+        }
         self.stage(&upload_id, 3);
         let output = match output {
             Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),

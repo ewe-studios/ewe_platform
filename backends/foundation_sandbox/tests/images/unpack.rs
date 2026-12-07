@@ -222,7 +222,8 @@ fn tar_root_directory_entry_keeps_destination_mode() {
         .expect("the root exists")
         .mode();
     let mut archive = TestTar::new();
-    archive.entry(&header("./", "", 0o700, 0, b'5', ""), b"");
+    let archive_mode = (mode & 0o777) ^ 0o100;
+    archive.entry(&header("./", "", archive_mode, 0, b'5', ""), b"");
     archive.file("./test-file", b"root entry", 0o644);
     unpack(
         archive.finish().as_slice(),
