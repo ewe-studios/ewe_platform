@@ -44,7 +44,7 @@ impl ContainerGroup {
     pub async fn start_async(configs: Vec<ContainerConfig>) -> DockerResult<Self> {
         let mut entries = Vec::with_capacity(configs.len());
         for cfg in configs {
-            let handle = Box::pin(ContainerHandle::start_async(cfg)).await?;
+            let handle = ContainerHandle::start_async(cfg).await?;
             entries.push(GroupEntry { key: None, handle });
         }
         Ok(Self { entries })
