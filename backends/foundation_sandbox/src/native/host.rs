@@ -964,9 +964,9 @@ impl HostConfig {
     /// |---|---|
     /// | `state_dir` | `EWE_SANDBOX_STATE_DIR`; `$XDG_RUNTIME_DIR/ewe-sbx`; `/tmp/ewe-sbx-<uid>` |
     /// | `cache_dir` | `EWE_SANDBOX_CACHE_DIR`; `$XDG_CACHE_HOME/ewe-sandbox`; `$HOME/.cache/ewe-sandbox` |
-    /// | `slave_path` | `EWE_SANDBOX_SLAVE`; managed guest; `<exe_dir>/agent_sandbox-<guest_arch>`; legacy slave sibling |
+    /// | `slave_path` | `EWE_SANDBOX_SLAVE`; managed guest; `<exe_dir>/agent_sandbox-<guest_arch>` |
     /// | `firecracker_path` | `EWE_FIRECRACKER`; managed runtime; `firecracker` on `PATH` |
-    /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/agent_sandbox`; legacy runner sibling |
+    /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/agent_sandbox` |
     /// | `libkrun_path` | `EWE_LIBKRUN`; none |
     /// | `driver_order` | `EWE_SANDBOX_DRIVERS` (comma list); platform preference |
     #[must_use]
@@ -983,40 +983,26 @@ impl HostConfig {
         let arch = GuestArch::host();
         let slave_path = env("EWE_SANDBOX_SLAVE")
             .map(PathBuf::from)
-            .or_else(|| {
-                #[cfg(feature = "installer")]
-                {
-                    let managed = crate::native::install::managed_guest(&cache_dir, arch);
-                    managed.is_file().then_some(managed)
-                }
-                #[cfg(not(feature = "installer"))]
-                None
-            })
-            .unwrap_or_else(|| {
-                sibling_program(exe_dir, &format!("agent_sandbox-{}", arch.as_str()))
-                    .unwrap_or_else(|| exe_dir.join(format!("agent-slave-{}", arch.as_str())))
-            });
+            .or_else(|| existing_program(crate::shared::host::managed_guest(&cache_dir, arch)))
+            .or_else(|| sibling_program(exe_dir, &format!("agent_sandbox-{}", arch.as_str())))
+            .unwrap_or_else(|| exe_dir.join(format!("agent_sandbox-{}", arch.as_str())));
         let firecracker_path = env("EWE_FIRECRACKER")
             .map(PathBuf::from)
             .or_else(|| existing_program(crate::shared::host::managed_firecracker(&cache_dir)))
             .or_else(|| find_on_path(&env, "firecracker"));
         let unified_host = sibling_program(exe_dir, "agent_sandbox");
-        let firecracker_net_path = env("EWE_FIRECRACKER_NET")
-            .map(PathBuf::from)
-            .or_else(|| {
-                unified_host
-                    .clone()
-                    .filter(|_| cfg!(all(feature = "firecracker", target_os = "linux")))
-            })
-            .or_else(|| sibling_program(exe_dir, "agent-fc-net"));
+        let firecracker_net_path = env("EWE_FIRECRACKER_NET").map(PathBuf::from).or_else(|| {
+            unified_host
+                .clone()
+                .filter(|_| cfg!(all(feature = "firecracker", target_os = "linux")))
+        });
         let krun_runner_path = env("EWE_SANDBOX_KRUN")
             .map(PathBuf::from)
-            .or_else(|| unified_host.filter(|_| cfg!(feature = "libkrun-runner")))
-            .or_else(|| Some(exe_dir.join("sandbox-krun")));
+            .or_else(|| unified_host.filter(|_| cfg!(feature = "libkrun-runner")));
         let libkrun_path = env("EWE_LIBKRUN").map(PathBuf::from);
         let mkfs_ext4_path = env("EWE_MKFS_EXT4")
             .map(PathBuf::from)
-                    .or_else(|| find_on_path(&env, "mkfs.ext4"))
+            .or_else(|| find_on_path(&env, "mkfs.ext4"))
             .or_else(|| {
                 let system = PathBuf::from("/usr/sbin/mkfs.ext4");
                 system.is_file().then_some(system)

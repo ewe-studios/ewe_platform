@@ -50,6 +50,12 @@ cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | \
   python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 install -m 0755 "$cargo_target/uat/agent_sandbox" "$artifact_dir/agent_sandbox"
 install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent_sandbox" "$artifact_dir/agent_sandbox-x86_64"
+file "$artifact_dir/agent_sandbox-x86_64"
+program_headers=$(readelf -l "$artifact_dir/agent_sandbox-x86_64")
+if [[ "$program_headers" == *INTERP* ]]; then
+  printf 'The guest program must be a static Linux executable.\n' >&2
+  exit 1
+fi
 ```
 
 ## Create the image and compile the kernel
@@ -99,7 +105,7 @@ The guests send their DNS queries through the first IPv4 resolver in the host co
 cli="$artifact_dir/agent_sandbox"
 export EWE_SANDBOX_SLAVE="$artifact_dir/agent_sandbox-x86_64"
 export EWE_FIRECRACKER_NET="$artifact_dir/agent_sandbox"
-chmod u+x "$cli" "$EWE_SANDBOX_SLAVE" "$EWE_FIRECRACKER_NET"
+chmod u+x "$cli" "$EWE_SANDBOX_SLAVE"
 work=$(mktemp -d /tmp/ewe-fc-manual.XXXXXX)
 export EWE_SANDBOX_STATE_DIR="$work/state"
 export EWE_SANDBOX_CACHE_DIR="$work/cache"
@@ -128,6 +134,9 @@ for guest in "$first" "$second"; do
   test "$("$cli" exec --connect "$address" "$guest" -- /usr/bin/uname -r </dev/null)" = \
     "$(cat "$artifact_dir/kernel-release")"
   "$cli" exec --connect "$address" "$guest" -- /usr/bin/python3 --version </dev/null
+  "$cli" exec --connect "$address" "$guest" -- /usr/bin/python3 -c \
+    'import pathlib; argv = pathlib.Path("/proc/1/cmdline").read_bytes(); assert argv == b"/init\0slave\0", repr(argv); print("Process 1 is /init slave")' \
+    </dev/null
 done
 
 "$cli" exec --connect "$address" "$first" -- /usr/bin/python3 -c \

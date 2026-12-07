@@ -23,7 +23,7 @@ use futures::future::{select, Either};
 use futures::StreamExt;
 
 use crate::shared::cloudflare::container_service::ContainerControlService;
-use crate::shared::cloudflare::driver::{CloudflareContainerDriver, CloudflareDoDriver};
+use crate::shared::cloudflare::driver::CloudflareContainerDriver;
 use crate::shared::cloudflare::exec::{DirectCallsFactory, DirectExecFileCalls};
 use crate::shared::cloudflare::transport::PortConnector;
 use crate::shared::cloudflare::{CloudflareConfig, CloudflareHost, DoSlaveConnector, DoStorage};
@@ -33,10 +33,11 @@ use crate::shared::control::record::created_unix_ms;
 use crate::shared::control::stop::spawn_detached;
 use crate::shared::control::wait_until;
 use crate::shared::control::{
-    ControlService, DropPolicy, ManagerConfig, SandboxIdPolicy, SandboxManager, SandboxProvider,
+    ControlService, DropPolicy, ManagerConfig, RecordStore, SandboxIdPolicy, SandboxManager,
+    SandboxProvider,
 };
-use crate::shared::error::SandboxResult;
-use crate::shared::ids::SandboxId;
+use crate::shared::error::{SandboxError, SandboxResult};
+use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::{register_container_service, register_sandbox_service};
 use crate::shared::{BoxByteStream, BoxFuture};
@@ -506,7 +507,7 @@ impl DoControlPlane {
         };
         let mut limits = limits;
         limits.boot_timeout = host.config.boot_timeout;
-        // A cold container or model Durable Object takes seconds to answer its
+        // A cold container takes seconds to answer its
         // first call, so one call uses the container call deadline (issue #1125).
         limits.rpc_timeout = host.config.call_timeout;
 
@@ -519,18 +520,28 @@ impl DoControlPlane {
                 .map(|service| Arc::new(DoSlaveConnector::new(Arc::clone(service)))),
         });
 
-        let drivers: Vec<Arc<dyn crate::shared::driver::SandboxDriver>> = vec![
-            Arc::new(CloudflareContainerDriver::new(
+        let drivers: Vec<Arc<dyn crate::shared::driver::SandboxDriver>> =
+            vec![Arc::new(CloudflareContainerDriver::new(
                 host.clone(),
                 Arc::clone(&connector) as Arc<dyn crate::shared::host::SlaveConnector>,
-            )),
-            Arc::new(CloudflareDoDriver::new(&host.config)),
-        ];
+            ))];
         let store = Arc::new(DoRecordStore::new(
             Arc::clone(&host.storage),
             Arc::clone(&host.index),
             Arc::clone(&host.alarm),
         ));
+        if store
+            .list()
+            .await?
+            .iter()
+            .any(|record| record.driver == DriverId::CloudflareDo)
+        {
+            return Err(SandboxError::DriverUnavailable {
+                driver: DriverId::CloudflareDo,
+                reason: "the stored sandbox uses a retired driver".to_string(),
+            }
+            .into());
+        }
         let manager_config = ManagerConfig::new()
             .with_limits(limits.clone())
             .with_max_sandboxes(1)

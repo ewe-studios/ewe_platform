@@ -1,7 +1,7 @@
 # Sandbox end-to-end tests (spec 77 features 06 and 11)
 #
 # Runs the real Firecracker tests on a GitHub-hosted `ubuntu-latest` runner.
-# The job builds the static `agent-slave` program for the target architecture,
+# The job builds the static `agent_sandbox` guest program for the target architecture,
 # downloads the pinned Firecracker release, builds the nested host image
 # (feature 11), and runs the `foundation_sandbox` tests.
 #
@@ -56,6 +56,10 @@ on:
     - cron: '23 2 * * *'  # 2:23 UTC nightly
   workflow_dispatch:
     inputs:
+      stream_cap_only:
+        description: Run only the Cloudflare stream cap against a real Linux slave
+        type: boolean
+        default: false
       demo_only:
         description: Run only the Firecracker command-line demo jobs
         type: boolean
@@ -75,7 +79,7 @@ concurrency:
 
 jobs:
   sandbox-e2e:
-    if: ${{ !inputs.demo_only }}
+    if: ${{ !inputs.demo_only && !inputs.stream_cap_only }}
     runs-on: ubuntu-latest
     # The job builds the static slave, builds the nested host image and runs
     # the real microVM tests. It reached 90 minutes and was cancelled, not
@@ -261,8 +265,9 @@ jobs:
         env:
           # Every microVM test must run. A skip fails the job.
           EWE_SANDBOX_E2E_REQUIRED: "1"
-          EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent-slave-x86_64
+          EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent_sandbox-x86_64
           EWE_FIRECRACKER: /usr/local/bin/firecracker
+          EWE_FIRECRACKER_NET: ${{ github.workspace }}/target/uat/agent_sandbox
         run: |
           set -euo pipefail
           features="cli testing slave docker firecracker"
@@ -276,23 +281,65 @@ jobs:
           # associated capabilities clears the parent-death signal.
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat --no-run
-          helper=target/uat/agent-fc-net
+          helper=target/uat/agent_sandbox
           if [ ! -f "$helper" ]; then
-            cargo build -p foundation_sandbox --bin agent-fc-net \
+            cargo build -p foundation_sandbox --bin agent_sandbox \
               --features "$features" --profile uat
           fi
           if [ ! -f "$helper" ]; then
-            echo "the agent-fc-net helper is missing: the guest network test cannot pass" >&2
+            echo "the agent_sandbox network helper is missing: the guest network test cannot pass" >&2
             exit 1
           fi
           # The helper must have no file capability: the capability check above
           # is what fails otherwise.
           if getcap "$helper" | grep -q .; then
-            echo "the agent-fc-net helper carries a capability; the user namespace cannot start" >&2
+            echo "the agent_sandbox network helper carries a capability; the user namespace cannot start" >&2
             exit 1
           fi
+          "$helper" fc_net --probe
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat -- --nocapture
+
+      - name: Boot Linux with the explicit krun driver
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          cargo build --locked --profile uat -p foundation_sandbox \
+            --features "cli libkrun libkrun-runner" --bin agent_sandbox
+          proof=$(mktemp -d "$RUNNER_TEMP/ewe-krun-proof.XXXXXX")
+          mkdir "$proof/rootfs"
+          install -m 0755 target/uat/agent_sandbox "$proof/agent_sandbox"
+          install -m 0755 target/sandbox/agent_sandbox-x86_64 "$proof/agent_sandbox-x86_64"
+          curl -fsSL --retry 2 \
+            https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/alpine-minirootfs-3.22.8-x86_64.tar.gz \
+            -o "$proof/alpine.tar.gz"
+          printf '%s  %s\n' \
+            2d7f46af9b7e86ad64ebeba3fe9b75b62dd5b259e708afb2ab21268f627696e5 \
+            "$proof/alpine.tar.gz" | sha256sum -c -
+          tar -xzf "$proof/alpine.tar.gz" -C "$proof/rootfs"
+          docker run --rm --device /dev/kvm \
+            --mount "type=bind,source=$proof,target=/proof,readonly" \
+            --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
+            registry.fedoraproject.org/fedora:44 bash -s <<'SCRIPT'
+          set -euo pipefail
+          dnf -y install libkrun strace
+          rpm -q libkrun libkrunfw
+          rpm -qf /usr/lib64/libkrunfw.so.5
+          /proof/agent_sandbox krun --probe --libkrun "$EWE_LIBKRUN"
+          set +e
+          output=$(timeout 120s strace -f -e trace=openat -o /tmp/krun-files.log \
+            /proof/agent_sandbox run --driver krun --rootfs /proof/rootfs -- \
+            /bin/sh -c 'uname -sm; uname -r; printf "libkrun guest completed\n"; exit 7' </dev/null)
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          printf 'Guest exit status: %s\n' "$status"
+          test "$status" -eq 7
+          grep -Fx 'Linux x86_64' <<<"$output"
+          grep -Fx 'libkrun guest completed' <<<"$output"
+          grep -m1 -E 'openat.*libkrunfw[.]so[.]5.* = [0-9]+$' /tmp/krun-files.log
+          test -z "$(find /tmp/ewe-sbx-0 -mindepth 1 -maxdepth 1 -type d ! -name records -print -quit)"
+          SCRIPT
 
   # The Cloudflare path (spec 77 feature 08). `wrangler dev` runs the Worker,
   # its Durable Objects and the Docker container on the runner.
@@ -326,11 +373,13 @@ jobs:
           key: cloudflare-${{ github.sha }}
 
       - name: Install Node
+        if: ${{ !inputs.stream_cap_only }}
         uses: actions/setup-node@v7
         with:
           node-version: '22'
 
       - name: Install the pinned wrangler and worker-build
+        if: ${{ !inputs.stream_cap_only }}
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['wrangler_version'])")
           npm install -g "wrangler@${version}"
@@ -345,11 +394,23 @@ jobs:
           install: false
 
       - name: Build the image context
+        if: ${{ !inputs.stream_cap_only }}
         run: |
           mise trust --yes mise.toml
           mise run sandbox:worker-image
 
+      - name: Prove the Cloudflare stream cap kills a Linux slave process
+        env:
+          MISE_AUTO_INSTALL: "0"
+        run: |
+          mise trust --yes mise.toml
+          mise install protoc
+          mise exec protoc -- cargo test --locked -p foundation_sandbox --profile uat \
+            --features "testing cloudflare slave" --test mod \
+            cloudflare::stream_cost_linux::stream_cap_kills_program -- --exact --nocapture
+
       - name: Run the Cloudflare end-to-end tests
+        if: ${{ !inputs.stream_cap_only }}
         env:
           EWE_SANDBOX_E2E_REQUIRED: "1"
         run: infrastructure/sandbox_worker/test/run.sh
@@ -358,11 +419,13 @@ jobs:
       # builds the donor image and the product image, then runs the product
       # tests and the no-slave fault test against two local Workers.
       - name: Run the Cloudflare Sandbox product end-to-end tests
+        if: ${{ !inputs.stream_cap_only }}
         env:
           EWE_SANDBOX_E2E_REQUIRED: "1"
         run: infrastructure/sandbox_worker/test/product.sh
 
   firecracker-demo-build:
+    if: ${{ !inputs.stream_cap_only }}
     name: Build the Firecracker demo artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -402,6 +465,12 @@ jobs:
 
       - name: Check sandbox CLI arguments
         run: |
+          cargo metadata --locked --no-deps --format-version 1 | jq -e '
+            .packages[] | select(.name == "foundation_sandbox")
+            | [.targets[] | select(.kind | index("bin")) | .name]
+            | index("agent_sandbox") != null and all(.[];
+                . != "agent-sandbox" and . != "agent-slave" and
+                . != "sandbox-krun" and . != "agent-fc-net")' >/dev/null
           cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod cli:: -- --nocapture
           cargo test --locked -p foundation_sandbox --profile uat \

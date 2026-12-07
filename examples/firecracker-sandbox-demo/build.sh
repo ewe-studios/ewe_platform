@@ -38,7 +38,8 @@ install -m 0755 "$cargo_target/uat/agent_sandbox" "$out/agent_sandbox"
 install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent_sandbox" "$out/agent_sandbox-x86_64"
 
 file "$out/agent_sandbox-x86_64"
-if readelf -l "$out/agent_sandbox-x86_64" | grep -q INTERP; then
+program_headers=$(readelf -l "$out/agent_sandbox-x86_64")
+if [[ "$program_headers" == *INTERP* ]]; then
     printf 'The guest program must be a static Linux executable.\n' >&2
     exit 1
 fi

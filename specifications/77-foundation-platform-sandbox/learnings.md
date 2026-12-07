@@ -2170,6 +2170,28 @@ A pending connection now reports that the write must wait. A closed connection s
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
 [Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
 
+## Cleanup at the stream deadline
+
+A fake container can route its port to the real slave through a Unix domain socket.
+This lets the control-plane test check actual process removal after it receives the deadline error.
+The deployed check uses a Worker variable for the existing stream duration.
+[Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
+
+## Unified host and guest startup
+
+Linux can pass extra kernel arguments to its first process, `/init`.
+The dispatcher recognizes this process by its path and process identifier.
+The guest reads its listen address from the kernel command line.
+The host accepts operating system paths that contain bytes outside Unicode.
+
+## Feature 19 guest entry
+
+- The Linux kernel calls the initial RAM file system (initramfs) executable as `/init`.
+- Firecracker adds `slave` first after the kernel argument delimiter. This keeps the unified process as process identifier 1.
+- Network settings must precede the delimiter. The driver keeps the order of the operator's arguments for `/init`.
+- Firecracker uses the guest executable's digest to select its initramfs. The host executable can have a different processor or operating system.
+- The libkrun and Docker drivers supply `slave` to the unified guest binary. They keep the arguments of legacy binaries.
+
 ## Sandbox installer
 
 The Firecracker release supplies archives for two processors. Each archive has its own digest.
@@ -2186,3 +2208,19 @@ The Firecracker network helper can check the private network and its device in a
 The macOS package uses a signature with the hypervisor entitlement.
 Homebrew checks its libkrun package against its package metadata.
 A Windows client checks the driver reports from its configured execution host.
+
+The Windows installer check needs the short Cargo home used by the main workflow.
+The Durable Streams source includes paths longer than the default Windows limit.
+[Durable Streams checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+
+The Firecracker generator uses rustfmt. The release and test toolchains must include that component.
+The Arm64 release job builds and verifies the Linux guest before it reaches the host generator.
+[Arm64 host package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47842586684/job/146711842164)
+
+### One registered installation operation
+
+The command parser selects the role before it starts the task runtime.
+The install role passes its parsed arguments to the registered task.
+The same task function accepts typed arguments from a host caller.
+Both calls use the host context for process execution, output, and cancellation.
+The guest selects its role without the installation task dependency.

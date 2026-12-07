@@ -3,7 +3,7 @@
 //! WHY: the Worker is the public endpoint, and one Durable Object holds each
 //! instance. This crate is the thin platform glue: it builds the host once per
 //! isolate and forwards each Durable Object call to
-//! [`AgentInstanceObject`](foundation_agent_rpc::host::worker::object::AgentInstanceObject).
+//! [`AgentInstanceObject`](foundation_ai_agentrpc::host::worker::object::AgentInstanceObject).
 //!
 //! WHAT: the `fetch` entry, the `AgentInstance` Durable Object and the valtron
 //! pool of the isolate.
@@ -16,9 +16,9 @@
 use std::cell::RefCell;
 use std::sync::{Arc, OnceLock};
 
-use foundation_agent_rpc::host::worker::entry::WorkerHost;
-use foundation_agent_rpc::host::worker::object::AgentInstanceObject;
-use foundation_agent_rpc::AgentRpcError;
+use foundation_ai_agentrpc::host::worker::entry::WorkerHost;
+use foundation_ai_agentrpc::host::worker::object::AgentInstanceObject;
+use foundation_ai_agentrpc::AgentRpcError;
 use foundation_context::Ctx;
 use foundation_core::valtron::{PoolGuard, initialize_pool};
 use wasm_bindgen::prelude::*;

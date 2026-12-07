@@ -1328,7 +1328,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "foundation_agent_rpc"
+name = "foundation_ai"
+version = "0.0.11"
+dependencies = [
+ "async-trait",
+ "concurrent-queue",
+ "derive_more",
+ "foundation_arrow",
+ "foundation_auth",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_errstacks",
+ "foundation_jsonschema",
+ "foundation_macros",
+ "foundation_nativeapis",
+ "foundation_netio",
+ "foundation_nostd",
+ "foundation_vectors",
+ "futures-lite",
+ "lazy-regex",
+ "regex",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "foundation_ai_agentrpc"
 version = "0.0.5"
 dependencies = [
  "async-trait",
@@ -1367,34 +1395,6 @@ dependencies = [
  "web-sys",
  "worker",
  "zeroize",
-]
-
-[[package]]
-name = "foundation_ai"
-version = "0.0.11"
-dependencies = [
- "async-trait",
- "concurrent-queue",
- "derive_more",
- "foundation_arrow",
- "foundation_auth",
- "foundation_compact",
- "foundation_context",
- "foundation_core",
- "foundation_db",
- "foundation_errstacks",
- "foundation_jsonschema",
- "foundation_macros",
- "foundation_nativeapis",
- "foundation_netio",
- "foundation_nostd",
- "foundation_vectors",
- "futures-lite",
- "lazy-regex",
- "regex",
- "serde",
- "serde_json",
- "tracing",
 ]
 
 [[package]]
@@ -3646,7 +3646,7 @@ name = "sandbox_worker"
 version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
- "foundation_agent_rpc",
+ "foundation_ai_agentrpc",
  "foundation_compact",
  "foundation_connectrpc",
  "foundation_context",

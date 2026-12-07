@@ -1,9 +1,8 @@
-//! Tests for both public sandbox command paths.
+//! Tests for the public sandbox command.
 
 use std::process::{Command, Output};
 
 const UNIFIED: &str = env!("CARGO_BIN_EXE_agent_sandbox");
-const LEGACY: &str = env!("CARGO_BIN_EXE_agent-sandbox");
 
 fn invoke(executable: &str, args: &[&str]) -> Output {
     Command::new(executable)
@@ -13,18 +12,10 @@ fn invoke(executable: &str, args: &[&str]) -> Output {
 }
 
 #[test]
-fn both_spellings_list_the_same_commands() {
-    let unified = invoke(UNIFIED, &["--help"]);
-    let legacy = invoke(LEGACY, &["--help"]);
-    assert!(unified.status.success(), "{unified:?}");
-    assert!(legacy.status.success(), "{legacy:?}");
-    let unified = String::from_utf8(unified.stdout).expect("unified help is text");
-    let legacy = String::from_utf8(legacy.stdout).expect("legacy help is text");
-    let (_, unified) = unified
-        .split_once("Commands:")
-        .expect("unified command list");
-    let (_, legacy) = legacy.split_once("Commands:").expect("legacy command list");
-    assert_eq!(unified, legacy);
+fn help_lists_the_host_commands() {
+    let output = invoke(UNIFIED, &["--help"]);
+    assert!(output.status.success(), "{output:?}");
+    let unified = String::from_utf8(output.stdout).expect("command help is text");
     for command in [
         "run", "serve", "create", "exec", "list", "stop", "kill", "doctor",
     ] {
@@ -35,13 +26,11 @@ fn both_spellings_list_the_same_commands() {
 }
 
 #[test]
-fn both_commands_preserve_remote_usage_errors() {
-    for program in [UNIFIED, LEGACY] {
-        let output = invoke(program, &["list", "--connect", "bad-address"]);
-        assert_eq!(output.status.code(), Some(64), "{output:?}");
-        let stderr = String::from_utf8(output.stderr).expect("diagnostic is text");
-        assert!(stderr.contains("the connect address must be"), "{stderr}");
-    }
+fn command_preserves_remote_usage_errors() {
+    let output = invoke(UNIFIED, &["list", "--connect", "bad-address"]);
+    assert_eq!(output.status.code(), Some(64), "{output:?}");
+    let stderr = String::from_utf8(output.stderr).expect("diagnostic is text");
+    assert!(stderr.contains("the connect address must be"), "{stderr}");
 }
 
 #[cfg(feature = "images")]
@@ -125,13 +114,21 @@ fn guest_help_accepts_a_non_unicode_root_path() {
 
 #[cfg(feature = "installer")]
 #[test]
-fn both_command_names_describe_the_installer() {
-    for program in [UNIFIED, LEGACY] {
-        let output = invoke(program, &["install", "--help"]);
-        assert!(output.status.success(), "{output:?}");
-        let help = String::from_utf8_lossy(&output.stdout);
-        for flag in ["--check", "--driver", "--demo", "--connect"] {
-            assert!(help.contains(flag), "{help}");
-        }
+fn help_describes_the_installer() {
+    let output = invoke(UNIFIED, &["install", "--help"]);
+    assert!(output.status.success(), "{output:?}");
+    let help = String::from_utf8_lossy(&output.stdout);
+    for flag in ["--check", "--driver", "--demo", "--connect"] {
+        assert!(help.contains(flag), "{help}");
     }
+}
+
+#[cfg(feature = "installer")]
+#[test]
+fn install_returns_the_registered_task_failure() {
+    let output = invoke(UNIFIED, &["install", "--connect", "bad-address"]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains("sandbox:install"), "{error}");
+    assert!(error.contains("the connect address must be"), "{error}");
 }

@@ -5,7 +5,7 @@ Host: macOS (aarch64), Docker 29.8.2 (OrbStack), central target `/Volumes/Outsid
 
 On macOS, `foundation-ci run` executes the test step for the standard packages.
 The fmt, build, clippy and wasm steps belong to the Linux jobs. Three groups use
-their own recipe on macOS: the `foundation_agent_rpc_dst` cargo-directory group
+their own recipe on macOS: the `foundation_ai_agentrpc_dst` cargo-directory group
 runs fmt, build, clippy and test; `wasm-tests` runs the wasm suite;
 `manifest-contract` runs its Python checks.
 
@@ -35,8 +35,8 @@ report `ENOSPC`.
 | ewe_platform_tests | test | pass (46s) |
 | ewe_ui | test | pass (219s) |
 | examples | (none) | skipped: no macOS runs |
-| foundation_agent_rpc | test | pass (776s) |
-| foundation_agent_rpc_dst | fmt, build, clippy, test | pass (160s) |
+| foundation_ai_agentrpc | test | pass (776s) |
+| foundation_ai_agentrpc_dst | fmt, build, clippy, test | pass (160s) |
 | foundation_ai | (none) | skipped: no macOS runs |
 | foundation_api_common | test | pass (68s) |
 | foundation_arrow | test | pass (12s) |

@@ -1,6 +1,6 @@
 # Google Cloud KMS over gRPC against localgcp (spec 92 features 03 and 13)
 #
-# The `foundation_deployment` provider downloads the pinned localgcp release,
+# The `foundation_deployment_gcp` provider downloads the pinned localgcp release,
 # checks its sha256, starts it, makes the key ring and both keys, and returns
 # them in a typed deployment. The `foundation_gcp_kms` test consumes that
 # deployment, seals and opens a record, refuses a wrong key, and stops the
@@ -21,14 +21,25 @@ on:
       - platform/release
     paths:
       - "backends/foundation_gcp_kms/**"
-      - "backends/foundation_auth/src/keystore/**"
+      - "backends/foundation_auth/src/**"
+      - "backends/foundation_auth/Cargo.toml"
       - "backends/foundation_deployment/**"
-      - "backends/foundation_connectrpc/src/**"
+      - "backends/foundation_deployment_gcp/**"
+      - "backends/foundation_infracore/**"
+      - "backends/foundation_api_common/**"
+      - "backends/foundation_connectrpc/**"
+      - "backends/foundation_netio/**"
+      - "backends/foundation_core/**"
+      - "backends/foundation_context/**"
+      - "backends/foundation_compact/**"
+      - "backends/foundation_db/**"
+      - "backends/foundation_nativeapis/**"
       - "backends/foundation_ci/src/services/**"
       - "backends/foundation_ci/src/main.rs"
       - "backends/foundation_ci/src/lib.rs"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "rust-toolchain.toml"
       - ".github/workflows/kms-gcp-local.yaml"
   push:
     branches:

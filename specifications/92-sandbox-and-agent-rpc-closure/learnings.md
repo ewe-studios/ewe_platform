@@ -995,3 +995,42 @@ The Transmission Control Protocol (TCP) relay must wait for the guest handshake 
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
 [Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Dependency constraints for feature 15 (2026-12-07)
+
+Deno TLS and Deno Fetch both select the same exact `rustls` release.
+A dependency update must satisfy both constraints. [Deno TLS dependencies](https://crates.io/api/v1/crates/deno_tls/0.247.0/dependencies) · [Deno Fetch dependencies](https://crates.io/api/v1/crates/deno_fetch/0.284.0/dependencies)
+
+Tauri 2.13.0 changes its Linux `gtk` dependency. The new `gtk` release permits a fixed `glib` version.
+Several packages in the current lock file still select the older `gtk` or `glib` release.
+Check those paths after a targeted update. [Tauri dependencies](https://crates.io/api/v1/crates/tauri/2.13.0/dependencies) · [GTK dependencies](https://crates.io/api/v1/crates/gtk/0.19.0/dependencies)
+
+## Producer results after detach
+
+Dropping a waiting call removes its ticket from the live set.
+When the leader drops, the detach path used to store results for the full in-flight batch.
+The old producer retained seven results with six live callers in one generated case.
+The detach path now checks the live set before it stores a result.
+
+## Feature 08: agent host separation
+
+The Cloudflare agent object already builds the shared model catalog. It uses
+Workers AI and OpenRouter through the provider stack.
+
+The mixed preview stores sandbox state and agent rows in one namespace.
+Renaming that namespace would also move the sandbox records. The new agent
+object copies its rows through a private binding before it opens a session.
+The proof Worker can rename its whole namespace because it has agent data only.
+
+The wire types also compile without a model backend. Text delivery uses a
+registry type in those builds. Inference builds share the provider type.
+
+The Worker has its own Cargo workspace. It must declare the same user
+acceptance test (UAT) profile that the continuous integration jobs use.
+
+The local runtime uses the Miniflare version that ships with Wrangler.
+The migration fixture uses its explicit module list and one persistence directory
+across each start. This keeps the source and destination databases in place.
+
+A plaintext agent listener needs an HTTP public URL when the manifest omits it.
+The service now sets the default URL from the authentication mode (#1576).

@@ -5054,55 +5054,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "foundation_agent_rpc"
-version = "0.0.5"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "buffa",
- "buffa-build",
- "chrono",
- "derive_more",
- "ed25519-compact",
- "flate2",
- "foundation_ai",
- "foundation_auth",
- "foundation_compact",
- "foundation_connectrpc",
- "foundation_connectrpc_auth",
- "foundation_connectrpc_codegen",
- "foundation_context",
- "foundation_core",
- "foundation_db",
- "foundation_deployment_cloudflare",
- "foundation_errstacks",
- "foundation_http",
- "foundation_netio",
- "foundation_sandbox",
- "futures",
- "futures-lite",
- "js-sys",
- "loom",
- "prost 0.14.1",
- "prost-types",
- "qrcode",
- "ring",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tempfile",
- "tracing",
- "tracing-subscriber",
- "tracing-test",
- "url",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "worker",
- "zeroize",
-]
-
-[[package]]
 name = "foundation_ai"
 version = "0.0.11"
 dependencies = [
@@ -5139,6 +5090,57 @@ dependencies = [
  "tokenizers 0.22.2",
  "tracing",
  "tracing-test",
+]
+
+[[package]]
+name = "foundation_ai_agentrpc"
+version = "0.0.5"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "buffa",
+ "buffa-build",
+ "chrono",
+ "derive_more",
+ "ed25519-compact",
+ "flate2",
+ "foundation_ai",
+ "foundation_auth",
+ "foundation_compact",
+ "foundation_connectrpc",
+ "foundation_connectrpc_auth",
+ "foundation_connectrpc_codegen",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_deployment_cloudflare",
+ "foundation_errstacks",
+ "foundation_http",
+ "foundation_nativeapis",
+ "foundation_netio",
+ "foundation_sandbox",
+ "futures",
+ "futures-lite",
+ "js-sys",
+ "loom",
+ "proptest",
+ "prost 0.14.1",
+ "prost-types",
+ "qrcode",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "tracing-test",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "worker",
+ "zeroize",
 ]
 
 [[package]]
@@ -7109,6 +7111,7 @@ dependencies = [
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_reactor",
+ "foundation_tasks",
  "futures",
  "libc",
  "libloading 0.9.1",

@@ -1,0 +1,167 @@
+//! Configuration for the native serve command.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use foundation_context::Ctx;
+use foundation_netio::HttpClientBuilder;
+use serde::Deserialize;
+
+use crate::cli::{value, CliError};
+use crate::core::model::{ApiModelConfig, RemoteCatalog};
+use crate::error::AgentRpcResult;
+use crate::host::native::{NativeHostConfig, NativeSecurity};
+
+/// The environment variable that holds the service configuration as JSON.
+pub const MANIFEST_ENV: &str = "EWE_AGENT_RPC_MANIFEST";
+
+/// The source of the service configuration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServeArgs {
+    /// The configuration file. When absent, read [`MANIFEST_ENV`].
+    pub manifest: Option<PathBuf>,
+}
+
+/// Parse the arguments that follow `serve`.
+///
+/// # Errors
+/// Returns an error for unknown or incomplete arguments.
+pub fn parse(mut args: impl Iterator<Item = String>) -> Result<ServeArgs, CliError> {
+    let Some(flag) = args.next() else {
+        return Ok(ServeArgs { manifest: None });
+    };
+    if flag != "--manifest" {
+        return Err(CliError::usage());
+    }
+    let manifest = PathBuf::from(value(&mut args, "--manifest")?);
+    if args.next().is_some() {
+        return Err(CliError::usage());
+    }
+    Ok(ServeArgs {
+        manifest: Some(manifest),
+    })
+}
+
+/// The native service configuration. Select one model and one token policy.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ServeManifest {
+    /// The address where the agent service listens.
+    pub bind: String,
+    /// The address where enrollment listens, if set.
+    pub bootstrap_bind: Option<String>,
+    /// The public URL of the agent service, if set.
+    pub public_url: Option<String>,
+    /// The public URL of enrollment, if set.
+    pub public_enroll_url: Option<String>,
+    /// The directory that holds keys and the trust database.
+    pub state_dir: PathBuf,
+    /// The policy that controls access to the service.
+    pub token_policy: TokenPolicy,
+    /// The model to serve.
+    pub model: ServeModel,
+}
+
+/// The token and transport security policy.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TokenPolicy {
+    /// Mutual Transport Layer Security with enrollment.
+    Mtls,
+    /// Mutual Transport Layer Security or a signed access token.
+    SignedAccess,
+    /// Plain Hypertext Transfer Protocol on a loopback address.
+    LoopbackPlaintext,
+}
+
+/// The source of the model.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ServeModel {
+    /// A model that runs on this host from a GGUF model file.
+    Gguf {
+        /// Name that callers use.
+        name: String,
+        /// Path to the model file.
+        path: PathBuf,
+        /// The device that runs the model.
+        #[serde(default)]
+        device: ServeDevice,
+    },
+    /// A model from a remote application programming interface (API).
+    Api(ApiModelConfig),
+}
+
+/// The device for a local model.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ServeDevice {
+    /// Central processing unit (CPU).
+    #[default]
+    Cpu,
+    /// Graphics processing unit (GPU).
+    Gpu,
+    /// Apple Metal.
+    Metal,
+}
+
+impl ServeManifest {
+    /// Build the native host configuration and resolve provider keys by name.
+    ///
+    /// # Errors
+    /// Returns a configuration error for an unavailable backend or key.
+    pub fn host_config(
+        self,
+        read_secret: &dyn Fn(&str) -> Option<String>,
+        ctx: &Ctx,
+    ) -> AgentRpcResult<NativeHostConfig> {
+        let security = match self.token_policy {
+            TokenPolicy::Mtls => NativeSecurity::Mtls {
+                accept_access_secrets: false,
+            },
+            TokenPolicy::SignedAccess => NativeSecurity::Mtls {
+                accept_access_secrets: true,
+            },
+            TokenPolicy::LoopbackPlaintext => NativeSecurity::InsecurePlaintext,
+        };
+        let mut config = NativeHostConfig {
+            bind: self.bind,
+            bootstrap_bind: self.bootstrap_bind,
+            state_dir: self.state_dir,
+            security,
+            public_url: self.public_url,
+            public_enroll_url: self.public_enroll_url,
+            ..NativeHostConfig::default()
+        };
+        match self.model {
+            ServeModel::Api(model) => {
+                let http = HttpClientBuilder::new().build();
+                config.catalog = Some(Arc::new(RemoteCatalog::from_config(
+                    &[model],
+                    read_secret,
+                    &http,
+                    ctx,
+                )?));
+            }
+            #[cfg(feature = "gguf")]
+            ServeModel::Gguf { name, path, device } => {
+                use crate::model::{GgufDevice, ModelSource};
+
+                let device = match device {
+                    ServeDevice::Cpu => GgufDevice::Cpu,
+                    ServeDevice::Gpu => GgufDevice::Gpu,
+                    ServeDevice::Metal => GgufDevice::Metal,
+                };
+                config.models.push(ModelSource::gguf_on(name, path, device));
+            }
+            #[cfg(not(feature = "gguf"))]
+            ServeModel::Gguf { .. } => {
+                return Err(crate::error::AgentRpcError::Config(
+                    "a GGUF model requires the gguf build feature".to_string(),
+                )
+                .into());
+            }
+        }
+        Ok(config)
+    }
+}

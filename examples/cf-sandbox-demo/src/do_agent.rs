@@ -1,7 +1,7 @@
 //! The Worker-to-Durable Object (DO) agent-rpc calls of the demo (spec 92
 //! feature 06, issue #1368).
 //!
-//! WHY: the sandbox DO hosts the agent runtime in its own process, so the demo
+//! WHY: a separate DO hosts the agent runtime, so the demo
 //! reaches `GetCapabilities`, `CreateInstance` and `ChatStream` over the DO
 //! stub. No container starts.
 //!
@@ -15,16 +15,15 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use buffa::Message;
-use foundation_agent_rpc::proto::v1 as pb;
 use foundation_ai::agentic::TextDelivery;
-use futures::Stream;
+use foundation_ai_agentrpc::proto::v1 as pb;
+use futures::{Stream, StreamExt};
 use serde_json::json;
 use worker::{Env, Request, Response};
 
 use crate::config::DemoConfig;
 
-/// The binding of the sandbox DO.
-pub const SANDBOX_BINDING: &str = "SANDBOX";
+use sandbox_worker::AGENT_BINDING;
 /// The internal header that carries the checked principal to the DO. The auth
 /// crate defines the same name; HTTP header names are case-insensitive.
 pub const FORWARDED_PRINCIPAL_HEADER: &str = "ewe-forwarded-principal";
@@ -191,7 +190,7 @@ fn wire_delivery(delivery: TextDelivery) -> buffa::EnumValue<pb::TextDelivery> {
     })
 }
 
-/// Sends one request to the sandbox DO of `do_name`.
+/// Sends one request to the agent DO of `do_name`.
 async fn send(
     env: &Env,
     config: &DemoConfig,
@@ -201,8 +200,8 @@ async fn send(
     body: Vec<u8>,
 ) -> Result<Response, String> {
     let stub = env
-        .durable_object(SANDBOX_BINDING)
-        .map_err(|error| format!("the {SANDBOX_BINDING} binding: {error}"))?
+        .durable_object(AGENT_BINDING)
+        .map_err(|error| format!("the {AGENT_BINDING} binding: {error}"))?
         .get_by_name(do_name)
         .map_err(|error| format!("the {do_name} Durable Object: {error}"))?;
     let headers = worker::Headers::new();
@@ -217,7 +216,7 @@ async fn send(
     init.with_headers(headers);
     let array = worker::js_sys::Uint8Array::from(body.as_slice());
     init.with_body(Some(worker::wasm_bindgen::JsValue::from(array)));
-    let url = format!("https://sandbox.rpc{procedure}");
+    let url = format!("https://agent-instance.internal{procedure}");
     let request =
         Request::new_with_init(&url, &init).map_err(|error| format!("the request: {error}"))?;
     stub.fetch_with_request(request)
@@ -227,10 +226,18 @@ async fn send(
 
 /// The bounded text of one error body.
 async fn bounded_text(mut response: Response, max: usize) -> String {
-    match response.bytes().await {
-        Ok(bytes) => String::from_utf8_lossy(&bytes).chars().take(max).collect(),
-        Err(error) => format!("(the body could not be read: {error})"),
+    let Ok(mut body) = response.stream() else {
+        return String::new();
+    };
+    let mut bytes = Vec::new();
+    while bytes.len() < max {
+        let Some(Ok(chunk)) = body.next().await else {
+            break;
+        };
+        let length = chunk.len().min(max - bytes.len());
+        bytes.extend_from_slice(&chunk[..length]);
     }
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 /// The turn events of one Connect server stream, as one JSON line per event.

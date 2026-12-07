@@ -924,15 +924,15 @@ pub fn block_sigchld() -> std::io::Result<()> {
 /// identifier 1, and never returns when it is.
 pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
     if let Err(error) = block_sigchld() {
-        write_error(&format!("agent-slave: the signal mask failed: {error}"));
+        write_error(&format!("agent_sandbox slave: the signal mask failed: {error}"));
         return 70;
     }
     // A micro virtual machine (VM) starts this program from an initramfs entry
     // named `/init`, so the kernel names process identifier (PID) 1 `init`.
     // Name the program, so a process list and a kernel panic line show it.
-    if let Err(error) = sys::set_thread_name("agent-slave") {
+    if let Err(error) = sys::set_thread_name("agent_sandbox") {
         write_error(&format!(
-            "agent-slave: the process name was not set: {error}"
+            "agent_sandbox slave: the process name was not set: {error}"
         ));
         return 70;
     }
@@ -949,7 +949,7 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
 
     if pid1 {
         if let Err(error) = pid1::boot_duties(&host) {
-            write_error(&format!("agent-slave: the PID 1 set-up failed: {error}"));
+            write_error(&format!("agent_sandbox slave: the PID 1 set-up failed: {error}"));
             pid1::finish_and_power_off(&host);
         }
     }
@@ -960,7 +960,7 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
     let bound = match serve::bind_with_mode(&args.listen, Arc::clone(&shutdown), args.socket_mode) {
         Ok(bound) => bound,
         Err(error) => {
-            write_error(&format!("agent-slave: the bind failed: {error}"));
+            write_error(&format!("agent_sandbox slave: the bind failed: {error}"));
             if pid1 {
                 pid1::finish_and_power_off(&host);
             }
@@ -992,7 +992,7 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
     }
 
     if let Err(error) = reaper::start(ctx.clone(), Arc::clone(slave.children())) {
-        write_error(&format!("agent-slave: the reaper set-up failed: {error}"));
+        write_error(&format!("agent_sandbox slave: the reaper set-up failed: {error}"));
         if pid1 {
             pid1::finish_and_power_off(&host);
         }

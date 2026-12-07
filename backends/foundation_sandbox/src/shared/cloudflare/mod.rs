@@ -32,7 +32,6 @@ pub mod control;
 pub mod do_slave;
 pub mod driver;
 pub mod exec;
-pub mod model_slave;
 pub mod platform;
 pub mod routing;
 pub mod store;
@@ -45,12 +44,8 @@ pub use container::{CloudflareContainerControl, DoContainerClient, DoContainerOp
 pub use container_service::ContainerControlService;
 pub use control::{DoControlPlane, HttpRequestParts, HttpResponseParts, StopReason, StreamGuard};
 pub use do_slave::{DoSlaveConnector, ServiceBinding};
-pub use driver::{CloudflareContainerDriver, CloudflareDoDriver};
+pub use driver::CloudflareContainerDriver;
 pub use exec::{DirectCallsFactory, DirectExecFileCalls};
-pub use model_slave::{
-    open_router_delta, push_answer, ModelBackend, ModelClient, ModelConfig, ModelRequest,
-    ModelSecrets, ModelSlave,
-};
 pub use platform::{as_cloudflare, CloudflarePlatform};
 pub use routing::{route, RouteTarget};
 pub use store::DoRecordStore;
@@ -228,7 +223,7 @@ pub struct CloudflareHost {
     pub alarm: Arc<dyn DoAlarm>,
     /// The Worker-wide list of sandboxes.
     pub index: Arc<dyn SandboxIndex>,
-    /// The service binding of the model slave, when the host has one.
+    /// An optional service binding for remote slave endpoints.
     pub service: Option<Arc<dyn do_slave::ServiceBinding>>,
     /// Defers the record writes of the create task to this host coroutine.
     ///
@@ -274,7 +269,7 @@ pub struct CloudflareConfig {
     /// Default 60 s. A cold container start with a first image pull takes much
     /// longer than a micro virtual machine (VM) boot.
     pub boot_timeout: Duration,
-    /// The deadline for one call to the container or the model Durable Object.
+    /// The deadline for one call to the container.
     ///
     /// Default 30 s. A cold Durable Object or container takes seconds on a
     /// continuous integration (CI) runner: the first call of a test took about
@@ -284,14 +279,6 @@ pub struct CloudflareConfig {
     ///
     /// Default `None`: a container runs for hours, so a boot deadline is wrong.
     pub wait_timeout: Option<Duration>,
-    /// The model slave configuration of decision D16.
-    ///
-    /// Default `None`. The model slave needs this configuration.
-    pub model: Option<ModelConfig>,
-    /// The name of the service binding of the model slave.
-    ///
-    /// Default `SLAVE`.
-    pub slave_binding: String,
     /// The most bytes of error text that one port error carries.
     ///
     /// Default 64 KiB: [`crate::shared::limits::SandboxLimits::max_error_message`].
@@ -325,8 +312,6 @@ impl Default for CloudflareConfig {
             boot_timeout: Duration::from_secs(60),
             call_timeout: Duration::from_secs(30),
             wait_timeout: None,
-            model: None,
-            slave_binding: "SLAVE".to_string(),
             max_error_message: crate::shared::limits::SandboxLimits::default().max_error_message,
             stream_queue_len: foundation_core::valtron::Pipe::<()>::DEFAULT_DEPTH,
             stream_max_duration: Duration::from_secs(3_600),
@@ -341,15 +326,6 @@ impl CloudflareConfig {
         Self::default()
     }
 
-    /// The configuration of one sandbox Durable Object.
-    ///
-    /// The Worker reads the model variables once and passes the result, so a
-    /// model spec reaches the model driver (issue #1142). Every other value
-    /// keeps its default.
-    #[must_use]
-    pub fn for_sandbox(name: impl Into<String>, model: ModelConfig) -> Self {
-        Self::default().with_name(name).with_model(Some(model))
-    }
     /// Replaces [`Self::image_name`].
     #[must_use]
     pub fn with_image_name(mut self, value: impl Into<String>) -> Self {
@@ -406,20 +382,6 @@ impl CloudflareConfig {
         self
     }
 
-    /// Replaces [`Self::model`].
-    #[must_use]
-    pub fn with_model(mut self, value: Option<ModelConfig>) -> Self {
-        self.model = value;
-        self
-    }
-
-    /// Replaces [`Self::slave_binding`].
-    #[must_use]
-    pub fn with_slave_binding(mut self, value: impl Into<String>) -> Self {
-        self.slave_binding = value.into();
-        self
-    }
-
     /// Replaces [`Self::max_error_message`].
     #[must_use]
     pub fn with_max_error_message(mut self, value: usize) -> Self {
@@ -444,15 +406,12 @@ impl CloudflareConfig {
     /// The entry point of the slave in the container.
     #[must_use]
     pub fn slave_entrypoint(&self) -> Vec<String> {
-        let mut command = vec![self.slave_path.clone()];
-        if crate::shared::host::is_unified_program(std::path::Path::new(&self.slave_path)) {
-            command.push("slave".to_string());
-        }
-        command.extend([
+        vec![
+            self.slave_path.clone(),
+            "slave".to_string(),
             "--listen".to_string(),
             format!("tcp:0.0.0.0:{}", self.slave_port),
-        ]);
-        command
+        ]
     }
 }
 

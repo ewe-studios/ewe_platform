@@ -22,18 +22,22 @@ class_name = "SandboxDo"
 name = "SANDBOX_INDEX"
 class_name = "SandboxIndexDo"
 
-# The model slave of decision D16.
+# The agent service has its own Durable Object.
 [[durable_objects.bindings]]
-name = "SLAVE"
-class_name = "ModelSlaveDo"
+name = "AGENT_RUNTIME"
+class_name = "AgentDo"
 
-# The Cloudflare Model API. Only the `CloudflareAi` backend uses it.
+# The Workers AI binding for the agent service.
 [ai]
 binding = "AI"
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SandboxDo", "SandboxIndexDo", "ModelSlaveDo"]
+
+[[migrations]]
+tag = "v2"
+renamed_classes = [{ from = "ModelSlaveDo", to = "AgentDo" }]
 
 [[containers]]
 class_name = "SandboxDo"

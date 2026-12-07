@@ -62,8 +62,7 @@ pub async fn handle(
         (worker::Method::Post, ["worker-local", "sandboxes", id, "exec"]) => {
             worker_local_exec(&mut request, &env, config, id).await
         }
-        // The Durable Object deployment option: the agent runtime runs inside
-        // the sandbox Durable Object, with no container.
+        // The agent runtime runs in its own Durable Object.
         (worker::Method::Post, ["do-agent", "capabilities"]) => {
             do_agent_capabilities(&mut request, &env, config).await
         }
@@ -728,8 +727,7 @@ async fn run_chat(
     };
     match deployment {
         sandbox::Deployment::Do => {
-            // The agent runtime lives in the sandbox Durable Object. The touch
-            // keeps the record alive, and the agent host answers the turn.
+            // The touch keeps the sandbox record alive. The agent object serves the turn.
             if let Err(message) = sandbox::touch(env, id, config).await {
                 let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
                 return with_chat_headers(
@@ -915,7 +913,7 @@ async fn worker_local_exec(
 /// The body of a `POST /api/do-agent/*` call.
 #[derive(Deserialize)]
 struct DoAgentBody {
-    /// The sandbox Durable Object name. Default `agent-proof`.
+    /// The agent Durable Object name. Default `agent-proof`.
     #[serde(default, rename = "do")]
     do_name: Option<String>,
     /// The instance name. Default `chat`.
@@ -944,7 +942,7 @@ impl DoAgentBody {
 }
 
 /// `POST /api/do-agent/capabilities`: `GetCapabilities` on the agent runtime
-/// inside the sandbox Durable Object.
+/// inside its Durable Object.
 async fn do_agent_capabilities(
     request: &mut Request,
     env: &Env,
@@ -965,7 +963,7 @@ async fn do_agent_capabilities(
 }
 
 /// `POST /api/do-agent/create`: `CreateInstance` on the agent runtime inside
-/// the sandbox Durable Object.
+/// its Durable Object.
 async fn do_agent_create(
     request: &mut Request,
     env: &Env,
@@ -995,7 +993,7 @@ async fn do_agent_create(
 }
 
 /// `POST /api/do-agent/chat`: `ChatStream` on the agent runtime inside the
-/// sandbox Durable Object. The answer text streams.
+/// agent Durable Object. The answer text streams.
 async fn do_agent_chat(
     request: &mut Request,
     env: &Env,

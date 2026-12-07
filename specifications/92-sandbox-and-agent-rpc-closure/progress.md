@@ -11,6 +11,7 @@ _Last updated: 2026-11-29._
 | 02 Sandbox follow-ups | in review: pull request #1111, 12 issues closed, #1104 fixed |
 | 03 GCP KMS over gRPC | in review: pull request #1121, conflicts resolved |
 | 04 Live cloud resources with the CLI | done: pull request #1103 merged; four live tests passed on 2026-11-28 |
+| 08 Agent service names and host separation | The Worker WebAssembly build passes with the user acceptance test (UAT) profile. Native tests and the Worker restart proof are in progress. |
 | 05 Remove the auth back edge from connectrpc | in review: new crate `foundation_connectrpc_auth`; fixes #1107 and #756 |
 
 ## What is already true
@@ -1578,3 +1579,43 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 [Clean build job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146634972462)
 [Clean runtime job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
 [Download the verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/artifacts/16061956828)
+
+## Dependency updates for feature 15 (2026-12-07)
+
+Issue 447 remains open. Dependabot reports 21 open Rust alerts on the default branch.
+Several alerts can affect the same crate. [Dependency alerts](https://github.com/ewe-studios/ewe_platform/security/dependabot) · [Issue 447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+| Dependency | Current evidence |
+| --- | --- |
+| `rustls` | Deno TLS 0.247.0 and Deno Fetch 0.284.0 both require exactly 0.23.40. The reported fixes require newer versions. |
+| `hickory-resolver` | Deno Fetch 0.284.0 and Deno Net 0.252.0 both require the 0.25 series. The reported fix requires 0.26.2. |
+| `rustls-webpki` | libSQL 0.10.0 requires `hyper-rustls` 0.25. This dependency path still selects `rustls-webpki` 0.102. |
+| `glib` | The lock file selects Tauri 2.11.6 and `glib` 0.18.5. Tauri 2.13.0 permits `gtk` 0.19.0, which requires `glib` 0.22. |
+
+The Tauri update check must verify the complete dependency graph and the platform builds.
+The result must identify each remaining consumer of the affected version.
+
+## Feature 12 producer outcome conservation
+
+The generated test checks that each producer ticket is consumed or cancelled.
+It covers both a restored batch and a detached batch.
+The old producer fails when a cancelled caller leaves a stored result.
+The fixed producer passes the focused Linux test.
+[Linux regression and baseline](https://github.com/ewe-studios/ewe_platform/actions/runs/47840213202)
+[Issue 1587](https://github.com/ewe-studios/ewe_platform/issues/1587)
+
+## Feature 08 verification
+
+The standalone Worker build and its strict lint check pass with the user
+acceptance test (UAT) profile. The native manifest tests pass their parse and
+catalog checks. The HTTP test found a plaintext listener URL defect (#1576).
+The fix uses the listener security mode for the default URL.
+
+The local Durable Object test passes with the pinned Wrangler runtime.
+It migrates an old instance and its memory and document rows.
+It verifies the owner scope, the interrupted copy, the restart, and the model call.
+
+The native binary starts with the manifest flag and the manifest environment variable.
+The API model appears in the capabilities response, and the host stops on SIGTERM.
+A second native build loads the checked-in GGUF fixture through the same command.
+The capabilities response reports a loaded model on the central processing unit (CPU).

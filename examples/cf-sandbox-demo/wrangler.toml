@@ -54,7 +54,7 @@ OPENROUTER_SECRET = "OPENROUTER_API_KEY"
 AGENT_SYSTEM_PROMPT = "You are a concise assistant. Answer in one short sentence."
 # The binding names.
 AI_BINDING = "AI"
-# The agent-rpc host inside the sandbox Durable Object (issue #1368). The
+# The agent host in its own Durable Object. The
 # public URL is the audience of a bearer secret; the DO path uses the forwarded
 # principal, so the value only has to be present. The model list is the same
 # OpenRouter model as the page's OpenRouter path.
@@ -66,6 +66,7 @@ AGENT_RPC_BINDING_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 AGENT_RPC_AI_BINDING = "AI"
 # The principal that the Worker forwards to the DO after its own check.
 AGENT_RPC_LOCAL_PRINCIPAL = "sandbox-demo"
+AGENT_RPC_MIGRATE_SANDBOX_STATE = "1"
 
 # The Durable Object classes of `infrastructure/sandbox_worker`.
 [[durable_objects.bindings]]
@@ -76,11 +77,10 @@ class_name = "SandboxDo"
 name = "SANDBOX_INDEX"
 class_name = "SandboxIndexDo"
 
-# The model slave of decision D16. The demo's sandboxes are containers, so the
-# binding is unused; it stays because the reused Worker names it.
+# The agent service has its own Durable Object.
 [[durable_objects.bindings]]
-name = "SLAVE"
-class_name = "ModelSlaveDo"
+name = "AGENT_RUNTIME"
+class_name = "AgentDo"
 
 # The Cloudflare Model API of the Workers AI path.
 [ai]
@@ -89,6 +89,10 @@ binding = "AI"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SandboxDo", "SandboxIndexDo", "ModelSlaveDo"]
+
+[[migrations]]
+tag = "v2"
+renamed_classes = [{ from = "ModelSlaveDo", to = "AgentDo" }]
 
 [[containers]]
 class_name = "SandboxDo"

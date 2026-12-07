@@ -1,21 +1,22 @@
 # The sandbox Cloudflare Worker
 
 The Worker of the foundation sandbox platform (spec 77 feature 08). It holds
-three Durable Object (DO) classes:
+three Durable Object (DO) classes.
 
 | Class | Purpose |
 |---|---|
 | `SandboxDo` | One sandbox. It holds the control plane and one container. |
 | `SandboxIndexDo` | One DO named `index`. It holds the list of sandboxes. |
-| `ModelSlaveDo` | One model slave (decision D16). It answers each command with one model turn. |
+| `AgentDo` | One agent instance. It serves the agent remote procedure call (RPC) service. |
 
 The Worker entry checks the bearer token, reads the request body under the
 message cap, routes the call, and forwards it to the DO. The response streams,
 so an `Exec` frame reaches the caller before the command ends.
 
-**The model slave gives no operating-system isolation.** The model never runs a
-program. It answers text. Use a container sandbox when a command must have a
-real result.
+The agent service uses the `AGENT_RUNTIME` binding. It accepts
+`GetCapabilities`, `CreateInstance`, and `ChatStream` on the agent RPC paths.
+The `SANDBOX_TOKEN` authorizes calls as the principal in
+`AGENT_RPC_LOCAL_PRINCIPAL`.
 
 **`List` is a view.** An entry is removed when its sandbox stops, and when a
 call to that sandbox answers `NotFound`. An entry of a sandbox that ended while
@@ -49,14 +50,36 @@ The file is in `.gitignore`.
 
 ```bash
 SANDBOX_TOKEN=test
-MODEL_BACKEND=openrouter
-MODEL_BASE_URL=http://127.0.0.1:8799
-MODEL_NAME=fake
+AGENT_RPC_PUBLIC_URL=http://127.0.0.1:8787
+AGENT_RPC_LOCAL_PRINCIPAL=local-tests
+AGENT_RPC_MODELS='[{"name":"fake","provider":"openrouter","model_id":"fake","base_url":"http://127.0.0.1:8799","api_key_secret":"MODEL_API_KEY"}]'
 MODEL_API_KEY=test
 ```
 
 `test/run.sh` writes this file, starts `wrangler dev` and the local fake model
 server, and runs the end-to-end tests. `--keep-running` leaves the Worker up.
+
+On a deployed Worker, set `AGENT_RPC_PUBLIC_URL` to its public URL.
+Set `AGENT_RPC_LOCAL_PRINCIPAL` to identify the user of its agent instance.
+To serve Workers AI, set `AGENT_RPC_BINDING_MODEL` to the provider model name.
+To serve OpenRouter, set `AGENT_RPC_MODELS` and add the named key as a secret.
+
+The v2 migration changes the class name and preserves its storage.
+The agent service uses its own SQL tables in that storage.
+
+The mixed demo previously stored agent rows in a sandbox object. At its first
+agent call, the new object copies those rows over a private binding. The copy
+includes the owner's instance records, session documents and memory. It
+retains the source data. A failed copy can retry before the service starts.
+The sandbox object runs one code version at a time. If it still runs the old
+code, the first copy attempt can fail. The agent object retries on the next call.
+See [Durable Object code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/).
+
+The local `test/run.sh` suite checks the copy and restarts the local Durable
+Object storage. To run only this check, build the Worker with
+`worker-build --release`. Then run `EWE_WRANGLER_BIN="$(command -v wrangler)"
+node test/agent_migration.mjs` with the Wrangler version from
+`ci/sandbox.toml`.
 
 ## Limits
 
@@ -68,5 +91,17 @@ is a starting value: change it in `wrangler.toml` and in
 `instance_type = "lite"` sets the CPU and the memory of each sandbox.
 `SandboxSpec.vcpus` and `SandboxSpec.memory_mib` are not used on Cloudflare.
 
-The model requests use `OpenRouter` with `MODEL_API_KEY`, or the Cloudflare
-Model API through the `AI` binding with no key.
+## Verify that the stream deadline stops a command
+
+Set `SANDBOX_STREAM_MAX_DURATION_SECONDS` under `[vars]` in the test Worker configuration.
+The default is one hour. The maximum is the Worker's signed 32-bit millisecond timer limit.
+For this check, choose eight seconds and deploy a temporary Worker with the standard sandbox image.
+Set `EWE_SANDBOX_WORKER_TOKEN` to the temporary Worker's bearer token in your shell.
+
+```bash
+infrastructure/sandbox_worker/test/run.sh --stream-cap --url "$WORKER_URL"
+```
+
+The test checks the deadline error and that the guest removes the original process.
+It runs a second command in the same guest and stops the guest if a check fails.
+Delete the temporary Worker when the check finishes.

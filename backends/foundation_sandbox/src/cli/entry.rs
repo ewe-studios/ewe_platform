@@ -1,6 +1,6 @@
 //! Select a process role before starting its runtime.
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 #[cfg(feature = "control")]
 use foundation_sandbox::cli::sandbox::{SandboxCli, SandboxCommand};
 #[cfg(all(feature = "slave", target_os = "linux"))]
@@ -50,6 +50,7 @@ struct KrunArgs {
     libkrun: Option<std::path::PathBuf>,
 }
 
+/// Select the command before starting its runtime. Return its process exit code.
 pub fn run() -> i32 {
     #[cfg(all(feature = "slave", target_os = "linux"))]
     {
@@ -58,6 +59,8 @@ pub fn run() -> i32 {
             args.first().and_then(|arg| arg.to_str()),
             foundation_sandbox::native::slave::sys::getpid(),
         ) {
+            // Linux can pass extra kernel arguments to its first process.
+            // That process always serves the guest.
             return run_process(SlaveCli::parse_from(["/init"]));
         }
         if let Some(code) = unpack_child(&args) {
@@ -65,9 +68,17 @@ pub fn run() -> i32 {
         }
     }
 
-    match Cli::parse().command {
+    let matches = Cli::command().get_matches();
+    #[cfg(feature = "installer")]
+    if let Some(args) = matches.subcommand_matches("install") {
+        return host_command(HostCommand::Install(args.clone()));
+    }
+    match Cli::from_arg_matches(&matches)
+        .unwrap_or_else(|error| error.exit())
+        .command
+    {
         #[cfg(feature = "control")]
-        Role::Host(command) => host_command(command),
+        Role::Host(command) => host_command(HostCommand::Sandbox(command)),
         #[cfg(all(feature = "slave", target_os = "linux"))]
         Role::Slave(args) => run_process(args),
         #[cfg(all(
@@ -84,7 +95,14 @@ pub fn run() -> i32 {
 }
 
 #[cfg(feature = "control")]
-fn host_command(command: SandboxCommand) -> i32 {
+enum HostCommand {
+    Sandbox(SandboxCommand),
+    #[cfg(feature = "installer")]
+    Install(clap::ArgMatches),
+}
+
+#[cfg(feature = "control")]
+fn host_command(command: HostCommand) -> i32 {
     use foundation_context::Ctx;
     use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 
@@ -92,20 +110,24 @@ fn host_command(command: SandboxCommand) -> i32 {
     let env = match foundation_core::env::system(&ctx) {
         Ok(env) => env,
         Err(error) => {
-            eprintln!("agent-sandbox: the environment is not available: {error}");
+            eprintln!("agent_sandbox: the environment is not available: {error}");
             return 125;
         }
     };
     let Ok(executable) = std::env::current_exe() else {
-        eprintln!("agent-sandbox: the program path is not known");
+        eprintln!("agent_sandbox: the program path is not known");
         return 125;
     };
     let Some(directory) = executable.parent() else {
-        eprintln!("agent-sandbox: the program directory is not known");
+        eprintln!("agent_sandbox: the program directory is not known");
         return 125;
     };
     let config = HostConfig::discover(|name| std::env::var(name).ok(), directory);
     ctx.store(SandboxHost::native(config));
+    #[cfg(feature = "installer")]
+    if matches!(&command, HostCommand::Install(_)) {
+        ctx.store(foundation_tasks::TaskEnv::native(&ctx));
+    }
     run_host(ctx, env, command)
 }
 
@@ -114,7 +136,33 @@ fn host_command(command: SandboxCommand) -> i32 {
 fn run_host(
     ctx: foundation_context::Ctx,
     env: foundation_core::env::Env,
-    command: SandboxCommand,
+    command: HostCommand,
 ) -> i32 {
-    foundation_sandbox::cli::sandbox::run(ctx, SandboxCli { command })
+    match command {
+        HostCommand::Sandbox(command) => {
+            foundation_sandbox::cli::sandbox::run(ctx, SandboxCli { command })
+        }
+        #[cfg(feature = "installer")]
+        HostCommand::Install(args) => run_install(ctx, args),
+    }
+}
+
+#[cfg(feature = "installer")]
+fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i32 {
+    use foundation_core::valtron::block_on_future;
+    use foundation_tasks::TaskRunner;
+
+    let result = block_on_future(async move {
+        let mut runner =
+            TaskRunner::new(ctx, vec![]).with_name("agent_sandbox", "Install sandbox tools");
+        runner.register(foundation_sandbox::cli::install::task_set()?)?;
+        runner.run_direct_matches(&["install"], args).await
+    });
+    match result {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("agent_sandbox {error}");
+            i32::from(error.exit_code())
+        }
+    }
 }

@@ -8,13 +8,17 @@
 //! The crate holds no sandbox logic: the state checks, the retries and the
 //! container calls are in `foundation_sandbox`.
 
+mod agent_do;
+mod agent_state;
 mod index_do;
-mod model_client;
-mod model_slave_do;
 mod sandbox_do;
 
 use std::sync::OnceLock;
 
+#[cfg(feature = "entry")]
+use foundation_ai_agentrpc::core::paths::is_agent_path;
+#[cfg(feature = "entry")]
+use foundation_ai_agentrpc::host::worker::do_client::FORWARDED_PRINCIPAL_HEADER;
 use foundation_connectrpc::ErrorWriter;
 use foundation_context::env::{Timer, TimerFuture};
 use foundation_context::Ctx;
@@ -47,16 +51,16 @@ use worker::wasm_bindgen::{JsCast, JsValue};
 use worker::Env;
 use worker::{Request, Response};
 
+pub use agent_do::AgentDo;
 pub use index_do::{SandboxIndexDo, WorkerSandboxIndex};
-pub use model_slave_do::ModelSlaveDo;
-pub use sandbox_do::{SandboxDo, WorkerServiceBinding};
+pub use sandbox_do::SandboxDo;
 
 /// The binding of the sandbox Durable Object.
 pub const SANDBOX_BINDING: &str = "SANDBOX";
 /// The binding of the index Durable Object.
 pub const INDEX_BINDING: &str = "SANDBOX_INDEX";
-/// The binding of the model slave Durable Object (decision D16).
-pub const SLAVE_BINDING: &str = "SLAVE";
+/// The binding of the agent instance Durable Object.
+pub const AGENT_BINDING: &str = "AGENT_RUNTIME";
 /// The Worker secret that holds the bearer token.
 pub const SANDBOX_TOKEN_SECRET: &str = "SANDBOX_TOKEN";
 /// The header that the entry sends with the sandbox identifier.
@@ -151,22 +155,12 @@ pub async fn fetch(
     console_error_panic_hook::set_once();
     let _ = ctx();
 
-    // Step 2: read the body under the message cap.
-    let limit = limits().max_message_bytes;
-    let body = match read_bounded_body(&mut request, limit).await {
-        Ok(body) => body,
-        Err(error) => {
-            return connect_error_response(&request, &[], error.current_context().clone())
-        }
-    };
-
-    // Step 1: the bearer token, before any Durable Object is reached.
     let token = match env.secret(SANDBOX_TOKEN_SECRET) {
         Ok(token) => Secret::new(token.to_string()),
         Err(error) => {
             return connect_error_response(
                 &request,
-                &body,
+                &[],
                 SandboxError::Io {
                     op: "worker secret".to_string(),
                     message: error.to_string(),
@@ -176,8 +170,32 @@ pub async fn fetch(
     };
     let header = request.headers().get("authorization")?;
     if let Err(error) = authorize(header.as_deref(), &token) {
-        return connect_error_response(&request, &body, error.current_context().clone());
+        return connect_error_response(&request, &[], error.current_context().clone());
     }
+    if is_agent_path(&request.path()) {
+        let principal = env.var("AGENT_RPC_LOCAL_PRINCIPAL")?.to_string();
+        let mut request = request.clone_mut()?;
+        let headers = request.headers_mut()?;
+        let private_headers: Vec<_> = headers
+            .entries()
+            .map(|(name, _)| name)
+            .filter(|name| name.starts_with("ewe-forwarded-"))
+            .collect();
+        for name in private_headers {
+            headers.delete(&name)?;
+        }
+        headers.set(FORWARDED_PRINCIPAL_HEADER, &principal)?;
+        let stub = env.durable_object(AGENT_BINDING)?.get_by_name(&principal)?;
+        return stub.fetch_with_request(request).await;
+    }
+
+    let limit = limits().max_message_bytes;
+    let body = match read_bounded_body(&mut request, limit).await {
+        Ok(body) => body,
+        Err(error) => {
+            return connect_error_response(&request, &[], error.current_context().clone())
+        }
+    };
 
     // Step 3: route.
     let target = match route(&request.path(), &body) {

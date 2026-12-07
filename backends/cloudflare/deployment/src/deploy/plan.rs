@@ -129,6 +129,8 @@ pub struct DoMigration {
     /// The classes that the migration creates with a Structured Query Language
     /// (SQL) store.
     pub new_sqlite_classes: Vec<String>,
+    /// Old and new class names. Each pair keeps the existing storage.
+    pub renamed_classes: Vec<(String, String)>,
 }
 
 /// One container of the Worker.
@@ -261,7 +263,7 @@ pub struct DeploymentOutcome {
 
 impl DeploymentPlan {
     /// The plan of the sandbox Worker: the Worker, its three Durable Object
-    /// classes, the model slave binding, the Model API binding, the container
+    /// classes, the agent runtime binding, the Workers AI binding, the container
     /// and the `SANDBOX_TOKEN` secret.
     ///
     /// The model key is not in this plan. Add it with [`Self::with_open_router_key`]
@@ -284,21 +286,29 @@ impl DeploymentPlan {
                     class_name: "SandboxIndexDo".to_string(),
                 },
                 Binding::DurableObject {
-                    name: "SLAVE".to_string(),
-                    class_name: "ModelSlaveDo".to_string(),
+                    name: "AGENT_RUNTIME".to_string(),
+                    class_name: "AgentDo".to_string(),
                 },
                 Binding::Ai {
                     name: "AI".to_string(),
                 },
             ],
-            migrations: vec![DoMigration {
-                tag: "v1".to_string(),
-                new_sqlite_classes: vec![
-                    "SandboxDo".to_string(),
-                    "SandboxIndexDo".to_string(),
-                    "ModelSlaveDo".to_string(),
-                ],
-            }],
+            migrations: vec![
+                DoMigration {
+                    tag: "v1".to_string(),
+                    new_sqlite_classes: vec![
+                        "SandboxDo".to_string(),
+                        "SandboxIndexDo".to_string(),
+                        "ModelSlaveDo".to_string(),
+                    ],
+                    renamed_classes: Vec::new(),
+                },
+                DoMigration {
+                    tag: "v2".to_string(),
+                    new_sqlite_classes: Vec::new(),
+                    renamed_classes: vec![("ModelSlaveDo".to_string(), "AgentDo".to_string())],
+                },
+            ],
             containers: vec![ContainerDeployment {
                 class_name: "SandboxDo".to_string(),
                 name: "ewe-sandbox".to_string(),
@@ -405,12 +415,20 @@ pub fn validate(plan: &DeploymentPlan) -> Result<(), DeployError> {
             ));
         }
     }
-    for class_name in &object_classes {
-        let migrated = plan
-            .migrations
-            .iter()
-            .any(|migration| migration.new_sqlite_classes.iter().any(|c| c == class_name));
-        if !migrated {
+    let mut migrated = std::collections::BTreeSet::new();
+    for migration in &plan.migrations {
+        migrated.extend(migration.new_sqlite_classes.iter().map(String::as_str));
+        for (from, to) in &migration.renamed_classes {
+            if !migrated.remove(from.as_str()) || !migrated.insert(to.as_str()) {
+                return Err(invalid(
+                    "migrations",
+                    &format!("the Durable Object class {from} cannot be renamed to {to}"),
+                ));
+            }
+        }
+    }
+    for &class_name in &object_classes {
+        if !migrated.contains(class_name) {
             return Err(invalid(
                 "migrations",
                 &format!("the Durable Object class {class_name} has no migration"),

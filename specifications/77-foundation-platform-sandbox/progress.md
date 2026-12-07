@@ -899,12 +899,38 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 [Clean runtime job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
 [Download the verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/artifacts/16061956828)
 
+## Stream lifetime process cleanup
+
+The required Linux run passes `cloudflare::stream_cost_linux::stream_cap_kills_program`.
+The test starts a real slave through its Unix domain socket. It exercises the control plane cap.
+The stream ends with `deadline_exceeded`. The original process is gone, and another guest command runs.
+The separate deployed Worker proof is pending. The deployed harness takes `--stream-cap` and a temporary Worker address.
+[Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
+
 ## Unified sandbox command
 
 [Feature 19](features/19-unified-sandbox-command/feature.md) defines one command for host and guest roles. Implementation starts with the command dispatcher.
+
+The host and guest now share a Clap dispatcher in the feature worktree.
+The host starts Valtron after command selection. The guest sets its signal mask before it starts threads.
+Seven Linux command tests pass. They cover both command names, guest startup, driver roles, and exit codes.
+The local macOS build awaits the shared Cargo lock.
+[Linux command results](https://github.com/ewe-studios/ewe_platform/actions/runs/47841810088/job/146709827508)
+
+## Feature 19 native launch work
+
+- Linux prefers Firecracker. macOS prefers libkrun. The `krun` and `libkrun` names select the same driver.
+- The native executable is `agent_sandbox`. The Linux guest artifacts are `agent_sandbox-x86_64` and `agent_sandbox-aarch64`.
+- The Firecracker demo builds a Linux x86-64 host executable and an x86-64 static Linux guest.
+- The launch paths also accept the separate legacy executables.
+- The Linux runner checks the Firecracker kernel and image from a downloaded build artifact.
+- Linux kernel-based virtual machine (KVM) proof runs in [47843551219](https://github.com/ewe-studios/ewe_platform/actions/runs/47843551219).
+- The Linux libkrun check uses Fedora 44. It records the firmware library, the guest kernel version, and exit status.
+- The macOS proof uses libkrun 1.19.8 and the checksummed Alpine arm64 root file system. The guest boot is pending.
+
 ### Installer
 
-- The release build stages `agent_sandbox` and the `agent-sandbox` alias for four host targets.
+- The release build stages only `agent_sandbox` for each of the four host targets.
 - Linux targets are `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`.
 - The macOS target is `aarch64-apple-darwin`. The Windows client target is `x86_64-pc-windows-msvc`.
 - The Unix packages include static `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl` guests.
@@ -912,5 +938,28 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 - The installer places the Linux guest at `<cache>/tools/guest/<arch>/agent_sandbox`.
 - Bash syntax and release workflow checks pass. Both Firecracker release checksums match the downloaded files.
 - The executable verifier accepts both Firecracker target files and rejects the wrong processor.
-- Local Rust checks wait on the shared Cargo package cache lock. The release package checks need a hosted run.
+- Local Rust checks wait on the shared Cargo package cache lock.
+- Hosted installer unit checks on Linux, macOS, and Windows wait for runners.
+  [Installer unit check](https://github.com/ewe-studios/ewe_platform/actions/runs/47841430940)
+- Hosted package checks for all four targets wait for runners.
+  [Sandbox package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47842586684)
 - Guest boots through the packaged installer and a Windows remote connection need runtime proof.
+
+### Single command and installation task
+
+Cargo metadata lists one product target, `agent_sandbox`, and two test fixtures.
+The host and guest use the same command name. The images start the guest with the `slave` role.
+The `install` command invokes the registered `sandbox:install` task.
+A typed host caller uses the same installation function and task context.
+Only the native installer feature enables `foundation_tasks`.
+
+- The updated caller scripts pass shell syntax checks.
+- A hosted Arm64 build verifies the static guest before the host build needs rustfmt.
+- A hosted Windows build completes after it uses the short Cargo home.
+- The local compile and test commands wait on the shared Cargo package cache lock.
+- The hosted command and task check covers the dependency graph and the host, guest, and helper subprocesses.
+  [Command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47848315230)
+- The single-executable package check covers all four release targets.
+  [Package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47845431982)
+- The release generator and Windows path fixes are tracked in issue #1596.
+  [Build settings issue](https://github.com/ewe-studios/ewe_platform/issues/1596)

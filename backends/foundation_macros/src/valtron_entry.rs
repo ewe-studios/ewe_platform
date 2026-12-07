@@ -356,6 +356,7 @@ fn expand(attr: TokenStream, item: TokenStream, is_test: bool) -> TokenStream {
             quote! { #fc::valtron::__private::block_on_future(async move #block) },
         )
     } else if !func.sig.inputs.is_empty() {
+        // The wrapper owns the arguments. Its guard stays alive until the body returns.
         (quote! {}, quote! { #block })
     } else {
         (

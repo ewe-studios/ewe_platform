@@ -5,9 +5,10 @@ pub mod artifact;
 #[cfg(unix)]
 mod system;
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::path::{Path, PathBuf};
 
-use foundation_context::Ctx;
+use foundation_tasks::{OutputStream, TaskContext, TaskEnv};
 
 use crate::cli::install::InstallArgs;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -16,30 +17,18 @@ use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::driver::HostReport;
 #[cfg(unix)]
 use crate::shared::host::SandboxHost;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use crate::shared::spec::GuestArch;
 
 type InstallResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-/// Default location of the installed Firecracker executable.
-#[must_use]
-pub fn managed_firecracker(cache: &Path) -> PathBuf {
-    cache.join("tools/firecracker")
-}
-
-/// Default location of the installed Linux guest executable.
-#[must_use]
-pub fn managed_guest(cache: &Path, arch: GuestArch) -> PathBuf {
-    cache
-        .join("tools/guest")
-        .join(arch.as_str())
-        .join("agent_sandbox")
-}
+pub use crate::shared::host::{managed_firecracker, managed_guest};
 
 /// Install local tools or report the capabilities of a remote execution host.
 ///
 /// # Errors
 /// Returns an error if acquisition, verification or a required capability check fails.
-pub async fn run(ctx: &Ctx, args: InstallArgs) -> InstallResult {
+pub async fn run(task: &TaskContext, args: InstallArgs) -> InstallResult {
     let remote = args
         .remote
         .connect
@@ -51,24 +40,28 @@ pub async fn run(ctx: &Ctx, args: InstallArgs) -> InstallResult {
                 "omit --driver and --demo when you check a remote execution host",
             ));
         }
-        return check_remote(ctx, args, &endpoint).await;
+        return check_remote(task, args, &endpoint).await;
     }
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
-        local(ctx, &args).await
+        local(task, &args).await
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         Err(failure(format!(
-            "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host, start `agent_sandbox serve` there, then use `agent_sandbox install --connect <address>` here.",
+            "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host. \
+             On that host, start `agent_sandbox serve --listen tcp:<host>:<port> --token-file <file>`. \
+             Then run `agent_sandbox install --connect tcp:<host>:<port> --token-file <file>` here.",
             std::env::consts::OS,
             std::env::consts::ARCH
         )))
     }
 }
 
-async fn check_remote(ctx: &Ctx, args: InstallArgs, endpoint: &str) -> InstallResult {
+async fn check_remote(task: &TaskContext, args: InstallArgs, endpoint: &str) -> InstallResult {
     use crate::shared::{host::SandboxHost, Secret};
+
+    let ctx = task.context();
 
     let mut client = SandboxRpcClient::connect(
         ctx.clone(),
@@ -96,11 +89,11 @@ async fn check_remote(ctx: &Ctx, args: InstallArgs, endpoint: &str) -> InstallRe
         client = client.with_token(token);
     }
     let reports = client.probe().await?;
-    println!("Execution host {endpoint}");
+    message(task, format!("Execution host {endpoint}")).await?;
     let mut usable = false;
     for report in &reports {
         usable |= report.usable;
-        print_report(report);
+        print_report(task, report).await?;
     }
     if usable {
         return Ok(());
@@ -111,9 +104,11 @@ async fn check_remote(ctx: &Ctx, args: InstallArgs, endpoint: &str) -> InstallRe
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-async fn local(ctx: &Ctx, args: &InstallArgs) -> InstallResult {
+async fn local(task: &TaskContext, args: &InstallArgs) -> InstallResult {
     use crate::shared::driver::SandboxDriver;
     use std::sync::Arc;
+
+    let ctx = task.context();
 
     let arch = match std::env::consts::ARCH {
         "aarch64" => GuestArch::Aarch64,
@@ -151,7 +146,11 @@ async fn local(ctx: &Ctx, args: &InstallArgs) -> InstallResult {
             )));
         }
     };
-    println!("Execution host {} {}", std::env::consts::OS, arch.as_str());
+    message(
+        task,
+        format!("Execution host {} {}", std::env::consts::OS, arch.as_str()),
+    )
+    .await?;
     let mut host = SandboxHost::from_ctx(ctx)?;
     let tools_dir = host.config.cache_dir.join("tools");
     host.fs.create_dir_all(&tools_dir, 0o700)?;
@@ -176,7 +175,7 @@ async fn local(ctx: &Ctx, args: &InstallArgs) -> InstallResult {
         #[cfg(target_os = "linux")]
         if selected == InstallDriver::Firecracker {
             if !args.check {
-                match install_firecracker(ctx, &host, &stage, arch).await {
+                match install_firecracker(task, &host, &stage, arch).await {
                     Ok(path) => config.firecracker_path = Some(path),
                     Err(error) => {
                         errors.push(error.to_string());
@@ -184,12 +183,12 @@ async fn local(ctx: &Ctx, args: &InstallArgs) -> InstallResult {
                     }
                 }
             }
-            if let Err(error) = system::linux_dependencies(&host, &stage, &tools, args.demo, args.check).await {
+            if let Err(error) = system::linux_dependencies(task, &host, &stage, &tools, args.demo, args.check).await {
                 errors.push(error.to_string());
             }
         }
         if !args.check && allow_guest_update {
-            match install_guest(&host, &stage, arch) {
+            match install_guest(task, &host, &stage, arch).await {
                 Ok(Some(path)) => config.slave_path = Some(path),
                 Ok(None) => {}
                 Err(error) => errors.push(error.to_string()),
@@ -202,7 +201,7 @@ async fn local(ctx: &Ctx, args: &InstallArgs) -> InstallResult {
             let before = driver.probe(scoped.clone()).await;
             if before.checks.iter().any(|check| check.name == "libkrun" && !check.ok) {
                 let result = if let Some(brew) = tools.find("brew") {
-                    tools.run(&host, &stage, brew, vec!["install".into(), "libkrun".into()]).await.map(|_| ())
+                    tools.run(task, &host, &stage, brew, vec!["install".into(), "libkrun".into()]).await.map(|_| ())
                 } else {
                     Err(failure("install Homebrew, then retry to install its libkrun package"))
                 };
@@ -214,26 +213,26 @@ async fn local(ctx: &Ctx, args: &InstallArgs) -> InstallResult {
         #[cfg(target_os = "macos")]
         if let Some(path) = &host.config.krun_runner_path {
             let args = vec!["--verify".into(), "--strict".into(), path.display().to_string()];
-            if let Err(error) = tools.run(&host, &stage, "/usr/bin/codesign".into(), args).await {
+            if let Err(error) = tools.run(task, &host, &stage, "/usr/bin/codesign".into(), args).await {
                 errors.push(format!("the libkrun runner signature is invalid. Install the signed package. {error}"));
             }
         }
         let report = driver.probe(scoped).await;
-        print_report(&report);
+        print_report(task, &report).await?;
         #[cfg(target_os = "linux")]
         if selected == InstallDriver::Firecracker {
             let tun = host.fs.is_openable_read_write(Path::new("/dev/net/tun"));
             if tun {
-                println!("ok: can open /dev/net/tun");
+                message(task, "ok: can open /dev/net/tun").await?;
             } else {
                 errors.push("cannot open /dev/net/tun for reading and writing. Load the tun module and grant this user access.".to_string());
             }
             if let Some(program) = &host.config.firecracker_net_path {
                 let argv = vec!["fc_net".to_string(), "--probe".to_string()];
-                if let Err(error) = tools.run(&host, &stage, program.clone(), argv).await {
+                if let Err(error) = tools.run(task, &host, &stage, program.clone(), argv).await {
                     errors.push(format!("private user and network namespace check failed. Check the host namespace policy. {error}"));
                 } else {
-                    println!("ok: can create a private network and attach a TAP device");
+                    message(task, "ok: can create a private network and attach a TAP device").await?;
                 }
             } else {
                 errors.push("cannot find the Firecracker network helper. Install the matching Linux host package.".to_string());
@@ -256,7 +255,7 @@ async fn local(ctx: &Ctx, args: &InstallArgs) -> InstallResult {
 
 #[cfg(target_os = "linux")]
 async fn install_firecracker(
-    ctx: &Ctx,
+    task: &TaskContext,
     host: &SandboxHost,
     stage: &Path,
     arch: GuestArch,
@@ -267,7 +266,11 @@ async fn install_firecracker(
     let selected = artifact::firecracker_release(arch);
     let path = managed_firecracker(&host.config.cache_dir);
     if artifact::matches_executable(host.fs.as_ref(), &path, selected.executable_sha256)? {
-        println!("ok: verified Firecracker at {}", path.display());
+        message(
+            task,
+            format!("ok: verified Firecracker at {}", path.display()),
+        )
+        .await?;
         return Ok(path);
     }
     let version = selected.version;
@@ -281,22 +284,48 @@ async fn install_firecracker(
         sha256: selected.archive_sha256.to_string(),
         kind: ArtifactKind::File,
     };
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), stage.join("downloads"));
-    let archive = store.ensure(&spec).await?;
-    let mut archive = tar::Archive::new(GzDecoder::new(host.fs.open_read(&archive)?));
-    for entry in archive.entries()? {
-        let mut entry = entry?;
-        if entry.path()?.as_ref() == member.as_path() && entry.header().entry_type().is_file() {
-            artifact::activate_executable(
-                host.fs.as_ref(),
-                &mut entry,
-                &stage.join("firecracker"),
-                &path,
-                selected.executable_sha256,
-            )?;
-            println!("ok: installed Firecracker at {}", path.display());
-            return Ok(path);
+    let store = ArtifactStore::new(
+        task.context().clone(),
+        host.fs.clone(),
+        stage.join("downloads"),
+    );
+    let archive = match futures::future::select(
+        Box::pin(store.ensure(&spec)),
+        Box::pin(task.cancellation().cancelled()),
+    )
+    .await
+    {
+        futures::future::Either::Left((result, _)) => result?,
+        futures::future::Either::Right(_) => {
+            return Err(foundation_tasks::TaskError::Cancelled.into())
         }
+    };
+    let installed = {
+        let mut archive = tar::Archive::new(GzDecoder::new(host.fs.open_read(&archive)?));
+        let mut installed = false;
+        for entry in archive.entries()? {
+            let mut entry = entry?;
+            if entry.path()?.as_ref() == member.as_path() && entry.header().entry_type().is_file() {
+                artifact::activate_executable(
+                    host.fs.as_ref(),
+                    &mut entry,
+                    &stage.join("firecracker"),
+                    &path,
+                    selected.executable_sha256,
+                )?;
+                installed = true;
+                break;
+            }
+        }
+        installed
+    };
+    if installed {
+        message(
+            task,
+            format!("ok: installed Firecracker at {}", path.display()),
+        )
+        .await?;
+        return Ok(path);
     }
     Err(failure(format!(
         "the pinned archive contains no {}",
@@ -305,7 +334,8 @@ async fn install_firecracker(
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn install_guest(
+async fn install_guest(
+    task: &TaskContext,
     host: &SandboxHost,
     stage: &Path,
     arch: GuestArch,
@@ -333,11 +363,15 @@ fn install_guest(
     };
     let path = managed_guest(&host.config.cache_dir, arch);
     if artifact::matches_executable(host.fs.as_ref(), &path, digest)? {
-        println!(
-            "ok: verified Linux {} guest at {}",
-            arch.as_str(),
-            path.display()
-        );
+        message(
+            task,
+            format!(
+                "ok: verified Linux {} guest at {}",
+                arch.as_str(),
+                path.display()
+            ),
+        )
+        .await?;
         return Ok(Some(path));
     }
     host.fs
@@ -349,32 +383,54 @@ fn install_guest(
         &path,
         digest,
     )?;
-    println!(
-        "ok: installed Linux {} guest at {}",
-        arch.as_str(),
-        path.display()
-    );
+    message(
+        task,
+        format!(
+            "ok: installed Linux {} guest at {}",
+            arch.as_str(),
+            path.display()
+        ),
+    )
+    .await?;
     Ok(Some(path))
 }
 
-fn print_report(report: &HostReport) {
-    println!(
-        "{} {}",
-        report.driver,
-        if report.usable {
-            "ready"
-        } else {
-            "unavailable"
-        }
-    );
+async fn print_report(task: &TaskContext, report: &HostReport) -> InstallResult {
+    message(
+        task,
+        format!(
+            "{} {}",
+            report.driver,
+            if report.usable {
+                "ready"
+            } else {
+                "unavailable"
+            }
+        ),
+    )
+    .await?;
     for check in &report.checks {
-        println!(
-            "{}: {}: {}",
-            if check.ok { "ok" } else { "missing" },
-            check.name,
-            check.message
-        );
+        message(
+            task,
+            format!(
+                "{}: {}: {}",
+                if check.ok { "ok" } else { "missing" },
+                check.name,
+                check.message
+            ),
+        )
+        .await?;
     }
+    Ok(())
+}
+
+async fn message(task: &TaskContext, message: impl AsRef<str>) -> InstallResult {
+    let env = task.require::<TaskEnv>()?;
+    let line = format!("{}\n", message.as_ref());
+    env.output
+        .write(OutputStream::Stdout, line.as_bytes())
+        .await?;
+    Ok(())
 }
 
 fn failure(message: impl Into<String>) -> Box<dyn std::error::Error + Send + Sync> {

@@ -17,12 +17,12 @@ rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
 
 # The static slave of the sandbox container. Cloudflare containers run
 # linux/amd64.
-root_target="${CARGO_TARGET_DIR:-../../target}"
+root_target=$(cargo metadata --manifest-path ../../Cargo.toml --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-  cargo build --manifest-path ../../Cargo.toml -p foundation_sandbox --bin agent-slave \
-    --profile agent --no-default-features --features slave,cli,control,firecracker \
+  cargo build --manifest-path ../../Cargo.toml -p foundation_sandbox --bin agent_sandbox \
+    --profile agent --no-default-features --features slave,cli \
     --target x86_64-unknown-linux-musl
-cp "${root_target}/x86_64-unknown-linux-musl/agent/agent-slave" agent-slave
+cp "${root_target}/x86_64-unknown-linux-musl/agent/agent_sandbox" agent_sandbox
 
 # The Worker module.
 worker-build --release

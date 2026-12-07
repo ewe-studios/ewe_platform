@@ -132,6 +132,9 @@ for id in "$first_id" "$second_id"; do
     fi
     printf 'Guest %s reports Linux %s.\n' "$id" "$release"
     sandbox exec --connect "$address" "$id" -- /usr/bin/python3 --version </dev/null
+    sandbox exec --connect "$address" "$id" -- /usr/bin/python3 -c \
+        'import pathlib; argv = pathlib.Path("/proc/1/cmdline").read_bytes(); assert argv == b"/init\0slave\0", repr(argv); print("Process 1 is /init slave")' \
+        </dev/null
 done
 
 write_file() {

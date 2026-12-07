@@ -13,7 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [workspace]
 
 [dependencies]
-foundation_agent_rpc = { path = "../../backends/foundation_agent_rpc", default-features = false, features = ["web-client"] }
+foundation_ai_agentrpc = { path = "../../backends/foundation_ai_agentrpc", default-features = false, features = ["web-client"] }
 foundation_core = { path = "../../backends/foundation_core", default-features = false, features = ["std", "js-wasmbindgen"] }
 foundation_context = { path = "../../backends/foundation_context" }
 futures = "0.3"

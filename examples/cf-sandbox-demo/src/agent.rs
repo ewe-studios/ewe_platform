@@ -21,10 +21,10 @@
 
 use std::sync::Arc;
 
-use foundation_agent_rpc::core::model::{ApiModelConfig, RemoteCatalog};
 use foundation_ai::agentic::{AgentSession, TurnTextEvent};
 use foundation_ai::backends::workers_ai::{AiBinding, AiBindingInput, BindingAiProvider};
 use foundation_ai::types::{ModelId, ProviderRouter, RoutableProviderBox};
+use foundation_ai_agentrpc::core::model::{ApiModelConfig, RemoteCatalog};
 use foundation_netio::HttpClientBuilder;
 use futures::StreamExt;
 use worker::{Env, Response};

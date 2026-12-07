@@ -1,10 +1,15 @@
 //! Native package and program calls.
 
+use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-use crate::shared::host::{ProcessSpec, SandboxHost};
+use foundation_tasks::{OutputStream, ProcessCommand, TaskContext, TaskOutput};
 
-use super::{InstallResult, failure};
+use crate::shared::host::SandboxHost;
+use crate::shared::BoxFuture;
+
+use super::{failure, InstallResult};
 
 /// The environment passed to external package tools.
 pub(super) struct SystemTools {
@@ -51,47 +56,89 @@ impl SystemTools {
 
     pub(super) async fn run(
         &self,
+        task: &TaskContext,
         host: &SandboxHost,
         stage: &Path,
         program: PathBuf,
         args: Vec<String>,
     ) -> InstallResult<String> {
-        let stdout = stage.join("stdout");
-        let stderr = stage.join("stderr");
-        host.fs.remove_file(&stdout)?;
-        host.fs.remove_file(&stderr)?;
-        let child = host.processes.spawn(ProcessSpec {
-            program: program.clone(),
-            args,
-            env: self.env.clone(),
-            cwd: stage.to_path_buf(),
-            stdout: stdout.clone(),
-            stderr: stderr.clone(),
-            kill_with_parent: true,
-            extra_fds: vec![],
-        })?;
-        let status = child.wait().await?;
-        if status.code == Some(0) {
-            let max = host.config.artifact_limits.max_error_message;
-            return Ok(String::from_utf8_lossy(&host.fs.tail(&stdout, max)?)
-                .trim()
-                .to_string());
+        let output = Arc::new(ProcessTail {
+            limit: host.config.artifact_limits.max_error_message,
+            stdout: Mutex::new(Vec::new()),
+            stderr: Mutex::new(Vec::new()),
+        });
+        let mut command = ProcessCommand::new(program.clone())
+            .args(args)
+            .current_dir(stage)
+            .env_clear();
+        for (key, value) in &self.env {
+            command = command.env(key, value);
         }
-        let max = host.config.artifact_limits.max_error_message;
-        let mut output = host.fs.tail(&stderr, max)?;
-        if output.is_empty() {
-            output = host.fs.tail(&stdout, max)?;
+        match task.exec_with_output(command, output.clone()).await {
+            Ok(()) => Ok(output.text(OutputStream::Stdout)?),
+            Err(error) => {
+                let stderr = output.text(OutputStream::Stderr)?;
+                let text = if stderr.is_empty() {
+                    output.text(OutputStream::Stdout)?
+                } else {
+                    stderr
+                };
+                Err(failure(format!(
+                    "{} failed ({error}): {text}",
+                    program.display()
+                )))
+            }
         }
-        Err(failure(format!(
-            "{} failed ({status:?}): {}",
-            program.display(),
-            String::from_utf8_lossy(&output).trim()
-        )))
+    }
+}
+
+/// Keep only the bounded end of each process stream.
+struct ProcessTail {
+    limit: usize,
+    stdout: Mutex<Vec<u8>>,
+    stderr: Mutex<Vec<u8>>,
+}
+
+impl ProcessTail {
+    fn stream(&self, stream: OutputStream) -> &Mutex<Vec<u8>> {
+        match stream {
+            OutputStream::Stdout => &self.stdout,
+            OutputStream::Stderr => &self.stderr,
+        }
+    }
+
+    fn text(&self, stream: OutputStream) -> io::Result<String> {
+        let bytes = self
+            .stream(stream)
+            .lock()
+            .map_err(|_| io::Error::other("process output is unavailable"))?;
+        Ok(String::from_utf8_lossy(&bytes).trim().to_string())
+    }
+}
+
+impl TaskOutput for ProcessTail {
+    fn write<'a>(&'a self, stream: OutputStream, bytes: &'a [u8]) -> BoxFuture<'a, io::Result<()>> {
+        Box::pin(async move {
+            let mut buffer = self
+                .stream(stream)
+                .lock()
+                .map_err(|_| io::Error::other("process output is unavailable"))?;
+            let take = bytes.len().min(self.limit);
+            let discard = buffer.len().saturating_sub(self.limit - take);
+            buffer.drain(..discard);
+            buffer.extend_from_slice(&bytes[bytes.len() - take..]);
+            Ok(())
+        })
+    }
+
+    fn flush(&self) -> BoxFuture<'_, io::Result<()>> {
+        Box::pin(async { Ok(()) })
     }
 }
 
 #[cfg(target_os = "linux")]
 pub(super) async fn linux_dependencies(
+    task: &TaskContext,
     host: &SandboxHost,
     stage: &Path,
     tools: &SystemTools,
@@ -147,7 +194,7 @@ pub(super) async fn linux_dependencies(
                 .map(ToString::to_string)
                 .collect();
             let status = tools
-                .run(host, stage, "/usr/bin/dpkg-query".into(), args)
+                .run(task, host, stage, "/usr/bin/dpkg-query".into(), args)
                 .await;
             if !status.is_ok_and(|value| value == "installed") {
                 packages.insert(name);
@@ -188,7 +235,7 @@ pub(super) async fn linux_dependencies(
         "/usr/bin/sudo"
     };
     tools
-        .run(host, stage, program.into(), args)
+        .run(task, host, stage, program.into(), args)
         .await
         .map(|_| ())
         .map_err(|error| {
