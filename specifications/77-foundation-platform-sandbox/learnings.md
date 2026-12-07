@@ -2177,3 +2177,4 @@ A pending connection now reports that the write must wait. A closed connection s
 - Network settings must precede the delimiter. The driver keeps the order of the operator's arguments for `/init`.
 - Firecracker uses the guest executable's digest to select its initramfs. The host executable can have a different processor or operating system.
 - The libkrun and Docker drivers supply `slave` to the unified guest binary.
+- The first demo build calls a Docker command builder with a boxed plan. The unified path passes the required fields directly. [Build error](https://github.com/ewe-studios/ewe_platform/actions/runs/47843551219/job/146713248834).
