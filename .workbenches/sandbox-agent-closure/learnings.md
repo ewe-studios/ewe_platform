@@ -39,3 +39,11 @@ The earlier hosted proof records a successful cold create in 23.8 seconds.
 That proof also records the first command exceeding five seconds.
 Use separate boot and call budgets from the Worker configuration.
 [Earlier hosted proof](https://github.com/ewe-studios/ewe_platform/pull/1144)
+
+## Feature 12. Detached producer flush
+
+Normal batch completion stores outcomes for live callers.
+The detached flush guard used a separate write path.
+A caller cancelled before detach could still get a stored outcome after the leader dropped.
+The baseline retained three outcomes when two live callers remained.
+The guard now checks the live tickets before it stores a detach error.

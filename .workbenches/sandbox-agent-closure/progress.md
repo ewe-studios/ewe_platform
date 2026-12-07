@@ -119,3 +119,11 @@ Start after the feature 18 deadline and process cleanup proof. Keep a result for
 - Use a Linux daemon host without a KVM device for the feature 11 refusal case. Use a Linux host with a supported libkrun build for the Linux feature 09 guest case. Record whether the installed libkrun supports block images before selecting the feature 12 and 14 cases.
 - Use a supervised Apple Silicon Mac for the feature 09 guest run. Record the libkrun version, actual guest startup time, and enabled capabilities. Run the feature 12 and 14 block cases there when the installed libkrun supports them.
 - Use a deployed test Worker for features 07, 08, 17, and 18 cases that need real container port ownership, restart behavior, or the capped RPC path. Record each test outcome and remove the test guest and temporary deployment.
+
+## Feature 12. Producer outcome conservation
+
+The existing tests cover producer sequence state and a cancelled caller after batch completion.
+The B3 check adds generated waiter actions and verifies the outcome count after every action.
+The check includes a restored in-flight batch and a stopped producer.
+The baseline retained one extra outcome after detach.
+The fix keeps outcomes for live callers. The Cargo regression check is in progress.
