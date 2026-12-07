@@ -2300,3 +2300,9 @@ The shell checks the download status before it runs the output command.
 The final Linux job uses the normal boot deadline and the corrected readiness check.
 It passes acceptance, no network, daemon diagnostics, restore, sidecar, main exit, and stop.
 [Required Docker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47891910872/job/146884143859)
+
+### 2026-12-08 · Artifact speed probe
+
+The exchange sends its response head before body data.
+The probe now checks status before it counts body bytes.
+The required tests download both artifacts directly and report download failures.

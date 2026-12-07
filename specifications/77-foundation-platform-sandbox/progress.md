@@ -1039,3 +1039,9 @@ The required Linux job passes all seven Docker tests without skips.
 The same job passes all seven again in the broader 396-test suite.
 That suite reports skips for the two artifact cases and the host with no KVM.
 [Required Docker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47891910872/job/146884143859)
+
+### 2026-12-08 · Required artifact downloads
+
+Both pinned artifact downloads and the probe regression pass locally with skips disabled.
+The required Linux job uses the same test changes.
+[Linux artifact run](https://github.com/ewe-studios/ewe_platform/actions/runs/47894633485)
