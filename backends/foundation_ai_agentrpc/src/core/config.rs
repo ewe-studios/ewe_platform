@@ -246,7 +246,7 @@ impl Default for EnrollConfig {
     }
 }
 
-/// The default port of the native ai_agentrpc server in a Cloudflare container.
+/// The default port of the native `ai_agentrpc` server in a Cloudflare container.
 ///
 /// The image must listen on this port. `AgentRpcConfig::port` changes the value
 /// that the caller passes to `AgentContainer::call`.

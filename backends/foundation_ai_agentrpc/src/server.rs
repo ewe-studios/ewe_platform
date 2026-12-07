@@ -175,7 +175,7 @@ impl AgentRpcServerBuilder {
     }
 }
 
-/// An assembled, not yet listening, ai_agentrpc server.
+/// An assembled, not yet listening, `ai_agentrpc` server.
 pub struct AgentRpcServer {
     service: Arc<AgentRpcService>,
     http: Option<ServerConfig>,

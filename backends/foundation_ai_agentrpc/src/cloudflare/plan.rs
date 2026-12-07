@@ -120,7 +120,7 @@ pub struct AgentRpcConfig {
     pub secrets: Vec<SecretRef>,
     /// The route patterns of the Worker.
     pub routes: Vec<String>,
-    /// The port of the native ai_agentrpc server in the container.
+    /// The port of the native `ai_agentrpc` server in the container.
     ///
     /// Default [`crate::core::config::DEFAULT_AGENT_RPC_PORT`]. The image must
     /// listen on this port, and the Durable Object passes it to

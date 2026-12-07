@@ -36,13 +36,13 @@ use foundation_sandbox::shared::spec::NetworkMode;
 /// The port of the Connect and gRPC-Web server in the native agent-rpc image.
 ///
 /// The image starts `agent-slave` as process identifier 1 (PID 1), and the
-/// slave starts the native ai_agentrpc server on this port. A caller that changes
+/// slave starts the native `ai_agentrpc` server on this port. A caller that changes
 /// the port passes the value from `AgentRpcConfig::port`.
 pub const AGENT_RPC_PORT: u16 = crate::core::config::DEFAULT_AGENT_RPC_PORT;
 
 /// The image entry point of the agent-rpc container.
 ///
-/// `agent-slave` is PID 1 in the image; it starts the native ai_agentrpc server.
+/// `agent-slave` is PID 1 in the image; it starts the native `ai_agentrpc` server.
 /// An empty list keeps the image default, so this feature never guesses the
 /// image command.
 pub const AGENT_RPC_ENTRYPOINT: &[&str] = &[];
