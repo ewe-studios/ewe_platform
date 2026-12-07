@@ -2284,3 +2284,7 @@ The Worker returns HTTP 404 after deletion. Both cloud inventory checks find no 
 The hosted Worker suite reproduces the local checks with the pinned Wrangler.
 Its runner reports the local container routing and state retention limits separately.
 [Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+## December 8, 2026. Build a named kernel
+
+The Sandboxfile kernel instruction selects a kernel by name. The Firecracker example separately verifies and compiles the Linux source.

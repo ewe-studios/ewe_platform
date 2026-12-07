@@ -1,0 +1,127 @@
+---
+feature: "20. Build a named Firecracker kernel from a Kernelfile"
+status: "approved"
+crates: ["foundation_sandbox"]
+---
+
+# Build a named Linux kernel
+
+The owner approves this feature and its implementation on December 8, 2026.
+
+## Glossary
+
+- A kernel starts the guest and manages its devices.
+- A profile supplies a target architecture, a base Linux configuration, and required device settings.
+- A fragment lists Linux configuration settings that the author wants to change.
+- A lock file records exact build inputs and their checksums.
+- A tag names a built kernel in the local sandbox cache.
+
+## User story
+
+An image author needs packet capture in two Firecracker guests.
+The author adds one Linux setting, builds the kernel once, and names it in both guest images.
+
+## Recipe and command
+
+Save this recipe as `Kernelfile`.
+
+```dockerfile
+FROM linux:6.1.155
+PROFILE firecracker/x86_64
+CONFIG ./packet-capture.config
+```
+
+An author can also supply the complete secure web address of a Linux source archive.
+
+```dockerfile
+FROM "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.1.155.tar.xz"
+PROFILE firecracker/x86_64
+CONFIG ./packet-capture.config
+```
+
+Read the quoted address literally. Record the address and archive checksum in the lock file.
+
+Save this setting in `packet-capture.config`.
+
+```text
+CONFIG_PACKET=y
+```
+
+Run the released host command on an x86-64 Linux build host with the kernel build tools.
+
+```sh
+agent_sandbox kernel build --file Kernelfile --tag packet-capture
+```
+
+Use `KERNEL packet-capture` in each guest's [Sandboxfile](../14-sandboxfile-builder/feature.md).
+Keep explicit kernel paths and the existing default kernel available to callers.
+
+## Build contract
+
+1. Read one `FROM` with a Linux version or a complete quoted archive address, one `PROFILE`, and zero or more ordered `CONFIG` entries.
+2. Resolve fragment paths from the recipe directory. Report invalid instructions and paths with the recipe line number.
+3. Start with the checked Linux source and Firecracker profile from the [existing kernel build](../../../../examples/firecracker-sandbox-demo/kernel/build.sh).
+4. Record the source version, source checksum, profile revision, profile checksum, and fragment checksums in the lock file.
+5. Reuse locked inputs on later builds. Report a checksum mismatch before compiling or updating the tag.
+6. Apply the profile and fragments in order. Resolve the final configuration with the Linux configuration tools.
+7. Check each requested setting against the resolved configuration. Identify the setting and fragment when Linux changes its value.
+8. Require the existing Firecracker boot, storage, console, socket, and network settings to remain built into the kernel.
+9. Compile `vmlinux` and verify its release and target architecture.
+10. Store the kernel, resolved configuration, and build record. Include the compiler version and output checksum.
+11. Publish the tag only after verification. Preserve its previous kernel if a build fails.
+12. Resolve the tag when Firecracker boots an image with that kernel name. An explicit kernel argument takes precedence.
+
+```mermaid
+flowchart LR
+    Recipe[Kernelfile and fragments] --> Inputs[Locked source and profile]
+    Inputs --> Build[Resolve configuration and compile]
+    Build --> Store[Verified kernel and local tag]
+    Store --> Guest[Firecracker guest]
+    Image[Sandboxfile with KERNEL tag] --> Guest
+```
+
+The same tag lets two images select one verified kernel.
+
+## Acceptance scenarios
+
+```gherkin
+Scenario: Build and select a custom kernel
+  Given the checked Linux source and the Firecracker x86-64 profile
+  When the author builds the packet-capture recipe
+  Then the resolved configuration contains CONFIG_PACKET=y
+  And the local tag identifies a kernel with the recorded checksum
+
+Scenario: Build from a complete source address
+  Given a recipe with the quoted address of the Linux 6.1.155 source archive
+  When the author builds the kernel
+  Then the builder uses that address literally
+  And the lock file records that address and the archive checksum
+  And a later build checks the archive against that checksum
+
+Scenario: Reject a configuration that prevents boot
+  Given a tag that identifies a verified kernel
+  When a fragment disables a required disk driver
+  Then the build reports the conflicting setting
+  And the tag still identifies the verified kernel
+
+Scenario: Detect a changed input
+  Given a lock file for the recipe
+  When the downloaded source differs from its locked checksum
+  Then the build fails before compilation
+  And the tag retains its previous value
+
+Scenario: Boot the kernel through the image manifest
+  Given two guests whose image manifest names the custom kernel
+  When the example starts both guests without an explicit kernel path
+  Then the boot record identifies the built kernel by checksum
+  And both guests report its release
+  And the host receives a distinct Python service reply from each guest
+  And the second service still responds after the first guest stops
+```
+
+## Delivery checks
+
+- Test recipe parsing, lock reuse, configuration conflicts, tag replacement, and explicit kernel selection.
+- Run the real boot scenario on a Linux host with Kernel-based Virtual Machine (KVM) access.
+- Record the build and boot results. Include the exact revision, checksum, and test logs.
+- Document the released command, build prerequisites, example recipe, output files, and image reference.

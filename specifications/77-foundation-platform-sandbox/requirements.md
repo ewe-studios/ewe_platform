@@ -641,6 +641,7 @@ _Caption: nine features give the MVP on Firecracker and on Cloudflare; the other
 | 13 | [Container image source](features/13-container-image-source/feature.md) | sonnet | 3 | A Docker image becomes a sandbox image. |
 | 14 | [Sandboxfile builder](features/14-sandboxfile-builder/feature.md) | sonnet | 3 | A build file with `FROM`, `ADD`, `FETCH`, `RUN`, `CMD` gives a sandbox image, with a step cache. |
 | 15 | [Registry pull](features/15-registry-pull/feature.md) | sonnet | 3 | A container image is pulled from a registry with no Docker daemon. |
+| 20 | [Kernelfile builder](features/20-kernelfile-builder/feature.md) | Worker | Follow-up | Build and register a named Linux kernel for Firecracker guest images. |
 
 ### 7.1 What the MVP is
 

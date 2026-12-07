@@ -1060,3 +1060,7 @@ Both hosted local Worker harnesses pass on the corrected response encoding.
 The local runtime still skips the cases in issues #1526 and #1528.
 The separate deployed check proves the stream deadline and guest process removal.
 [Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+## December 8, 2026. Build a named kernel
+
+The owner approves [feature 20](features/20-kernelfile-builder/feature.md). Implementation and the two-guest boot check remain open.
