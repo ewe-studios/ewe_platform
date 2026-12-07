@@ -136,8 +136,8 @@ build-members = []
 # build needs `foundation_core` without `multi` and the root workspace turns
 # `multi` on through feature unification (#1048). The recipe runs the standard
 # steps with `--manifest-path` into this directory.
-[groups.foundation_agent_rpc_dst]
-directory = "backends/foundation_agent_rpc_dst"
+[groups.foundation_ai_agentrpc_dst]
+directory = "backends/foundation_ai_agentrpc_dst"
 recipe = "cargo-directory"
 build-members = []
 
@@ -444,7 +444,7 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 # the only tree to lint.
 clippy-deny-warnings = true
 
-[packages.foundation_agent_rpc]
+[packages.foundation_ai_agentrpc]
 # Default (candle) plus the llama.cpp GGUF backend: `gguf` runs
 # tests/gguf_share_tests.rs (one GGUF model shared by concurrent sessions)
 # against the CPU build of llama.cpp.
@@ -452,9 +452,9 @@ runs = ["", "gguf"]
 # The `model` feature is the remote catalog with no host, local backend or
 # thread pool; the Cloudflare demo builds it on wasm. Lint that tree so it
 # cannot rot.
-clippy-runs = ["", "gguf", "--no-default-features --features model"]
+clippy-runs = ["", "gguf", "--no-default-features", "--no-default-features --features model"]
 
-[packages.foundation_agent_rpc_dst]
+[packages.foundation_ai_agentrpc_dst]
 # The deterministic simulation tests open no socket, read no real clock and
 # use no SQLite, so they run on Linux, macOS and Windows.
 # The `""` run builds `foundation_ai` with `testing-mock` and no `multi`, so it
@@ -956,6 +956,7 @@ runs = [
     "testing",
     "slave cli testing",
     "cli provider testing",
+    "installer",
     "cloudflare testing",
     "libkrun libkrun-runner testing",
     # The Docker driver and the nested driver tests (features 10 and 11): the
@@ -968,7 +969,7 @@ runs = [
 # Lint each feature tree of this phase: a warning in the CLI, the slave, the
 # provider, the Cloudflare part, the libkrun driver or the Docker driver must
 # fail CI too.
-clippy-runs = ["", "slave cli testing", "cli provider testing", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
+clippy-runs = ["", "slave cli testing", "cli provider testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
 clippy-deny-warnings = true
 # The slave tests are Linux only: "the slave is a Linux guest program". It calls
 # fork, signalfd, mount and the process identifier 1 duties, which no other
@@ -980,8 +981,8 @@ clippy-deny-warnings = true
 # no Firecracker program or no `mkfs.ext4` (issues #994 and #996). Windows keeps
 # the contract, control and CLI runs: the import needs Docker and the image store
 # is Unix only.
-macos-runs = ["", "testing", "cli testing", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli"]
-windows-runs = ["", "testing", "cli testing", "cloudflare testing"]
+macos-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli"]
+windows-runs = ["", "testing", "cli testing", "installer", "cloudflare testing"]
 
 [packages.foundation_event_stream]
 # The shared subscription core is the Cloudflare Worker surface, so it must

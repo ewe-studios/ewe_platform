@@ -82,7 +82,7 @@ impl Harness {
             slave.with_shutdown_exit(driver.substrate());
         }
         let fs = FakeHostFs::new();
-        fs.insert_file("/bin/agent-slave", b"slave");
+        fs.insert_file("/bin/agent_sandbox", b"slave");
         if mkfs.is_some() {
             fs.insert_file("/bin/mkfs.ext4", b"mkfs");
         }
@@ -91,7 +91,7 @@ impl Harness {
         let config = HostConfig {
             state_dir: "/state".into(),
             cache_dir: "/cache".into(),
-            slave_path: Some(PathBuf::from("/bin/agent-slave")),
+            slave_path: Some(PathBuf::from("/bin/agent_sandbox")),
             firecracker_path: None,
             firecracker_net_path: None,
             krun_runner_path: None,
@@ -664,7 +664,7 @@ fn cli_image_parse() {
     use foundation_sandbox::cli::sandbox::{SandboxCli, SandboxCommand};
 
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "image",
         "import",
         "docker:python:3.12-slim",
@@ -692,10 +692,10 @@ fn cli_image_parse() {
     assert_eq!(import.env, vec!["A=1".to_string()]);
 
     for command in [
-        vec!["agent-sandbox", "image", "list"],
-        vec!["agent-sandbox", "image", "rm", "python"],
+        vec!["agent_sandbox", "image", "list"],
+        vec!["agent_sandbox", "image", "rm", "python"],
         vec![
-            "agent-sandbox",
+            "agent_sandbox",
             "run",
             "--image",
             "python",

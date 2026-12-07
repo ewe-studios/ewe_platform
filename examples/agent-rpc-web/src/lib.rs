@@ -12,10 +12,10 @@
 //! `BrowserClient.fromAccessPayload(payload)`, then the async methods. A
 //! dropped call drops the transport stream, which cancels the response.
 
-use foundation_agent_rpc::client::web::WebClient;
-use foundation_agent_rpc::core::model::ModelRequest;
-use foundation_agent_rpc::core::registry::InstanceSpec;
-use foundation_agent_rpc::proto::v1 as pb;
+use foundation_ai_agentrpc::client::web::WebClient;
+use foundation_ai_agentrpc::core::model::ModelRequest;
+use foundation_ai_agentrpc::core::registry::InstanceSpec;
+use foundation_ai_agentrpc::proto::v1 as pb;
 use futures::StreamExt;
 use wasm_bindgen::prelude::*;
 

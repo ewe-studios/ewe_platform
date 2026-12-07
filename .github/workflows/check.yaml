@@ -639,7 +639,7 @@ jobs:
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
       - name: Install the pinned protoc
-        # The build script of foundation_agent_rpc runs protoc. The Linux CI
+        # The build script of foundation_ai_agentrpc runs protoc. The Linux CI
         # image pins 36.2 (ci/platform-images/mise/mise.toml). The hosted
         # macOS and Windows runners have no protoc, so the build failed there
         # (#599). The asset and the checksum are the same as in mise.lock.
@@ -862,7 +862,7 @@ jobs:
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
       - name: Install the pinned protoc
-        # The build script of foundation_agent_rpc runs protoc. The Linux CI
+        # The build script of foundation_ai_agentrpc runs protoc. The Linux CI
         # image pins 36.2 (ci/platform-images/mise/mise.toml). The hosted
         # macOS and Windows runners have no protoc, so the build failed there
         # (#599). The asset and the checksum are the same as in mise.lock.
@@ -1276,7 +1276,7 @@ jobs:
           mise run toolchain:android-build
 
       - name: Install the pinned protoc
-        # The build script of foundation_agent_rpc runs protoc. The Linux CI
+        # The build script of foundation_ai_agentrpc runs protoc. The Linux CI
         # image pins 36.2 (ci/platform-images/mise/mise.toml). The hosted
         # macOS and Windows runners have no protoc, so the build failed there
         # (#599). The asset and the checksum are the same as in mise.lock.

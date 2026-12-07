@@ -1,4 +1,4 @@
-//! The `agent-sandbox` command (feature 06).
+//! The `agent_sandbox` command (feature 06).
 //!
 //! The command is a boundary: it parses arguments, calls one control plane and
 //! copies bytes. It holds no rule about sandboxes (invariant I10). With no
@@ -47,15 +47,14 @@ use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecEvents;
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
-#[cfg(feature = "images")]
 use crate::shared::images::is_image_key;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::listen::ListenAddress;
 #[cfg(all(feature = "artifacts", target_os = "linux"))]
 use crate::shared::spec::GuestArch;
-#[cfg(feature = "images")]
-use crate::shared::spec::ImageRef;
-use crate::shared::spec::{NetworkMode, RootFs, RootMode, SandboxSpec};
+use crate::shared::spec::{
+    ImageRef, KernelSource, NetworkMode, PublishedTcpPort, RootFs, RootMode, SandboxSpec,
+};
 use crate::shared::Secret;
 
 /// A usage error (sysexits.h `EX_USAGE`).
@@ -70,9 +69,9 @@ const CONNECT_ENV: &str = "EWE_SANDBOX_CONNECT";
 /// The environment variable that holds the bearer token.
 const TOKEN_ENV: &str = "EWE_SANDBOX_TOKEN";
 
-/// The `agent-sandbox` program.
+/// The `agent_sandbox` program.
 #[derive(Debug, Parser)]
-#[command(name = "agent-sandbox", about = "Start and use sandboxes")]
+#[command(name = "agent_sandbox", about = "Start and use sandboxes")]
 pub struct SandboxCli {
     /// The sub-command.
     #[command(subcommand)]
@@ -82,6 +81,9 @@ pub struct SandboxCli {
 /// The sub-commands.
 #[derive(Debug, Subcommand)]
 pub enum SandboxCommand {
+    /// Install or check the tools for this host.
+    #[cfg(feature = "installer")]
+    Install(crate::cli::install::InstallArgs),
     /// Create one sandbox, run one command in it and print the output.
     Run(RunArgs),
     /// Serve the control plane on a Unix domain socket or TCP.
@@ -93,7 +95,7 @@ pub enum SandboxCommand {
     /// List the live sandboxes.
     List(ConnectArgs),
     /// Stop one sandbox.
-    Stop(IdArgs),
+    Stop(StopArgs),
     /// Kill one sandbox.
     Kill(IdArgs),
     /// Report what this host can run.
@@ -110,11 +112,20 @@ pub struct SpecArgs {
     #[arg(long)]
     pub driver: Option<String>,
     /// The root file system: a directory, a `.ext4` file or a `.squashfs` file.
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["image", "image_key"])]
     pub rootfs: Option<PathBuf>,
-    /// A container image name.
-    #[arg(long)]
+    /// An image name or a local image tag.
+    #[arg(long, conflicts_with = "image_key")]
     pub image: Option<String>,
+    /// The content key of an image in the control plane image store.
+    #[arg(long)]
+    pub image_key: Option<String>,
+    /// A Linux kernel file on the control plane host.
+    #[arg(long, conflicts_with = "kernel_name")]
+    pub kernel: Option<PathBuf>,
+    /// The name of a pinned Linux kernel.
+    #[arg(long)]
+    pub kernel_name: Option<String>,
     /// The number of virtual CPUs.
     #[arg(long, default_value_t = 1)]
     pub vcpus: u8,
@@ -124,6 +135,12 @@ pub struct SpecArgs {
     /// The network mode: `none` or `host`.
     #[arg(long, default_value = "none")]
     pub network: String,
+    /// The upstream DNS server IP address.
+    #[arg(long, value_name = "IP")]
+    pub dns: Option<std::net::IpAddr>,
+    /// Publish one guest TCP port on the host loopback interface. Repeat for each port.
+    #[arg(long, value_name = "LOOPBACK:HOST_PORT:GUEST_PORT")]
+    pub publish: Vec<String>,
     /// A base environment entry, as `KEY=VALUE`. Repeat it for each entry.
     #[arg(long = "env", value_name = "KEY=VALUE")]
     pub env: Vec<String>,
@@ -202,6 +219,17 @@ pub struct IdArgs {
     pub sandbox_id: String,
 }
 
+/// `stop` options.
+#[derive(Debug, Args)]
+pub struct StopArgs {
+    /// The sandbox to stop.
+    #[command(flatten)]
+    pub target: IdArgs,
+    /// Fail if the substrate does not exit with code zero on its own.
+    #[arg(long)]
+    pub require_clean: bool,
+}
+
 /// `serve`.
 #[derive(Debug, Args)]
 pub struct ServeArgs {
@@ -237,6 +265,8 @@ pub struct ImageArgs {
 #[cfg(feature = "images")]
 #[derive(Debug, Subcommand)]
 pub enum ImageCommand {
+    /// Create a fresh image from a prepared directory.
+    Create(ImageCreateArgs),
     /// Import a Docker image, a tar file or the Alpine archive.
     Import(ImageImportArgs),
     /// List the local images.
@@ -245,6 +275,21 @@ pub enum ImageCommand {
     Rm(ImageRmArgs),
     /// Build an image from a Sandboxfile (feature 14).
     Build(ImageBuildArgs),
+}
+
+/// `image create` options.
+#[cfg(feature = "images")]
+#[derive(Debug, Args)]
+pub struct ImageCreateArgs {
+    /// The directory containing the files to copy into the image.
+    #[arg(long)]
+    pub from_dir: PathBuf,
+    /// The size of the image in mebibytes.
+    #[arg(long, default_value_t = 0)]
+    pub size_mib: u32,
+    /// The optional image tag.
+    #[arg(long)]
+    pub tag: Option<String>,
 }
 
 /// `image import`: one source becomes one sandbox image.
@@ -318,13 +363,27 @@ pub struct ImageBuildArgs {
 pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
     let limits = SandboxLimits::default();
     match cli.command {
+        #[cfg(feature = "installer")]
+        SandboxCommand::Install(args) => {
+            match block_on_future(async move {
+                crate::cli::install::install(foundation_tasks::TaskContext::new(ctx), args).await
+            }) {
+                Ok(()) => 0,
+                Err(error) => {
+                    eprintln!("agent_sandbox install: {error}");
+                    i32::from(error.exit_code())
+                }
+            }
+        }
         SandboxCommand::Run(args) => run_command(ctx, args, limits),
         SandboxCommand::Serve(args) => serve_command(ctx, args, limits),
         SandboxCommand::Create(args) => create_command(ctx, args, limits),
         SandboxCommand::Exec(args) => exec_command(ctx, args, limits),
         SandboxCommand::List(args) => list_command(ctx, args, limits),
-        SandboxCommand::Stop(args) => stop_or_kill(ctx, args, limits, false),
-        SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true),
+        SandboxCommand::Stop(args) => {
+            stop_or_kill(ctx, args.target, limits, false, args.require_clean)
+        }
+        SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true, false),
         SandboxCommand::Doctor(args) => doctor_command(ctx, args),
         #[cfg(feature = "images")]
         SandboxCommand::Image(args) => image_command(ctx, args),
@@ -333,13 +392,13 @@ pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
 
 /// Prints a usage error and returns `EXIT_USAGE`.
 fn usage(message: &str) -> i32 {
-    eprintln!("agent-sandbox: {message}");
+    eprintln!("agent_sandbox: {message}");
     EXIT_USAGE
 }
 
 /// Prints a control-plane failure and returns `EXIT_FAILURE`.
 fn failure(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> i32 {
-    eprintln!("agent-sandbox: {error}");
+    eprintln!("agent_sandbox: {error}");
     EXIT_FAILURE
 }
 
@@ -347,7 +406,12 @@ fn failure(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> i32 {
 fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     let connect = resolve_connect(&args.connect);
     let local = connect.is_none();
-    let provider = match control_plane(&ctx, &args.connect, &limits) {
+    let provider = if local {
+        local_manager(&ctx, None).map(|manager| -> Arc<dyn SandboxProvider> { manager })
+    } else {
+        control_plane(&ctx, &args.connect, &limits)
+    };
+    let provider = match provider {
         Ok(provider) => provider,
         Err(code) => return code,
     };
@@ -362,13 +426,20 @@ fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     } else {
         StdinMode::Null
     };
-    eprintln!("agent-sandbox: creating the sandbox");
+    eprintln!("agent_sandbox: creating the sandbox");
     let sandbox = match wait_create(provider.create_with_progress(spec)) {
         Ok(sandbox) => sandbox,
         Err(error) => return failure(&error),
     };
     let signals = start_signal_task(&ctx);
-    block_on_future(run_events(ctx, sandbox, command, limits, signals))
+    block_on_future(run_events(
+        ctx,
+        sandbox,
+        command,
+        limits,
+        signals,
+        CommandScope::NewSandbox,
+    ))
 }
 
 /// `serve`: bind, serve and stop every sandbox at the end.
@@ -395,17 +466,17 @@ fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     };
     let restore = Arc::clone(&manager);
     if let Err(error) = block_on_future(async move { restore.restore().await }) {
-        eprintln!("agent-sandbox: the restore failed: {error}");
+        eprintln!("agent_sandbox: the restore failed: {error}");
     }
     let shutdown = Arc::new(ShutdownSignal::new());
     let bound = match bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default()) {
         Ok(bound) => bound,
         Err(ServeError::SocketPathTooLong { .. } | ServeError::Unsupported(_)) => {
-            eprintln!("agent-sandbox: {}", serve_error_text(&listen, &args.listen));
+            eprintln!("agent_sandbox: {}", serve_error_text(&listen, &args.listen));
             return EXIT_USAGE;
         }
         Err(error) => {
-            eprintln!("agent-sandbox: {error}");
+            eprintln!("agent_sandbox: {error}");
             return if matches!(error, ServeError::AddressInUse) {
                 EXIT_UNAVAILABLE
             } else {
@@ -414,13 +485,13 @@ fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
         }
     };
     match bound.local_addr() {
-        Some(addr) => eprintln!("agent-sandbox: listening on tcp:{addr}"),
-        None => eprintln!("agent-sandbox: listening on {listen}"),
+        Some(addr) => eprintln!("agent_sandbox: listening on tcp:{addr}"),
+        None => eprintln!("agent_sandbox: listening on {listen}"),
     }
     if let Some(queue) = start_signal_task(&ctx) {
         let shutdown = Arc::clone(&shutdown);
         std::thread::Builder::new()
-            .name("agent-sandbox-signal".to_string())
+            .name("agent_sandbox-signal".to_string())
             .spawn(move || loop {
                 let event = futures::executor::block_on(next_signal(queue.clone()));
                 if matches!(
@@ -510,7 +581,14 @@ fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
         Err(error) => return failure(&error),
     };
     let signals = start_signal_task(&ctx);
-    block_on_future(run_events(ctx, sandbox, command, limits, signals))
+    block_on_future(run_events(
+        ctx,
+        sandbox,
+        command,
+        limits,
+        signals,
+        CommandScope::ExistingSandbox,
+    ))
 }
 
 /// `list`: one line for each live sandbox.
@@ -540,7 +618,13 @@ fn list_command(ctx: Ctx, args: ConnectArgs, limits: SandboxLimits) -> i32 {
 }
 
 /// `stop` and `kill`.
-fn stop_or_kill(ctx: Ctx, args: IdArgs, limits: SandboxLimits, kill: bool) -> i32 {
+fn stop_or_kill(
+    ctx: Ctx,
+    args: IdArgs,
+    limits: SandboxLimits,
+    kill: bool,
+    require_clean: bool,
+) -> i32 {
     if resolve_connect(&args.connect).is_none() {
         let name = if kill { "kill" } else { "stop" };
         return usage(&format!("{name} needs --connect or EWE_SANDBOX_CONNECT"));
@@ -560,6 +644,13 @@ fn stop_or_kill(ctx: Ctx, args: IdArgs, limits: SandboxLimits, kill: bool) -> i3
         block_on_future(async move { actor.stop(id).await })
     };
     match result {
+        Ok(report) if require_clean && (report.killed || report.substrate_exit_code != Some(0)) => {
+            eprintln!(
+                "agent_sandbox: the sandbox did not exit cleanly (forced: {}, exit code: {:?})",
+                report.killed, report.substrate_exit_code
+            );
+            EXIT_FAILURE
+        }
         Ok(_) => 0,
         Err(error) => failure(&error),
     }
@@ -616,6 +707,7 @@ fn state_name(state: crate::shared::control::SandboxState) -> &'static str {
 #[cfg(feature = "images")]
 fn image_command(ctx: Ctx, args: ImageArgs) -> i32 {
     match args.command {
+        ImageCommand::Create(args) => image_create(&ctx, args),
         ImageCommand::Import(args) => image_import(&ctx, args),
         ImageCommand::List => image_list(&ctx),
         ImageCommand::Rm(args) => image_remove(&ctx, &args.image),
@@ -628,6 +720,27 @@ fn image_command(ctx: Ctx, args: ImageArgs) -> i32 {
 fn image_store(ctx: &Ctx) -> Result<ImageStore, i32> {
     let host = SandboxHost::from_ctx(ctx).map_err(|error| failure(&error))?;
     Ok(ImageStore::new(ctx.clone(), host))
+}
+
+/// `image create`: copy a directory into a new image.
+#[cfg(feature = "images")]
+fn image_create(ctx: &Ctx, args: ImageCreateArgs) -> i32 {
+    let store = match image_store(ctx) {
+        Ok(store) => store,
+        Err(code) => return code,
+    };
+    let result = block_on_future(async move {
+        store
+            .create_from_directory(&args.from_dir, args.size_mib, args.tag.as_deref())
+            .await
+    });
+    match result {
+        Ok(image) => {
+            println!("{}", image_ref_text(&image));
+            0
+        }
+        Err(error) => failure(&error),
+    }
 }
 
 /// `image import`: one source becomes one sandbox image.
@@ -702,7 +815,7 @@ fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
         while let Some(event) = stream.next().await {
             match event {
                 ImportEvent::Progress(progress) => {
-                    eprintln!("agent-sandbox: {}", progress_text(&progress));
+                    eprintln!("agent_sandbox: {}", progress_text(&progress));
                 }
                 ImportEvent::Done(result) => return *result,
             }
@@ -714,7 +827,7 @@ fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
             println!("{}", image_ref_text(&report.image));
             if !report.dropped_config.is_empty() {
                 eprintln!(
-                    "agent-sandbox: the configuration fields not used: {}",
+                    "agent_sandbox: the configuration fields not used: {}",
                     report.dropped_config.join(", ")
                 );
             }
@@ -726,7 +839,7 @@ fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
                 && matches!(error.current_context(), SandboxError::Unauthorized)
             {
                 eprintln!(
-                    "agent-sandbox: the Docker configuration names a credential helper, and this command does not run one; pass --username and --password-stdin"
+                    "agent_sandbox: the Docker configuration names a credential helper, and this command does not run one; pass --username and --password-stdin"
                 );
             }
             failure(&error)
@@ -955,22 +1068,22 @@ fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
 #[cfg(feature = "images")]
 fn read_build_file(path: &Path, max_bytes: u64) -> Result<String, i32> {
     let metadata = std::fs::metadata(path).map_err(|error| {
-        eprintln!("agent-sandbox: {}: {error}", path.display());
+        eprintln!("agent_sandbox: {}: {error}", path.display());
         EXIT_FAILURE
     })?;
     if metadata.len() > max_bytes {
         eprintln!(
-            "agent-sandbox: {} is larger than the limit {max_bytes} bytes",
+            "agent_sandbox: {} is larger than the limit {max_bytes} bytes",
             path.display()
         );
         return Err(EXIT_FAILURE);
     }
     let bytes = std::fs::read(path).map_err(|error| {
-        eprintln!("agent-sandbox: {}: {error}", path.display());
+        eprintln!("agent_sandbox: {}: {error}", path.display());
         EXIT_FAILURE
     })?;
     String::from_utf8(bytes).map_err(|_| {
-        eprintln!("agent-sandbox: {} is not valid UTF-8 text", path.display());
+        eprintln!("agent_sandbox: {} is not valid UTF-8 text", path.display());
         EXIT_FAILURE
     })
 }
@@ -1010,7 +1123,7 @@ impl BuildPrinter {
             BuildProgress::StepDone { .. } => self.flush(),
             BuildProgress::Committing => {
                 self.flush();
-                eprintln!("agent-sandbox: committing the image");
+                eprintln!("agent_sandbox: committing the image");
             }
         }
     }
@@ -1193,9 +1306,19 @@ fn local_manager(ctx: &Ctx, order: Option<Vec<DriverId>>) -> Result<Arc<SandboxM
         match id {
             DriverId::Firecracker => {
                 #[cfg(all(feature = "firecracker", target_os = "linux"))]
-                drivers.push(Arc::new(
-                    crate::native::firecracker::driver::FirecrackerDriver::new(),
-                ));
+                {
+                    use crate::native::firecracker::{
+                        driver::FirecrackerDriver, GuestNetworkConfig,
+                    };
+
+                    let mut driver = FirecrackerDriver::new();
+                    if host.config.firecracker_net_path.is_some() {
+                        driver = driver.with_network(
+                            GuestNetworkConfig::default().with_public_tcp_egress(true),
+                        );
+                    }
+                    drivers.push(Arc::new(driver));
+                }
             }
             DriverId::Libkrun => {
                 #[cfg(all(feature = "libkrun", any(target_os = "linux", target_os = "macos")))]
@@ -1295,20 +1418,58 @@ fn parse_env(values: &[String]) -> Result<Vec<(String, String)>, String> {
         .collect()
 }
 
+/// Parses a loopback host address and a guest TCP port.
+fn parse_publish(value: &str) -> Result<PublishedTcpPort, String> {
+    let invalid = || format!("the published port must be LOOPBACK:HOST_PORT:GUEST_PORT: {value}");
+    let (host, guest) = value.rsplit_once(':').ok_or_else(invalid)?;
+    let host: std::net::SocketAddrV4 = host.parse().map_err(|_| invalid())?;
+    let guest_port = guest.parse::<u16>().map_err(|_| invalid())?;
+    if !host.ip().is_loopback() || host.port() == 0 || guest_port == 0 {
+        return Err(invalid());
+    }
+    Ok(PublishedTcpPort { host, guest_port })
+}
+
 /// Builds a sandbox request from the arguments.
 fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i32> {
-    if args.rootfs.is_some() && args.image.is_some() {
-        return Err(usage("--rootfs and --image are alternatives"));
+    if usize::from(args.rootfs.is_some())
+        + usize::from(args.image.is_some())
+        + usize::from(args.image_key.is_some())
+        > 1
+    {
+        return Err(usage("--rootfs, --image and --image-key are alternatives"));
     }
-    let driver = match args.driver.as_deref() {
+    if args.kernel.is_some() && args.kernel_name.is_some() {
+        return Err(usage("--kernel and --kernel-name are alternatives"));
+    }
+    let mut driver = match args.driver.as_deref() {
         Some(value) => match DriverId::from_str(value) {
             Ok(driver) => Some(driver),
             Err(error) => return Err(usage(&error.to_string())),
         },
         None => None,
     };
+    let published_tcp = args
+        .publish
+        .iter()
+        .map(|value| parse_publish(value))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| usage(&error))?;
+    if !published_tcp.is_empty() {
+        if args.network != "host" || driver.is_some_and(|id| id != DriverId::Firecracker) {
+            return Err(usage("--publish requires Firecracker and --network host"));
+        }
+        driver = Some(DriverId::Firecracker);
+    }
     let rootfs = if let Some(path) = &args.rootfs {
         rootfs_from_path(path)?
+    } else if let Some(key) = &args.image_key {
+        if !is_image_key(key) {
+            return Err(usage(
+                "--image-key needs 32 lower-case hexadecimal characters",
+            ));
+        }
+        RootFs::Image(ImageRef::Key(key.clone()))
     } else if let Some(image) = &args.image {
         // A local image tag or key wins over a Docker container image name.
         let reference = local_image_reference(ctx, image, local);
@@ -1324,7 +1485,7 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
         RootFs::SquashfsImage(default_rootfs(ctx)?)
     } else {
         return Err(usage(
-            "run and create with --connect need --rootfs or --image",
+            "run and create with --connect need --rootfs, --image or --image-key",
         ));
     };
     let network = match args.network.as_str() {
@@ -1335,6 +1496,11 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
     let env = parse_env(&args.env).map_err(|error| usage(&error))?;
     let mut spec = SandboxSpec::new(rootfs);
     spec.driver = driver;
+    spec.kernel = args
+        .kernel
+        .clone()
+        .map(KernelSource::Path)
+        .or_else(|| args.kernel_name.clone().map(KernelSource::Named));
     spec.root_mode = if args.read_only {
         RootMode::ReadOnly
     } else {
@@ -1343,6 +1509,10 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
     spec.vcpus = args.vcpus;
     spec.memory_mib = args.memory_mib;
     spec.network = network;
+    if let Some(dns) = args.dns {
+        spec.dns = vec![dns.to_string()];
+    }
+    spec.published_tcp = published_tcp;
     spec.env = env;
     spec.workdir.clone_from(&args.workdir);
     Ok(spec)
@@ -1374,7 +1544,7 @@ fn default_rootfs(ctx: &Ctx) -> Result<PathBuf, i32> {
         host.fs.clone(),
         host.config.cache_dir.clone(),
     ));
-    eprintln!("agent-sandbox: fetching the default kernel and root file system");
+    eprintln!("agent_sandbox: fetching the default kernel and root file system");
     let kernel_store = Arc::clone(&store);
     let arch = GuestArch::host();
     let _kernel = block_on_future(async move { kernel_store.firecracker_kernel(arch).await })
@@ -1400,13 +1570,18 @@ fn wait_create(
     loop {
         match stream.next() {
             Some(ValtronStream::Pending(progress)) => {
-                eprintln!("agent-sandbox: {progress:?}");
+                eprintln!("agent_sandbox: {progress:?}");
             }
             Some(ValtronStream::Next(result)) => return result,
             Some(_) => {}
             None => return Err(SandboxError::StreamLost.into()),
         }
     }
+}
+
+enum CommandScope {
+    NewSandbox,
+    ExistingSandbox,
 }
 
 /// Runs one command and copies its output, with signal handling.
@@ -1416,12 +1591,14 @@ async fn run_events(
     command: Command,
     limits: SandboxLimits,
     signals: Option<foundation_core::valtron::EventQueue<SignalEvent>>,
+    scope: CommandScope,
 ) -> i32 {
+    let owned = matches!(scope, CommandScope::NewSandbox).then_some(&sandbox);
     let mut handle = match sandbox.exec(command).await {
         Ok(handle) => handle,
         Err(error) => {
-            let _ = sandbox.kill().await;
-            eprintln!("agent-sandbox: {error}");
+            kill_owned_sandbox(owned).await;
+            eprintln!("agent_sandbox: {error}");
             return EXIT_FAILURE;
         }
     };
@@ -1438,26 +1615,28 @@ async fn run_events(
             Next::Event(Some(Ok(ExecEvent::Stdout(data)))) => write_stdout(&data),
             Next::Event(Some(Ok(ExecEvent::Stderr(data)))) => write_stderr(&data),
             Next::Event(Some(Ok(ExecEvent::Exit(status)))) => {
-                if let Err(error) = sandbox.stop().await {
-                    eprintln!("agent-sandbox: the stop failed: {error}");
-                    return EXIT_FAILURE;
+                if let Some(sandbox) = owned {
+                    if let Err(error) = sandbox.stop().await {
+                        eprintln!("agent_sandbox: the stop failed: {error}");
+                        return EXIT_FAILURE;
+                    }
                 }
                 return exit_code(status);
             }
             Next::Event(Some(Err(error))) => {
-                let _ = sandbox.kill().await;
-                eprintln!("agent-sandbox: {error}");
+                kill_owned_sandbox(owned).await;
+                eprintln!("agent_sandbox: {error}");
                 return EXIT_FAILURE;
             }
             Next::Event(None) => {
-                let _ = sandbox.kill().await;
-                eprintln!("agent-sandbox: the event stream ended without an exit");
+                kill_owned_sandbox(owned).await;
+                eprintln!("agent_sandbox: the event stream ended without an exit");
                 return EXIT_FAILURE;
             }
             Next::Signal(event) => {
                 return interrupted(
                     &ctx,
-                    &sandbox,
+                    owned,
                     &handle,
                     &mut events,
                     signals.as_ref(),
@@ -1470,10 +1649,19 @@ async fn run_events(
     }
 }
 
+/// Kills a sandbox only when this invocation created it.
+async fn kill_owned_sandbox(owned: Option<&SandboxHandle>) {
+    if let Some(sandbox) = owned {
+        if let Err(error) = sandbox.kill().await {
+            eprintln!("agent_sandbox: the sandbox kill failed: {error}");
+        }
+    }
+}
+
 /// Copies the standard input of the program to its input writer.
 fn spawn_input(stdin: crate::shared::handles::ExecStdin) {
     let _ = std::thread::Builder::new()
-        .name("agent-sandbox-stdin".to_string())
+        .name("agent_sandbox-stdin".to_string())
         .spawn(move || {
             let mut input = std::io::stdin();
             let mut buffer = vec![0_u8; 64 * 1024];
@@ -1497,10 +1685,10 @@ fn spawn_input(stdin: crate::shared::handles::ExecStdin) {
         });
 }
 
-/// Handles the first SIGINT or SIGTERM of a run.
+/// Handles a signal for one command.
 async fn interrupted(
     ctx: &Ctx,
-    sandbox: &SandboxHandle,
+    owned: Option<&SandboxHandle>,
     handle: &crate::shared::handles::ExecHandle,
     events: &mut ExecEvents,
     signals: Option<&foundation_core::valtron::EventQueue<SignalEvent>>,
@@ -1509,8 +1697,8 @@ async fn interrupted(
 ) -> i32 {
     let original = event.kind;
     if let Err(error) = handle.signal(15).await {
-        let _ = sandbox.kill().await;
-        eprintln!("agent-sandbox: the signal failed: {error}");
+        kill_owned_sandbox(owned).await;
+        eprintln!("agent_sandbox: the signal failed: {error}");
         return EXIT_FAILURE;
     }
     let deadline = ctx
@@ -1531,29 +1719,46 @@ async fn interrupted(
             Timed::Event(Some(Ok(ExecEvent::Stdout(data)))) => write_stdout(&data),
             Timed::Event(Some(Ok(ExecEvent::Stderr(data)))) => write_stderr(&data),
             Timed::Event(Some(Ok(ExecEvent::Exit(_)))) => {
-                let _ = sandbox.stop().await;
+                if let Some(sandbox) = owned {
+                    if let Err(error) = sandbox.stop().await {
+                        eprintln!("agent_sandbox: the stop failed: {error}");
+                        return EXIT_FAILURE;
+                    }
+                }
                 return interrupted_code(original);
             }
             Timed::Event(Some(Err(error))) => {
-                let _ = sandbox.kill().await;
-                eprintln!("agent-sandbox: {error}");
+                kill_owned_sandbox(owned).await;
+                eprintln!("agent_sandbox: {error}");
                 return EXIT_FAILURE;
             }
             Timed::Event(None) => {
-                let _ = sandbox.kill().await;
+                kill_owned_sandbox(owned).await;
                 return interrupted_code(original);
             }
             Timed::Signal => {
-                eprintln!("agent-sandbox: a second signal; killing the sandbox");
-                let _ = sandbox.kill().await;
+                eprintln!("agent_sandbox: a second signal; forcing shutdown");
+                force_command_shutdown(owned, handle).await;
                 return EXIT_FAILURE;
             }
             Timed::Timeout => {
-                eprintln!("agent-sandbox: the program did not stop; killing the sandbox");
-                let _ = sandbox.kill().await;
+                eprintln!("agent_sandbox: the program did not stop; forcing shutdown");
+                force_command_shutdown(owned, handle).await;
                 return interrupted_code(original);
             }
         }
+    }
+}
+
+/// Forces the process to exit without stopping a sandbox this command opened.
+async fn force_command_shutdown(
+    owned: Option<&SandboxHandle>,
+    handle: &crate::shared::handles::ExecHandle,
+) {
+    if owned.is_some() {
+        kill_owned_sandbox(owned).await;
+    } else if let Err(error) = handle.signal(9).await {
+        eprintln!("agent_sandbox: the program kill failed: {error}");
     }
 }
 
@@ -1687,7 +1892,7 @@ fn start_signal_task(ctx: &Ctx) -> Option<foundation_core::valtron::EventQueue<S
             Some(bus.subscribe_events())
         }
         Err(error) => {
-            eprintln!("agent-sandbox: the signal handlers are not available: {error}");
+            eprintln!("agent_sandbox: the signal handlers are not available: {error}");
             None
         }
     }

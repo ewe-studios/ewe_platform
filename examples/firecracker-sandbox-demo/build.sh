@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Build the sandbox programs, a new guest image, and the guest kernel.
+set -euo pipefail
+
+demo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(cd -- "$demo_dir/../.." && pwd)
+source "$demo_dir/demo.conf"
+if [[ $# -ne 1 || $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
+    echo "Usage on x86-64 Linux: $0 ARTIFACT_DIRECTORY" >&2
+    exit 2
+fi
+mkdir -p -- "$1"
+out=$(cd -- "$1" && pwd)
+if [[ -n $(find "$out" -mindepth 1 -maxdepth 1 -print -quit) ]]; then
+    echo "The artifact directory must be empty: $out" >&2
+    exit 2
+fi
+
+work=$(mktemp -d /tmp/ewe-fc-build.XXXXXX)
+cleanup() {
+    local status=$?
+    trap - EXIT
+    if ! sudo rm -rf --one-file-system -- "$work"; then
+        status=1
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+
+cd -- "$repo"
+rustup target add x86_64-unknown-linux-musl
+cargo build --locked -p foundation_sandbox --profile uat --features "cli images installer" --bin agent_sandbox
+RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+    cargo build --locked -p foundation_sandbox --profile agent \
+    --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent_sandbox
+cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+install -m 0755 "$cargo_target/uat/agent_sandbox" "$out/agent_sandbox"
+install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent_sandbox" "$out/agent_sandbox-x86_64"
+
+file "$out/agent_sandbox-x86_64"
+program_headers=$(readelf -l "$out/agent_sandbox-x86_64")
+if [[ "$program_headers" == *INTERP* ]]; then
+    printf 'The guest program must be a static Linux executable.\n' >&2
+    exit 1
+fi
+
+build_guest_artifacts() {
+    guest_root="$work/root"
+    mkdir -- "$guest_root"
+    test -z "$(find "$guest_root" -mindepth 1 -maxdepth 1 -print -quit)"
+    printf 'Guest staging starts with an empty directory.\n'
+    sudo debootstrap --variant=minbase --include=python3,ca-certificates \
+        --keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg \
+        "$DEMO_UBUNTU_SUITE" "$guest_root" "$DEMO_UBUNTU_MIRROR"
+    sudo install -d -m 0755 "$guest_root/opt/firecracker-demo"
+    sudo install -m 0644 "$demo_dir/server.py" "$demo_dir/check_internet.py" "$guest_root/opt/firecracker-demo/"
+    sudo chroot "$guest_root" /usr/bin/dpkg-query -W python3 ca-certificates
+    sudo chroot "$guest_root" /usr/bin/python3 --version
+    sudo test -s "$guest_root/etc/ssl/certs/ca-certificates.crt"
+    python_path=$(sudo chroot "$guest_root" /usr/bin/readlink -f /usr/bin/python3)
+
+    # The formatter reads the staged package files with their original permissions.
+    # The generated image moves to the artifact directory before the staging tree goes.
+    cache="$work/cache"
+    image_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$cache" "$out/agent_sandbox" image create \
+        --from-dir "$guest_root" --size-mib "$DEMO_IMAGE_SIZE_MIB")
+    [[ "$image_key" =~ ^[a-f0-9]{32}$ ]]
+    printf 'agent_sandbox image create stored %s.\n' "$image_key"
+    sudo cp --sparse=always -- "$cache/images/store/$image_key/rootfs.ext4" "$out/rootfs.ext4"
+    sudo chown "$(id -u):$(id -g)" "$out/rootfs.ext4"
+    image_bytes=$(stat -c '%s' "$out/rootfs.ext4")
+    test "$image_bytes" -eq "$((DEMO_IMAGE_SIZE_MIB * 1024 * 1024))"
+    printf 'Saved ext4 image size is %s bytes.\n' "$image_bytes"
+    debugfs -R "stat $python_path" "$out/rootfs.ext4" | grep -F 'Inode:'
+    debugfs -R 'stat /etc/ssl/certs/ca-certificates.crt' "$out/rootfs.ext4" | grep -F 'Inode:'
+    debugfs -R 'cat /opt/firecracker-demo/server.py' "$out/rootfs.ext4" | cmp - "$demo_dir/server.py"
+    printf 'The ext4 image contains the Python binary, certificate bundle, and service source.\n'
+
+    "$demo_dir/kernel/build.sh" "$out"
+}
+
+if [[ -n "${EWE_DEMO_REUSE_GUESTS:-}" ]]; then
+    prior=$(cd -- "$EWE_DEMO_REUSE_GUESTS" && pwd)
+    (cd -- "$prior" && sha256sum --strict --check SHA256SUMS)
+    for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do
+        cp --sparse=always -- "$prior/$file" "$out/$file"
+    done
+    printf 'Reused the verified guest image and kernel. The host and guest programs are new.\n'
+else
+    build_guest_artifacts
+fi
+
+(
+    cd -- "$out"
+    sha256sum agent_sandbox agent_sandbox-x86_64 rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
+    sha256sum --strict --check SHA256SUMS
+)

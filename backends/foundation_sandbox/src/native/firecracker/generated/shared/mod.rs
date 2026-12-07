@@ -20,14 +20,6 @@ use serde::{Deserialize, Serialize};
 // SHARED RESOURCE TYPES
 // =============================================================================
 
-/// `UnplugParams` type.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct UnplugParams {
-    /// `force` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub force: Option<bool>,
-}
-
 // =============================================================================
 // SHARED SHAPES
 // =============================================================================
@@ -84,23 +76,6 @@ pub struct BlockSizeMibSlotSizeMibTotalSizeMibObject {
 
 /// A shape 2 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct BlockTopologyShape {
-    /// `alignment_offset` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub alignment_offset: Option<i64>,
-    /// `min_io_size` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub min_io_size: Option<i64>,
-    /// `opt_io_size` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub opt_io_size: Option<i64>,
-    /// `physical_block_exp` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub physical_block_exp: Option<i64>,
-}
-
-/// A shape 2 generated types share.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct BootArgsInitrdPathKernelImagePathObject {
     /// `boot_args` property.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -112,24 +87,11 @@ pub struct BootArgsInitrdPathKernelImagePathObject {
     pub kernel_image_path: String,
 }
 
-/// A shape 2 generated types share.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct EmitIdMetricsPathPropertiesObject {
-    /// `emit_id` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub emit_id: Option<bool>,
-    /// `metrics_path` property.
-    pub metrics_path: String,
-    /// `properties` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub properties: Option<serde_json::Value>,
-}
-
-/// A shape 11 generated types share.
+/// A shape 10 generated types share.
 #[derive(Debug, Clone, Default, Serialize, JsonHash)]
 pub struct EmptyArgs {}
 
-/// A shape 21 generated types share.
+/// A shape 20 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct FaultMessageObject {
     /// `fault_message` property.
@@ -139,16 +101,24 @@ pub struct FaultMessageObject {
 
 /// A shape 2 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct MemSizeMibParentNumaVcpuCountObject {
-    /// `mem_size_mib` property.
-    pub mem_size_mib: i64,
-    /// `parent_numa` property.
-    pub parent_numa: i64,
-    /// `vcpu_count` property.
-    pub vcpu_count: i64,
+pub struct GuestCidUdsPathVsockIdObject {
+    /// `guest_cid` property.
+    pub guest_cid: i64,
+    /// `uds_path` property.
+    pub uds_path: String,
+    /// `vsock_id` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vsock_id: Option<String>,
 }
 
-/// A shape 6 generated types share.
+/// A shape 2 generated types share.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct MetricsPathObject {
+    /// `metrics_path` property.
+    pub metrics_path: String,
+}
+
+/// A shape 4 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct OneTimeBurstRefillTimeSizeObject {
     /// `one_time_burst` property.
@@ -162,15 +132,15 @@ pub struct OneTimeBurstRefillTimeSizeObject {
 
 /// A shape 2 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct VsockShape {
-    /// `dmb_size_mib` property.
+pub struct PmemShape {
+    /// `id` property.
+    pub id: String,
+    /// `path_on_host` property.
+    pub path_on_host: String,
+    /// `read_only` property.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub dmb_size_mib: Option<i64>,
-    /// `guest_cid` property.
-    pub guest_cid: i64,
-    /// `uds_path` property.
-    pub uds_path: String,
-    /// `vsock_id` property.
+    pub read_only: Option<bool>,
+    /// `root_device` property.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub vsock_id: Option<String>,
+    pub root_device: Option<bool>,
 }

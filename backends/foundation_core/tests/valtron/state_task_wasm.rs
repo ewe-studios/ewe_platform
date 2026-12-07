@@ -419,10 +419,7 @@ fn async_transition_owns_ctx_across_await() {
 
 /// Reads the engine-seeded value through a borrowed `ctx` after an `.await`.
 #[task]
-async fn async_read_seeded_ctx_ref(
-    ctx: &Ctx,
-    state: Once,
-) -> Option<(Once, TaskStatus<u32, ()>)> {
+async fn async_read_seeded_ctx_ref(ctx: &Ctx, state: Once) -> Option<(Once, TaskStatus<u32, ()>)> {
     match state {
         Once::Done => None,
         Once::Go => {

@@ -2735,7 +2735,7 @@ impl FakeProcessSpawner {
 
     /// Makes a child of `program` write `text` and exit with code 0 at once.
     ///
-    /// The host probe runs `codesign`, `sysctl` and `sandbox-krun --probe`.
+    /// The host probe runs `codesign`, `sysctl` and `agent_sandbox krun --probe`.
     /// The runner itself has a different argument list, so this rule does not
     /// hide a scripted runner exit.
     pub fn with_program_output(&self, fs: FakeHostFs, program: &str, text: &str) {
@@ -2835,12 +2835,12 @@ impl crate::shared::host::ProcessSpawner for FakeProcessSpawner {
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or("");
-        let is_probe =
-            program == "sandbox-krun" && spec.args.first().is_some_and(|arg| arg == "--probe");
+        let is_runner = spec.args.first().is_some_and(|arg| arg == "krun");
+        let is_probe = spec.args.get(1).is_some_and(|arg| arg == "--probe");
         let scripted = state
             .program_outputs
             .get(program)
-            .filter(|_| is_probe || program != "sandbox-krun")
+            .filter(|_| is_probe || !is_runner)
             .cloned();
         if let Some((text, fs)) = scripted {
             let _ = fs.write(&spec.stdout, text.as_bytes());

@@ -31,35 +31,40 @@
 //! ```
 
 fn main() {
-    read_min_firecracker_version();
+    configure_firecracker_release();
+    println!("cargo:rustc-check-cfg=cfg(sandbox_embedded_guest)");
+    #[cfg(feature = "installer")]
+    configure_embedded_guest();
     #[cfg(feature = "firecracker")]
     generate();
 }
 
-/// Reads the lowest accepted Firecracker version from `ci/sandbox.toml`.
-///
-/// The probe compares the version of the real program with this value. The file
-/// is not published to crates.io, so a packaged build has no value and accepts
-/// every version; the API fields that the driver sends are old and stable.
-fn read_min_firecracker_version() {
-    use std::path::Path;
+/// Read a value from the release manifest shipped with the crate.
+fn firecracker_pin(name: &str) -> &'static str {
+    include_str!("specs/firecracker-release.toml")
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .find(|(key, _)| key.trim() == name)
+        .map(|(_, value)| value.trim().trim_matches('"'))
+        .unwrap_or_else(|| panic!("missing Firecracker release value: {name}"))
+}
 
-    let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
-    let path = Path::new(&manifest).join("../../ci/sandbox.toml");
-    println!("cargo:rerun-if-changed={}", path.display());
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return;
-    };
-    for line in text.lines() {
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        if key.trim() != "min_firecracker_version" {
-            continue;
-        }
-        let value = value.trim().trim_matches('"');
-        println!("cargo:rustc-env=FOUNDATION_SANDBOX_MIN_FIRECRACKER_VERSION={value}");
-        return;
+fn configure_firecracker_release() {
+    println!("cargo:rerun-if-changed=specs/firecracker-release.toml");
+    let minimum = firecracker_pin("min_firecracker_version");
+    println!("cargo:rustc-env=FOUNDATION_SANDBOX_MIN_FIRECRACKER_VERSION={minimum}");
+
+    #[cfg(feature = "installer")]
+    for key in [
+        "firecracker_version",
+        "firecracker_x86_64_sha256",
+        "firecracker_x86_64_executable_sha256",
+        "firecracker_aarch64_sha256",
+        "firecracker_aarch64_executable_sha256",
+    ] {
+        let name = key.to_ascii_uppercase();
+        let value = firecracker_pin(key);
+        println!("cargo:rustc-env=FOUNDATION_SANDBOX_{name}={value}");
     }
 }
 
@@ -88,7 +93,7 @@ fn generate() {
     let codegen = foundation_codegentools::generate()
         .provider("firecracker")
         .spec(&spec)
-        .spec_version("1.19.0-dev")
+        .spec_version(firecracker_pin("firecracker_version"))
         // The output root is the crate, so the generator finds this crate's
         // Cargo.toml. The provider directory is the module beside the client.
         .output_dir(manifest)
@@ -119,4 +124,27 @@ fn generate() {
         }
         Err(error) => panic!("{error}"),
     }
+}
+
+/// Select the optional Linux guest that the release build supplies.
+#[cfg(feature = "installer")]
+fn configure_embedded_guest() {
+    println!("cargo:rerun-if-env-changed=FOUNDATION_SANDBOX_EMBED_GUEST");
+    println!("cargo:rerun-if-env-changed=FOUNDATION_SANDBOX_GUEST_SHA256");
+    let Some(path) = std::env::var_os("FOUNDATION_SANDBOX_EMBED_GUEST") else {
+        return;
+    };
+    let path = std::path::PathBuf::from(path);
+    assert!(
+        path.is_absolute() && path.is_file(),
+        "the bundled Linux guest must be an absolute file path"
+    );
+    let digest = std::env::var("FOUNDATION_SANDBOX_GUEST_SHA256")
+        .expect("the bundled Linux guest needs a SHA-256 digest");
+    assert!(
+        digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "expected a 64-digit SHA-256 digest"
+    );
+    println!("cargo:rerun-if-changed={}", path.display());
+    println!("cargo:rustc-cfg=sandbox_embedded_guest");
 }

@@ -1,7 +1,7 @@
 //! The Docker driver (feature 10).
 //!
 //! One sandbox is one Docker container. The driver starts it from any image,
-//! puts `agent-slave` into it, and gives the control plane the endpoint of the
+//! puts `agent_sandbox slave` into it, and gives the control plane the endpoint of the
 //! slave (section 6.3). A container is a weaker boundary than a micro virtual
 //! machine (VM); feature 11 adds VMs inside the container.
 //!
@@ -57,7 +57,7 @@ use crate::shared::BoxFuture;
 pub const SLAVE_PORT: u16 = 1024;
 
 /// The path of the slave in the container.
-pub const SLAVE_FILE: &str = "/.ewe/agent-slave";
+pub const SLAVE_FILE: &str = "/.ewe/agent_sandbox";
 
 /// The path of the slave socket in the container, under the bind mount.
 pub const SLAVE_SOCKET: &str = "/.ewe/run/slave.sock";
@@ -196,6 +196,7 @@ pub fn slave_command_for(link: DockerLink, control: bool) -> Vec<String> {
     let mut command = match link {
         DockerLink::Unix => vec![
             SLAVE_FILE.to_string(),
+            "slave".to_string(),
             "--listen".to_string(),
             format!("unix:{SLAVE_SOCKET}"),
             // The slave runs as root in the container and the control plane on
@@ -205,6 +206,7 @@ pub fn slave_command_for(link: DockerLink, control: bool) -> Vec<String> {
         ],
         DockerLink::Tcp => vec![
             SLAVE_FILE.to_string(),
+            "slave".to_string(),
             "--listen".to_string(),
             format!("tcp:0.0.0.0:{SLAVE_PORT}"),
         ],
@@ -1189,10 +1191,10 @@ fn resolve_slave(host: &SandboxHost, arch: GuestArch) -> SandboxResult<PathBuf> 
             .slave_path
             .as_ref()
             .ok_or_else(|| SandboxError::BinaryNotFound {
-                name: "agent-slave".to_string(),
+                name: "agent_sandbox guest".to_string(),
             })?;
     if let Some(parent) = configured.parent() {
-        let candidate = parent.join(format!("agent-slave-{}", arch.as_str()));
+        let candidate = parent.join(format!("agent_sandbox-{}", arch.as_str()));
         if host.fs.exists(&candidate) {
             return Ok(candidate);
         }
@@ -1215,7 +1217,7 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
     let nested = plan.spec.nested_host;
     let (entrypoint, cmd) = match plan.config.slave_mode {
         SlaveMode::Main => (
-            Some(slave_command_for(plan.config.link, nested)),
+            Some(slave_command_for(plan.config.link, plan.spec.nested_host)),
             Some(Vec::new()),
         ),
         // Sidecar: the image keeps its own entry point and command.

@@ -4,6 +4,7 @@
 //! virtual machine. The tests run on Linux and macOS.
 
 use std::io::{Read, Write};
+use std::os::fd::AsRawFd as _;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "linux")]
@@ -94,6 +95,29 @@ fn spawn_env_is_empty() {
     assert!(!output.contains("HOME="), "the host environment is cleared");
     assert!(!output.contains("PATH="), "the host environment is cleared");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn spawn_inherits_a_descriptor_mapped_to_itself() {
+    let dir = std::env::temp_dir().join(format!("ewe-nh-same-descriptor-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create the test directory");
+    let input = dir.join("input");
+    std::fs::write(&input, "inherited").expect("write the descriptor fixture");
+    let file = std::fs::File::open(input).expect("open the fixture with close-on-exec");
+    let fd = file.as_raw_fd();
+    let path = format!("/dev/fd/{fd}");
+    let mut child_spec = spec("/bin/cat", &[&path], &dir);
+    child_spec.extra_fds.push((fd, file.into()));
+
+    let spawner = NativeProcessSpawner::new();
+    let child = spawner.spawn(child_spec).expect("start the child");
+    let exit = crate::pool::block_on(child.wait()).expect("wait for the child");
+    let stdout = std::fs::read_to_string(dir.join("out.log")).expect("read the output");
+    let stderr = std::fs::read_to_string(dir.join("err.log")).expect("read the error log");
+    std::fs::remove_dir_all(dir).expect("remove the test directory");
+
+    assert_eq!(exit.code, Some(0), "{stderr}");
+    assert_eq!(stdout, "inherited");
 }
 
 #[test]
@@ -459,24 +483,19 @@ fn discover_order() {
     assert_eq!(
         config.slave_path,
         Some(PathBuf::from(format!(
-            "/exe/agent-slave-{}",
+            "/exe/agent_sandbox-{}",
             foundation_sandbox::shared::spec::GuestArch::host().as_str()
         )))
     );
     assert_eq!(config.firecracker_path, None);
-    assert_eq!(
-        config.krun_runner_path,
-        Some(PathBuf::from("/exe/sandbox-krun"))
-    );
+    assert_eq!(config.krun_runner_path, None);
     assert_eq!(config.libkrun_path, None);
-    assert_eq!(
-        config.driver_order,
-        vec![
-            foundation_sandbox::shared::ids::DriverId::Firecracker,
-            foundation_sandbox::shared::ids::DriverId::Libkrun,
-            foundation_sandbox::shared::ids::DriverId::Docker
-        ]
-    );
+    let preferred = if cfg!(target_os = "macos") {
+        foundation_sandbox::shared::ids::DriverId::Libkrun
+    } else {
+        foundation_sandbox::shared::ids::DriverId::Firecracker
+    };
+    assert_eq!(config.driver_order.first(), Some(&preferred));
 
     // The last source of the state and cache directories.
     let bare = |name: &str| -> Option<String> {
@@ -493,6 +512,59 @@ fn discover_order() {
         PathBuf::from("/home/tester/.cache/ewe-sandbox")
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn discover_uses_native_and_static_guest_programs_separately() {
+    use foundation_sandbox::shared::ids::DriverId;
+    use foundation_sandbox::shared::spec::GuestArch;
+
+    let dir = temp_dir("discover-unified");
+    let native = dir.join("agent_sandbox");
+    let guest = dir.join(format!("agent_sandbox-{}", GuestArch::host().as_str()));
+    std::fs::write(&native, b"host").expect("the native artifact");
+    std::fs::write(&guest, b"guest").expect("the guest artifact");
+    let config = HostConfig::discover(|_| None, &dir);
+    assert_eq!(config.slave_path.as_ref(), Some(&guest));
+    #[cfg(all(feature = "firecracker", target_os = "linux"))]
+    assert_eq!(config.firecracker_net_path.as_ref(), Some(&native));
+    #[cfg(feature = "libkrun-runner")]
+    assert_eq!(config.krun_runner_path.as_ref(), Some(&native));
+    let config = HostConfig::discover(
+        |name| match name {
+            "EWE_SANDBOX_DRIVERS" => Some("krun,firecracker".to_string()),
+            "EWE_SANDBOX_SLAVE" => Some("custom-agent".to_string()),
+            _ => None,
+        },
+        &dir,
+    );
+    assert_eq!(config.slave_path, Some(PathBuf::from("custom-agent")));
+    assert_eq!(
+        config.driver_order,
+        vec![DriverId::Libkrun, DriverId::Firecracker]
+    );
+    std::fs::remove_dir_all(dir).expect("remove the artifact directory");
+}
+
+#[test]
+fn discover_finds_installed_guest_and_firecracker() {
+    use foundation_sandbox::shared::host::{managed_firecracker, managed_guest};
+    use foundation_sandbox::shared::spec::GuestArch;
+
+    let dir = temp_dir("discover-managed");
+    let guest = managed_guest(&dir, GuestArch::host());
+    let firecracker = managed_firecracker(&dir);
+    std::fs::create_dir_all(guest.parent().expect("guest directory"))
+        .expect("the managed artifact directory");
+    std::fs::write(&guest, b"guest").expect("the installed guest");
+    std::fs::write(&firecracker, b"firecracker").expect("the installed Firecracker");
+    let config = HostConfig::discover(
+        |name| (name == "EWE_SANDBOX_CACHE_DIR").then(|| dir.display().to_string()),
+        &dir,
+    );
+    assert_eq!(config.slave_path.as_ref(), Some(&guest));
+    assert_eq!(config.firecracker_path.as_ref(), Some(&firecracker));
+    std::fs::remove_dir_all(dir).expect("remove the managed artifact directory");
 }
 
 mod record;

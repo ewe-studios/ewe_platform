@@ -1,6 +1,6 @@
 //! The slave connector of a Durable Object (DO) service binding.
 //!
-//! A model slave (decision D16) lives in a second DO. A Worker reaches it
+//! A slave may live in a second Durable Object. A Worker reaches it
 //! through a service binding. The call uses the same `NetClient` abstraction as
 //! a container port, so the control-plane core does not change: this connector
 //! answers a [`PortSource`] that forwards to the binding.

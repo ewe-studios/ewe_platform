@@ -3,13 +3,10 @@
 use std::sync::Arc;
 
 use foundation_core::valtron::Stream;
-use foundation_sandbox::shared::cloudflare::driver::{
-    CloudflareContainerDriver, CloudflareDoDriver,
-};
+use foundation_sandbox::shared::cloudflare::driver::CloudflareContainerDriver;
 use foundation_sandbox::shared::cloudflare::transport::PortConnector;
 use foundation_sandbox::shared::cloudflare::{
-    port_error_from_text, port_fetch_error, CloudflareConfig, ContainerApi, ModelBackend,
-    ModelConfig, PortError,
+    port_error_from_text, port_fetch_error, CloudflareConfig, ContainerApi, PortError,
 };
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::SandboxState;
@@ -100,7 +97,8 @@ fn create_starts_container() {
     assert_eq!(
         options.entrypoint,
         vec![
-            "/usr/local/bin/agent-slave".to_string(),
+            "/usr/local/bin/agent_sandbox".to_string(),
+            "slave".to_string(),
             "--listen".to_string(),
             "tcp:0.0.0.0:1024".to_string(),
         ]
@@ -352,76 +350,6 @@ fn attach_starts_a_slept_container() {
     // A Ready record keeps its sandbox: attach starts the slept container.
     assert!(attached.is_some());
     assert_eq!(h.container.start_count(), 1);
-}
-
-#[test]
-fn do_driver_launch() {
-    let h = Harness::new(10, true, false);
-    let config = CloudflareConfig::new().with_model(Some(ModelConfig::new().with_backend(Some(
-        ModelBackend::CloudflareAi {
-            model: "test".to_string(),
-        },
-    ))));
-    let driver = CloudflareDoDriver::new(&config);
-    let (progresses, result) = launch_result(&driver, &h, spec());
-    let substrate = result.expect("a result").expect("the launch works");
-    assert_eq!(
-        substrate.endpoint,
-        SlaveEndpoint::CloudflareDo {
-            binding: "SLAVE".to_string(),
-            name: h.id(),
-        }
-    );
-    assert_eq!(substrate.root.source, RootSource::Plain);
-    assert_eq!(substrate.root.mode, RootMode::Overlay);
-    assert_eq!(h.container.start_count(), 0);
-    assert_ne!(progresses.len(), 0);
-}
-
-#[test]
-fn do_driver_attach() {
-    let h = Harness::new(11, true, false);
-    let config = CloudflareConfig::new().with_model(Some(ModelConfig::new().with_backend(Some(
-        ModelBackend::CloudflareAi {
-            model: "test".to_string(),
-        },
-    ))));
-    let driver = CloudflareDoDriver::new(&config);
-    let mut record = stored_ready(&h, SandboxState::Ready);
-    record.driver = DriverId::CloudflareDo;
-    record.endpoint = Some(SlaveEndpoint::CloudflareDo {
-        binding: "SLAVE".to_string(),
-        name: h.id(),
-    });
-    let attached = block_on(driver.attach(h.ctx.clone(), &record))
-        .expect("attach")
-        .expect("the record is attachable");
-    assert_eq!(attached.endpoint, record.endpoint.expect("endpoint"));
-    assert!(attached.handle.container().is_none());
-    assert!(driver.containers().is_none());
-}
-
-#[test]
-fn do_driver_no_container_control() {
-    let h = Harness::new(12, true, false);
-    let config = CloudflareConfig::new();
-    let driver = CloudflareDoDriver::new(&config);
-    let (_, result) = launch_result(&driver, &h, spec());
-    let error = support::error_of(result.expect("a result"), "there is no backend");
-    assert!(matches!(error, SandboxError::UnsupportedCapability { .. }));
-    assert!(driver.containers().is_none());
-}
-
-/// The configuration of one sandbox Durable Object carries the model values of
-/// the Worker, so a model spec reaches the model driver (issue #1142).
-#[test]
-fn sandbox_config_carries_the_model() {
-    let model = ModelConfig::new().with_backend(Some(ModelBackend::CloudflareAi {
-        model: "test".to_string(),
-    }));
-    let config = CloudflareConfig::for_sandbox("abc", model.clone());
-    assert_eq!(config.name, "abc");
-    assert_eq!(config.model, Some(model));
 }
 
 /// A cleanup must not ask a container that is already gone whether it runs.

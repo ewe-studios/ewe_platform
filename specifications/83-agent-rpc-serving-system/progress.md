@@ -272,3 +272,34 @@ the fired flag, so a fire cannot drain an empty list after the check. The crate 
 test-only `loom` feature and the `turn_shutdown_loom_tests` model. That model failed on
 the old order and passes on the fix. `native_shutdown_tests` gains a register-then-fire
 handshake case. The red test is commit `9db70f6bf`; the fix follows it.
+
+## Feature 08 native key checks
+
+- The native restart repair uses the configured key store after migration.
+  The Linux process test checks the certificate authority, server public key, and an enrolled client.
+  It accepts the old unused token and rejects a spent token and a wrong encryption key.
+  [Linux runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
+  [Startup issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
+- The signing rotation check follows this repair. Verify old and new secrets after restart.
+  [Rotation issue](https://github.com/ewe-studios/ewe_platform/issues/1589)
+
+## Closure evidence for pull request #1567
+
+Issue 908 closes the real-registry deterministic simulation work. Issue 1048
+closes the workspace isolation defect. Issue 1051 closes history archive sealing.
+[Registry issue](https://github.com/ewe-studios/ewe_platform/issues/908)
+[Isolation issue](https://github.com/ewe-studios/ewe_platform/issues/1048)
+[Archive issue](https://github.com/ewe-studios/ewe_platform/issues/1051)
+
+The native restart test passes with migrated keys on Linux and macOS.
+The current deployed Worker needs an end-to-end run.
+[Linux restart proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
+[macOS restart proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614)
+
+## 2026-12-08 Native signing key rotation
+
+The native host loads the active signing key and the public verification keys from earlier store records.
+The [Linux regression](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) starts a service, migrates and rotates its key, then restarts the host.
+It checks previous and active enrollment and access credentials, key identifiers, expiry, and the operator's explicit key.
+The same test fails at previous enrollment when GitHub restores the old host code.
+This verifies the fix for [#1589](https://github.com/ewe-studios/ewe_platform/issues/1589).

@@ -95,7 +95,7 @@ fn sim_ctx(seed: u64, below: Duration) -> (Ctx, Arc<SimulatedClock>, Arc<Thresho
 fn seeded_fs() -> FakeHostFs {
     let fs = FakeHostFs::new();
     fs.insert_file("/bin/firecracker", b"firecracker");
-    fs.insert_file("/bin/agent-slave", b"slave-bytes");
+    fs.insert_file("/bin/agent_sandbox-x86_64", b"slave-bytes");
     fs.insert_file("/kernel", b"kernel");
     fs.insert_file("/rootfs.squashfs", b"rootfs");
     fs
@@ -105,7 +105,7 @@ fn host_config() -> foundation_sandbox::shared::host::HostConfig {
     foundation_sandbox::shared::host::HostConfig {
         state_dir: PathBuf::from("/state"),
         cache_dir: PathBuf::from("/cache"),
-        slave_path: Some(PathBuf::from("/bin/agent-slave")),
+        slave_path: Some(PathBuf::from("/bin/agent_sandbox-x86_64")),
         firecracker_path: Some(PathBuf::from("/bin/firecracker")),
         firecracker_net_path: None,
         krun_runner_path: None,
@@ -254,7 +254,10 @@ fn launch_ok() {
     }
     match &calls[2] {
         ApiCall::BootSource(body) => {
-            let expected = boot_args(foundation_sandbox::shared::spec::GuestArch::host());
+            let expected = format!(
+                "{} -- slave",
+                boot_args(foundation_sandbox::shared::spec::GuestArch::host())
+            );
             assert_eq!(body.kernel_image_path, "/kernel");
             assert!(body.initrd_path.is_some());
             assert_eq!(body.boot_args.as_deref(), Some(expected.as_str()));
@@ -359,7 +362,7 @@ fn vmm_exit_early() {
     let fs = seeded_fs();
     fs.insert_file(
         run_dir().join("console.log"),
-        b"agent-slave: no listen address\n",
+        b"agent_sandbox slave: no listen address\n",
     );
     let spawner = FakeProcessSpawner::new();
     spawner.exit_next_with(152);
@@ -372,7 +375,7 @@ fn vmm_exit_early() {
         Err(error) => match error.current_context() {
             SandboxError::SubstrateExited { code, log_tail } => {
                 assert_eq!(*code, Some(152));
-                assert!(String::from_utf8_lossy(log_tail).contains("agent-slave"));
+                assert!(String::from_utf8_lossy(log_tail).contains("agent_sandbox"));
             }
             other => panic!("expected SubstrateExited, got {other:?}"),
         },
@@ -508,6 +511,40 @@ fn rejects_host_network() {
 /// The guest network has documented defaults, and the driver reports the capability
 /// only when the caller gives it a configuration.
 #[test]
+fn published_tcp_bind_reports_in_use_and_releases_on_stop() {
+    use std::net::{SocketAddr, TcpListener};
+    use std::os::unix::net::UnixDatagram;
+
+    use foundation_sandbox::native::firecracker_network::NetworkRuntime;
+    use foundation_sandbox::shared::spec::PublishedTcpPort;
+
+    let occupied = TcpListener::bind("127.0.0.1:0").expect("reserve a loopback port");
+    let SocketAddr::V4(address) = occupied.local_addr().expect("host address") else {
+        panic!("the host listener uses IPv4");
+    };
+    let mut config = GuestNetworkConfig::default();
+    config.published_tcp.push(PublishedTcpPort {
+        host: address,
+        guest_port: 8080,
+    });
+    let context = foundation_context::Ctx::host();
+    let (control, _helper) = UnixDatagram::pair().expect("frame channel");
+    let error = NetworkRuntime::start(&config, control, &context, None)
+        .expect_err("the host port is in use");
+    assert!(matches!(error.current_context(), SandboxError::Io { .. }));
+
+    drop(occupied);
+    let (control, _helper) = UnixDatagram::pair().expect("frame channel");
+    let runtime = NetworkRuntime::start(&config, control, &context, None).expect("publish");
+    assert!(
+        TcpListener::bind(address).is_err(),
+        "the guest owns the host port"
+    );
+    drop(runtime);
+    let _released = TcpListener::bind(address).expect("the guest released the host port");
+}
+
+#[test]
 fn network_configuration_is_opt_in() {
     use std::net::SocketAddr;
 
@@ -579,7 +616,7 @@ fn probe_missing_binary() {
     let _guard = serial();
     let (ctx, _clock, _timer) = sim_ctx(19, Duration::from_millis(1));
     let fs = FakeHostFs::new();
-    fs.insert_file("/bin/agent-slave", b"slave");
+    fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     let spawner = FakeProcessSpawner::new();
     let mut config = host_config();
     config.firecracker_path = Some(PathBuf::from("/bin/missing-firecracker"));
@@ -802,8 +839,9 @@ fn network_interface_leaves_mtu_unset() {
         lock: None,
     };
     let body = network_interface(&plan).expect("the plan has a network");
-    assert_eq!(
-        body.mtu, None,
+    let payload = serde_json::to_value(&body).expect("serialize the request body");
+    assert!(
+        payload.get("mtu").is_none(),
         "Firecracker 1.15 rejects the mtu field (#1446)"
     );
     assert_eq!(body.host_dev_name, "fc-tap0");
@@ -854,4 +892,119 @@ fn source_files(root: &std::path::Path) -> Vec<PathBuf> {
         }
     }
     files
+}
+
+#[test]
+fn dns_replies_follow_their_guest_source_ports() {
+    use std::io;
+    use std::net::{SocketAddr, UdpSocket};
+    use std::os::unix::net::UnixDatagram;
+    use std::time::Duration;
+
+    use foundation_nativeapis::dataplane::tap::{FrameIo, TapDataPlane};
+    use foundation_nativeapis::dataplane::{DataPlane, NetStackConfig};
+    use foundation_sandbox::native::firecracker_network::NetworkRuntime;
+
+    struct GuestWire(UnixDatagram);
+    impl FrameIo for GuestWire {
+        fn read_frame(&mut self, frame: &mut [u8]) -> io::Result<usize> {
+            self.0.recv(frame)
+        }
+
+        fn write_frame(&mut self, frame: &[u8]) -> io::Result<usize> {
+            self.0.send(frame)
+        }
+
+        fn mtu(&self) -> usize {
+            1500
+        }
+    }
+
+    // The upstream returns each DNS identifier to the socket that sent it.
+    let upstream = UdpSocket::bind("127.0.0.1:0").expect("upstream binds");
+    upstream
+        .set_nonblocking(true)
+        .expect("nonblocking upstream");
+    let config = GuestNetworkConfig::default()
+        .with_udp_forward(53, upstream.local_addr().expect("upstream address"));
+    let context = foundation_context::Ctx::host();
+    let (control, guest) = UnixDatagram::pair().expect("frame channel");
+    guest.set_nonblocking(true).expect("nonblocking guest");
+    let _runtime = NetworkRuntime::start(&config, control, &context, None).expect("DNS relay");
+    let stack_config = NetStackConfig::new(config.guest_ip.into(), config.prefix_len)
+        .with_ethernet(config.guest_mac);
+    let mut guest = TapDataPlane::new(GuestWire(guest), stack_config, 64, &context);
+    let mut stack = guest.stack().clone();
+    let sources = [51_000, 51_001].map(|port| {
+        stack
+            .udp_bind(SocketAddr::new(config.guest_ip.into(), port))
+            .expect("guest source binds")
+    });
+    let mut query = [0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, b'a', 0, 0, 1, 0, 1];
+    let destination = SocketAddr::new(config.host_ip.into(), 53);
+    for (id, socket) in [1, 2].into_iter().zip(&sources) {
+        query[1] = id;
+        socket.send_to(&query, destination).expect("send DNS query");
+    }
+
+    let clock = context.clock();
+    let deadline = clock.now() + Duration::from_secs(5);
+    let mut packets = Vec::new();
+    let mut buffer = [0u8; 512];
+    while packets.len() < 2 && clock.now() < deadline {
+        guest.service(clock.now()).expect("drive guest frames");
+        while let Ok((size, sender)) = upstream.recv_from(&mut buffer) {
+            packets.push((buffer[..size].to_vec(), sender));
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_eq!(packets.len(), 2, "both queries reach the upstream");
+    assert_ne!(
+        packets[0].1, packets[1].1,
+        "each guest socket has its own upstream peer"
+    );
+
+    for (mut packet, sender) in packets.into_iter().rev() {
+        packet[2] |= 0x80;
+        upstream
+            .send_to(&packet, sender)
+            .expect("reply to the source");
+    }
+
+    let deadline = clock.now() + Duration::from_secs(5);
+    let mut replies = [None, None];
+    while replies.iter().any(Option::is_none) && clock.now() < deadline {
+        guest.service(clock.now()).expect("drive guest frames");
+        for (socket, reply) in sources.iter().zip(&mut replies) {
+            if let Ok((size, from)) = socket.recv_from(&mut buffer) {
+                assert_eq!(from, destination);
+                assert_eq!(size, query.len());
+                assert!(
+                    reply.replace(buffer[1]).is_none(),
+                    "a socket receives only its own reply"
+                );
+            }
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_eq!(replies, [Some(1), Some(2)]);
+}
+
+#[test]
+fn guest_boot_args_keep_kernel_and_init_arguments_in_order() {
+    use foundation_sandbox::native::firecracker::driver::guest_boot_args;
+
+    assert_eq!(
+        guest_boot_args("ewe.listen=vsock:1024", None),
+        "ewe.listen=vsock:1024 -- slave"
+    );
+    let custom = "console=ttyS0 param=\"some -- text\" -- --help extra";
+    assert_eq!(
+        guest_boot_args(custom, Some("ewe.iface=eth0")),
+        "console=ttyS0 param=\"some -- text\" ewe.iface=eth0 -- slave --help extra"
+    );
+    assert_eq!(
+        guest_boot_args(custom, None),
+        "console=ttyS0 param=\"some -- text\" -- slave --help extra"
+    );
 }

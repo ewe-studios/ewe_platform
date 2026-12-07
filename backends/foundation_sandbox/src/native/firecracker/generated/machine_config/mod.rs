@@ -49,9 +49,6 @@ pub struct MachineConfiguration {
     pub huge_pages: Option<MachineConfigurationHugePages>,
     /// `mem_size_mib` property.
     pub mem_size_mib: i64,
-    /// `pcie_hotplug_ports` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub pcie_hotplug_ports: Option<i64>,
     /// `smt` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub smt: Option<bool>,
@@ -69,8 +66,6 @@ pub enum MachineConfigurationHugePages {
     /// `None`.
     #[default]
     None,
-    /// `Transparent`.
-    Transparent,
     /// `2M`.
     #[serde(rename = "2M")]
     Variant2M,

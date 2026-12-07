@@ -344,7 +344,7 @@ pub fn create_body(config: ContainerConfig, host_config: HostConfig) -> Containe
 }
 
 /// The tar stream of the slave file: the directory `.ewe/` and the file
-/// `.ewe/agent-slave`.
+/// `.ewe/agent_sandbox`.
 ///
 /// The file contents are read in bounded chunks through the injected host file
 /// system as the daemon reads the body, so the driver never holds the whole
@@ -363,7 +363,7 @@ pub fn slave_tar(fs: &Arc<dyn HostFs>, path: &Path) -> SandboxResult<SendSafeBod
     let file = fs.open_read(path)?;
     let size = fs.file_size(path)?;
     let directory = header(".ewe/", 0, 0o755, tar::EntryType::Directory);
-    let slave = header(".ewe/agent-slave", size, 0o755, tar::EntryType::Regular);
+    let slave = header(".ewe/agent_sandbox", size, 0o755, tar::EntryType::Regular);
     Ok(SendSafeBody::Stream(Some(Box::new(TarStream {
         blocks: VecDeque::from([directory, slave]),
         file: Some(file),

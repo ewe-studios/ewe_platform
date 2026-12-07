@@ -11,6 +11,7 @@ _Last updated: 2026-11-29._
 | 02 Sandbox follow-ups | in review: pull request #1111, 12 issues closed, #1104 fixed |
 | 03 GCP KMS over gRPC | in review: pull request #1121, conflicts resolved |
 | 04 Live cloud resources with the CLI | done: pull request #1103 merged; four live tests passed on 2026-11-28 |
+| 08 Agent service names and host separation | The Worker WebAssembly build passes with the user acceptance test (UAT) profile. Native tests and the Worker restart proof are in progress. |
 | 05 Remove the auth back edge from connectrpc | in review: new crate `foundation_connectrpc_auth`; fixes #1107 and #756 |
 
 ## What is already true
@@ -1550,3 +1551,108 @@ inside it is open. The open handle came from the download writer.
 All three fixes pass the local macOS checks. Windows CI is the proof for #1539,
 #1540 and #1541. The `create_retry` test is now rustfmt-clean for the package
 fmt step (#455).
+
+
+## Firecracker internet access and guest services
+
+The server can configure the Firecracker link when it finds the network helper.
+The link supports public Internet Protocol version 4 (IPv4) connections and forwards name queries.
+The command line can publish distinct host loopback ports for guest services.
+Local run selects the local manager. Remote run selects the client.
+
+The Linux Kernel-based Virtual Machine (KVM) example must verify both guests.
+
+## Firecracker command-line demo
+
+The [runnable demo](../../examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
+It installs Python and compiles a pinned Linux kernel. The build job uploads both files with their digests.
+A separate Kernel-based Virtual Machine (KVM) job downloads and verifies the artifact before it boots two guests.
+Both guests report Linux 6.1.155 and Python 3.12.3. Both run a file round-trip and reach a public secure endpoint.
+The host receives both Python service replies while both services run.
+The second service still responds after the first guest stops. Both listeners and run directories are removed.
+The diagnostic job reuses the verified kernel and guest image and compiles the current sandbox programs.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/artifacts/16060162372)
+The clean run builds the image and kernel from the example source on a Linux runner.
+A second Linux runner downloads artifact `16061956828`, verifies its manifest, and passes all runtime checks.
+The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870912-byte image.
+[Clean build job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146634972462)
+[Clean runtime job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
+[Download the verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/artifacts/16061956828)
+
+## Dependency updates for feature 15 (2026-12-07)
+
+Issue 447 remains open. Dependabot reports 21 open Rust alerts on the default branch.
+Several alerts can affect the same crate. [Dependency alerts](https://github.com/ewe-studios/ewe_platform/security/dependabot) · [Issue 447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+| Dependency | Current evidence |
+| --- | --- |
+| `rustls` | Deno TLS 0.247.0 and Deno Fetch 0.284.0 both require exactly 0.23.40. The reported fixes require newer versions. |
+| `hickory-resolver` | Deno Fetch 0.284.0 and Deno Net 0.252.0 both require the 0.25 series. The reported fix requires 0.26.2. |
+| `rustls-webpki` | libSQL 0.10.0 requires `hyper-rustls` 0.25. This dependency path still selects `rustls-webpki` 0.102. |
+| `glib` | The lock file selects Tauri 2.11.6 and `glib` 0.18.5. Tauri 2.13.0 permits `gtk` 0.19.0, which requires `glib` 0.22. |
+
+The Tauri update check must verify the complete dependency graph and the platform builds.
+The result must identify each remaining consumer of the affected version.
+
+## Feature 12 producer outcome conservation
+
+The generated test checks that each producer ticket is consumed or cancelled.
+It covers both a restored batch and a detached batch.
+The old producer fails when a cancelled caller leaves a stored result.
+The fixed producer passes the focused Linux test.
+[Linux regression and baseline](https://github.com/ewe-studios/ewe_platform/actions/runs/47840213202)
+[Issue 1587](https://github.com/ewe-studios/ewe_platform/issues/1587)
+
+## Feature 08 verification
+
+The standalone Worker build and its strict lint check pass with the user
+acceptance test (UAT) profile. The native manifest tests pass their parse and
+catalog checks. The HTTP test found a plaintext listener URL defect (#1576).
+The fix uses the listener security mode for the default URL.
+
+The local Durable Object test passes with the pinned Wrangler runtime.
+It migrates an old instance and its memory and document rows.
+It verifies the owner scope, the interrupted copy, the restart, and the model call.
+
+The native binary starts with the manifest flag and the manifest environment variable.
+The API model appears in the capabilities response, and the host stops on SIGTERM.
+A second native build loads the checked-in GGUF fixture through the same command.
+The capabilities response reports a loaded model on the central processing unit (CPU).
+
+## Native restart after key migration
+
+The native service and the migration command can use the same manifest.
+An explicit migration flag overrides the corresponding manifest path.
+The process test uses a second working directory and existing native state.
+It checks both a new sealed record and one with an old relative key identifier.
+The Linux process test passes. The old client still works after restart.
+The service accepts the old unused token and refuses the spent token.
+A wrong key stops startup. The sealed signing record keeps its original bytes.
+The same Linux tree passes the producer regression. Both producer tests pass on macOS.
+[Integration runtime check](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
+[Native restart issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
+
+## Closure evidence for pull request #1567
+
+| Features | Evidence and remaining checks |
+| --- | --- |
+| 00 and 06 | The previous Cloudflare deployment ran the demo. The current Worker build failed in the clean sandbox run. Repeat the live path on the revised Worker. |
+| 01, 02, 05 and 10 | The deterministic simulation test uses the real registry. The sandbox follow-up issues are closed. The authentication dependency and record flush issues are closed. |
+| 03, 04 and 13 | The previous live key management service tests passed. Both providers have pull request emulator workflows. A nightly workflow runs live tests when credentials are present. |
+| 07 | The two-service Cloud Run example still needs the live proof. |
+| 08 | The native model startup and local Worker migration run passed. Confirm the renamed Worker on the deployed path. |
+| 09 | Prove the registrar can start, probe, restart and stop services from a version 2 manifest. |
+| 11 and 12 | The three tracked hygiene issues are closed. The combined pull request and full master check still need green results. |
+| 14 | Issue 1223 is closed. The live Cloud Run example is a separate check. |
+| 15 | Issue 447 remains open for dependency updates. Issue 453 tracks the remaining workspace entropy audit. |
+
+[Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127843)
+[Pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1567/checks)
+
+## 2026-12-07 macOS migration and restart
+
+The macOS regression for [#1604](https://github.com/ewe-studios/ewe_platform/issues/1604) runs both service instances as child processes.
+The test waits for each process to exit before it starts the next stage.
+One [hosted macOS test](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) passed both the current and legacy key identifier cases.
+It checks the original certificate, existing client trust, wrong key rejection, and rejection of a spent enrollment token.

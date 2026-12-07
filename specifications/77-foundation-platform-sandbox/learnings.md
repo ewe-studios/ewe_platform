@@ -2161,3 +2161,126 @@ process. Only the TAP frames cross the namespace boundary.
 **Rule.** A frame tap that reads before the kernel's checksum handling must not
 verify transport checksums. The frame dump now prints the IPv4 addresses and,
 for TCP, the ports, flags and checksum state.
+
+## Firecracker command-line demo
+
+The [demo](../../examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
+The Transmission Control Protocol (TCP) relay must wait for the guest handshake before it sends data.
+A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Cleanup at the stream deadline
+
+A fake container can route its port to the real slave through a Unix domain socket.
+This lets the control-plane test check actual process removal after it receives the deadline error.
+The deployed check uses a Worker variable for the existing stream duration.
+[Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
+
+## Unified host and guest startup
+
+Linux can pass extra kernel arguments to its first process, `/init`.
+The dispatcher recognizes this process by its path and process identifier.
+The guest reads its listen address from the kernel command line.
+The host accepts operating system paths that contain bytes outside Unicode.
+
+## Feature 19 guest entry
+
+- The Linux kernel calls the initial RAM file system (initramfs) executable as `/init`.
+- Firecracker adds `slave` first after the kernel argument delimiter. This keeps the unified process as process identifier 1.
+- Network settings must precede the delimiter. The driver keeps the order of the operator's arguments for `/init`.
+- Firecracker uses the guest executable's digest to select its initramfs. The host executable can have a different processor or operating system.
+- The libkrun and Docker drivers supply `slave` to the unified guest binary.
+
+## Sandbox installer
+
+The Firecracker release supplies archives for two processors. Each archive has its own digest.
+The installer checks the archive before it reads the executable.
+The installer checks the executable again before it replaces the active file.
+It checks the active file before it downloads a second copy.
+
+The Linux guest uses the host processor type. The build checks its executable header.
+The Linux guest build runs before the host package build and supplies the file and digest.
+A host build from a checkout can use an existing guest. It needs no embedded file to compile.
+
+The existing driver probes check virtualization and load the runtime library.
+The Firecracker network helper can check the private network and its device in a child process.
+The macOS package uses a signature with the hypervisor entitlement.
+Homebrew checks its libkrun package against its package metadata.
+A Windows client checks the driver reports from its configured execution host.
+
+The Windows installer check needs the short Cargo home used by the main workflow.
+The Durable Streams source includes paths longer than the default Windows limit.
+[Durable Streams checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
+
+The Firecracker generator uses rustfmt. The release and test toolchains must include that component.
+The Arm64 release job builds and verifies the Linux guest before it reaches the host generator.
+[Arm64 host package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47842586684/job/146711842164)
+
+### One registered installation operation
+
+The command parser selects the role before it starts the task runtime.
+The install role passes its parsed arguments to the registered task.
+The same task function accepts typed arguments from a host caller.
+Both calls use the host context for process execution, output, and cancellation.
+The guest selects its role without the installation task dependency.
+
+The Firecracker installer writes the runtime to the demo cache.
+The next command discovers the installed runtime from the same cache.
+The separate boot runner verifies the artifact before it uses either binary.
+[Clean KVM proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146751526269)
+
+The Fedora command passes its script through standard input.
+Docker requires `-i` for that input. The host step also checks the guest reply and exit status.
+[Linux libkrun check issue](https://github.com/ewe-studios/ewe_platform/issues/1603)
+
+The corrected Fedora run opens `/usr/lib64/libkrunfw.so.5` and boots the guest.
+The guest prints `Linux x86_64` and the expected marker, then returns status 7.
+The check also confirms that the run directory is empty except for records.
+[Linux libkrun proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160/job/146752787271)
+
+## Match the Firecracker API to the installed release
+
+The development API described fields that the stable executable rejects.
+The stable release has no network interface `mtu` field. The regression
+asserts that the serialized request omits that field.
+The generator left the removed enclave module on disk. Remove the unused
+module and check the generated tree after the build.
+
+## Worker duration validation
+
+The stream duration parser returns `SandboxError::InvalidSpec` for an invalid setting.
+The Durable Object method already converts this type to its result error.
+A `worker::Error` cannot use that conversion. The host-only tests do not compile this part.
+[Build failure](https://github.com/ewe-studios/ewe_platform/issues/1605)
+
+The continuous integration job passes its configured Wrangler path to both sandbox test scripts.
+The product test starts that executable directly. It does not resolve Wrangler through npm.
+[Wrangler verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47865956688/job/146792231971)
+
+On macOS, the libkrun runner receives a pipe that tracks its parent process.
+When the pipe already has the target descriptor number, `dup2` preserves close-on-exec.
+The runner then loses the pipe and exits with status 137.
+The launcher clears this flag for the same-descriptor case before it starts the runner.
+The fixed program boots with descriptor 3 closed in the calling shell.
+[Launch defect](https://github.com/ewe-studios/ewe_platform/issues/1608)
+
+The Connect handler supplies compressed bytes with a gzip response header.
+The Durable Object must return these bytes with manual encoding.
+The outer Worker keeps automatic encoding because its internal fetch decodes the body.
+The Python check requests gzip and decodes it once. It also checks the streamed turn.
+[Response encoding issue](https://github.com/ewe-studios/ewe_platform/issues/1607)
+
+### 2026-12-08 · Deployed stream deadline
+
+The temporary Worker uses an eight-second cap and a Linux x86-64 guest.
+The deployed test uses `infrastructure/sandbox_worker/test/run.sh --stream-cap --url "$WORKER_URL"`.
+The release comes from commit `7ea450a3d` and Wrangler 4.170.0.
+The real guest starts process 11 and removes it when the stream cap expires.
+A later command succeeds in the same guest. The harness stops that guest.
+The registry image digest is `sha256:29fb665b05e7a9957f5deaec8c65dc4fb311e705abfaccc4805c80cfd119654a`.
+The Worker returns HTTP 404 after deletion. Both cloud inventory checks find no test resource.
+
+The hosted Worker suite reproduces the local checks with the pinned Wrangler.
+Its runner reports the local container routing and state retention limits separately.
+[Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)

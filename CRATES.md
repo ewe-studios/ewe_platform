@@ -74,7 +74,7 @@ Generated clients and verification fixtures have their own groups below.
 ## Inference and agents
 
 - [`foundation_ai`](backends/foundation_ai/Cargo.toml) — Shared model interface for remote and local inference, with agent sessions.
-- [`foundation_agent_rpc`](backends/foundation_agent_rpc/Cargo.toml) — Serve named agent instances and shared models over remote procedure calls (RPCs).
+- [`foundation_ai_agentrpc`](backends/foundation_ai_agentrpc/Cargo.toml) — Serve named agent instances and shared models over remote procedure calls (RPCs).
 - [`infrastructure_llama_bindings`](infrastructure/llama-bindings/Cargo.toml) — Low-level Rust bindings for llama.cpp.
 - [`infrastructure_llama_cpp`](infrastructure/llama-cpp/Cargo.toml) — Rust interfaces for running models through llama.cpp.
 
@@ -165,8 +165,8 @@ Each package contains generated client code for one group of Cloudflare applicat
 
 These packages support the repository's tests and examples.
 
-- [`foundation_agent_rpc_dst`](backends/foundation_agent_rpc_dst/Cargo.toml) — Deterministic simulation tests for the agent server.
-- [`foundation_agent_rpc_wasm_tests`](backends/foundation_agent_rpc/integration/wasm/Cargo.toml) — WebAssembly checks for the agent service.
+- [`foundation_ai_agentrpc_dst`](backends/foundation_ai_agentrpc_dst/Cargo.toml) — Deterministic simulation tests for the agent server.
+- [`foundation_ai_agentrpc_wasm_tests`](backends/foundation_ai_agentrpc/integration/wasm/Cargo.toml) — WebAssembly checks for the agent service.
 - [`test_schema_crate`](backends/foundation_codegentools/tests/fixtures/schema_crate/Cargo.toml) — Sample schemas for the code generation tests.
 - [`foundation_connectrpc_wasm_tests`](backends/foundation_connectrpc/integration/wasm/Cargo.toml) — WebAssembly tests for the ConnectRPC client and transport.
 - [`foundation_connectrpc_wasm_owned_tests`](backends/foundation_connectrpc/integration/wasm_owned/Cargo.toml) — ConnectRPC tests on the Foundation WebAssembly runner.

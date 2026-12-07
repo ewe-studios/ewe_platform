@@ -12,7 +12,7 @@ use std::time::Duration;
 use foundation_context::Ctx;
 use foundation_core::env;
 use foundation_sandbox::native::artifacts::{sha256_hex, ArtifactStore};
-use foundation_sandbox::native::firecracker::driver::FirecrackerDriver;
+use foundation_sandbox::native::firecracker::driver::{boot_args, FirecrackerDriver};
 use foundation_sandbox::native::firecracker::GuestNetworkConfig;
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::{
@@ -38,7 +38,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
         |name| {
             std::env::var(name).ok().or_else(|| match name {
                 "EWE_FIRECRACKER_NET" => {
-                    option_env!("CARGO_BIN_EXE_agent-fc-net").map(ToString::to_string)
+                    option_env!("CARGO_BIN_EXE_agent_sandbox").map(ToString::to_string)
                 }
                 _ => None,
             })
@@ -76,9 +76,17 @@ fn ci_rootfs(ctx: &Ctx, host: &SandboxHost) -> PathBuf {
 
 /// A manager with this driver.
 fn manager(ctx: &Ctx, host: &SandboxHost) -> Arc<SandboxManager> {
+    manager_with_driver(ctx, host, FirecrackerDriver::new())
+}
+
+fn manager_with_driver(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    driver: FirecrackerDriver,
+) -> Arc<SandboxManager> {
     Arc::new(SandboxManager::new(
         ctx.clone(),
-        vec![Arc::new(FirecrackerDriver::new())],
+        vec![Arc::new(driver)],
         host.connector.clone(),
         Arc::new(MemoryRecordStore::default()),
         ManagerConfig::default(),
@@ -240,7 +248,10 @@ fn e2e_slave_is_pid1() {
         return;
     };
     let rootfs = ci_rootfs(&ctx, &host);
-    let manager = manager(&ctx, &host);
+    // Help and host commands must have no effect when the kernel starts the slave.
+    let args = format!("{} -- --help serve", boot_args(GuestArch::host()));
+    let driver = FirecrackerDriver::new().with_boot_args(args);
+    let manager = manager_with_driver(&ctx, &host, driver);
     let sandbox = create(&host, &manager, &rootfs);
     let info = sandbox.info();
     let slave = info.slave.expect("the slave answered");
@@ -248,9 +259,13 @@ fn e2e_slave_is_pid1() {
     let comm = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/comm"])))
         .expect("the command runs");
     assert!(
-        String::from_utf8_lossy(&comm.stdout).contains("agent-slave"),
+        String::from_utf8_lossy(&comm.stdout).contains("agent_sandbox"),
         "the first process is the slave"
     );
+    let cmdline = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/cmdline"])))
+        .expect("the command runs");
+    assert_eq!(cmdline.stdout, b"/init\0slave\0--help\0serve\0");
+    assert_eq!(cmdline.status.exit_code(), Some(0));
     crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
 }
 
@@ -378,7 +393,7 @@ fn e2e_host_network() {
              /dev/net/tun={tun}, user namespaces={namespaces}"
         );
         eprintln!(
-            "skip: the guest network needs the agent-fc-net helper (found={helper}), \
+            "skip: the guest network needs the agent_sandbox fc_net helper (found={helper}), \
              /dev/net/tun (found={tun}) and unprivileged user namespaces \
              (found={namespaces})"
         );
@@ -518,7 +533,7 @@ fn e2e_bad_listen_arg() {
                 other => panic!("expected a boot error, got {other:?}"),
             };
             assert!(
-                String::from_utf8_lossy(&log_tail).contains("agent-slave"),
+                String::from_utf8_lossy(&log_tail).contains("agent_sandbox"),
                 "the console tail names the slave: {text}"
             );
         }

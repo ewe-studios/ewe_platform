@@ -7,6 +7,8 @@
 #   test/run.sh --keep-running  leave the Worker up and print its PID
 #   test/run.sh --url <url>     run the tests against a deployed Worker; set
 #                               EWE_SANDBOX_WORKER_TOKEN
+#   test/run.sh --stream-cap --url <url>
+#                             prove guest process cleanup at the deployed cap
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,11 +18,13 @@ REQUIRED="${EWE_SANDBOX_E2E_REQUIRED:-0}"
 
 KEEP_RUNNING=0
 SELF_TEST=0
+STREAM_CAP=0
 DEPLOYED_URL=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --keep-running) KEEP_RUNNING=1 ;;
         --self-test) SELF_TEST=1 ;;
+        --stream-cap) STREAM_CAP=1 ;;
         --url)
             shift
             DEPLOYED_URL="${1:-}"
@@ -32,6 +36,11 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+if [ "${STREAM_CAP}" = "1" ] && [ -z "${DEPLOYED_URL}" ]; then
+    echo "--stream-cap requires --url for a deployed Worker." >&2
+    exit 2
+fi
 
 need() {
     command -v "$1" >/dev/null 2>&1
@@ -91,7 +100,7 @@ for tool in cargo python3 npx curl; do
     need "$tool" || missing="${missing} ${tool}"
 done
 if [ -z "${DEPLOYED_URL}" ]; then
-    for tool in wrangler worker-build docker; do
+    for tool in node wrangler worker-build docker; do
         need "$tool" || missing="${missing} ${tool}"
     done
 fi
@@ -198,9 +207,9 @@ if [ -z "${DEPLOYED_URL}" ]; then
 
     cat > .dev.vars <<EOF
 SANDBOX_TOKEN=${TOKEN}
-MODEL_BACKEND=openrouter
-MODEL_BASE_URL=http://127.0.0.1:${MODEL_PORT}
-MODEL_NAME=fake
+AGENT_RPC_PUBLIC_URL=${DEPLOYED_URL}
+AGENT_RPC_LOCAL_PRINCIPAL=local-tests
+AGENT_RPC_MODELS='[{"name":"fake","provider":"openrouter","model_id":"fake","base_url":"http://127.0.0.1:${MODEL_PORT}","api_key_secret":"MODEL_API_KEY"}]'
 MODEL_API_KEY=test
 EOF
 
@@ -215,10 +224,19 @@ EOF
         trap cleanup EXIT
     fi
     export EWE_SANDBOX_WORKER_TOKEN="${TOKEN}"
+    EWE_WRANGLER_BIN="${WRANGLER[0]}" node "${SCRIPT_DIR}/agent_migration.mjs"
+    python3 "${SCRIPT_DIR}/agent_service.py" "${DEPLOYED_URL}"
 fi
 
 export EWE_SANDBOX_WORKER_URL="${DEPLOYED_URL}"
 cd "${REPO_ROOT}"
+
+if [ "${STREAM_CAP}" = "1" ]; then
+    export EWE_SANDBOX_STREAM_CAP_REQUIRED=1
+    exec cargo test --locked -p foundation_sandbox --features "testing cloudflare" \
+        --profile uat --test mod e2e_cloudflare::e2e_cloudflare_stream_cap_kills_program \
+        -- --exact --nocapture --test-threads=1
+fi
 
 if [ "${LOCAL}" = "1" ]; then
     # The local runtime binds container input/output of an isolate to the first
@@ -262,8 +280,8 @@ if [ "${LOCAL}" = "1" ]; then
         return 1
     }
 
-    deterministic_tests="e2e_cloudflare::e2e_cloudflare_bad_id e2e_cloudflare::e2e_cloudflare_model_token e2e_cloudflare::e2e_cloudflare_not_found e2e_cloudflare::e2e_cloudflare_token e2e_cloudflare::index_put_delete_list"
-    container_tests="e2e_cloudflare::e2e_cloudflare_acceptance e2e_cloudflare::e2e_cloudflare_container_route e2e_cloudflare::e2e_cloudflare_large_stream e2e_cloudflare::e2e_cloudflare_list e2e_cloudflare::e2e_cloudflare_model_sandbox e2e_cloudflare::e2e_cloudflare_no_internet e2e_cloudflare::e2e_cloudflare_stale_index e2e_cloudflare::e2e_cloudflare_stop e2e_cloudflare::e2e_cloudflare_two_sandboxes e2e_cloudflare::e2e_cloudflare_versions"
+    deterministic_tests="e2e_cloudflare::e2e_cloudflare_bad_id e2e_cloudflare::e2e_cloudflare_not_found e2e_cloudflare::e2e_cloudflare_token e2e_cloudflare::index_put_delete_list"
+    container_tests="e2e_cloudflare::e2e_cloudflare_acceptance e2e_cloudflare::e2e_cloudflare_container_route e2e_cloudflare::e2e_cloudflare_large_stream e2e_cloudflare::e2e_cloudflare_list e2e_cloudflare::e2e_cloudflare_no_internet e2e_cloudflare::e2e_cloudflare_stale_index e2e_cloudflare::e2e_cloudflare_stop e2e_cloudflare::e2e_cloudflare_two_sandboxes e2e_cloudflare::e2e_cloudflare_versions"
 
     # Hard reset once before the suite, then start a fresh Worker for the
     # deterministic tests.

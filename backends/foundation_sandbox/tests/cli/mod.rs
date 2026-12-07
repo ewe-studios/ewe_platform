@@ -1,7 +1,9 @@
 //! The command-line tests of feature 06.
 //!
 //! The argument tests need no sandbox. The two slave tests start the real
-//! `agent-slave` program; they need Linux and the `slave` feature.
+//! `agent_sandbox slave` program; they need Linux and the `slave` feature.
+
+mod entry;
 
 use clap::Parser as _;
 
@@ -11,7 +13,7 @@ use foundation_sandbox::cli::{parse_connect, parse_listen};
 #[test]
 fn run_parses_a_program_after_two_hyphens() {
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "run",
         "--rootfs",
         "/images/root.ext4",
@@ -31,31 +33,86 @@ fn run_parses_a_program_after_two_hyphens() {
 }
 
 #[test]
+fn create_and_run_parse_published_ports() {
+    for command in ["create", "run"] {
+        let mut arguments = vec![
+            "agent_sandbox",
+            command,
+            "--network",
+            "host",
+            "--dns",
+            "127.0.0.53",
+            "--publish",
+            "127.0.0.1:8160:8080",
+            "--publish",
+            "127.0.0.1:8161:8080",
+        ];
+        if command == "run" {
+            arguments.extend(["--", "true"]);
+        }
+        let cli = SandboxCli::try_parse_from(arguments).expect("the command parses");
+        let spec = match cli.command {
+            SandboxCommand::Create(args) => args.spec,
+            SandboxCommand::Run(args) => args.spec,
+            _ => panic!("the command uses a sandbox spec"),
+        };
+        assert_eq!(spec.dns, Some(std::net::IpAddr::from([127, 0, 0, 53])));
+        assert_eq!(spec.publish, ["127.0.0.1:8160:8080", "127.0.0.1:8161:8080"]);
+    }
+}
+
+#[test]
+fn run_dispatches_explicit_remote_addresses_to_the_connector() {
+    let cli = SandboxCli::try_parse_from([
+        "agent_sandbox",
+        "run",
+        "--connect",
+        "invalid-address",
+        "--",
+        "true",
+    ])
+    .expect("the arguments parse");
+    assert_eq!(run(foundation_context::Ctx::host(), cli), 64);
+}
+
+#[test]
+fn run_dispatches_without_a_remote_address_to_the_local_manager() {
+    if std::env::var_os("EWE_SANDBOX_CONNECT").is_some() {
+        return;
+    }
+    let cli = SandboxCli::try_parse_from(["agent_sandbox", "run", "--", "true"])
+        .expect("the arguments parse");
+    // This context has no sandbox host. The local manager must report that
+    // error instead of a missing remote address.
+    assert_eq!(run(foundation_context::Ctx::host(), cli), 125);
+}
+
+#[test]
 fn every_subcommand_parses() {
     for command in [
-        vec!["agent-sandbox", "serve", "--listen", "unix:/tmp/sb.sock"],
-        vec!["agent-sandbox", "create", "--connect", "tcp:127.0.0.1:9"],
-        vec!["agent-sandbox", "list", "--connect", "unix:/tmp/sb.sock"],
+        vec!["agent_sandbox", "serve", "--listen", "unix:/tmp/sb.sock"],
+        vec!["agent_sandbox", "create", "--connect", "tcp:127.0.0.1:9"],
+        vec!["agent_sandbox", "list", "--connect", "unix:/tmp/sb.sock"],
         vec![
-            "agent-sandbox",
+            "agent_sandbox",
             "stop",
             "--connect",
             "unix:/tmp/sb.sock",
             "aaaaaaaaaaaa",
         ],
         vec![
-            "agent-sandbox",
+            "agent_sandbox",
             "kill",
             "--connect",
             "unix:/tmp/sb.sock",
             "aaaaaaaaaaaa",
         ],
-        vec!["agent-sandbox", "doctor"],
+        vec!["agent_sandbox", "doctor"],
     ] {
         SandboxCli::try_parse_from(command).expect("the sub-command parses");
     }
     SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "exec",
         "--connect",
         "unix:/tmp/sb.sock",
@@ -71,7 +128,7 @@ fn every_subcommand_parses() {
 #[test]
 fn workdir_argument_is_used() {
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "create",
         "--rootfs",
         "/images/root.ext4",
@@ -85,7 +142,7 @@ fn workdir_argument_is_used() {
     assert_eq!(args.spec.workdir, "/tmp");
 
     let cli =
-        SandboxCli::try_parse_from(["agent-sandbox", "create", "--rootfs", "/images/root.ext4"])
+        SandboxCli::try_parse_from(["agent_sandbox", "create", "--rootfs", "/images/root.ext4"])
             .expect("the create command parses");
     let SandboxCommand::Create(args) = cli.command else {
         panic!("the command is not create");
@@ -117,7 +174,7 @@ fn listen_and_connect_forms() {
 
 #[test]
 fn tcp_serve_without_a_token_is_usage() {
-    let cli = SandboxCli::try_parse_from(["agent-sandbox", "serve", "--listen", "tcp:127.0.0.1:0"])
+    let cli = SandboxCli::try_parse_from(["agent_sandbox", "serve", "--listen", "tcp:127.0.0.1:0"])
         .expect("the serve command parses");
     let code = run(foundation_context::Ctx::host(), cli);
     assert_eq!(code, 64);
@@ -132,7 +189,7 @@ fn empty_token_file_is_usage() {
     ));
     std::fs::write(&path, b"").expect("the empty token file");
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "serve",
         "--listen",
         "tcp:127.0.0.1:0",
@@ -252,14 +309,15 @@ mod slave_program {
     #[test]
     fn slave_cli_listen_unix() {
         let socket = socket_path("listen");
-        let mut child = Command::new(env!("CARGO_BIN_EXE_agent-slave"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
+            .arg("slave")
             .arg("--listen")
             .arg(format!("unix:{}", socket.display()))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())
             .spawn()
-            .expect("agent-slave starts");
+            .expect("agent_sandbox slave starts");
         let mut attempts = 0;
         loop {
             if let Ok(info) = info(&socket) {
@@ -277,14 +335,15 @@ mod slave_program {
 
     #[test]
     fn slave_cli_bad_arg() {
-        let status = Command::new(env!("CARGO_BIN_EXE_agent-slave"))
+        let status = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
+            .arg("slave")
             .arg("--listen")
             .arg("nonsense")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
-            .expect("agent-slave starts");
+            .expect("agent_sandbox slave starts");
         assert_eq!(status.code(), Some(64));
     }
 }
@@ -301,7 +360,7 @@ fn cli_image_commands_parse() {
 
     // `image import`: the source and its options.
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "image",
         "import",
         "docker:alpine:3.22",
@@ -330,7 +389,7 @@ fn cli_image_commands_parse() {
     assert!(import.no_pull);
 
     // `image list`.
-    let cli = SandboxCli::try_parse_from(["agent-sandbox", "image", "list"])
+    let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "list"])
         .expect("the image list command parses");
     let SandboxCommand::Image(image) = cli.command else {
         panic!("the command is not image");
@@ -339,7 +398,7 @@ fn cli_image_commands_parse() {
 
     // `image build`.
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "image",
         "build",
         "-f",
@@ -368,7 +427,7 @@ fn cli_image_commands_parse() {
     assert_eq!(args.context, std::path::PathBuf::from("/tmp/context"));
 
     // The defaults: the file beside the context, the current directory.
-    let cli = SandboxCli::try_parse_from(["agent-sandbox", "image", "build"])
+    let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "build"])
         .expect("the image build defaults parse");
     let SandboxCommand::Image(image) = cli.command else {
         panic!("the command is not image");
@@ -381,7 +440,7 @@ fn cli_image_commands_parse() {
 
     // `run --image` keeps the image in the spec and the program after `--`.
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "run",
         "--image",
         "app",
@@ -405,7 +464,7 @@ fn cli_image_command_exit_codes() {
     use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 
     // A source that no image source parses is a usage error.
-    let cli = SandboxCli::try_parse_from(["agent-sandbox", "image", "import", "nonsense"])
+    let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "import", "nonsense"])
         .expect("the import command parses");
     assert_eq!(run(foundation_context::Ctx::host(), cli), 64);
 
@@ -425,7 +484,7 @@ fn cli_image_command_exit_codes() {
         ..HostConfig::default()
     };
     ctx.store(SandboxHost::native(config));
-    let cli = SandboxCli::try_parse_from(["agent-sandbox", "image", "list"])
+    let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "list"])
         .expect("the list command parses");
     assert_eq!(run(ctx, cli), 0);
     let _ = std::fs::remove_dir_all(&directory);
@@ -448,7 +507,7 @@ fn cli_image_build_flow() {
     let file = directory.join("Sandboxfile");
     std::fs::write(&file, "FROM alpine:3.22\nADD onlyone\n").expect("the file is written");
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "image",
         "build",
         "-f",
@@ -460,7 +519,7 @@ fn cli_image_build_flow() {
 
     // A missing file exits with 125.
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "image",
         "build",
         "-f",
@@ -479,7 +538,7 @@ fn cli_image_import_oci_parse() {
     use foundation_sandbox::cli::sandbox::ImageCommand;
 
     let cli = SandboxCli::try_parse_from([
-        "agent-sandbox",
+        "agent_sandbox",
         "image",
         "import",
         "oci:localhost:5000/test/a:1",
@@ -553,4 +612,95 @@ fn docker_config_auth() {
     let (auth, helper) = docker_auth_from_config("not a JSON document", "registry.example");
     assert!(auth.is_none());
     assert!(!helper);
+}
+
+#[test]
+fn create_selects_an_image_key_and_explicit_kernel() {
+    let cli = SandboxCli::try_parse_from([
+        "agent_sandbox",
+        "create",
+        "--connect",
+        "unix:/tmp/control.sock",
+        "--driver",
+        "firecracker",
+        "--image-key",
+        "0123456789abcdef0123456789abcdef",
+        "--kernel",
+        "/artifacts/vmlinux",
+    ])
+    .expect("image and kernel arguments");
+    let SandboxCommand::Create(args) = cli.command else {
+        panic!("the command is not create");
+    };
+    assert_eq!(
+        args.spec.image_key.as_deref(),
+        Some("0123456789abcdef0123456789abcdef")
+    );
+    assert_eq!(
+        args.spec.kernel.as_deref(),
+        Some(std::path::Path::new("/artifacts/vmlinux"))
+    );
+}
+
+#[test]
+fn image_and_kernel_options_reject_conflicts() {
+    assert!(SandboxCli::try_parse_from([
+        "agent_sandbox",
+        "create",
+        "--rootfs",
+        "/artifacts/root.ext4",
+        "--image-key",
+        "0123456789abcdef0123456789abcdef",
+    ])
+    .is_err());
+    assert!(SandboxCli::try_parse_from([
+        "agent_sandbox",
+        "create",
+        "--kernel",
+        "/artifacts/vmlinux",
+        "--kernel-name",
+        "firecracker-kernel-x86_64",
+    ])
+    .is_err());
+}
+
+#[test]
+fn only_stop_accepts_a_clean_exit_requirement() {
+    let cli =
+        SandboxCli::try_parse_from(["agent_sandbox", "stop", "--require-clean", "aaaaaaaaaaaa"])
+            .expect("the stop options");
+    let SandboxCommand::Stop(args) = cli.command else {
+        panic!("the command is not stop");
+    };
+    assert!(args.require_clean);
+    assert!(SandboxCli::try_parse_from([
+        "agent_sandbox",
+        "kill",
+        "--require-clean",
+        "aaaaaaaaaaaa",
+    ])
+    .is_err());
+}
+
+#[cfg(feature = "images")]
+#[test]
+fn image_create_accepts_a_staging_directory_without_a_build_file() {
+    let cli = SandboxCli::try_parse_from([
+        "agent_sandbox",
+        "image",
+        "create",
+        "--from-dir",
+        "/staging/root",
+        "--size-mib",
+        "512",
+    ])
+    .expect("the image creation options");
+    let SandboxCommand::Image(args) = cli.command else {
+        panic!("the command is not image");
+    };
+    let foundation_sandbox::cli::sandbox::ImageCommand::Create(args) = args.command else {
+        panic!("the command is not image create");
+    };
+    assert_eq!(args.from_dir, std::path::Path::new("/staging/root"));
+    assert_eq!(args.size_mib, 512);
 }

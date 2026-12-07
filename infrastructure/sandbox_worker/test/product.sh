@@ -36,10 +36,11 @@ if ! need docker; then
 fi
 
 missing=""
-for tool in cargo python3 npx curl tar mise; do
+for tool in cargo python3 curl tar mise; do
     need "$tool" || missing="${missing} ${tool}"
 done
-for tool in wrangler worker-build; do
+WRANGLER_BIN="${WRANGLER_BIN:-wrangler}"
+for tool in "${WRANGLER_BIN}" worker-build; do
     need "$tool" || missing="${missing} ${tool}"
 done
 if [ -n "${missing}" ]; then
@@ -91,7 +92,7 @@ wait_for_worker() {
 }
 
 version=$(python3 -c "import tomllib; print(tomllib.load(open('${REPO_ROOT}/backends/foundation_sandbox/Cargo.toml', 'rb'))['package']['version'])")
-slave_image="ewe/agent-slave:${version}"
+slave_image="ewe/agent_sandbox:${version}"
 tools_image=$(python3 -c "import tomllib; print(tomllib.load(open('${REPO_ROOT}/ci/sandbox.toml', 'rb'))['cloudflare_sandbox_tools_image'])")
 
 # Invariants I4 and I5: the crate does not name the shim and does not depend on
@@ -121,7 +122,7 @@ docker save "${slave_image}" -o "${IMAGE_ARCHIVE}"
 tar -xf "${IMAGE_ARCHIVE}" -C "${layer_dir}"
 layer=$(python3 -c "import json; print(json.load(open('${layer_dir}/manifest.json'))[0]['Layers'][0])")
 entries=$(tar -tf "${layer_dir}/${layer}" | sort)
-expected=$(printf 'usr/\nusr/local/\nusr/local/bin/\nusr/local/bin/agent-slave\n')
+expected=$(printf 'usr/\nusr/local/\nusr/local/bin/\nusr/local/bin/agent_sandbox\n')
 if [ "${entries}" != "${expected}" ]; then
     echo "the donor image does not hold one file: ${entries}" >&2
     exit 1
@@ -146,7 +147,7 @@ SANDBOX_TOKEN=${TOKEN}
 EOF
 cd "${WORKER_DIR}"
 : > product-dev.log
-npx wrangler dev --local --port "${PORT}" --persist-to "${STATE_DIR}" \
+"${WRANGLER_BIN}" dev --local --port "${PORT}" --persist-to "${STATE_DIR}" \
     -c wrangler.product.toml >>product-dev.log 2>&1 &
 PRODUCT_PID=$!
 export EWE_SANDBOX_URL="http://127.0.0.1:${PORT}"
@@ -154,12 +155,12 @@ wait_for_worker "${PRODUCT_PID}" "${EWE_SANDBOX_URL}" "${WORKER_DIR}/product-dev
 
 # Step 5: the product tests.
 cd "${REPO_ROOT}"
-cargo test -p foundation_sandbox --features "testing" --profile uat e2e_cf -- \
+cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat e2e_cf -- \
     --nocapture
 
 # The fault: an image with no slave. The image is the product image without the
 # second `COPY` line, and the Worker is a second local Worker.
-grep -v '^COPY --from=agent-slave ' \
+grep -v '^COPY --from=sandbox_donor ' \
     "${WORKER_DIR}/Dockerfile.product" > "${WORKER_DIR}/Dockerfile.product.noslave"
 sed \
     -e 's/ewe-sandbox/ewe-sandbox-noslave/g' \
@@ -172,12 +173,12 @@ PRODUCT_PID=""
 
 cd "${WORKER_DIR}"
 : > product-noslave.log
-npx wrangler dev --local --port "${NOSLAVE_PORT}" --persist-to "${NOSLAVE_STATE_DIR}" \
+"${WRANGLER_BIN}" dev --local --port "${NOSLAVE_PORT}" --persist-to "${NOSLAVE_STATE_DIR}" \
     -c wrangler.noslave.toml >>product-noslave.log 2>&1 &
 NOSLAVE_PID=$!
 export EWE_SANDBOX_NOSLAVE_URL="http://127.0.0.1:${NOSLAVE_PORT}"
 wait_for_worker "${NOSLAVE_PID}" "${EWE_SANDBOX_NOSLAVE_URL}" "${WORKER_DIR}/product-noslave.log"
 
 cd "${REPO_ROOT}"
-cargo test -p foundation_sandbox --features "testing" --profile uat \
+cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
     e2e_cf_product::e2e_cf_product_no_slave -- --nocapture

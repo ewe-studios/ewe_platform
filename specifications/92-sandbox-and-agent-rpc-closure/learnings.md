@@ -976,3 +976,80 @@ drives the future and its `wake` reaches the same consumer. A detached
 - **A `cfg(unix)` constructor needs a non-Unix twin when a binary builds everywhere.** The
   `cli` feature builds `agent-sandbox` on Windows, and the binary calls
   `SandboxHost::native` (#1541).
+
+
+## Firecracker DNS and guest ports
+
+The existing link forwards configured ports. It does not accept an internet destination.
+The stack can accept packet destinations that use its own address as their gateway.
+This lets the host open a separate Transmission Control Protocol (TCP) connection per guest request.
+
+A Firecracker guest must use the link address as its name resolver.
+The host forwards name queries to the selected upstream server.
+The slave receives the link address when it prepares the guest root.
+
+## Firecracker command-line demo
+
+The [demo](../../examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
+The Transmission Control Protocol (TCP) relay must wait for the guest handshake before it sends data.
+A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Dependency constraints for feature 15 (2026-12-07)
+
+Deno TLS and Deno Fetch both select the same exact `rustls` release.
+A dependency update must satisfy both constraints. [Deno TLS dependencies](https://crates.io/api/v1/crates/deno_tls/0.247.0/dependencies) · [Deno Fetch dependencies](https://crates.io/api/v1/crates/deno_fetch/0.284.0/dependencies)
+
+Tauri 2.13.0 changes its Linux `gtk` dependency. The new `gtk` release permits a fixed `glib` version.
+Several packages in the current lock file still select the older `gtk` or `glib` release.
+Check those paths after a targeted update. [Tauri dependencies](https://crates.io/api/v1/crates/tauri/2.13.0/dependencies) · [GTK dependencies](https://crates.io/api/v1/crates/gtk/0.19.0/dependencies)
+
+## Producer results after detach
+
+Dropping a waiting call removes its ticket from the live set.
+When the leader drops, the detach path used to store results for the full in-flight batch.
+The old producer retained seven results with six live callers in one generated case.
+The detach path now checks the live set before it stores a result.
+
+## Feature 08: agent host separation
+
+The Cloudflare agent object already builds the shared model catalog. It uses
+Workers AI and OpenRouter through the provider stack.
+
+The mixed preview stores sandbox state and agent rows in one namespace.
+Renaming that namespace would also move the sandbox records. The new agent
+object copies its rows through a private binding before it opens a session.
+The proof Worker can rename its whole namespace because it has agent data only.
+
+The wire types also compile without a model backend. Text delivery uses a
+registry type in those builds. Inference builds share the provider type.
+
+The Worker has its own Cargo workspace. It must declare the same user
+acceptance test (UAT) profile that the continuous integration jobs use.
+
+The local runtime uses the Miniflare version that ships with Wrangler.
+The migration fixture uses its explicit module list and one persistence directory
+across each start. This keeps the source and destination databases in place.
+
+A plaintext agent listener needs an HTTP public URL when the manifest omits it.
+The service now sets the default URL from the authentication mode (#1576).
+
+## Shared native key storage
+
+The service did not open the records that the migration command wrote.
+Both commands now use the same state directory and key source resolver.
+An old key file identifier can contain a relative path.
+The selected file can open that record if the key authenticates its ciphertext.
+The host does not read a path from the record or rewrite its contents.
+The diagnostic runner needs the Protocol Buffers compiler to build the service.
+[Initial diagnostic build](https://github.com/ewe-studios/ewe_platform/actions/runs/47835258804)
+[Legacy enrollment helper](https://github.com/ewe-studios/ewe_platform/issues/1594)
+[Signing key rotation](https://github.com/ewe-studios/ewe_platform/issues/1589)
+
+## 2026-12-07 macOS migration and restart
+
+The old test stopped an in-process listener before it opened the same data directory in a new service process.
+On macOS, the second service could not open the trusted client database because the file lock was still held.
+Waiting for the first service process to exit removes this test lifecycle overlap.
+The [hosted macOS run](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) verified the operator's process restart path.

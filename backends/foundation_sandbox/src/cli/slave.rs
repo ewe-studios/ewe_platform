@@ -1,4 +1,4 @@
-//! The `agent-slave` command (feature 06).
+//! The `agent_sandbox slave` command (feature 06).
 //!
 //! The arguments are the command line first and the kernel command line second
 //! (feature 01, section 6.3). A microVM gives the slave no arguments and sets
@@ -9,9 +9,13 @@ use clap::Parser;
 use crate::cli::parse_listen;
 use crate::native::slave::{run as run_slave, ListenAddr, SlaveArgs};
 
-/// The `agent-slave` program.
+/// The `agent_sandbox slave` program.
 #[derive(Debug, Parser)]
-#[command(name = "agent-slave", about = "Serve SlaveService in a sandbox")]
+#[command(
+    name = "slave",
+    bin_name = "agent_sandbox slave",
+    about = "Serve SlaveService in a sandbox"
+)]
 pub struct SlaveCli {
     /// The listen address: `vsock:<port>`, `unix:<path>` or `tcp:<host>:<port>`.
     #[arg(long)]
@@ -45,6 +49,50 @@ fn parse_octal_mode(value: &str) -> Result<u32, String> {
     u32::from_str_radix(text, 8).map_err(|error| format!("{value} is not an octal mode: {error}"))
 }
 
+/// The Linux kernel runs `/init` directly as process identifier 1.
+#[must_use]
+pub fn is_kernel_init(program: Option<&str>, process_id: i32) -> bool {
+    process_id == 1 && program == Some("/init")
+}
+
+/// Run the hidden unpack child before starting any threads.
+#[must_use]
+pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
+    use crate::native::slave::unpack::{run_unpack_child, UNPACK_CHILD_FLAG};
+
+    if args.get(1).and_then(|arg| arg.to_str()) != Some(UNPACK_CHILD_FLAG) {
+        return None;
+    }
+    let (Some(dest), Some(options)) = (
+        args.get(2).and_then(|arg| arg.to_str()),
+        args.get(3).and_then(|arg| arg.to_str()),
+    ) else {
+        eprintln!("agent_sandbox slave: the unpack child needs a target and options");
+        return Some(64);
+    };
+    Some(run_unpack_child(dest, options))
+}
+
+/// Block child signals before a thread can start and run the slave.
+#[must_use]
+pub fn run_process(cli: SlaveCli) -> i32 {
+    if let Err(error) = crate::native::slave::block_sigchld() {
+        eprintln!("agent_sandbox slave: the signal mask failed: {error}");
+        return 70;
+    }
+    let ctx = foundation_context::Ctx::host();
+    match foundation_core::env::system(&ctx) {
+        Ok(env) => {
+            ctx.store(env);
+        }
+        Err(error) => {
+            eprintln!("agent_sandbox slave: the environment is unavailable: {error}");
+            return 70;
+        }
+    }
+    run(ctx, cli)
+}
+
 /// Parses the arguments and runs the slave.
 ///
 /// It returns the exit code when the slave is not process identifier 1, and
@@ -62,14 +110,14 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         listen_from_cmdline,
     );
     if let Some(error) = mount_error {
-        eprintln!("agent-slave: the kernel file systems did not mount: {error}");
+        eprintln!("agent_sandbox slave: the kernel file systems did not mount: {error}");
     }
     let value = if let Some(value) = cli.listen {
         value
     } else if let Some(value) = cmdline_value {
         value
     } else {
-        eprintln!("agent-slave: no listen address");
+        eprintln!("agent_sandbox slave: no listen address");
         return 64;
     };
     let address = match parse_listen(&value) {
@@ -77,7 +125,7 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         Ok(crate::shared::listen::ListenAddress::Tcp { addr }) => ListenAddr::Tcp { addr },
         Ok(crate::shared::listen::ListenAddress::Vsock { port }) => ListenAddr::Vsock { port },
         Err(error) => {
-            eprintln!("agent-slave: {error}");
+            eprintln!("agent_sandbox slave: {error}");
             return 64;
         }
     };

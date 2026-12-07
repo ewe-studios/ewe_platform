@@ -66,6 +66,50 @@ fn restore_live() {
 }
 
 #[test]
+fn restore_preserves_the_record_of_a_retired_driver() {
+    use foundation_sandbox::shared::cloudflare::store::SANDBOX_KEY;
+    use foundation_sandbox::shared::cloudflare::DoStorage;
+    use foundation_sandbox::shared::driver::StoredRecord;
+    use foundation_sandbox::shared::ids::DriverId;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+
+    let h = Harness::new(22, true, false);
+    let record = StoredRecord {
+        id: h.id(),
+        driver: DriverId::CloudflareDo,
+        spec: spec(),
+        state: SandboxState::Ready,
+        created_unix_ms: 0,
+        expires_at_unix_ms: None,
+        manifest: None,
+        endpoint: None,
+    };
+    let bytes = serde_json::to_vec(&record).expect("encode the record");
+    h.storage.insert(SANDBOX_KEY, bytes.clone());
+
+    let error = support::error_of(
+        block_on(DoControlPlane::open(
+            h.ctx.clone(),
+            h.host.clone(),
+            Some(h.id()),
+            SandboxLimits::default(),
+        )),
+        "the retired driver needs a migration",
+    );
+    assert!(matches!(
+        error,
+        SandboxError::DriverUnavailable {
+            driver: DriverId::CloudflareDo,
+            ..
+        }
+    ));
+    assert_eq!(
+        block_on(h.storage.get(SANDBOX_KEY)).expect("read"),
+        Some(bytes)
+    );
+}
+
+#[test]
 fn restore_starts_a_slept_container() {
     let h = Harness::new(22, true, false);
     // The container was prepared before it slept, so the slave answers that it

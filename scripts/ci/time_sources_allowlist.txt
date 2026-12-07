@@ -17,7 +17,7 @@ backends/foundation_core/src/valtron/ctx.rs  # SimulatedClock: base Instant, an 
 # These processes have no `Ctx`. The shutdown grace is the wall time a
 # process gets after `SIGTERM` (Kubernetes `terminationGracePeriodSeconds`),
 # not simulated time.
-backends/foundation_agent_rpc/src/core/registry/local.rs  # process shutdown grace reads real time at the host boundary
+backends/foundation_ai_agentrpc/src/core/registry/local.rs  # process shutdown grace reads real time at the host boundary
 # The rustdoc wrapper is a stand-alone process. Its lock timeout is wall time.
 backends/foundation_ci/src/rustdoc_lock.rs  # rustdoc wrapper process lock timeout
 

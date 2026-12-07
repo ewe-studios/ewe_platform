@@ -87,7 +87,7 @@ mise run deploy
 
 `mise run deploy` does four steps:
 
-1. Builds the static sandbox slave for `linux/amd64`.
+1. Builds static `agent_sandbox` for `linux/amd64`. The container starts it with `slave`.
 2. Builds the Worker module with `worker-build --release`.
 3. Deploys the Worker, its three Durable Object classes and its container.
 4. Sets the `OPENROUTER_API_KEY` secret and prints the URL.
@@ -140,7 +140,7 @@ container binding, so no container starts. The proof does these steps:
 1. It creates a Worker-local sandbox, reads it back, and runs one command that
    answers the typed `NoContainer` error. The record lives in the Worker
    isolate; no Durable Object and no container run.
-2. `GetCapabilities` on the agent runtime inside the sandbox Durable Object
+2. `GetCapabilities` on the agent runtime in its own Durable Object
    names the configured OpenRouter model.
 3. `CreateInstance` makes one instance in the Durable Object SQL storage.
 4. `ChatStream` answers with model text, read one Connect frame at a time.
@@ -224,7 +224,7 @@ deploy again to use another model.
 An idle sandbox stops after `SANDBOX_IDLE_TIMEOUT_SECONDS`, which is 480
 seconds in this demo. The value stays below the container sleep of about 600
 seconds, so the clean stop removes the record and the index entry before the
-container sleeps. A tab chat calls the sandbox Durable Object, so a chat
+container sleeps. A tab chat touches the sandbox Durable Object, so a chat
 postpones the stop. A container can still sleep; the next scoped call starts it
 again, and the record and the index stay. The container file system is not
 persistent across a sleep.

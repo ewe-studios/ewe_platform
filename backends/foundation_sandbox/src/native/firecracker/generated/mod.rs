@@ -35,8 +35,6 @@ pub mod create;
 pub mod default;
 #[cfg(feature = "firecracker_drives")]
 pub mod drives;
-#[cfg(feature = "firecracker_enclave")]
-pub mod enclave;
 #[cfg(feature = "firecracker_entropy")]
 pub mod entropy;
 #[cfg(feature = "firecracker_load")]
