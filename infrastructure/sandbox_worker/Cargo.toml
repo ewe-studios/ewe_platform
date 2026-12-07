@@ -58,6 +58,9 @@ js-sys = "0.3"
 # the whole graph.
 getrandom = { version = "0.2", features = ["js"] }
 
+[profile.uat]
+inherits = "dev"
+
 [profile.release]
 opt-level = "s"
 lto = true
