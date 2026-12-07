@@ -95,7 +95,7 @@ mod libkrun_runner;
 mod serve;
 
 /// The command-line tests of feature 06.
-#[cfg(all(not(target_family = "wasm"), feature = "cli"))]
+#[cfg(all(not(target_family = "wasm"), feature = "cli", feature = "control"))]
 mod cli;
 
 /// The source scans of invariants I10 and I12 (feature 06).

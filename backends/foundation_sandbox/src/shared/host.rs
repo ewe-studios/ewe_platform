@@ -474,3 +474,19 @@ pub trait GuestPower: Send + Sync + 'static {
     /// The operating system error of the reboot call.
     fn power_off(&self) -> std::io::Result<std::convert::Infallible>;
 }
+
+/// Identify the shipped unified binary names for host and guest launches.
+#[must_use]
+pub fn is_unified_program(path: &std::path::Path) -> bool {
+    matches!(
+        path.file_name().and_then(std::ffi::OsStr::to_str),
+        Some(
+            "agent_sandbox"
+                | "agent-sandbox"
+                | "agent_sandbox.exe"
+                | "agent-sandbox.exe"
+                | "agent_sandbox-x86_64"
+                | "agent_sandbox-aarch64"
+        )
+    )
+}

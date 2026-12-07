@@ -2169,3 +2169,10 @@ The Transmission Control Protocol (TCP) relay must wait for the guest handshake 
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
 [Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Unified host and guest startup
+
+Linux can pass extra kernel arguments to its first process, `/init`.
+The dispatcher recognizes this process by its path and process identifier.
+The guest reads its listen address from the kernel command line.
+The host accepts operating system paths that contain bytes outside Unicode.

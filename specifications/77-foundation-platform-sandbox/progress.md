@@ -902,3 +902,9 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 ## Unified sandbox command
 
 [Feature 19](features/19-unified-sandbox-command/feature.md) defines one command for host and guest roles. Implementation starts with the command dispatcher.
+
+The host and guest now share a Clap dispatcher in the feature worktree.
+The host starts Valtron after command selection. The guest sets its signal mask before it starts threads.
+Seven Linux command tests pass. They cover both command names, guest startup, driver roles, and exit codes.
+The local macOS build awaits the shared Cargo lock.
+[Linux command results](https://github.com/ewe-studios/ewe_platform/actions/runs/47841810088/job/146709827508)
