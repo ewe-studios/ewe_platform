@@ -380,6 +380,12 @@ impl UnpackSessions {
         };
         let _ = readiness.set_writable(false);
         if let Err(error) = result {
+            if error.kind() == std::io::ErrorKind::BrokenPipe {
+                // An early child failure can close its input before Commit.
+                drop(stdin);
+                drop(readiness);
+                self.commit(upload_id.as_str(), next).await?;
+            }
             if let Some(mut session) = self.lock().remove(&upload_id) {
                 let _ = session.child.kill();
                 let _ = session.child.wait();

@@ -216,6 +216,34 @@ fn tar_reader_formats() {
 }
 
 #[test]
+fn tar_root_directory_entry_keeps_destination_mode() {
+    let dir = support::TempDir::new("tar-root");
+    let mode = std::fs::metadata(dir.path())
+        .expect("the root exists")
+        .mode();
+    let mut archive = TestTar::new();
+    archive.entry(&header("./", "", 0o700, 0, b'5', ""), b"");
+    archive.file("./test-file", b"root entry", 0o644);
+    unpack(
+        archive.finish().as_slice(),
+        dir.path(),
+        &UnpackOptions::default(),
+        &limits(),
+    )
+    .expect("the archive may include a root directory marker");
+    assert_eq!(
+        std::fs::read(dir.path().join("test-file")).expect("the file is unpacked"),
+        b"root entry"
+    );
+    assert_eq!(
+        std::fs::metadata(dir.path())
+            .expect("the root exists")
+            .mode(),
+        mode
+    );
+}
+
+#[test]
 fn unpack_path_rules() {
     let dir = support::TempDir::new("paths");
     let mut tar = TestTar::new();
