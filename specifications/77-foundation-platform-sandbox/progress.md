@@ -1013,3 +1013,10 @@ Both hosted local Worker harnesses pass on the corrected response encoding.
 The local runtime still skips the cases in issues #1526 and #1528.
 The separate deployed check proves the stream deadline and guest process removal.
 [Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+### 2026-12-08 · Required Linux Docker tests
+
+The job loads Alpine and nginx before it runs the sandbox tests.
+The sidecar exit test reaches readiness, signals the main process, and verifies cleanup.
+The required suite still finds a Docker daemon timeout and a concurrent removal error.
+[Linux Docker evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47878799042/job/146837597805)

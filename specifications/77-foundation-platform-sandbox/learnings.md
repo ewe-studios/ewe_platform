@@ -2274,3 +2274,8 @@ The Worker returns HTTP 404 after deletion. Both cloud inventory checks find no 
 The hosted Worker suite reproduces the local checks with the pinned Wrangler.
 Its runner reports the local container routing and state retention limits separately.
 [Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+Alpine's default command exits when its input is closed.
+The sidecar fixture starts nginx so the sandbox can first reach readiness.
+A direct Docker signal exits the main process and exercises normal cleanup.
+[Sidecar regression](https://github.com/ewe-studios/ewe_platform/issues/1610)
