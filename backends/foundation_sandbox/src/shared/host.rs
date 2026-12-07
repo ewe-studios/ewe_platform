@@ -20,6 +20,32 @@ use crate::shared::limits::{ArtifactLimits, SandboxLimits};
 #[cfg(unix)]
 use crate::shared::BoxFuture;
 
+/// The platform preference for compatible native drivers.
+#[must_use]
+pub fn default_driver_order() -> Vec<DriverId> {
+    #[cfg(target_os = "linux")]
+    return vec![DriverId::Firecracker, DriverId::Libkrun, DriverId::Docker];
+    #[cfg(target_os = "macos")]
+    return vec![DriverId::Libkrun, DriverId::Docker];
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    return vec![DriverId::Docker];
+}
+
+/// The Firecracker executable installed under the given cache.
+#[must_use]
+pub fn managed_firecracker(cache: &Path) -> PathBuf {
+    cache.join("tools/firecracker")
+}
+
+/// The Linux guest executable installed for the given architecture.
+#[must_use]
+pub fn managed_guest(cache: &Path, arch: crate::shared::spec::GuestArch) -> PathBuf {
+    cache
+        .join("tools/guest")
+        .join(arch.as_str())
+        .join("agent_sandbox")
+}
+
 /// The side effects of the native control plane.
 #[derive(Clone)]
 pub struct SandboxHost {
@@ -100,7 +126,7 @@ impl Default for HostConfig {
             krun_runner_path: None,
             libkrun_path: None,
             mkfs_ext4_path: None,
-            driver_order: vec![DriverId::Firecracker, DriverId::Libkrun, DriverId::Docker],
+            driver_order: default_driver_order(),
             artifact_limits: ArtifactLimits::default(),
             image_limits: crate::shared::limits::ImageLimits::default(),
         }

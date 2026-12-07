@@ -985,3 +985,23 @@ fn dns_replies_follow_their_guest_source_ports() {
     }
     assert_eq!(replies, [Some(1), Some(2)]);
 }
+
+#[test]
+fn guest_boot_args_keep_kernel_and_init_arguments_in_order() {
+    use foundation_sandbox::native::firecracker::driver::guest_boot_args;
+
+    assert_eq!(
+        guest_boot_args("ewe.listen=vsock:1024", None, true),
+        "ewe.listen=vsock:1024 -- slave"
+    );
+    let custom = "console=ttyS0 param=\"some -- text\" -- --help extra";
+    assert_eq!(guest_boot_args(custom, None, false), custom);
+    assert_eq!(
+        guest_boot_args(custom, Some("ewe.iface=eth0"), true),
+        "console=ttyS0 param=\"some -- text\" ewe.iface=eth0 -- slave --help extra"
+    );
+    assert_eq!(
+        guest_boot_args(custom, Some("ewe.iface=eth0"), false),
+        "console=ttyS0 param=\"some -- text\" ewe.iface=eth0 -- --help extra"
+    );
+}

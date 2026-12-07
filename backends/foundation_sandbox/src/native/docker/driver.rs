@@ -215,6 +215,14 @@ pub fn slave_command_for(link: DockerLink, control: bool) -> Vec<String> {
     command
 }
 
+fn planned_slave_command(plan: &DockerPlan) -> Vec<String> {
+    let mut command = slave_command_for(plan.config.link, plan.spec.nested_host);
+    if crate::shared::host::is_unified_program(&plan.slave_path) {
+        command.insert(1, "slave".to_string());
+    }
+    command
+}
+
 /// The Docker driver.
 pub struct DockerDriver {
     config: DockerDriverConfig,
@@ -1012,7 +1020,7 @@ async fn sidecar(
     container: String,
     substrate: Substrate,
 ) -> (DockerState, Status) {
-    let command = slave_command_for(plan.config.link, plan.spec.nested_host);
+    let command = planned_slave_command(plan);
     let argv: Vec<&str> = command.iter().map(String::as_str).collect();
     let created = match call_with_timeout(
         ctx,
@@ -1192,7 +1200,12 @@ fn resolve_slave(host: &SandboxHost, arch: GuestArch) -> SandboxResult<PathBuf> 
                 name: "agent-slave".to_string(),
             })?;
     if let Some(parent) = configured.parent() {
-        let candidate = parent.join(format!("agent-slave-{}", arch.as_str()));
+        let name = if crate::shared::host::is_unified_program(configured) {
+            "agent_sandbox"
+        } else {
+            "agent-slave"
+        };
+        let candidate = parent.join(format!("{name}-{}", arch.as_str()));
         if host.fs.exists(&candidate) {
             return Ok(candidate);
         }
@@ -1214,10 +1227,7 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
     labels.insert(LABEL_SANDBOX_DRIVER, "docker".to_string());
     let nested = plan.spec.nested_host;
     let (entrypoint, cmd) = match plan.config.slave_mode {
-        SlaveMode::Main => (
-            Some(slave_command_for(plan.config.link, nested)),
-            Some(Vec::new()),
-        ),
+        SlaveMode::Main => (Some(planned_slave_command(plan)), Some(Vec::new())),
         // Sidecar: the image keeps its own entry point and command.
         SlaveMode::Sidecar => (None, None),
     };

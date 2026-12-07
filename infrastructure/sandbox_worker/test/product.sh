@@ -121,7 +121,7 @@ docker save "${slave_image}" -o "${IMAGE_ARCHIVE}"
 tar -xf "${IMAGE_ARCHIVE}" -C "${layer_dir}"
 layer=$(python3 -c "import json; print(json.load(open('${layer_dir}/manifest.json'))[0]['Layers'][0])")
 entries=$(tar -tf "${layer_dir}/${layer}" | sort)
-expected=$(printf 'usr/\nusr/local/\nusr/local/bin/\nusr/local/bin/agent-slave\n')
+expected=$(printf 'usr/\nusr/local/\nusr/local/bin/\nusr/local/bin/agent_sandbox\n')
 if [ "${entries}" != "${expected}" ]; then
     echo "the donor image does not hold one file: ${entries}" >&2
     exit 1

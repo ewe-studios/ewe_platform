@@ -908,3 +908,14 @@ The host starts Valtron after command selection. The guest sets its signal mask 
 Seven Linux command tests pass. They cover both command names, guest startup, driver roles, and exit codes.
 The local macOS build awaits the shared Cargo lock.
 [Linux command results](https://github.com/ewe-studios/ewe_platform/actions/runs/47841810088/job/146709827508)
+
+## Feature 19 native launch work
+
+- Linux prefers Firecracker. macOS prefers libkrun. The `krun` and `libkrun` names select the same driver.
+- The native executable is `agent_sandbox`. The Linux guest artifacts are `agent_sandbox-x86_64` and `agent_sandbox-aarch64`.
+- The Firecracker demo builds a Linux x86-64 host executable and an x86-64 static Linux guest.
+- The launch paths also accept the separate legacy executables.
+- The Linux runner checks the Firecracker kernel and image from a downloaded build artifact.
+- Linux kernel-based virtual machine (KVM) proof runs in [47843551219](https://github.com/ewe-studios/ewe_platform/actions/runs/47843551219).
+- The Linux libkrun check uses Fedora 44. It records the firmware library, the guest kernel version, and exit status.
+- The macOS proof uses libkrun 1.19.8 and the checksummed Alpine arm64 root file system. The guest boot is pending.

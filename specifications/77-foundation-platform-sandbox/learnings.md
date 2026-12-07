@@ -2176,3 +2176,11 @@ Linux can pass extra kernel arguments to its first process, `/init`.
 The dispatcher recognizes this process by its path and process identifier.
 The guest reads its listen address from the kernel command line.
 The host accepts operating system paths that contain bytes outside Unicode.
+
+## Feature 19 guest entry
+
+- The Linux kernel calls the initial RAM file system (initramfs) executable as `/init`.
+- Firecracker adds `slave` first after the kernel argument delimiter. This keeps the unified process as process identifier 1.
+- Network settings must precede the delimiter. The driver keeps the order of the operator's arguments for `/init`.
+- Firecracker uses the guest executable's digest to select its initramfs. The host executable can have a different processor or operating system.
+- The libkrun and Docker drivers supply `slave` to the unified guest binary. They keep the arguments of legacy binaries.

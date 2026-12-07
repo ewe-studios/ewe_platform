@@ -12,5 +12,5 @@ FROM @SLAVE_IMAGE@ AS agent-slave
 
 FROM @BASE_IMAGE@
 COPY --from=sandbox-tools /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
-COPY --from=agent-slave /usr/local/bin/agent-slave /usr/local/bin/agent-slave
+COPY --from=agent-slave /usr/local/bin/agent_sandbox /usr/local/bin/agent_sandbox
 CMD ["sleep", "infinity"]

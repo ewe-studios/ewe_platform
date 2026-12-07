@@ -29,14 +29,20 @@ trap cleanup EXIT
 
 cd -- "$repo"
 rustup target add x86_64-unknown-linux-musl
-cargo build --locked -p foundation_sandbox --profile uat --features "cli images" --bin agent-sandbox --bin agent-fc-net
+cargo build --locked -p foundation_sandbox --profile uat --features "cli images" --bin agent_sandbox
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
     cargo build --locked -p foundation_sandbox --profile agent \
-    --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent-slave
+    --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent_sandbox
 cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-install -m 0755 "$cargo_target/uat/agent-sandbox" "$out/agent-sandbox"
-install -m 0755 "$cargo_target/uat/agent-fc-net" "$out/agent-fc-net"
-install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent-slave" "$out/agent-slave"
+install -m 0755 "$cargo_target/uat/agent_sandbox" "$out/agent_sandbox"
+install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent_sandbox" "$out/agent_sandbox-x86_64"
+
+file "$out/agent_sandbox-x86_64"
+program_headers=$(readelf -l "$out/agent_sandbox-x86_64")
+if [[ "$program_headers" == *INTERP* ]]; then
+    printf 'The guest program must be a static Linux executable.\n' >&2
+    exit 1
+fi
 
 build_guest_artifacts() {
     guest_root="$work/root"
@@ -56,10 +62,10 @@ build_guest_artifacts() {
     # The formatter reads the staged package files with their original permissions.
     # The generated image moves to the artifact directory before the staging tree goes.
     cache="$work/cache"
-    image_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$cache" "$out/agent-sandbox" image create \
+    image_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$cache" "$out/agent_sandbox" image create \
         --from-dir "$guest_root" --size-mib "$DEMO_IMAGE_SIZE_MIB")
     [[ "$image_key" =~ ^[a-f0-9]{32}$ ]]
-    printf 'agent-sandbox image create stored %s.\n' "$image_key"
+    printf 'agent_sandbox image create stored %s.\n' "$image_key"
     sudo cp --sparse=always -- "$cache/images/store/$image_key/rootfs.ext4" "$out/rootfs.ext4"
     sudo chown "$(id -u):$(id -g)" "$out/rootfs.ext4"
     image_bytes=$(stat -c '%s' "$out/rootfs.ext4")
@@ -86,6 +92,6 @@ fi
 
 (
     cd -- "$out"
-    sha256sum agent-sandbox agent-fc-net agent-slave rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
+    sha256sum agent_sandbox agent_sandbox-x86_64 rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
     sha256sum --strict --check SHA256SUMS
 )
