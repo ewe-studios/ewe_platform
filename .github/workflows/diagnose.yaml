@@ -85,6 +85,12 @@ jobs:
           chmod +x "$dir/bin/protoc"
           echo "$dir/bin" >> "$GITHUB_PATH"
 
+      - name: Lint the sandbox host
+        run: |
+          rustup component add clippy
+          cargo clippy --locked -p foundation_sandbox --profile uat \
+            --features cli,images,testing --no-deps --all-targets -- -D warnings
+
       - name: Run the test
         run: |
           py=$(command -v python3 || command -v python)

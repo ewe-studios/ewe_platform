@@ -4,13 +4,33 @@ fail() { printf 'Kernel build: %s\n' "$*" >&2; exit 1; }
 
 jobs=$1
 expected_version=$2
-shift 2
-for tool in awk bc bison flex gcc make readelf tar; do
+unpacked_limit=$3
+entry_limit=$4
+shift 4
+for tool in awk bc bison flex gcc make python3 readelf; do
     command -v "$tool" >/dev/null || fail "Required program is missing [$tool]."
 done
 
 mkdir source build output
-tar --extract --file source.tar --directory source --no-same-owner --no-same-permissions
+python3 - "$unpacked_limit" "$entry_limit" <<'PYTHON'
+import sys
+import tarfile
+from pathlib import PurePosixPath
+
+unpacked_limit, entry_limit = map(int, sys.argv[1:])
+size = 0
+with tarfile.open("source.tar", mode="r|*") as archive:
+    for index, member in enumerate(archive, start=1):
+        path = PurePosixPath(member.name)
+        if path.is_absolute() or ".." in path.parts:
+            raise SystemExit(f"Unsafe source path [{member.name!r}].")
+        if not (member.isfile() or member.isdir() or member.issym() or member.islnk()):
+            raise SystemExit(f"Unsupported source entry [{member.name!r}].")
+        size += member.size
+        if index > entry_limit or size > unpacked_limit:
+            raise SystemExit("The source archive exceeds the extraction limits.")
+        archive.extract(member, "source", filter="data")
+PYTHON
 shopt -s nullglob dotglob
 sources=(source/*)
 (( ${#sources[@]} == 1 )) && [[ -d ${sources[0]} && ! -L ${sources[0]} ]] ||

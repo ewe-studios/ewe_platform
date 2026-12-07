@@ -1,6 +1,6 @@
 //! Recipes and the verified local kernel cache.
 
-use std::io::Write;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -196,25 +196,11 @@ fn checked_text(fs: &dyn HostFs, path: &Path, limit: usize) -> SandboxResult<Str
 fn digest(fs: &dyn HostFs, path: &Path) -> SandboxResult<String> {
     let mut file = fs.open_read(path)?;
     let mut hash = Sha256::new();
-    let mut writer = HashWriter(&mut hash);
-    std::io::copy(&mut file, &mut writer).map_err(|error| SandboxError::Io {
+    io::copy(&mut file, &mut hash).map_err(|error| SandboxError::Io {
         op: format!("hash {}", path.display()),
         message: error.to_string(),
     })?;
     Ok(fetch::hex(&hash.finalize()))
-}
-
-struct HashWriter<'a>(&'a mut Sha256);
-
-impl Write for HashWriter<'_> {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.update(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
 }
 
 fn verify_digest(expected: &str, actual: &str) -> SandboxResult<()> {
@@ -290,7 +276,7 @@ impl ArtifactStore {
     /// Reports invalid inputs, mismatched digests or settings, and failed tools.
     pub async fn build_kernel(
         &self,
-        options: KernelBuildOptions,
+        options: &KernelBuildOptions,
         host: &SandboxHost,
     ) -> SandboxResult<(PathBuf, KernelRecord)> {
         if !valid_tag(&options.tag)
@@ -309,7 +295,7 @@ impl ArtifactStore {
         let cache = self.root.join("kernel-build");
         let stage = self.temp_beside(&cache.join("build"))?;
         fs.create_dir_all(&stage, 0o700)?;
-        let result = self.build_in_stage(&options, host, &cache, &stage).await;
+        let result = self.build_in_stage(options, host, &cache, &stage).await;
         if let Err(error) = fs.remove_dir_all(&stage) {
             tracing::warn!(%error, path = %stage.display(), "cannot remove kernel build directory");
         }
@@ -387,36 +373,8 @@ impl ArtifactStore {
             .map(|lock| lock.source_version.as_str())
             .or(recipe.source_version.as_deref())
             .unwrap_or_default();
-        let mut script_args = vec![
-            "-c".into(),
-            include_str!("kernel-build.sh").into(),
-            "kernel-build".into(),
-            options.jobs.to_string(),
-            expected_version.into(),
-        ];
-        script_args.extend(args);
-        let stderr = stage.join("stderr");
-        let child = host.processes.spawn(ProcessSpec {
-            program: "/bin/bash".into(),
-            args: script_args,
-            cwd: stage.into(),
-            env: vec![
-                ("PATH".into(), options.path.clone()),
-                ("LC_ALL".into(), "C".into()),
-            ],
-            stdout: stage.join("stdout"),
-            stderr: stderr.clone(),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })?;
-        let exit = child.wait().await?;
-        if exit.code != Some(0) {
-            let tail = fs.tail(&stderr, limit)?;
-            return Err(invalid(
-                "kernel build",
-                &format!("{exit:?}: {}", String::from_utf8_lossy(&tail).trim(),),
-            ));
-        }
+        self.run_kernel_build(options, host, stage, expected_version, args)
+            .await?;
         let output = stage.join("output");
         let release = checked_text(fs, &output.join("kernel-release"), limit)?
             .trim()
@@ -441,6 +399,50 @@ impl ArtifactStore {
             kernel_sha256: digest(fs, &output.join("vmlinux"))?,
         };
         self.publish_kernel(cache, stage, &lock_path, &options.tag, record)
+    }
+
+    async fn run_kernel_build(
+        &self,
+        options: &KernelBuildOptions,
+        host: &SandboxHost,
+        stage: &Path,
+        expected_version: &str,
+        args: Vec<String>,
+    ) -> SandboxResult<()> {
+        let fs = self.fs.as_ref();
+        let mut script_args = vec![
+            "-c".into(),
+            include_str!("kernel-build.sh").into(),
+            "kernel-build".into(),
+            options.jobs.to_string(),
+            expected_version.into(),
+            self.limits.max_unpacked_bytes.to_string(),
+            self.limits.max_entries.to_string(),
+        ];
+        script_args.extend(args);
+        let stderr = stage.join("stderr");
+        let child = host.processes.spawn(ProcessSpec {
+            program: "/bin/bash".into(),
+            args: script_args,
+            cwd: stage.into(),
+            env: vec![
+                ("PATH".into(), options.path.clone()),
+                ("LC_ALL".into(), "C".into()),
+            ],
+            stdout: stage.join("stdout"),
+            stderr: stderr.clone(),
+            kill_with_parent: true,
+            extra_fds: Vec::new(),
+        })?;
+        let exit = child.wait().await?;
+        if exit.code != Some(0) {
+            let tail = fs.tail(&stderr, self.limits.max_error_message)?;
+            return Err(invalid(
+                "kernel build",
+                &format!("{exit:?}: {}", String::from_utf8_lossy(&tail).trim(),),
+            ));
+        }
+        Ok(())
     }
 
     async fn download_kernel_input(

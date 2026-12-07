@@ -126,7 +126,7 @@ pub struct SpecArgs {
     /// A Linux kernel file on the control plane host.
     #[arg(long, conflicts_with = "kernel_name")]
     pub kernel: Option<PathBuf>,
-    /// The name of a pinned Linux kernel.
+    /// The name of a pinned or locally built Linux kernel.
     #[arg(long)]
     pub kernel_name: Option<String>,
     /// The number of virtual CPUs.
@@ -406,7 +406,7 @@ fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
     match block_on_future(async move {
         store
             .build_kernel(
-                KernelBuildOptions {
+                &KernelBuildOptions {
                     file,
                     tag,
                     path,

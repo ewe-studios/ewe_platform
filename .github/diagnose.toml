@@ -1,5 +1,5 @@
 os = "linux"
 package = "foundation_sandbox"
 args = "--locked --profile uat --features cli,images,testing --test mod"
-filter = "kernelfile::"
+filter = "artifacts::kernelfile::"
 repeat = 1
