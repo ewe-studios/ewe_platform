@@ -41,3 +41,9 @@ All 17 scheduling cases pass, and both workflows pass syntax checks.
 The wire test uses the Worker boot limit for Create and the Worker call limit for Exec.
 Each limit applies to response headers and body reads.
 All eight product tests pass on the hosted runner, including the wire stream test. [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47805838513/job/146583579771)
+
+## Sandbox package feature checks
+
+The sandbox package uses named checks for feature interactions and separate checks for generated flags.
+The current Linux, macOS, Windows, and WebAssembly test lists stay in place.
+The hosted package run is pending.

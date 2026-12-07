@@ -968,7 +968,51 @@ runs = [
 # Lint each feature tree of this phase: a warning in the CLI, the slave, the
 # provider, the Cloudflare part, the libkrun driver or the Docker driver must
 # fail CI too.
-clippy-runs = ["", "slave cli testing", "cli provider testing", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
+# Issue 1561: Cargo Hack builds the full list in memory before it runs a check.
+# Use named profiles for the sandbox's 42 features.
+powerset = false
+clippy-runs = [
+    "",
+    "slave cli testing",
+    "cli provider testing",
+    "cloudflare testing",
+    "libkrun libkrun-runner testing",
+    "docker testing",
+    "images docker testing slave",
+    "images docker testing slave cli",
+    "--no-default-features",
+    "--no-default-features --features slave,cli",
+    "--no-default-features --features cli,control,firecracker,testing",
+    # Check that each generated API flag can be selected by itself.
+    # The Firecracker profiles above compile the generated modules together.
+    "--no-default-features --features firecracker_actions",
+    "--no-default-features --features firecracker_all",
+    "--no-default-features --features firecracker_balloon",
+    "--no-default-features --features firecracker_boot_source",
+    "--no-default-features --features firecracker_config",
+    "--no-default-features --features firecracker_cpu_config",
+    "--no-default-features --features firecracker_create",
+    "--no-default-features --features firecracker_default",
+    "--no-default-features --features firecracker_drives",
+    "--no-default-features --features firecracker_enclave",
+    "--no-default-features --features firecracker_entropy",
+    "--no-default-features --features firecracker_load",
+    "--no-default-features --features firecracker_logger",
+    "--no-default-features --features firecracker_machine_config",
+    "--no-default-features --features firecracker_memory",
+    "--no-default-features --features firecracker_metrics",
+    "--no-default-features --features firecracker_mmds",
+    "--no-default-features --features firecracker_network_interfaces",
+    "--no-default-features --features firecracker_pmem",
+    "--no-default-features --features firecracker_serial",
+    "--no-default-features --features firecracker_start",
+    "--no-default-features --features firecracker_statistics",
+    "--no-default-features --features firecracker_status",
+    "--no-default-features --features firecracker_stop",
+    "--no-default-features --features firecracker_version",
+    "--no-default-features --features firecracker_vm",
+    "--no-default-features --features firecracker_vsock",
+]
 clippy-deny-warnings = true
 # The slave tests are Linux only: "the slave is a Linux guest program". It calls
 # fork, signalfd, mount and the process identifier 1 duties, which no other

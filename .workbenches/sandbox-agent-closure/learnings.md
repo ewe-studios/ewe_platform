@@ -20,3 +20,13 @@ The earlier hosted proof records a successful cold create in 23.8 seconds.
 That proof also records the first command exceeding five seconds.
 Use separate boot and call budgets from the Worker configuration.
 [Earlier hosted proof](https://github.com/ewe-studios/ewe_platform/pull/1144)
+
+## Sandbox package feature checks
+
+Cargo Hack builds the complete feature list in memory before it starts a check.
+A Linux test with the sandbox's feature names records an out-of-memory kill.
+A one-feature depth limit finishes under the same memory limit.
+[Issue 1561](https://github.com/ewe-studios/ewe_platform/issues/1561)
+
+An individual Firecracker application programming interface (API) flag can be selected without default features.
+The parent Firecracker feature enables all generated API groups and compiles their code together.
