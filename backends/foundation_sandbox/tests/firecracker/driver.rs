@@ -362,7 +362,7 @@ fn vmm_exit_early() {
     let fs = seeded_fs();
     fs.insert_file(
         run_dir().join("console.log"),
-        b"agent-slave: no listen address\n",
+        b"agent_sandbox slave: no listen address\n",
     );
     let spawner = FakeProcessSpawner::new();
     spawner.exit_next_with(152);
@@ -375,7 +375,7 @@ fn vmm_exit_early() {
         Err(error) => match error.current_context() {
             SandboxError::SubstrateExited { code, log_tail } => {
                 assert_eq!(*code, Some(152));
-                assert!(String::from_utf8_lossy(log_tail).contains("agent-slave"));
+                assert!(String::from_utf8_lossy(log_tail).contains("agent_sandbox"));
             }
             other => panic!("expected SubstrateExited, got {other:?}"),
         },

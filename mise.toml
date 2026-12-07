@@ -1241,10 +1241,10 @@ trap 'rm -rf "${build_dir}"' EXIT
 cp target/sandbox/agent_sandbox-x86_64 "${build_dir}/agent_sandbox"
 docker build --platform linux/amd64 \
   -f infrastructure/sandbox_worker/images/agent-slave/Dockerfile \
-  -t "ewe/agent-slave:${version}" \
+  -t "ewe/agent_sandbox:${version}" \
   "${build_dir}"
-docker image inspect "ewe/agent-slave:${version}" >/dev/null
-echo "ewe/agent-slave:${version}"
+docker image inspect "ewe/agent_sandbox:${version}" >/dev/null
+echo "ewe/agent_sandbox:${version}"
 """
 
 [tasks."sandbox:product-dockerfile"]
@@ -1270,7 +1270,7 @@ for name, value in zip(
 PY
 sed \
   -e "s|@SANDBOX_TOOLS_IMAGE@|${tools}|g" \
-  -e "s|@SLAVE_IMAGE@|ewe/agent-slave:${version}|g" \
+  -e "s|@SLAVE_IMAGE@|ewe/agent_sandbox:${version}|g" \
   -e "s|@BASE_IMAGE@|${base}|g" \
   infrastructure/sandbox_worker/Dockerfile.product.in \
   > infrastructure/sandbox_worker/Dockerfile.product

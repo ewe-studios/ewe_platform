@@ -259,7 +259,7 @@ fn e2e_slave_is_pid1() {
     let comm = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/comm"])))
         .expect("the command runs");
     assert!(
-        String::from_utf8_lossy(&comm.stdout).contains("agent-slave"),
+        String::from_utf8_lossy(&comm.stdout).contains("agent_sandbox"),
         "the first process is the slave"
     );
     let cmdline = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/cmdline"])))
@@ -533,7 +533,7 @@ fn e2e_bad_listen_arg() {
                 other => panic!("expected a boot error, got {other:?}"),
             };
             assert!(
-                String::from_utf8_lossy(&log_tail).contains("agent-slave"),
+                String::from_utf8_lossy(&log_tail).contains("agent_sandbox"),
                 "the console tail names the slave: {text}"
             );
         }

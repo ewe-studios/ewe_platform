@@ -24,11 +24,17 @@ use crate::shared::BoxFuture;
 #[must_use]
 pub fn default_driver_order() -> Vec<DriverId> {
     #[cfg(target_os = "linux")]
-    return vec![DriverId::Firecracker, DriverId::Libkrun, DriverId::Docker];
+    {
+        vec![DriverId::Firecracker, DriverId::Libkrun, DriverId::Docker]
+    }
     #[cfg(target_os = "macos")]
-    return vec![DriverId::Libkrun, DriverId::Docker];
+    {
+        vec![DriverId::Libkrun, DriverId::Docker]
+    }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    return vec![DriverId::Docker];
+    {
+        vec![DriverId::Docker]
+    }
 }
 
 /// The Firecracker executable installed under the given cache.
