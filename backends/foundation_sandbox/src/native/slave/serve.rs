@@ -138,6 +138,10 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
         procedure::FILE_WRITE_COMMIT,
         procedure::FILE_WRITE_ABORT,
         procedure::FILE_READ,
+        procedure::UNPACK_BEGIN,
+        procedure::UNPACK_CHUNK,
+        procedure::UNPACK_COMMIT,
+        procedure::UNPACK_ABORT,
         procedure::SHUTDOWN,
     ] {
         app.router.add_route_any(path, &serve);
@@ -158,6 +162,10 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
         control_procedure::FILE_WRITE_COMMIT,
         control_procedure::FILE_WRITE_ABORT,
         control_procedure::FILE_READ,
+        control_procedure::UNPACK_BEGIN,
+        control_procedure::UNPACK_CHUNK,
+        control_procedure::UNPACK_COMMIT,
+        control_procedure::UNPACK_ABORT,
     ] {
         app.router.add_route_any(path, &serve);
     }
