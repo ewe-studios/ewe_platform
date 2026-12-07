@@ -282,3 +282,17 @@ handshake case. The red test is commit `9db70f6bf`; the fix follows it.
   [Startup issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
 - The signing rotation check follows this repair. Verify old and new secrets after restart.
   [Rotation issue](https://github.com/ewe-studios/ewe_platform/issues/1589)
+
+## Closure evidence for pull request #1567
+
+Issue 908 closes the real-registry deterministic simulation work. Issue 1048
+closes the workspace isolation defect. Issue 1051 closes history archive sealing.
+[Registry issue](https://github.com/ewe-studios/ewe_platform/issues/908)
+[Isolation issue](https://github.com/ewe-studios/ewe_platform/issues/1048)
+[Archive issue](https://github.com/ewe-studios/ewe_platform/issues/1051)
+
+The native Linux restart test passes with migrated keys. The current macOS
+restart run needs proof. Signing key overlap across restart remains open.
+The current deployed Worker also needs an end-to-end run.
+[Linux restart proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
+[Signing rotation issue](https://github.com/ewe-studios/ewe_platform/issues/1589)

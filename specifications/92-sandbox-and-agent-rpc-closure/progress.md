@@ -1632,3 +1632,20 @@ A wrong key stops startup. The sealed signing record keeps its original bytes.
 The same Linux tree passes the producer regression. Both producer tests pass on macOS.
 [Integration runtime check](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
 [Native restart issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
+
+## Closure evidence for pull request #1567
+
+| Features | Evidence and remaining checks |
+| --- | --- |
+| 00 and 06 | The previous Cloudflare deployment ran the demo. The current Worker build failed in the clean sandbox run. Repeat the live path on the revised Worker. |
+| 01, 02, 05 and 10 | The deterministic simulation test uses the real registry. The sandbox follow-up issues are closed. The authentication dependency and record flush issues are closed. |
+| 03, 04 and 13 | The previous live key management service tests passed. Both providers have pull request emulator workflows. A nightly workflow runs live tests when credentials are present. |
+| 07 | The two-service Cloud Run example still needs the live proof. |
+| 08 | The native model startup and local Worker migration run passed. Confirm the renamed Worker on the deployed path. |
+| 09 | Prove the registrar can start, probe, restart and stop services from a version 2 manifest. |
+| 11 and 12 | The three tracked hygiene issues are closed. The combined pull request and full master check still need green results. |
+| 14 | Issue 1223 is closed. The live Cloud Run example is a separate check. |
+| 15 | Issue 447 remains open for dependency updates. Issue 453 tracks the remaining workspace entropy audit. |
+
+[Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127843)
+[Pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1567/checks)

@@ -975,3 +975,23 @@ Only the native installer feature enables `foundation_tasks`.
   [Closed build settings issue](https://github.com/ewe-studios/ewe_platform/issues/1596)
 - The workspace lock includes the optional task dependency. The locked Linux build passes.
   [Closed dependency lock issue](https://github.com/ewe-studios/ewe_platform/issues/1601)
+
+## Closure evidence for pull request #1567
+
+The clean example builds the kernel and guest image in one job. A second job
+verifies the downloaded artifact and installs Firecracker with `agent_sandbox install`.
+Two guests reach the internet and serve Python requests. Both listeners are removed.
+[Build proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127372)
+[Runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146751526269)
+
+The command and installer tests pass on Linux, macOS and Windows. Both Linux
+packages install twice and reuse the verified files. The Windows package reports
+a missing Linux endpoint with instructions. The macOS package proof is pending.
+[Command tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523)
+[Package tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
+
+The Cloudflare Worker build failed in the same clean example run. A new run must
+prove the Cloudflare path. The native macOS libkrun guest and a Windows client
+connected to a Linux sandbox service also need runtime evidence.
+[Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127843)
+[Pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1567/checks)
