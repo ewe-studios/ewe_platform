@@ -1064,3 +1064,12 @@ The separate deployed check proves the stream deadline and guest process removal
 ## December 8, 2026. Build a named kernel
 
 The owner approves [feature 20](features/20-kernelfile-builder/feature.md). Implementation and the two-guest boot check remain open.
+
+## Feature 21 create execution targets
+
+The create command accepts Firecracker, libkrun, Docker, nested, and Cloudflare container targets.
+The typed sandbox request checks the driver and parent before the client connects.
+An authenticated local TCP smoke test checks exact driver rejection and an empty sandbox list.
+The deployed Cloudflare service offers the container target. A Durable Object manages that container.
+A new live deployment check for this command spelling remains pending.
+The local run passes 17 command tests and 25 create tests, including the direct Rust target selection test.

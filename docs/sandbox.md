@@ -295,6 +295,21 @@ agent_sandbox stop --connect "$address" --require-clean "$id"
 agent_sandbox list --connect "$address"
 ```
 
+The target form selects the same driver explicitly. The connection options
+still select the control plane and its credentials. Put the options after
+the target.
+
+```bash
+agent_sandbox create firecracker --connect "$address" \
+  --rootfs /srv/sandbox/rootfs.ext4 --kernel /srv/sandbox/vmlinux
+```
+
+Other forms are `create libkrun`, `create docker`, `create nested`, and
+`create cloudflare container`. Use `--parent <SANDBOX_ID>` with `create nested`
+to name an existing nested host. The paths for that child refer to the parent
+container. A request for a missing driver fails without starting a substitute.
+The existing `create --driver ...` form continues to work.
+
 Save the returned identifier so you can stop the sandbox after a failed
 command. Use `kill` if a sandbox will not stop normally. Stop your live
 sandboxes before you terminate the control plane. `--require-clean` makes
@@ -443,10 +458,16 @@ its deployment, so a request cannot use a path from your client machine.
 worker_url=https://your-sandbox.example.workers.dev
 worker_image=your-configured-image-name
 token="$HOME/.ewe-sandbox-client/worker-token"
-agent_sandbox list --connect "$worker_url" --token-file "$token"
-agent_sandbox run --connect "$worker_url" --token-file "$token" \
-  --driver cloudflare-container --image "$worker_image" -- /bin/echo hello
+id=$(agent_sandbox create cloudflare container --connect "$worker_url" \
+  --token-file "$token" --image "$worker_image")
+agent_sandbox exec --connect "$worker_url" --token-file "$token" "$id" -- /bin/echo hello
+agent_sandbox stop --connect "$worker_url" --token-file "$token" "$id"
 ```
+
+A Durable Object manages this container. The Linux process runs inside the
+container. Agent calls in a Durable Object or Worker isolate use the separate
+agent service. The deployed sandbox service offers the container execution
+target.
 
 The [Cloudflare Sandbox product guide](sandbox-cloudflare-product.md) covers
 the alternate product image and service API. Use the deployed Worker for

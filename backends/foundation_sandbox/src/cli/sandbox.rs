@@ -46,7 +46,7 @@ use crate::shared::driver::SandboxDriver;
 use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecEvents;
 use crate::shared::host::SandboxHost;
-use crate::shared::ids::DriverId;
+use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::is_image_key;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::listen::ListenAddress;
@@ -108,7 +108,7 @@ pub enum SandboxCommand {
 /// The options of a sandbox request.
 #[derive(Debug, Clone, Args)]
 pub struct SpecArgs {
-    /// The driver: `firecracker`, `libkrun` or `docker`.
+    /// Request an exact driver from the control plane.
     #[arg(long)]
     pub driver: Option<String>,
     /// The root file system: a directory, a `.ext4` file or a `.squashfs` file.
@@ -160,7 +160,7 @@ pub struct ConnectArgs {
     /// `http(s)://<address>`. The default is `EWE_SANDBOX_CONNECT`.
     #[arg(long)]
     pub connect: Option<String>,
-    /// The file whose first line is the bearer token of a TCP control plane.
+    /// The file whose first line holds the bearer token for the control plane.
     #[arg(long = "token-file")]
     pub token_file: Option<PathBuf>,
 }
@@ -179,18 +179,79 @@ pub struct RunArgs {
     pub program: Vec<String>,
 }
 
-/// `create`: one sandbox, no command.
+/// Create a sandbox through the control plane at `--connect`.
 #[derive(Debug, Args)]
 pub struct CreateArgs {
     /// The sandbox request.
     #[command(flatten)]
+#[command(args_conflicts_with_subcommands = true)]
     pub spec: SpecArgs,
-    /// Where the control plane is.
+    /// The sandbox request when no target subcommand is used.
+    #[command(flatten)]
+    pub spec: SpecArgs,
+    /// The control plane address and credentials.
+    #[command(flatten)]
+    pub connect: ConnectArgs,
+    /// The identifier of the existing nested host.
+    #[arg(long, value_name = "SANDBOX_ID")]
+    pub parent: Option<SandboxId>,
+    /// The execution target on the selected control plane.
+    #[command(subcommand)]
+    pub target: Option<Box<CreateTarget>>,
+}
+
+/// The options used by every create form.
+#[derive(Debug, Args)]
+pub struct CreateRequestArgs {
+    /// The control plane address and credentials.
     #[command(flatten)]
     pub connect: ConnectArgs,
 }
 
 /// `exec`: one command in an existing sandbox.
+    /// The identifier of the existing nested host. Required for `nested`.
+    #[arg(long, value_name = "SANDBOX_ID")]
+    pub parent: Option<SandboxId>,
+}
+
+/// The execution driver requested from a control plane.
+#[derive(Debug, Subcommand)]
+pub enum CreateTarget {
+    /// Start a Firecracker microVM.
+    Firecracker(CreateRequestArgs),
+    /// Start a libkrun microVM.
+    Libkrun(CreateRequestArgs),
+    /// Start a Linux Docker container.
+    Docker(CreateRequestArgs),
+    /// Start a child of an existing nested host.
+    Nested(CreateRequestArgs),
+    /// Select a Cloudflare execution target.
+    Cloudflare {
+        /// The execution target of the Cloudflare control plane.
+        #[command(subcommand)]
+        target: CloudflareCreateTarget,
+    },
+}
+
+/// The targets offered by the Cloudflare control plane.
+#[derive(Debug, Subcommand)]
+pub enum CloudflareCreateTarget {
+    /// Start a Linux container managed by a Durable Object.
+    Container(CreateRequestArgs),
+}
+
+impl CreateTarget {
+    fn into_request(self) -> (DriverId, CreateRequestArgs) {
+        match self {
+            Self::Firecracker(args) => (DriverId::Firecracker, args),
+            Self::Libkrun(args) => (DriverId::Libkrun, args),
+            Self::Docker(args) => (DriverId::Docker, args),
+            Self::Nested(args) => (DriverId::Nested, args),
+            Self::Cloudflare {
+                target: CloudflareCreateTarget::Container(args),
+            } => (DriverId::CloudflareContainer, args),
+        }
+    }
 #[derive(Debug, Args)]
 pub struct ExecArgs {
     /// Where the control plane is.
@@ -538,8 +599,12 @@ fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
         Ok(provider) => provider,
         Err(code) => return code,
     };
-    let spec = match build_spec(&ctx, &args.spec, false) {
-        Ok(spec) => spec,
+    spec.parent = request.parent;
+    if let Err(error) = spec.select_creation_target(target) {
+        return usage(&error.to_string());
+    }
+    let provider = match control_plane(&ctx, &request.connect, &limits) {
+        Ok(provider) => provider,
         Err(code) => return code,
     };
     match wait_create(provider.create_with_progress(spec)) {
@@ -625,12 +690,26 @@ fn stop_or_kill(
     kill: bool,
     require_clean: bool,
 ) -> i32 {
-    if resolve_connect(&args.connect).is_none() {
+    let (target, request) = match args.target {
+        Some(target) => {
+            let (driver, request) = (*target).into_request();
+            (Some(driver), request)
+        }
+        None => (
+            None,
+            CreateRequestArgs {
+                spec: args.spec,
+                connect: args.connect,
+                parent: args.parent,
+            },
+        ),
+    };
+    if resolve_connect(&request.connect).is_none() {
         let name = if kill { "kill" } else { "stop" };
         return usage(&format!("{name} needs --connect or EWE_SANDBOX_CONNECT"));
     }
-    let provider = match control_plane(&ctx, &args.connect, &limits) {
-        Ok(provider) => provider,
+    let mut spec = match build_spec(&ctx, &request.spec, false) {
+        Ok(spec) => spec,
         Err(code) => return code,
     };
     let id = match args.sandbox_id.parse() {
