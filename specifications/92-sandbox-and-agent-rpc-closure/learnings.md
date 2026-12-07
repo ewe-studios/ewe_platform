@@ -976,3 +976,12 @@ drives the future and its `wake` reaches the same consumer. A detached
 - **A `cfg(unix)` constructor needs a non-Unix twin when a binary builds everywhere.** The
   `cli` feature builds `agent-sandbox` on Windows, and the binary calls
   `SandboxHost::native` (#1541).
+
+## Feature 09 service supervision
+
+The installer and registrar use the same manifest version and service parser.
+Each retains its existing checks for deployment fields.
+
+Service checks need a shorter cadence than reports to the registration authority.
+The local supervisor drives the process checks with its own clock.
+The Unix host starts each service in a process group so shutdown reaches its child processes.

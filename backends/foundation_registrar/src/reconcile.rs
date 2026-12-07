@@ -47,6 +47,7 @@ pub struct ManifestSource {
     path: PathBuf,
     max_bytes: u64,
     last_good: Option<ManifestView>,
+    last_path: Option<PathBuf>,
     last_mtime: Option<SystemTime>,
     last_error: Option<RegistrarError>,
 }
@@ -59,6 +60,7 @@ impl ManifestSource {
             path: path.into(),
             max_bytes,
             last_good: None,
+            last_path: None,
             last_mtime: None,
             last_error: None,
         }
@@ -82,15 +84,22 @@ impl ManifestSource {
     /// time alone, and records the error, so the next call retries.
     /// Returns true when a new manifest was accepted.
     pub fn reload_if_changed(&mut self, force: bool) -> bool {
-        let mtime = std::fs::metadata(&self.path)
+        let path = foundation_infracore::manifest::preferred_path(&self.path)
+            .unwrap_or_else(|_| self.path.clone());
+        let mtime = std::fs::metadata(&path)
             .and_then(|metadata| metadata.modified())
             .ok();
-        if !force && mtime.is_some() && mtime == self.last_mtime {
+        if !force
+            && self.last_path.as_ref() == Some(&path)
+            && mtime.is_some()
+            && mtime == self.last_mtime
+        {
             return false;
         }
         match ManifestView::parse_file(&self.path, self.max_bytes) {
             Ok(manifest) => {
                 self.last_good = Some(manifest);
+                self.last_path = Some(path);
                 self.last_mtime = mtime;
                 self.last_error = None;
                 true

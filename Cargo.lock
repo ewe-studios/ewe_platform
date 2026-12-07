@@ -6608,7 +6608,11 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac 0.13.0",
+ "serde",
+ "serde_json",
  "sha2 0.11.1",
+ "toml 0.9.6",
+ "url",
 ]
 
 [[package]]
@@ -6623,6 +6627,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_deployment_docker",
+ "foundation_infracore",
  "foundation_macros",
  "foundation_netio",
  "foundation_packager",
@@ -7007,6 +7012,7 @@ dependencies = [
  "foundation_deployment_docker",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_infracore",
  "foundation_installer",
  "foundation_nativeapis",
  "foundation_netio",
@@ -7014,6 +7020,8 @@ dependencies = [
  "futures",
  "futures-lite",
  "futures-util",
+ "libc",
+ "proptest",
  "prost 0.14.1",
  "prost-types",
  "rustls 0.23.40",
@@ -7023,6 +7031,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tracing-subscriber",
+ "url",
  "x509-parser 0.18.1",
  "zeroize",
 ]

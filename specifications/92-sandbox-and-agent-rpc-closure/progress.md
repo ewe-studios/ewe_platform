@@ -1550,3 +1550,9 @@ inside it is open. The open handle came from the download writer.
 All three fixes pass the local macOS checks. Windows CI is the proof for #1539,
 #1540 and #1541. The `create_retry` test is now rustfmt-clean for the package
 fmt step (#455).
+
+## Feature 09 implementation
+
+The installer and registrar read version 2 manifests in either supported format.
+The registrar has a local supervision command and an injected host interface.
+The shared Cargo target holds the manifest and supervisor test commands in its queue.

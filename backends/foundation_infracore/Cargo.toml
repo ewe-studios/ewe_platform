@@ -13,6 +13,13 @@ repository.workspace = true
 chrono = { workspace = true }
 hmac = { workspace = true }
 sha2 = { workspace = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+
+[features]
+manifest = ["dep:serde", "dep:serde_json", "dep:toml", "dep:url"]
 
 # The signer tests live in tests/mod.rs.
 [[test]]

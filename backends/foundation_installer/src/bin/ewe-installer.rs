@@ -40,7 +40,7 @@ enum Command {
 #[derive(Debug, clap::Args)]
 struct ManifestArgs {
     /// The manifest file.
-    #[arg(long)]
+    #[arg(long, default_value = "/etc/ewe/manifest.toml")]
     manifest: PathBuf,
     /// Override the install record directory.
     #[arg(long)]

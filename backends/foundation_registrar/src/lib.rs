@@ -23,6 +23,9 @@ pub mod metrics;
 pub mod probe;
 pub mod proto;
 pub mod reconcile;
+pub mod supervisor;
+#[cfg(unix)]
+pub mod supervisor_host;
 
 use std::sync::Arc;
 
