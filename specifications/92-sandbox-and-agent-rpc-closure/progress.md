@@ -1593,3 +1593,12 @@ Several alerts can affect the same crate. [Dependency alerts](https://github.com
 
 The Tauri update check must verify the complete dependency graph and the platform builds.
 The result must identify each remaining consumer of the affected version.
+
+## Feature 12 producer outcome conservation
+
+The generated test checks that each producer ticket is consumed or cancelled.
+It covers both a restored batch and a detached batch.
+The old producer fails when a cancelled caller leaves a stored result.
+The fixed producer passes the focused Linux test.
+[Linux test](https://github.com/ewe-studios/ewe_platform/actions/runs/47835826530/job/146695257082)
+[Issue 1587](https://github.com/ewe-studios/ewe_platform/issues/1587)

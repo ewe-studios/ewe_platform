@@ -1004,3 +1004,10 @@ A dependency update must satisfy both constraints. [Deno TLS dependencies](https
 Tauri 2.13.0 changes its Linux `gtk` dependency. The new `gtk` release permits a fixed `glib` version.
 Several packages in the current lock file still select the older `gtk` or `glib` release.
 Check those paths after a targeted update. [Tauri dependencies](https://crates.io/api/v1/crates/tauri/2.13.0/dependencies) · [GTK dependencies](https://crates.io/api/v1/crates/gtk/0.19.0/dependencies)
+
+## Producer results after detach
+
+Dropping a waiting call removes its ticket from the live set.
+When the leader drops, the detach path used to store results for the full in-flight batch.
+The old producer retained seven results with six live callers in one generated case.
+The detach path now checks the live set before it stores a result.

@@ -126,4 +126,5 @@ The existing tests cover producer sequence state and a cancelled caller after ba
 The B3 check adds generated waiter actions and verifies the outcome count after every action.
 The check includes a restored in-flight batch and a stopped producer.
 The baseline retained one extra outcome after detach.
-The fix keeps outcomes for live callers. The Cargo regression check is in progress.
+The fix keeps outcomes for live callers. The Cargo regression check passes on Linux.
+[Linux test](https://github.com/ewe-studios/ewe_platform/actions/runs/47835826530/job/146695257082)
