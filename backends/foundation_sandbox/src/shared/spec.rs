@@ -1,6 +1,7 @@
 //! `SandboxSpec`: what a caller wants, and its validation rules.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::net::SocketAddrV4;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
@@ -111,6 +112,15 @@ pub enum ImageRef {
     Key(String),
 }
 
+/// One host TCP listener that relays to a guest service.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublishedTcpPort {
+    /// The host loopback address and port.
+    pub host: SocketAddrV4,
+    /// The guest service port on its network interface.
+    pub guest_port: u16,
+}
+
 /// What the caller wants a sandbox to be.
 ///
 /// The control plane does not change a spec after `create` takes it.
@@ -140,6 +150,9 @@ pub struct SandboxSpec {
     pub memory_mib: u32,
     /// The network mode. Default [`NetworkMode::None`].
     pub network: NetworkMode,
+    /// The host loopback ports to open for this Firecracker guest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub published_tcp: Vec<PublishedTcpPort>,
     /// The DNS servers, used only with [`NetworkMode::Host`].
     pub dns: Vec<String>,
     /// The base environment of each command.
@@ -187,6 +200,7 @@ impl SandboxSpec {
             vcpus: 1,
             memory_mib: 512,
             network: NetworkMode::None,
+            published_tcp: Vec::new(),
             dns: vec!["1.1.1.1".to_string(), "8.8.8.8".to_string()],
             env: Vec::new(),
             substrate: SubstrateKind::Container,
@@ -304,6 +318,29 @@ impl SandboxSpec {
         };
         if !network_supported {
             return Err(SandboxError::UnsupportedNetwork.into());
+        }
+
+        if !self.published_tcp.is_empty()
+            && (self.network != NetworkMode::Host
+                || self.driver != Some(crate::shared::ids::DriverId::Firecracker))
+        {
+            return Err(invalid(
+                "published_tcp",
+                "publishing a port requires Firecracker and host networking",
+            ));
+        }
+        let mut addresses = BTreeSet::new();
+        for port in &self.published_tcp {
+            if !port.host.ip().is_loopback()
+                || port.host.port() == 0
+                || port.guest_port == 0
+                || !addresses.insert(port.host)
+            {
+                return Err(invalid(
+                    "published_tcp",
+                    "each published port needs a distinct loopback address and two nonzero ports",
+                ));
+            }
         }
 
         if !self.mounts.is_empty() && !caps.host_mounts {

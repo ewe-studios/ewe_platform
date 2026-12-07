@@ -976,3 +976,14 @@ drives the future and its `wake` reaches the same consumer. A detached
 - **A `cfg(unix)` constructor needs a non-Unix twin when a binary builds everywhere.** The
   `cli` feature builds `agent-sandbox` on Windows, and the binary calls
   `SandboxHost::native` (#1541).
+
+
+## Firecracker DNS and guest ports
+
+The existing link forwards configured ports. It does not accept an internet destination.
+The stack can accept packet destinations that use its own address as their gateway.
+This lets the host open a separate Transmission Control Protocol (TCP) connection per guest request.
+
+A Firecracker guest must use the link address as its name resolver.
+The host forwards name queries to the selected upstream server.
+The slave receives the link address when it prepares the guest root.

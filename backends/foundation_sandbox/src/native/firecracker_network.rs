@@ -6,9 +6,9 @@
 //! therefore has two parts. The `agent-fc-net` helper creates a private user and
 //! network namespace, makes the TAP device there, and bridges its frames to this
 //! process over a Unix datagram pair with an `AF_PACKET` socket. This process runs the
-//! smoltcp stack from `foundation_nativeapis` in Ethernet mode and relays the
-//! configured ports to host services. No host route, firewall rule or Network Address
-//! Translation (NAT) rule is needed.
+//! smoltcp stack from `foundation_nativeapis` in Ethernet mode.
+//! It relays guest traffic to the host and published loopback connections to the guest.
+//! The relay needs no host routing or firewall rule.
 //!
 //! WHAT: [`GuestNetworkConfig`] holds every value of the link. [`NetworkRuntime`]
 //! runs the stack and the relays in the control plane. [`run_helper`] is the entry
@@ -24,9 +24,10 @@
 //! by its own thread handle and kills the helper by its saved process handle; it never
 //! runs a command such as `pkill`.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::os::fd::{AsRawFd as _, FromRawFd as _};
 use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::CommandExt as _;
@@ -36,12 +37,14 @@ use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_nativeapis::dataplane::netstack::{
-    NetStackConfig, OverlayListener, OverlayStream, OverlayUdp, ETHERNET_HEADER_LEN,
+    ethernet_tcp_destination, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
+    ETHERNET_HEADER_LEN,
 };
 use foundation_nativeapis::dataplane::tap::{FrameIo, TapDataPlane, DEFAULT_TAP_MTU};
-use foundation_nativeapis::dataplane::{DataPlane, WakeFn};
+use foundation_nativeapis::dataplane::{DataPlane, NetStack, WakeFn};
 
 use crate::shared::error::{SandboxError, SandboxResult};
+use crate::shared::spec::PublishedTcpPort;
 
 /// The default guest interface name. `net.ifnames=0` makes the kernel use it.
 pub const DEFAULT_INTERFACE: &str = "eth0";
@@ -138,6 +141,10 @@ pub struct GuestNetworkConfig {
     pub dns: Vec<Ipv4Addr>,
     /// The guest TCP ports that the host answers. Default empty.
     pub tcp_forwards: Vec<TcpForward>,
+    /// Whether to relay TCP to public IPv4 addresses. Default false.
+    pub public_tcp_egress: bool,
+    /// Host loopback listeners that connect to guest TCP ports. Default empty.
+    pub published_tcp: Vec<PublishedTcpPort>,
     /// The guest UDP ports that the host answers. Default empty.
     pub udp_forwards: Vec<UdpForward>,
     /// The longest wait between two services of the link, and between two reads of a
@@ -146,6 +153,8 @@ pub struct GuestNetworkConfig {
     pub poll_interval: Duration,
     /// The connect deadline to a host service. Default 2 s.
     pub connect_timeout: Duration,
+    /// The idle time of a UDP relay peer. Default 30 s, the Linux conntrack timeout.
+    pub udp_idle_timeout: Duration,
     /// The most relay threads that one sandbox holds at the same time. Default 64.
     pub max_connections: usize,
     /// The bytes that one relay reads at a time. Default 8 KiB, one pipe page.
@@ -166,9 +175,12 @@ impl Default for GuestNetworkConfig {
             max_frames_per_service: 64,
             dns: Vec::new(),
             tcp_forwards: Vec::new(),
+            public_tcp_egress: false,
+            published_tcp: Vec::new(),
             udp_forwards: Vec::new(),
             poll_interval: Duration::from_millis(10),
             connect_timeout: Duration::from_secs(2),
+            udp_idle_timeout: Duration::from_secs(30),
             max_connections: 64,
             relay_buffer_bytes: 8 * 1024,
         }
@@ -235,6 +247,13 @@ impl GuestNetworkConfig {
         self
     }
 
+    /// Allow the guest to open TCP connections to public IPv4 addresses.
+    #[must_use]
+    pub fn with_public_tcp_egress(mut self, enabled: bool) -> Self {
+        self.public_tcp_egress = enabled;
+        self
+    }
+
     /// Add one guest UDP port that the host answers.
     #[must_use]
     pub fn with_udp_forward(mut self, guest_port: u16, host: SocketAddr) -> Self {
@@ -260,6 +279,13 @@ impl GuestNetworkConfig {
     #[must_use]
     pub fn with_max_connections(mut self, connections: usize) -> Self {
         self.max_connections = connections.max(1);
+        self
+    }
+
+    /// Override the idle time before a UDP relay peer is removed.
+    #[must_use]
+    pub fn with_udp_idle_timeout(mut self, timeout: Duration) -> Self {
+        self.udp_idle_timeout = timeout;
         self
     }
 
@@ -505,6 +531,7 @@ fn ipv4_text(bytes: &[u8]) -> String {
 pub struct NetworkRuntime {
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
+    dns_proxy: Option<IpAddr>,
 }
 
 impl std::fmt::Debug for NetworkRuntime {
@@ -538,16 +565,20 @@ impl NetworkRuntime {
                 message: error.to_string(),
             })?;
         let counters = Arc::new(NetworkCounters::default());
-        let stack_config = NetStackConfig::new(IpAddr::V4(config.host_ip), config.prefix_len)
+        let mut stack_config = NetStackConfig::new(IpAddr::V4(config.host_ip), config.prefix_len)
             .with_ethernet(config.host_mac)
             .with_mtu(config.mtu);
-        let plane = TapDataPlane::new(
+        if config.public_tcp_egress {
+            stack_config = stack_config.with_gateway(config.host_ip).with_routed_ipv4();
+        }
+        let mut plane = TapDataPlane::new(
             SocketFrames {
                 socket: frames,
                 // The stack sends frames of its own MTU; the receive buffer holds the
                 // largest frame that the guest can send.
                 mtu: MAX_FRAME_BYTES.saturating_sub(ETHERNET_HEADER_LEN),
                 counters: Arc::clone(&counters),
+                egress: None,
             },
             stack_config,
             config.max_frames_per_service,
@@ -555,17 +586,32 @@ impl NetworkRuntime {
         );
         let mut stack = plane.stack().clone();
 
-        let mut listeners: Vec<(OverlayListener, SocketAddr)> = Vec::new();
+        if config.public_tcp_egress {
+            plane.io_mut().egress = Some(Egress::new(stack.clone(), config, ctx.clone()));
+        }
+
+        let mut tcp_targets = BTreeMap::new();
         for forward in &config.tcp_forwards {
-            let address = SocketAddr::new(IpAddr::V4(config.host_ip), forward.guest_port);
+            tcp_targets.insert(forward.guest_port, forward.host);
+        }
+        if let Some(server) = config.dns.first() {
+            tcp_targets
+                .entry(53)
+                .or_insert_with(|| SocketAddr::new((*server).into(), 53));
+        }
+        let mut listeners = Vec::new();
+        for (port, target) in tcp_targets {
+            let address = SocketAddr::new(IpAddr::V4(config.host_ip), port);
             let listener = stack
                 .tcp_listen(address)
                 .map_err(|error| SandboxError::Io {
                     op: format!("listen on the guest address {address}"),
                     message: error.to_string(),
                 })?;
-            listeners.push((listener, forward.host));
+            listeners.push((listener, target));
         }
+
+        let published = bind_published(config)?;
 
         // One guest port has one forward. An explicit forward wins over the DNS
         // default, and the first DNS server is the resolver.
@@ -581,6 +627,9 @@ impl NetworkRuntime {
                 .entry(53)
                 .or_insert_with(|| SocketAddr::new(IpAddr::V4(*server), 53));
         }
+        let dns_proxy = udp_targets
+            .contains_key(&53)
+            .then_some(config.host_ip.into());
         let mut datagrams: Vec<UdpRelay> = Vec::new();
         for (guest_port, host) in udp_targets {
             datagrams.push(UdpRelay::bind(&mut stack, config, guest_port, host)?);
@@ -597,6 +646,7 @@ impl NetworkRuntime {
                 service_loop(
                     plane,
                     listeners,
+                    published,
                     datagrams,
                     thread_config,
                     thread_ctx,
@@ -613,8 +663,21 @@ impl NetworkRuntime {
         Ok(Self {
             stop,
             thread: Some(thread),
+            dns_proxy,
         })
     }
+
+    pub(crate) fn dns_proxy(&self) -> Option<IpAddr> {
+        self.dns_proxy
+    }
+}
+
+fn udp_targets_dns(config: &GuestNetworkConfig) -> bool {
+    !config.dns.is_empty()
+        || config
+            .udp_forwards
+            .iter()
+            .any(|forward| forward.guest_port == 53)
 }
 
 impl Drop for NetworkRuntime {
@@ -632,6 +695,7 @@ struct SocketFrames {
     socket: UnixDatagram,
     mtu: usize,
     counters: Arc<NetworkCounters>,
+    egress: Option<Egress>,
 }
 
 impl FrameIo for SocketFrames {
@@ -645,6 +709,9 @@ impl FrameIo for SocketFrames {
             Ok(len) => {
                 self.counters.frames_in.fetch_add(1, Ordering::Relaxed);
                 self.counters.record_in(&buf[..len]);
+                if let Some(egress) = &mut self.egress {
+                    egress.prepare(&buf[..len]);
+                }
                 Ok(len)
             }
             other => other,
@@ -663,59 +730,187 @@ impl FrameIo for SocketFrames {
     }
 }
 
-/// One UDP forward: a stack socket and the host socket that answers it.
+/// Listeners for outbound TCP requests. Each expires if the guest handshake stalls.
+struct Egress {
+    stack: NetStack,
+    ctx: Ctx,
+    guest_ip: Ipv4Addr,
+    capacity: usize,
+    timeout: Duration,
+    listeners: BTreeMap<SocketAddr, (OverlayListener, foundation_compact::Instant)>,
+}
+
+impl Egress {
+    fn new(stack: NetStack, config: &GuestNetworkConfig, ctx: Ctx) -> Self {
+        Self {
+            stack,
+            ctx,
+            guest_ip: config.guest_ip,
+            capacity: config.max_connections,
+            timeout: config.connect_timeout,
+            listeners: BTreeMap::new(),
+        }
+    }
+
+    fn prepare(&mut self, frame: &[u8]) {
+        let Some(address) = ethernet_tcp_destination(frame, self.guest_ip) else {
+            return;
+        };
+        let IpAddr::V4(ip) = address.ip() else {
+            return;
+        };
+        if !is_public_ipv4(ip) || self.listeners.len() >= self.capacity {
+            return;
+        }
+        if let std::collections::btree_map::Entry::Vacant(entry) = self.listeners.entry(address) {
+            match self.stack.tcp_listen(address) {
+                Ok(listener) => {
+                    entry.insert((listener, self.ctx.clock().now() + self.timeout));
+                }
+                Err(error) => tracing::debug!(%error, %address, "the guest TCP listener failed"),
+            }
+        }
+    }
+}
+
+fn is_public_ipv4(address: Ipv4Addr) -> bool {
+    let [a, b, c, _] = address.octets();
+    !address.is_private()
+        && !address.is_loopback()
+        && !address.is_link_local()
+        && !address.is_documentation()
+        && !matches!(
+            (a, b, c),
+            (0 | 224..=255, _, _) | (100, 64..=127, _) | (192, 0, 0) | (198, 18..=19, _)
+        )
+}
+
+fn bind_published(config: &GuestNetworkConfig) -> SandboxResult<Vec<(TcpListener, SocketAddr)>> {
+    config
+        .published_tcp
+        .iter()
+        .map(|port| {
+            if !port.host.ip().is_loopback() || port.host.port() == 0 || port.guest_port == 0 {
+                return Err(SandboxError::InvalidSpec {
+                    field: "published_tcp".to_string(),
+                    reason: "a published port needs a loopback address and two nonzero ports"
+                        .to_string(),
+                }
+                .into());
+            }
+            let bind = || {
+                let listener = TcpListener::bind(port.host)?;
+                listener.set_nonblocking(true)?;
+                Ok::<_, std::io::Error>(listener)
+            };
+            let listener = bind().map_err(|error| SandboxError::Io {
+                op: format!("bind the host TCP port {}", port.host),
+                message: error.to_string(),
+            })?;
+            Ok((
+                listener,
+                SocketAddr::new(config.guest_ip.into(), port.guest_port),
+            ))
+        })
+        .collect()
+}
+
+/// One UDP forward with a separate reply socket for each guest source.
 struct UdpRelay {
     overlay: OverlayUdp,
-    host: UdpSocket,
-    /// The host service that receives the guest datagrams.
     target: SocketAddr,
-    /// The most recent guest source of this forward, so a reply can go back.
-    guest: Option<SocketAddr>,
+    guest_ip: Ipv4Addr,
+    capacity: usize,
+    idle_timeout: Duration,
+    budget: usize,
+    peers: BTreeMap<SocketAddr, UdpPeer>,
+}
+
+struct UdpPeer {
+    socket: UdpSocket,
+    expires: foundation_compact::Instant,
 }
 
 impl UdpRelay {
-    /// Bind one stack UDP port and one host UDP socket.
     fn bind(
-        stack: &mut foundation_nativeapis::dataplane::NetStack,
+        stack: &mut NetStack,
         config: &GuestNetworkConfig,
         guest_port: u16,
-        host: SocketAddr,
+        target: SocketAddr,
     ) -> SandboxResult<Self> {
         let address = SocketAddr::new(IpAddr::V4(config.host_ip), guest_port);
         let overlay = stack.udp_bind(address).map_err(|error| SandboxError::Io {
             op: format!("bind the guest UDP address {address}"),
             message: error.to_string(),
         })?;
-        let socket = UdpSocket::bind("0.0.0.0:0").map_err(|error| SandboxError::Io {
-            op: "bind the host UDP relay".to_string(),
-            message: error.to_string(),
-        })?;
-        socket
-            .set_nonblocking(true)
-            .map_err(|error| SandboxError::Io {
-                op: "set the host UDP relay non-blocking".to_string(),
-                message: error.to_string(),
-            })?;
         Ok(Self {
             overlay,
-            host: socket,
-            target: host,
-            guest: None,
+            target,
+            guest_ip: config.guest_ip,
+            capacity: config.max_connections,
+            idle_timeout: config.udp_idle_timeout,
+            budget: config.max_frames_per_service,
+            peers: BTreeMap::new(),
         })
     }
 
-    /// Copy every ready datagram in each direction.
-    fn relay(&mut self, buffer: &mut [u8]) {
-        while let Ok((len, from)) = self.overlay.recv_from(buffer) {
-            self.guest = Some(from);
-            let _ = self.host.send_to(&buffer[..len], self.target);
+    fn relay(&mut self, buffer: &mut [u8], now: foundation_compact::Instant) {
+        self.peers.retain(|_, peer| now < peer.expires);
+        for _ in 0..self.budget {
+            let Ok((len, from)) = self.overlay.recv_from(buffer) else {
+                break;
+            };
+            if from.ip() != IpAddr::V4(self.guest_ip) {
+                continue;
+            }
+            if !self.peers.contains_key(&from) && self.peers.len() < self.capacity {
+                match connect_udp(self.target) {
+                    Ok(socket) => {
+                        self.peers.insert(
+                            from,
+                            UdpPeer {
+                                socket,
+                                expires: now + self.idle_timeout,
+                            },
+                        );
+                    }
+                    Err(error) => {
+                        tracing::debug!(%error, target = %self.target, "the UDP relay connect failed")
+                    }
+                }
+            }
+            if let Some(peer) = self.peers.get_mut(&from) {
+                peer.expires = now + self.idle_timeout;
+                if let Err(error) = peer.socket.send(&buffer[..len]) {
+                    tracing::debug!(%error, "the UDP relay dropped a guest datagram");
+                }
+            }
         }
-        if let Some(guest) = self.guest {
-            while let Ok((len, _from)) = self.host.recv_from(buffer) {
-                let _ = self.overlay.send_to(&buffer[..len], guest);
+
+        for (guest, peer) in &mut self.peers {
+            for _ in 0..self.budget {
+                let Ok(len) = peer.socket.recv(buffer) else {
+                    break;
+                };
+                peer.expires = now + self.idle_timeout;
+                if let Err(error) = self.overlay.send_to(&buffer[..len], *guest) {
+                    tracing::debug!(%error, "the UDP relay dropped a host datagram");
+                }
             }
         }
     }
+}
+
+fn connect_udp(target: SocketAddr) -> std::io::Result<UdpSocket> {
+    let bind = if target.is_ipv4() {
+        "0.0.0.0:0"
+    } else {
+        "[::]:0"
+    };
+    let socket = UdpSocket::bind(bind)?;
+    socket.set_nonblocking(true)?;
+    socket.connect(target)?;
+    Ok(socket)
 }
 
 /// Service the frame channel and every relay until `stop` is set.
@@ -727,6 +922,7 @@ impl UdpRelay {
 fn service_loop(
     mut plane: TapDataPlane<SocketFrames>,
     mut listeners: Vec<(OverlayListener, SocketAddr)>,
+    published: Vec<(TcpListener, SocketAddr)>,
     mut datagrams: Vec<UdpRelay>,
     config: GuestNetworkConfig,
     ctx: Ctx,
@@ -739,25 +935,38 @@ fn service_loop(
     let mut buffer = vec![0u8; config.relay_buffer_bytes];
     let mut reported = (u64::MAX, u64::MAX, u64::MAX);
     while !stop.load(Ordering::SeqCst) {
-        // Answer the guest on every configured port.
-        for (listener, host) in &mut listeners {
-            loop {
-                let Ok(stream) = listener.accept() else {
+        for (listener, target) in &mut listeners {
+            accept_egress(listener, *target, &config, &stop, &live, &counters);
+        }
+        let now = ctx.clock().now();
+        if let Some(egress) = &mut plane.io_mut().egress {
+            egress.listeners.retain(|target, (listener, deadline)| {
+                accept_egress(listener, *target, &config, &stop, &live, &counters);
+                now < *deadline
+            });
+        }
+        let mut stack = plane.stack().clone();
+        for (listener, guest) in &published {
+            while live.load(Ordering::SeqCst) < config.max_connections {
+                let Ok((host, _)) = listener.accept() else {
                     break;
                 };
-                counters.accepted.fetch_add(1, Ordering::Relaxed);
-                if live.load(Ordering::SeqCst) >= config.max_connections {
-                    drop(stream);
-                    continue;
+                match stack.tcp_connect(*guest) {
+                    Ok(stream) => spawn_relay(
+                        stream,
+                        RelayHost::Accepted(host),
+                        &config,
+                        Arc::clone(&stop),
+                        Arc::clone(&live),
+                    ),
+                    Err(error) => tracing::debug!(%error, %guest, "the guest TCP connect failed"),
                 }
-                spawn_relay(stream, *host, &config, Arc::clone(&stop), Arc::clone(&live));
             }
         }
         for relay in &mut datagrams {
-            relay.relay(&mut buffer);
+            relay.relay(&mut buffer, now);
         }
 
-        let now = ctx.clock().now();
         if let Err(error) = plane.service(now) {
             tracing::debug!(error = %error, "the guest network stopped");
             break;
@@ -796,6 +1005,33 @@ fn service_loop(
     }
 }
 
+fn accept_egress(
+    listener: &mut OverlayListener,
+    target: SocketAddr,
+    config: &GuestNetworkConfig,
+    stop: &Arc<AtomicBool>,
+    live: &Arc<AtomicUsize>,
+    counters: &NetworkCounters,
+) {
+    while let Ok(stream) = listener.accept() {
+        counters.accepted.fetch_add(1, Ordering::Relaxed);
+        if live.load(Ordering::SeqCst) < config.max_connections {
+            spawn_relay(
+                stream,
+                RelayHost::Connect(target),
+                config,
+                Arc::clone(stop),
+                Arc::clone(live),
+            );
+        }
+    }
+}
+
+enum RelayHost {
+    Connect(SocketAddr),
+    Accepted(TcpStream),
+}
+
 /// Start the relay threads of one guest connection.
 #[allow(
     clippy::needless_pass_by_value,
@@ -803,7 +1039,7 @@ fn service_loop(
 )]
 fn spawn_relay(
     stream: OverlayStream,
-    host: SocketAddr,
+    host: RelayHost,
     config: &GuestNetworkConfig,
     stop: Arc<AtomicBool>,
     live: Arc<AtomicUsize>,
@@ -817,8 +1053,17 @@ fn spawn_relay(
         .name("ewe-fc-relay".to_string())
         .spawn(move || {
             let _guard = guard;
-            let Ok(tcp) = TcpStream::connect_timeout(&host, config.connect_timeout) else {
-                return;
+            let tcp = match host {
+                RelayHost::Accepted(socket) => socket,
+                RelayHost::Connect(address) => {
+                    match TcpStream::connect_timeout(&address, config.connect_timeout) {
+                        Ok(socket) => socket,
+                        Err(error) => {
+                            tracing::debug!(%error, %address, "the host TCP connect failed");
+                            return;
+                        }
+                    }
+                }
             };
             let _ = tcp.set_nodelay(true);
             let Ok(peer) = tcp.try_clone() else {
@@ -861,13 +1106,28 @@ fn relay_guest_to_host(
     config: &GuestNetworkConfig,
     stop: &AtomicBool,
 ) {
+    if let Err(error) = host.set_write_timeout(Some(config.poll_interval)) {
+        tracing::debug!(%error, "the host relay write timeout failed");
+        return;
+    }
     let mut buffer = vec![0u8; config.relay_buffer_bytes];
-    while !stop.load(Ordering::SeqCst) {
+    'copy: while !stop.load(Ordering::SeqCst) {
         match stream.read(&mut buffer) {
             Ok(0) => break,
             Ok(len) => {
-                if host.write_all(&buffer[..len]).is_err() {
-                    break;
+                let mut offset = 0;
+                while offset < len && !stop.load(Ordering::SeqCst) {
+                    match host.write(&buffer[offset..len]) {
+                        Ok(0) => break 'copy,
+                        Ok(written) => offset += written,
+                        Err(error)
+                            if matches!(
+                                error.kind(),
+                                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                            ) => {}
+                        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                        Err(_) => break 'copy,
+                    }
                 }
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {

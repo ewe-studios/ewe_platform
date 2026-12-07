@@ -1271,7 +1271,9 @@ async fn prepare(
         env: spec.env.clone(),
         mounts,
         dns: match spec.network {
-            NetworkMode::Host => spec.dns.clone(),
+            NetworkMode::Host => substrate
+                .dns_proxy()
+                .map_or_else(|| spec.dns.clone(), |address| vec![address.to_string()]),
             NetworkMode::None => Vec::new(),
         },
         limits: slave_limits(&spec.limits),

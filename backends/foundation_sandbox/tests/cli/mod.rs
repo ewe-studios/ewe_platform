@@ -31,6 +31,58 @@ fn run_parses_a_program_after_two_hyphens() {
 }
 
 #[test]
+fn create_and_run_parse_published_ports() {
+    for command in ["create", "run"] {
+        let mut arguments = vec![
+            "agent-sandbox",
+            command,
+            "--network",
+            "host",
+            "--publish",
+            "127.0.0.1:8160:8080",
+            "--publish",
+            "127.0.0.1:8161:8080",
+        ];
+        if command == "run" {
+            arguments.extend(["--", "true"]);
+        }
+        let cli = SandboxCli::try_parse_from(arguments).expect("the command parses");
+        let spec = match cli.command {
+            SandboxCommand::Create(args) => args.spec,
+            SandboxCommand::Run(args) => args.spec,
+            _ => panic!("the command uses a sandbox spec"),
+        };
+        assert_eq!(spec.publish, ["127.0.0.1:8160:8080", "127.0.0.1:8161:8080"]);
+    }
+}
+
+#[test]
+fn run_dispatches_explicit_remote_addresses_to_the_connector() {
+    let cli = SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "run",
+        "--connect",
+        "invalid-address",
+        "--",
+        "true",
+    ])
+    .expect("the arguments parse");
+    assert_eq!(run(foundation_context::Ctx::host(), cli), 64);
+}
+
+#[test]
+fn run_dispatches_without_a_remote_address_to_the_local_manager() {
+    if std::env::var_os("EWE_SANDBOX_CONNECT").is_some() {
+        return;
+    }
+    let cli = SandboxCli::try_parse_from(["agent-sandbox", "run", "--", "true"])
+        .expect("the arguments parse");
+    // This context has no sandbox host. The local manager must report that
+    // error instead of a missing remote address.
+    assert_eq!(run(foundation_context::Ctx::host(), cli), 125);
+}
+
+#[test]
 fn every_subcommand_parses() {
     for command in [
         vec!["agent-sandbox", "serve", "--listen", "unix:/tmp/sb.sock"],
