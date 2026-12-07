@@ -212,4 +212,7 @@ The test passes against the real slave process through its Unix domain socket.
 It receives the terminal deadline error, verifies process removal, and runs a second command.
 [Linux runtime](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
 
-The separate deployed Worker check is pending. The authenticated harness is available for a temporary test Worker.
+On 2026-12-08, the temporary deployed Worker passes the authenticated deadline test.
+Its guest starts process 11. The deadline removes it, and a second command succeeds.
+The harness stops the guest. The Worker, container application, and registry image are deleted.
+A separate query confirms the cleanup. The deleted Worker endpoint returns HTTP 404.

@@ -36,10 +36,11 @@ if ! need docker; then
 fi
 
 missing=""
-for tool in cargo python3 npx curl tar mise; do
+for tool in cargo python3 curl tar mise; do
     need "$tool" || missing="${missing} ${tool}"
 done
-for tool in wrangler worker-build; do
+WRANGLER_BIN="${WRANGLER_BIN:-wrangler}"
+for tool in "${WRANGLER_BIN}" worker-build; do
     need "$tool" || missing="${missing} ${tool}"
 done
 if [ -n "${missing}" ]; then
@@ -146,7 +147,7 @@ SANDBOX_TOKEN=${TOKEN}
 EOF
 cd "${WORKER_DIR}"
 : > product-dev.log
-npx wrangler dev --local --port "${PORT}" --persist-to "${STATE_DIR}" \
+"${WRANGLER_BIN}" dev --local --port "${PORT}" --persist-to "${STATE_DIR}" \
     -c wrangler.product.toml >>product-dev.log 2>&1 &
 PRODUCT_PID=$!
 export EWE_SANDBOX_URL="http://127.0.0.1:${PORT}"
@@ -172,7 +173,7 @@ PRODUCT_PID=""
 
 cd "${WORKER_DIR}"
 : > product-noslave.log
-npx wrangler dev --local --port "${NOSLAVE_PORT}" --persist-to "${NOSLAVE_STATE_DIR}" \
+"${WRANGLER_BIN}" dev --local --port "${NOSLAVE_PORT}" --persist-to "${NOSLAVE_STATE_DIR}" \
     -c wrangler.noslave.toml >>product-noslave.log 2>&1 &
 NOSLAVE_PID=$!
 export EWE_SANDBOX_NOSLAVE_URL="http://127.0.0.1:${NOSLAVE_PORT}"

@@ -904,7 +904,11 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 The required Linux run passes `cloudflare::stream_cost_linux::stream_cap_kills_program`.
 The test starts a real slave through its Unix domain socket. It exercises the control plane cap.
 The stream ends with `deadline_exceeded`. The original process is gone, and another guest command runs.
-The separate deployed Worker proof is pending. The deployed harness takes `--stream-cap` and a temporary Worker address.
+The deployed Worker also passes the required stream deadline test.
+The guest starts process 11. The Worker returns `deadline_exceeded`.
+The guest removes process 11, runs a second command, and stops.
+The account lists no temporary container app or image after cleanup.
+The deleted Worker URL returns HTTP 404.
 [Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
 
 ## Unified sandbox command
@@ -1025,3 +1029,25 @@ The Worker release build succeeds after the duration parser returns the sandbox 
 The native stream deadline test also passes in this run.
 The local Worker starts. Its agent capability test stops on a gzip response.
 [Worker build and test job](https://github.com/ewe-studios/ewe_platform/actions/runs/47860370792/job/146772535670)
+
+The Cloudflare product suite runs the unified guest as process identifier 1.
+The route, shell, JSON stream, and separate missing-guest checks pass.
+The local runtime still skips the full acceptance case under issue #1526.
+[Cloudflare product job](https://github.com/ewe-studios/ewe_platform/actions/runs/47865956688/job/146792231971)
+
+### 2026-12-08 · Apple Silicon guest launch
+
+The native `agent_sandbox run` selects libkrun and boots Alpine 3.22.8.
+The guest prints `Linux aarch64` and the expected marker, then returns status 7.
+The launcher finds the signed native program and the matching static Linux guest.
+The process descriptor test passes. The run directory has no sandbox state after exit.
+[Launch defect](https://github.com/ewe-studios/ewe_platform/issues/1608)
+
+The local agent service passes its gzip capability check and streams a complete model turn.
+The pinned Wrangler test uses an actual Worker and a local test model server.
+[Response encoding issue](https://github.com/ewe-studios/ewe_platform/issues/1607)
+
+Both hosted local Worker harnesses pass on the corrected response encoding.
+The local runtime still skips the cases in issues #1526 and #1528.
+The separate deployed check proves the stream deadline and guest process removal.
+[Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)

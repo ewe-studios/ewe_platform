@@ -2253,3 +2253,34 @@ The stream duration parser returns `SandboxError::InvalidSpec` for an invalid se
 The Durable Object method already converts this type to its result error.
 A `worker::Error` cannot use that conversion. The host-only tests do not compile this part.
 [Build failure](https://github.com/ewe-studios/ewe_platform/issues/1605)
+
+The continuous integration job passes its configured Wrangler path to both sandbox test scripts.
+The product test starts that executable directly. It does not resolve Wrangler through npm.
+[Wrangler verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47865956688/job/146792231971)
+
+On macOS, the libkrun runner receives a pipe that tracks its parent process.
+When the pipe already has the target descriptor number, `dup2` preserves close-on-exec.
+The runner then loses the pipe and exits with status 137.
+The launcher clears this flag for the same-descriptor case before it starts the runner.
+The fixed program boots with descriptor 3 closed in the calling shell.
+[Launch defect](https://github.com/ewe-studios/ewe_platform/issues/1608)
+
+The Connect handler supplies compressed bytes with a gzip response header.
+The Durable Object must return these bytes with manual encoding.
+The outer Worker keeps automatic encoding because its internal fetch decodes the body.
+The Python check requests gzip and decodes it once. It also checks the streamed turn.
+[Response encoding issue](https://github.com/ewe-studios/ewe_platform/issues/1607)
+
+### 2026-12-08 · Deployed stream deadline
+
+The temporary Worker uses an eight-second cap and a Linux x86-64 guest.
+The deployed test uses `infrastructure/sandbox_worker/test/run.sh --stream-cap --url "$WORKER_URL"`.
+The release comes from commit `7ea450a3d` and Wrangler 4.170.0.
+The real guest starts process 11 and removes it when the stream cap expires.
+A later command succeeds in the same guest. The harness stops that guest.
+The registry image digest is `sha256:29fb665b05e7a9957f5deaec8c65dc4fb311e705abfaccc4805c80cfd119654a`.
+The Worker returns HTTP 404 after deletion. Both cloud inventory checks find no test resource.
+
+The hosted Worker suite reproduces the local checks with the pinned Wrangler.
+Its runner reports the local container routing and state retention limits separately.
+[Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)

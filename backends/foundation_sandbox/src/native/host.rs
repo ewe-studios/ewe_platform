@@ -638,7 +638,14 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
             command.pre_exec(move || {
                 for (number, fd) in &extra_fds {
                     use std::os::fd::AsRawFd as _;
-                    if libc::dup2(fd.as_raw_fd(), *number) < 0 {
+                    let source = fd.as_raw_fd();
+                    let result = if source == *number {
+                        // dup2 leaves close-on-exec set when both descriptors are equal.
+                        libc::fcntl(source, libc::F_SETFD, 0)
+                    } else {
+                        libc::dup2(source, *number)
+                    };
+                    if result < 0 {
                         return Err(std::io::Error::last_os_error());
                     }
                 }
