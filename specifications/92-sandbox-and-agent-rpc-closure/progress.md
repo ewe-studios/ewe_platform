@@ -1632,3 +1632,10 @@ A wrong key stops startup. The sealed signing record keeps its original bytes.
 The same Linux tree passes the producer regression. Both producer tests pass on macOS.
 [Integration runtime check](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
 [Native restart issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
+
+## 2026-12-07 macOS migration and restart
+
+The macOS regression for [#1604](https://github.com/ewe-studios/ewe_platform/issues/1604) runs both service instances as child processes.
+The test waits for each process to exit before it starts the next stage.
+One [hosted macOS test](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) passed both the current and legacy key identifier cases.
+It checks the original certificate, existing client trust, wrong key rejection, and rejection of a spent enrollment token.
