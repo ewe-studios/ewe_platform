@@ -61,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 4
           submodules: false
 
       - name: Install the pinned toolchain
@@ -89,12 +89,35 @@ jobs:
           for attempt in range(1, repeat + 1):
               proc = subprocess.run(cmd, env=env, capture_output=True, text=True, errors="replace")
               print(f"attempt {attempt}/{repeat}: exit {proc.returncode}", flush=True)
-              if proc.returncode != 0:
+              if proc.returncode != 0 or "running 1 test" not in proc.stdout.splitlines():
                   print(f"::group::full output of failed attempt {attempt}")
                   print(proc.stdout)
                   print(proc.stderr)
                   print("::endgroup::")
                   print(f"::error::attempt {attempt} of {repeat} failed")
                   sys.exit(1)
+              print(proc.stdout)
           print(f"all {repeat} attempts passed")
+          PY
+
+      - name: Check that the regression fails with the previous producer code
+        run: |
+          git restore --source=b39fb2d77 -- backends/foundation_core/src/durable/shared/client/producer.rs
+          python3 - <<'PY'
+          import subprocess, sys, tomllib
+          with open(".github/diagnose.toml", "rb") as source:
+              cfg = tomllib.load(source)
+          cmd = [
+              "cargo", "test", "--locked", "--profile", "uat", "-p", "foundation_core",
+              "--test", "mod", "--", cfg["filter"], "--exact", "--nocapture",
+          ]
+          proc = subprocess.run(cmd, capture_output=True, text=True)
+          print(proc.stdout)
+          print(proc.stderr, file=sys.stderr)
+          if (
+              proc.returncode != 101
+              or "running 1 test" not in proc.stdout.splitlines()
+              or "only living callers may keep an outcome when the leader drops" not in proc.stderr
+          ):
+              sys.exit("The previous producer did not fail at the expected assertion")
           PY
