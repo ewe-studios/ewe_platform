@@ -1,0 +1,87 @@
+name: Single sandbox command verification
+
+on:
+  push:
+    branches: [diagnose/sandbox-single-command-task-77]
+
+concurrency:
+  group: sandbox-single-command-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  limits:
+    runs-on: ubuntu-latest
+    outputs:
+      parallel: ${{ steps.count.outputs.parallel }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+      - id: count
+        run: |
+          python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open("ci/packages.toml", "rb") as file:
+              defaults = tomllib.load(file)["defaults"]
+          print("parallel=" + str(min(defaults[f"max-parallel-{os}"] for os in ("linux", "macos", "windows"))))
+          PYTHON
+
+  roles:
+    name: Sandbox command and installation task on ${{ matrix.runner }}
+    needs: limits
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.limits.outputs.parallel) }}
+      matrix:
+        runner: [ubuntu-latest, macos-26, windows-2025]
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: jdx/mise-action@v5.4.0
+        with:
+          install: false
+      - name: Allow long dependency paths on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          printf 'CARGO_HOME=D:/c\nCARGO_NET_GIT_FETCH_WITH_CLI=true\n' >> "$GITHUB_ENV"
+      - name: Set up the Rust and Protocol Buffers tools
+        shell: bash
+        run: |
+          toolchain=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')
+          rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+          mise install protoc
+      - name: Check executable targets
+        shell: bash
+        run: |
+          cargo metadata --locked --no-deps --format-version 1 | python -c '
+          import json, sys
+          package = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == "foundation_sandbox")
+          binaries = {t["name"] for t in package["targets"] if "bin" in t["kind"]}
+          assert binaries == {"agent_sandbox", "slave_test_driver", "unpack_child_probe"}, binaries
+          '
+      - name: Check guest dependency isolation
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cargo tree --locked --edges normal -p foundation_sandbox --target x86_64-unknown-linux-musl \
+            --no-default-features --features 'cli slave' > guest-dependencies.txt
+          if grep -F foundation_tasks guest-dependencies.txt; then
+            exit 1
+          fi
+      - name: Test host, guest, helper and install commands
+        shell: bash
+        run: |
+          mise exec protoc -- cargo test --locked --profile uat -p foundation_sandbox \
+            --features 'installer slave' --test mod cli::entry:: -- --nocapture
+          mise exec protoc -- cargo test --locked --profile uat -p foundation_sandbox \
+            --features 'installer slave' --test mod install:: -- --nocapture
