@@ -106,6 +106,21 @@ fn valtron_entry_point_wraps_and_returns() {
 // Feature 00-F3: `#[valtron]` / `#[valtron_test]` accept `async fn`
 // ============================================================================
 
+#[valtron(ctx = ctx.clone(), threads = 3)]
+fn entry_with_arguments(ctx: Ctx, command: String) -> String {
+    assert!(ctx.get::<foundation_core::env::Env>().is_some());
+    assert_eq!(run_counting_task(), vec![1, 2, 3]);
+    command
+}
+
+#[test]
+fn valtron_entry_uses_the_supplied_context_and_returns_the_owned_argument() {
+    assert_eq!(
+        entry_with_arguments(Ctx::host(), String::from("serve")),
+        "serve"
+    );
+}
+
 /// A future that yields once — it self-wakes on the first poll (`Pending`) and
 /// completes on the second. This exercises the park→wake path the async macro
 /// drives via `block_on_future` on both the single and multi executors.

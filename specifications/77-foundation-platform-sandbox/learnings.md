@@ -2169,3 +2169,11 @@ The Transmission Control Protocol (TCP) relay must wait for the guest handshake 
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
 [Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Feature 19 guest entry
+
+- The Linux kernel calls the initial RAM file system (initramfs) executable as `/init`.
+- Firecracker adds `slave` first after the kernel argument delimiter. This keeps the unified process as process identifier 1.
+- Network settings must precede the delimiter. The driver keeps the order of the operator's arguments for `/init`.
+- Firecracker uses the guest executable's digest to select its initramfs. The host executable can have a different processor or operating system.
+- The libkrun and Docker drivers supply `slave` to the unified guest binary. They keep the arguments of legacy binaries.

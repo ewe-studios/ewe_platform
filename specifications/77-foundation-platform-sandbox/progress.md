@@ -902,3 +902,12 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 ## Unified sandbox command
 
 [Feature 19](features/19-unified-sandbox-command/feature.md) defines one command for host and guest roles. Implementation starts with the command dispatcher.
+
+## Feature 19 native launch work
+
+- Linux prefers Firecracker. macOS prefers libkrun. The `krun` and `libkrun` names select the same driver.
+- The native executable is `agent_sandbox`. The Linux guest artifacts are `agent_sandbox-x86_64` and `agent_sandbox-aarch64`.
+- The Firecracker demo builds a Linux x86-64 host executable and an x86-64 static Linux guest.
+- The launch paths also accept the separate legacy executables.
+- The Linux runner checks the Firecracker kernel and image from a downloaded build artifact.
+- Linux kernel-based virtual machine (KVM) proof and macOS guest boot proof are pending for the unified command.

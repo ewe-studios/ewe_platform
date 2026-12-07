@@ -179,6 +179,45 @@ pub fn boot_args(arch: GuestArch) -> String {
     args
 }
 
+/// Add guest network settings and the unified process role to a kernel line.
+#[must_use]
+pub fn guest_boot_args(base: &str, network: Option<&str>, unified: bool) -> String {
+    if network.is_none() && !unified {
+        return base.to_string();
+    }
+    let mut quoted = false;
+    let mut start = 0;
+    let mut delimiter = None;
+    for (index, ch) in base.char_indices().chain([(base.len(), ' ')]) {
+        if ch == '"' {
+            quoted = !quoted;
+        } else if !quoted && ch.is_ascii_whitespace() {
+            let token = &base[start..index];
+            if token == "--" || token == "\"--\"" {
+                delimiter = Some((start, index));
+                break;
+            }
+            start = index + ch.len_utf8();
+        }
+    }
+    let (kernel, custom) = delimiter.map_or((base, None), |(start, end)| {
+        (&base[..start], Some(&base[end..]))
+    });
+    let mut output = kernel.trim_end().to_string();
+    if let Some(network) = network {
+        output.push(' ');
+        output.push_str(network);
+    }
+    if unified {
+        output.push_str(" -- slave");
+        output.push_str(custom.unwrap_or_default());
+    } else if let Some(custom) = custom {
+        output.push_str(" --");
+        output.push_str(custom);
+    }
+    output
+}
+
 /// The API of one Firecracker process, so a test can replace it.
 pub trait FirecrackerApi: Send + Sync + 'static {
     /// `GET /`: general information about the instance.
@@ -792,6 +831,9 @@ async fn spawn(
         };
         let child_fd: std::os::fd::OwnedFd = child_end.into();
         let mut args = config.helper_args();
+        if crate::shared::host::is_unified_program(&helper) {
+            args.insert(0, "fc_net".to_string());
+        }
         args.push(plan.firecracker.display().to_string());
         args.extend(vmm_args);
         let spec = ProcessSpec {
@@ -1248,12 +1290,13 @@ async fn prepare_plan(
         }
         _ => None,
     };
-    let mut boot_line =
-        boot_args_override.map_or_else(|| boot_args(GuestArch::host()), ToString::to_string);
-    if let Some(network) = &network {
-        boot_line.push(' ');
-        boot_line.push_str(&network.boot_args());
-    }
+    let base = boot_args_override.map_or_else(|| boot_args(GuestArch::host()), ToString::to_string);
+    let net_args = network.as_ref().map(GuestNetworkConfig::boot_args);
+    let boot_line = guest_boot_args(
+        &base,
+        net_args.as_deref(),
+        crate::shared::host::is_unified_program(&slave),
+    );
     Ok(FcPlan {
         id: id.clone(),
         run_dir,

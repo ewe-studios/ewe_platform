@@ -19,3 +19,7 @@ pub mod driver;
 
 #[cfg(feature = "libkrun")]
 pub use driver::{capabilities, krun_exit_error, KrunLaunch, KrunPlan, LibkrunDriver};
+
+/// The libkrun process entry point.
+#[cfg(feature = "libkrun-runner")]
+pub mod runner;

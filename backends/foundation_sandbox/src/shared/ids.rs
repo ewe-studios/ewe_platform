@@ -149,7 +149,7 @@ impl FromStr for DriverId {
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "firecracker" => Ok(Self::Firecracker),
-            "libkrun" => Ok(Self::Libkrun),
+            "krun" | "libkrun" => Ok(Self::Libkrun),
             "docker" => Ok(Self::Docker),
             "nested" => Ok(Self::Nested),
             "cloudflare-container" => Ok(Self::CloudflareContainer),

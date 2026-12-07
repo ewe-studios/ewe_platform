@@ -100,7 +100,8 @@ fn create_starts_container() {
     assert_eq!(
         options.entrypoint,
         vec![
-            "/usr/local/bin/agent-slave".to_string(),
+            "/usr/local/bin/agent_sandbox".to_string(),
+            "slave".to_string(),
             "--listen".to_string(),
             "tcp:0.0.0.0:1024".to_string(),
         ]

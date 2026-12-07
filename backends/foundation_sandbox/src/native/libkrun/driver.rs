@@ -751,9 +751,13 @@ fn resolve_program(
 /// Starts the runner process of one plan.
 fn spawn_runner(host: &SandboxHost, plan: &mut KrunPlan) -> SandboxResult<()> {
     let (extra_fds, lifeline) = make_lifeline()?;
+    let mut args = vec![plan.config_path().display().to_string()];
+    if crate::shared::host::is_unified_program(&plan.runner) {
+        args.insert(0, "krun".to_string());
+    }
     let spec = ProcessSpec {
         program: plan.runner.clone(),
-        args: vec![plan.config_path().display().to_string()],
+        args,
         env: plan.env.clone(),
         cwd: plan.run_dir.clone(),
         stdout: plan.console_log(),
@@ -1183,6 +1187,9 @@ async fn probe_library(
         .clone()
         .ok_or_else(|| "no runner program configured".to_string())?;
     let mut args = vec!["--probe".to_string()];
+    if crate::shared::host::is_unified_program(&runner) {
+        args.insert(0, "krun".to_string());
+    }
     if let Some(library) = &host.config.libkrun_path {
         args.push("--libkrun".to_string());
         args.push(library.display().to_string());
