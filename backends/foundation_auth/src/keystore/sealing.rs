@@ -37,6 +37,11 @@ pub trait KeySealer: Send + Sync + 'static {
     /// KEK that can open it (needed for rotation).
     fn kek_id(&self) -> &str;
 
+    /// Check whether this sealer can open blobs with this identifier.
+    fn accepts_kek_id(&self, kek_id: &str) -> bool {
+        self.kek_id() == kek_id
+    }
+
     /// Encrypt `plaintext`. `aad` is the associated data: the AEAD signs it
     /// but does not store it, so a blob opens only with the same `aad`.
     fn seal<'a>(&'a self, aad: &'a [u8], plaintext: &'a [u8]) -> SealFuture<'a, SealedBlob>;
@@ -99,6 +104,7 @@ pub struct KekSealer {
     kek_id: String,
     key: ChaChaKey,
     env: Env,
+    accept_relative_file_ids: bool,
 }
 
 impl std::fmt::Debug for KekSealer {
@@ -117,7 +123,14 @@ impl KekSealer {
             kek_id: kek_id.into(),
             key: ChaChaKey::from_bytes(key),
             env,
+            accept_relative_file_ids: false,
         }
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub(super) fn with_relative_file_ids(mut self) -> Self {
+        self.accept_relative_file_ids = true;
+        self
     }
 
     /// A random nonce from the injected entropy source.
@@ -132,6 +145,14 @@ impl KekSealer {
 impl KeySealer for KekSealer {
     fn kek_id(&self) -> &str {
         &self.kek_id
+    }
+
+    fn accepts_kek_id(&self, kek_id: &str) -> bool {
+        self.kek_id == kek_id
+            || self.accept_relative_file_ids
+                && kek_id.strip_prefix("secret-file:").is_some_and(|path| {
+                    !path.is_empty() && std::path::Path::new(path).is_relative()
+                })
     }
 
     fn seal<'a>(&'a self, aad: &'a [u8], plaintext: &'a [u8]) -> SealFuture<'a, SealedBlob> {
@@ -155,7 +176,7 @@ impl KeySealer for KekSealer {
     fn open<'a>(&'a self, aad: &'a [u8], sealed: &'a SealedBlob) -> SealFuture<'a, SecureBytes> {
         Box::pin(async move {
             require_alg(sealed, "chacha20poly1305")?;
-            if sealed.kek_id != self.kek_id {
+            if !self.accepts_kek_id(&sealed.kek_id) {
                 return Err(KeyStoreError::Seal(format!(
                     "the blob names KEK {} but this sealer is {}",
                     sealed.kek_id, self.kek_id

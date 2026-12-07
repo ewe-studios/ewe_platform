@@ -231,6 +231,26 @@ impl SecretFileKek {
             path,
         }
     }
+
+    fn read_key(&self) -> Result<[u8; 32], KeyStoreError> {
+        let value = std::fs::read(&self.path).map_err(|error| {
+            KeyStoreError::KekUnavailable(format!("secret file {}: {error}", self.path.display()))
+        })?;
+        fixed_key(&value, &format!("secret file {}", self.path.display()))
+    }
+
+    /// Load the selected file and allow old relative identifiers for existing records.
+    /// # Errors
+    /// Returns an error if the file is absent or its contents do not form a key.
+    pub async fn load_with_relative_ids(
+        &self,
+        env: &Env,
+    ) -> Result<Arc<dyn KeySealer>, KeyStoreError> {
+        let key = self.read_key()?;
+        Ok(Arc::new(
+            KekSealer::new(self.kek_id.clone(), key, env.clone()).with_relative_file_ids(),
+        ))
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -246,10 +266,7 @@ impl KekSource for SecretFileKek {
 
     fn load<'a>(&'a self, env: &'a Env) -> SealFuture<'a, Arc<dyn KeySealer>> {
         Box::pin(async move {
-            let value = std::fs::read(&self.path).map_err(|e| {
-                KeyStoreError::KekUnavailable(format!("secret file {}: {e}", self.path.display()))
-            })?;
-            let key = fixed_key(&value, &format!("secret file {}", self.path.display()))?;
+            let key = self.read_key()?;
             Ok(
                 Arc::new(KekSealer::new(self.kek_id.clone(), key, env.clone()))
                     as Arc<dyn KeySealer>,

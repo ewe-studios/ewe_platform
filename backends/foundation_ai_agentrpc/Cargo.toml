@@ -112,6 +112,7 @@ tracing-subscriber = { workspace = true }
 foundation_ai = { path = "../foundation_ai", version = "0.0.11", default-features = false, features = ["multi", "testing"] }
 tracing-test = { version = "0.2.5", features = ["no-env-filter"] }
 proptest = { workspace = true }
+x509-parser = { workspace = true }
 # State directories (CA, signing key, trusted-client DB) per test.
 tempfile = "3"
 # Deterministic Ed25519 client keys for the enrollment tests (spec 81 format).

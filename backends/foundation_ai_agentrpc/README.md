@@ -42,3 +42,22 @@ device. Relative paths start at the process working directory.
   "device": "cpu"
 }
 ```
+
+## Restart with migrated keys
+
+For mutual Transport Layer Security (mTLS), the server can read sealed keys
+from its state directory. Use the same manifest for the service and migration.
+
+```bash
+ai_agentrpc keys migrate --manifest /etc/ewe/agent.json
+ai_agentrpc serve --manifest /etc/ewe/agent.json
+```
+
+Set `state_dir` in the manifest. Set `kek_file` when you supply a key encryption
+key (KEK) in a secret file. The program resolves these paths from the manifest
+directory. An explicit `--state-dir` or `--kek-file` on the migration command
+overrides that value. An explicit relative path uses the current directory.
+The normal KEK source order applies when no file is set. An existing sealed
+record can keep its old relative identifier if the configured file contains
+the same key. Keep the certificate authority and the trusted-client database
+in the state directory.

@@ -86,7 +86,8 @@ impl KeyProtection {
             Self::Sealed { current, previous } => previous
                 .iter()
                 .chain(core::iter::once(current))
-                .find(|sealer| sealer.kek_id() == kek_id),
+                .find(|sealer| sealer.kek_id() == kek_id)
+                .or_else(|| current.accepts_kek_id(kek_id).then_some(current)),
         }
     }
 }

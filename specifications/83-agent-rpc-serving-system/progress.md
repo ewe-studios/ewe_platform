@@ -272,3 +272,13 @@ the fired flag, so a fire cannot drain an empty list after the check. The crate 
 test-only `loom` feature and the `turn_shutdown_loom_tests` model. That model failed on
 the old order and passes on the fix. `native_shutdown_tests` gains a register-then-fire
 handshake case. The red test is commit `9db70f6bf`; the fix follows it.
+
+## Feature 08 native key checks
+
+- The native restart repair uses the configured key store after migration.
+  The Linux process test checks the certificate authority, server public key, and an enrolled client.
+  It accepts the old unused token and rejects a spent token and a wrong encryption key.
+  [Linux runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
+  [Startup issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
+- The signing rotation check follows this repair. Verify old and new secrets after restart.
+  [Rotation issue](https://github.com/ewe-studios/ewe_platform/issues/1589)

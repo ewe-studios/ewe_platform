@@ -1619,3 +1619,16 @@ The native binary starts with the manifest flag and the manifest environment var
 The API model appears in the capabilities response, and the host stops on SIGTERM.
 A second native build loads the checked-in GGUF fixture through the same command.
 The capabilities response reports a loaded model on the central processing unit (CPU).
+
+## Native restart after key migration
+
+The native service and the migration command can use the same manifest.
+An explicit migration flag overrides the corresponding manifest path.
+The process test uses a second working directory and existing native state.
+It checks both a new sealed record and one with an old relative key identifier.
+The Linux process test passes. The old client still works after restart.
+The service accepts the old unused token and refuses the spent token.
+A wrong key stops startup. The sealed signing record keeps its original bytes.
+The same Linux tree passes the producer regression. Both producer tests pass on macOS.
+[Integration runtime check](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440)
+[Native restart issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
