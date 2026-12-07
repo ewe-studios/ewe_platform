@@ -1,6 +1,6 @@
 # Feature 14. Secure calls from the native client
 
-**Status** — Plan for owner review.
+**Status** — The owner approves implementation on December 7.
 
 ## Glossary
 
