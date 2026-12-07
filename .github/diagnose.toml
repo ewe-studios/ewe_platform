@@ -9,3 +9,5 @@ repeat = 1
 RUST_BACKTRACE = "1"
 
 # Run shared manifest, wrong key, and legacy relative identifier checks.
+
+# Verify that restart does not rewrite the original signing record.

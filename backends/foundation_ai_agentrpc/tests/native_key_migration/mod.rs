@@ -12,6 +12,7 @@ use foundation_ai_agentrpc::host::native::{NativeHost, NativeHostConfig, SIGNING
 use foundation_ai_agentrpc::proto::v1::__buffa::oneof::enroll_request::Credential;
 use foundation_ai_agentrpc::proto::v1::bootstrap_service::BootstrapServiceClient;
 use foundation_ai_agentrpc::proto::v1::{EnrollRequest, HealthRequest};
+use foundation_auth::keystore::{FsKeyStore, KeyId, StoredPrivateKey};
 use foundation_auth::pki::{sha256_hex, CA_CERT_FILE};
 use foundation_auth::secret::SignedSecret;
 use foundation_connectrpc::{ClientOptions, Code, ConnectResult, H1Transport, Request};
@@ -243,11 +244,12 @@ async fn verify_upgrade(use_legacy_identifier: bool) {
             "legacy private key remains: {name}"
         );
     }
+    let store = FsKeyStore::new(&state_dir);
+    let id = KeyId::new(KeyId::SECRET_SIGNING).expect("signing key identifier");
+    let record_path = store.record_path(&id);
+    let sealed_before = std::fs::read(&record_path).expect("sealed signing record");
     if use_legacy_identifier {
-        use foundation_auth::keystore::{FsKeyStore, KeyId, StoredPrivateKey};
-
-        let id = KeyId::new(KeyId::SECRET_SIGNING).expect("signing key identifier");
-        let record = FsKeyStore::new(&state_dir)
+        let record = store
             .stored_record(&id)
             .await
             .expect("read the signing record")
@@ -303,6 +305,10 @@ async fn verify_upgrade(use_legacy_identifier: bool) {
         .await
         .expect_err("a spent token stays spent");
     assert_eq!(replay.current_context().code(), Code::Unauthenticated);
+    assert_eq!(
+        std::fs::read(record_path).expect("sealed signing record after restart"),
+        sealed_before
+    );
 }
 
 #[valtron_test(threads = 8)]

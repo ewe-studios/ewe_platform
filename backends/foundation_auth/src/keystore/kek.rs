@@ -30,7 +30,7 @@ use super::sealing::{Argon2Params, PassphraseSealer};
 use super::KekSealer;
 use super::KeySealer;
 #[cfg(not(target_family = "wasm"))]
-use super::{KeyProtection, KeyStoreError};
+use super::KeyStoreError;
 
 /// What kind of source a [`KekSource`] is, for a log line or `keys info`.
 /// It never contains the key.
@@ -239,21 +239,17 @@ impl SecretFileKek {
         fixed_key(&value, &format!("secret file {}", self.path.display()))
     }
 
-    /// Load one file and accept its previous identifiers for opening existing records.
+    /// Load the selected file and allow old relative identifiers for existing records.
     /// # Errors
     /// Returns an error if the file is absent or its contents do not form a key.
-    pub async fn load_with_previous_ids(
+    pub async fn load_with_relative_ids(
         &self,
         env: &Env,
-        previous_ids: impl IntoIterator<Item = String>,
-    ) -> Result<KeyProtection, KeyStoreError> {
-        let key = Zeroizing::new(self.read_key()?);
-        let current = Arc::new(KekSealer::new(self.kek_id.clone(), *key, env.clone()));
-        let previous = previous_ids
-            .into_iter()
-            .map(|id| Arc::new(KekSealer::new(id, *key, env.clone())) as Arc<dyn KeySealer>)
-            .collect();
-        Ok(KeyProtection::with_previous(current, previous))
+    ) -> Result<Arc<dyn KeySealer>, KeyStoreError> {
+        let key = self.read_key()?;
+        Ok(Arc::new(
+            KekSealer::new(self.kek_id.clone(), key, env.clone()).with_relative_file_ids(),
+        ))
     }
 }
 
