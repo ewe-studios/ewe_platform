@@ -44,6 +44,7 @@ pub fn skip_cross_durable_object(what: &str, error: &ErrorTrace<SandboxError>) -
 ///
 /// A raw Connect stream carries the runtime text in an error envelope, so this
 /// form reads the bytes instead of a typed error.
+#[cfg(feature = "testing")]
 pub fn skip_cross_durable_object_text(what: &str, text: &str) -> bool {
     let limit = text_holds_the_limit(text);
     if limit {

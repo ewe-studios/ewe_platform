@@ -30,3 +30,8 @@ A one-feature depth limit finishes under the same memory limit.
 
 An individual Firecracker application programming interface (API) flag can be selected without default features.
 The parent Firecracker feature enables all generated API groups and compiles their code together.
+
+The Docker and testing profile also compiled helpers with Cloudflare-only callers.
+The helper gates now follow their callers.
+The deterministic retry tests still run with the testing feature.
+[Issue 1573](https://github.com/ewe-studios/ewe_platform/issues/1573)

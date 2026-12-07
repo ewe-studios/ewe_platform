@@ -45,3 +45,10 @@ The parent enables every generated group, so it compiles all of their code.
 7. Record its Linux, macOS, and Windows results.
 
 The workspace keeps full feature combination checks for the packages that inherit that setting.
+
+## Cloudflare test helpers
+
+The existing Docker and testing Clippy profile reports seven unused Cloudflare definitions.
+Load each helper with the feature that enables its caller.
+Keep the retry predicate and seeded delay tests available with the testing feature.
+[Issue 1573](https://github.com/ewe-studios/ewe_platform/issues/1573)

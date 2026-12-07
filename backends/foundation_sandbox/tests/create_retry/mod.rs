@@ -7,6 +7,7 @@
 //! and every typed error still fails the test.
 
 use foundation_compact::rng::{ChaCha8Rng, Rng as _, SeedableRng};
+#[cfg(feature = "cloudflare")]
 use foundation_context::Ctx;
 use foundation_sandbox::shared::error::SandboxError;
 #[cfg(feature = "cloudflare")]
@@ -71,6 +72,7 @@ pub fn draw_backoff_delay_ms(rng: &mut ChaCha8Rng, retry_index: usize) -> u64 {
 /// The RNG guard is dropped before the caller returns, so a caller never holds
 /// the lock across an `.await` or a sleep.
 #[must_use]
+#[cfg(feature = "cloudflare")]
 pub fn retry_delay_ms(retry_index: usize) -> u64 {
     let ctx = Ctx::host();
     let rng = ctx.rng();
