@@ -121,10 +121,9 @@ impl SandboxDo {
                 .parse::<u64>()
                 .ok()
                 .filter(|seconds| (1..=max_seconds).contains(seconds))
-                .ok_or_else(|| {
-                    worker::Error::RustError(format!(
-                        "SANDBOX_STREAM_MAX_DURATION_SECONDS must be between 1 and {max_seconds}"
-                    ))
+                .ok_or_else(|| SandboxError::InvalidSpec {
+                    field: "SANDBOX_STREAM_MAX_DURATION_SECONDS".to_string(),
+                    reason: format!("must be between 1 and {max_seconds}"),
                 })?;
             config = config.with_stream_max_duration(std::time::Duration::from_secs(seconds));
         }

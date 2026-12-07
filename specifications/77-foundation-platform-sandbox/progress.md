@@ -980,3 +980,10 @@ Only the native installer feature enables `foundation_tasks`.
   [Closed build settings issue](https://github.com/ewe-studios/ewe_platform/issues/1596)
 - The workspace lock includes the optional task dependency. The locked Linux build passes.
   [Closed dependency lock issue](https://github.com/ewe-studios/ewe_platform/issues/1601)
+
+### 2026-12-08 · Cloudflare Worker build
+
+The Worker release build succeeds after the duration parser returns the sandbox error type.
+The native stream deadline test also passes in this run.
+The local Worker starts. Its agent capability test stops on a gzip response.
+[Worker build and test job](https://github.com/ewe-studios/ewe_platform/actions/runs/47860370792/job/146772535670)

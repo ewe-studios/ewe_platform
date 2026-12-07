@@ -2238,3 +2238,8 @@ The corrected Fedora run opens `/usr/lib64/libkrunfw.so.5` and boots the guest.
 The guest prints `Linux x86_64` and the expected marker, then returns status 7.
 The check also confirms that the run directory is empty except for records.
 [Linux libkrun proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160/job/146752787271)
+
+The stream duration parser returns `SandboxError::InvalidSpec` for an invalid setting.
+The Durable Object method already converts this type to its result error.
+A `worker::Error` cannot use that conversion. The host-only tests do not compile this part.
+[Build failure](https://github.com/ewe-studios/ewe_platform/issues/1605)
