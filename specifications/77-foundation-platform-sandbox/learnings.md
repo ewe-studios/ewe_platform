@@ -2186,3 +2186,7 @@ The Firecracker network helper can check the private network and its device in a
 The macOS package uses a signature with the hypervisor entitlement.
 Homebrew checks its libkrun package against its package metadata.
 A Windows client checks the driver reports from its configured execution host.
+
+The Windows installer check needs the short Cargo home used by the main workflow.
+The Durable Streams source includes paths longer than the default Windows limit.
+[Durable Streams checkout issue](https://github.com/ewe-studios/ewe_platform/issues/1268)
