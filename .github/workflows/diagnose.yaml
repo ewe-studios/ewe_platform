@@ -61,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 2
           submodules: false
 
       - name: Install the pinned toolchain
@@ -72,6 +72,12 @@ jobs:
             rustup toolchain install "$toolchain" --profile minimal --no-self-update
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+
+      - name: Install the Protocol Buffers compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          protoc --version
 
       - name: Run the test
         run: |
@@ -89,12 +95,30 @@ jobs:
           for attempt in range(1, repeat + 1):
               proc = subprocess.run(cmd, env=env, capture_output=True, text=True, errors="replace")
               print(f"attempt {attempt}/{repeat}: exit {proc.returncode}", flush=True)
-              if proc.returncode != 0:
+              if proc.returncode != 0 or "running 1 test" not in proc.stdout.splitlines():
                   print(f"::group::full output of failed attempt {attempt}")
                   print(proc.stdout)
                   print(proc.stderr)
                   print("::endgroup::")
                   print(f"::error::attempt {attempt} of {repeat} failed")
                   sys.exit(1)
+              print(proc.stdout)
           print(f"all {repeat} attempts passed")
+          PY
+
+      - name: Confirm the old host loses the previous credential
+        run: |
+          git restore --source=HEAD^ -- backends/foundation_ai_agentrpc/src/host/native/{listener,mod,security}.rs
+          python3 - <<'PY'
+          import subprocess, sys, tomllib, shlex
+          with open(".github/diagnose.toml", "rb") as input:
+              cfg = tomllib.load(input)
+          cmd = ["cargo", "test", "-p", cfg["package"], *shlex.split(cfg["args"]), "--",
+                 cfg["filter"], "--nocapture"]
+          result = subprocess.run(cmd, text=True, capture_output=True)
+          print(result.stdout)
+          print(result.stderr, file=sys.stderr)
+          if (result.returncode != 101 or "running 1 test" not in result.stdout.splitlines()
+                  or "previous indexed enrollment token survives rotation" not in result.stderr):
+              sys.exit("The old host did not fail at the previous-credential assertion")
           PY

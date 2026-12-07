@@ -19,13 +19,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use foundation_auth::client_auth::{AccessPolicy, AnyOf, ClientAuth, MtlsAuth, SignedSecretAuth};
-use foundation_auth::keystore::{KeyId, KeyMaterial, KeyStoreError};
+use foundation_auth::keystore::{KeyId, KeyKind, KeyMaterial, KeyRecord, KeyStoreError};
 use foundation_auth::pki::{CaKey, CertificateAuthority, PkiError, ServerIdentity, CA_CERT_FILE};
 use foundation_auth::secret::{
-    SecretDomain, SecretIssuer, SecretVerifier, SigningKey, VerifyPolicy,
+    SecretDomain, SecretIssuer, SecretVerifier, SigningKey, VerifyPolicy, VerifyingKey,
 };
 use foundation_auth::trust::TrustedClients;
-use foundation_compact::crypto::SecureBytes;
 use foundation_compact::Duration;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
@@ -114,26 +113,25 @@ struct OperatorKeyLoader<'a> {
 }
 
 impl OperatorKeyLoader<'_> {
-    async fn open(
-        &mut self,
+    async fn stored_record(
+        &self,
         name: &str,
         source: &OperatorKeyConfig,
         explicit_file: bool,
-    ) -> AgentRpcResult<Option<SecureBytes>> {
+    ) -> AgentRpcResult<Option<KeyRecord>> {
         if explicit_file || environment_key(source).is_some() {
             return Ok(None);
         }
         let id = KeyId::new(name).map_err(|error| key_store_error(&error))?;
-        let Some(record) = self
-            .store
+        self.store
             .records
             .stored_record(&id)
             .await
-            .map_err(|error| key_store_error(&error))?
-        else {
-            return Ok(None);
-        };
-        let material = match &mut self.material {
+            .map_err(|error| key_store_error(&error))
+    }
+
+    async fn material(&mut self) -> AgentRpcResult<&KeyMaterial> {
+        Ok(match &mut self.material {
             Some(material) => material,
             slot @ None => {
                 let material = self
@@ -143,12 +141,7 @@ impl OperatorKeyLoader<'_> {
                     .map_err(|error| key_store_error(&error))?;
                 slot.insert(material)
             }
-        };
-        material
-            .open_private(&record)
-            .await
-            .map(Some)
-            .map_err(|error| key_store_error(&error))
+        })
     }
 
     async fn pki_key(
@@ -158,7 +151,13 @@ impl OperatorKeyLoader<'_> {
         source: &OperatorKeyConfig,
         explicit_file: bool,
     ) -> AgentRpcResult<CaKey> {
-        if let Some(key) = self.open(name, source, explicit_file).await? {
+        if let Some(record) = self.stored_record(name, source, explicit_file).await? {
+            let key = self
+                .material()
+                .await?
+                .open_private(&record)
+                .await
+                .map_err(|error| key_store_error(&error))?;
             let pem = std::str::from_utf8(&key)
                 .map_err(|error| config_error(format!("{role} private key: {error}")))?;
             return CaKey::from_pem(pem).map_err(|error| pki_error(&error));
@@ -214,7 +213,7 @@ pub fn load_operator_keys(config: &NativeHostConfig) -> AgentRpcResult<OperatorK
 pub(crate) async fn load_configured_operator_keys(
     config: &NativeHostConfig,
     ctx: &Ctx,
-) -> AgentRpcResult<OperatorKeys> {
+) -> AgentRpcResult<(OperatorKeys, Vec<VerifyingKey>)> {
     let mut loader = OperatorKeyLoader {
         config,
         ctx,
@@ -223,15 +222,23 @@ pub(crate) async fn load_configured_operator_keys(
     };
 
     let source = config.signing_key_source();
-    let signing = if let Some(bytes) = loader
-        .open(KeyId::SECRET_SIGNING, &source, config.signing_key.is_some())
+    let (signing, previous) = if let Some(record) = loader
+        .stored_record(KeyId::SECRET_SIGNING, &source, config.signing_key.is_some())
         .await?
     {
-        // The legacy issuer did not set a key identifier.
-        SigningKey::from_pkcs8_der(&bytes, None)
-            .map_err(|error| config_error(format!("bootstrap signing key: {error}")))?
+        let material = loader.material().await?;
+        let signing = material
+            .open_signing_key(&record)
+            .await
+            .map_err(|error| key_store_error(&error))?;
+        let mut previous = material
+            .verifying_keys_of_kind(KeyKind::SecretSigning)
+            .await
+            .map_err(|error| key_store_error(&error))?;
+        previous.retain(|key| key.kid() != signing.verifying_key().kid());
+        (signing, previous)
     } else {
-        read_signing_key(&source)?
+        (read_signing_key(&source)?, Vec::new())
     };
 
     let ca = loader
@@ -250,11 +257,14 @@ pub(crate) async fn load_configured_operator_keys(
             config.server_key.is_some(),
         )
         .await?;
-    Ok(OperatorKeys {
-        signing,
-        ca,
-        server,
-    })
+    Ok((
+        OperatorKeys {
+            signing,
+            ca,
+            server,
+        },
+        previous,
+    ))
 }
 
 /// Build the certificate authority from the operator CA key.
@@ -444,13 +454,33 @@ pub fn build_mtls(
     ctx: &Ctx,
     audience: &str,
 ) -> AgentRpcResult<NativeSecurityParts> {
+    build_mtls_with_signing_keys(
+        config,
+        (signing, Vec::new()),
+        ca,
+        identity,
+        trust,
+        ctx,
+        audience,
+    )
+}
+
+pub(super) fn build_mtls_with_signing_keys(
+    config: &NativeHostConfig,
+    (signing, mut verifying): (SigningKey, Vec<VerifyingKey>),
+    ca: Arc<CertificateAuthority>,
+    identity: ServerIdentity,
+    trust: Arc<TrustedClients>,
+    ctx: &Ctx,
+    audience: &str,
+) -> AgentRpcResult<NativeSecurityParts> {
     let mut enroll_policy = VerifyPolicy::enroll();
     enroll_policy.audience = Some(audience.to_string());
     enroll_policy.clock_skew = config.enroll.clock_skew;
-    let verifying = signing.verifying_key().clone();
+    verifying.push(signing.verifying_key().clone());
     let verifier = SecretVerifier::new(
         SecretDomain::AGENT_RPC,
-        vec![verifying.clone()],
+        verifying.clone(),
         ctx.clone(),
         enroll_policy,
     );
@@ -484,7 +514,7 @@ pub fn build_mtls(
         } => {
             let access_verifier = SecretVerifier::new(
                 SecretDomain::AGENT_RPC,
-                vec![verifying],
+                verifying,
                 ctx.clone(),
                 VerifyPolicy::access(audience.to_string()),
             );
