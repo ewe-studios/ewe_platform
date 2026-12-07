@@ -1,7 +1,7 @@
 //! Small loom model of `TurnShutdown`.
 //!
 //! The model mirrors the register/fire handshake in
-//! `backends/foundation_agent_rpc/src/core/turn.rs`.
+//! `backends/foundation_ai_agentrpc/src/core/turn.rs`.
 //! Each model operation maps to one code line. See the skill's mapping table.
 
 pub mod current {

@@ -899,6 +899,14 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 [Clean runtime job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
 [Download the verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/artifacts/16061956828)
 
+## Stream lifetime process cleanup
+
+The required Linux run passes `cloudflare::stream_cost_linux::stream_cap_kills_program`.
+The test starts a real slave through its Unix domain socket. It exercises the control plane cap.
+The stream ends with `deadline_exceeded`. The original process is gone, and another guest command runs.
+The separate deployed Worker proof is pending. The deployed harness takes `--stream-cap` and a temporary Worker address.
+[Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
+
 ## Unified sandbox command
 
 [Feature 19](features/19-unified-sandbox-command/feature.md) defines one command for host and guest roles. Implementation starts with the command dispatcher.

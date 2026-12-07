@@ -1,7 +1,7 @@
 # Closure progress
 
 The secure client, agent host separation, and Firecracker example have separate worker assignments.
-The next verification task covers the current Cloudflare stream failure.
+The sections below record the Cloudflare stream repair and the current Firecracker proof.
 
 | Check | Observation |
 | --- | --- |
@@ -26,9 +26,7 @@ The demo table matches the names and states of all six buttons. [Issue 1366](htt
 
 ## Firecracker example
 
-The terminal example checks guest startup, command output, file transfer, and graceful shutdown.
-The Sandbox E2E workflow runs the same example with Linux hardware virtualization.
-The hosted example checks command output, file contents, a zero exit status, and removal of the run directory.
+The earlier example proves startup, command output, file transfer, and graceful shutdown on the hosted Linux runner.
 [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47804407120/job/146578467011)
 
 The two-guest command-line example replaces the earlier fixture-based example.
@@ -67,3 +65,66 @@ The artifact contains these SHA-256 (256-bit Secure Hash Algorithm) digests.
 | --- | --- |
 | `rootfs.ext4` | `971d33264273b709470eff4df139a3731e9293f897298776b2e8606fe82fb334` |
 | `vmlinux` | `531115c9fee304f3a309109aaeab40c1482a83ba273125c4b6b4e7722ebfbccd` |
+
+## Key management emulator filters
+
+The emulator workflows select changes to their matching provider crates and shared dependencies.
+All 17 scheduling cases pass, and both workflows pass syntax checks.
+
+## Cloudflare product stream
+
+The wire test uses the Worker boot limit for Create and the Worker call limit for Exec.
+Each limit applies to response headers and body reads.
+All eight product tests pass on the hosted runner, including the wire stream test. [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47805838513/job/146583579771)
+
+## Spec 77 acceptance audit
+
+The combined pull request lands the feature code. The feature files still say `pending` except feature 16.
+This table reports the evidence and gaps for the required scenarios in each row. [Combined feature merge](https://github.com/ewe-studios/ewe_platform/pull/1009)
+
+| Feature | State | Evidence or remaining check |
+| --- | --- | --- |
+| 00 Contract | Verified | Native tests and the recorded WebAssembly and musl checks cover the contract. |
+| 01 Slave core | Verified | The Linux process suite checks execution, input, shutdown, and stream disconnect. Both musl builds pass. |
+| 02 Control plane | Verified | Simulation checks create, restore, execution, and stop. The recorded WebAssembly check passes. |
+| 03 Guest artifacts | Partial | The store and bounds tests pass. The latest Linux Alpine and Firecracker root download checks report network skips. An earlier Mac run verifies Alpine extraction. |
+| 04 Firecracker client | Verified | The generator check is recorded and the Linux test matches a real Firecracker interface. |
+| 05 Firecracker driver | Verified | Linux Firecracker 1.15.0 boots in 399 ms. The required guest, network, and cleanup tests pass. |
+| 06 Programs and provider | Partial | The CLI and Unix domain socket regression pass, including the clean two-guest demo. Verify the real-socket dropped-create and invalid-input cases, and the deployment-provider end-to-end case. The token-log check has a source scan and no captured-log assertion. |
+| 07 Cloudflare control | Partial | Native control tests cover the library. The local runtime skips cases that need container input and output across Durable Objects. Restart with the existing container also skips. |
+| 08 Cloudflare Worker | Partial | The local Worker and the container route pass basic acceptance. The large stream, stop, two-guest, and restart cases skip. Verify the two deployment adapters against the required target. |
+| 09 Libkrun driver | Partial | The macOS feature suite passes. Verify both physical guest hosts and record each runtime version and boot time. |
+| 10 Docker driver | Partial | The latest Linux engine job skips the Alpine and nginx cases because the images are absent. Verify shared acceptance and container operations with the images loaded. |
+| 11 Nested sandboxes | Partial | Linux runs real child acceptance, two children, and parent-stop checks. The Docker daemon with no KVM case needs a host with no KVM device. |
+| 12 Sandbox images | Partial | Real Firecracker boots the ext4 image. Verify imported ownership and modes and the libkrun image path on a host with block support. |
+| 13 Container import | Partial | The Docker import implementation and its tests are present. Verify the Python import, command, and cleanup on Linux with Docker and KVM. |
+| 14 Sandboxfile builder | Partial | The builder and cache tests are present. Verify the Firecracker build, the libkrun networked build, and reuse of an unchanged image. Verify the historical unsupported-network case against current driver capabilities. |
+| 15 Registry pull | Partial | The OCI registry and differential tests are present. Verify the daemon-free CLI import and the three-layer comparison with Docker export. |
+| 16 Docker Sandboxes product | Rejected | The owner's decision D18 excludes the `sbx` driver. |
+| 17 Cloudflare Sandbox product | Partial | The hosted wire stream and missing-slave checks pass. Full local product acceptance skips because of issue 1526. |
+| 18 Lifetime and stream cost | Linux verified | The cap returns the deadline and removes the real slave process. The deployed Worker proof is pending. [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369) |
+
+KVM means Kernel-based Virtual Machine. OCI means Open Container Initiative.
+[Required Linux runtime](https://github.com/ewe-studios/ewe_platform/actions/runs/47812567426/job/146606495143)
+[Clean Firecracker runtime](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
+[Cloudflare runtime](https://github.com/ewe-studios/ewe_platform/actions/runs/47805838513/job/146583579771)
+[Cloudflare container input and output](https://github.com/ewe-studios/ewe_platform/issues/1526)
+[Cloudflare restart](https://github.com/ewe-studios/ewe_platform/issues/1528)
+
+### Outstanding checks by host
+
+Start after the feature 18 deadline and process cleanup proof. Keep a result for every named test and fail if a required case skips.
+
+- Use one hosted x86-64 Linux job with KVM and Docker for features 03, 06, and 10 to 15. Preload Alpine, nginx, and the Python image. Prepare the pinned OCI fixture. Run the real artifact and provider checks, Docker acceptance, nested guest checks, and image, builder, and registry cases. Run the daemon-free OCI import separately from the Docker export comparison within that job.
+- Use a Linux daemon host without a KVM device for the feature 11 refusal case. Use a Linux host with a supported libkrun build for the Linux feature 09 guest case. Record whether the installed libkrun supports block images before selecting the feature 12 and 14 cases.
+- Use a supervised Apple Silicon Mac for the feature 09 guest run. Record the libkrun version, actual guest startup time, and enabled capabilities. Run the feature 12 and 14 block cases there when the installed libkrun supports them.
+- Use a deployed test Worker for features 07, 08, 17, and 18 cases that need real container port ownership, restart behavior, or the capped RPC path. Record each test outcome and remove the test guest and temporary deployment.
+
+## Feature 12. Producer outcome conservation
+
+The existing tests cover producer sequence state and a cancelled caller after batch completion.
+The B3 check adds generated waiter actions and verifies the outcome count after every action.
+The check includes a restored in-flight batch and a stopped producer.
+The baseline retained one extra outcome after detach.
+The fix keeps outcomes for live callers. The Cargo regression check passes on Linux.
+[Linux regression and baseline](https://github.com/ewe-studios/ewe_platform/actions/runs/47840213202)

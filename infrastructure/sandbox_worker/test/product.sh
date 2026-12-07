@@ -154,7 +154,7 @@ wait_for_worker "${PRODUCT_PID}" "${EWE_SANDBOX_URL}" "${WORKER_DIR}/product-dev
 
 # Step 5: the product tests.
 cd "${REPO_ROOT}"
-cargo test -p foundation_sandbox --features "testing" --profile uat e2e_cf -- \
+cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat e2e_cf -- \
     --nocapture
 
 # The fault: an image with no slave. The image is the product image without the
@@ -179,5 +179,5 @@ export EWE_SANDBOX_NOSLAVE_URL="http://127.0.0.1:${NOSLAVE_PORT}"
 wait_for_worker "${NOSLAVE_PID}" "${EWE_SANDBOX_NOSLAVE_URL}" "${WORKER_DIR}/product-noslave.log"
 
 cd "${REPO_ROOT}"
-cargo test -p foundation_sandbox --features "testing" --profile uat \
+cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
     e2e_cf_product::e2e_cf_product_no_slave -- --nocapture

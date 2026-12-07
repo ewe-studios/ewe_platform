@@ -486,7 +486,7 @@ fn deploy_plan_parity() {
     let names: Vec<String> = upload.1.iter().map(|(name, _)| name.clone()).collect();
     assert_eq!(
         names,
-        vec!["SANDBOX", "SANDBOX_INDEX", "SLAVE", "AI"],
+        vec!["SANDBOX", "SANDBOX_INDEX", "AGENT_RUNTIME", "AI"],
         "the bindings of the plan"
     );
 
@@ -514,8 +514,8 @@ fn deploy_plan_parity() {
         &format!("name = \"{}\"", shape.worker),
         "name = \"SANDBOX\"",
         "class_name = \"SandboxDo\"",
-        "name = \"SLAVE\"",
-        "class_name = \"ModelSlaveDo\"",
+        "name = \"AGENT_RUNTIME\"",
+        "class_name = \"AgentDo\"",
         "tag = \"v1\"",
         "pattern = \"sandbox.example.com/*\"",
     ] {
@@ -752,6 +752,7 @@ fn wrangler_deploy_command_lines() {
         "binding = \"AI\"",
         "[[migrations]]",
         "new_sqlite_classes = [\"SandboxDo\", \"SandboxIndexDo\", \"ModelSlaveDo\"]",
+        "renamed_classes = [{ from = \"ModelSlaveDo\", to = \"AgentDo\" }]",
         "[[containers]]",
         "max_instances = 10",
         "instance_type = \"lite\"",
@@ -911,8 +912,7 @@ fn deploy_without_a_host_is_typed() {
     assert!(matches!(error, DeployError::HostNotConfigured { .. }));
 }
 
-/// The plan names the three Durable Object classes, the model slave binding and
-/// the Model API binding.
+/// The plan names the three Durable Object classes and the agent and Workers AI bindings.
 #[test]
 fn sandbox_worker_plan_shape() {
     let plan = DeploymentPlan::sandbox_worker();
@@ -921,7 +921,11 @@ fn sandbox_worker_plan_shape() {
         .iter()
         .filter_map(Binding::class_name)
         .collect();
-    assert_eq!(classes, vec!["SandboxDo", "SandboxIndexDo", "ModelSlaveDo"]);
+    assert_eq!(classes, vec!["SandboxDo", "SandboxIndexDo", "AgentDo"]);
+    assert_eq!(
+        plan.migrations[1].renamed_classes,
+        vec![("ModelSlaveDo".to_string(), "AgentDo".to_string())]
+    );
     assert!(plan.bindings.iter().any(|binding| matches!(
         binding,
         Binding::Ai { name } if name == "AI"

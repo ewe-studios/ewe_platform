@@ -470,7 +470,7 @@ pub struct PortConnector {
     pub container: Arc<dyn ContainerApi>,
     /// The configuration of this DO.
     pub config: Arc<CloudflareConfig>,
-    /// The connector of the model slave, when the host has a service binding.
+    /// The connector of the remote slave, when the host has a service binding.
     pub do_slave: Option<Arc<DoSlaveConnector>>,
 }
 

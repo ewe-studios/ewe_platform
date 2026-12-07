@@ -5,7 +5,7 @@ Durable Object (DO) holds each instance; D1 holds the trust store and the
 instance index; R2 holds the history archive of a destroyed instance.
 
 The crate is the thin platform glue of spec 83 feature 05, task T21. The logic
-lives in `foundation_agent_rpc::host::worker`; this crate builds the host once
+lives in `foundation_ai_agentrpc::host::worker`; this crate builds the host once
 per isolate and forwards each DO call to `AgentInstanceObject`.
 
 ## Build and run

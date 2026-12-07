@@ -24,12 +24,10 @@ entry = []
 
 [dependencies]
 worker = "0.8.7"
-# The control plane, the Cloudflare traits and the model slave.
+# The sandbox control plane and Cloudflare traits.
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["control", "cloudflare"] }
-# The agent-rpc host that the sandbox Durable Object serves in process
-# (issue #1368). The `worker` feature is the wasm-only host: the Connect
-# service, the instance object and the Durable Object SQL history.
-foundation_agent_rpc = { path = "../../backends/foundation_agent_rpc", default-features = false, features = ["worker"] }
+# The separate agent host supplies the service and its Durable Object stores.
+foundation_ai_agentrpc = { path = "../../backends/foundation_ai_agentrpc", default-features = false, features = ["worker"] }
 # The context that every side effect comes from, and `SendWrapper` for the
 # JavaScript values that cross into the `Send + Sync` traits.
 foundation_context = { path = "../../backends/foundation_context" }
@@ -57,6 +55,9 @@ js-sys = "0.3"
 # `wasm32-unknown-unknown`. This crate names it so the feature is on once for
 # the whole graph.
 getrandom = { version = "0.2", features = ["js"] }
+
+[profile.uat]
+inherits = "dev"
 
 [profile.release]
 opt-level = "s"

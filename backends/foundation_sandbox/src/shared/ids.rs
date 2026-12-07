@@ -118,13 +118,9 @@ pub enum DriverId {
     Nested,
     /// A Cloudflare container.
     CloudflareContainer,
-    /// A Cloudflare Durable Object that serves the slave itself: the turn runs
-    /// against `OpenRouter` or the Cloudflare Model API. It gives no operating
-    /// system isolation (spec 77 decision D16).
+    /// The identifier of a remote slave in a Durable Object.
     CloudflareDo,
-    /// No substrate: a model-only sandbox. It has no container, no slave and no
-    /// driver launch. The record is ready and the model turn runs in the host:
-    /// a Durable Object (DO) or a Worker isolate.
+    /// A record without a running substrate or a slave.
     None,
 }
 

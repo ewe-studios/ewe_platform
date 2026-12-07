@@ -1,6 +1,6 @@
 # The preview Worker of the agent-host proof (issues #1367, #1368 and #1370).
 #
-# The proof has one Durable Object class, `SandboxDo`, from
+# The proof has one Durable Object class, `AgentDo`, from
 # `infrastructure/sandbox_worker`. That object hosts the agent runtime in
 # process, so the proof needs no container binding and no container starts.
 # The Worker-local deployment option runs in the Worker isolate.
@@ -20,7 +20,7 @@ workers_dev = true
 # proof uses are listed here so the deploy is complete.
 MAX_SANDBOXES = "3"
 SANDBOX_IDLE_TIMEOUT_SECONDS = "480"
-# The agent-rpc host inside the sandbox Durable Object. The value is unused by
+# The agent host inside the agent Durable Object. The value is unused by
 # the forwarded-principal path; it must be present.
 AGENT_RPC_PUBLIC_URL = "https://ewe-agent-host-proof.workers.dev"
 # The remote model. The proof sets `OPENROUTER_API_KEY` as a secret.
@@ -30,12 +30,16 @@ AGENT_RPC_LOCAL_PRINCIPAL = "agent-proof"
 
 # The one Durable Object of the proof.
 [[durable_objects.bindings]]
-name = "SANDBOX"
-class_name = "SandboxDo"
+name = "AGENT_RUNTIME"
+class_name = "AgentDo"
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SandboxDo"]
+
+[[migrations]]
+tag = "v2"
+renamed_classes = [{ from = "SandboxDo", to = "AgentDo" }]
 
 [observability.logs]
 enabled = true

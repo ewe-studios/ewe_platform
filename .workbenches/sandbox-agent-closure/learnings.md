@@ -4,8 +4,8 @@ Check individual test steps when a workflow permits a credential skip.
 The December 6 live key management workflow succeeds while the live test step skips.
 [Workflow evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47647385909)
 
-The Firecracker example uses the pinned guest artifacts from the sandbox test suite.
-The example compares each file chunk with the expected bytes during the transfer.
+The first Firecracker example uses the pinned test-suite guest artifacts.
+It compares each file chunk with the expected bytes during the transfer.
 The Mac cross-check with the default features needs a Linux C compiler for the transport dependency.
 The hosted Linux job builds those features and runs the guest.
 
@@ -27,3 +27,23 @@ The next proof checks each service inside its guest before testing host port for
 The clean run builds both artifacts again and passes the same runtime checks from the new download.
 The two native kernel builds have the same 256-bit Secure Hash Algorithm (SHA-256) digest.
 [Clean runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
+
+The Amazon emulator filters both pull requests and master pushes.
+The Google emulator filters pull requests to master and platform/release.
+It runs every push to those branches.
+Both test builds use the shared signer through the authentication crate.
+
+The failed product stream request times out at the default five-second response-header limit.
+The Worker finishes container creation before it sends response headers.
+The earlier hosted proof records a successful cold create in 23.8 seconds.
+That proof also records the first command exceeding five seconds.
+Use separate boot and call budgets from the Worker configuration.
+[Earlier hosted proof](https://github.com/ewe-studios/ewe_platform/pull/1144)
+
+## Feature 12. Detached producer flush
+
+Normal batch completion stores outcomes for live callers.
+The detached flush guard used a separate write path.
+A caller cancelled before detach could still get a stored outcome after the leader dropped.
+The baseline retained three outcomes when two live callers remained.
+The guard now checks the live tickets before it stores a detach error.

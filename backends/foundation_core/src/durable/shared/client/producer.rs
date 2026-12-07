@@ -1117,7 +1117,9 @@ impl Drop for FlushGuard<'_> {
                         // in-flight tickets like the pending ones.
                         for batch in window {
                             for ticket in batch.tickets {
-                                state.outcomes.insert(ticket, Err(ClientError::Detached));
+                                if state.live.contains(&ticket) {
+                                    state.outcomes.insert(ticket, Err(ClientError::Detached));
+                                }
                             }
                         }
                     } else {

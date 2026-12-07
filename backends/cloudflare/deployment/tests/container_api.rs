@@ -213,6 +213,7 @@ fn upload_version_carries_the_module() {
     let migrations = vec![DoMigration {
         tag: "v1".to_string(),
         new_sqlite_classes: vec!["SandboxDo".to_string()],
+        renamed_classes: Vec::new(),
     }];
     let _pool = initialize_pool(19, Some(3));
     let version =
