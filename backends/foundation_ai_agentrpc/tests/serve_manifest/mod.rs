@@ -74,51 +74,31 @@ async fn serve_reports_the_configured_api_model() {
 #[cfg(feature = "gguf")]
 #[valtron_test(threads = 8)]
 async fn serve_reports_a_gguf_cpu_model() {
-    use foundation_ai::agentic::testing::{mock_text, MockModelProvider};
-    use foundation_ai_agentrpc::core::model::ModelHandle;
-    use foundation_ai_agentrpc::host::native::{LoadFuture, LocalCatalog, ModelLoader};
+    use std::path::Path;
+
     use foundation_ai_agentrpc::model::ModelSource;
 
-    struct FixtureLoader;
-
-    impl ModelLoader for FixtureLoader {
-        fn load<'a>(&'a self, _source: &'a ModelSource, _ctx: &'a Ctx) -> LoadFuture<'a> {
-            Box::pin(async {
-                let mut provider = MockModelProvider::new();
-                provider.on_any(vec![mock_text("the model is ready")]);
-                Ok(ModelHandle::from_router(
-                    "local-model",
-                    ModelKind::Gguf,
-                    Device::Cpu,
-                    "local-model",
-                    provider.into_router(),
-                ))
-            })
-        }
-    }
-
+    let model_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../artefacts/test-models/tiny-random-LlamaForCausalLM/tiny-llama-f16.gguf");
     let dir = tempfile::tempdir().expect("state directory");
     let ctx = context();
     let mut input = manifest(dir.path());
-    input["model"] = json!({"kind": "gguf", "name": "local-model", "path": "tiny.gguf"});
+    input["model"] = json!({ "kind": "gguf", "name": "local-model", "path": model_path });
     let manifest: ServeManifest = serde_json::from_value(input).expect("manifest");
-    let mut config = manifest
+    let config = manifest
         .host_config(&|_| None, &ctx)
         .expect("host configuration");
     assert_eq!(
         config.models,
-        vec![ModelSource::gguf("local-model", "tiny.gguf")]
+        vec![ModelSource::gguf("local-model", model_path)]
     );
-    let catalog =
-        LocalCatalog::new(&config.models, Arc::new(FixtureLoader), ctx.clone()).expect("catalog");
-    catalog.preload_all().await.expect("fixture model");
-    config.catalog = Some(Arc::new(catalog));
 
     let server = NativeHost::start(config, ctx).await.expect("native host");
     let response = capabilities(&server).await;
     let model = &response.models[0];
     assert_eq!(model.name, "local-model");
     assert_eq!(model.kind, pb::ModelKind::MODEL_KIND_GGUF);
+    assert_eq!(model.state, pb::ModelLoadState::MODEL_LOAD_STATE_LOADED);
     assert_eq!(
         model.device.as_ref().expect("device").kind,
         pb::DeviceKind::DEVICE_KIND_CPU
