@@ -322,7 +322,11 @@ pub(crate) fn worker_response(parts: HttpResponseParts) -> worker::Result<Respon
         headers.append(name, value)?;
     }
     let response = Response::from_stream(body)?;
-    Ok(response.with_status(parts.status).with_headers(headers))
+    // Connect already applies the encoding in the response headers.
+    Ok(response
+        .with_status(parts.status)
+        .with_headers(headers)
+        .with_encode_body(worker::EncodeBody::Manual))
 }
 
 /// The shared error as a Connect error response.

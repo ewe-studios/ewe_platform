@@ -1000,3 +1000,7 @@ The guest prints `Linux aarch64` and the expected marker, then returns status 7.
 The launcher finds the signed native program and the matching static Linux guest.
 The process descriptor test passes. The run directory has no sandbox state after exit.
 [Launch defect](https://github.com/ewe-studios/ewe_platform/issues/1608)
+
+The local agent service passes its gzip capability check and streams a complete model turn.
+The pinned Wrangler test uses an actual Worker and a local test model server.
+[Response encoding issue](https://github.com/ewe-studios/ewe_platform/issues/1607)

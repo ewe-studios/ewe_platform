@@ -2254,3 +2254,9 @@ The runner then loses the pipe and exits with status 137.
 The launcher clears this flag for the same-descriptor case before it starts the runner.
 The fixed program boots with descriptor 3 closed in the calling shell.
 [Launch defect](https://github.com/ewe-studios/ewe_platform/issues/1608)
+
+The Connect handler supplies compressed bytes with a gzip response header.
+The Durable Object must return these bytes with manual encoding.
+The outer Worker keeps automatic encoding because its internal fetch decodes the body.
+The Python check requests gzip and decodes it once. It also checks the streamed turn.
+[Response encoding issue](https://github.com/ewe-studios/ewe_platform/issues/1607)
