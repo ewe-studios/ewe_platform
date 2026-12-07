@@ -2247,3 +2247,10 @@ A `worker::Error` cannot use that conversion. The host-only tests do not compile
 The continuous integration job passes its configured Wrangler path to both sandbox test scripts.
 The product test starts that executable directly. It does not resolve Wrangler through npm.
 [Wrangler verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47865956688/job/146792231971)
+
+On macOS, the libkrun runner receives a pipe that tracks its parent process.
+When the pipe already has the target descriptor number, `dup2` preserves close-on-exec.
+The runner then loses the pipe and exits with status 137.
+The launcher clears this flag for the same-descriptor case before it starts the runner.
+The fixed program boots with descriptor 3 closed in the calling shell.
+[Launch defect](https://github.com/ewe-studios/ewe_platform/issues/1608)

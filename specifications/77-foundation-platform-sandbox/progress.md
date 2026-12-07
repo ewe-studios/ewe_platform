@@ -992,3 +992,11 @@ The Cloudflare product suite runs the unified guest as process identifier 1.
 The route, shell, JSON stream, and separate missing-guest checks pass.
 The local runtime still skips the full acceptance case under issue #1526.
 [Cloudflare product job](https://github.com/ewe-studios/ewe_platform/actions/runs/47865956688/job/146792231971)
+
+### 2026-12-08 · Apple Silicon guest launch
+
+The native `agent_sandbox run` selects libkrun and boots Alpine 3.22.8.
+The guest prints `Linux aarch64` and the expected marker, then returns status 7.
+The launcher finds the signed native program and the matching static Linux guest.
+The process descriptor test passes. The run directory has no sandbox state after exit.
+[Launch defect](https://github.com/ewe-studios/ewe_platform/issues/1608)

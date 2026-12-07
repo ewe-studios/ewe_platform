@@ -4,6 +4,7 @@
 //! virtual machine. The tests run on Linux and macOS.
 
 use std::io::{Read, Write};
+use std::os::fd::AsRawFd as _;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "linux")]
@@ -94,6 +95,29 @@ fn spawn_env_is_empty() {
     assert!(!output.contains("HOME="), "the host environment is cleared");
     assert!(!output.contains("PATH="), "the host environment is cleared");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn spawn_inherits_a_descriptor_mapped_to_itself() {
+    let dir = std::env::temp_dir().join(format!("ewe-nh-same-descriptor-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create the test directory");
+    let input = dir.join("input");
+    std::fs::write(&input, "inherited").expect("write the descriptor fixture");
+    let file = std::fs::File::open(input).expect("open the fixture with close-on-exec");
+    let fd = file.as_raw_fd();
+    let path = format!("/dev/fd/{fd}");
+    let mut child_spec = spec("/bin/cat", &[&path], &dir);
+    child_spec.extra_fds.push((fd, file.into()));
+
+    let spawner = NativeProcessSpawner::new();
+    let child = spawner.spawn(child_spec).expect("start the child");
+    let exit = crate::pool::block_on(child.wait()).expect("wait for the child");
+    let stdout = std::fs::read_to_string(dir.join("out.log")).expect("read the output");
+    let stderr = std::fs::read_to_string(dir.join("err.log")).expect("read the error log");
+    std::fs::remove_dir_all(dir).expect("remove the test directory");
+
+    assert_eq!(exit.code, Some(0), "{stderr}");
+    assert_eq!(stdout, "inherited");
 }
 
 #[test]
