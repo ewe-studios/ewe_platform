@@ -922,11 +922,23 @@ The local macOS build awaits the shared Cargo lock.
 - Linux prefers Firecracker. macOS prefers libkrun. The `krun` and `libkrun` names select the same driver.
 - The native executable is `agent_sandbox`. The Linux guest artifacts are `agent_sandbox-x86_64` and `agent_sandbox-aarch64`.
 - The Firecracker demo builds a Linux x86-64 host executable and an x86-64 static Linux guest.
-- The launch paths also accept the separate legacy executables.
+- All launch paths use the `agent_sandbox` executable and select its role.
 - The Linux runner checks the Firecracker kernel and image from a downloaded build artifact.
-- Linux kernel-based virtual machine (KVM) proof runs in [47843551219](https://github.com/ewe-studios/ewe_platform/actions/runs/47843551219).
-- The Linux libkrun check uses Fedora 44. It records the firmware library, the guest kernel version, and exit status.
-- The macOS proof uses libkrun 1.19.8 and the checksummed Alpine arm64 root file system. The guest boot is pending.
+- The first Linux host build fails in the Docker launch path. The corrected build and command checks pass.
+  [Closed build issue](https://github.com/ewe-studios/ewe_platform/issues/1599)
+- A fresh Linux Kernel-based Virtual Machine (KVM) run builds the kernel and static x86-64 guest executable.
+- The separate KVM job verifies the downloaded artifact and runs `agent_sandbox install --driver firecracker`.
+- Both guests boot Linux 6.1.155 as `/init slave`. Each guest returns its own file and validates a public certificate.
+- Both guest services reply from the host. One service stays available after the other guest stops.
+- Both run directories and published ports disappear after a clean shutdown.
+  [Artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/artifacts/16076085194) · [KVM job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146751526269)
+- The same Linux run passes 393 sandbox tests. Its process identifier 1 test includes extra Firecracker boot arguments.
+  [Linux sandbox test job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737128146)
+- The first Fedora libkrun check starts a container with closed standard input. No guest command runs.
+- The corrected Fedora check requires the guest reply and exit status. The focused rerun is pending.
+  [Test harness issue](https://github.com/ewe-studios/ewe_platform/issues/1603) · [Linux libkrun rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160)
+- The macOS proof uses libkrun 1.19.8 and the checksummed Alpine arm64 root file system.
+- The library provides all 13 runner symbols. The signed host build and guest boot wait for the shared Cargo target.
 
 ### Installer
 
