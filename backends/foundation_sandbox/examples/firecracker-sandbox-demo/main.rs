@@ -28,7 +28,7 @@ mod linux {
     use foundation_sandbox::shared::driver::SandboxDriver;
     use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
     use foundation_sandbox::shared::spec::{GuestArch, RootFs, SandboxSpec};
-    use futures::{StreamExt as _, stream};
+    use futures::{stream, StreamExt as _};
 
     type DemoResult = Result<(), Box<dyn std::error::Error + Send + Sync>>;
 
