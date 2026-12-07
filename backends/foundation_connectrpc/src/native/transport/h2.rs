@@ -22,6 +22,8 @@
 
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
+#[cfg(feature = "h2-tls")]
+use std::net::IpAddr;
 use std::net::{SocketAddr, TcpStream};
 #[cfg(unix)]
 use std::os::unix::io::{AsRawFd, RawFd};
@@ -29,8 +31,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "h2-tls")]
+use crate::shared::transport::base::{push_request_body, OpenTransportFuture};
 use bytes::Bytes;
 use foundation_context::Ctx;
+use foundation_core::url::Host;
 use foundation_core::valtron::{
     self, Pipe, PipeReceiver, PipeSender, TaskIterator, TaskStatus, TryRecvError,
 };
@@ -38,6 +43,8 @@ use foundation_core::valtron::{
 use foundation_core::valtron::{AnyReadiness, EventReadiness, EventReadinessPtr, ReadinessWaker};
 use foundation_netio::http2::channel::{H2Channel, H2StreamEvent};
 use foundation_netio::http2::connection::H2Request;
+#[cfg(feature = "h2-tls")]
+use foundation_netio::shared::client::dns::{BoxedDnsResolver, DnsResolver};
 use foundation_netio::shared::http::{
     Proto, RequestDescriptor, SimpleHeader, SimpleHeaders, Status,
 };
@@ -335,7 +342,103 @@ fn register_socket_readiness(stream: &H2Socket) -> Option<Arc<FdReadiness>> {
 
 // ── H2Transport ────────────────────────────────────────────────────────────
 
-/// HTTP/2 cleartext (h2c prior-knowledge) transport — one connection per call.
+#[cfg(feature = "h2-tls")]
+const H2_ALPN: &[u8] = b"h2";
+
+/// Server identity and trust roots for a secure HTTP/2 call.
+///
+/// Insert this value into the caller's [`Ctx`]. For a Domain Name System (DNS)
+/// endpoint, also insert a [`BoxedDnsResolver`] into that context. The identity
+/// and the dial address can differ.
+#[cfg(feature = "h2-tls")]
+#[derive(Clone)]
+pub struct H2TlsConfig {
+    server_name: rustls::pki_types::ServerName<'static>,
+    client: Arc<rustls::ClientConfig>,
+}
+
+#[cfg(feature = "h2-tls")]
+impl H2TlsConfig {
+    /// Verify the server with the supplied trust roots.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the server identity or provider settings are invalid.
+    pub fn with_trust_roots(
+        server_name: impl Into<String>,
+        roots: rustls::RootCertStore,
+    ) -> Result<Self, TransportError> {
+        let provider = foundation_netio::netcap::ssl::rustls::initialize_tls_provider()
+            .ok_or_else(|| tls_configuration_error("no TLS crypto provider"))?;
+        let client = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .map_err(|error| TransportError::Connect(Arc::new(error)))?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        Self::new(server_name.into(), client)
+    }
+
+    /// Verify the server with the bundled Mozilla trust roots.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the server identity is invalid.
+    pub fn with_webpki_roots(server_name: impl Into<String>) -> Result<Self, TransportError> {
+        let client = foundation_netio::netcap::ssl::rustls::default_client_config();
+        Self::new(server_name.into(), (*client).clone())
+    }
+
+    fn new(server_name: String, mut client: rustls::ClientConfig) -> Result<Self, TransportError> {
+        let server_name = server_name
+            .try_into()
+            .map_err(|error| TransportError::Connect(Arc::new(error)))?;
+        client.alpn_protocols = vec![H2_ALPN.to_vec()];
+        Ok(Self {
+            server_name,
+            client: Arc::new(client),
+        })
+    }
+
+    fn session(&self, ctx: &Ctx) -> Result<rustls::ClientConnection, TransportError> {
+        let mut client = (*self.client).clone();
+        client.time_provider = Arc::new(TlsClock(ctx.clock()));
+        rustls::ClientConnection::new(Arc::new(client), self.server_name.clone())
+            .map_err(|error| TransportError::Connect(Arc::new(error)))
+    }
+}
+
+#[cfg(feature = "h2-tls")]
+struct TlsClock(Arc<dyn foundation_context::Clock>);
+
+#[cfg(feature = "h2-tls")]
+impl std::fmt::Debug for TlsClock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TlsClock").finish_non_exhaustive()
+    }
+}
+
+#[cfg(feature = "h2-tls")]
+impl rustls::time_provider::TimeProvider for TlsClock {
+    fn current_time(&self) -> Option<rustls::pki_types::UnixTime> {
+        let seconds = foundation_compact::time::unix_seconds(self.0.wall_now());
+        let seconds = u64::try_from(seconds).ok()?;
+        Some(rustls::pki_types::UnixTime::since_unix_epoch(
+            Duration::from_secs(seconds),
+        ))
+    }
+}
+
+fn tls_configuration_error(message: &str) -> TransportError {
+    TransportError::Connect(Arc::new(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        message,
+    )))
+}
+
+/// HTTP/2 transport with one connection per call.
+///
+/// Cleartext connections use HTTP/2 prior knowledge. Enable `h2-tls` and
+/// use the caller context to open a verified secure connection.
 ///
 /// Dials TCP by default (`host:port` from the request URI). Build with
 /// [`unix`](Self::unix) to dial a Unix domain socket instead — the request
@@ -424,7 +527,7 @@ impl H2Transport {
         self
     }
 
-    /// Set how long a call waits for the peer's h2 SETTINGS after the dial. A
+    /// Set the combined server verification and HTTP/2 SETTINGS budget. A
     /// peer that accepts the connection but never answers the preface fails the
     /// call with [`TransportError::Timeout`] on its response head instead of
     /// hanging it. Default [`Self::DEFAULT_HANDSHAKE_TIMEOUT`].
@@ -463,37 +566,106 @@ impl H2Transport {
     }
 }
 
-impl Transport for H2Transport {
-    fn capabilities(&self) -> TransportCapabilities {
-        TransportCapabilities {
-            request_streaming: true,
-            // The pump streams request DATA frames while concurrently draining
-            // response frames, so a bidi call makes progress in both directions.
-            full_duplex: true,
-            h2_trailers: true,
-            http_versions: &[Proto::HTTP20],
-            // One TCP connection per call — h2 stream multiplexing across calls
-            // is not wired up on the client side yet.
-            multiplexed: false,
-        }
-    }
+#[cfg(feature = "h2-tls")]
+struct SecureDial {
+    started: Instant,
+    session: rustls::ClientConnection,
+    alternate_addresses: std::vec::IntoIter<SocketAddr>,
+    ctx: Ctx,
+}
 
-    fn open(&self, request: RequestDescriptor) -> Result<TransportStream, TransportError> {
+impl H2Transport {
+    #[cfg(feature = "h2-tls")]
+    async fn open_secure(
+        &self,
+        request: RequestDescriptor,
+        ctx: &Ctx,
+    ) -> Result<TransportStream, TransportError> {
+        #[cfg(unix)]
+        if self.unix_path.is_some() {
+            return Err(tls_configuration_error(
+                "secure HTTP/2 requires a TCP endpoint",
+            ));
+        }
+        let tls = ctx
+            .get::<H2TlsConfig>()
+            .ok_or_else(|| {
+                tls_configuration_error("secure HTTP/2 requires H2TlsConfig in the caller context")
+            })?
+            .session(ctx)?;
         let host = request
             .request_uri
             .host_str()
+            .ok_or_else(|| tls_configuration_error("secure HTTP/2 requires a host"))?;
+        let port = request.request_uri.port_or_default();
+        let started = ctx.clock().now();
+
+        let addresses = if let Ok(ip) = host.trim_matches(['[', ']']).parse::<IpAddr>() {
+            vec![SocketAddr::new(ip, port)]
+        } else {
+            let resolver = ctx.get::<BoxedDnsResolver>().ok_or_else(|| {
+                tls_configuration_error(
+                    "secure HTTP/2 requires a DNS resolver in the caller context",
+                )
+            })?;
+            let resolve = resolver.resolve(&host, port);
+            let timeout = std::pin::pin!(valtron::sleep_async(self.connect_timeout, ctx));
+            let resolved = futures::future::select(resolve, timeout).await;
+            match resolved {
+                futures::future::Either::Left((result, _)) => {
+                    result.map_err(|error| TransportError::Connect(Arc::new(error)))?
+                }
+                futures::future::Either::Right(_) => return Err(TransportError::Timeout),
+            }
+        };
+
+        let deadline = started + self.connect_timeout;
+        let mut addresses = addresses.into_iter();
+        let mut last_error = io::Error::new(io::ErrorKind::NotFound, "DNS returned no addresses");
+        while let Some(addr) = addresses.next() {
+            if ctx.clock().now() >= deadline {
+                return Err(TransportError::Timeout);
+            }
+            match H2Socket::connect_tcp(addr) {
+                Ok(dial) => {
+                    return self.open_dialed(
+                        request,
+                        dial,
+                        Some(SecureDial {
+                            started,
+                            session: tls,
+                            alternate_addresses: addresses,
+                            ctx: ctx.clone(),
+                        }),
+                    );
+                }
+                Err(error) => last_error = error,
+            }
+        }
+        Err(TransportError::Connect(Arc::new(last_error)))
+    }
+
+    fn open_dialed(
+        &self,
+        request: RequestDescriptor,
+        (stream, in_flight): (H2Socket, bool),
+        #[cfg(feature = "h2-tls")] secure: Option<SecureDial>,
+    ) -> Result<TransportStream, TransportError> {
+        let host = request
+            .request_uri
+            .host_enum()
+            .map(Host::to_string_for_display)
             .unwrap_or_else(|| "localhost".into());
         let port = request.request_uri.port_or_default();
         let path = request.request_uri.path().to_string();
         let method = request.method.clone();
         let req_headers = request.headers.clone();
 
-        // ── Connect ──────────────────────────────────────────────────────────
-        // The dial does not block the worker (feature 127). See
-        // [`Self::start_dial`]. Only a failure the kernel reports synchronously
-        // (a bad address or an immediate refusal) is `Err` here; an in-flight
-        // connect is settled by the pump's `Connecting` phase.
-        let (stream, in_flight) = self.start_dial(&host, port)?;
+        let scheme = if request.request_uri.scheme().as_str() == "https" {
+            Bytes::from_static(b"https")
+        } else {
+            Bytes::from_static(b"http")
+        };
 
         // ── h2 handshake ───────────────────────────────────────────────────────
         // Not run here. The pump runs it (`PumpPhase::Handshaking`) without
@@ -536,9 +708,21 @@ impl Transport for H2Transport {
         #[cfg(unix)]
         let body_queued: EventReadinessPtr = Arc::new(send_rx.readiness());
 
-        // The pump starts both budgets on its first poll, from the engine
-        // clock in its `Ctx`: the connect budget first, then the handshake
-        // budget when the connection is up.
+        #[cfg(feature = "h2-tls")]
+        let (opened, ctx, tls, alternate_addresses) = secure.map_or_else(
+            || (None, None, None, Vec::new().into_iter()),
+            |dial| {
+                (
+                    Some(dial.started),
+                    Some(dial.ctx),
+                    Some(dial.session),
+                    dial.alternate_addresses,
+                )
+            },
+        );
+
+        // The cleartext dial budget starts on the first poll.
+        // The handshake budget starts when the connection is up.
         // ── Spawn the valtron pump ────────────────────────────────────────────
         let pump = H2Pump {
             #[cfg(unix)]
@@ -546,19 +730,30 @@ impl Transport for H2Transport {
             #[cfg(unix)]
             watching_writes,
             stream,
+            #[cfg(feature = "h2-tls")]
+            tls_alpn_verified: false,
+            #[cfg(feature = "h2-tls")]
+            tls,
             channel,
             state: if in_flight {
                 PumpPhase::Connecting
             } else {
                 PumpPhase::Handshaking
             },
+            #[cfg(feature = "h2-tls")]
+            opened,
+            #[cfg(not(feature = "h2-tls"))]
             opened: None,
             connecting_timeout: self.connect_timeout,
-            in_flight,
+            #[cfg(feature = "h2-tls")]
+            alternate_addresses,
             handshake_deadline: None,
             handshake_timeout: self.handshake_timeout,
             read_timeout: self.read_timeout,
             last_progress: None,
+            #[cfg(feature = "h2-tls")]
+            ctx,
+            #[cfg(not(feature = "h2-tls"))]
             ctx: None,
             pending_out: Vec::new(),
             send_rx,
@@ -571,6 +766,7 @@ impl Transport for H2Transport {
             method: method.to_string(),
             host,
             port,
+            scheme,
             path,
             req_headers,
             request_sent: false,
@@ -598,6 +794,67 @@ impl Transport for H2Transport {
             recv_body,
             trailers: trailer_rx,
         })
+    }
+}
+
+impl Transport for H2Transport {
+    fn capabilities(&self) -> TransportCapabilities {
+        TransportCapabilities {
+            request_streaming: true,
+            // The pump streams request DATA frames while concurrently draining
+            // response frames, so a bidi call makes progress in both directions.
+            full_duplex: true,
+            h2_trailers: true,
+            http_versions: &[Proto::HTTP20],
+            // One TCP connection per call — h2 stream multiplexing across calls
+            // is not wired up on the client side yet.
+            multiplexed: false,
+        }
+    }
+
+    fn open(&self, request: RequestDescriptor) -> Result<TransportStream, TransportError> {
+        if request.request_uri.scheme().as_str() == "https" {
+            return Err(tls_configuration_error(
+                "secure HTTP/2 requires the h2-tls feature and a caller context",
+            ));
+        }
+        let host = request
+            .request_uri
+            .host_enum()
+            .map(Host::to_string_for_display)
+            .unwrap_or_else(|| "localhost".into());
+        let dial = self.start_dial(&host, request.request_uri.port_or_default())?;
+        self.open_dialed(
+            request,
+            dial,
+            #[cfg(feature = "h2-tls")]
+            None,
+        )
+    }
+
+    #[cfg(feature = "h2-tls")]
+    fn open_in_context<'a>(
+        &'a self,
+        request: RequestDescriptor,
+        ctx: &'a Ctx,
+    ) -> OpenTransportFuture<'a> {
+        Box::pin(async move {
+            if request.request_uri.scheme().as_str() == "https" {
+                self.open_secure(request, ctx).await
+            } else {
+                self.open(request)
+            }
+        })
+    }
+
+    #[cfg(feature = "h2-tls")]
+    fn open_with_body_in_context<'a>(
+        &'a self,
+        request: RequestDescriptor,
+        body: Bytes,
+        ctx: &'a Ctx,
+    ) -> OpenTransportFuture<'a> {
+        Box::pin(async move { push_request_body(self.open_in_context(request, ctx).await?, body) })
     }
 }
 
@@ -664,14 +921,18 @@ struct H2Pump {
     #[cfg(unix)]
     watching_writes: bool,
     stream: H2Socket,
+    #[cfg(feature = "h2-tls")]
+    tls_alpn_verified: bool,
+    #[cfg(feature = "h2-tls")]
+    tls: Option<rustls::ClientConnection>,
     channel: H2Channel,
     state: PumpPhase,
-    /// The instant of the first poll, set from the engine clock.
+    /// The instant of the first poll, set from the connection clock.
     opened: Option<Instant>,
-    /// How long `Connecting` may take, from the first poll.
+    /// The budget for address resolution and the dial.
     connecting_timeout: Duration,
-    /// Whether the dial was still in flight when `open` returned.
-    in_flight: bool,
+    #[cfg(feature = "h2-tls")]
+    alternate_addresses: std::vec::IntoIter<SocketAddr>,
     /// When `Handshaking` gives up on the peer's SETTINGS. It starts when the
     /// connect resolves, not at `open`, so a slow dial cannot spend it.
     handshake_deadline: Option<Instant>,
@@ -684,7 +945,7 @@ struct H2Pump {
     /// When the peer last sent bytes or the socket last took our bytes. The
     /// read timeout measures from here.
     last_progress: Option<Instant>,
-    /// The context, resolved on the first poll. Its clock is the engine clock.
+    /// The caller context for TLS. Cleartext uses the context from the first poll.
     ctx: Option<Ctx>,
     /// Bytes drained from `channel` that the non-blocking socket has not taken
     /// yet. Written ahead of any later output so frames are never split or lost.
@@ -703,6 +964,7 @@ struct H2Pump {
     method: String,
     host: String,
     port: u16,
+    scheme: Bytes,
     path: String,
     req_headers: SimpleHeaders,
     request_sent: bool,
@@ -824,9 +1086,10 @@ impl H2Pump {
             children.push(Arc::new(self.head_tx.closed_readiness()) as EventReadinessPtr);
         }
         if let Some(deadline) = self.next_deadline() {
-            children
-                .push(Arc::new(DeadlineReadiness::at(deadline, self.engine_ctx()))
-                    as EventReadinessPtr);
+            children.push(
+                Arc::new(DeadlineReadiness::at(deadline, self.clock_context()))
+                    as EventReadinessPtr,
+            );
         }
         TaskStatus::Depends(Arc::new(AnyReadiness::new(children)))
     }
@@ -835,10 +1098,10 @@ impl H2Pump {
     ///
     /// # Panics
     /// Panics when `next_status` has not run yet.
-    fn engine_ctx(&self) -> Ctx {
+    fn clock_context(&self) -> Ctx {
         self.ctx
             .as_ref()
-            .expect("the engine context is resolved on the first poll")
+            .expect("the connection context is resolved on the first poll")
             .clone()
     }
 
@@ -944,7 +1207,20 @@ impl H2Pump {
             self.pending_out.extend_from_slice(&out);
         }
         while !self.pending_out.is_empty() {
-            match self.stream.write(&self.pending_out) {
+            #[cfg(feature = "h2-tls")]
+            let written = if let Some(tls) = &mut self.tls {
+                rustls::Stream::new(tls, &mut self.stream).write(&self.pending_out)
+            } else {
+                self.stream.write(&self.pending_out)
+            };
+            #[cfg(not(feature = "h2-tls"))]
+            let written = self.stream.write(&self.pending_out);
+            match written {
+                #[cfg(feature = "h2-tls")]
+                Ok(0) if self.tls_wants_write() => {
+                    self.set_writable(true);
+                    return Ok(false);
+                }
                 Ok(0) => {
                     return Err(io::Error::new(
                         io::ErrorKind::WriteZero,
@@ -953,7 +1229,7 @@ impl H2Pump {
                 }
                 Ok(n) => {
                     self.pending_out.drain(..n);
-                    self.last_progress = Some(self.engine_ctx().clock().now());
+                    self.last_progress = Some(self.clock_context().clock().now());
                 }
                 Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
                     // The socket is full. Arm WRITABLE now: the drain back to
@@ -965,9 +1241,100 @@ impl H2Pump {
                 Err(e) => return Err(e),
             }
         }
-        self.stream.flush()?;
-        self.set_writable(false);
-        Ok(true)
+        match self.flush_socket() {
+            #[cfg(feature = "h2-tls")]
+            Ok(()) if self.tls_wants_write() => {
+                self.set_writable(true);
+                Ok(false)
+            }
+            Ok(()) => {
+                self.set_writable(false);
+                Ok(true)
+            }
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                self.set_writable(true);
+                Ok(false)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    #[cfg(feature = "h2-tls")]
+    fn retry_secure_dial(
+        &mut self,
+        deadline: Instant,
+        mut last_error: io::Error,
+    ) -> Result<(), TransportError> {
+        while let Some(addr) = self.alternate_addresses.next() {
+            if self.clock_context().clock().now() >= deadline {
+                return Err(TransportError::Timeout);
+            }
+            match H2Socket::connect_tcp(addr) {
+                Ok((stream, in_flight)) => {
+                    #[cfg(unix)]
+                    {
+                        drop(self.socket.take());
+                        self.socket = register_socket_readiness(&stream);
+                        self.watching_writes = false;
+                        self.set_writable(in_flight);
+                    }
+                    #[cfg(not(unix))]
+                    let _ = in_flight;
+                    self.stream = stream;
+                    return Ok(());
+                }
+                Err(error) => last_error = error,
+            }
+        }
+        Err(TransportError::Connect(Arc::new(last_error)))
+    }
+
+    // A short socket write can leave encrypted records queued after a flush.
+    #[cfg(feature = "h2-tls")]
+    fn tls_wants_write(&self) -> bool {
+        self.tls.as_ref().is_some_and(|tls| tls.wants_write())
+    }
+
+    #[cfg(feature = "h2-tls")]
+    fn verify_tls(&mut self) -> Result<bool, TransportError> {
+        let Some(tls) = &mut self.tls else {
+            return Ok(true);
+        };
+        if self.tls_alpn_verified {
+            return Ok(true);
+        }
+
+        match tls.complete_io(&mut self.stream) {
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
+            Err(error) => return Err(tls_handshake_error(error)),
+        }
+        let ready = !tls.is_handshaking();
+        if ready && tls.alpn_protocol() != Some(H2_ALPN) {
+            return Err(TransportError::Protocol(
+                "server did not negotiate h2 via ALPN".to_string(),
+            ));
+        }
+        let wants_write = tls.wants_write();
+        self.set_writable(wants_write);
+        self.tls_alpn_verified = ready;
+        Ok(ready)
+    }
+
+    fn read_socket(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        #[cfg(feature = "h2-tls")]
+        if let Some(tls) = &mut self.tls {
+            return rustls::Stream::new(tls, &mut self.stream).read(buf);
+        }
+        self.stream.read(buf)
+    }
+
+    fn flush_socket(&mut self) -> io::Result<()> {
+        #[cfg(feature = "h2-tls")]
+        if let Some(tls) = &mut self.tls {
+            return rustls::Stream::new(tls, &mut self.stream).flush();
+        }
+        self.stream.flush()
     }
 
     /// End the call before a response head: publish `err` on the head stream
@@ -981,6 +1348,23 @@ impl H2Pump {
     }
 }
 
+#[cfg(feature = "h2-tls")]
+fn tls_handshake_error(error: io::Error) -> TransportError {
+    match error
+        .get_ref()
+        .and_then(|source| source.downcast_ref::<rustls::Error>())
+    {
+        Some(rustls::Error::InvalidCertificate(_) | rustls::Error::NoCertificatesPresented) => {
+            TransportError::TlsCertificate(error.to_string())
+        }
+        Some(
+            rustls::Error::NoApplicationProtocol
+            | rustls::Error::AlertReceived(rustls::AlertDescription::NoApplicationProtocol),
+        ) => TransportError::Protocol("server did not negotiate h2 via ALPN".to_string()),
+        _ => TransportError::Connect(Arc::new(error)),
+    }
+}
+
 impl TaskIterator for H2Pump {
     type Ready = ();
     type Pending = ();
@@ -991,19 +1375,9 @@ impl TaskIterator for H2Pump {
     )]
     fn next_status(&mut self, ctx: Ctx) -> Option<TaskStatus<(), ()>> {
         self.polls.fetch_add(1, Ordering::Relaxed);
-        let now = ctx.clock().now();
-        self.ctx.get_or_insert_with(|| ctx.clone());
+        let now = self.ctx.get_or_insert(ctx).clock().now();
         let opened = *self.opened.get_or_insert(now);
         let connecting_deadline = opened + self.connecting_timeout;
-        let handshake_deadline = self.handshake_deadline.unwrap_or_else(|| {
-            if self.in_flight {
-                connecting_deadline + self.handshake_timeout
-            } else {
-                opened + self.handshake_timeout
-            }
-        });
-        self.handshake_deadline = Some(handshake_deadline);
-
         // Re-arm the socket's edge-triggered registration once, before this
         // turn reads it. Clearing before an attempt can only cause a spurious
         // wake; clearing after a `WouldBlock` could erase a real edge.
@@ -1043,14 +1417,16 @@ impl TaskIterator for H2Pump {
                     let _ = self.trailer_tx.close();
                     return None;
                 }
+                #[cfg(feature = "h2-tls")]
+                if self.tls.is_some() && now >= connecting_deadline {
+                    self.fail_before_head(TransportError::Timeout);
+                    return None;
+                }
                 match self.stream.connect_state() {
                     Ok(true) => {
                         self.stream.finish_connect();
                         // A connected socket is writable at once; stop watching.
                         self.set_writable(false);
-                        // The SETTINGS exchange starts now, not at `open`. A
-                        // slow dial must not spend the handshake budget.
-                        self.handshake_deadline = Some(now + self.handshake_timeout);
                         self.last_progress = Some(now);
                         self.state = PumpPhase::Handshaking;
                     }
@@ -1072,7 +1448,41 @@ impl TaskIterator for H2Pump {
                         return Some(self.park());
                     }
                     Err(e) => {
-                        self.fail_before_head(TransportError::Connect(Arc::new(e)));
+                        #[cfg(feature = "h2-tls")]
+                        let error = match self.retry_secure_dial(connecting_deadline, e) {
+                            Ok(()) => continue,
+                            Err(error) => error,
+                        };
+                        #[cfg(not(feature = "h2-tls"))]
+                        let error = TransportError::Connect(Arc::new(e));
+                        self.fail_before_head(error);
+                        return None;
+                    }
+                }
+            }
+
+            if matches!(self.state, PumpPhase::Handshaking) {
+                self.handshake_deadline
+                    .get_or_insert_with(|| now + self.handshake_timeout);
+            }
+
+            #[cfg(feature = "h2-tls")]
+            if matches!(self.state, PumpPhase::Handshaking) && self.tls.is_some() {
+                if self.head_tx.is_closed() {
+                    return None;
+                }
+                if self
+                    .handshake_deadline
+                    .is_some_and(|deadline| now >= deadline)
+                {
+                    self.fail_before_head(TransportError::Timeout);
+                    return None;
+                }
+                match self.verify_tls() {
+                    Ok(true) => {}
+                    Ok(false) => return Some(self.park()),
+                    Err(error) => {
+                        self.fail_before_head(error);
                         return None;
                     }
                 }
@@ -1081,7 +1491,7 @@ impl TaskIterator for H2Pump {
             // ── Read from socket, feed to channel ──────────────────────
             let mut buf = [0u8; 8192];
             let mut read_some = false;
-            match self.stream.read(&mut buf) {
+            match self.read_socket(&mut buf) {
                 Ok(0) if matches!(self.state, PumpPhase::Handshaking) => {
                     self.fail_before_head(TransportError::Connect(Arc::new(io::Error::new(
                         io::ErrorKind::UnexpectedEof,
@@ -1150,7 +1560,10 @@ impl TaskIterator for H2Pump {
                                 self.fail_before_head(TransportError::Connect(Arc::new(e)));
                                 return None;
                             }
-                            if now >= handshake_deadline {
+                            if self
+                                .handshake_deadline
+                                .is_some_and(|deadline| now >= deadline)
+                            {
                                 tracing::warn!(
                                     host = %self.host,
                                     port = self.port,
@@ -1210,7 +1623,7 @@ impl TaskIterator for H2Pump {
 
                         let req = H2Request {
                             method: Bytes::copy_from_slice(self.method.to_uppercase().as_bytes()),
-                            scheme: Bytes::from_static(b"http"),
+                            scheme: self.scheme.clone(),
                             authority,
                             path: Bytes::copy_from_slice(self.path.as_bytes()),
                             headers: h2_headers,

@@ -10,6 +10,7 @@
 | TLS | Transport Layer Security. It protects data and verifies the server identity. |
 | ALPN | Application-Layer Protocol Negotiation. The client and server select a protocol during the TLS handshake. |
 | h2 | The ALPN identifier for HTTP/2. |
+| DNS | Domain Name System. It gives the network addresses for a host name. |
 | Trust root | A certificate that the client trusts when it checks the server certificate. |
 
 ## Outcome
@@ -47,6 +48,15 @@ The client work belongs in `foundation_connectrpc`.
 Use the existing transport support in `foundation_netio` where applicable.
 The Cloud Run deployment and slave listener checks belong to feature 07.
 
+## Client connection settings
+
+Enable the `h2-tls` feature for secure connections.
+Insert an `H2TlsConfig` into the caller context.
+Supply the server name and either custom trust roots or the bundled Mozilla trust roots.
+For a Domain Name System (DNS) address, also insert a `BoxedDnsResolver`.
+The same connection budget covers name resolution and the dial.
+A separate budget covers Transport Layer Security and the HTTP/2 settings exchange.
+
 ## Acceptance scenarios
 
 | Given | When | Then |
@@ -65,8 +75,13 @@ Run the existing suite with the default transport configuration.
 cargo test -p foundation_connectrpc --profile uat --features testing
 ```
 
-Run the same suite with the new secure transport feature enabled.
-Record the exact feature name, commands, and results in the change.
+Run the same suite with the secure transport feature enabled.
+
+```sh
+cargo test -p foundation_connectrpc --profile uat --features testing,h2-tls
+```
+
+Record the results in the workbench progress file.
 A second worker checks the four scenarios through the public client interface.
 The owner approves this plan before implementation starts.
 

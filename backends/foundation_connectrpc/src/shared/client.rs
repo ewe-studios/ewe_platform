@@ -644,9 +644,14 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         let transport_stream = match &fixed_body {
             Some(wire) => self
                 .transport
-                .open_with_body(desc, wire.clone())
-                .map_err(ConnectError::from)?,
-            None => self.transport.open(desc).map_err(ConnectError::from)?,
+                .open_with_body_in_context(desc, wire.clone(), &call_ctx.ctx)
+                .await
+                .map_err(ErrorTrace::<ConnectError>::from)?,
+            None => self
+                .transport
+                .open_in_context(desc, &call_ctx.ctx)
+                .await
+                .map_err(ErrorTrace::<ConnectError>::from)?,
         };
 
         // Build the ClientExchange with linked cancel.
@@ -743,7 +748,11 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         }
 
         let desc = build_request_descriptor(&url, &headers, SimpleMethod::POST)?;
-        let transport_stream = self.transport.open(desc).map_err(ConnectError::from)?;
+        let transport_stream = self
+            .transport
+            .open_in_context(desc, &call_ctx.ctx)
+            .await
+            .map_err(ErrorTrace::<ConnectError>::from)?;
 
         let exchange =
             self.build_streaming_exchange(&spec, headers, transport_stream, &call_ctx)?;
@@ -794,12 +803,11 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
     /// # Errors
     /// A trace on transport failure, capability mismatch, or protocol setup failure.
     pub async fn bidi_stream(&self, ctx: RpcCtx) -> ConnectResult<BidiStream<Req, Res>> {
-        // The async block keeps the setup lazy, so a past deadline fails before
-        // `bidi_stream_inner` opens the transport.
-        with_deadline(&ctx, async { self.bidi_stream_inner(&ctx) }).await
+        // Check the deadline before polling the transport open.
+        with_deadline(&ctx, self.bidi_stream_inner(&ctx)).await
     }
 
-    fn bidi_stream_inner(&self, caller: &RpcCtx) -> ConnectResult<BidiStream<Req, Res>> {
+    async fn bidi_stream_inner(&self, caller: &RpcCtx) -> ConnectResult<BidiStream<Req, Res>> {
         let spec = Spec {
             stream_type: StreamType::BidiStream,
             procedure: String::new(),
@@ -837,7 +845,11 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         }
 
         let desc = build_request_descriptor(&url, &headers, SimpleMethod::POST)?;
-        let transport_stream = self.transport.open(desc).map_err(ConnectError::from)?;
+        let transport_stream = self
+            .transport
+            .open_in_context(desc, &call_ctx.ctx)
+            .await
+            .map_err(ErrorTrace::<ConnectError>::from)?;
 
         let exchange =
             self.build_streaming_exchange(&spec, headers, transport_stream, &call_ctx)?;
@@ -1045,7 +1057,7 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         // Proto is Clone but not Copy; clone it into each closure scope.
         let proto_for_inner = proto.clone();
 
-        let inner: UnaryFunc = Arc::new(move |_ctx: RpcCtx, call: UnaryCall| {
+        let inner: UnaryFunc = Arc::new(move |ctx: RpcCtx, call: UnaryCall| {
             let transport = Arc::clone(&transport);
             let url = url_clone.clone();
             let proto = proto_for_inner.clone();
@@ -1065,6 +1077,7 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
                     &*transport,
                     desc,
                     call.frame,
+                    &ctx.ctx,
                     read_max_bytes,
                     error_body_max_bytes,
                 )
@@ -1192,6 +1205,7 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
                 &*self.transport,
                 desc,
                 Bytes::new(),
+                &ctx.ctx,
                 self.config.limits.read_max_bytes,
                 self.config.limits.error_body_max_bytes,
             ),
@@ -1867,8 +1881,7 @@ async fn with_deadline_at<T>(
 /// signal stay together here. A past deadline must fail before the transport
 /// opens and keep the distinct "sent nothing" message from feature 123.
 ///
-/// WHAT: reject a past deadline first, then race `call` with
-/// [`with_deadline_at`].
+/// Reject a past deadline first, then wait for the call, cancellation, or the deadline.
 async fn with_deadline<T>(
     ctx: &RpcCtx,
     call: impl Future<Output = ConnectResult<T>>,
@@ -1887,11 +1900,22 @@ async fn with_deadline<T>(
         )
         .into());
     }
+    let cancel = ctx.cancel_signal();
+    let call_or_cancel = async {
+        let canceled = std::pin::pin!(cancel.cancelled());
+        let call = std::pin::pin!(call);
+        match futures::future::select(canceled, call).await {
+            futures::future::Either::Left(_) => {
+                Err(ConnectError::canceled("caller canceled the request").into())
+            }
+            futures::future::Either::Right((result, _)) => result,
+        }
+    };
     with_deadline_at(
         ctx.request.deadline,
-        Some(ctx.cancel_signal()),
+        Some(cancel),
         ctx.ctx.clone(),
-        call,
+        call_or_cancel,
     )
     .await
 }
@@ -1939,6 +1963,7 @@ async fn do_unary_round_trip(
     transport: &dyn Transport,
     desc: RequestDescriptor,
     body: Bytes,
+    ctx: &Ctx,
     read_max_bytes: usize,
     error_body_max_bytes: usize,
 ) -> ConnectResult<UnaryReply> {
@@ -1946,8 +1971,9 @@ async fn do_unary_round_trip(
     // request body on this host sends it with a known length (#753); the
     // default pushes it into the streaming exchange.
     let mut stream = transport
-        .open_with_body(desc, body)
-        .map_err(ConnectError::from)?;
+        .open_with_body_in_context(desc, body, ctx)
+        .await
+        .map_err(ErrorTrace::<ConnectError>::from)?;
 
     // Await response head.
     let (status, resp_headers) = stream
@@ -1955,7 +1981,7 @@ async fn do_unary_round_trip(
         .next()
         .await
         .ok_or_else(|| ConnectError::unavailable("transport closed without response head"))?
-        .map_err(ConnectError::from)?;
+        .map_err(ErrorTrace::<ConnectError>::from)?;
 
     // Check the status before touching the body. A non-OK body only becomes an
     // error message: read a bounded prefix, then drop the stream. A large or
@@ -1967,7 +1993,7 @@ async fn do_unary_round_trip(
             let Some(chunk) = stream.recv_body.next().await else {
                 break;
             };
-            let chunk = chunk.map_err(ConnectError::from)?;
+            let chunk = chunk.map_err(ErrorTrace::<ConnectError>::from)?;
             let remaining = error_body_max_bytes - prefix.len();
             let take = remaining.min(chunk.len());
             prefix.extend_from_slice(&chunk[..take]);
@@ -1999,7 +2025,7 @@ async fn do_unary_round_trip(
     // Collect the response body (one message), never past `read_max_bytes`.
     let mut body_buf = Vec::new();
     while let Some(chunk) = stream.recv_body.next().await {
-        body_buf.extend_from_slice(&chunk.map_err(ConnectError::from)?);
+        body_buf.extend_from_slice(&chunk.map_err(ErrorTrace::<ConnectError>::from)?);
         if read_max_bytes != 0 && body_buf.len() > read_max_bytes {
             return Err(ConnectError::resource_exhausted(format!(
                 "response body exceeds read_max_bytes {read_max_bytes}"

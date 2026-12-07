@@ -16,16 +16,16 @@
 //! `open()` is synchronous — it spawns the byte pump on the valtron pool and
 //! returns the caller-facing pipe halves immediately. The caller pushes request
 //! bytes into `send_body` and receives responses via `recv_body`. The response
-//! head (status + headers) arrives through a 1-slot `head` pipe. No `BoxFuture`,
-//! no `futures_lite::block_on` — the pump task on the pool handles all the async
-//! I/O, and the caller is already in a valtron context (or uses the pipe's own
-//! `receive().await` / `try_recv()` + `readiness()` surface).
+//! head (status + headers) arrives through a single-slot `head` pipe.
+//! Context-aware callers can await `open_in_context()` for name resolution.
+//! The pump handles the exchange without blocking the executor.
 
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
 use bytes::Bytes;
+use foundation_context::Ctx;
 use foundation_core::valtron::{MappedSender, PipeReceiver, PipeSender};
 use foundation_errstacks::ErrorTrace;
 use foundation_netio::shared::http::{RequestDescriptor, SimpleHeaders, Status};
@@ -157,6 +157,10 @@ pub fn head_stream_from_pipe(rx: HeadSource) -> HeadStream {
     }))
 }
 
+/// The result of opening an exchange with a caller context.
+pub type OpenTransportFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<TransportStream, TransportError>> + Send + 'a>>;
+
 /// HTTP transport abstraction — one implementation per transport.
 pub trait Transport: Send + Sync + 'static {
     /// What this transport can do (for capability matching before sending).
@@ -171,6 +175,28 @@ pub trait Transport: Send + Sync + 'static {
     /// Returns `TransportError` if the pump task cannot be spawned (e.g. pool not
     /// initialised) or if building the request fails synchronously.
     fn open(&self, request: RequestDescriptor) -> Result<TransportStream, TransportError>;
+
+    /// Open an exchange with the caller's transport settings.
+    ///
+    /// The default delegates to [`Self::open`]. A transport can use this method
+    /// to await name resolution or read settings from the caller context.
+    fn open_in_context<'a>(
+        &'a self,
+        request: RequestDescriptor,
+        _ctx: &'a Ctx,
+    ) -> OpenTransportFuture<'a> {
+        Box::pin(async move { self.open(request) })
+    }
+
+    /// Open an exchange with the caller context and a complete request body.
+    fn open_with_body_in_context<'a>(
+        &'a self,
+        request: RequestDescriptor,
+        body: Bytes,
+        _ctx: &'a Ctx,
+    ) -> OpenTransportFuture<'a> {
+        Box::pin(async move { self.open_with_body(request, body) })
+    }
 
     /// Whether this transport must receive a complete request body instead of a
     /// stream on this host.
@@ -204,17 +230,23 @@ pub trait Transport: Send + Sync + 'static {
         request: RequestDescriptor,
         body: Bytes,
     ) -> Result<TransportStream, TransportError> {
-        let stream = self.open(request)?;
-        if !body.is_empty() {
-            stream.send_body.try_send(body).map_err(|()| {
-                TransportError::Io(Arc::new(std::io::Error::other(
-                    "the transport request body pipe is full",
-                )))
-            })?;
-        }
-        stream.send_body.close();
-        Ok(stream)
+        push_request_body(self.open(request)?, body)
     }
+}
+
+pub(crate) fn push_request_body(
+    stream: TransportStream,
+    body: Bytes,
+) -> Result<TransportStream, TransportError> {
+    if !body.is_empty() {
+        stream.send_body.try_send(body).map_err(|()| {
+            TransportError::Io(Arc::new(std::io::Error::other(
+                "the transport request body pipe is full",
+            )))
+        })?;
+    }
+    stream.send_body.close();
+    Ok(stream)
 }
 
 /// A live transport exchange (F45 Part D, design D1). Four caller-facing halves.
@@ -246,6 +278,8 @@ pub struct TransportStream {
 pub enum TransportError {
     /// Dial / TLS / pool-checkout failure.
     Connect(Arc<dyn std::error::Error + Send + Sync + 'static>),
+    /// The server certificate failed Transport Layer Security verification.
+    TlsCertificate(String),
     /// Connect or response-head deadline elapsed.
     Timeout,
     /// `RST_STREAM` / QUIC reset / connection closed mid-exchange.
@@ -262,6 +296,9 @@ impl core::fmt::Display for TransportError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             TransportError::Connect(e) => write!(f, "transport connect failure: {e}"),
+            TransportError::TlsCertificate(e) => {
+                write!(f, "TLS certificate verification failed: {e}")
+            }
             TransportError::Timeout => write!(f, "transport timeout"),
             TransportError::Reset => write!(f, "transport reset mid-exchange"),
             TransportError::Protocol(m) => write!(f, "transport protocol error: {m}"),
@@ -278,9 +315,10 @@ impl TransportError {
     #[must_use]
     pub fn code(&self) -> Code {
         match self {
-            TransportError::Connect(_) | TransportError::Reset | TransportError::Io(_) => {
-                Code::Unavailable
-            }
+            TransportError::Connect(_)
+            | TransportError::TlsCertificate(_)
+            | TransportError::Reset
+            | TransportError::Io(_) => Code::Unavailable,
             TransportError::Timeout => Code::DeadlineExceeded,
             TransportError::Protocol(_) => Code::Internal,
             TransportError::Canceled => Code::Canceled,

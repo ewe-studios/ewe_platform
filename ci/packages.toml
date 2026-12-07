@@ -822,8 +822,9 @@ windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
 # `h3` adds the HTTP/3 suites (tests/h3_*), which no run compiled before.
 # `testing` adds the in-memory network and transport (spec 83 feature 04).
-runs = ["", "h3", "testing"]
-clippy-runs = ["", "testing"]
+# `h2-tls` adds the secure native HTTP/2 client tests.
+runs = ["", "h3", "testing", "testing,h2-tls"]
+clippy-runs = ["", "testing", "testing,h2-tls"]
 wasm = "enforce"
 wasm-runs = ["--no-default-features --features rpc"]
 # Spec 70 feature 128: the rpc wasm build is at zero warnings, and the gate

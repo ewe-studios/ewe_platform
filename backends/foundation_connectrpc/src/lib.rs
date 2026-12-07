@@ -93,6 +93,8 @@ pub use shared::transport::{
 
 // H1 + WS transports are cross-platform (they ride foundation_netio's
 // platform-selecting client/websocket wrappers), so they are exported on wasm too.
+#[cfg(all(not(target_family = "wasm"), feature = "h2-tls"))]
+pub use native::transport::h2::H2TlsConfig;
 #[cfg(not(target_family = "wasm"))]
 pub use native::transport::h2::H2Transport;
 #[cfg(all(not(target_family = "wasm"), feature = "h3"))]

@@ -92,8 +92,17 @@ pub async fn fail_stream(
     error: &ErrorTrace<ConnectError>,
     cancel: &crate::shared::context::CancelSignal,
 ) {
+    fail_stream_owned(tx, copy_error(error), cancel).await;
+}
+
+/// End the stream and give the consumer the original error trace.
+pub(crate) async fn fail_stream_owned(
+    tx: &foundation_core::valtron::PipeSender<Frame>,
+    error: ErrorTrace<ConnectError>,
+    cancel: &crate::shared::context::CancelSignal,
+) {
     let frame = Frame::EndStream {
-        error: Some(copy_error(error)),
+        error: Some(error),
         trailers: SimpleHeaders::new(),
     };
     // Either way the stream is over: delivered, the consumer gone, or the call

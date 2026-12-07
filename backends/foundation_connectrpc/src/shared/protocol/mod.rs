@@ -30,6 +30,7 @@ use foundation_netio::shared::http::{
 use crate::shared::compression::{CompressionRegistry, Compressor};
 use crate::shared::context::{CancelSignal, Spec, StreamType};
 use crate::shared::error::{ConnectError, ConnectResult};
+use crate::shared::transport::frame::fail_stream_owned;
 use crate::shared::transport::{
     fail_stream, race, BodyStream, BoxFuture, ByteSink, ByteSource, ClientConn, Frame, HandlerConn,
     HeadPublisher, HeadStream, ProtocolKind, TransportStream,
@@ -357,12 +358,12 @@ pub(crate) async fn open_response_stream(
     let (status, headers) = match head.next().await {
         Some(Ok(head)) => head,
         Some(Err(e)) => {
-            fail_stream(tx, &ConnectError::from(e).into(), cancel).await;
+            fail_stream_owned(tx, e.into(), cancel).await;
             return None;
         }
         None => {
             let e = ConnectError::unavailable("transport closed without response head");
-            fail_stream(tx, &e.into(), cancel).await;
+            fail_stream_owned(tx, e.into(), cancel).await;
             return None;
         }
     };
