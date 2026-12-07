@@ -603,7 +603,7 @@ fn e2e_cf_product_pid1_is_slave() {
                 .to_string()
         };
         assert!(
-            args.starts_with("/usr/local/bin/agent-slave"),
+            args.split_whitespace().take(2).eq(["/usr/local/bin/agent_sandbox", "slave"]),
             "process identifier 1 is the slave: {args}"
         );
         sandbox.stop().await.expect("the stop");

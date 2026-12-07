@@ -1,7 +1,7 @@
 //! The libkrun driver and its runner (feature 09).
 //!
 //! The driver never calls libkrun (invariant I1). It writes
-//! `<run_dir>/krun.json` and starts the runner program `sandbox-krun`. The
+//! `<run_dir>/krun.json` and starts the runner program `agent_sandbox krun`. The
 //! runner loads the library and calls `krun_start_enter`, which turns the
 //! runner process into the virtual machine.
 //!
@@ -13,7 +13,7 @@
 #[cfg(feature = "libkrun-runner")]
 pub mod ffi;
 
-/// The driver: one `sandbox-krun` process for one sandbox.
+/// The driver: one `agent_sandbox krun` process for one sandbox.
 #[cfg(feature = "libkrun")]
 pub mod driver;
 

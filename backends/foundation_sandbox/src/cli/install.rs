@@ -30,3 +30,38 @@ pub struct InstallArgs {
     #[command(flatten)]
     pub remote: ConnectArgs,
 }
+
+/// Register the installation task and expose it as `install`.
+///
+/// # Errors
+/// Returns a task registration error if the name or the command path is invalid.
+pub fn task_set() -> Result<foundation_tasks::TaskSet, foundation_tasks::TaskError> {
+    let mut tasks = foundation_tasks::TaskSet::new("foundation_sandbox").with_namespace("sandbox");
+    tasks.add(
+        "install",
+        "Install or check the tools for this host",
+        install,
+    )?;
+    tasks.expose("install", &["install"])?;
+    Ok(tasks)
+}
+
+/// Run the installation operation with typed arguments.
+///
+/// # Errors
+/// Returns the installation or cancellation error from the host task.
+pub async fn install(
+    task: foundation_tasks::TaskContext,
+    args: InstallArgs,
+) -> foundation_tasks::TaskResult {
+    use foundation_tasks::TaskError;
+
+    if task.cancellation().is_cancelled() {
+        return Err(TaskError::Cancelled);
+    }
+    let result = crate::native::install::run(&task, args).await;
+    if task.cancellation().is_cancelled() {
+        return Err(TaskError::Cancelled);
+    }
+    result.map_err(TaskError::operation)
+}

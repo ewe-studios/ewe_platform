@@ -459,15 +459,12 @@ fn discover_order() {
     assert_eq!(
         config.slave_path,
         Some(PathBuf::from(format!(
-            "/exe/agent-slave-{}",
+            "/exe/agent_sandbox-{}",
             foundation_sandbox::shared::spec::GuestArch::host().as_str()
         )))
     );
     assert_eq!(config.firecracker_path, None);
-    assert_eq!(
-        config.krun_runner_path,
-        Some(PathBuf::from("/exe/sandbox-krun"))
-    );
+    assert_eq!(config.krun_runner_path, None);
     assert_eq!(config.libkrun_path, None);
     let preferred = if cfg!(target_os = "macos") {
         foundation_sandbox::shared::ids::DriverId::Libkrun
@@ -512,12 +509,12 @@ fn discover_uses_native_and_static_guest_programs_separately() {
     let config = HostConfig::discover(
         |name| match name {
             "EWE_SANDBOX_DRIVERS" => Some("krun,firecracker".to_string()),
-            "EWE_SANDBOX_SLAVE" => Some("legacy-agent".to_string()),
+            "EWE_SANDBOX_SLAVE" => Some("custom-agent".to_string()),
             _ => None,
         },
         &dir,
     );
-    assert_eq!(config.slave_path, Some(PathBuf::from("legacy-agent")));
+    assert_eq!(config.slave_path, Some(PathBuf::from("custom-agent")));
     assert_eq!(
         config.driver_order,
         vec![DriverId::Libkrun, DriverId::Firecracker]

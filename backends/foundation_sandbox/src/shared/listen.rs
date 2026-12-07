@@ -1,6 +1,6 @@
 //! A listen address of a program.
 //!
-//! The `--listen` argument of `agent-sandbox serve` and `agent-slave` names one
+//! The `--listen` argument of `agent_sandbox serve` and `agent_sandbox slave` names one
 //! of these forms. The type is shared code: it holds no operating-system call,
 //! so the command-line parser and both servers read it on every native target.
 

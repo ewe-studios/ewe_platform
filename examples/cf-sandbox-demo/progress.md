@@ -33,7 +33,7 @@
 - `cargo check --target wasm32-unknown-unknown --release`: it passes. The
   command finished the release profile in 5 minutes 43 seconds on 2026-11-28.
   It printed warnings in other crates. The demo crate has no warning.
-- `mise run build`: it passes. It wrote `agent-slave` and `build/index.js`.
+- `mise run build`: it passes. It wrote `agent_sandbox` and `build/index.js`.
 - The preview Worker
   `https://ewe-sandbox-demo-ui-k3f9.trinoxf.workers.dev` deployed with the
   Kiri Docker runtime on 2026-11-28.

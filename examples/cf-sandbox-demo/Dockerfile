@@ -8,9 +8,9 @@
 # waits for issue #1276.
 FROM alpine:3.22
 
-COPY agent-slave /usr/local/bin/agent-slave
+COPY agent_sandbox /usr/local/bin/agent_sandbox
 
-RUN chmod +x /usr/local/bin/agent-slave && mkdir -p /workspace
+RUN chmod +x /usr/local/bin/agent_sandbox && mkdir -p /workspace
 
-ENTRYPOINT ["/usr/local/bin/agent-slave"]
+ENTRYPOINT ["/usr/local/bin/agent_sandbox", "slave"]
 CMD ["--listen", "tcp:0.0.0.0:1024"]

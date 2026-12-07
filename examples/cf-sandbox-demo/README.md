@@ -87,7 +87,7 @@ mise run deploy
 
 `mise run deploy` does four steps:
 
-1. Builds the static sandbox slave for `linux/amd64`.
+1. Builds static `agent_sandbox` for `linux/amd64`. The container starts it with `slave`.
 2. Builds the Worker module with `worker-build --release`.
 3. Deploys the Worker, its three Durable Object classes and its container.
 4. Sets the `OPENROUTER_API_KEY` secret and prints the URL.

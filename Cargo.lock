@@ -7111,6 +7111,7 @@ dependencies = [
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_reactor",
+ "foundation_tasks",
  "futures",
  "libc",
  "libloading 0.9.1",

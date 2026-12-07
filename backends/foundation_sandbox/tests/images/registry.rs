@@ -191,14 +191,14 @@ impl Harness {
         let slave = Arc::new(ScriptedSlave::new());
         slave.with_repeating_shutdown_exit(driver.substrate());
         let fs = FakeHostFs::new();
-        fs.insert_file("/bin/agent-slave", b"slave");
+        fs.insert_file("/bin/agent_sandbox", b"slave");
         fs.insert_file("/bin/mkfs.ext4", b"mkfs");
         let spawner = Arc::new(FakeProcessSpawner::new());
         spawner.with_program_output(fs.clone(), "mkfs.ext4", "");
         let config = HostConfig {
             state_dir: "/state".into(),
             cache_dir: "/cache".into(),
-            slave_path: Some(PathBuf::from("/bin/agent-slave")),
+            slave_path: Some(PathBuf::from("/bin/agent_sandbox")),
             firecracker_path: None,
             firecracker_net_path: None,
             krun_runner_path: None,

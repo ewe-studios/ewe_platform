@@ -108,7 +108,6 @@ if [[ "$target" == aarch64-apple-darwin ]]; then
     codesign --force --sign - --entitlements backends/foundation_sandbox/hvf-entitlements.plist "$binary"
     codesign --verify --strict "$binary"
 fi
-cp "$binary" "$stage/$name/agent-sandbox$ext"
 archive="$name.tar.gz"
 tar -czf "dist/$archive" -C "$stage" "$name"
 (
@@ -118,9 +117,8 @@ tar -czf "dist/$archive" -C "$stage" "$name"
 mkdir "$stage/check"
 tar -xzf "dist/$archive" -C "$stage/check"
 binary="$stage/check/$name/agent_sandbox$ext"
-"$binary" --help > "$stage/help"
-"$stage/check/$name/agent-sandbox$ext" --help > "$stage/alias-help"
-cmp "$stage/help" "$stage/alias-help"
+test "$(find "$stage/check/$name" -type f -print)" = "$binary"
+"$binary" --help
 "$binary" install --help
 if [[ "$target" == *-linux-gnu ]]; then
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"

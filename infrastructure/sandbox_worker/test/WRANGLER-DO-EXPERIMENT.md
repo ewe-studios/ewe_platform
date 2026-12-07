@@ -15,11 +15,11 @@ input/output for another DO in the same isolate. Issue #1409 tracks the limit.
 
    ```sh
    RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-     cargo build -p foundation_sandbox --bin agent-slave --profile agent \
+     cargo build -p foundation_sandbox --bin agent_sandbox --profile agent \
      --no-default-features --features slave,cli,control,firecracker \
      --target aarch64-unknown-linux-musl
-   cp /Volumes/Outside/cargo-target/aarch64-unknown-linux-musl/agent/agent-slave \
-     infrastructure/sandbox_worker/agent-slave
+   cp /Volumes/Outside/cargo-target/aarch64-unknown-linux-musl/agent/agent_sandbox \
+     infrastructure/sandbox_worker/agent_sandbox
    ```
 
 2. Build the Worker module:

@@ -56,7 +56,7 @@ fn krun_config_roundtrip() {
             host_path: PathBuf::from("/root"),
             read_only: true,
         }),
-        slave_path: PathBuf::from("/bin/agent-slave"),
+        slave_path: PathBuf::from("/bin/agent_sandbox-x86_64"),
         slave_socket: PathBuf::from("/state/000000000001/slave.sock"),
         slave_port: 1024,
         tsi_inet: true,
@@ -111,10 +111,13 @@ fn launch_ok() {
 
     let specs = spawner.specs();
     let record = specs.first().expect("one runner process");
-    assert_eq!(record.program, PathBuf::from("/bin/sandbox-krun"));
+    assert_eq!(record.program, PathBuf::from("/bin/agent_sandbox"));
     assert_eq!(
         record.args,
-        vec![run_dir().join("krun.json").display().to_string()]
+        vec![
+            "krun".to_string(),
+            run_dir().join("krun.json").display().to_string()
+        ]
     );
     assert_eq!(record.cwd, run_dir());
     assert_eq!(record.stdout, run_dir().join("console.log"));
@@ -140,7 +143,10 @@ fn launch_ok() {
             read_only: true,
         })
     );
-    assert_eq!(config.slave_path, PathBuf::from("/bin/agent-slave"));
+    assert_eq!(
+        config.slave_path,
+        PathBuf::from("/bin/agent_sandbox-x86_64")
+    );
     assert_eq!(config.slave_socket, run_dir().join("slave.sock"));
     assert_eq!(config.slave_port, 1024);
     assert!(!config.tsi_inet);
@@ -174,8 +180,8 @@ fn launch_fault_matrix() {
     {
         let (ctx, _clock) = sim_ctx(8, Duration::from_millis(1));
         let fs = FakeHostFs::new();
-        fs.insert_file("/bin/sandbox-krun", b"runner");
-        fs.insert_file("/bin/agent-slave", b"slave");
+        fs.insert_file("/bin/agent_sandbox", b"runner");
+        fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
         let spawner = FakeProcessSpawner::new();
         install_host(&ctx, &fs, &spawner, Arc::new(FailingConnector));
         let deadline = ctx.clock().now() + Duration::from_secs(10);
@@ -194,7 +200,7 @@ fn launch_fault_matrix() {
         let (ctx, _clock) = sim_ctx(9, Duration::from_millis(1));
         let fs = FakeHostFs::new();
         fs.insert_dir("/root");
-        fs.insert_file("/bin/agent-slave", b"slave");
+        fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
         let spawner = FakeProcessSpawner::new();
         install_host(&ctx, &fs, &spawner, Arc::new(FailingConnector));
         let deadline = ctx.clock().now() + Duration::from_secs(10);
@@ -245,7 +251,7 @@ fn launch_fault_matrix() {
 
 #[test]
 fn exit_code_mapping() {
-    let tail = b"sandbox-krun: console line\n".to_vec();
+    let tail = b"agent_sandbox krun: console line\n".to_vec();
 
     let error = krun_exit_error(Some(64), tail.clone());
     assert!(matches!(
@@ -261,7 +267,7 @@ fn exit_code_mapping() {
 
     let error = krun_exit_error(
         Some(71),
-        b"sandbox-krun: cannot load libkrun: no file".to_vec(),
+        b"agent_sandbox krun: cannot load libkrun: no file".to_vec(),
     );
     assert!(matches!(
         error,
@@ -270,7 +276,7 @@ fn exit_code_mapping() {
 
     let error = krun_exit_error(
         Some(71),
-        b"sandbox-krun: libkrun has no symbol krun_add_vsock\n".to_vec(),
+        b"agent_sandbox krun: libkrun has no symbol krun_add_vsock\n".to_vec(),
     );
     assert!(matches!(
         error,
@@ -382,10 +388,10 @@ fn probe_missing_runner() {
     let (ctx, _clock) = sim_ctx(14, Duration::from_secs(60));
     let fs = FakeHostFs::new();
     fs.insert_dir("/root");
-    fs.insert_file("/bin/agent-slave", b"slave");
+    fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     let spawner = FakeProcessSpawner::new();
     let mut config = host_config();
-    config.krun_runner_path = Some(PathBuf::from("/bin/missing-sandbox-krun"));
+    config.krun_runner_path = Some(PathBuf::from("/bin/missing-agent_sandbox"));
     install_host_with(&ctx, &fs, &spawner, Arc::new(FailingConnector), config);
     let driver = LibkrunDriver::new();
     let report: HostReport = crate::pool::block_on(driver.probe(ctx.clone()));
@@ -430,7 +436,7 @@ fn handle_model() {
     let spawner = FakeProcessSpawner::new();
     let child = spawner
         .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/sandbox-krun"),
+            program: PathBuf::from("/bin/agent_sandbox"),
             args: Vec::new(),
             env: Vec::new(),
             cwd: run_dir(),
@@ -476,10 +482,7 @@ fn handle_model() {
 #[test]
 fn no_krun_symbols_outside_runner() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-    let allowed = [
-        root.join("bin/sandbox_krun.rs"),
-        root.join("native/libkrun/ffi.rs"),
-    ];
+    let ffi = root.join("native/libkrun/ffi.rs");
     // The C entry points of `include/libkrun.h` on `stable-1.19.x`.
     let symbols = [
         "krun_set_log_level",
@@ -496,7 +499,7 @@ fn no_krun_symbols_outside_runner() {
         "krun_get_max_vcpus",
     ];
     for path in source_files(&root) {
-        if allowed.contains(&path) {
+        if path == ffi {
             continue;
         }
         let text = std::fs::read_to_string(&path).expect("read a source file");
@@ -519,8 +522,7 @@ fn no_krun_symbols_outside_runner() {
             );
         }
     }
-    let ffi = std::fs::read_to_string(root.join("native/libkrun/ffi.rs"))
-        .expect("read the foreign function interface");
+    let ffi = std::fs::read_to_string(ffi).expect("read the foreign function interface");
     for symbol in symbols {
         assert!(ffi.contains(symbol), "ffi.rs names {symbol}");
     }
@@ -533,7 +535,7 @@ fn script_probe(spawner: &FakeProcessSpawner, fs: &FakeHostFs) {
     fs.insert_file("/dev/kvm", b"");
     spawner.with_program_output(
         fs.clone(),
-        "sandbox-krun",
+        "agent_sandbox",
         "{\"library\":\"/fake/libkrun.dylib\",\"max_vcpus\":8}\n",
     );
     #[cfg(target_os = "macos")]

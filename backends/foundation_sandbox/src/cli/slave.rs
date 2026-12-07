@@ -1,4 +1,4 @@
-//! The `agent-slave` command (feature 06).
+//! The `agent_sandbox slave` command (feature 06).
 //!
 //! The arguments are the command line first and the kernel command line second
 //! (feature 01, section 6.3). A microVM gives the slave no arguments and sets
@@ -9,9 +9,13 @@ use clap::Parser;
 use crate::cli::parse_listen;
 use crate::native::slave::{run as run_slave, ListenAddr, SlaveArgs};
 
-/// The `agent-slave` program.
+/// The `agent_sandbox slave` program.
 #[derive(Debug, Parser)]
-#[command(name = "agent-slave", about = "Serve SlaveService in a sandbox")]
+#[command(
+    name = "slave",
+    bin_name = "agent_sandbox slave",
+    about = "Serve SlaveService in a sandbox"
+)]
 pub struct SlaveCli {
     /// The listen address: `vsock:<port>`, `unix:<path>` or `tcp:<host>:<port>`.
     #[arg(long)]
@@ -63,7 +67,7 @@ pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
         args.get(2).and_then(|arg| arg.to_str()),
         args.get(3).and_then(|arg| arg.to_str()),
     ) else {
-        eprintln!("agent-slave: the unpack child needs a target and options");
+        eprintln!("agent_sandbox slave: the unpack child needs a target and options");
         return Some(64);
     };
     Some(run_unpack_child(dest, options))
@@ -73,7 +77,7 @@ pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
 #[must_use]
 pub fn run_process(cli: SlaveCli) -> i32 {
     if let Err(error) = crate::native::slave::block_sigchld() {
-        eprintln!("agent-slave: the signal mask failed: {error}");
+        eprintln!("agent_sandbox slave: the signal mask failed: {error}");
         return 70;
     }
     let ctx = foundation_context::Ctx::host();
@@ -106,14 +110,14 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         listen_from_cmdline,
     );
     if let Some(error) = mount_error {
-        eprintln!("agent-slave: the kernel file systems did not mount: {error}");
+        eprintln!("agent_sandbox slave: the kernel file systems did not mount: {error}");
     }
     let value = if let Some(value) = cli.listen {
         value
     } else if let Some(value) = cmdline_value {
         value
     } else {
-        eprintln!("agent-slave: no listen address");
+        eprintln!("agent_sandbox slave: no listen address");
         return 64;
     };
     let address = match parse_listen(&value) {
@@ -121,7 +125,7 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         Ok(crate::shared::listen::ListenAddress::Tcp { addr }) => ListenAddr::Tcp { addr },
         Ok(crate::shared::listen::ListenAddress::Vsock { port }) => ListenAddr::Vsock { port },
         Err(error) => {
-            eprintln!("agent-slave: {error}");
+            eprintln!("agent_sandbox slave: {error}");
             return 64;
         }
     };

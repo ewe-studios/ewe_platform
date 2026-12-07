@@ -266,13 +266,13 @@ impl Acceptor for VsockAcceptor {
                 // The guest console shows each accepted connection, so an
                 // end-to-end test can name the side that did not answer a
                 // second call (issue #1457).
-                eprintln!("agent-slave: vsock connection accepted");
+                eprintln!("agent_sandbox slave: vsock connection accepted");
                 Ok((Connection::from_stream_fd(stream), placeholder_address()))
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 let polls = self.polls.fetch_add(1, Ordering::Relaxed);
                 if polls.is_multiple_of(100) {
-                    eprintln!("agent-slave: vsock accept loop waiting (poll {polls})");
+                    eprintln!("agent_sandbox slave: vsock accept loop waiting (poll {polls})");
                 }
                 Err(error)
             }

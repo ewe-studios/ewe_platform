@@ -56,10 +56,10 @@ fn blocking_only_at_boundaries() {
         }
         let path = relative(file);
         // The `Provider` methods and the two programs block. The CLI module is
-        // the body of the `agent-sandbox` main function, so it is a boundary
+        // the body of the `agent_sandbox` main function, so it is a boundary
         // too; section 4.2 I12 names "main functions", and `cli::sandbox::run`
         // is that function. The slave's `run` and its control role are the body
-        // of the `agent-slave` main function (feature 11).
+        // of the `agent_sandbox slave` main function (feature 11).
         let is_entry_boundary = path.starts_with("providers/")
             || path.starts_with("bin/")
             || path.starts_with("cli/")

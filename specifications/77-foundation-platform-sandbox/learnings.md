@@ -2216,3 +2216,11 @@ The Durable Streams source includes paths longer than the default Windows limit.
 The Firecracker generator uses rustfmt. The release and test toolchains must include that component.
 The Arm64 release job builds and verifies the Linux guest before it reaches the host generator.
 [Arm64 host package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47842586684/job/146711842164)
+
+### One registered installation operation
+
+The command parser selects the role before it starts the task runtime.
+The install role passes its parsed arguments to the registered task.
+The same task function accepts typed arguments from a host caller.
+Both calls use the host context for process execution, output, and cancellation.
+The guest selects its role without the installation task dependency.

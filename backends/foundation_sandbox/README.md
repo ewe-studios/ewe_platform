@@ -9,7 +9,7 @@ host program, a Cloudflare Worker and a nested container (spec 77).
 - **The control plane** (`SandboxManager`) owns every sandbox. It validates a
   request, asks a driver to start a substrate, waits until the slave answers,
   passes commands to the slave and cleans up.
-- **The slave** (`agent-slave`) serves `SlaveService`: `Info`, `Prepare`,
+- **The slave** (`agent_sandbox slave`) serves `SlaveService`: `Info`, `Prepare`,
   `Exec`, file calls and `Shutdown`. It is process identifier 1 in a microVM.
 - **A driver** starts and stops one kind of substrate and says how to reach the
   slave in it. Firecracker is the first driver.
@@ -17,20 +17,25 @@ host program, a Cloudflare Worker and a nested container (spec 77).
   remote procedure call (RPC) (`SandboxRpcClient` with `SandboxService`), or
   through a `Provider` facade for deployment code.
 
-## The programs
+## The sandbox command
 
-| Program | Purpose |
+Use `agent_sandbox` on the host and in the guest. Select a role with a subcommand.
+
+| Command | Purpose |
 |---|---|
-| `agent-sandbox` | The control plane. Sub-commands: `run`, `serve`, `create`, `exec`, `list`, `stop`, `kill`, `doctor`. |
-| `agent-slave` | The guest program. It serves `SlaveService` on a vsock port, a Unix domain socket (UDS) or TCP. |
+| `agent_sandbox install` | Install the host and guest tools and check the execution host. |
+| `agent_sandbox run` | Start a sandbox and run a command. |
+| `agent_sandbox serve` | Start the control plane service. |
+| `agent_sandbox slave` | Serve commands and files inside a Linux guest. |
+| `agent_sandbox krun` | Start or check the libkrun runtime in a separate process. |
+| `agent_sandbox fc_net` | Create or check Firecracker networking on Linux. |
 
-`agent-slave` builds with `--no-default-features --features slave,cli`. That
-build has no TLS library and no Docker client, so it builds as a static musl
-program.
+Build the guest with `--no-default-features --features slave,cli` for its Linux processor.
+This guest build uses static linking.
 
 ```bash
 mise run sandbox:slave
-file target/sandbox/agent-slave-x86_64   # must say "statically linked"
+file target/sandbox/agent_sandbox-x86_64
 ```
 
 ## Host requirements for Firecracker
@@ -39,15 +44,15 @@ file target/sandbox/agent-slave-x86_64   # must say "statically linked"
   for reading and writing: join the `kvm` group, or run
   `setfacl -m u:$USER:rw /dev/kvm`.
 - A `firecracker` program on `PATH`, or `EWE_FIRECRACKER=<path>`.
-- `agent-slave-<arch>` beside `agent-sandbox`, or `EWE_SANDBOX_SLAVE=<path>`.
+- `agent_sandbox-<arch>` beside `agent_sandbox`, or `EWE_SANDBOX_SLAVE=<path>`.
 
-Run `agent-sandbox doctor` to see one report for each driver and the reason for
+Run `agent_sandbox doctor` to see one report for each driver and the reason for
 each failed check.
 
 ## First sandbox
 
 ```bash
-agent-sandbox run --rootfs /images/ubuntu.squashfs -- echo hello
+agent_sandbox run --rootfs /images/ubuntu.squashfs -- echo hello
 ```
 
 With no `--rootfs`, `run` fetches the pinned continuous integration (CI) kernel
@@ -59,8 +64,8 @@ A `Sandboxfile` is a small build file. Each step that changes the image runs in
 one of our own microVMs, so a build of code that is not trusted is isolated.
 
 ```bash
-agent-sandbox image build -f Sandboxfile --tag app .
-agent-sandbox run --image app
+agent_sandbox image build -f Sandboxfile --tag app .
+agent_sandbox run --image app
 ```
 
 | Instruction | Form |
@@ -110,13 +115,13 @@ async fn run_one(ctx: Ctx, manager: Arc<SandboxManager>) -> SandboxResult<()> {
 ## Serve the control plane
 
 ```bash
-agent-sandbox serve --listen unix:/run/ewe-sandbox.sock
-agent-sandbox create --connect unix:/run/ewe-sandbox.sock --rootfs /images/ubuntu.squashfs
+agent_sandbox serve --listen unix:/run/ewe-sandbox.sock
+agent_sandbox create --connect unix:/run/ewe-sandbox.sock --rootfs /images/ubuntu.squashfs
 ```
 
 ```bash
-agent-sandbox serve --listen tcp:127.0.0.1:7777 --token-file /etc/ewe/token
-agent-sandbox list --connect tcp:127.0.0.1:7777 --token-file /etc/ewe/token
+agent_sandbox serve --listen tcp:127.0.0.1:7777 --token-file /etc/ewe/token
+agent_sandbox list --connect tcp:127.0.0.1:7777 --token-file /etc/ewe/token
 ```
 
 ## Security notes

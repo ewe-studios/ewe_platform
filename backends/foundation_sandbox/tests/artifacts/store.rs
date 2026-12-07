@@ -132,7 +132,7 @@ fn store_rejects_an_invalid_spec() {
 #[test]
 fn slave_initramfs_is_deterministic() {
     let directory = support::TempDir::new("initramfs");
-    let slave = directory.path().join("agent-slave");
+    let slave = directory.path().join("agent_sandbox");
     let bytes = vec![0x53u8; 4096];
     std::fs::write(&slave, &bytes).expect("the slave file is written");
     let (store, _cache) = default_store("initramfs-store");

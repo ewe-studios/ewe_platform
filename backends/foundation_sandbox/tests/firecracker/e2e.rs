@@ -20,7 +20,7 @@ use foundation_sandbox::shared::control::{
 };
 use foundation_sandbox::shared::driver::SandboxDriver;
 use foundation_sandbox::shared::error::SandboxError;
-use foundation_sandbox::shared::host::{is_unified_program, HostConfig, SandboxHost};
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::spec::{GuestArch, NetworkMode, RootFs, RootMode, SandboxSpec};
 
 /// A host that can run a microVM, or `None` with the reason.
@@ -38,7 +38,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
         |name| {
             std::env::var(name).ok().or_else(|| match name {
                 "EWE_FIRECRACKER_NET" => {
-                    option_env!("CARGO_BIN_EXE_agent-fc-net").map(ToString::to_string)
+                    option_env!("CARGO_BIN_EXE_agent_sandbox").map(ToString::to_string)
                 }
                 _ => None,
             })
@@ -248,17 +248,9 @@ fn e2e_slave_is_pid1() {
         return;
     };
     let rootfs = ci_rootfs(&ctx, &host);
-    let unified = host
-        .config
-        .slave_path
-        .as_deref()
-        .is_some_and(is_unified_program);
-    let mut driver = FirecrackerDriver::new();
-    if unified {
-        // Help and host commands must have no effect when the kernel starts the slave.
-        let args = format!("{} -- --help serve", boot_args(GuestArch::host()));
-        driver = driver.with_boot_args(args);
-    }
+    // Help and host commands must have no effect when the kernel starts the slave.
+    let args = format!("{} -- --help serve", boot_args(GuestArch::host()));
+    let driver = FirecrackerDriver::new().with_boot_args(args);
     let manager = manager_with_driver(&ctx, &host, driver);
     let sandbox = create(&host, &manager, &rootfs);
     let info = sandbox.info();
@@ -267,15 +259,13 @@ fn e2e_slave_is_pid1() {
     let comm = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/comm"])))
         .expect("the command runs");
     assert!(
-        String::from_utf8_lossy(&comm.stdout).contains("agent-slave"),
+        String::from_utf8_lossy(&comm.stdout).contains("agent_sandbox"),
         "the first process is the slave"
     );
-    if unified {
-        let cmdline = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/cmdline"])))
-            .expect("the command runs");
-        assert_eq!(cmdline.stdout, b"/init\0slave\0--help\0serve\0");
-        assert_eq!(cmdline.status.exit_code(), Some(0));
-    }
+    let cmdline = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/cmdline"])))
+        .expect("the command runs");
+    assert_eq!(cmdline.stdout, b"/init\0slave\0--help\0serve\0");
+    assert_eq!(cmdline.status.exit_code(), Some(0));
     crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
 }
 
@@ -403,7 +393,7 @@ fn e2e_host_network() {
              /dev/net/tun={tun}, user namespaces={namespaces}"
         );
         eprintln!(
-            "skip: the guest network needs the agent-fc-net helper (found={helper}), \
+            "skip: the guest network needs the agent_sandbox fc_net helper (found={helper}), \
              /dev/net/tun (found={tun}) and unprivileged user namespaces \
              (found={namespaces})"
         );
@@ -543,7 +533,7 @@ fn e2e_bad_listen_arg() {
                 other => panic!("expected a boot error, got {other:?}"),
             };
             assert!(
-                String::from_utf8_lossy(&log_tail).contains("agent-slave"),
+                String::from_utf8_lossy(&log_tail).contains("agent_sandbox"),
                 "the console tail names the slave: {text}"
             );
         }

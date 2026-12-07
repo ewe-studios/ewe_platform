@@ -13,7 +13,7 @@ fn report(result: Result<i32, (i32, String)>) -> i32 {
     match result {
         Ok(code) => code,
         Err((code, message)) => {
-            eprintln!("sandbox-krun: {message}");
+            eprintln!("agent_sandbox krun: {message}");
             code
         }
     }
@@ -62,18 +62,4 @@ fn launch(path: &Path) -> Result<i32, (i32, String)> {
     loaded
         .run(&config)
         .map_err(|error| (EXIT_CALL_FAILED, error.to_string()))
-}
-
-/// Run the standalone runner with its existing command-line syntax.
-#[must_use]
-pub fn legacy(args: Vec<String>) -> i32 {
-    const USAGE: &str = "usage: sandbox-krun <krun.json> | --probe [--libkrun <path>]";
-    match args.as_slice() {
-        [flag] if flag == "--probe" => run(None, None),
-        [probe, flag, path] if probe == "--probe" && flag == "--libkrun" => {
-            run(None, Some(Path::new(path)))
-        }
-        [path] if !path.starts_with("--") => run(Some(Path::new(path)), None),
-        _ => report(Err((EXIT_USAGE, USAGE.to_string()))),
-    }
 }

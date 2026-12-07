@@ -930,7 +930,7 @@ The local macOS build awaits the shared Cargo lock.
 
 ### Installer
 
-- The release build stages `agent_sandbox` and the `agent-sandbox` alias for four host targets.
+- The release build stages only `agent_sandbox` for each of the four host targets.
 - Linux targets are `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`.
 - The macOS target is `aarch64-apple-darwin`. The Windows client target is `x86_64-pc-windows-msvc`.
 - The Unix packages include static `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl` guests.
@@ -939,8 +939,32 @@ The local macOS build awaits the shared Cargo lock.
 - Bash syntax and release workflow checks pass. Both Firecracker release checksums match the downloaded files.
 - The executable verifier accepts both Firecracker target files and rejects the wrong processor.
 - Local Rust checks wait on the shared Cargo package cache lock.
-- Hosted installer unit checks on Linux, macOS, and Windows wait for runners.
-  [Installer unit check](https://github.com/ewe-studios/ewe_platform/actions/runs/47841430940)
-- Hosted package checks for all four targets wait for runners.
-  [Sandbox package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47842586684)
+- Linux and Windows pass the installer unit checks. The macOS check waits for a runner.
+  [Installer unit check](https://github.com/ewe-studios/ewe_platform/actions/runs/47844688838)
+- Hosted package checks for all four targets run against the integrated source.
+  [Sandbox package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
 - Guest boots through the packaged installer and a Windows remote connection need runtime proof.
+
+### Single command and installation task
+
+Cargo metadata lists one product target, `agent_sandbox`, and two test fixtures.
+The host and guest use the same command name. The images start the guest with the `slave` role.
+The `install` command invokes the registered `sandbox:install` task.
+A typed host caller uses the same installation function and task context.
+Only the native installer feature enables `foundation_tasks`.
+
+- The updated caller scripts pass shell syntax checks.
+- A hosted Arm64 build verifies the static guest before the host build needs rustfmt.
+- A hosted Windows build completes after it uses the short Cargo home.
+- The local compile and test commands wait on the shared Cargo package cache lock.
+- The Linux command job passes 24 command-line tests and 7 installer tests.
+- The locked Linux guest graph excludes `foundation_tasks`. The resolved lockfile matches the committed file.
+  [Linux command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113376)
+- The updated macOS and Windows command checks wait for runners.
+  [Command and task matrix](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523)
+- The single-executable package check covers all four release targets.
+  [Package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
+- The release generator and Windows path fixes pass their setup checks.
+  [Closed build settings issue](https://github.com/ewe-studios/ewe_platform/issues/1596)
+- The workspace lock includes the optional task dependency. The locked Linux build passes.
+  [Closed dependency lock issue](https://github.com/ewe-studios/ewe_platform/issues/1601)
