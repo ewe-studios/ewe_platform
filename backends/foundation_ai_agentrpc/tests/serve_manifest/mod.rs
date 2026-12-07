@@ -129,7 +129,7 @@ async fn serve_reports_a_gguf_cpu_model() {
 proptest! {
     #![proptest_config(ProptestConfig {
         rng_seed: proptest::test_runner::RngSeed::Fixed(
-            include_str!("fixtures/serve-manifest-seed.txt").trim().parse().expect("test seed")
+            include_str!("../fixtures/serve-manifest-seed.txt").trim().parse().expect("test seed")
         ),
         ..ProptestConfig::default()
     })]
