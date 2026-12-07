@@ -1,23 +1,9 @@
-# One test to run with its full output on one operating system.
-# The workflow .github/workflows/diagnose.yaml reads this file. A push that
-# changes this file starts the workflow. It does not run on a pull request.
-#
-#   os       linux, macos or windows
-#   package  the cargo package
-#   args     the arguments after `cargo test -p <package>` and before `--`
-#   filter   the test name filter (after `--`); empty runs every test
-#   repeat   how many times to run the test; the run stops at the first failure
-#   env      extra environment for the test
-
-# Issue #829: the two traced-child dup2 tests, 100 runs on native amd64. Each
-# attempt also runs the four-thread stress test (ten scenarios), so the high-fd
-# path runs 1,000 times. Re-run after the safe-fd relocation fix.
+# Test issue 1585 on a fresh Linux host.
 os = "linux"
-package = "foundation_nativeapis"
-args = "--features vfs-ptrace-nix,vfs-native --test ptrace_vfs"
-filter = "the_traced_child_dup2"
-repeat = 100
+package = "foundation_ai_agentrpc"
+args = "--locked --profile uat --no-default-features --features multi --test native_e2e_tests"
+filter = "native_key_migration_preserves_certificate_and_client_trust"
+repeat = 1
 
 [env]
-EWE_REQUIRE_PTRACE = "1"
 RUST_BACKTRACE = "1"

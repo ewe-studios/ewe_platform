@@ -73,6 +73,12 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
+      - name: Install the Protocol Buffers compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          protoc --version
+
       - name: Run the test
         run: |
           py=$(command -v python3 || command -v python)
@@ -89,12 +95,18 @@ jobs:
           for attempt in range(1, repeat + 1):
               proc = subprocess.run(cmd, env=env, capture_output=True, text=True, errors="replace")
               print(f"attempt {attempt}/{repeat}: exit {proc.returncode}", flush=True)
-              if proc.returncode != 0:
+              if proc.returncode != 0 or "running 1 test" not in proc.stdout.splitlines():
                   print(f"::group::full output of failed attempt {attempt}")
                   print(proc.stdout)
                   print(proc.stderr)
                   print("::endgroup::")
                   print(f"::error::attempt {attempt} of {repeat} failed")
                   sys.exit(1)
+              print(proc.stdout)
           print(f"all {repeat} attempts passed")
           PY
+
+      - name: Check producer cancellation on the integration tree
+        run: |
+          cargo test --locked --profile uat -p foundation_core --test mod -- \
+            durable::producer_outcomes::producer_tickets_are_consumed_or_cancelled --exact --nocapture

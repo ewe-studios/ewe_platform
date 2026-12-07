@@ -56,6 +56,8 @@ pub struct ServeManifest {
     pub public_enroll_url: Option<String>,
     /// The directory that holds keys and the trust database.
     pub state_dir: PathBuf,
+    /// The secret file that opens the migrated private keys.
+    pub kek_file: Option<PathBuf>,
     /// The policy that controls access to the service.
     pub token_policy: TokenPolicy,
     /// The model to serve.
@@ -128,6 +130,9 @@ impl ServeManifest {
             bind: self.bind,
             bootstrap_bind: self.bootstrap_bind,
             state_dir: self.state_dir,
+            kek: self
+                .kek_file
+                .map(|path| crate::keys::KekConfig::SecretFile { path }),
             security,
             public_url: self.public_url,
             public_enroll_url: self.public_enroll_url,

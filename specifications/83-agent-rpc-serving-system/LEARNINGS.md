@@ -1395,3 +1395,12 @@ not compile loom.
 that cfg. A dependency that hooks loom in its own tests then fails, because loom is only a
 dev-dependency to it. `concurrent-queue` is one example. Use a crate feature named `loom`.
 It scopes the setting to this crate.
+
+## Native restart after private key migration
+
+The key migration removes the legacy files after it verifies the sealed records.
+The native startup path still read the legacy files, so it stopped after migration.
+The startup path must distinguish an absent sealed record from one it cannot open.
+The certificate authority certificate and server public key identify the restarted service.
+A service restart renews its leaf certificate and keeps the server public key.
+[Native restart issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
