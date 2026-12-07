@@ -147,7 +147,7 @@ done
 ```
 
 Each internet check resolves the domain, validates its certificate, and checks the HTTP reply.
-Start both Python services and wait for their published ports to respond.
+Start both Python services. Check their replies inside the guests, then check the published host ports.
 
 ```sh
 "$cli" exec --connect "$address" "$first" -- /usr/bin/python3 \
@@ -156,6 +156,12 @@ first_service=$!
 "$cli" exec --connect "$address" "$second" -- /usr/bin/python3 \
   /opt/firecracker-demo/server.py firecracker-second 8080 </dev/null &
 second_service=$!
+
+probe=$(cat examples/firecracker-sandbox-demo/check_service.py)
+timeout --kill-after=2s 15s "$cli" exec --connect "$address" "$first" -- /usr/bin/python3 \
+  -c "$probe" firecracker-first 8080 </dev/null
+timeout --kill-after=2s 15s "$cli" exec --connect "$address" "$second" -- /usr/bin/python3 \
+  -c "$probe" firecracker-second 8080 </dev/null
 
 test "$(curl --noproxy '*' -fsS --retry 10 --retry-all-errors --max-time 2 \
   http://127.0.0.1:18081/identity)" = firecracker-first

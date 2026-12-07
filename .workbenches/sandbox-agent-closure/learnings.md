@@ -17,3 +17,9 @@ The command-line program shared shutdown logic between run and exec.
 A successful exec stopped the sandbox before a second command could use it.
 The run command now owns sandbox shutdown. The exec command owns only its process.
 [Issue 1571](https://github.com/ewe-studios/ewe_platform/issues/1571)
+
+The first two-guest run boots both guests and verifies DNS and public HTTPS.
+It reaches the host port check, where the relay drops the first write during the guest TCP handshake.
+The foreground CLI streams then expire while the services wait for requests.
+The next proof checks each service inside its guest before testing host port forwarding.
+[Issue 1578](https://github.com/ewe-studios/ewe_platform/issues/1578)

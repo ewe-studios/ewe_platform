@@ -170,6 +170,20 @@ trace "$cli" exec --connect "$address" "$second_id" -- \
     </dev/null >"$work/second-service.log" 2>&1 &
 second_service=$!
 
+probe=$(cat "$demo_dir/check_service.py")
+check_guest_service() {
+    local id=$1 label=$2
+    trace "$cli" exec --connect "$address" "$id" -- \
+        /usr/bin/python3 -c "$probe" "$label" "$DEMO_GUEST_PORT"
+    if ! timeout --kill-after=2s 15s "$cli" exec --connect "$address" "$id" -- \
+        /usr/bin/python3 -c "$probe" "$label" "$DEMO_GUEST_PORT" </dev/null; then
+        printf 'Guest service readiness failed for %s.\n' "$label" >&2
+        return 1
+    fi
+}
+check_guest_service "$first_id" firecracker-first
+check_guest_service "$second_id" firecracker-second
+
 service_reply() {
     curl --noproxy '*' --fail --silent --show-error --connect-timeout 1 --max-time 2 \
         "http://127.0.0.1:$1/identity"
@@ -179,9 +193,12 @@ port_is_open() {
 }
 
 wait_for_reply() {
-    local port=$1 expected=$2 pid=$3 reply
-    for _ in {1..50}; do
-        kill -0 "$pid" || return 1
+    local port=$1 expected=$2 pid=$3 reply deadline=$((SECONDS + 10))
+    while (( SECONDS < deadline )); do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "The guest service command exited before host port $port answered." >&2
+            return 1
+        fi
         if reply=$(service_reply "$port" 2>/dev/null); then
             if [[ "$reply" == "$expected" ]]; then return 0; fi
             printf 'Host port %s answered %s. Expected %s.\n' "$port" "$reply" "$expected" >&2
@@ -189,7 +206,7 @@ wait_for_reply() {
         fi
         sleep 0.2
     done
-    echo "The guest service did not answer on host port $port." >&2
+    echo "The guest service passed its local check. Host forwarding did not answer on port $port." >&2
     return 1
 }
 wait_for_reply "$DEMO_FIRST_PORT" firecracker-first "$first_service"

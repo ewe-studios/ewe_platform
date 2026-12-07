@@ -21,6 +21,8 @@ sequenceDiagram
     Proof->>Two: Create with the same image and kernel
     One->>One: Resolve a domain and make an HTTPS request
     Two->>Two: Resolve a domain and make an HTTPS request
+    Proof->>One: Check the first service over guest loopback
+    Proof->>Two: Check the second service over guest loopback
     Proof->>One: Read the first service reply
     Proof->>Two: Read the second service reply
     Proof->>One: Stop and check cleanup
@@ -35,7 +37,8 @@ Two guests use the same downloaded image. Each guest gets a separate writable la
 4. Start two Firecracker guests through the command-line program. Select their image and kernel paths explicitly.
 5. Run the installed Python interpreter and perform a file round-trip in both guests.
 6. Resolve and reach an external HTTPS endpoint from each guest.
-7. Run both guest HTTP services at the same time. Reach each published port from the host.
+7. Run both guest HTTP services at the same time.
+   Check each service locally in its guest. Then reach each published port from the host.
 8. Stop the first guest. Check that the second service still responds. Stop the second guest and check both run directories.
 
 See the [example guide](../../examples/firecracker-sandbox-demo/README.md).
