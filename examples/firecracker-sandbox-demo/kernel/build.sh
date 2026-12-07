@@ -74,7 +74,7 @@ kernel_make=(make --no-print-directory -C "$source_dir" "O=$build_dir" ARCH=x86_
 "${kernel_make[@]}" olddefconfig
 
 for option in X86_64 KVM_GUEST BLK_DEV_INITRD RD_GZIP SERIAL_8250_CONSOLE \
-    DEVTMPFS DEVTMPFS_MOUNT EXT4_FS VIRTIO_BLK VIRTIO_NET VSOCKETS VIRTIO_VSOCKETS \
+    DEVTMPFS DEVTMPFS_MOUNT EXT4_FS OVERLAY_FS TMPFS INET VIRTIO_BLK VIRTIO_NET VSOCKETS VIRTIO_VSOCKETS \
     VIRTIO_MMIO VIRTIO_MMIO_CMDLINE_DEVICES VIRTIO_PCI; do
     grep -Fxq "CONFIG_$option=y" "$build_dir/.config" ||
         fail "The resolved configuration must build CONFIG_$option into the kernel."

@@ -373,7 +373,9 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends             bc bison build-essential ca-certificates curl debootstrap e2fsprogs             flex libelf-dev libssl-dev ubuntu-keyring wget xz-utils
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates curl debootstrap e2fsprogs \
+            flex libelf-dev libssl-dev ubuntu-keyring wget xz-utils
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
           rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
@@ -399,7 +401,8 @@ jobs:
 
       - name: Check sandbox CLI arguments
         run: |
-          cargo test --locked -p foundation_sandbox --profile uat             --features "cli images testing" --test mod cli:: -- --nocapture
+          cargo test --locked -p foundation_sandbox --profile uat \
+            --features "cli images testing" --test mod cli:: -- --nocapture
           cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod serve::cli_exec_leaves_existing_sandbox_running -- --nocapture
 
@@ -429,7 +432,8 @@ jobs:
 
       - name: Enable Linux guest devices
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -c /dev/kvm

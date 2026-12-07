@@ -37,7 +37,7 @@ The guest configuration starts from Firecracker 1.15.0. The build enables
 Peripheral Component Interconnect (PCI), the driver for Virtio over PCI, and
 command-line registration of memory-mapped input and output devices.
 It builds the drivers for the root disk, serial console, network, and virtual
-sockets into the kernel. The sandbox driver supplies an uncompressed
+sockets into the kernel. It also verifies OverlayFS, tmpfs, and Internet Protocol networking. The sandbox driver supplies an uncompressed
 `newc` archive as its initial memory file system. The build also verifies
 support for gzip-compressed archives. [Pinned Firecracker configuration](https://github.com/firecracker-microvm/firecracker/blob/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/resources/guest_configs/microvm-kernel-ci-x86_64-6.1.config)
 
@@ -59,6 +59,9 @@ source and `build_dir` to the separate build directory.
 
 ```sh
 make -C "$source_dir" "O=$build_dir" ARCH=x86_64 "CROSS_COMPILE=${CROSS_COMPILE:-}" olddefconfig
+for option in OVERLAY_FS TMPFS INET; do
+  grep -Fx "CONFIG_$option=y" "$build_dir/.config" || exit 1
+done
 make -C "$source_dir" "O=$build_dir" ARCH=x86_64 "CROSS_COMPILE=${CROSS_COMPILE:-}" \
   -j "${JOBS:-$(nproc)}" vmlinux
 ```
