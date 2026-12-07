@@ -60,6 +60,10 @@ on:
         description: Run only the Cloudflare stream cap against a real Linux slave
         type: boolean
         default: false
+      krun_only:
+        description: Run only the explicit Linux libkrun launch check
+        type: boolean
+        default: false
       demo_only:
         description: Run only the Firecracker command-line demo jobs
         type: boolean
@@ -166,6 +170,7 @@ jobs:
       # step runs before the microVM steps, so an emulation failure there cannot
       # hide its result. The trap stops the services on every path.
       - name: Run the Vault Transit test
+        if: ${{ !inputs.krun_only }}
         timeout-minutes: 45
         run: |
           set -euo pipefail
@@ -253,6 +258,7 @@ jobs:
           mise run sandbox:slave
 
       - name: Build the nested host image
+        if: ${{ !inputs.krun_only }}
         # Feature 11: one container that holds many micro virtual machines
         # (VMs). The image pins Firecracker, the kernel and the CI root image.
         env:
@@ -262,6 +268,7 @@ jobs:
           mise run sandbox:nested-image
 
       - name: Run the sandbox tests
+        if: ${{ !inputs.krun_only }}
         env:
           # Every microVM test must run. A skip fails the job.
           EWE_SANDBOX_E2E_REQUIRED: "1"
@@ -317,10 +324,10 @@ jobs:
             2d7f46af9b7e86ad64ebeba3fe9b75b62dd5b259e708afb2ab21268f627696e5 \
             "$proof/alpine.tar.gz" | sha256sum -c -
           tar -xzf "$proof/alpine.tar.gz" -C "$proof/rootfs"
-          docker run --rm --device /dev/kvm \
+          docker run --rm -i --device /dev/kvm \
             --mount "type=bind,source=$proof,target=/proof,readonly" \
             --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
-            registry.fedoraproject.org/fedora:44 bash -s <<'SCRIPT'
+            registry.fedoraproject.org/fedora:44 bash -s <<'SCRIPT' | tee "$proof/krun-proof.log"
           set -euo pipefail
           dnf -y install libkrun strace
           rpm -q libkrun libkrunfw
@@ -340,11 +347,13 @@ jobs:
           grep -m1 -E 'openat.*libkrunfw[.]so[.]5.* = [0-9]+$' /tmp/krun-files.log
           test -z "$(find /tmp/ewe-sbx-0 -mindepth 1 -maxdepth 1 -type d ! -name records -print -quit)"
           SCRIPT
+          grep -Fx 'libkrun guest completed' "$proof/krun-proof.log"
+          grep -Fx 'Guest exit status: 7' "$proof/krun-proof.log"
 
   # The Cloudflare path (spec 77 feature 08). `wrangler dev` runs the Worker,
   # its Durable Objects and the Docker container on the runner.
   sandbox-cloudflare:
-    if: ${{ !inputs.demo_only }}
+    if: ${{ !inputs.demo_only && !inputs.krun_only }}
     runs-on: ubuntu-latest
     # The local runtime serves one container Durable Object per isolate
     # (issue #1409). The harness reruns a failed test on a fresh Worker, and a
@@ -425,7 +434,7 @@ jobs:
         run: infrastructure/sandbox_worker/test/product.sh
 
   firecracker-demo-build:
-    if: ${{ !inputs.stream_cap_only }}
+    if: ${{ !inputs.stream_cap_only && !inputs.krun_only }}
     name: Build the Firecracker demo artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -518,7 +527,7 @@ jobs:
         run: printf 'Firecracker demo artifact %s\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
 
   firecracker-demo-kvm:
-    if: ${{ !inputs.demo_build_only }}
+    if: ${{ !inputs.demo_build_only && !inputs.krun_only }}
     name: Run the Firecracker demo from downloaded artifacts
     needs: firecracker-demo-build
     runs-on: ubuntu-latest
