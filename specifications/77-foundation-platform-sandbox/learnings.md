@@ -2190,7 +2190,7 @@ The host accepts operating system paths that contain bytes outside Unicode.
 - Firecracker adds `slave` first after the kernel argument delimiter. This keeps the unified process as process identifier 1.
 - Network settings must precede the delimiter. The driver keeps the order of the operator's arguments for `/init`.
 - Firecracker uses the guest executable's digest to select its initramfs. The host executable can have a different processor or operating system.
-- The libkrun and Docker drivers supply `slave` to the unified guest binary. They keep the arguments of legacy binaries.
+- The libkrun and Docker drivers supply `slave` to the unified guest binary.
 
 ## Sandbox installer
 
@@ -2224,3 +2224,17 @@ The install role passes its parsed arguments to the registered task.
 The same task function accepts typed arguments from a host caller.
 Both calls use the host context for process execution, output, and cancellation.
 The guest selects its role without the installation task dependency.
+
+The Firecracker installer writes the runtime to the demo cache.
+The next command discovers the installed runtime from the same cache.
+The separate boot runner verifies the artifact before it uses either binary.
+[Clean KVM proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146751526269)
+
+The Fedora command passes its script through standard input.
+Docker requires `-i` for that input. The host step also checks the guest reply and exit status.
+[Linux libkrun check issue](https://github.com/ewe-studios/ewe_platform/issues/1603)
+
+The corrected Fedora run opens `/usr/lib64/libkrunfw.so.5` and boots the guest.
+The guest prints `Linux x86_64` and the expected marker, then returns status 7.
+The check also confirms that the run directory is empty except for records.
+[Linux libkrun proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160/job/146752787271)

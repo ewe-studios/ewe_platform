@@ -228,7 +228,8 @@ examples/firecracker-sandbox-demo/run.sh "$download_dir"
 
 Use an empty writable directory on an x86-64 Linux KVM host you control.
 Replace the example host and directory with your destination.
-The destination needs Firecracker and a checkout of this project.
+The destination needs the run host access described above and a checkout of this project.
+The run script installs Firecracker in its cache.
 
 ```sh
 scp -p "$artifact_dir"/{agent_sandbox,agent_sandbox-x86_64,rootfs.ext4,vmlinux,kernel-release,kernel-provenance.txt,SHA256SUMS} \
@@ -256,3 +257,16 @@ Leave `demo_reuse_run` empty for a fresh build from source.
 ```sh
 gh workflow run sandbox-e2e.yaml --ref YOUR_BRANCH -f demo_only=true -f demo_reuse_run=BUILD_RUN_ID
 ```
+
+## Verified hosted run
+
+The build job starts with an empty directory and installs Python 3.12.3 and public certificates.
+It creates a 512 mebibyte ext4 image and builds Linux 6.1.155.
+[Build job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127372) · [Download artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/artifacts/16076085194)
+
+The separate Linux job downloads the artifact and verifies its checksums.
+The command installs Firecracker 1.15.0 and starts two guests with the downloaded kernel and image.
+Each guest resolves `example.com`, validates its public certificate, and receives the expected secure response.
+The host reads both service replies. The second service still answers after the first guest stops.
+Both guests stop cleanly. The job checks their run directories and published ports.
+[Boot and network job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146751526269)
