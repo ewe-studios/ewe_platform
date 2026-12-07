@@ -1063,3 +1063,8 @@ The Linux unpack child now accepts the unmodified pinned Alpine archive.
 It applies 520 entries with 8,532,050 bytes of file data. The seven unpack tests pass.
 The exact Apple Silicon build then reaches Commit and reproduces a child reaper race.
 [Alpine archive defect](https://github.com/ewe-studios/ewe_platform/issues/1620)
+
+The real Linux slave accepts a valid archive and writes the expected file.
+A malformed archive returns the child checksum error during the write.
+The slave shuts down with status zero and the test container is removed.
+[Child error](https://github.com/ewe-studios/ewe_platform/issues/1621) · [Child reaper](https://github.com/ewe-studios/ewe_platform/issues/1622) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)
