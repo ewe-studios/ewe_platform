@@ -267,6 +267,13 @@ jobs:
           mise trust --yes mise.toml
           mise run sandbox:nested-image
 
+      - name: Load the Docker acceptance images
+        if: ${{ !inputs.krun_only }}
+        run: |
+          docker pull alpine:3.22
+          docker pull nginx:alpine
+          docker image inspect --format '{{.Id}}' alpine:3.22 nginx:alpine
+
       - name: Run the sandbox tests
         if: ${{ !inputs.krun_only }}
         env:
@@ -353,7 +360,7 @@ jobs:
   # The Cloudflare path (spec 77 feature 08). `wrangler dev` runs the Worker,
   # its Durable Objects and the Docker container on the runner.
   sandbox-cloudflare:
-    if: ${{ !inputs.demo_only && !inputs.krun_only }}
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     # The local runtime serves one container Durable Object per isolate
     # (issue #1409). The harness reruns a failed test on a fresh Worker, and a
@@ -438,7 +445,7 @@ jobs:
         run: infrastructure/sandbox_worker/test/product.sh
 
   firecracker-demo-build:
-    if: ${{ !inputs.stream_cap_only && !inputs.krun_only }}
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     name: Build the Firecracker demo artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -531,7 +538,7 @@ jobs:
         run: printf 'Firecracker demo artifact %s\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
 
   firecracker-demo-kvm:
-    if: ${{ !inputs.demo_build_only && !inputs.krun_only }}
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     name: Run the Firecracker demo from downloaded artifacts
     needs: firecracker-demo-build
     runs-on: ubuntu-latest
