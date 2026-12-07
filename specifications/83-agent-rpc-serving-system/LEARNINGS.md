@@ -1404,3 +1404,12 @@ The startup path must distinguish an absent sealed record from one it cannot ope
 The certificate authority certificate and server public key identify the restarted service.
 A service restart renews its leaf certificate and keeps the server public key.
 [Native restart issue](https://github.com/ewe-studios/ewe_platform/issues/1585)
+
+## 2026-12-08 Native signing key rotation
+
+The key rotation command preserves prior key records.
+The old host loaded only the active signing key into both verifiers.
+After a restart, it treated a previous enrollment token as an unknown key.
+The host now also loads the previous public verification keys.
+An explicit operator key still sets the only signing authority.
+The [Linux regression](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) verifies both policies and expired credential rejection.
