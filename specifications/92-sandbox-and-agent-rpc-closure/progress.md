@@ -1649,3 +1649,10 @@ The same Linux tree passes the producer regression. Both producer tests pass on 
 
 [Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127843)
 [Pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1567/checks)
+
+## 2026-12-07 macOS migration and restart
+
+The macOS regression for [#1604](https://github.com/ewe-studios/ewe_platform/issues/1604) runs both service instances as child processes.
+The test waits for each process to exit before it starts the next stage.
+One [hosted macOS test](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) passed both the current and legacy key identifier cases.
+It checks the original certificate, existing client trust, wrong key rejection, and rejection of a spent enrollment token.

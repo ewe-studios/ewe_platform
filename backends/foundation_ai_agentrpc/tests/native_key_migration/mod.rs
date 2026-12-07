@@ -5,16 +5,18 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{mpsc, Arc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use foundation_ai_agentrpc::client::{connect_mtls, generate_csr_seeded, ClientIdentity};
-use foundation_ai_agentrpc::host::native::{NativeHost, NativeHostConfig, SIGNING_KEY_FILE};
+use foundation_ai_agentrpc::host::native::SIGNING_KEY_FILE;
 use foundation_ai_agentrpc::proto::v1::__buffa::oneof::enroll_request::Credential;
 use foundation_ai_agentrpc::proto::v1::bootstrap_service::BootstrapServiceClient;
 use foundation_ai_agentrpc::proto::v1::{EnrollRequest, HealthRequest};
 use foundation_auth::keystore::{FsKeyStore, KeyId, StoredPrivateKey};
 use foundation_auth::pki::{sha256_hex, CA_CERT_FILE};
-use foundation_auth::secret::SignedSecret;
+use foundation_auth::secret::{
+    SecretDomain, SecretIssuer, SecretRequest, SignedSecret, SigningKey,
+};
 use foundation_connectrpc::{ClientOptions, Code, ConnectResult, H1Transport, Request};
 use foundation_context::env::EntropySourceExt as _;
 use foundation_context::Ctx;
@@ -23,7 +25,7 @@ use foundation_netio::netcap::ssl::SSLConnector;
 use foundation_netio::HttpClientBuilder;
 use serde_json::json;
 
-use super::{ctx, rpc, write_operator_keys, OneModel};
+use super::{ctx, rpc, write_operator_keys};
 
 const AGENT_AUDIENCE: &str = "https://localhost";
 const SERVICE_MANIFEST: &str = "../service/serve.json";
@@ -120,6 +122,31 @@ impl ServiceProcess {
         line.expect("read the service output")
     }
 
+    fn stop(&mut self) {
+        assert!(
+            Command::new("/bin/kill")
+                .args(["-TERM", &self.child.id().to_string()])
+                .status()
+                .expect("send the stop signal")
+                .success(),
+            "{}",
+            self.errors()
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            if let Some(status) = self.child.try_wait().expect("wait for the stopped service") {
+                assert!(status.success(), "{status}: {}", self.errors());
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "service did not stop: {}",
+                self.errors()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     fn errors(&self) -> String {
         std::fs::read_to_string(&self.error_log).expect("read the service error log")
     }
@@ -180,36 +207,44 @@ async fn verify_upgrade(use_legacy_identifier: bool) {
     let key_file = service_dir.join("fixture-kek");
     let ctx = ctx();
     write_operator_keys(&state_dir, &ctx);
-    let mut config = NativeHostConfig::default()
-        .with_state_dir(&state_dir)
-        .with_bind("127.0.0.1:0")
-        .with_public_urls(Some(AGENT_AUDIENCE.into()), None)
-        .with_catalog(Arc::new(OneModel::new()))
-        .with_preload(false);
-    config.http.shutdown_grace = Duration::from_millis(250);
-    let before = NativeHost::start(config, ctx.clone())
-        .await
-        .expect("legacy host starts");
-    let ca = before.ca_cert_pem().expect("CA certificate").to_owned();
-    let public_key = server_public_key(&server_certificate(&state_dir));
-    let spent = before
-        .issue_enroll_secret(Duration::from_secs(300))
-        .expect("enrollment token");
+    let mut request = SecretRequest::enroll(Duration::from_secs(300));
+    request.audience = Some(AGENT_AUDIENCE.into());
+    let signing_pem =
+        std::fs::read_to_string(state_dir.join(SIGNING_KEY_FILE)).expect("fixture signing key");
+    let signing_key = SigningKey::from_pkcs8_pem(&signing_pem, None).expect("read the signing key");
+    let issuer = SecretIssuer::new(
+        SecretDomain::AGENT_RPC,
+        signing_key,
+        ctx.clone(),
+        Duration::from_secs(300),
+    );
+    let spent = issuer.issue(&request).expect("enrollment token");
+    let unused = issuer.issue(&request).expect("unused enrollment token");
+    let (agent_addr, enroll_addr) = service_ports();
+    let endpoint = format!("https://{enroll_addr}");
+    write_manifest(&manifest, agent_addr, enroll_addr, "state", "fixture-kek");
+
+    let mut before = ServiceProcess::start(&command_dir, &manifest, "legacy");
+    assert_eq!(
+        before.ready_line().trim(),
+        AGENT_AUDIENCE,
+        "{}",
+        before.errors()
+    );
+    let ca = std::fs::read_to_string(state_dir.join(CA_CERT_FILE)).expect("CA certificate");
+    let cert = server_certificate(&state_dir);
+    let public_key = server_public_key(&cert);
     let identity = enroll_client(
-        before.bootstrap_url().expect("enrollment URL"),
-        before.tls_fingerprint().expect("server fingerprint"),
+        &endpoint,
+        &sha256_hex(&cert.contents),
         &spent,
         "before-migration",
         &ctx,
     )
     .await
     .expect("enroll the client before migration");
-    let unused = before
-        .issue_enroll_secret(Duration::from_secs(300))
-        .expect("unused token");
-    before.graceful_shutdown().expect("stop the legacy host");
+    before.stop();
 
-    let (agent_addr, enroll_addr) = service_ports();
     std::fs::write(&key_file, [7; 32]).expect("test key encryption key");
     let mut migration = Command::new(env!("CARGO_BIN_EXE_ai_agentrpc"));
     migration
@@ -229,8 +264,6 @@ async fn verify_upgrade(use_legacy_identifier: bool) {
             "--kek-file",
             "../service/fixture-kek",
         ]);
-    } else {
-        write_manifest(&manifest, agent_addr, enroll_addr, "state", "fixture-kek");
     }
     let result = migration.output().expect("run the migration command");
     assert!(
@@ -296,7 +329,6 @@ async fn verify_upgrade(use_legacy_identifier: bool) {
         .expect("the existing client is still trusted");
     assert_eq!(response.msg.status, "serving");
 
-    let endpoint = format!("https://{enroll_addr}");
     let fingerprint = sha256_hex(&cert.contents);
     enroll_client(&endpoint, &fingerprint, &unused, "after-migration", &ctx)
         .await
@@ -309,6 +341,8 @@ async fn verify_upgrade(use_legacy_identifier: bool) {
         std::fs::read(record_path).expect("sealed signing record after restart"),
         sealed_before
     );
+    drop(client);
+    restarted.stop();
 }
 
 #[valtron_test(threads = 8)]
