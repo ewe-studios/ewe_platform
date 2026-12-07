@@ -100,6 +100,13 @@ impl HostFs for NativeFs {
             .map_err(|error| io_error("create_dir_all", path, &error).into())
     }
 
+    #[cfg(unix)]
+    fn set_executable(&self, path: &Path) -> SandboxResult<()> {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+            .map_err(|error| io_error("set executable permission", path, &error).into())
+    }
+
     fn remove_dir_all(&self, path: &Path) -> SandboxResult<()> {
         match std::fs::remove_dir_all(path) {
             Ok(()) => Ok(()),

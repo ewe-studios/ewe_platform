@@ -246,6 +246,18 @@ pub trait HostFs: Send + Sync + 'static {
     /// [`SandboxError::Io`] when the directory cannot be created.
     fn create_dir_all(&self, path: &Path, mode: u32) -> SandboxResult<()>;
 
+    /// Make a staged program executable by its owner.
+    ///
+    /// # Errors
+    /// Returns a file error when the permission change fails.
+    #[cfg(unix)]
+    fn set_executable(&self, path: &Path) -> SandboxResult<()> {
+        Err(SandboxError::Io {
+            op: "set executable permission".to_string(),
+            message: format!("{}: the host cannot change file permissions", path.display()),
+        }.into())
+    }
+
     /// Removes a directory and its contents.
     ///
     /// # Errors

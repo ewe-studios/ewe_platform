@@ -2169,3 +2169,20 @@ The Transmission Control Protocol (TCP) relay must wait for the guest handshake 
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
 [Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Sandbox installer
+
+The Firecracker release supplies archives for two processors. Each archive has its own digest.
+The installer checks the archive before it reads the executable.
+The installer checks the executable again before it replaces the active file.
+It checks the active file before it downloads a second copy.
+
+The Linux guest uses the host processor type. The build checks its executable header.
+The Linux guest build runs before the host package build and supplies the file and digest.
+A host build from a checkout can use an existing guest. It needs no embedded file to compile.
+
+The existing driver probes check virtualization and load the runtime library.
+The Firecracker network helper can check the private network and its device in a child process.
+The macOS package uses a signature with the hypervisor entitlement.
+Homebrew checks its libkrun package against its package metadata.
+A Windows client checks the driver reports from its configured execution host.

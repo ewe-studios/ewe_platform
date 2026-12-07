@@ -113,3 +113,7 @@ mod docker;
 /// prints the probe report and returns.
 #[cfg(all(unix, feature = "control", feature = "docker", feature = "testing"))]
 mod nested;
+
+/// The execution host installer.
+#[cfg(all(not(target_family = "wasm"), feature = "installer"))]
+mod install;
