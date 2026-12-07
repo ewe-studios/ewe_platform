@@ -55,7 +55,7 @@ use crate::shared::listen::ListenAddress;
 use crate::shared::spec::GuestArch;
 #[cfg(feature = "images")]
 use crate::shared::spec::ImageRef;
-use crate::shared::spec::{NetworkMode, RootFs, RootMode, SandboxSpec};
+use crate::shared::spec::{NetworkMode, PublishedTcpPort, RootFs, RootMode, SandboxSpec};
 use crate::shared::Secret;
 
 /// A usage error (sysexits.h `EX_USAGE`).
@@ -124,6 +124,9 @@ pub struct SpecArgs {
     /// The network mode: `none` or `host`.
     #[arg(long, default_value = "none")]
     pub network: String,
+    /// Publish one guest TCP port on the host loopback interface. Repeat for each port.
+    #[arg(long, value_name = "LOOPBACK:HOST_PORT:GUEST_PORT")]
+    pub publish: Vec<String>,
     /// A base environment entry, as `KEY=VALUE`. Repeat it for each entry.
     #[arg(long = "env", value_name = "KEY=VALUE")]
     pub env: Vec<String>,
@@ -347,7 +350,12 @@ fn failure(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> i32 {
 fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     let connect = resolve_connect(&args.connect);
     let local = connect.is_none();
-    let provider = match control_plane(&ctx, &args.connect, &limits) {
+    let provider = if local {
+        local_manager(&ctx, None).map(|manager| -> Arc<dyn SandboxProvider> { manager })
+    } else {
+        control_plane(&ctx, &args.connect, &limits)
+    };
+    let provider = match provider {
         Ok(provider) => provider,
         Err(code) => return code,
     };
@@ -1193,9 +1201,19 @@ fn local_manager(ctx: &Ctx, order: Option<Vec<DriverId>>) -> Result<Arc<SandboxM
         match id {
             DriverId::Firecracker => {
                 #[cfg(all(feature = "firecracker", target_os = "linux"))]
-                drivers.push(Arc::new(
-                    crate::native::firecracker::driver::FirecrackerDriver::new(),
-                ));
+                {
+                    use crate::native::firecracker::{
+                        driver::FirecrackerDriver, GuestNetworkConfig,
+                    };
+
+                    let mut driver = FirecrackerDriver::new();
+                    if host.config.firecracker_net_path.is_some() {
+                        driver = driver.with_network(
+                            GuestNetworkConfig::default().with_public_tcp_egress(true),
+                        );
+                    }
+                    drivers.push(Arc::new(driver));
+                }
             }
             DriverId::Libkrun => {
                 #[cfg(all(feature = "libkrun", any(target_os = "linux", target_os = "macos")))]
@@ -1295,18 +1313,42 @@ fn parse_env(values: &[String]) -> Result<Vec<(String, String)>, String> {
         .collect()
 }
 
+/// Parses a loopback host address and a guest TCP port.
+fn parse_publish(value: &str) -> Result<PublishedTcpPort, String> {
+    let invalid = || format!("the published port must be LOOPBACK:HOST_PORT:GUEST_PORT: {value}");
+    let (host, guest) = value.rsplit_once(':').ok_or_else(invalid)?;
+    let host: std::net::SocketAddrV4 = host.parse().map_err(|_| invalid())?;
+    let guest_port = guest.parse::<u16>().map_err(|_| invalid())?;
+    if !host.ip().is_loopback() || host.port() == 0 || guest_port == 0 {
+        return Err(invalid());
+    }
+    Ok(PublishedTcpPort { host, guest_port })
+}
+
 /// Builds a sandbox request from the arguments.
 fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i32> {
     if args.rootfs.is_some() && args.image.is_some() {
         return Err(usage("--rootfs and --image are alternatives"));
     }
-    let driver = match args.driver.as_deref() {
+    let mut driver = match args.driver.as_deref() {
         Some(value) => match DriverId::from_str(value) {
             Ok(driver) => Some(driver),
             Err(error) => return Err(usage(&error.to_string())),
         },
         None => None,
     };
+    let published_tcp = args
+        .publish
+        .iter()
+        .map(|value| parse_publish(value))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| usage(&error))?;
+    if !published_tcp.is_empty() {
+        if args.network != "host" || driver.is_some_and(|id| id != DriverId::Firecracker) {
+            return Err(usage("--publish requires Firecracker and --network host"));
+        }
+        driver = Some(DriverId::Firecracker);
+    }
     let rootfs = if let Some(path) = &args.rootfs {
         rootfs_from_path(path)?
     } else if let Some(image) = &args.image {
@@ -1343,6 +1385,7 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
     spec.vcpus = args.vcpus;
     spec.memory_mib = args.memory_mib;
     spec.network = network;
+    spec.published_tcp = published_tcp;
     spec.env = env;
     spec.workdir.clone_from(&args.workdir);
     Ok(spec)

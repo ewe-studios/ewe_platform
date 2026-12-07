@@ -31,7 +31,8 @@ use smoltcp::socket::{tcp, udp};
 use smoltcp::storage::PacketMetadata;
 use smoltcp::time::Instant as SmolInstant;
 use smoltcp::wire::{
-    EthernetAddress, HardwareAddress, IpAddress, IpCidr, IpEndpoint, IpListenEndpoint,
+    EthernetAddress, EthernetFrame, EthernetProtocol, HardwareAddress, IpAddress, IpCidr,
+    IpEndpoint, IpListenEndpoint, IpProtocol, Ipv4Packet, TcpPacket,
 };
 
 use super::{DataPlane, WakeFn};
@@ -364,6 +365,8 @@ pub struct NetStackConfig {
     pub link: LinkMedium,
     /// The IPv4 default gateway, when the link has one. Default `None`.
     pub gateway: Option<Ipv4Addr>,
+    /// Accept packets routed to the stack address for inspection by local sockets.
+    pub accept_routed_ipv4: bool,
     /// Maximum connections queued per [`OverlayListener`] before the application
     /// accepts them; further SYNs are refused until `accept` frees a slot. Defaults to
     /// [`DEFAULT_LISTEN_BACKLOG`]; `0` is treated as `1`.
@@ -388,6 +391,7 @@ impl NetStackConfig {
             mtu: DEFAULT_MTU,
             link: LinkMedium::Ip,
             gateway: None,
+            accept_routed_ipv4: false,
             listen_backlog: DEFAULT_LISTEN_BACKLOG,
         }
     }
@@ -418,6 +422,13 @@ impl NetStackConfig {
         self
     }
 
+    /// Accept IPv4 destinations that use this stack as their gateway.
+    #[must_use]
+    pub fn with_routed_ipv4(mut self) -> Self {
+        self.accept_routed_ipv4 = true;
+        self
+    }
+
     /// Override the per-listener accept backlog (default [`DEFAULT_LISTEN_BACKLOG`]).
     /// `0` is treated as `1`: a listener always takes at least one connection.
     #[must_use]
@@ -425,6 +436,29 @@ impl NetStackConfig {
         self.listen_backlog = backlog;
         self
     }
+}
+
+/// Return the destination of an Ethernet TCP connection request from `source`.
+#[must_use]
+pub fn ethernet_tcp_destination(frame: &[u8], source: Ipv4Addr) -> Option<SocketAddr> {
+    let frame = EthernetFrame::new_checked(frame).ok()?;
+    if frame.ethertype() != EthernetProtocol::Ipv4 {
+        return None;
+    }
+    let ip = Ipv4Packet::new_checked(frame.payload()).ok()?;
+    if ip.version() != 4
+        || ip.src_addr() != source
+        || ip.next_header() != IpProtocol::Tcp
+        || ip.frag_offset() != 0
+        || ip.more_frags()
+    {
+        return None;
+    }
+    let tcp = TcpPacket::new_checked(ip.payload()).ok()?;
+    if !tcp.syn() || tcp.ack() || tcp.dst_port() == 0 {
+        return None;
+    }
+    Some(SocketAddr::new(IpAddr::V4(ip.dst_addr()), tcp.dst_port()))
 }
 
 /// A smoltcp-backed userspace TCP/IP data plane. Cheaply cloneable — clones share the
@@ -476,6 +510,8 @@ impl NetStack {
             // caller added routes before this call, which it cannot.
             let _ = iface.routes_mut().add_default_ipv4_route(gateway);
         }
+
+        iface.set_any_ip(config.accept_routed_ipv4);
 
         let inner = Inner {
             device,
@@ -657,9 +693,10 @@ impl DataPlane for NetStack {
         let Inner { iface, sockets, .. } = &mut *inner;
         let handle = sockets.add(socket);
         let socket = sockets.get_mut::<tcp::Socket>(handle);
-        socket
-            .connect(iface.context(), remote, local_port)
-            .map_err(|e| io::Error::other(format!("tcp connect: {e}")))?;
+        if let Err(error) = socket.connect(iface.context(), remote, local_port) {
+            sockets.remove(handle);
+            return Err(io::Error::other(format!("tcp connect: {error}")));
+        }
 
         let local = SocketAddr::new(local_addr(iface), local_port);
         Ok(OverlayStream {

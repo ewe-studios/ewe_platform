@@ -250,6 +250,11 @@ pub trait SubstrateHandle: Send + Sync + 'static {
         0
     }
 
+    /// The resolver address visible inside this substrate, when it runs a DNS relay.
+    fn dns_proxy(&self) -> Option<std::net::IpAddr> {
+        None
+    }
+
     /// The container under this substrate, when the substrate is a container.
     ///
     /// The default is `None` for a microVM or a process.
