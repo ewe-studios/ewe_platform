@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# Boot and check two guests using the verified artifacts and the sandbox CLI.
+set -euo pipefail
+
+demo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$demo_dir/demo.conf"
+if [[ $# -ne 1 || $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
+    echo "Usage on x86-64 Linux: $0 ARTIFACT_DIRECTORY" >&2
+    exit 2
+fi
+out=$(cd -- "$1" && pwd)
+(
+    cd -- "$out"
+    sha256sum --strict --check SHA256SUMS
+)
+cli="$out/agent-sandbox"
+export EWE_SANDBOX_SLAVE="$out/agent-slave"
+export EWE_FIRECRACKER_NET="$out/agent-fc-net"
+chmod u+x -- "$cli" "$EWE_SANDBOX_SLAVE" "$EWE_FIRECRACKER_NET"
+test -x "$cli" && test -x "$EWE_SANDBOX_SLAVE" && test -x "$EWE_FIRECRACKER_NET"
+test -r /dev/kvm && test -w /dev/kvm || {
+    echo "The current user needs read and write access to /dev/kvm." >&2
+    exit 1
+}
+unset EWE_SANDBOX_TOKEN
+
+work=$(mktemp -d /tmp/ewe-fc-run.XXXXXX)
+export EWE_SANDBOX_STATE_DIR="$work/state"
+export EWE_SANDBOX_CACHE_DIR="$work/cache"
+address="unix:$work/control.sock"
+server_pid=
+first_id=
+second_id=
+first_service=
+second_service=
+
+trace() {
+    printf '%q ' "$@" >&2
+    printf '\n' >&2
+}
+
+sandbox() {
+    trace "$cli" "$@"
+    "$cli" "$@"
+}
+
+cleanup() {
+    local status=$? id pid
+    trap - EXIT
+    for id in "$first_id" "$second_id"; do
+        if [[ -n "$id" ]] && ! sandbox stop --connect "$address" "$id"; then
+            status=1
+        fi
+    done
+    if [[ -n "$server_pid" ]]; then
+        if kill -0 "$server_pid" 2>/dev/null; then
+            kill -TERM "$server_pid" || status=1
+        fi
+        wait "$server_pid" || status=1
+    fi
+    for pid in "$first_service" "$second_service"; do
+        if [[ -n "$pid" ]]; then
+            # Guest shutdown closes the command stream.
+            wait "$pid" || :
+        fi
+    done
+    if (( status != 0 )); then
+        for log in "$work/server.log" "$work/first-service.log" "$work/second-service.log"; do
+            if [[ -f "$log" ]]; then
+                printf 'Last lines of %s\n' "$log" >&2
+                tail -n 80 -- "$log" >&2
+            fi
+        done
+    fi
+    rm -rf -- "$work" || status=1
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+trace "$cli" serve --listen "$address" --driver-order firecracker
+"$cli" serve --listen "$address" --driver-order firecracker >"$work/server.log" 2>&1 &
+server_pid=$!
+for _ in {1..100}; do
+    if [[ -S "$work/control.sock" ]]; then break; fi
+    kill -0 "$server_pid"
+    sleep 0.1
+done
+test -S "$work/control.sock"
+
+first_id=$(sandbox create --connect "$address" --driver firecracker \
+    --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host \
+    --publish "127.0.0.1:$DEMO_FIRST_PORT:$DEMO_GUEST_PORT")
+second_id=$(sandbox create --connect "$address" --driver firecracker \
+    --rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux" --network host \
+    --publish "127.0.0.1:$DEMO_SECOND_PORT:$DEMO_GUEST_PORT")
+[[ "$first_id" =~ ^[a-f0-9]{12}$ && "$second_id" =~ ^[a-f0-9]{12}$ && "$first_id" != "$second_id" ]]
+printf 'Started two independent guests.\n'
+
+read -r expected_kernel < "$out/kernel-release"
+for id in "$first_id" "$second_id"; do
+    release=$(sandbox exec --connect "$address" "$id" -- /usr/bin/uname -r </dev/null)
+    [[ "$release" == "$expected_kernel" ]]
+    printf 'Guest %s reports Linux %s.\n' "$id" "$release"
+    sandbox exec --connect "$address" "$id" -- /usr/bin/python3 --version </dev/null
+done
+
+write_file() {
+    sandbox exec --connect "$address" "$1" -- /usr/bin/python3 -c \
+        'import pathlib, sys; pathlib.Path("/tmp/demo.txt").write_text(sys.argv[1])' "$2" </dev/null
+}
+read_file() {
+    sandbox exec --connect "$address" "$1" -- /usr/bin/python3 -c \
+        'import pathlib; print(pathlib.Path("/tmp/demo.txt").read_text(), end="")' </dev/null
+}
+write_file "$first_id" firecracker-first
+write_file "$second_id" firecracker-second
+[[ $(read_file "$first_id") == firecracker-first ]]
+[[ $(read_file "$second_id") == firecracker-second ]]
+printf 'Each guest reads back its own file contents.\n'
+
+for id in "$first_id" "$second_id"; do
+    sandbox exec --connect "$address" "$id" -- /usr/bin/python3 \
+        /opt/firecracker-demo/check_internet.py "$DEMO_INTERNET_URL" </dev/null
+done
+
+trace "$cli" exec --connect "$address" "$first_id" -- \
+    /usr/bin/python3 /opt/firecracker-demo/server.py firecracker-first "$DEMO_GUEST_PORT"
+"$cli" exec --connect "$address" "$first_id" -- \
+    /usr/bin/python3 /opt/firecracker-demo/server.py firecracker-first "$DEMO_GUEST_PORT" \
+    </dev/null >"$work/first-service.log" 2>&1 &
+first_service=$!
+trace "$cli" exec --connect "$address" "$second_id" -- \
+    /usr/bin/python3 /opt/firecracker-demo/server.py firecracker-second "$DEMO_GUEST_PORT"
+"$cli" exec --connect "$address" "$second_id" -- \
+    /usr/bin/python3 /opt/firecracker-demo/server.py firecracker-second "$DEMO_GUEST_PORT" \
+    </dev/null >"$work/second-service.log" 2>&1 &
+second_service=$!
+
+service_reply() {
+    curl --noproxy '*' --fail --silent --show-error --connect-timeout 1 --max-time 2 \
+        "http://127.0.0.1:$1/identity"
+}
+wait_for_reply() {
+    local port=$1 expected=$2 pid=$3 reply
+    for _ in {1..50}; do
+        kill -0 "$pid" || return 1
+        if reply=$(service_reply "$port" 2>/dev/null); then
+            [[ "$reply" == "$expected" ]]
+            return
+        fi
+        sleep 0.2
+    done
+    echo "The guest service did not answer on host port $port." >&2
+    return 1
+}
+wait_for_reply "$DEMO_FIRST_PORT" firecracker-first "$first_service"
+wait_for_reply "$DEMO_SECOND_PORT" firecracker-second "$second_service"
+kill -0 "$first_service" "$second_service"
+[[ $(service_reply "$DEMO_FIRST_PORT") == firecracker-first ]]
+[[ $(service_reply "$DEMO_SECOND_PORT") == firecracker-second ]]
+printf 'The host received distinct replies while both Python services were running.\n'
+
+sandbox stop --connect "$address" --require-clean "$first_id"
+test ! -e "$EWE_SANDBOX_STATE_DIR/$first_id"
+first_id=
+if service_reply "$DEMO_FIRST_PORT" >/dev/null 2>&1; then
+    echo "The first guest port remains open after shutdown." >&2
+    exit 1
+fi
+[[ $(service_reply "$DEMO_SECOND_PORT") == firecracker-second ]]
+printf 'The second Python service still responds after the first guest stops.\n'
+
+sandbox stop --connect "$address" --require-clean "$second_id"
+test ! -e "$EWE_SANDBOX_STATE_DIR/$second_id"
+second_id=
+if service_reply "$DEMO_SECOND_PORT" >/dev/null 2>&1; then
+    echo "The second guest port remains open after shutdown." >&2
+    exit 1
+fi
+[[ -z $(sandbox list --connect "$address") ]]
+printf 'Both guests shut down cleanly. Their run directories and published ports are gone.\n'

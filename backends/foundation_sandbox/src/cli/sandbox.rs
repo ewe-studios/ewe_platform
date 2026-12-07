@@ -47,15 +47,12 @@ use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecEvents;
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
-#[cfg(feature = "images")]
 use crate::shared::images::is_image_key;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::listen::ListenAddress;
 #[cfg(all(feature = "artifacts", target_os = "linux"))]
 use crate::shared::spec::GuestArch;
-#[cfg(feature = "images")]
-use crate::shared::spec::ImageRef;
-use crate::shared::spec::{NetworkMode, RootFs, RootMode, SandboxSpec};
+use crate::shared::spec::{ImageRef, KernelSource, NetworkMode, RootFs, RootMode, SandboxSpec};
 use crate::shared::Secret;
 
 /// A usage error (sysexits.h `EX_USAGE`).
@@ -93,7 +90,7 @@ pub enum SandboxCommand {
     /// List the live sandboxes.
     List(ConnectArgs),
     /// Stop one sandbox.
-    Stop(IdArgs),
+    Stop(StopArgs),
     /// Kill one sandbox.
     Kill(IdArgs),
     /// Report what this host can run.
@@ -110,11 +107,20 @@ pub struct SpecArgs {
     #[arg(long)]
     pub driver: Option<String>,
     /// The root file system: a directory, a `.ext4` file or a `.squashfs` file.
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["image", "image_key"])]
     pub rootfs: Option<PathBuf>,
-    /// A container image name.
-    #[arg(long)]
+    /// An image name or a local image tag.
+    #[arg(long, conflicts_with = "image_key")]
     pub image: Option<String>,
+    /// The content key of an image in the control plane image store.
+    #[arg(long)]
+    pub image_key: Option<String>,
+    /// A Linux kernel file on the control plane host.
+    #[arg(long, conflicts_with = "kernel_name")]
+    pub kernel: Option<PathBuf>,
+    /// The name of a pinned Linux kernel.
+    #[arg(long)]
+    pub kernel_name: Option<String>,
     /// The number of virtual CPUs.
     #[arg(long, default_value_t = 1)]
     pub vcpus: u8,
@@ -202,6 +208,17 @@ pub struct IdArgs {
     pub sandbox_id: String,
 }
 
+/// `stop` options.
+#[derive(Debug, Args)]
+pub struct StopArgs {
+    /// The sandbox to stop.
+    #[command(flatten)]
+    pub target: IdArgs,
+    /// Fail if the substrate does not exit with code zero on its own.
+    #[arg(long)]
+    pub require_clean: bool,
+}
+
 /// `serve`.
 #[derive(Debug, Args)]
 pub struct ServeArgs {
@@ -237,6 +254,8 @@ pub struct ImageArgs {
 #[cfg(feature = "images")]
 #[derive(Debug, Subcommand)]
 pub enum ImageCommand {
+    /// Create a fresh image from a prepared directory.
+    Create(ImageCreateArgs),
     /// Import a Docker image, a tar file or the Alpine archive.
     Import(ImageImportArgs),
     /// List the local images.
@@ -245,6 +264,21 @@ pub enum ImageCommand {
     Rm(ImageRmArgs),
     /// Build an image from a Sandboxfile (feature 14).
     Build(ImageBuildArgs),
+}
+
+/// `image create` options.
+#[cfg(feature = "images")]
+#[derive(Debug, Args)]
+pub struct ImageCreateArgs {
+    /// The directory containing the files to copy into the image.
+    #[arg(long)]
+    pub from_dir: PathBuf,
+    /// The size of the image in mebibytes.
+    #[arg(long, default_value_t = 0)]
+    pub size_mib: u32,
+    /// The optional image tag.
+    #[arg(long)]
+    pub tag: Option<String>,
 }
 
 /// `image import`: one source becomes one sandbox image.
@@ -323,8 +357,10 @@ pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         SandboxCommand::Create(args) => create_command(ctx, args, limits),
         SandboxCommand::Exec(args) => exec_command(ctx, args, limits),
         SandboxCommand::List(args) => list_command(ctx, args, limits),
-        SandboxCommand::Stop(args) => stop_or_kill(ctx, args, limits, false),
-        SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true),
+        SandboxCommand::Stop(args) => {
+            stop_or_kill(ctx, args.target, limits, false, args.require_clean)
+        }
+        SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true, false),
         SandboxCommand::Doctor(args) => doctor_command(ctx, args),
         #[cfg(feature = "images")]
         SandboxCommand::Image(args) => image_command(ctx, args),
@@ -540,7 +576,13 @@ fn list_command(ctx: Ctx, args: ConnectArgs, limits: SandboxLimits) -> i32 {
 }
 
 /// `stop` and `kill`.
-fn stop_or_kill(ctx: Ctx, args: IdArgs, limits: SandboxLimits, kill: bool) -> i32 {
+fn stop_or_kill(
+    ctx: Ctx,
+    args: IdArgs,
+    limits: SandboxLimits,
+    kill: bool,
+    require_clean: bool,
+) -> i32 {
     if resolve_connect(&args.connect).is_none() {
         let name = if kill { "kill" } else { "stop" };
         return usage(&format!("{name} needs --connect or EWE_SANDBOX_CONNECT"));
@@ -560,6 +602,13 @@ fn stop_or_kill(ctx: Ctx, args: IdArgs, limits: SandboxLimits, kill: bool) -> i3
         block_on_future(async move { actor.stop(id).await })
     };
     match result {
+        Ok(report) if require_clean && (report.killed || report.substrate_exit_code != Some(0)) => {
+            eprintln!(
+                "agent-sandbox: the sandbox did not exit cleanly (forced: {}, exit code: {:?})",
+                report.killed, report.substrate_exit_code
+            );
+            EXIT_FAILURE
+        }
         Ok(_) => 0,
         Err(error) => failure(&error),
     }
@@ -616,6 +665,7 @@ fn state_name(state: crate::shared::control::SandboxState) -> &'static str {
 #[cfg(feature = "images")]
 fn image_command(ctx: Ctx, args: ImageArgs) -> i32 {
     match args.command {
+        ImageCommand::Create(args) => image_create(&ctx, args),
         ImageCommand::Import(args) => image_import(&ctx, args),
         ImageCommand::List => image_list(&ctx),
         ImageCommand::Rm(args) => image_remove(&ctx, &args.image),
@@ -628,6 +678,27 @@ fn image_command(ctx: Ctx, args: ImageArgs) -> i32 {
 fn image_store(ctx: &Ctx) -> Result<ImageStore, i32> {
     let host = SandboxHost::from_ctx(ctx).map_err(|error| failure(&error))?;
     Ok(ImageStore::new(ctx.clone(), host))
+}
+
+/// `image create`: copy a directory into a new image.
+#[cfg(feature = "images")]
+fn image_create(ctx: &Ctx, args: ImageCreateArgs) -> i32 {
+    let store = match image_store(ctx) {
+        Ok(store) => store,
+        Err(code) => return code,
+    };
+    let result = block_on_future(async move {
+        store
+            .create_from_directory(&args.from_dir, args.size_mib, args.tag.as_deref())
+            .await
+    });
+    match result {
+        Ok(image) => {
+            println!("{}", image_ref_text(&image));
+            0
+        }
+        Err(error) => failure(&error),
+    }
 }
 
 /// `image import`: one source becomes one sandbox image.
@@ -1297,8 +1368,15 @@ fn parse_env(values: &[String]) -> Result<Vec<(String, String)>, String> {
 
 /// Builds a sandbox request from the arguments.
 fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i32> {
-    if args.rootfs.is_some() && args.image.is_some() {
-        return Err(usage("--rootfs and --image are alternatives"));
+    if usize::from(args.rootfs.is_some())
+        + usize::from(args.image.is_some())
+        + usize::from(args.image_key.is_some())
+        > 1
+    {
+        return Err(usage("--rootfs, --image and --image-key are alternatives"));
+    }
+    if args.kernel.is_some() && args.kernel_name.is_some() {
+        return Err(usage("--kernel and --kernel-name are alternatives"));
     }
     let driver = match args.driver.as_deref() {
         Some(value) => match DriverId::from_str(value) {
@@ -1309,6 +1387,13 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
     };
     let rootfs = if let Some(path) = &args.rootfs {
         rootfs_from_path(path)?
+    } else if let Some(key) = &args.image_key {
+        if !is_image_key(key) {
+            return Err(usage(
+                "--image-key needs 32 lower-case hexadecimal characters",
+            ));
+        }
+        RootFs::Image(ImageRef::Key(key.clone()))
     } else if let Some(image) = &args.image {
         // A local image tag or key wins over a Docker container image name.
         let reference = local_image_reference(ctx, image, local);
@@ -1324,7 +1409,7 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
         RootFs::SquashfsImage(default_rootfs(ctx)?)
     } else {
         return Err(usage(
-            "run and create with --connect need --rootfs or --image",
+            "run and create with --connect need --rootfs, --image or --image-key",
         ));
     };
     let network = match args.network.as_str() {
@@ -1335,6 +1420,11 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
     let env = parse_env(&args.env).map_err(|error| usage(&error))?;
     let mut spec = SandboxSpec::new(rootfs);
     spec.driver = driver;
+    spec.kernel = args
+        .kernel
+        .clone()
+        .map(KernelSource::Path)
+        .or_else(|| args.kernel_name.clone().map(KernelSource::Named));
     spec.root_mode = if args.read_only {
         RootMode::ReadOnly
     } else {

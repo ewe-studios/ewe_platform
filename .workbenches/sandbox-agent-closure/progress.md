@@ -30,3 +30,7 @@ The terminal example checks guest startup, command output, file transfer, and gr
 The Sandbox E2E workflow runs the same example with Linux hardware virtualization.
 The hosted example checks command output, file contents, a zero exit status, and removal of the run directory.
 [Hosted proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47804407120/job/146578467011)
+
+The two-guest command-line example replaces the earlier fixture-based example.
+The build job makes and uploads the image and kernel. The Linux runtime job downloads and verifies them.
+The runnable proof checks both Python services, guest Internet access, and independent cleanup.

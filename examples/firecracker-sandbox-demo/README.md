@@ -1,40 +1,206 @@
-# Firecracker sandbox demo
+# Firecracker command-line demo
 
-Run one Linux guest from the terminal.
-See the [Rust example](../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/main.rs). The example starts the guest, runs an
-`echo` command, and writes and reads a file through the sandbox file service.
-It asks the guest to shut down and checks that the host removes the run directory.
+Build a Linux kernel and a guest image, then run two Firecracker guests with `agent-sandbox`.
+Each guest runs its own Python web service. The host reaches both services while they run.
+Each guest also resolves and reaches an external HTTPS endpoint.
 
 ## Requirements
 
-- An x86-64 or Arm64 Linux host with Kernel-based Virtual Machine (KVM) support.
-  The current user must have read and write access to `/dev/kvm`.
-- The Firecracker executable for the host architecture. See
-  [the repository's version pin](../../ci/sandbox.toml).
-  Put `firecracker` on `PATH` or set `EWE_FIRECRACKER` to its absolute path.
-- The Rust toolchain and Protocol Buffers compiler (`protoc`) used by this repository.
-- Internet access on the first run to download the pinned kernel and root file system.
-  The guest runs with networking disabled.
-
-## Run the example
-
-From the repository root, build the static guest program with `mise`.
+Use an x86-64 Ubuntu Linux host. Install the repository's pinned Rust toolchain and Protocol Buffers compiler.
+The build needs Internet access to get the Linux source, Ubuntu packages, and Rust dependencies.
 
 ```sh
-mise run sandbox:slave
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends \
+  bc bison build-essential ca-certificates curl debootstrap e2fsprogs \
+  flex libelf-dev libssl-dev ubuntu-keyring wget xz-utils
 ```
 
-Select the guest program for the host architecture, then run the example.
+The run host needs Firecracker, read and write access to `/dev/kvm`, and `/dev/net/tun`.
+KVM means Kernel-based Virtual Machine. TUN is the kernel device used by the network helper.
+An unprivileged user and network namespace must work. Check it with `unshare -Urn true`.
+Put Firecracker on `PATH` or set `EWE_FIRECRACKER` to its executable path.
+Use the [pinned release](../../ci/sandbox.toml) and verify its download with the checksum in that file.
+The demo runs both guests as the current host user.
+
+## Build the host and guest programs
+
+Run these commands from the repository root on x86-64 Linux.
+The output directory holds the programs, the guest image, and the kernel.
 
 ```sh
-export EWE_SANDBOX_SLAVE="$PWD/target/sandbox/agent-slave-$(uname -m)"
-cargo run --locked -p foundation_sandbox --example firecracker-sandbox-demo --profile uat
+artifact_dir=$(mktemp -d /tmp/firecracker-demo-artifacts.XXXXXX)
+protoc_dir=$(mktemp -d /tmp/firecracker-demo-protoc.XXXXXX)
+curl -fsSL https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip \
+  -o "$protoc_dir/protoc.zip"
+printf '%s  %s\n' 121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278 \
+  "$protoc_dir/protoc.zip" | sha256sum --check
+python3 -m zipfile -e "$protoc_dir/protoc.zip" "$protoc_dir"
+chmod u+x "$protoc_dir/bin/protoc"
+export PATH="$protoc_dir/bin:$PATH"
+
+rustup component add rustfmt
+rustup target add x86_64-unknown-linux-musl
+cargo build --locked -p foundation_sandbox --profile uat --features "cli images" \
+  --bin agent-sandbox --bin agent-fc-net
+RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+  cargo build --locked -p foundation_sandbox --profile agent \
+  --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent-slave
+cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | \
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+install -m 0755 "$cargo_target/uat/agent-sandbox" "$artifact_dir/agent-sandbox"
+install -m 0755 "$cargo_target/uat/agent-fc-net" "$artifact_dir/agent-fc-net"
+install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent-slave" "$artifact_dir/agent-slave"
 ```
 
-The program prints the sandbox identifier and the result of each check. Any failed
-check or missing host requirement gives a nonzero exit status. Set
-`EWE_SANDBOX_CACHE_DIR` to change the artifact cache directory or
-`EWE_SANDBOX_STATE_DIR` to change the directory for running guests.
+## Create the image and compile the kernel
 
-The [Sandbox E2E workflow](../../.github/workflows/sandbox-e2e.yaml) runs the
-same example on a Linux runner with KVM. E2E means end-to-end.
+Create an empty directory for the guest files. Install Python and its certificate bundle from the Ubuntu Noble archive.
+The package installer verifies the archive with the Ubuntu archive keyring.
+Use `sudo` for package installation and to copy the package files with their original permissions.
+
+```sh
+stage=$(mktemp -d /tmp/firecracker-demo-stage.XXXXXX)
+mkdir "$stage/root"
+test -z "$(find "$stage/root" -mindepth 1 -maxdepth 1 -print -quit)"
+sudo debootstrap --variant=minbase --include=python3,ca-certificates \
+  --keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg \
+  noble "$stage/root" https://archive.ubuntu.com/ubuntu/
+sudo install -d -m 0755 "$stage/root/opt/firecracker-demo"
+sudo install -m 0644 examples/firecracker-sandbox-demo/{server,check_internet}.py \
+  "$stage/root/opt/firecracker-demo/"
+sudo chroot "$stage/root" /usr/bin/dpkg-query -W python3 ca-certificates
+sudo chroot "$stage/root" /usr/bin/python3 --version
+
+image_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$stage/cache" "$artifact_dir/agent-sandbox" \
+  image create --from-dir "$stage/root" --size-mib 512)
+sudo cp --sparse=always "$stage/cache/images/store/$image_key/rootfs.ext4" "$artifact_dir/rootfs.ext4"
+sudo chown "$(id -u):$(id -g)" "$artifact_dir/rootfs.ext4"
+
+examples/firecracker-sandbox-demo/kernel/build.sh "$artifact_dir"
+(
+  cd "$artifact_dir"
+  sha256sum agent-sandbox agent-fc-net agent-slave rootfs.ext4 vmlinux kernel-release \
+    kernel-provenance.txt > SHA256SUMS
+  sha256sum --strict --check SHA256SUMS
+)
+```
+
+The [kernel build](kernel/) verifies the pinned Linux source and configuration, then compiles `vmlinux`.
+The image and kernel are in the same directory. The run uses those exact paths.
+
+## Start the control plane and two guests
+
+The control plane keeps its state in a new directory.
+The two guests both listen on guest port 8080. Each gets a separate host port on the loopback interface.
+
+```sh
+(cd "$artifact_dir" && sha256sum --strict --check SHA256SUMS)
+cli="$artifact_dir/agent-sandbox"
+export EWE_SANDBOX_SLAVE="$artifact_dir/agent-slave"
+export EWE_FIRECRACKER_NET="$artifact_dir/agent-fc-net"
+chmod u+x "$cli" "$EWE_SANDBOX_SLAVE" "$EWE_FIRECRACKER_NET"
+work=$(mktemp -d /tmp/ewe-fc-manual.XXXXXX)
+export EWE_SANDBOX_STATE_DIR="$work/state"
+export EWE_SANDBOX_CACHE_DIR="$work/cache"
+address="unix:$work/control.sock"
+
+"$cli" serve --listen "$address" --driver-order firecracker &
+control_pid=$!
+```
+
+After the control plane prints its listening address, start both guests.
+The `--kernel` argument selects the `vmlinux` file that the build produces.
+The `--rootfs` argument selects the newly built guest image.
+
+```sh
+first=$("$cli" create --connect "$address" --driver firecracker \
+  --rootfs "$artifact_dir/rootfs.ext4" --kernel "$artifact_dir/vmlinux" \
+  --network host --publish 127.0.0.1:18081:8080)
+second=$("$cli" create --connect "$address" --driver firecracker \
+  --rootfs "$artifact_dir/rootfs.ext4" --kernel "$artifact_dir/vmlinux" \
+  --network host --publish 127.0.0.1:18082:8080)
+test "$first" != "$second"
+
+for guest in "$first" "$second"; do
+  test "$("$cli" exec --connect "$address" "$guest" -- /usr/bin/uname -r </dev/null)" = \
+    "$(cat "$artifact_dir/kernel-release")"
+  "$cli" exec --connect "$address" "$guest" -- /usr/bin/python3 --version </dev/null
+done
+
+"$cli" exec --connect "$address" "$first" -- /usr/bin/python3 -c \
+  'import pathlib; pathlib.Path("/tmp/demo.txt").write_text("firecracker-first")' </dev/null
+"$cli" exec --connect "$address" "$second" -- /usr/bin/python3 -c \
+  'import pathlib; pathlib.Path("/tmp/demo.txt").write_text("firecracker-second")' </dev/null
+test "$("$cli" exec --connect "$address" "$first" -- /usr/bin/python3 -c \
+  'import pathlib; print(pathlib.Path("/tmp/demo.txt").read_text())' </dev/null)" = firecracker-first
+test "$("$cli" exec --connect "$address" "$second" -- /usr/bin/python3 -c \
+  'import pathlib; print(pathlib.Path("/tmp/demo.txt").read_text())' </dev/null)" = firecracker-second
+
+for guest in "$first" "$second"; do
+  "$cli" exec --connect "$address" "$guest" -- /usr/bin/python3 \
+    /opt/firecracker-demo/check_internet.py https://example.com/ </dev/null
+done
+```
+
+Each internet check resolves the domain, validates its certificate, and checks the HTTP reply.
+Start both Python services and wait for their published ports to respond.
+
+```sh
+"$cli" exec --connect "$address" "$first" -- /usr/bin/python3 \
+  /opt/firecracker-demo/server.py firecracker-first 8080 </dev/null &
+first_service=$!
+"$cli" exec --connect "$address" "$second" -- /usr/bin/python3 \
+  /opt/firecracker-demo/server.py firecracker-second 8080 </dev/null &
+second_service=$!
+
+test "$(curl --noproxy '*' -fsS --retry 10 --retry-all-errors --max-time 2 \
+  http://127.0.0.1:18081/identity)" = firecracker-first
+test "$(curl --noproxy '*' -fsS --retry 10 --retry-all-errors --max-time 2 \
+  http://127.0.0.1:18082/identity)" = firecracker-second
+kill -0 "$first_service" "$second_service"
+
+"$cli" stop --connect "$address" --require-clean "$first"
+test ! -e "$EWE_SANDBOX_STATE_DIR/$first"
+test "$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18082/identity)" = firecracker-second
+
+"$cli" stop --connect "$address" --require-clean "$second"
+test ! -e "$EWE_SANDBOX_STATE_DIR/$second"
+test -z "$("$cli" list --connect "$address")"
+kill -TERM "$control_pid"
+wait "$control_pid"
+```
+
+The run script also checks that each published port closes after its guest stops.
+It stops guests and the control plane on errors.
+
+## Run the same steps with the scripts
+
+From the repository root, pass an empty directory to the build script.
+
+```sh
+artifact_dir=$(mktemp -d /tmp/firecracker-demo-artifacts.XXXXXX)
+examples/firecracker-sandbox-demo/build.sh "$artifact_dir"
+examples/firecracker-sandbox-demo/run.sh "$artifact_dir"
+```
+
+## Retrieve a hosted build
+
+The [Sandbox E2E workflow](../../.github/workflows/sandbox-e2e.yaml) uses
+`actions/upload-artifact@v7` in the build job to upload `$RUNNER_TEMP/firecracker-demo-built/`
+as `firecracker-demo-build`. The build job prints its artifact URL in the run summary.
+The separate KVM job calls `actions/download-artifact@v8` with that exact artifact identifier.
+It verifies the files and boots from `$RUNNER_TEMP/firecracker-demo-downloaded/`.
+E2E means end-to-end.
+
+Dispatch the upload and run jobs, then retrieve the result in a new directory.
+Replace `YOUR_BRANCH` and `RUN_ID` with the branch and run identifier.
+
+```sh
+gh workflow run sandbox-e2e.yaml --ref YOUR_BRANCH -f demo_only=true
+gh run list --workflow sandbox-e2e.yaml --branch YOUR_BRANCH
+download_dir=$(mktemp -d /tmp/firecracker-demo-download.XXXXXX)
+gh run download RUN_ID --name firecracker-demo-build --dir "$download_dir"
+(cd "$download_dir" && sha256sum --strict --check SHA256SUMS)
+examples/firecracker-sandbox-demo/run.sh "$download_dir"
+```

@@ -554,3 +554,94 @@ fn docker_config_auth() {
     assert!(auth.is_none());
     assert!(!helper);
 }
+
+#[test]
+fn create_selects_an_image_key_and_explicit_kernel() {
+    let cli = SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "create",
+        "--connect",
+        "unix:/tmp/control.sock",
+        "--driver",
+        "firecracker",
+        "--image-key",
+        "0123456789abcdef0123456789abcdef",
+        "--kernel",
+        "/artifacts/vmlinux",
+    ])
+    .expect("image and kernel arguments");
+    let SandboxCommand::Create(args) = cli.command else {
+        panic!("the command is not create");
+    };
+    assert_eq!(
+        args.spec.image_key.as_deref(),
+        Some("0123456789abcdef0123456789abcdef")
+    );
+    assert_eq!(
+        args.spec.kernel.as_deref(),
+        Some(std::path::Path::new("/artifacts/vmlinux"))
+    );
+}
+
+#[test]
+fn image_and_kernel_options_reject_conflicts() {
+    assert!(SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "create",
+        "--rootfs",
+        "/artifacts/root.ext4",
+        "--image-key",
+        "0123456789abcdef0123456789abcdef",
+    ])
+    .is_err());
+    assert!(SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "create",
+        "--kernel",
+        "/artifacts/vmlinux",
+        "--kernel-name",
+        "firecracker-kernel-x86_64",
+    ])
+    .is_err());
+}
+
+#[test]
+fn only_stop_accepts_a_clean_exit_requirement() {
+    let cli =
+        SandboxCli::try_parse_from(["agent-sandbox", "stop", "--require-clean", "aaaaaaaaaaaa"])
+            .expect("the stop options");
+    let SandboxCommand::Stop(args) = cli.command else {
+        panic!("the command is not stop");
+    };
+    assert!(args.require_clean);
+    assert!(SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "kill",
+        "--require-clean",
+        "aaaaaaaaaaaa",
+    ])
+    .is_err());
+}
+
+#[cfg(feature = "images")]
+#[test]
+fn image_create_accepts_a_staging_directory_without_a_build_file() {
+    let cli = SandboxCli::try_parse_from([
+        "agent-sandbox",
+        "image",
+        "create",
+        "--from-dir",
+        "/staging/root",
+        "--size-mib",
+        "512",
+    ])
+    .expect("the image creation options");
+    let SandboxCommand::Image(args) = cli.command else {
+        panic!("the command is not image");
+    };
+    let foundation_sandbox::cli::sandbox::ImageCommand::Create(args) = args.command else {
+        panic!("the command is not image create");
+    };
+    assert_eq!(args.from_dir, std::path::Path::new("/staging/root"));
+    assert_eq!(args.size_mib, 512);
+}

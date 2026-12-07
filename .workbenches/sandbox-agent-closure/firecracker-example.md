@@ -1,30 +1,41 @@
-# Firecracker sandbox example
+# Firecracker sandbox command-line example
 
-The owner approved implementation on December 7. The example runs from the terminal.
-Its design asset is the sequence below.
-
-A micro virtual machine (microVM) is a small virtual computer with its own Linux kernel.
-Kernel-based Virtual Machine (KVM) is the Linux feature that runs the guest on the host processor.
+The owner approved a command-line walkthrough on December 7.
+It builds a guest image with Python and an HTTP service, then builds a Linux kernel from pinned source.
+An ext4 image is a file that holds a Linux file system.
+Kernel-based Virtual Machine (KVM) is the Linux feature that runs the guests on the host processor.
 
 ```mermaid
 sequenceDiagram
-    participant Example
-    participant Manager as Sandbox manager
-    participant Guest as Firecracker guest
-    Example->>Manager: Create from a pinned Linux image
-    Manager->>Guest: Boot and connect to agent-slave
-    Example->>Guest: Run echo
-    Example->>Guest: Write a file
-    Guest-->>Example: Stream the file contents
-    Example->>Manager: Stop and check cleanup
-    Manager->>Guest: Request shutdown
+    participant Build as Build job
+    participant Store as Run artifact store
+    participant Proof as Linux KVM job
+    participant One as First Firecracker guest
+    participant Two as Second Firecracker guest
+    Build->>Build: Install Python into an empty directory and build an image
+    Build->>Build: Compile the pinned Linux kernel
+    Build->>Store: Upload kernel, image and digests
+    Proof->>Store: Download the artifacts
+    Proof->>Proof: Verify the digests
+    Proof->>One: Create with the downloaded image and kernel
+    Proof->>Two: Create with the same image and kernel
+    One->>One: Resolve a domain and make an HTTPS request
+    Two->>Two: Resolve a domain and make an HTTPS request
+    Proof->>One: Read the first service reply
+    Proof->>Two: Read the second service reply
+    Proof->>One: Stop and check cleanup
+    Proof->>Two: Read the service reply again, then stop
 ```
 
-The example checks the guest response at each step.
-See the [run instructions](../../examples/firecracker-sandbox-demo/README.md).
+Two guests use the same downloaded image. Each guest gets a separate writable layer.
 
-1. Add a Cargo example to the sandbox crate. Use its Firecracker driver and artifact store.
-2. Check the output of a guest command. Write a file and verify its contents as they arrive.
-3. Stop the sandbox after success or failure. Check for a graceful exit and removal of its run directory.
-4. Document the Linux prerequisites and invocation. Run the same command in the hosted KVM job.
-5. Fail the job when any example step fails or the host cannot run the guest.
+1. Create an ext4 image from a fresh directory containing Python, its certificates, and the service source.
+2. Build the kernel from a pinned Linux source archive. Record its release and configuration inputs.
+3. Upload both build outputs with their digests. Download them in a second hosted job.
+4. Start two Firecracker guests through the command-line program. Select their image and kernel paths explicitly.
+5. Run the installed Python interpreter and perform a file round-trip in both guests.
+6. Resolve and reach an external HTTPS endpoint from each guest.
+7. Run both guest HTTP services at the same time. Reach each published port from the host.
+8. Stop the first guest. Check that the second service still responds. Stop the second guest and check both run directories.
+
+See the [example guide](../../examples/firecracker-sandbox-demo/README.md).

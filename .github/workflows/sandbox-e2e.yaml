@@ -29,6 +29,7 @@ on:
   pull_request:
     paths:
       - 'backends/foundation_sandbox/**'
+      - 'examples/firecracker-sandbox-demo/**'
       - 'backends/foundation_api_common/**'
       - 'backends/foundation_netio/**'
       - 'backends/foundation_http/**'
@@ -43,6 +44,7 @@ on:
       - master
     paths:
       - 'backends/foundation_sandbox/**'
+      - 'examples/firecracker-sandbox-demo/**'
       - 'backends/foundation_api_common/**'
       - 'backends/foundation_netio/**'
       - 'backends/cloudflare/deployment/**'
@@ -53,6 +55,15 @@ on:
   schedule:
     - cron: '23 2 * * *'  # 2:23 UTC nightly
   workflow_dispatch:
+    inputs:
+      demo_only:
+        description: Run only the Firecracker command-line demo jobs
+        type: boolean
+        default: false
+      demo_build_only:
+        description: Build and upload the Firecracker demo without booting the guests
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -60,6 +71,7 @@ concurrency:
 
 jobs:
   sandbox-e2e:
+    if: ${{ !inputs.demo_only }}
     runs-on: ubuntu-latest
     # The job builds the static slave, builds the nested host image and runs
     # the real microVM tests. It reached 90 minutes and was cancelled, not
@@ -232,13 +244,6 @@ jobs:
           mise install protoc
           mise run sandbox:slave
 
-      - name: Run the Firecracker sandbox example
-        env:
-          EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent-slave-x86_64
-          EWE_FIRECRACKER: /usr/local/bin/firecracker
-        run: |
-          cargo run --locked -p foundation_sandbox --example firecracker-sandbox-demo --profile uat
-
       - name: Build the nested host image
         # Feature 11: one container that holds many micro virtual machines
         # (VMs). The image pins Firecracker, the kernel and the CI root image.
@@ -288,6 +293,7 @@ jobs:
   # The Cloudflare path (spec 77 feature 08). `wrangler dev` runs the Worker,
   # its Durable Objects and the Docker container on the runner.
   sandbox-cloudflare:
+    if: ${{ !inputs.demo_only }}
     runs-on: ubuntu-latest
     # The local runtime serves one container Durable Object per isolate
     # (issue #1409). The harness reruns a failed test on a fresh Worker, and a
@@ -351,3 +357,113 @@ jobs:
         env:
           EWE_SANDBOX_E2E_REQUIRED: "1"
         run: infrastructure/sandbox_worker/test/product.sh
+
+  firecracker-demo-build:
+    name: Build the Firecracker demo artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-url: ${{ steps.upload.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends             bc bison build-essential ca-certificates curl debootstrap e2fsprogs             flex libelf-dev libssl-dev ubuntu-keyring wget xz-utils
+          toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
+          rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+
+      - name: Install the pinned protoc
+        run: |
+          version=36.2
+          sha=121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278
+          dir="$RUNNER_TEMP/demo-protoc"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-linux-x86_64.zip"
+          echo "$sha  $dir/protoc.zip" | sha256sum -c -
+          python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
+          chmod +x "$dir/bin/protoc"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
+      - uses: Swatinem/rust-cache@v2.9.2
+        with:
+          key: firecracker-demo-${{ runner.os }}
+
+      - name: Build kernel and Python guest image
+        run: examples/firecracker-sandbox-demo/build.sh "$RUNNER_TEMP/firecracker-demo-built"
+
+      - name: Check sandbox CLI arguments
+        run: |
+          cargo test --locked -p foundation_sandbox --profile uat             --features "cli images" --test mod cli:: -- --nocapture
+
+      - name: Upload the kernel, image, and checksums
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: firecracker-demo-build
+          path: ${{ runner.temp }}/firecracker-demo-built/
+          if-no-files-found: error
+
+      - name: Record the artifact URL
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: printf 'Firecracker demo artifact %s\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  firecracker-demo-kvm:
+    if: ${{ !inputs.demo_build_only }}
+    name: Run the Firecracker demo from downloaded artifacts
+    needs: firecracker-demo-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+
+      - name: Enable Linux guest devices
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          if [ ! -e /dev/net/tun ]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod 666 /dev/net/tun
+          test -c /dev/net/tun
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
+          unshare -Urn true
+
+      - name: Install the pinned Firecracker binary
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['firecracker_version'])")
+          sha=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['firecracker_x86_64_sha256'])")
+          tarball="$RUNNER_TEMP/firecracker-demo.tgz"
+          curl -fsSL "https://github.com/firecracker-microvm/firecracker/releases/download/v${version}/firecracker-v${version}-x86_64.tgz" -o "$tarball"
+          echo "$sha  $tarball" | sha256sum -c -
+          tar -xzf "$tarball" -C "$RUNNER_TEMP"
+          binary="$RUNNER_TEMP/release-v${version}-x86_64/firecracker-v${version}-x86_64"
+          "$binary" --version
+          echo "EWE_FIRECRACKER=$binary" >> "$GITHUB_ENV"
+
+      - name: Download the exact build artifact
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.firecracker-demo-build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/firecracker-demo-downloaded
+          merge-multiple: true
+
+      - name: Verify the downloads and run the CLI walkthrough
+        env:
+          ARTIFACT_URL: ${{ needs.firecracker-demo-build.outputs.artifact-url }}
+        run: |
+          printf 'Using build artifact %s\n' "$ARTIFACT_URL"
+          examples/firecracker-sandbox-demo/run.sh "$RUNNER_TEMP/firecracker-demo-downloaded"

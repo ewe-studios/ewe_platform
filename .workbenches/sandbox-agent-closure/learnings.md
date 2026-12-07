@@ -8,3 +8,7 @@ The Firecracker example uses the pinned guest artifacts from the sandbox test su
 The example compares each file chunk with the expected bytes during the transfer.
 The Mac cross-check with the default features needs a Linux C compiler for the transport dependency.
 The hosted Linux job builds those features and runs the guest.
+
+The current example formats an ext4 image from a directory that starts empty.
+The image command uses the local image store and does not launch a guest during formatting.
+The image verifier reads the Python program, certificate path, and service source from the ext4 image.
