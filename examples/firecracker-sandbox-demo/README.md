@@ -232,7 +232,7 @@ examples/firecracker-sandbox-demo/run.sh /srv/firecracker-demo
 Keep the verified image and kernel when only the run commands change.
 Pass the same directory to `run.sh` on a KVM host.
 
-For a hosted check, name the earlier run that uploaded the artifacts.
+For a hosted check, name an earlier successful build on the same branch.
 The builder verifies and copies its image and kernel. It builds the programs from the current branch.
 The KVM job then downloads and checks the new artifact as usual.
 Leave `demo_reuse_run` empty for a fresh build from source.

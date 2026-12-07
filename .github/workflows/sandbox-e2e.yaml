@@ -407,6 +407,20 @@ jobs:
           cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod serve::cli_exec_leaves_existing_sandbox_running -- --nocapture
 
+      - name: Check the earlier build run
+        if: inputs.demo_reuse_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIOR_RUN: ${{ inputs.demo_reuse_run }}
+        run: |
+          [[ "$PRIOR_RUN" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN"
+          gh api "$api" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
+            .path == ".github/workflows/sandbox-e2e.yaml" and
+            .head_repository.full_name == $repo and .head_branch == $branch' >/dev/null
+          gh api "$api/jobs" | jq -e '
+            any(.jobs[]; .name == "Build the Firecracker demo artifacts" and .conclusion == "success")' >/dev/null
+
       - name: Download earlier guest artifacts for a runtime check
         if: inputs.demo_reuse_run != ''
         uses: actions/download-artifact@v8
