@@ -532,6 +532,8 @@ pub struct DockerPlan {
     pub config: DockerDriverConfig,
     /// The caller's spec.
     pub spec: SandboxSpec,
+    /// The deadline that also bounds guest readiness.
+    pub boot_deadline: Instant,
     /// Whether this container maps `/dev/kvm`.
     ///
     /// A nested host maps it only when the configuration allows it and the
@@ -763,6 +765,7 @@ async fn prepare(
         slave_path,
         config: state.config.clone(),
         spec,
+        boot_deadline: deadline,
         kvm_device,
     });
     (
@@ -914,11 +917,23 @@ async fn pull(
 
 /// The `Create` step: make the container.
 async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (DockerState, Status) {
+    let timeout = plan
+        .boot_deadline
+        .saturating_duration_since(ctx.clock().now());
+    if timeout.is_zero() {
+        return fail(
+            state,
+            SandboxError::BootTimeout {
+                stage: "create the Docker container".to_string(),
+                log_tail: Vec::new(),
+            },
+        )
+        .await;
+    }
     let body = sandbox_body(&plan);
-    let request_started = ctx.clock().now();
     let created: ContainerCreateResponse = match call_with_timeout(
         ctx,
-        plan.spec.limits.rpc_timeout,
+        timeout,
         "create the Docker container",
         state
             .api
@@ -929,8 +944,6 @@ async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (Docke
         Ok(created) => created,
         Err(error) => return fail(state, error).await,
     };
-    let elapsed = ctx.clock().now().saturating_duration_since(request_started);
-    eprintln!("Docker Engine returned a container identifier after {} ms", elapsed.as_millis());
     state.guard.arm_container(created.id.clone());
     (
         DockerState::new(

@@ -584,6 +584,7 @@ fn launch_fault_matrix() {
             error.current_context(),
             SandboxError::SubstrateApi { status: 409, .. }
         ));
+        assert!(error.to_string().contains("start the Docker container"));
         assert!(api
             .calls()
             .iter()
