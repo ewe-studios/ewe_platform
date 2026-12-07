@@ -27,7 +27,7 @@ use foundation_connectrpc::{
 };
 use foundation_context::Ctx;
 use foundation_db::core::state::FileStateStore;
-use foundation_gcp_kms::proto::google::cloud::kms::v1::{
+use foundation_gcp_kms_types::proto::google::cloud::kms::v1::{
     crypto_key::CryptoKeyPurpose,
     crypto_key_version::{CryptoKeyVersionAlgorithm, CryptoKeyVersionState},
     CryptoKey, CryptoKeyVersion, CryptoKeyVersionTemplate, KeyRing,

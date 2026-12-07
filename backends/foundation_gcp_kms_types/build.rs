@@ -1,18 +1,9 @@
 //! Build script: generate the Cloud KMS protobuf messages.
 //!
-//! WHY: the backend sends Cloud KMS requests as protobuf, and the messages
-//! must come from the API contract, not from hand-written structs (root rule
-//! 5). The vendored protos under `proto/` are the contract.
-//!
-//! WHAT: `buffa-build` emits the owned `buffa::Message` types for the Cloud
-//! KMS service, its resources, the long-running operation answer and
-//! `google.rpc.Status` into `OUT_DIR`, with one include file that mirrors the
-//! proto package tree.
-//!
-//! HOW: `buffa-build` runs `protoc` (`PROTOC` environment variable first, else
-//! `protoc` on `PATH`). It reads the `google.protobuf` well-known types from
-//! the include directory of `protoc` and maps them to `buffa-types`. No
-//! service stubs are generated: the backend calls one typed client per method.
+//! Generate the message types for the Cloud KMS service and its resources.
+//! The gRPC backend uses binary Protocol Buffers. The deployment uses JSON.
+//! The vendored protocol files define the API. The build runs `protoc` through
+//! `buffa-build` and writes the generated module tree into `OUT_DIR`.
 
 fn main() {
     let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");

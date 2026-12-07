@@ -6400,7 +6400,7 @@ dependencies = [
  "foundation_core",
  "foundation_db",
  "foundation_deployment",
- "foundation_gcp_kms",
+ "foundation_gcp_kms_types",
  "foundation_netio",
  "serde",
  "serde_json",
@@ -6533,17 +6533,25 @@ name = "foundation_gcp_kms"
 version = "0.0.2"
 dependencies = [
  "buffa",
- "buffa-build",
- "buffa-types",
  "foundation_auth",
  "foundation_compact",
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_deployment_gcp",
+ "foundation_gcp_kms_types",
+ "tempfile",
+]
+
+[[package]]
+name = "foundation_gcp_kms_types"
+version = "0.0.1"
+dependencies = [
+ "buffa",
+ "buffa-build",
+ "buffa-types",
  "serde",
  "sha2 0.11.1",
- "tempfile",
 ]
 
 [[package]]

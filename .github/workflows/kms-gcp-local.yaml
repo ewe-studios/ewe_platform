@@ -21,6 +21,7 @@ on:
       - platform/release
     paths:
       - "backends/foundation_gcp_kms/**"
+      - "backends/foundation_gcp_kms_types/**"
       - "backends/foundation_auth/src/keystore/**"
       - "backends/foundation_deployment/**"
       - "backends/foundation_connectrpc/src/**"
@@ -67,7 +68,7 @@ jobs:
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
       - name: Install the pinned protoc
-        # The build script of foundation_gcp_kms runs protoc. The version, the
+        # The build script of foundation_gcp_kms_types runs protoc. The version, the
         # asset and the checksum are the same as in mise.lock and the check
         # workflow.
         shell: bash
@@ -97,4 +98,4 @@ jobs:
       - name: Run the Cloud KMS gRPC test
         # The deployment provider starts localgcp and stops it again. It needs
         # curl and tar, which the ubuntu-latest runner has.
-        run: cargo test --locked --profile uat -p foundation_gcp_kms
+        run: cargo test --locked --profile uat -p foundation_gcp_kms -p foundation_gcp_kms_types

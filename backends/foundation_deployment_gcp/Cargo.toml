@@ -20,7 +20,7 @@ foundation_core = { workspace = true }
 # The HTTP client of the live account and the gRPC client of localgcp.
 foundation_netio = { workspace = true, features = ["ssl", "multi"] }
 foundation_connectrpc = { workspace = true }
-foundation_gcp_kms = { workspace = true }
+foundation_gcp_kms_types = { workspace = true }
 buffa = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

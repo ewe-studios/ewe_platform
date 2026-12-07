@@ -40,3 +40,8 @@ The simulated requests found a missing `cryptoKeys` path segment in the create c
 [Issue 1582](https://github.com/ewe-studios/ewe_platform/issues/1582)
 The repair adds that segment and reuses generated Cloud KMS message types for the REST body and version state.
 The provider extracts emulator startup to keep live ownership checks separate from local process management.
+
+The package audit detects a cycle through the emulator and deployment test dependencies.
+Move the vendored protocol generator into a crate that has no backend or deployment dependencies.
+Keep the existing generated module path as a public re-export. Run the unchanged package check.
+[Issue 1586](https://github.com/ewe-studios/ewe_platform/issues/1586)
