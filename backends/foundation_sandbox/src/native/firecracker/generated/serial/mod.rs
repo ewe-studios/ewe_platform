@@ -33,18 +33,10 @@ use super::shared::ApiResponse;
 /// `SerialDevice` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct SerialDevice {
-    /// `rate_limiter` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rate_limiter: Option<TokenBucket>,
     /// `serial_out_path` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub serial_out_path: Option<String>,
 }
-
-/// `TokenBucket` type.
-///
-/// Same shape as `super::shared::OneTimeBurstRefillTimeSizeObject`.
-pub type TokenBucket = super::shared::OneTimeBurstRefillTimeSizeObject;
 
 // =============================================================================
 // ARGS TYPES (per-endpoint)

@@ -24,43 +24,20 @@ use foundation_netio::shared::client::http_client::HttpClient;
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 use serde::{Deserialize, Serialize};
 
-// Import shared types used by this module
-use super::shared::UnplugParams;
-
 use super::shared::ApiResponse;
 
 // =============================================================================
 // TYPE DECLARATIONS
 // =============================================================================
 
-/// `BlockTopology` type.
-///
-/// Same shape as `super::shared::BlockTopologyShape`.
-pub type BlockTopology = super::shared::BlockTopologyShape;
-
-/// `DmbSizeMib` type.
-pub type DmbSizeMib = i64;
-
 /// `Drive` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct Drive {
-    /// `blk_size` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blk_size: Option<i64>,
     /// `cache_type` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_type: Option<DriveCacheType>,
-    /// `discard` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub discard: Option<bool>,
-    /// `dmb_size_mib` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dmb_size_mib: Option<i64>,
     /// `drive_id` property.
     pub drive_id: String,
-    /// `image_format` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub image_format: Option<DriveImageFormat>,
     /// `io_engine` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub io_engine: Option<DriveIoEngine>,
@@ -69,9 +46,6 @@ pub struct Drive {
     pub is_read_only: Option<bool>,
     /// `is_root_device` property.
     pub is_root_device: bool,
-    /// `num_queues` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub num_queues: Option<i64>,
     /// `partuuid` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partuuid: Option<String>,
@@ -84,9 +58,6 @@ pub struct Drive {
     /// `socket` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub socket: Option<String>,
-    /// `topology` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub topology: Option<BlockTopology>,
 }
 
 /// `cache_type` enum.
@@ -98,17 +69,6 @@ pub enum DriveCacheType {
     Unsafe,
     /// `Writeback`.
     Writeback,
-}
-
-/// `image_format` enum.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-#[allow(clippy::enum_variant_names)]
-pub enum DriveImageFormat {
-    /// `Raw`.
-    #[default]
-    Raw,
-    /// `Vmdk`.
-    Vmdk,
 }
 
 /// `io_engine` enum.
@@ -176,15 +136,6 @@ pub struct PatchGuestDriveByIDArgs {
     pub drive_id: String,
     /// Request body.
     pub body: PartialDrive,
-}
-
-/// Arguments for [`deleteGuestDriveByID_request`].
-#[derive(Debug, Clone, Default, Serialize, JsonHash)]
-pub struct DeleteGuestDriveByIDArgs {
-    /// Path parameter: `drive_id`.
-    pub drive_id: String,
-    /// Request body.
-    pub body: UnplugParams,
 }
 
 // =============================================================================
@@ -274,54 +225,6 @@ where
     let endpoint_url = format!("{base_url}{path}");
 
     let mut builder = PreparedRequestBuilder::patch(&endpoint_url)
-        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
-
-    builder = builder
-        .body_json(&args.body)
-        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
-
-    if let Some(f) = builder_mod {
-        f(&mut builder);
-    }
-
-    super::shared::send_without_body(client.into(), builder.build()).await
-}
-
-// -----------------------------------------------------------------------------
-// DELETE /drives/{drive_id}
-// -----------------------------------------------------------------------------
-
-/// DELETE /drives/{drive_id}.
-///
-/// Takes a client and args, builds the request, optionally applies
-/// modifications, then sends it via `send_async().await`.
-///
-/// # Arguments
-///
-/// * `client` - HTTP client for making the request: a `DynNetClient`, or an `ApiClient` carrying the `BodyLimits` the response is read under
-/// * `args` - Request arguments (path params, query params, body)
-/// * `builder_mod` - Optional closure to modify the request builder (e.g., add headers)
-///
-/// # Example
-///
-/// ```ignore
-/// let response = delete_guest_drive_by_id_request(client.clone(), &args, Some(|b: &mut PreparedRequestBuilder| {
-///     b.header("X-Custom-Header", "value");
-/// })).await?;
-/// ```
-pub async fn delete_guest_drive_by_id_request<F>(
-    client: impl Into<super::shared::ApiClient>,
-    args: &DeleteGuestDriveByIDArgs,
-    base_url: &str,
-    builder_mod: Option<F>,
-) -> Result<ApiResponse<()>, super::shared::ApiError>
-where
-    F: FnOnce(&mut PreparedRequestBuilder),
-{
-    let path = format!("/drives/{}", args.drive_id);
-    let endpoint_url = format!("{base_url}{path}");
-
-    let mut builder = PreparedRequestBuilder::delete(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     builder = builder

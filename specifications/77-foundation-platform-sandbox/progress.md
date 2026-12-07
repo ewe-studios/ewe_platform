@@ -995,3 +995,12 @@ prove the Cloudflare path. The native macOS libkrun guest and a Windows client
 connected to a Linux sandbox service also need runtime evidence.
 [Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127843)
 [Pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1567/checks)
+
+### Firecracker release alignment
+
+The installer, generator, and Linux runtime job now use release 1.15.0
+from one manifest. The manifest records the upstream commit and file digests.
+The release job verifies the tag and API files before it builds the driver.
+The hosted Linux check regenerates the API and passes the Firecracker and installer tests.
+[Verification job](https://github.com/ewe-studios/ewe_platform/actions/runs/47858057395/job/146764296277)
+[Issue 1602](https://github.com/ewe-studios/ewe_platform/issues/1602)

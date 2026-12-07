@@ -1282,8 +1282,8 @@ description = "Build the nested host image with the versions of ci/sandbox.toml"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-version=$(grep -E '^firecracker_version = ' ci/sandbox.toml | cut -d '"' -f 2)
-sha=$(grep -E '^firecracker_x86_64_sha256 = ' ci/sandbox.toml | cut -d '"' -f 2)
+version=$(grep -E '^firecracker_version = ' backends/foundation_sandbox/specs/firecracker-release.toml | cut -d '"' -f 2)
+sha=$(grep -E '^firecracker_x86_64_sha256 = ' backends/foundation_sandbox/specs/firecracker-release.toml | cut -d '"' -f 2)
 docker build \
   --platform linux/amd64 \
   --build-arg "FIRECRACKER_VERSION=${version}" \

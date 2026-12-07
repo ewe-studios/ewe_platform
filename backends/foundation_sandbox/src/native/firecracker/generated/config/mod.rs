@@ -40,11 +40,6 @@ pub type ArmRegisterModifier = super::shared::AddrBitmapObject;
 /// Same shape as `super::shared::BalloonShape`.
 pub type Balloon = super::shared::BalloonShape;
 
-/// `BlockTopology` type.
-///
-/// Same shape as `super::shared::BlockTopologyShape`.
-pub type BlockTopology = super::shared::BlockTopologyShape;
-
 /// `BootSource` type.
 ///
 /// Same shape as `super::shared::BootArgsInitrdPathKernelImagePathObject`.
@@ -114,29 +109,14 @@ pub enum CpuidRegisterModifierRegister {
     Edx,
 }
 
-/// `DmbSizeMib` type.
-pub type DmbSizeMib = i64;
-
 /// `Drive` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct Drive {
-    /// `blk_size` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blk_size: Option<i64>,
     /// `cache_type` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_type: Option<DriveCacheType>,
-    /// `discard` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub discard: Option<bool>,
-    /// `dmb_size_mib` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dmb_size_mib: Option<i64>,
     /// `drive_id` property.
     pub drive_id: String,
-    /// `image_format` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub image_format: Option<DriveImageFormat>,
     /// `io_engine` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub io_engine: Option<DriveIoEngine>,
@@ -145,9 +125,6 @@ pub struct Drive {
     pub is_read_only: Option<bool>,
     /// `is_root_device` property.
     pub is_root_device: bool,
-    /// `num_queues` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub num_queues: Option<i64>,
     /// `partuuid` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partuuid: Option<String>,
@@ -160,9 +137,6 @@ pub struct Drive {
     /// `socket` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub socket: Option<String>,
-    /// `topology` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub topology: Option<BlockTopology>,
 }
 
 /// `cache_type` enum.
@@ -176,17 +150,6 @@ pub enum DriveCacheType {
     Writeback,
 }
 
-/// `image_format` enum.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-#[allow(clippy::enum_variant_names)]
-pub enum DriveImageFormat {
-    /// `Raw`.
-    #[default]
-    Raw,
-    /// `Vmdk`.
-    Vmdk,
-}
-
 /// `io_engine` enum.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 #[allow(clippy::enum_variant_names)]
@@ -197,37 +160,6 @@ pub enum DriveIoEngine {
     /// `Async`.
     Async,
 }
-
-/// `EnclaveConfig` type.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct EnclaveConfig {
-    /// `cpu_accounting` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cpu_accounting: Option<bool>,
-    /// `cpu_ids` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cpu_ids: Option<Vec<i64>>,
-    /// `cpu_overcommit` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cpu_overcommit: Option<bool>,
-    /// `debug_mode` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub debug_mode: Option<bool>,
-    /// `direct_mode` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub direct_mode: Option<bool>,
-    /// `hotplug_mode` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hotplug_mode: Option<bool>,
-    /// `numa_nodes` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub numa_nodes: Option<Vec<EnclaveNumaNode>>,
-}
-
-/// `EnclaveNumaNode` type.
-///
-/// Same shape as `super::shared::MemSizeMibParentNumaVcpuCountObject`.
-pub type EnclaveNumaNode = super::shared::MemSizeMibParentNumaVcpuCountObject;
 
 /// `EntropyDevice` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
@@ -259,9 +191,6 @@ pub struct FullVmConfiguration {
     /// `drives` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drives: Option<Vec<Drive>>,
-    /// `enclave` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub enclave: Option<EnclaveConfig>,
     /// `entropy` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub entropy: Option<EntropyDevice>,
@@ -346,9 +275,6 @@ pub struct MachineConfiguration {
     pub huge_pages: Option<MachineConfigurationHugePages>,
     /// `mem_size_mib` property.
     pub mem_size_mib: i64,
-    /// `pcie_hotplug_ports` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub pcie_hotplug_ports: Option<i64>,
     /// `smt` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub smt: Option<bool>,
@@ -366,8 +292,6 @@ pub enum MachineConfigurationHugePages {
     /// `None`.
     #[default]
     None,
-    /// `Transparent`.
-    Transparent,
     /// `2M`.
     #[serde(rename = "2M")]
     Variant2M,
@@ -380,8 +304,8 @@ pub type MemoryHotplugConfig = super::shared::BlockSizeMibSlotSizeMibTotalSizeMi
 
 /// `Metrics` type.
 ///
-/// Same shape as `super::shared::EmitIdMetricsPathPropertiesObject`.
-pub type Metrics = super::shared::EmitIdMetricsPathPropertiesObject;
+/// Same shape as `super::shared::MetricsPathObject`.
+pub type Metrics = super::shared::MetricsPathObject;
 
 /// `MmdsConfig` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
@@ -418,9 +342,6 @@ pub type MsrModifier = super::shared::AddrBitmapObject;
 /// `NetworkInterface` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct NetworkInterface {
-    /// `dmb_size_mib` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dmb_size_mib: Option<i64>,
     /// `guest_mac` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guest_mac: Option<String>,
@@ -428,9 +349,6 @@ pub struct NetworkInterface {
     pub host_dev_name: String,
     /// `iface_id` property.
     pub iface_id: String,
-    /// `mtu` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mtu: Option<i64>,
     /// `rx_rate_limiter` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rx_rate_limiter: Option<RateLimiter>,
@@ -440,22 +358,9 @@ pub struct NetworkInterface {
 }
 
 /// `Pmem` type.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct Pmem {
-    /// `id` property.
-    pub id: String,
-    /// `path_on_host` property.
-    pub path_on_host: String,
-    /// `rate_limiter` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rate_limiter: Option<RateLimiter>,
-    /// `read_only` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub read_only: Option<bool>,
-    /// `root_device` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub root_device: Option<bool>,
-}
+///
+/// Same shape as `super::shared::PmemShape`.
+pub type Pmem = super::shared::PmemShape;
 
 /// `RateLimiter` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
@@ -480,8 +385,8 @@ pub type VcpuFeatures = super::shared::BitmapIndexObject;
 
 /// `Vsock` type.
 ///
-/// Same shape as `super::shared::VsockShape`.
-pub type Vsock = super::shared::VsockShape;
+/// Same shape as `super::shared::GuestCidUdsPathVsockIdObject`.
+pub type Vsock = super::shared::GuestCidUdsPathVsockIdObject;
 
 // =============================================================================
 // ARGS TYPES (per-endpoint)

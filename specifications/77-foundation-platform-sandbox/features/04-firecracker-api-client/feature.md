@@ -50,7 +50,7 @@ and the small client on a UDS.
 
 | Entity | Meaning | Owner (the one writer) |
 |---|---|---|
-| API file | `specs/firecracker-v1.19.yaml`, a copy of upstream. | upstream; we only vendor |
+| API file | `specs/firecracker.yaml`, a copy of upstream. | upstream; we only vendor |
 | Generated code | `src/native/firecracker/generated/`. | the generator only |
 | `FirecrackerClient` | A UDS path, a `DynNetClient`, the limits. | `firecracker::client` |
 | API error | Status and `fault_message`. | Firecracker; we map it |
@@ -164,8 +164,9 @@ Feature: Firecracker API client
 
 ## 2. Measured facts
 
-- The API file is `src/firecracker/swagger/firecracker.yaml` in the Firecracker repository,
-  commit `778a26c`, API version `1.19.0-dev`. It is Swagger 2.0.
+- The Firecracker API file is `src/firecracker/swagger/firecracker.yaml`. It uses Swagger 2.0.
+- The generator and installer use stable release 1.15.0 at commit `7db02adc28ea` (#1602).
+  The release manifest records the full commit and digests.
 - The Docker client in this repository had the same input format. It converts Swagger 2.0
   to OpenAPI 3 with `backends/foundation_deployment_docker/specs/swagger2openapi.py`, then
   runs `gen_api`. See
@@ -184,20 +185,17 @@ Feature: Firecracker API client
 
 ### 3.1 Vendor the API file
 
-1. Copy `firecracker.yaml` to `backends/foundation_sandbox/specs/firecracker-v1.19.yaml`.
-   Add a `specs/README.md` with the source URL, the commit and the date.
-2. Convert it to OpenAPI 3 JSON with the Docker script. If the script has Docker-specific
-   steps, move the shared part to `scripts/openapi/swagger2openapi.py` and make both crates
-   use it. Do not keep two copies.
-3. Put the JSON where `gen_api` reads it: `artefacts/cloud_providers/firecracker/`.
+1. Update the release manifest in `backends/foundation_sandbox/specs/firecracker-release.toml`.
+2. Copy the upstream API file at that commit to `backends/foundation_sandbox/specs/firecracker.yaml`.
+3. Convert it to OpenAPI 3 JSON using the shared converter.
 
 ### 3.2 Generate
 
 ```bash
-cargo run --bin ewe_platform gen_api analyze --provider firecracker \
-  --spec artefacts/cloud_providers/firecracker/firecracker-v1.19.json
-cargo run --bin ewe_platform gen_api generate --provider firecracker \
-  --output-dir backends/foundation_sandbox/src/native/firecracker
+python3 scripts/openapi/swagger2openapi.py \
+  --src backends/foundation_sandbox/specs/firecracker.yaml \
+  --out artefacts/cloud_providers/firecracker/openapi.json
+cargo check --locked -p foundation_sandbox --features firecracker
 ```
 
 The output goes to `src/native/firecracker/generated/`. Check these points and fix the

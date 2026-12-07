@@ -211,8 +211,9 @@ jobs:
       - name: Read the pinned Firecracker version
         id: firecracker
         run: |
-          version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['firecracker_version'])")
-          sha=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['firecracker_x86_64_sha256'])")
+          python3 scripts/sandbox/check-firecracker-release.py
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('backends/foundation_sandbox/specs/firecracker-release.toml', 'rb'))['firecracker_version'])")
+          sha=$(python3 -c "import tomllib; print(tomllib.load(open('backends/foundation_sandbox/specs/firecracker-release.toml', 'rb'))['firecracker_x86_64_sha256'])")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -221,7 +222,7 @@ jobs:
         with:
           path: .cache/firecracker.tgz
           # The key names the release version and the published asset checksum
-          # from ci/sandbox.toml, so the tarball is downloaded once per release.
+          # from backends/foundation_sandbox/specs/firecracker-release.toml, so the tarball is downloaded once per release.
           key: firecracker-${{ runner.os }}-${{ steps.firecracker.outputs.version }}-${{ steps.firecracker.outputs.sha }}
 
       - name: Download the pinned Firecracker release
@@ -306,6 +307,7 @@ jobs:
           "$helper" fc_net --probe
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat -- --nocapture
+          git diff --exit-code -- backends/foundation_sandbox/src/native/firecracker/generated
 
       - name: Boot Linux with the explicit krun driver
         timeout-minutes: 15

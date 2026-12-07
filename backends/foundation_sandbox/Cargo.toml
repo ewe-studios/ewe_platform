@@ -182,14 +182,12 @@ docker = [
 # The generator writes one `firecracker_<group>` feature for each operation
 # group; this feature turns them all on, below the one `firecracker` gate.
 firecracker = [
-    # The driver resolves the kernel, the initramfs and the root file system
-    # from the artifact store (feature 03).
+    # Resolve guest files through the artifact store (feature 03).
     "artifacts",
     "dep:base85rs",
     "dep:foundation_api_common",
     "dep:foundation_codegentools",
-    # The guest network uses the shared smoltcp data plane in Ethernet mode
-    # (spec 92, feature 02, task T11).
+    # The guest network uses the shared Ethernet data plane.
     "dep:foundation_nativeapis",
     "foundation_nativeapis/netstack",
     "foundation_nativeapis/tap",
@@ -201,7 +199,6 @@ firecracker = [
     "firecracker_create",
     "firecracker_default",
     "firecracker_drives",
-    "firecracker_enclave",
     "firecracker_entropy",
     "firecracker_load",
     "firecracker_logger",
@@ -230,7 +227,6 @@ firecracker_all = [
     "firecracker_create",
     "firecracker_default",
     "firecracker_drives",
-    "firecracker_enclave",
     "firecracker_entropy",
     "firecracker_load",
     "firecracker_logger",
@@ -256,7 +252,6 @@ firecracker_cpu_config = []
 firecracker_create = []
 firecracker_default = []
 firecracker_drives = []
-firecracker_enclave = []
 firecracker_entropy = []
 firecracker_load = []
 firecracker_logger = []
