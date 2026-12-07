@@ -11,6 +11,9 @@ mod contract;
 #[cfg(all(feature = "artifacts", not(target_family = "wasm")))]
 mod artifacts;
 
+#[cfg(all(target_os = "linux", feature = "artifacts"))]
+mod kernelfile;
+
 /// The control-plane simulation tests. They need the `testing` helpers.
 #[cfg(all(feature = "control", feature = "testing"))]
 mod control;

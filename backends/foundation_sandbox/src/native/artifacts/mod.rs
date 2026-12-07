@@ -15,6 +15,9 @@
 
 pub mod cpio;
 pub(crate) mod fetch;
+/// The recipe and cache for locally built Firecracker kernels.
+#[cfg(target_os = "linux")]
+pub mod kernelfile;
 pub mod manifest;
 mod tarball;
 
@@ -537,7 +540,7 @@ impl ArtifactStore {
             .await
     }
 
-    /// The pinned kernel whose manifest name is `name`, for this architecture.
+    /// The verified local or pinned kernel of this name and architecture.
     ///
     /// A name that is not a pinned kernel of `arch` fails with
     /// [`SandboxError::BinaryNotFound`], so a manifest cannot name an artifact
@@ -552,6 +555,14 @@ impl ArtifactStore {
         arch: GuestArch,
     ) -> SandboxResult<PathBuf> {
         let pinned = manifest::firecracker_kernel(arch);
+        #[cfg(target_os = "linux")]
+        if pinned.name != name {
+            if let Some((path, record)) = self.read_local_kernel(name, arch)? {
+                tracing::info!(%name, sha256 = %record.kernel_sha256, release = %record.release,
+                    "selected local Firecracker kernel");
+                return Ok(path);
+            }
+        }
         if pinned.name != name {
             return Err(SandboxError::BinaryNotFound {
                 name: name.to_string(),

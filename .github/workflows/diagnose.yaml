@@ -73,6 +73,18 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
+      - name: Install the pinned protoc
+        run: |
+          version=36.2
+          sha=121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278
+          dir="$RUNNER_TEMP/demo-protoc"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-linux-x86_64.zip"
+          echo "$sha  $dir/protoc.zip" | sha256sum -c -
+          python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
+          chmod +x "$dir/bin/protoc"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
       - name: Run the test
         run: |
           py=$(command -v python3 || command -v python)
