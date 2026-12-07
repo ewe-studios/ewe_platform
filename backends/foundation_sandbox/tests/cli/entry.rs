@@ -180,7 +180,7 @@ fn create_target_and_driver_are_checked_before_connection() {
     assert_eq!(rejected.status.code(), Some(64), "{rejected:?}");
     let error = String::from_utf8_lossy(&rejected.stderr);
     assert!(
-        error.contains("create target docker conflicts with --driver firecracker"),
+        error.contains("target driver docker conflicts with requested driver firecracker"),
         "{error}"
     );
 
@@ -218,7 +218,10 @@ fn create_nested_requires_a_parent() {
     );
     assert_eq!(missing.status.code(), Some(64), "{missing:?}");
     let error = String::from_utf8_lossy(&missing.stderr);
-    assert!(error.contains("create nested needs --parent"), "{error}");
+    assert!(
+        error.contains("parent is set exactly when driver is `nested`"),
+        "{error}"
+    );
 
     let extra = invoke(
         UNIFIED,
@@ -236,7 +239,7 @@ fn create_nested_requires_a_parent() {
     assert_eq!(extra.status.code(), Some(64), "{extra:?}");
     let error = String::from_utf8_lossy(&extra.stderr);
     assert!(
-        error.contains("--parent requires the nested driver"),
+        error.contains("parent is set exactly when driver is `nested`"),
         "{error}"
     );
 }

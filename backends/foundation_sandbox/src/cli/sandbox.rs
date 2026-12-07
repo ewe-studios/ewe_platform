@@ -593,11 +593,9 @@ fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
         Ok(provider) => provider,
         Err(code) => return code,
     };
-    match (spec.driver, request.parent) {
-        (Some(DriverId::Nested), None) => return usage("create nested needs --parent"),
-        (Some(DriverId::Nested), parent) => spec.parent = parent,
-        (_, Some(_)) => return usage("--parent requires the nested driver"),
-        (_, None) => {}
+    spec.parent = request.parent;
+    if let Err(error) = spec.select_creation_target(target) {
+        return usage(&error.to_string());
     }
     let provider = match control_plane(&ctx, &request.connect, &limits) {
         Ok(provider) => provider,
@@ -686,20 +684,12 @@ fn stop_or_kill(
     kill: bool,
     require_clean: bool,
 ) -> i32 {
-    let request = match args.target {
+    let (target, request) = match args.target {
         Some(target) => {
-            let (driver, mut request) = target.into_request();
-            if let Some(explicit) = &request.spec.driver {
-                if explicit.parse::<DriverId>().ok() != Some(driver) {
-                    return usage(&format!(
-                        "the create target {driver} conflicts with --driver {explicit}"
-                    ));
-                }
-            }
-            request.spec.driver = Some(driver.to_string());
-            request
+            let (driver, request) = target.into_request();
+            (Some(driver), request)
         }
-        None => args.request,
+        None => (None, args.request),
     };
     if resolve_connect(&request.connect).is_none() {
         let name = if kill { "kill" } else { "stop" };
