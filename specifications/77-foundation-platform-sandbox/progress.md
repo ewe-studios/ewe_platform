@@ -1057,7 +1057,8 @@ The child rejects the first directory marker in the pinned Alpine archive.
 A real Linux Arm64 container starts on a Docker host with no KVM device.
 Its probe reports the missing device. The shutdown call exits with status zero.
 The direct check uses a Linux volume for the control socket and removes its test resources.
-The exact nested Rust test is still pending.
+The exact `nested::no_kvm::e2e_nested_no_kvm_host` test passes in 0.98 seconds.
+The Linux controller and guest use the real Arm64 Docker host. The test volume and image are removed.
 
 The Linux unpack child now accepts the unmodified pinned Alpine archive.
 It applies 520 entries with 8,532,050 bytes of file data. The seven unpack tests pass.
