@@ -2296,3 +2296,7 @@ Guest readiness and nginx readiness are separate events.
 The HTTP check waits for nginx before it reads the response prefix.
 The shell checks the download status before it runs the output command.
 [Server readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1615)
+
+The final Linux job uses the normal boot deadline and the corrected readiness check.
+It passes acceptance, no network, daemon diagnostics, restore, sidecar, main exit, and stop.
+[Required Docker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47891910872/job/146884143859)

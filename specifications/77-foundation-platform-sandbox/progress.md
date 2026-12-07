@@ -1034,3 +1034,8 @@ The next required run uses the remaining sandbox boot deadline for Create.
 The normal Linux run passes cold Docker Create, restore, and sidecar exit.
 The sidecar HTTP check now waits for the server. A delayed nginx listener confirms the check.
 [Linux result](https://github.com/ewe-studios/ewe_platform/actions/runs/47889752167/job/146876532272)
+
+The required Linux job passes all seven Docker tests without skips.
+The same job passes all seven again in the broader 396-test suite.
+That suite reports skips for the two artifact cases and the host with no KVM.
+[Required Docker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47891910872/job/146884143859)
