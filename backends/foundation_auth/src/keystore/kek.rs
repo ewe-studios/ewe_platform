@@ -30,7 +30,7 @@ use super::sealing::{Argon2Params, PassphraseSealer};
 use super::KekSealer;
 use super::KeySealer;
 #[cfg(not(target_family = "wasm"))]
-use super::KeyStoreError;
+use super::{KeyProtection, KeyStoreError};
 
 /// What kind of source a [`KekSource`] is, for a log line or `keys info`.
 /// It never contains the key.
@@ -231,6 +231,30 @@ impl SecretFileKek {
             path,
         }
     }
+
+    fn read_key(&self) -> Result<[u8; 32], KeyStoreError> {
+        let value = std::fs::read(&self.path).map_err(|error| {
+            KeyStoreError::KekUnavailable(format!("secret file {}: {error}", self.path.display()))
+        })?;
+        fixed_key(&value, &format!("secret file {}", self.path.display()))
+    }
+
+    /// Load one file and accept its previous identifiers for opening existing records.
+    /// # Errors
+    /// Returns an error if the file is absent or its contents do not form a key.
+    pub async fn load_with_previous_ids(
+        &self,
+        env: &Env,
+        previous_ids: impl IntoIterator<Item = String>,
+    ) -> Result<KeyProtection, KeyStoreError> {
+        let key = Zeroizing::new(self.read_key()?);
+        let current = Arc::new(KekSealer::new(self.kek_id.clone(), *key, env.clone()));
+        let previous = previous_ids
+            .into_iter()
+            .map(|id| Arc::new(KekSealer::new(id, *key, env.clone())) as Arc<dyn KeySealer>)
+            .collect();
+        Ok(KeyProtection::with_previous(current, previous))
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -246,10 +270,7 @@ impl KekSource for SecretFileKek {
 
     fn load<'a>(&'a self, env: &'a Env) -> SealFuture<'a, Arc<dyn KeySealer>> {
         Box::pin(async move {
-            let value = std::fs::read(&self.path).map_err(|e| {
-                KeyStoreError::KekUnavailable(format!("secret file {}: {e}", self.path.display()))
-            })?;
-            let key = fixed_key(&value, &format!("secret file {}", self.path.display()))?;
+            let key = self.read_key()?;
             Ok(
                 Arc::new(KekSealer::new(self.kek_id.clone(), key, env.clone()))
                     as Arc<dyn KeySealer>,

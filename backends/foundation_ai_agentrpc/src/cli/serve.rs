@@ -1,6 +1,6 @@
 //! Configuration for the native serve command.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use foundation_context::Ctx;
@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use crate::cli::{value, CliError};
 use crate::core::model::{ApiModelConfig, RemoteCatalog};
-use crate::error::AgentRpcResult;
+use crate::error::{AgentRpcError, AgentRpcResult};
 use crate::host::native::{NativeHostConfig, NativeSecurity};
 
 /// The environment variable that holds the service configuration as JSON.
@@ -108,6 +108,33 @@ pub enum ServeDevice {
 }
 
 impl ServeManifest {
+    /// Read a service manifest and resolve its key and state paths.
+    /// # Errors
+    /// Returns a command error if the file cannot be read or parsed.
+    pub fn read_file(path: &Path) -> Result<Self, CliError> {
+        let read_error = |error: std::io::Error| {
+            CliError(format!("read service manifest {}: {error}", path.display()))
+        };
+        let absolute = path.canonicalize().map_err(read_error)?;
+        let input = std::fs::File::open(&absolute).map_err(read_error)?;
+        let mut manifest: Self =
+            serde_json::from_reader(std::io::BufReader::new(input)).map_err(|error| {
+                CliError(format!(
+                    "invalid service manifest {}: {error}",
+                    path.display()
+                ))
+            })?;
+        let root = absolute.parent().ok_or_else(|| {
+            CliError(format!(
+                "no directory for service manifest {}",
+                path.display()
+            ))
+        })?;
+        manifest.state_dir = root.join(manifest.state_dir);
+        manifest.kek_file = manifest.kek_file.map(|path| root.join(path));
+        Ok(manifest)
+    }
+
     /// Build the native host configuration and resolve provider keys by name.
     ///
     /// # Errors
@@ -161,7 +188,7 @@ impl ServeManifest {
             }
             #[cfg(not(feature = "gguf"))]
             ServeModel::Gguf { .. } => {
-                return Err(crate::error::AgentRpcError::Config(
+                return Err(AgentRpcError::Config(
                     "a GGUF model requires the gguf build feature".to_string(),
                 )
                 .into());

@@ -7,3 +7,5 @@ repeat = 1
 
 [env]
 RUST_BACKTRACE = "1"
+
+# Run shared manifest, wrong key, and legacy relative identifier checks.

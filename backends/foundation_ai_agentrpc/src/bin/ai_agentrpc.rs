@@ -46,13 +46,10 @@ fn serve(args: cli::serve::ServeArgs, ctx: Ctx) -> Result<(), Box<dyn std::error
     use futures::StreamExt;
 
     let manifest: ServeManifest = match args.manifest {
-        Some(path) => {
-            let file = std::fs::File::open(&path)?;
-            serde_json::from_reader(io::BufReader::new(file))
-        }
-        None => serde_json::from_str(&std::env::var(MANIFEST_ENV)?),
-    }
-    .map_err(|error| format!("invalid service manifest: {error}"))?;
+        Some(path) => ServeManifest::read_file(&path)?,
+        None => serde_json::from_str(&std::env::var(MANIFEST_ENV)?)
+            .map_err(|error| format!("invalid service manifest: {error}"))?,
+    };
     let config = manifest.host_config(&|name| std::env::var(name).ok(), &ctx)?;
     let (signal_task, _) = signal_task(ctx.clone())?;
     let mut signals = execute(signal_task, None)?.into_next_stream();

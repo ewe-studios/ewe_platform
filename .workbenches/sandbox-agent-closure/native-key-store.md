@@ -33,13 +33,15 @@ flowchart LR
 Both commands open the same native key store from the service manifest.
 
 1. Read the same manifest format for `serve --manifest` and `keys migrate --manifest`.
-2. Resolve manifest paths from the directory that contains the manifest.
+2. Resolve the manifest key and state paths from the manifest directory.
 3. Resolve relative command-line paths from the current directory.
 4. Use an explicit command-line value before the corresponding manifest value.
 5. Use the existing default KEK source order when the manifest and flags omit it.
 6. Open the key store through the shared native resolver.
 7. Keep the legacy key reader available before migration.
 8. Stop startup when the selected KEK cannot open a sealed key.
+9. Use the selected absolute key file to open records with old relative identifiers.
+10. Keep the stored identifier and encrypted record unchanged.
 
 ### Checks
 

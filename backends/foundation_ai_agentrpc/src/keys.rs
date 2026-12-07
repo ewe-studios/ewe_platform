@@ -13,6 +13,7 @@
 //! the key-store migration or rotation. The KEK source reads its value one
 //! time at this boundary.
 
+use std::collections::BTreeSet;
 use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -20,7 +21,7 @@ use std::sync::Arc;
 use foundation_auth::keystore::{
     migrate_legacy_keys, FsKeyStore, KekSource, KekSourceInfo, KeyId, KeyMaterial, KeyProtection,
     KeySealer, KeyStore, KeyStoreError, MigrationReport, PassphrasePromptKek, SecretFileKek,
-    SystemdCredentialKek,
+    StoredPrivateKey, SystemdCredentialKek,
 };
 use foundation_context::Ctx;
 use foundation_core::env::Env;
@@ -261,8 +262,38 @@ impl NativeKeyStore {
         ctx: &Ctx,
     ) -> Result<KeyMaterial, KeyStoreError> {
         let env = require_env(ctx)?;
-        let sealer = select_native_kek(config, &env, ctx.clock()).await?;
-        Ok(self.with_sealers(KeyProtection::new(sealer), ctx))
+        let protection = match config {
+            Some(KekConfig::SecretFile { path }) if path.is_absolute() => {
+                let source = SecretFileKek::new(path);
+                source
+                    .load_with_previous_ids(&env, self.relative_file_ids().await?)
+                    .await?
+            }
+            _ => KeyProtection::new(select_native_kek(config, &env, ctx.clock()).await?),
+        };
+        Ok(self.with_sealers(protection, ctx))
+    }
+
+    async fn relative_file_ids(&self) -> Result<BTreeSet<String>, KeyStoreError> {
+        let mut ids = BTreeSet::new();
+        for name in [KeyId::CA, KeyId::SECRET_SIGNING, KeyId::SERVER_IDENTITY] {
+            let id = KeyId::new(name)?;
+            let Some(record) = self.records.stored_record(&id).await? else {
+                continue;
+            };
+            if let StoredPrivateKey::Sealed(blob) = record.private {
+                if blob
+                    .kek_id
+                    .strip_prefix("secret-file:")
+                    .is_some_and(|old_path| {
+                        !old_path.is_empty() && Path::new(old_path).is_relative()
+                    })
+                {
+                    ids.insert(blob.kek_id);
+                }
+            }
+        }
+        Ok(ids)
     }
 
     fn with_sealers(&self, sealers: KeyProtection, ctx: &Ctx) -> KeyMaterial {
@@ -332,9 +363,7 @@ pub async fn rotate_signing_key(
     config: Option<&KekConfig>,
     ctx: &Ctx,
 ) -> Result<KeysReport, KeyStoreError> {
-    use foundation_auth::keystore::{
-        record_aad, CreateOutcome, KeyKind, KeyRecord, StoredPrivateKey,
-    };
+    use foundation_auth::keystore::{record_aad, CreateOutcome, KeyKind, KeyRecord};
 
     let store = NativeKeyStore::new(state_dir);
     let material = store.open(config, ctx).await?;

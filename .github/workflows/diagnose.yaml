@@ -107,6 +107,7 @@ jobs:
           PY
 
       - name: Check producer cancellation on the integration tree
+        if: always()
         run: |
           cargo test --locked --profile uat -p foundation_core --test mod -- \
             durable::producer_outcomes::producer_tickets_are_consumed_or_cancelled --exact --nocapture
