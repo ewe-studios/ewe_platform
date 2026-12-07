@@ -904,7 +904,7 @@ The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870
 [Feature 19](features/19-unified-sandbox-command/feature.md) defines one command for host and guest roles. Implementation starts with the command dispatcher.
 ### Installer
 
-- The release build stages `agent_sandbox` and the `agent-sandbox` alias for four host targets.
+- The release build stages only `agent_sandbox` for each of the four host targets.
 - Linux targets are `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`.
 - The macOS target is `aarch64-apple-darwin`. The Windows client target is `x86_64-pc-windows-msvc`.
 - The Unix packages include static `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl` guests.
