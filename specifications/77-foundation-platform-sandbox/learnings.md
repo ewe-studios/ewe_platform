@@ -2328,3 +2328,8 @@ The child can close its input before the last write if an archive entry fails.
 The slave reads the child result before it reports the broken pipe.
 The common reaper can collect the child first. The session still requires the complete result.
 Other errors from the process wait still fail the operation.
+
+The signed libkrun runner can start an ext4 guest with host networking.
+The full image builder checks the host again before it starts its fill sandbox.
+On this Mac, that check can exceed the shared deadline while the direct library probe succeeds.
+[Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624)

@@ -1068,3 +1068,8 @@ The real Linux slave accepts a valid archive and writes the expected file.
 A malformed archive returns the child checksum error during the write.
 The slave shuts down with status zero and the test container is removed.
 [Child error](https://github.com/ewe-studios/ewe_platform/issues/1621) · [Child reaper](https://github.com/ewe-studios/ewe_platform/issues/1622) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)
+
+The Apple Silicon ext4 guest also receives an HTTP 200 response from the host loopback server.
+The full image build still has no passing result. Its latest runs time out during the host probe.
+The Linux image job remains queued. The native child checks above pass.
+[Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)
