@@ -436,15 +436,24 @@ pub struct KernelArgs {
 #[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
 #[derive(Debug, Subcommand)]
 enum KernelCommand {
-    /// Build a Kernelfile and publish a local tag.
+    /// Build a Kernelfile and export or tag verified kernels.
     Build {
         /// The recipe path.
         #[arg(short, long, default_value = "Kernelfile")]
         file: PathBuf,
-        /// The name to use in the Sandboxfile.
+        /// The optional name to use in the Sandboxfile.
         #[arg(long)]
-        tag: String,
-        /// The number of parallel make jobs.
+        tag: Option<String>,
+        /// Export both AMD64 and Arm64 kernels.
+        #[arg(long, conflicts_with_all = ["amd64", "arm64"])]
+        all: bool,
+        /// Export an AMD64 kernel.
+        #[arg(long, conflicts_with = "arm64")]
+        amd64: bool,
+        /// Export an Arm64 kernel.
+        #[arg(long)]
+        arm64: bool,
+        /// The number of parallel make jobs per architecture.
         #[arg(short = 'j', long)]
         jobs: Option<usize>,
     },
@@ -452,9 +461,20 @@ enum KernelCommand {
 
 #[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
 fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
-    use crate::native::artifacts::{kernelfile::KernelBuildOptions, ArtifactStore};
+    use crate::native::artifacts::{
+        kernelfile::{KernelBuildOptions, KernelTargets, PortableKernelBuildOptions},
+        ArtifactStore,
+    };
+    use crate::shared::spec::GuestArch;
 
-    let KernelCommand::Build { file, tag, jobs } = args.command;
+    let KernelCommand::Build {
+        file,
+        tag,
+        all,
+        amd64,
+        arm64,
+        jobs,
+    } = args.command;
     let host = match SandboxHost::from_ctx(&ctx) {
         Ok(host) => host,
         Err(error) => return failure(&error),
@@ -466,12 +486,34 @@ fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
     let jobs = jobs.unwrap_or_else(|| {
         std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
     });
+    let targets = match (all, amd64, arm64) {
+        (true, _, _) => KernelTargets::All,
+        (_, true, _) => KernelTargets::One(GuestArch::X86_64),
+        (_, _, true) => KernelTargets::One(GuestArch::Aarch64),
+        (_, _, _) => KernelTargets::Recipe,
+    };
     let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone());
     match block_on_future(async move {
+        if let (KernelTargets::Recipe, Some(tag)) = (targets, tag.as_ref()) {
+            return store
+                .build_kernel(
+                    &KernelBuildOptions {
+                        file,
+                        tag: tag.clone(),
+                        path,
+                        jobs,
+                    },
+                    &host,
+                )
+                .await
+                .map(|kernel| vec![kernel]);
+        }
         store
-            .build_kernel(
-                &KernelBuildOptions {
+            .build_portable_kernels(
+                &PortableKernelBuildOptions {
                     file,
+                    targets,
+                    output_dir: PathBuf::from("builds"),
                     tag,
                     path,
                     jobs,
@@ -480,8 +522,10 @@ fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
             )
             .await
     }) {
-        Ok((path, record)) => {
-            println!("{}  {}", record.kernel_sha256, path.display());
+        Ok(kernels) => {
+            for (path, record) in kernels {
+                println!("{}  {}", record.kernel_sha256, path.display());
+            }
             0
         }
         Err(error) => failure(&error),

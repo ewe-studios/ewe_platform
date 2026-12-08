@@ -131,3 +131,31 @@ Both source checks and both artifact checks pass. The build check verifies the k
 
 The `vmlinux` SHA-256 for this build is
 `f7b6b236a0d89b6135b70cd9b22852d5ee61a652638f550be7d56fad2190768a`.
+
+## Export portable kernels
+
+Run these commands on Linux from the `portable` directory.
+
+```sh
+cd examples/firecracker-sandbox-demo/kernel/portable
+agent_sandbox kernel build --all
+(cd builds/amd64 && sha256sum -c SHA256SUMS)
+(cd builds/arm64 && sha256sum -c SHA256SUMS)
+docker build -t sandbox-kernel-files .
+```
+
+Use `--amd64` or `--arm64` to export one target.
+Use one target flag per command.
+Use `--tag NAME` if the target also needs a local cache name.
+The old `--file FILE --tag NAME` command still publishes a local cache entry.
+
+Install GNU Compiler Collection (GCC), GNU Make, awk, bc, bison, flex, Python 3, and the Linux build headers.
+An AMD64 host also needs `aarch64-linux-gnu-gcc` for Arm64.
+An Arm64 host also needs `x86_64-linux-gnu-gcc` for AMD64.
+The recipe uses the same source and packet capture configuration for both targets.
+The Firecracker profile selects the checked configuration for each architecture.
+
+The files in `builds/amd64` and `builds/arm64` contain the kernel, the resolved configuration, and the build record.
+`SHA256SUMS` covers all three files.
+Copy the files to a compatible execution host or into a container image.
+Use a guest filesystem that matches the kernel architecture.

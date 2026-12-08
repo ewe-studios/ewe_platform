@@ -178,3 +178,62 @@ fn build_api_preserves_existing_tag_and_lock_on_checksum_conflict() {
     assert_eq!(std::fs::read(lock).expect("preserved lock"), prior);
     assert_eq!(std::fs::read_to_string(tag).expect("preserved tag"), SHA);
 }
+
+#[test]
+fn parses_target_neutral_and_target_specific_profiles() {
+    use foundation_sandbox::native::artifacts::kernelfile::KernelDriver;
+    use foundation_sandbox::shared::spec::GuestArch;
+
+    let portable =
+        Kernelfile::parse("FROM linux:6.1.155\nPROFILE firecracker").expect("portable profile");
+    assert_eq!(portable.driver, KernelDriver::Firecracker);
+    assert_eq!(portable.fixed_arch, None);
+
+    let arm =
+        Kernelfile::parse("FROM linux:6.12.62\nPROFILE libkrun/aarch64").expect("Arm64 profile");
+    assert_eq!(arm.driver, KernelDriver::Libkrun);
+    assert_eq!(arm.fixed_arch, Some(GuestArch::Aarch64));
+    assert_eq!(arm.source_version.as_deref(), Some("6.12.62"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn portable_api_rejects_fixed_profile_for_both_targets_before_publication() {
+    use foundation_sandbox::native::artifacts::kernelfile::{
+        KernelTargets, PortableKernelBuildOptions,
+    };
+    use foundation_sandbox::native::artifacts::ArtifactLimits;
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+
+    use super::support::{block_on, store};
+
+    let (store, directory) = store("kernel-wrong-target", ArtifactLimits::default());
+    let host = SandboxHost::native(HostConfig {
+        cache_dir: store.cache_dir().to_path_buf(),
+        ..HostConfig::default()
+    });
+    let file = directory.path().join("Kernelfile");
+    std::fs::write(&file, "FROM linux:6.1.155\nPROFILE firecracker/x86_64").expect("recipe");
+    let output_dir = directory.path().join("builds");
+    let previous = output_dir.join("amd64/vmlinux");
+    std::fs::create_dir_all(previous.parent().expect("output parent")).expect("previous output");
+    std::fs::write(&previous, b"existing kernel").expect("previous kernel");
+
+    let options = PortableKernelBuildOptions {
+        file: file.clone(),
+        targets: KernelTargets::All,
+        output_dir,
+        tag: None,
+        path: String::new(),
+        jobs: 1,
+    };
+    let error = block_on(store.build_portable_kernels(&options, &host))
+        .expect_err("fixed profile cannot build both targets");
+    assert!(error.to_string().contains("arm64"), "{error}");
+    assert!(!file.with_extension("lock").exists());
+    assert!(!options.output_dir.join("arm64").exists());
+    assert_eq!(
+        std::fs::read(&previous).expect("previous kernel"),
+        b"existing kernel"
+    );
+}

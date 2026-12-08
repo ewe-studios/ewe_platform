@@ -6,8 +6,10 @@ jobs=$1
 expected_version=$2
 unpacked_limit=$3
 entry_limit=$4
-shift 4
-for tool in awk bc bison flex gcc make python3 readelf; do
+driver=$5
+arch=$6
+shift 6
+for tool in awk bc bison flex gcc make python3; do
     command -v "$tool" >/dev/null || fail "Required program is missing [$tool]."
 done
 
@@ -37,7 +39,17 @@ sources=(source/*)
     fail 'The archive must contain one Linux source directory.'
 source_dir="$PWD/${sources[0]}"
 build_dir="$PWD/build"
-kernel_make=(make --no-print-directory -C "$source_dir" "O=$build_dir" ARCH=x86_64)
+case $arch in
+    x86_64) karch=x86_64; target=vmlinux; binary=vmlinux ;;
+    aarch64) karch=arm64; target=Image; binary=arch/arm64/boot/Image ;;
+    *) fail "Unsupported build architecture [$arch]." ;;
+esac
+cross=
+if [[ $(uname -m) != "$arch" ]]; then
+    cross="$arch-linux-gnu-"
+fi
+command -v "${cross}gcc" >/dev/null || fail "Required compiler is missing [${cross}gcc]."
+kernel_make=(make --no-print-directory -C "$source_dir" "O=$build_dir" "ARCH=$karch" "CROSS_COMPILE=$cross")
 version=$("${kernel_make[@]}" --silent kernelversion)
 [[ -n $version && ( -z $expected_version || $version == "$expected_version" ) ]] ||
     fail "Unexpected source version [$version]; expected [$expected_version]."
@@ -45,8 +57,14 @@ version=$("${kernel_make[@]}" --silent kernelversion)
 cp profile.config "$build_dir/.config"
 "$source_dir/scripts/config" --file "$build_dir/.config" \
     --set-str LOCALVERSION '' --disable LOCALVERSION_AUTO \
-    --enable PCI --enable VIRTIO_PCI --enable VIRTIO_MMIO_CMDLINE_DEVICES \
     --disable MODULES
+if [[ $driver == firecracker ]]; then
+    "$source_dir/scripts/config" --file "$build_dir/.config" \
+        --enable PCI --enable VIRTIO_PCI --enable VIRTIO_MMIO_CMDLINE_DEVICES
+    if [[ $arch == aarch64 ]]; then
+        "$source_dir/scripts/config" --file "$build_dir/.config" --enable EFI --enable EFI_STUB
+    fi
+fi
 
 # The same setting in a later fragment replaces an earlier request.
 parts=()
@@ -77,7 +95,7 @@ if (( ${#parts[@]} )); then
     done | awk -F '\t' '{ last[$2] = $0 } END { for (key in last) print last[key] }' > requested
 fi
 
-export KBUILD_BUILD_USER=ewe KBUILD_BUILD_HOST=firecracker
+export KBUILD_BUILD_USER=ewe KBUILD_BUILD_HOST="$driver"
 export KBUILD_BUILD_VERSION=1 KBUILD_BUILD_TIMESTAMP='Wed Oct 1 00:00:00 UTC 2025'
 "${kernel_make[@]}" olddefconfig
 
@@ -91,22 +109,56 @@ if [[ -f requested ]]; then
     done < requested
 fi
 
-for option in X86_64 KVM_GUEST BLK_DEV_INITRD RD_GZIP SERIAL_8250_CONSOLE \
-    DEVTMPFS DEVTMPFS_MOUNT EXT4_FS OVERLAY_FS TMPFS INET VIRTIO_BLK VIRTIO_NET \
-    VSOCKETS VIRTIO_VSOCKETS VIRTIO_MMIO VIRTIO_MMIO_CMDLINE_DEVICES VIRTIO_PCI; do
+required=(DEVTMPFS EXT4_FS OVERLAY_FS TMPFS VIRTIO_BLK VSOCKETS VIRTIO_VSOCKETS)
+if [[ $arch == x86_64 ]]; then
+    required+=(X86_64)
+else
+    required+=(ARM64 ARM64_4K_PAGES)
+fi
+if [[ $driver == firecracker ]]; then
+    required+=(BLK_DEV_INITRD RD_GZIP SERIAL_8250_CONSOLE DEVTMPFS_MOUNT INET VIRTIO_NET VIRTIO_MMIO VIRTIO_PCI)
+    if [[ $arch == x86_64 ]]; then
+        required+=(KVM_GUEST VIRTIO_MMIO_CMDLINE_DEVICES)
+    else
+        required+=(EFI_STUB)
+    fi
+else
+    required+=(VIRTIO_FS VIRTIO_MMIO)
+fi
+for option in "${required[@]}"; do
     grep -Fxq "CONFIG_$option=y" "$build_dir/.config" ||
         fail "The resolved configuration must build CONFIG_$option into the kernel."
 done
 
-"${kernel_make[@]}" -j "$jobs" vmlinux
-test -s "$build_dir/vmlinux" || fail 'The build did not produce vmlinux.'
-readelf --file-header "$build_dir/vmlinux" | awk '
-    /Machine:.*X86-64/ { machine = 1 }
-    /Class:.*ELF64/ { class = 1 }
-    END { exit !(machine && class) }
-' || fail 'The kernel must be an x86-64 ELF file.'
+"${kernel_make[@]}" -j "$jobs" "$target"
+test -s "$build_dir/$binary" || fail "The build did not produce $binary."
+python3 - "$build_dir/$binary" "$arch" "$driver" <<'PYTHON_FORMAT'
+import sys
+
+path, arch, driver = sys.argv[1:]
+with open(path, "rb") as image:
+    header = image.read(64)
+    if arch == "x86_64":
+        # ELF64, little endian, executable, x86-64.
+        if len(header) != 64 or header[:6] != b"\x7fELF\x02\x01" or header[16:20] != b"\x02\x00\x3e\x00":
+            raise SystemExit("Expected an AMD64 ELF executable.")
+    else:
+        # The Arm64 Linux boot protocol stores its magic in bytes 56 to 59.
+        if len(header) != 64 or header[56:60] != b"ARM\x64":
+            raise SystemExit("Expected an Arm64 Linux Image.")
+        if driver == "firecracker":
+            # Firecracker's Arm64 loader also needs an AArch64 PE header.
+            if header[:2] != b"MZ":
+                raise SystemExit("Firecracker Arm64 requires the EFI stub in Linux Image.")
+            image.seek(int.from_bytes(header[60:64], "little"))
+            if image.read(6) != b"PE\x00\x00\x64\xaa":
+                raise SystemExit("The EFI stub must identify an Arm64 PE image.")
+PYTHON_FORMAT
 "${kernel_make[@]}" --silent kernelrelease > output/kernel-release
-grep -Fxq "$version" output/kernel-release || fail 'The built kernel release does not match the source.'
-gcc -dumpfullversion > output/compiler
-mv "$build_dir/vmlinux" output/vmlinux
+release=$(<output/kernel-release)
+[[ $release == "$version" || $release == "$version"-* ]] ||
+    fail 'The built kernel release does not match the source.'
+printf '%s\n' "$version" > output/source-version
+"${cross}gcc" -dumpfullversion > output/compiler
+mv "$build_dir/$binary" "output/$target"
 cp "$build_dir/.config" output/resolved.config

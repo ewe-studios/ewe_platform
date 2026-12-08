@@ -15,8 +15,7 @@
 
 pub mod cpio;
 pub(crate) mod fetch;
-/// The recipe and cache for locally built Firecracker kernels.
-#[cfg(target_os = "linux")]
+/// Recipes and the verified cache for locally built virtual machine kernels.
 pub mod kernelfile;
 pub mod manifest;
 mod tarball;
@@ -563,8 +562,9 @@ impl ArtifactStore {
         if name == "default" || name == pinned.name {
             return self.firecracker_kernel(arch).await.map(|path| (path, None));
         }
-        #[cfg(target_os = "linux")]
-        if let Some((path, record)) = self.read_local_kernel(name, arch)? {
+        if let Some((path, record)) =
+            self.named_kernel(name, kernelfile::KernelDriver::Firecracker, arch)?
+        {
             return Ok((path, Some(record.kernel_sha256)));
         }
         Err(SandboxError::BinaryNotFound {
