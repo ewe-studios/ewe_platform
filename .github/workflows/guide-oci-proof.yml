@@ -1,4 +1,4 @@
-name: Verify a Sandboxfile OCI base
+name: Verify a Sandboxfile Docker base
 on: [push]
 permissions:
   contents: read
@@ -46,9 +46,10 @@ jobs:
           cli=$(command -v agent_sandbox)
 
           cd "$build"
+          docker pull alpine:3.22
           mkdir context
           cat >context/Sandboxfile <<'SANDBOXFILE'
-          FROM oci:docker.io/library/alpine:3.22
+          FROM docker:alpine:3.22
           KERNEL firecracker-kernel-x86_64
           CMD ["/bin/sh"]
           SANDBOXFILE
