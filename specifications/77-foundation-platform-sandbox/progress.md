@@ -1079,8 +1079,12 @@ The Linux image job remains queued. The native child checks above pass.
 
 The guide branch restores the complete create argument declaration.
 It also corrects the example build profile, the proxy test borrow, and sandbox feature checks.
-The exact guide revision passes the local formatting check. Its hosted package audit is pending.
-[Initial audit](https://github.com/ewe-studios/ewe_platform/actions/runs/47905352403) · [Follow-up audit](https://github.com/ewe-studios/ewe_platform/actions/runs/47965106635)
+The exact guide command declaration passes the local formatting check.
+The local proxy, Cloudflare and Arm64 Firecracker lint checks pass.
+The local planner passes 19 tests. The published-port contract test passes.
+A command capture confirms that all six standalone WebAssembly examples select the development profile.
+The hosted package audit is still in progress.
+[Initial audit](https://github.com/ewe-studios/ewe_platform/actions/runs/47905352403) · [Current audit](https://github.com/ewe-studios/ewe_platform/actions/runs/47967201795)
 
 The resumed Apple Silicon builder passes its first two libkrun probes and commits the Alpine base image.
 The test stops during a four-gibibyte working disk copy so package verification can use the disk.
