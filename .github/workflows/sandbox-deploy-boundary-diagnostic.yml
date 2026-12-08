@@ -1,0 +1,18 @@
+name: Sandbox deployment command boundary
+on: [push]
+concurrency:
+  group: sandbox-deploy-boundary-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - run: cargo fmt --check -p foundation_sandbox
+      - run: cargo check --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --all-targets
+      - run: cargo test --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --test mod boundary::
+      - run: cargo test --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --test mod deploy::
