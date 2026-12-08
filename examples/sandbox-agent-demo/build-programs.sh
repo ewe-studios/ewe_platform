@@ -25,6 +25,15 @@ if [[ $(uname -m) != "$arch" ]]; then
         echo "Install the cross compiler $compiler before the build." >&2
         exit 1
     }
+    linker=$(command -v ld.lld) || {
+        echo 'Install the LLVM linker (ld.lld) before the build.' >&2
+        exit 1
+    }
+    tools=$(mktemp -d)
+    cross_linker="$tools/$arch-linux-gnu-ld.lld"
+    trap 'unlink "$cross_linker"; rmdir "$tools"' EXIT
+    ln -s "$linker" "$cross_linker"
+    export PATH="$tools:$PATH"
     compiler_var="CARGO_TARGET_${arch^^}_UNKNOWN_LINUX_GNU_LINKER"
     export "$compiler_var=$compiler"
 fi

@@ -622,7 +622,7 @@ jobs:
             --workdir /repo ewestudios/ewe-platform-ci:latest bash -s <<'BUILD'
           set -euo pipefail
           apt-get update
-          apt-get install -y --no-install-recommends bc bison flex libelf-dev libssl-dev
+          apt-get install -y --no-install-recommends bc bison cpio flex libelf-dev libssl-dev lld
           config="${CARGO_HOME:-$HOME/.cargo}/config.toml"
           mkdir -p "$(dirname "$config")"
           printf '\n[build]\ntarget-dir = "/tmp/ewe-target"\n' >> "$config"

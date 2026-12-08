@@ -28,10 +28,10 @@ install -m 0755 "$bundle/agent_demo_client" "$work/root/opt/agent-demo/client"
 install -m 0644 "$demo/Sandboxfile" "$work/Sandboxfile"
 install -m 0644 "$demo"/{image-marker,model_fixture.py,openrouter.json,service.json} "$work/payload"
 install -m 0755 "$demo/start-service.sh" "$work/payload"
-"$cli" image create --from-dir "$work/root" --size-mib 256 --tag agent-demo-base
+"$cli" image create --from-dir "$work/root" --size-mib 384 --tag agent-demo-base
 (
     cd "$work"
-    "$cli" image build --size-mib 256 .
+    "$cli" image build --size-mib 384 .
     cd builds
     shasum -a 256 -c guest.sha256
     mv -- guest.ext4 guest.json guest.sha256 "$bundle/"

@@ -47,7 +47,7 @@ docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" \
   -v "$cargo_target:$cargo_target" -w /repo \
   ewestudios/ewe-platform-ci:latest bash -ec '
     apt-get update
-    apt-get install -y bc bison flex gcc-aarch64-linux-gnu libelf-dev libssl-dev
+    apt-get install -y bc bison cpio flex gcc-aarch64-linux-gnu libelf-dev libssl-dev lld
     config="${CARGO_HOME:-$HOME/.cargo}/config.toml"
     mkdir -p "$(dirname "$config")"
     printf "\n[build]\ntarget-dir = \"%s\"\n" "$1" >> "$config"
