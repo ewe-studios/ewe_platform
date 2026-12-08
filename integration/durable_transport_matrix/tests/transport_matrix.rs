@@ -5,7 +5,7 @@
 //! steps on the embedded, HTTP, WebSocket and `ConnectRPC` drivers. It compares
 //! every driver with the model oracle first, then with the other drivers.
 
-#![cfg(unix)]
+#![cfg(all(unix, feature = "native-drivers"))]
 
 use durable_transport_matrix::{
     model_scenario, run_scenario, EmbeddedDriver, Environment, HttpDriver, RpcDriver, Scenario,

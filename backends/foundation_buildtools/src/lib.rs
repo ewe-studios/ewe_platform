@@ -6,11 +6,13 @@
 //! previously duplicated across `infrastructure/llama-bindings/build.rs`,
 //! `foundation_core/build.rs`, and `foundation_testbed`.
 
+mod action_roles;
 mod cranelift;
 mod emsdk;
 mod target;
 mod wasm;
 
+pub use action_roles::{emit_action_roles, emit_action_roles_with, resolve_roles};
 pub use cranelift::{
     is_cranelift_active, profile_codegen_backend, profile_from_out_dir, set_cranelift_cfg,
 };
