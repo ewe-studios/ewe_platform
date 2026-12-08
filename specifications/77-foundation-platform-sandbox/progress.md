@@ -1477,3 +1477,18 @@ After the first guest stops, the second port still returns `firecracker-second`.
 Both guests validate external domain lookup and HTTPS.
 Both run directories disappear, the container exits, and both host ports close.
 The logs are `/tmp/ewe-fc-docker-http.NW0uhQ/host.log` and `/tmp/ewe-fc-docker-http.NW0uhQ/container.log`.
+
+## Feature 24 named host slaves
+
+Linux can launch a new named host slave through the existing control plane.
+The control plane discovers names from authenticated external slaves.
+A name selects one exact route. A duplicate name cannot replace a route.
+The hosted test verifies duplicate requests, token mismatch, endpoint replacement, and control-plane restart.
+It also checks identifier-based execution, exit status, and owned process cleanup.
+[Hosted Linux verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48121319231).
+The Linux test uses private Unix sockets.
+Publish the operator examples with the first release that includes both workflows.
+The host command dispatcher awaits its operations on the executable runtime.
+The slave starts that runtime after process identifier 1 initialization and signal setup.
+The Linux process test sends several input chunks and checks the byte count after input ends.
+The command source check rejects direct future drives in the sandbox commands and runtime helpers.

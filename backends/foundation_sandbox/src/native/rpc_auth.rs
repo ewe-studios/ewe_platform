@@ -1,0 +1,123 @@
+//! Authenticate native control and named guest calls.
+
+use std::sync::Arc;
+
+use foundation_connectrpc::shared::interceptor::{
+    Interceptor, StreamCall, StreamingClientFunc, StreamingHandlerFunc, UnaryCall, UnaryFunc,
+};
+use foundation_errstacks::ErrorTrace;
+use foundation_netio::shared::http::SimpleHeader;
+
+use crate::shared::error::{SandboxError, SandboxResult};
+use crate::shared::ids::{SlaveName, SLAVE_NAME_HEADER};
+use crate::shared::rpc::slave::procedure;
+use crate::shared::Secret;
+
+/// Refuses every call that does not carry the served token.
+#[derive(Clone)]
+pub(super) struct BearerAuth {
+    token: Secret,
+    name: Option<SlaveName>,
+    max_error_message: usize,
+}
+
+impl BearerAuth {
+    pub(super) fn new(token: Secret, max_error_message: usize) -> Self {
+        Self {
+            token,
+            name: None,
+            max_error_message,
+        }
+    }
+
+    #[cfg(all(target_os = "linux", feature = "slave"))]
+    pub(super) fn with_slave_name(mut self, name: SlaveName) -> Self {
+        self.name = Some(name);
+        self
+    }
+
+    /// The `Authorization` header of a call.
+    fn check(&self, ctx: &foundation_connectrpc::RpcCtx) -> SandboxResult<()> {
+        let header = ctx
+            .request
+            .headers
+            .get(&SimpleHeader::AUTHORIZATION)
+            .and_then(|values| values.first())
+            .map(String::as_str);
+        if !Secret::from_bearer(header).is_some_and(|provided| provided.ct_eq(&self.token)) {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        if let Some(name) = &self.name {
+            let expected = ctx
+                .request
+                .headers
+                .get(&SimpleHeader::custom(SLAVE_NAME_HEADER));
+            match expected.map(Vec::as_slice) {
+                Some([value]) if value == name.as_str() => {}
+                None if ctx.request.spec.procedure.trim_start_matches('/')
+                    == procedure::INFO.trim_start_matches('/') => {}
+                _ => return Err(SandboxError::Unauthorized.into()),
+            }
+        }
+        Ok(())
+    }
+
+    /// The error that a refused call returns.
+    fn error(&self) -> ErrorTrace<foundation_connectrpc::ConnectError> {
+        ErrorTrace::new(SandboxError::Unauthorized.to_connect(self.max_error_message))
+    }
+}
+
+impl Interceptor for BearerAuth {
+    fn wrap_unary(&self, next: UnaryFunc) -> UnaryFunc {
+        let this = self.clone();
+        Arc::new(move |ctx: foundation_connectrpc::RpcCtx, call: UnaryCall| {
+            let this = this.clone();
+            let next = next.clone();
+            Box::pin(async move {
+                this.check(&ctx).map_err(|_| this.error())?;
+                next(ctx, call).await
+            })
+        })
+    }
+
+    fn wrap_streaming_client(&self, next: StreamingClientFunc) -> StreamingClientFunc {
+        next
+    }
+
+    fn wrap_streaming_handler(&self, next: StreamingHandlerFunc) -> StreamingHandlerFunc {
+        let this = self.clone();
+        Arc::new(
+            move |ctx: foundation_connectrpc::RpcCtx, call: StreamCall| {
+                let this = this.clone();
+                let next = next.clone();
+                Box::pin(async move {
+                    this.check(&ctx).map_err(|_| this.error())?;
+                    next(ctx, call).await
+                })
+            },
+        )
+    }
+}
+
+/// Read a named slave credential from a bounded operator-supplied file.
+pub(super) fn read_slave_token(
+    fs: &dyn crate::shared::host::HostFs,
+    path: &std::path::Path,
+    limit: usize,
+) -> SandboxResult<Secret> {
+    let bytes = fs.read(path, limit)?;
+    let token = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|text| text.lines().next())
+        .map(str::trim);
+    token
+        .and_then(|value| Secret::from_bearer(Some(&format!("Bearer {value}"))))
+        .ok_or_else(|| {
+            SandboxError::InvalidSpec {
+                field: "token-file".to_string(),
+                reason: "the first line must contain a valid bearer credential".to_string(),
+            }
+            .into()
+        })
+}

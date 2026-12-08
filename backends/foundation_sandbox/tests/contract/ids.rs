@@ -103,3 +103,18 @@ fn container_id_shape() {
         "abc"
     );
 }
+
+/// WHY: The name is used in an authenticated request header.
+/// WHAT: An invalid host slave name is rejected on input and on the wire.
+#[test]
+fn host_slave_names_use_safe_header_characters() {
+    use foundation_sandbox::shared::ids::SlaveName;
+
+    let name: SlaveName = "build-agent_2".parse().expect("valid slave name");
+    assert_eq!(name.as_str(), "build-agent_2");
+    assert_eq!(serde_json::to_string(&name).unwrap(), "\"build-agent_2\"");
+    for invalid in ["", "agent/name", "name\r\n", ".hidden", "with space"] {
+        assert!(invalid.parse::<SlaveName>().is_err(), "{invalid:?}");
+        assert!(serde_json::from_value::<SlaveName>(serde_json::json!(invalid)).is_err());
+    }
+}

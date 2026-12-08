@@ -158,6 +158,7 @@ impl Provider for SandboxDeploymentProvider {
 /// identifier too.
 fn provider_id(driver: DriverId) -> ProviderId {
     match driver {
+        DriverId::Host => ProviderId::HostSandbox,
         DriverId::Libkrun => ProviderId::Libkrun,
         DriverId::Docker => ProviderId::DockerSandbox,
         DriverId::CloudflareContainer | DriverId::CloudflareDo => ProviderId::CloudflareContainer,
@@ -170,6 +171,7 @@ fn provider_id(driver: DriverId) -> ProviderId {
 /// The static name of one driver, for [`Provider::name`].
 fn driver_name(driver: DriverId) -> &'static str {
     match driver {
+        DriverId::Host => "host",
         DriverId::Firecracker => "firecracker",
         DriverId::Libkrun => "libkrun",
         DriverId::Docker => "docker",

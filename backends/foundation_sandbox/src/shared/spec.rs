@@ -184,7 +184,37 @@ pub struct SandboxSpec {
     pub ttl: Option<Duration>,
 }
 
+pub(crate) const HOST_SLAVE_NAME_LABEL: &str = "ewe.host-slave-name";
+
 impl SandboxSpec {
+    /// A request to launch a named process on the local Linux host.
+    #[must_use]
+    pub fn named_host(name: crate::shared::ids::SlaveName) -> Self {
+        let mut spec = Self::new(RootFs::Directory("/".into()));
+        spec.driver = Some(crate::shared::ids::DriverId::Host);
+        spec.workdir = "/".to_string();
+        spec.network = NetworkMode::Host;
+        spec.dns.clear();
+        spec.labels
+            .insert(HOST_SLAVE_NAME_LABEL.to_string(), name.into());
+        spec
+    }
+
+    /// Validated name for a host slave request or record.
+    ///
+    /// # Errors
+    /// Rejects a missing or invalid name.
+    pub fn host_slave_name(&self) -> SandboxResult<crate::shared::ids::SlaveName> {
+        self.labels
+            .get(HOST_SLAVE_NAME_LABEL)
+            .ok_or_else(|| SandboxError::InvalidSpec {
+                field: "name".to_string(),
+                reason: "the host driver requires a name".to_string(),
+            })?
+            .parse()
+            .map_err(Into::into)
+    }
+
     /// Selects the exact driver for this request.
     ///
     /// A missing target keeps the driver that the caller already selected.

@@ -104,10 +104,68 @@ hex_id!(
     "upload_id"
 );
 
+/// The request header that binds a call to a named slave.
+pub const SLAVE_NAME_HEADER: &str = "x-ewe-slave-name";
+
+/// A host slave name used by one control plane and by the slave protocol.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct SlaveName(String);
+
+impl SlaveName {
+    /// Returns the name as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for SlaveName {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl FromStr for SlaveName {
+    type Err = SandboxError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let mut bytes = value.bytes();
+        if value.len() > 63
+            || !bytes
+                .next()
+                .is_some_and(|byte| byte.is_ascii_alphanumeric())
+            || !bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        {
+            return Err(SandboxError::InvalidSpec {
+                field: "name".to_string(),
+                reason: "use 1 to 63 ASCII letters, digits, hyphens or underscores; start with a letter or digit".to_string(),
+            });
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+
+impl TryFrom<String> for SlaveName {
+    type Error = SandboxError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        value.parse()
+    }
+}
+
+impl From<SlaveName> for String {
+    fn from(value: SlaveName) -> Self {
+        value.0
+    }
+}
+
 /// The driver that runs a substrate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DriverId {
+    /// A named process on the native Linux host.
+    Host,
     /// The Firecracker microVM manager.
     Firecracker,
     /// The libkrun microVM library.
@@ -127,6 +185,7 @@ pub enum DriverId {
 impl fmt::Display for DriverId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
+            Self::Host => "host",
             Self::Firecracker => "firecracker",
             Self::Libkrun => "libkrun",
             Self::Docker => "docker",
@@ -144,6 +203,7 @@ impl FromStr for DriverId {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
+            "host" => Ok(Self::Host),
             "firecracker" => Ok(Self::Firecracker),
             "krun" | "libkrun" => Ok(Self::Libkrun),
             "docker" => Ok(Self::Docker),

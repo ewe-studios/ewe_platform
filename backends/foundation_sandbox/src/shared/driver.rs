@@ -213,6 +213,12 @@ pub struct SubstrateExit {
 
 /// The handle of one substrate.
 pub trait SubstrateHandle: Send + Sync + 'static {
+    /// The authenticated client of a driver-owned slave.
+    #[cfg(feature = "control")]
+    fn authenticated_slave(&self) -> Option<Arc<crate::shared::control::SlaveClient>> {
+        None
+    }
+
     /// Completes when the substrate stops by itself.
     fn exited(&self) -> BoxFuture<'_, SubstrateExit>;
 

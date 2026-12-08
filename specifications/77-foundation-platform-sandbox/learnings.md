@@ -2586,3 +2586,21 @@ Docker publishes the container relay ports on Dark Tower loopback.
 Each relay forwards to one Firecracker port on container loopback.
 The host checks both replies and the surviving reply before the example proceeds.
 A wait in the test harness controls when the checks finish. It preserves the HTTP response.
+
+## Feature 24 named host slave lifecycle
+
+A named slave's Unix socket stayed after a normal termination signal.
+The socket blocked a replacement process even after the original process exited.
+The slave now uses its normal shutdown path when it receives that signal.
+The control plane stops its owned slaves and detaches from independent slaves.
+Each named request carries the authenticated service name.
+[Named slave shutdown issue](https://github.com/ewe-studios/ewe_platform/issues/1675).
+The executable runtime starts after it selects the process role.
+The host and slave accept loops still use the synchronous native HTTP server.
+Their commands await completion while the accept loops run on background workers.
+The input reader holds at most one chunk until the asynchronous writer accepts it.
+When the command exits, it drops the writer without waiting for another input read.
+Tests that drive runtime work share the crate test pool.
+A separate pool per command test can leave parallel tests waiting for one another.
+The bytes-input fixture waits for the worker until its deadline, then checks the data and end marker.
+[Bytes input fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1683).
