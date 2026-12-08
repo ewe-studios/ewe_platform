@@ -18,3 +18,14 @@ The separate demonstration emulator still showed its application.
 See `jni-relocated.log` and `child-relocated.log` beside the earlier results.
 
 The owner approves the [implementation plan](plan.md). The Android worker starts implementation in this worktree.
+
+## Implementation
+
+The Gradle build creates the host archive and the interactive test application.
+The host archive uses published Dadb 2.0.0 and Okio 3.18.1.
+A wire check of the production helper reports separate shell streams and remote exit status 7.
+The same check transfers 131,072 exact bytes and installs and launches the test application.
+These checks use only the fixture's headless Android emulator.
+
+The Rust session, the two runtimes, and the screen adapter are in implementation verification.
+The Rust build waits for the shared Cargo target.
