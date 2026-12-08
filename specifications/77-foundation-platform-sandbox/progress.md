@@ -1465,3 +1465,15 @@ It verifies failed uploads, draft retry, and public digest checks with a test re
 The packaged AMD64 operator builds Linux 6.1.155-ewe-agent-firecracker.
 The guest reports that kernel release and runs the installed Sandboxfile program.
 [Packaged Firecracker kernel and program check](https://github.com/ewe-studios/ewe_platform/actions/runs/48101191551/job/147612523925)
+
+Dark Tower also runs the Python HTTP example inside the project Linux Docker container.
+This is separate from the native run and the two-agent service example.
+The container uses the verified `fffde84f5` build and gives Firecracker access to KVM and TUN.
+The guest services run Python only.
+Requests inside the container reach guest ports through Firecracker publishing.
+Requests from Dark Tower reach Docker host ports `18181` and `18182`.
+They return `firecracker-first` and `firecracker-second` respectively.
+After the first guest stops, the second port still returns `firecracker-second`.
+Both guests validate external domain lookup and HTTPS.
+Both run directories disappear, the container exits, and both host ports close.
+The logs are `/tmp/ewe-fc-docker-http.NW0uhQ/host.log` and `/tmp/ewe-fc-docker-http.NW0uhQ/container.log`.

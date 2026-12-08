@@ -2581,3 +2581,8 @@ A retry verifies an existing public release without replacing its assets.
 The generated Firecracker schema test finds its binary on the executable path.
 The other required Firecracker tests read the selected binary from the environment.
 Run both checks with the same pinned release.
+
+Docker publishes the container relay ports on Dark Tower loopback.
+Each relay forwards to one Firecracker port on container loopback.
+The host checks both replies and the surviving reply before the example proceeds.
+A wait in the test harness controls when the checks finish. It preserves the HTTP response.
