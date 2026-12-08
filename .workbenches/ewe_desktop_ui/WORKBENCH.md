@@ -17,10 +17,10 @@ Keep shared rendering across desktop, web, and mobile. Let applications select p
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
 | 01 | [Map the desktop platform and feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | 01-feature-map |
-
-| 02 | [Render hello](stories/01-render-hello/STORY.md) | story | 01 | 01–10 |
-| 03 | [Submit a greeting](stories/02-submit-greeting/STORY.md) | story | 02 | 01–10 |
-| 04 | [Browse an image gallery](stories/03-browse-image-gallery/STORY.md) | story | 02 | 01–10 |
+| 02 | [Research rendering and input](tasks/02-research-rendering-and-input/task.md) | task | 01 | 02-docs |
+| 03 | [Render hello](stories/01-render-hello/STORY.md) | story | 02 | 01–10 |
+| 04 | [Submit a greeting](stories/02-submit-greeting/STORY.md) | story | 03 | 01–10 |
+| 05 | [Browse an image gallery](stories/03-browse-image-gallery/STORY.md) | story | 03 | 01–10 |
 
 See [the goal](GOAL.md) and [release order](RELEASE.md).
 
@@ -53,7 +53,7 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 
 ## Current focus
 
-task-01
+[Research rendering and input](tasks/02-research-rendering-and-input/task.md).
 
 ## Notes
 

@@ -8,6 +8,7 @@
 | 02 | Fixed acceptance paths became stale | Specification checks | 2026-12-08 |
 | 03 | Story structure and executable evidence need separate checks | Story review | 2026-12-08 |
 | 04 | Desktop example evidence has limits | GPUI research | 2026-12-08 |
+| 05 | Acceptance driver research precedes implementation | Task 02 | 2026-12-08 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -47,3 +48,9 @@ The cookbook launch provides no measured zoom result. These records provide no a
 The owner discussed the evidence and specified stable receiver names and explicit command targets.
 The original discussion did not approve the recovered notes. The owner approved the five notes and three stories in a later message.
 The approval check matches the owner message in the session archive. Executable acceptance evidence remains pending.
+
+## 05. Acceptance driver research precedes implementation
+
+The uncommitted acceptance driver draft is paused.
+The [research task](tasks/02-research-rendering-and-input/task.md) tracks the source trace, existing tests, and raw host observations.
+The coordinator will discuss this evidence and the open questions with the owner before choosing an acceptance driver.

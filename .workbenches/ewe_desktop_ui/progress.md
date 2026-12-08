@@ -4,7 +4,7 @@ Updated 2026-12-08.
 
 ## Active unit
 
-task-01
+[Research rendering and input](tasks/02-research-rendering-and-input/task.md).
 
 ## Done
 
@@ -25,6 +25,9 @@ task-01
 
 ## Next
 
+- Review the rendering and input evidence with the owner before choosing an acceptance driver.
+- Reproduce the available browser and mobile observations. Record missing desktop translation and host checks.
+
 - Continue reviewing target conditions and trace the desktop entry points.
 - Map direct GPUI coverage on macOS, Linux, and Windows.
 - Confirm negative examples for hello and the gallery with the owner. Confirm the gallery rules for the first and last images.
@@ -36,6 +39,8 @@ task-01
 
 The three stories have feature records. They still need registered Rust acceptance tests and consumer demonstrations.
 The specification lock remains pending until the executable scenarios are ready.
+The uncommitted driver draft and its registrations are paused while the research task runs.
+Compilation and acceptance results for the draft remain unverified.
 
 ## Last check report
 
