@@ -106,3 +106,65 @@ Both callers use one installation operation.
 - Given both entry paths, when each checks the same host, then each reports the same result.
 - Given a failed capability check, when the task finishes, then the command reports the failure and returns a failure status.
 - Given a guest build, when the guest starts, then it serves commands without host installation dependencies.
+
+## Check sandbox drivers before the first guest boot
+
+Status: owner-approved.
+
+Expose driver diagnostics through the public sandbox library. The command selects drivers and prints each report.
+Accept `agent_sandbox doctor --driver=firecracker`, `--driver=libkrun`, and `--driver=all`.
+Keep existing doctor invocations working. Report platform or build limitations for explicitly requested drivers.
+A single-driver check returns failure when that driver is unavailable.
+The all-driver check reports each driver and succeeds when at least one is usable.
+
+On Linux, report access to the Kernel-based Virtual Machine (KVM) device and the network tunnel device at `/dev/net/tun`.
+Report whether the helper can create the required namespaces and attach a virtual Ethernet (TAP) interface.
+Report availability of the `unshare` command separately from permission to perform the required namespace operation.
+Use the existing driver probes and network helper. Release all temporary resources after the probe.
+Keep checks specific to the selected platform and driver.
+The macOS libkrun report checks the Apple host's requirements.
+Use one doctor command on the published Firecracker guide before its guest boot example.
+
+```gherkin
+Scenario: An operator checks a Linux Firecracker host
+  When the operator runs agent_sandbox doctor --driver=firecracker
+  Then the report shows virtualization access, tunnel device access, namespace creation, and TAP attachment separately
+  And the report identifies the failing requirement when access is denied
+
+Scenario: An operator checks all drivers
+  When the operator runs agent_sandbox doctor --driver=all
+  Then each driver receives a separate result
+  And an unavailable driver does not hide a working driver
+```
+
+Test individual selectors, all-driver selection, unsupported hosts, and denied device access.
+Verify the published command on Linux and the libkrun command on Apple Silicon.
+
+### Run the released Firecracker sample
+
+Show the sample command directly after the Firecracker doctor command.
+Pipe the script to Bash with `curl -fsSL`.
+Load the sample from the stable sandbox release selected by the installer. Test the exact published command.
+The current sample requires AMD64 Linux and uses the installed binary to boot a real guest.
+Verify the guest prints `Hello from a Firecracker guest.` and the sample removes its temporary files.
+Ensure the documented sequence can find the installed binary in the current shell after first installation.
+
+### Keep the published guide aligned with the stable release
+
+Use the current supported command names and options from the latest stable sandbox release.
+Verify each published invocation against the binary that the default installer selects.
+Publish new syntax only after a stable binary supports it.
+When a release changes command syntax, update the site examples and its sample script together.
+Exercise the installation and Firecracker guide in order on a supported Linux host.
+Fail the guide check if the binary rejects a documented command or option.
+
+### Select release assets for the guide
+
+Publish both scripts as assets of each stable sandbox release from `master`.
+Provide stable project site addresses for the installer and the sample.
+Resolve the sandbox release by product tag and release status.
+Exclude drafts, prereleases, unrelated product releases, and tags outside the history of `master`.
+Serve the matching release assets through the stable entry points.
+Use the same release selection for the scripts, command checks, and default binary download.
+Keep explicit tag selection available for users who need a specific version.
+Test selection when a newer unrelated product release exists.

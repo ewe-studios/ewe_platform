@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr as _;
 use std::sync::Arc;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use foundation_context::Ctx;
 use foundation_core::valtron::{block_on_future, Stream as ValtronStream};
 use foundation_http::ShutdownSignal;
@@ -247,9 +247,23 @@ pub struct ServeArgs {
 /// `doctor`.
 #[derive(Debug, Args)]
 pub struct DoctorArgs {
+    /// Check one driver or both virtualization drivers.
+    #[arg(long, value_enum, conflicts_with = "driver_order")]
+    pub driver: Option<DoctorDriverArg>,
     /// The driver order, as a comma list.
     #[arg(long = "driver-order")]
     pub driver_order: Option<String>,
+}
+
+/// The virtualization drivers that doctor can check.
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum DoctorDriverArg {
+    /// Check Firecracker.
+    Firecracker,
+    /// Check libkrun.
+    Libkrun,
+    /// Check both Firecracker and libkrun.
+    All,
 }
 
 /// `image`: the local sandbox images.
@@ -658,6 +672,18 @@ fn stop_or_kill(
 
 /// `doctor`: report what each driver can do on this host.
 fn doctor_command(ctx: Ctx, args: DoctorArgs) -> i32 {
+    use crate::native::doctor::{diagnose, DoctorSelection};
+
+    if let Some(driver) = args.driver {
+        let selection = match driver {
+            DoctorDriverArg::Firecracker => DoctorSelection::Firecracker,
+            DoctorDriverArg::Libkrun => DoctorSelection::Libkrun,
+            DoctorDriverArg::All => DoctorSelection::All,
+        };
+        let reports = block_on_future(diagnose(ctx, selection, SandboxLimits::default()));
+        return print_doctor_reports(&reports);
+    }
+
     let order = match args.driver_order.as_deref().map(parse_driver_order) {
         Some(Err(error)) => return usage(&error),
         Some(Ok(order)) => Some(order),
@@ -672,8 +698,12 @@ fn doctor_command(ctx: Ctx, args: DoctorArgs) -> i32 {
         Ok(reports) => reports,
         Err(error) => return failure(&error),
     };
+    print_doctor_reports(&reports)
+}
+
+fn print_doctor_reports(reports: &[crate::shared::driver::HostReport]) -> i32 {
     let mut usable = false;
-    for report in &reports {
+    for report in reports {
         usable |= report.usable;
         println!(
             "{}: {}",

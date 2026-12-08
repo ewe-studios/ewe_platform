@@ -25,6 +25,10 @@ pub mod firecracker_network;
 #[cfg(feature = "docker")]
 pub mod docker;
 
+/// Diagnose native sandbox driver requirements.
+#[cfg(feature = "control")]
+pub mod doctor;
+
 /// The real host file system behind `HostFs`.
 pub mod host;
 

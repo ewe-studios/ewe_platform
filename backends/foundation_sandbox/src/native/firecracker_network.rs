@@ -1279,14 +1279,23 @@ pub fn run_cli(cli: HelperCli) -> i32 {
 fn probe_helper() -> std::io::Result<i32> {
     let config = GuestNetworkConfig::default();
     let mtu = u32::try_from(config.mtu).map_err(std::io::Error::other)?;
-    let (_packet, _interface) = open_network(&config.tap, mtu)?;
+    let (_packet, _interface) = open_network(&config.tap, mtu, |step| println!("{step}"))?;
     println!("Firecracker network namespace, device and packet socket are available");
     Ok(0)
 }
 
-fn open_network(tap: &str, mtu: u32) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
+pub(crate) const PROBE_NAMESPACE_OK: &str = "private namespaces verified";
+pub(crate) const PROBE_TAP_OK: &str = "TAP device verified";
+
+fn open_network(
+    tap: &str,
+    mtu: u32,
+    mut report: impl FnMut(&str),
+) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
     make_namespace().map_err(|error| step_context("make the private namespaces", &error))?;
+    report(PROBE_NAMESPACE_OK);
     create_tap(tap, mtu).map_err(|error| step_context("make the TAP device", &error))?;
+    report(PROBE_TAP_OK);
     let (packet, interface) =
         open_packet_socket(tap).map_err(|error| step_context("open the packet socket", &error))?;
     // SAFETY: the successful open gives this process the descriptor.
@@ -1338,7 +1347,7 @@ fn helper_main(parsed: HelperArgs) -> std::io::Result<i32> {
             "the control plane died before the helper started",
         ));
     }
-    let (packet, interface) = open_network(&parsed.tap, parsed.mtu)?;
+    let (packet, interface) = open_network(&parsed.tap, parsed.mtu, |_| {})?;
     // SAFETY: descriptor 3 is the frame channel that the control plane passed.
     let frames = unsafe { UnixDatagram::from_raw_fd(FRAME_DESCRIPTOR) };
     frames

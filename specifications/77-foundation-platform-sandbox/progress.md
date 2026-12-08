@@ -1060,3 +1060,11 @@ Both hosted local Worker harnesses pass on the corrected response encoding.
 The local runtime still skips the cases in issues #1526 and #1528.
 The separate deployed check proves the stream deadline and guest process removal.
 [Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+## Driver checks for the released sample
+
+The sandbox command accepts an explicit Firecracker or libkrun check.
+An operator can check both drivers with `doctor --driver=all`.
+The existing `--driver-order` option remains available.
+The packaged sample runs a guest command with the default verified artifacts.
+The published guide waits for a stable sandbox release with this command.

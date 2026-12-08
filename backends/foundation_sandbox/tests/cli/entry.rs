@@ -26,6 +26,52 @@ fn help_lists_the_host_commands() {
 }
 
 #[test]
+fn doctor_accepts_driver_selection_and_preserves_driver_order() {
+    let help = invoke(UNIFIED, &["doctor", "--help"]);
+    assert!(help.status.success(), "{help:?}");
+    let help = String::from_utf8_lossy(&help.stdout);
+    for text in [
+        "--driver ",
+        "--driver-order",
+        "firecracker",
+        "libkrun",
+        "all",
+    ] {
+        assert!(help.contains(text), "{help}");
+    }
+
+    let conflict = invoke(
+        UNIFIED,
+        &["doctor", "--driver=all", "--driver-order", "libkrun"],
+    );
+    assert_eq!(conflict.status.code(), Some(2), "{conflict:?}");
+
+    let legacy = invoke(UNIFIED, &["doctor", "--driver-order", "invalid-driver"]);
+    assert_eq!(legacy.status.code(), Some(64), "{legacy:?}");
+}
+
+#[cfg(not(all(target_os = "linux", feature = "firecracker")))]
+#[test]
+fn doctor_reports_firecracker_unavailable_and_still_checks_libkrun() {
+    let firecracker = invoke(UNIFIED, &["doctor", "--driver=firecracker"]);
+    assert_eq!(firecracker.status.code(), Some(1), "{firecracker:?}");
+    let report = String::from_utf8_lossy(&firecracker.stdout);
+    assert!(report.contains("firecracker: not usable"), "{report}");
+    assert!(
+        report.contains("Firecracker requires a Linux build"),
+        "{report}"
+    );
+    assert!(!report.contains("libkrun:"), "{report}");
+
+    let all = invoke(UNIFIED, &["doctor", "--driver=all"]);
+    let report = String::from_utf8_lossy(&all.stdout);
+    assert!(report.contains("firecracker: not usable"), "{report}");
+    assert!(report.contains("libkrun:"), "{report}");
+    let libkrun_ok = report.lines().any(|line| line == "libkrun: ok");
+    assert_eq!(all.status.success(), libkrun_ok, "{report}");
+}
+
+#[test]
 fn command_preserves_remote_usage_errors() {
     let output = invoke(UNIFIED, &["list", "--connect", "bad-address"]);
     assert_eq!(output.status.code(), Some(64), "{output:?}");

@@ -120,6 +120,10 @@ binary="$stage/check/$name/agent_sandbox$ext"
 test "$(find "$stage/check/$name" -type f -print)" = "$binary"
 "$binary" --help
 "$binary" install --help
+"$binary" doctor --help > "$stage/doctor-help.log"
+for flag in --driver --driver-order firecracker libkrun all; do
+    grep -F -- "$flag" "$stage/doctor-help.log"
+done
 if [[ "$target" == *-linux-gnu ]]; then
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
@@ -152,6 +156,11 @@ if [[ "$target" == *-linux-gnu ]]; then
     grep -F 'ok: firecracker_version:' "$stage/check.log"
 elif [[ "$target" == aarch64-apple-darwin ]]; then
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
+    if "$binary" doctor --driver=firecracker > "$stage/doctor-firecracker.log" 2>&1; then
+        echo "Expected the macOS package to report Firecracker unavailable." >&2
+        exit 1
+    fi
+    grep -F 'Firecracker requires a Linux build' "$stage/doctor-firecracker.log"
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
     for attempt in 1 2; do
         if "$binary" install > "$stage/install.log" 2>&1; then
@@ -168,6 +177,11 @@ elif [[ "$target" == aarch64-apple-darwin ]]; then
             grep -F 'verified Linux' "$stage/install.log"
         fi
     done
+    if ! "$binary" doctor --driver=libkrun > "$stage/doctor-krun.log" 2>&1; then
+        grep -F 'sysctl kern.hv_support is not 1' "$stage/doctor-krun.log"
+    fi
+    cat "$stage/doctor-krun.log"
+    grep -F '  libkrun: ok' "$stage/doctor-krun.log"
 elif [[ "$target" == *-windows-msvc ]]; then
     if "$binary" install --check > "$stage/install.log" 2>&1; then
         echo "Expected the Windows client to report a missing execution host." >&2

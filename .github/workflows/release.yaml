@@ -21,6 +21,10 @@ on:
       - "ewe_platform-v*"
   workflow_dispatch:
     inputs:
+      sandbox_only:
+        description: Build and verify only the sandbox packages
+        type: boolean
+        default: false
       packages:
         description: Bin packages to build (space separated)
         type: string
@@ -51,7 +55,7 @@ env:
 
 jobs:
   image:
-    if: github.event_name != 'workflow_dispatch' || inputs.verification_image == ''
+    if: ${{ !inputs.sandbox_only && (github.event_name != 'workflow_dispatch' || inputs.verification_image == '') }}
     name: CI image
     uses: ./.github/workflows/platform-images.yaml
     with:
@@ -61,7 +65,7 @@ jobs:
 
   image-cuda:
     name: CI image (cuda)
-    if: inputs.cuda == true && inputs.verification_image == ''
+    if: inputs.cuda == true && !inputs.sandbox_only && inputs.verification_image == ''
     uses: ./.github/workflows/platform-images.yaml
     with:
       config: ci/ewe-platform-image/config.toml
@@ -226,6 +230,58 @@ jobs:
         id: build
         shell: bash
         run: bash ci/package_sandbox.sh "$GITHUB_REF_NAME"
+      - name: Check the packaged Firecracker doctor and sample
+        if: matrix.runner == 'ubuntu-latest'
+        shell: bash
+        env:
+          SANDBOX_PACKAGE: ${{ steps.build.outputs.name }}
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
+          if [[ ! -e /dev/net/tun ]]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod a+rw /dev/net/tun
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare -Urn true
+          proof="$RUNNER_TEMP/sandbox-release-proof"
+          mkdir -p "$proof"
+          tar -xzf "dist/$SANDBOX_PACKAGE.tar.gz" -C "$proof"
+          export PATH="$proof/$SANDBOX_PACKAGE:$PATH"
+          export EWE_SANDBOX_CACHE_DIR="$proof/cache"
+          export EWE_SANDBOX_STATE_DIR="$proof/state"
+          agent_sandbox install --driver firecracker
+          sudo chmod 000 /dev/net/tun
+          trap 'sudo chmod a+rw /dev/net/tun' EXIT
+          if agent_sandbox doctor --driver=firecracker > "$proof/denied.log" 2>&1; then
+            echo "Expected doctor to report the denied network device." >&2
+            exit 1
+          fi
+          cat "$proof/denied.log"
+          grep -F '  tun: failed ' "$proof/denied.log"
+          grep -F '  namespace: ok ' "$proof/denied.log"
+          grep -F '  tap: failed ' "$proof/denied.log"
+          sudo chmod a+rw /dev/net/tun
+          trap - EXIT
+          agent_sandbox doctor --driver=firecracker | tee "$proof/firecracker.log"
+          for check in kvm tun unshare namespace tap; do
+            grep -F "  $check: ok " "$proof/firecracker.log"
+          done
+          agent_sandbox doctor --driver=all | tee "$proof/all.log"
+          grep -F 'firecracker: ok' "$proof/all.log"
+          grep -E '^krun:|^libkrun:' "$proof/all.log"
+          mkdir "$proof/sample-tmp"
+          reply=$(TMPDIR="$proof/sample-tmp" bash < scripts/sandbox/run-firecracker-sample.sh)
+          printf '%s\n' "$reply"
+          test "$reply" = 'Hello from a Firecracker guest.'
+          test -z "$(find "$proof/sample-tmp" -mindepth 1 -print -quit)"
+          test -z "$(find "$proof/state" -maxdepth 1 -name 'doctor-*' -print -quit)"
+
       - name: Upload the sandbox package
         uses: actions/upload-artifact@v7
         with:

@@ -2284,3 +2284,12 @@ The Worker returns HTTP 404 after deletion. Both cloud inventory checks find no 
 The hosted Worker suite reproduces the local checks with the pinned Wrangler.
 Its runner reports the local container routing and state retention limits separately.
 [Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+## Report separate Firecracker requirements
+
+The older stable sandbox package only accepts `doctor --driver-order`.
+The package build checks the explicit driver selectors on the new binary.
+The Linux network helper records when the namespace and TAP steps complete.
+A restricted tunnel device can prevent TAP after namespace creation succeeds.
+The `unshare` utility is separate from the kernel operation used by the helper.
+The sample runs the installed command and keeps its state in a temporary directory.
