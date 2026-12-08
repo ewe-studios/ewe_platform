@@ -1,2 +1,6 @@
-FROM image:agent-demo-base
-ADD payload /opt/agent-demo
+FROM docker:ewe-sandbox-agent-demo:base
+ADD image-marker /opt/agent-demo/image-marker
+ADD model_fixture.py /opt/agent-demo/model_fixture.py
+ADD openrouter.json /opt/agent-demo/openrouter.json
+ADD service.json /opt/agent-demo/service.json
+ADD --mode 0755 start-service.sh /opt/agent-demo/start-service.sh

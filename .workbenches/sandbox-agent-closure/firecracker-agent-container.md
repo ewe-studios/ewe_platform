@@ -46,6 +46,28 @@ The Linux container builds the files. The native driver runs the two agent servi
 9. Run the Connect client through `agent_sandbox exec` against each guest's loopback service.
 10. Use the generated agent service types and consume chat events as a stream.
 
+### Short reader example
+
+Status: owner approved this revision on 2026-12-09.
+
+The reader starts in `examples/sandbox-agent-demo` on Linux with Firecracker.
+The directory has one Kernelfile, one Sandboxfile, one Dockerfile, and one build script.
+The Dockerfile builds the Ubuntu base and installs Python and certificate authorities.
+It compiles the agent service and client when matching release assets are unavailable.
+Its tools stage supplies a matching Linux sandbox operator and guest executable.
+A compatible installed operator can also supply the sandbox command.
+
+The script builds the Docker base, then invokes the kernel and image build commands.
+The Sandboxfile consumes the local Docker image and adds the demo files.
+The image export is `builds/guest.ext4`. The kernel goes in the matching architecture directory.
+The guide shows how to boot both files and run one service command.
+The guide identifies the model endpoint as a local fixture.
+
+Keep the two-service acceptance, kernel and image identity checks, and cleanup in the continuous integration directory.
+Keep the existing libkrun build and boot coverage there.
+Update the hosted release check to read the example Kernelfile from its new location.
+Run the reader build and the separate two-guest acceptance from the same files on Dark Tower.
+
 ### Library changes
 
 - Fix [#1633](https://github.com/ewe-studios/ewe_platform/issues/1633). Libkrun currently ignores an explicit kernel.

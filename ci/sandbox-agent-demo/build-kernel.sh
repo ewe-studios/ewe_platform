@@ -32,13 +32,15 @@ if [[ -e "$out/$output" ]]; then
 fi
 recipe=$(mktemp -d "$out/kernel-build.XXXXXX")
 trap 'rm -rf -- "$recipe"' EXIT
-cp "$demo/kernels/$driver/"{Kernelfile,demo.config} "$recipe/"
+kernel_recipe="$demo/kernels/$driver"
+if [[ $driver == firecracker ]]; then kernel_recipe="$repo/examples/sandbox-agent-demo"; fi
+cp "$kernel_recipe/"{Kernelfile,demo.config} "$recipe/"
 (
     cd "$recipe"
     "$out/host/agent_sandbox" kernel build "--$output"
 )
 (
     cd "$recipe/builds/$output"
-    shasum -a 256 -c SHA256SUMS
+    sha256sum -c SHA256SUMS
 )
 mv -- "$recipe/builds/$output" "$out/$output"
