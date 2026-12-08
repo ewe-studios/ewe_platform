@@ -14,12 +14,11 @@ use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
     port_error_from_text, CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm,
-    DoRecordStore, DoStorage, SandboxIndex, ServiceBinding,
+    DoRecordStore, DoStorage, SandboxIndex,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::ids::SandboxId;
 use crate::shared::{BoxByteStream, BoxFuture};
 
 /// The record writer of a Worker Durable Object.
@@ -233,17 +232,48 @@ impl ContainerApi for WorkerContainer {
         let Some(container) = self.container() else {
             return Err(SandboxError::HostNotConfigured.into());
         };
-        let mut startup = worker::ContainerStartupOptions::new();
-        let entrypoint: Vec<&str> = options.entrypoint.iter().map(String::as_str).collect();
-        startup.set_entrypoint(&entrypoint);
-        startup.enable_internet(options.enable_internet);
+        use worker::js_sys::{Array, Map, Object, Reflect};
+
+        let startup = Object::new();
+        let env = Map::new();
+        let set = |object: &Object, key: &str, value: &JsValue| -> SandboxResult<()> {
+            let written =
+                Reflect::set(object, &JsValue::from_str(key), value).map_err(|error| {
+                    worker_error("cloudflare container start options")(error.into())
+                })?;
+            if !written {
+                return Err(SandboxError::Io {
+                    op: "cloudflare container start options".into(),
+                    message: format!("could not set {key}"),
+                }
+                .into());
+            }
+            Ok(())
+        };
+        let entrypoint: Array = options
+            .entrypoint
+            .iter()
+            .map(|word| JsValue::from_str(word))
+            .collect();
+        set(&startup, "entrypoint", entrypoint.as_ref())?;
+        set(
+            &startup,
+            "enableInternet",
+            &JsValue::from_bool(options.enable_internet),
+        )?;
+        // The container API reads a record of environment entries.
         for (key, value) in &options.env {
-            startup.add_env(key, value);
+            env.set(&JsValue::from_str(key), &JsValue::from_str(value));
         }
-        container.start(Some(startup)).map_err(|error| {
+        let env = Object::from_entries(env.as_ref()).map_err(|error| {
+            worker_error("cloudflare container start environment")(error.into())
+        })?;
+        set(&startup, "env", env.as_ref())?;
+        let raw: &worker::worker_sys::Container = container.as_ref().unchecked_ref();
+        raw.start(startup.as_ref()).map_err(|error| {
             SandboxError::SubstrateApi {
                 status: 0,
-                message: error.to_string(),
+                message: describe_js(&error),
             }
             .into()
         })
@@ -305,55 +335,6 @@ impl ContainerApi for WorkerContainer {
                     port_error_from_text(&error.to_string(), self.max_error_message)
                 })?;
             worker_port_response(response, self.max_error_message)
-        }))
-    }
-}
-
-/// Calls a Durable Object by its sandbox identifier.
-pub struct WorkerServiceBinding {
-    env: SendWrapper<worker::Env>,
-    sandbox_header: &'static str,
-    max_error_message: usize,
-}
-
-impl WorkerServiceBinding {
-    /// Uses the Worker environment and the configured sandbox routing header.
-    #[must_use]
-    pub fn new(env: worker::Env, sandbox_header: &'static str, max_error_message: usize) -> Self {
-        Self {
-            env: SendWrapper::new(env),
-            sandbox_header,
-            max_error_message,
-        }
-    }
-}
-
-impl ServiceBinding for WorkerServiceBinding {
-    fn fetch(
-        &self,
-        binding: &str,
-        name: &SandboxId,
-        mut request: PortRequest,
-    ) -> BoxFuture<'_, Result<PortResponse, PortError>> {
-        request
-            .headers
-            .retain(|(key, _)| !key.eq_ignore_ascii_case(self.sandbox_header));
-        request
-            .headers
-            .push((self.sandbox_header.into(), name.to_string()));
-        let stub = self
-            .env
-            .durable_object(binding)
-            .and_then(|namespace| namespace.get_by_name(name.as_str()));
-        let limit = self.max_error_message;
-        Box::pin(SendWrapper::new(async move {
-            let stub = stub.map_err(|error| port_error_from_text(&error.to_string(), limit))?;
-            let request = worker_port_request("https://sandbox.rpc", request)?;
-            let response = stub
-                .fetch_with_request(request)
-                .await
-                .map_err(|error| port_error_from_text(&error.to_string(), limit))?;
-            worker_port_response(response, limit)
         }))
     }
 }

@@ -23,6 +23,7 @@ The GGUF file contains the model weights.
 [Issue #1276](https://github.com/ewe-studios/ewe_platform/issues/1276) tracks the local model implementation.
 Choose **Local model + container**. Send a prompt in its tab or use its `@sandbox-N` name in central chat.
 The sandbox streams a reply from SmolLM2-135M-Instruct on its central processing unit (CPU).
+The demo selects tokens deterministically and limits local replies to 64 tokens by default.
 The image verifies the model archive bytes during the build and includes the Apache 2.0 license.
 The pinned weights are the [Q4_K_M quantization](https://huggingface.co/unsloth/SmolLM2-135M-Instruct-GGUF/tree/9e6855bc4be717fca1ef21360a1db4b29d5c559a) of the [base model](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct).
 
@@ -70,9 +71,8 @@ The Cloudflare demo runs the agent and local model in the Durable Object's conta
 - A **Refresh** button that reads the index again. The page does not reload.
 - Six create buttons, one for each row of the deployment matrix. Each adds one
   sandbox and stores its deployment option and model path as labels of the
-  sandbox spec, so a tab keeps both when the list changes. The **Local model +
-  container** button is disabled until issue #1276 adds the in-container model
-  server.
+  sandbox spec, so a tab keeps both when the list changes. **Local model +
+  container** starts a sandbox that serves the pinned model.
 - A **sandboxes strip** below the create buttons. One card holds each sandbox.
   Each card has its own message box, so the user writes to that sandbox
   directly. The strip reads the index again after every create and every

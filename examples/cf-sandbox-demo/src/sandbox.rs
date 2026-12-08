@@ -555,7 +555,7 @@ async fn bounded_body(mut response: Response, max: usize) -> String {
 }
 
 /// Sends one request to a DO and returns its response.
-async fn forward(
+pub(crate) async fn forward(
     env: &Env,
     binding: &str,
     name: &str,
@@ -613,14 +613,18 @@ fn state_text(state: &foundation_sandbox::shared::control::SandboxState) -> Stri
         .unwrap_or_else(|| format!("{state:?}"))
 }
 
+/// A byte stream on the current Worker request.
+pub(crate) type WorkerBytes = Pin<Box<dyn Stream<Item = worker::Result<Vec<u8>>>>>;
+
 /// The Connect frames of one streamed response.
 ///
 /// The wire frame is `flags(1) | len(4, big endian) | payload(len)`. The codec
 /// is JSON, so each data frame is one JSON message. The end-stream frame
 /// (`flags & 0x02`) carries an optional error and is not a message.
 pub struct ConnectFrames {
-    inner: Pin<Box<worker::ByteStream>>,
+    inner: WorkerBytes,
     buffer: Vec<u8>,
+    max_frame_bytes: usize,
     ended: bool,
 }
 
@@ -633,11 +637,18 @@ impl ConnectFrames {
         let inner = response
             .stream()
             .map_err(|error| format!("the response stream: {error}"))?;
-        Ok(Self {
-            inner: Box::pin(inner),
+        Ok(Self::from_stream(Box::pin(inner)))
+    }
+
+    /// Decodes the framed bytes in a nested container response.
+    pub(crate) fn from_stream(inner: WorkerBytes) -> Self {
+        Self {
+            inner,
             buffer: Vec::new(),
+            max_frame_bytes: foundation_sandbox::shared::limits::SandboxLimits::default()
+                .max_message_bytes,
             ended: false,
-        })
+        }
     }
 }
 
@@ -654,6 +665,13 @@ impl Stream for ConnectFrames {
                     this.buffer[3],
                     this.buffer[4],
                 ]) as usize;
+                if length > this.max_frame_bytes {
+                    this.ended = true;
+                    return Poll::Ready(Some(Err(format!(
+                        "the Connect frame exceeds {} bytes",
+                        this.max_frame_bytes
+                    ))));
+                }
                 if this.buffer.len() >= 5 + length {
                     let flags = this.buffer[0];
                     let payload = this.buffer[5..5 + length].to_vec();
@@ -694,7 +712,7 @@ impl Stream for ConnectFrames {
             if this.ended {
                 return Poll::Ready(None);
             }
-            match Pin::new(&mut this.inner).poll_next(context) {
+            match this.inner.as_mut().poll_next(context) {
                 Poll::Ready(Some(Ok(chunk))) => this.buffer.extend_from_slice(&chunk),
                 Poll::Ready(Some(Err(error))) => {
                     this.ended = true;

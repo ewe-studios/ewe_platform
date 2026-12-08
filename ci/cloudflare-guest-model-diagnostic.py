@@ -45,7 +45,8 @@ def guest(method, data, mode="application/json", key=token):
                 if "error" in item:
                     raise RuntimeError(item["error"])
             elif "Head" in item:
-                assert item["Head"]["status"] == 200
+                if item["Head"]["status"] != 200:
+                    raise RuntimeError(item["Head"])
             else:
                 yield base64.b64decode(item["Chunk"]["data"])
 
@@ -64,12 +65,12 @@ for attempt in range(15):
         if attempt == 14:
             raise
         time.sleep(1)
-for attempt in range(40):
+for attempt in range(120):
     try:
         capability = json.loads(b"".join(guest("GetCapabilities", b"{}")))
         break
     except RuntimeError:
-        if attempt == 39:
+        if attempt == 119:
             raise
         time.sleep(1)
 assert capability["hostKind"] == "native", capability
@@ -84,13 +85,15 @@ for method, key, expected in [("GetCapabilities", "wrong", "unauthenticated"),
         assert expected in str(failure), failure
     else:
         raise RuntimeError("the guest service accepted a disallowed request")
-create = dict(name="model-proof", model="smollm2-135m-instruct", maxTokens=32)
+create = dict(name="model-proof", model="smollm2-135m-instruct", maxTokens=64, temperature=0.0)
 print(json.loads(b"".join(guest("CreateInstance", json.dumps(create).encode()))))
-data = dict(instance="model-proof", prompt="Say hello in one short sentence.")
+data = dict(instance="model-proof", prompt="What is the capital city of France? Reply in a short sentence.")
 result = b"".join(guest("ChatStream", frame(data), "application/connect+json"))
 events = list(frames(io.BytesIO(result)))
 chunks = [item["text"] for _, item in events if "text" in item and item["text"].strip()]
 assert len(chunks) >= 2, events
 assert any("done" in item for _, item in events), events
 assert events[-1] == (2, {}), events
-print("text:", "".join(chunks))
+text = "".join(chunks)
+assert "Paris" in text, events
+print("text:", text)

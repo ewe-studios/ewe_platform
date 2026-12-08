@@ -349,13 +349,13 @@ fi
 
 step "the page shows the six create rows"
 page="$(curl -sS "${URL}/")"
-if printf '%s' "${page}" | grep -q 'Workers AI + DO' \
-    && printf '%s' "${page}" | grep -q 'OpenRouter + DO' \
-    && printf '%s' "${page}" | grep -q 'Workers AI + container' \
-    && printf '%s' "${page}" | grep -q 'OpenRouter + container' \
-    && printf '%s' "${page}" | grep -q 'Worker only' \
-    && printf '%s' "${page}" | grep -q 'Local model + container' \
-    && ! printf '%s' "${page}" | grep -q 'id="create-container"[^>]*disabled'; then
+if grep -q 'Workers AI + DO' <<< "${page}" \
+    && grep -q 'OpenRouter + DO' <<< "${page}" \
+    && grep -q 'Workers AI + container' <<< "${page}" \
+    && grep -q 'OpenRouter + container' <<< "${page}" \
+    && grep -q 'Worker only' <<< "${page}" \
+    && grep -q 'Local model + container' <<< "${page}" \
+    && ! grep -q 'id="create-container"[^>]*disabled' <<< "${page}"; then
     pass "the page has all six create rows"
 else
     fail "the page is missing a row"
@@ -366,7 +366,7 @@ model_turn() {
     local endpoint=$1 prompt=$2 id=$3 result=$4
     local payload
     payload=$(python3 -c 'import json,sys; print(json.dumps({"prompt": sys.argv[1]}))' "${prompt}")
-    curl -fsSN --max-time 240 -X POST "${URL}/api/${endpoint}" \
+    curl --fail-with-body -sSN --max-time 240 -X POST "${URL}/api/${endpoint}" \
         -H 'content-type: application/json' --data-binary "${payload}" \
         --dump-header "${LOG_DIR}/${result}.headers" --output "${LOG_DIR}/${result}.ndjson" || return 1
     grep -Fqi "x-ewe-sandbox-id: ${id}" "${LOG_DIR}/${result}.headers" &&
@@ -380,22 +380,38 @@ import sys
 with open(sys.argv[1], encoding="utf-8") as stream:
     chunks = [json.loads(line)["text"] for line in stream if line.strip()]
 assert sum(bool(chunk.strip()) for chunk in chunks) >= 2, chunks
-print("".join(chunks))
+text = "".join(chunks)
+assert any(char.isalpha() for char in text), text
+print(text)
 PY
+}
+
+create_model_container() {
+    local output=$1 id attempt
+    for attempt in 1 2 3; do
+        if id=$(create_row local-gguf container "${output}") && [ -n "${id}" ]; then
+            printf '%s\n' "${id}"
+            return 0
+        fi
+        if [ "${attempt}" -lt 3 ]; then
+            sleep 5
+        fi
+    done
+    return 1
 }
 
 run_model_proof() {
     local first second code second_tab
     step "start two distinct sandbox containers that serve the local model"
-    first=$(create_row local-gguf container "${LOG_DIR}/first-create.ndjson") || return 1
-    second=$(create_row local-gguf container "${LOG_DIR}/second-create.ndjson") || return 1
+    first=$(create_model_container "${LOG_DIR}/first-create.ndjson") || return 1
+    second=$(create_model_container "${LOG_DIR}/second-create.ndjson") || return 1
     [ -n "${first}" ] && [ -n "${second}" ] && [ "${first}" != "${second}" ] || return 1
     pass "created ${first} and ${second}"
 
     step "stream text from the selected container"
-    model_turn "sandboxes/${first}/chat" "Write a short sentence about the sky." "${first}" first || return 1
+    model_turn "sandboxes/${first}/chat" "What is the capital city of France? Reply in a short sentence." "${first}" first || return 1
     second_tab=$(curl -fsS --max-time 30 "${URL}/api/sandboxes" | python3 -c         'import json,sys; print(next(tab["name"] for tab in json.load(sys.stdin)["sandboxes"] if tab["id"] == sys.argv[1]))' "${second}") || return 1
-    model_turn chat "@${second_tab} Write one short sentence about the sea." "${second}" second || return 1
+    model_turn chat "@${second_tab} Name three common colors." "${second}" second || return 1
     pass "both containers supplied model text in multiple chunks"
 
     step "reject public maintenance on the model container"
@@ -415,7 +431,7 @@ run_model_proof() {
         --data-binary '{"prompt":"Hello"}') || return 1
     [ "${code}" = 404 ] || return 1
     curl -fsS --max-time 30 "${URL}/api/sandboxes" | python3 -c         'import json,sys; assert [tab["id"] for tab in json.load(sys.stdin)["sandboxes"]] == [sys.argv[1]]' "${second}" || return 1
-    model_turn "sandboxes/${second}/chat" "Say hello in one short sentence." "${second}" after_stop || return 1
+    model_turn "sandboxes/${second}/chat" "Write one sentence about a cat." "${second}" after_stop || return 1
     curl -fsS --max-time 30 "${URL}/api/probe" >/dev/null || return 1
     pass "the second model and the Worker are still available"
 }

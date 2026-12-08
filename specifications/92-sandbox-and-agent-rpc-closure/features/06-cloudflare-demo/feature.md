@@ -44,7 +44,7 @@ The page is static HTML and WebAssembly (wasm) from `foundation_http::wasm`; no 
 
 **The count** comes from the sandbox index through `List`. It updates after each create and destroy. Two sandboxes are the case the local runtime cannot run (#1221), so the deployed demo proves it.
 
-**Two model paths, alternating by tab**, so the demo tests the two supported areas:
+**Remote model paths** use the provider settings in the table.
 
 | Tab | Model path | Configuration |
 |---|---|---|
@@ -62,7 +62,7 @@ The demo had a third path: a deterministic echo server in the sandbox container.
 | `wrangler.toml` | Container image, the three DO bindings, the AI binding, the route and a preview name suffix |
 | `mise.toml` | `deploy` (build and deploy the persistent `ewe-sandbox-demo`, print the URL), `test` (preview run with teardown), `destroy` (remove the Worker and its container) |
 | `test/live.sh` | The four steps, two more sandboxes, one turn per model path, then teardown |
-| `README.md` | What it shows, the two model paths, prerequisites and the secrets, the `mise run` commands, the URL, how to use each tab, the cost of one run, and the `wrangler dev` limit (#1221) |
+| `README.md` | What it shows, the model paths, prerequisites and the secrets, the `mise run` commands, the URL, how to use each tab, the cost of one run, and the `wrangler dev` limit (#1221) |
 
 `cd examples/cf-sandbox-demo && mise run deploy` is the whole redeploy. The README must let a reader who does not know the repository deploy and use the demo from that file alone.
 
@@ -111,7 +111,7 @@ and a model path, then calls `foundation_sandbox` and `foundation_ai`.
 | 3 | Container | Workers AI | The container runs `agent-slave` for `exec` and files. The model turn uses the catalog. |
 | 4 | Container | OpenRouter | The same container with the OpenRouter catalog. |
 | 5 | Worker only | Workers AI | The negative control: the agent runner lives in the Worker isolate with no durable state. It shows what breaks: loss on an isolate restart or a deploy, no per-sandbox serialization, no idle stop and count drift. |
-| 6 | Container | Local model | Disabled in the verified demo. Issue #1276 tracks the approved model service. |
+| 6 | Container | Local model | The native agent streams a turn from the pinned model through the selected container. |
 
 The Worker-only row exists to show the cost of no DO. It does not have a
 durable record, an idle alarm or a serialized per-sandbox history. The proof
@@ -169,12 +169,12 @@ over the `AiBinding` adapter. The host catalog gains the binding model at
 `workers-ai-binding` (`AGENT_RPC_BINDING_MODEL`), and the DO host and the Worker
 host share `build_catalog`, so both hosts reach it. This closes #1369.
 
-The six-row matrix is built and proven on the persistent demo
+The remote-provider rows run on the persistent demo
 `https://ewe-sandbox-demo.trinoxf.workers.dev`. The page offers one create button
 for each row. The proof in `progress.md` holds five chats (two DO, two container
 and one Worker), the evidence on both container rows, the typed
 `this sandbox has no container` answer on the DO and Worker-only rows, and a
-bounded log tail with no `exceededCpu`. The five rows are left running.
+bounded log tail with no `exceededCpu`.
 
 ## Approved container model extension
 
