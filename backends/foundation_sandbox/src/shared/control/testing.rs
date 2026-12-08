@@ -957,6 +957,7 @@ impl ScriptedSlave {
                 calls: Mutex::new(Vec::new()),
                 info_results: Mutex::new(VecDeque::new()),
                 default_info: Mutex::new(SlaveInfo {
+                    name: None,
                     slave_version: "test".to_string(),
                     arch: "x86_64".to_string(),
                     kernel: "test".to_string(),
