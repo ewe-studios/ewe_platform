@@ -795,6 +795,7 @@ dependencies = [
  "foundation_ai",
  "foundation_ai_agentrpc",
  "foundation_compact",
+ "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_deployment_cloudflare",

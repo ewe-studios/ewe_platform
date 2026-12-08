@@ -8,6 +8,7 @@
 /.dev.vars
 # The static program that `mise run build` copies into the image context.
 /agent_sandbox
+/ai_agentrpc
 # The preview configuration that `test/live.sh` writes.
 /wrangler.preview.toml
 # The logs of the local Worker.

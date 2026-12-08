@@ -184,8 +184,7 @@
         <button id="create-workers-ai" class="primary" type="button">Workers AI + container</button>
         <button id="create-openrouter" class="primary" type="button">OpenRouter + container</button>
         <button id="create-worker-local" class="primary" type="button">Worker only</button>
-        <button id="create-container" class="primary" type="button" disabled>Local model + container</button>
-        <span class="muted">Needs the in-container model server (<a href="https://github.com/ewe-studios/ewe_platform/issues/1276">#1276</a>)</span>
+        <button id="create-container" class="primary" type="button">Local model + container</button>
         <button id="destroy-all" class="danger" type="button">Destroy all</button>
       </div>
       <p class="status" id="status"></p>
@@ -204,12 +203,8 @@
 
     <footer>
       <p>
-        The two model paths are Cloudflare Workers AI through the Worker's
-        <code>AI</code> binding, and OpenRouter through a direct Worker fetch.
-        Each answer names its model path, service, address and protocol. The
-        Worker sends these values as response headers. A third path, an agent-rpc
-        container host that serves a GGUF file, arrives with issue
-        <a href="https://github.com/ewe-studios/ewe_platform/issues/1276">#1276</a>.
+        Choose Workers AI, OpenRouter, or the local model in a sandbox container.
+        Each answer identifies its model and service. This workspace and its sandbox list are shared.
       </p>
       <p class="muted">
         Local <code>wrangler dev</code> can run one container per Worker process
@@ -428,11 +423,10 @@
             createWorkersAi,
             createOpenRouter,
             createWorkerLocal,
+            createContainer,
           ]) {
             button.disabled = full;
           }
-          // The local model path is not built (#1276).
-          createContainer.disabled = true;
           renderStrip();
           renderTabs();
           renderPanels();
@@ -675,91 +669,94 @@
         section.append(head);
         section.append(metaNode(tabMeta(tab)));
 
-        // Evidence: four commands in this sandbox, and the identifiers from
-        // the index.
-        const evidenceOut = el("div", { className: "evidence" });
-        renderEvidence(evidenceOut, tab);
-        const runEvidence = el("button", { type: "button", className: "primary", textContent: "Run evidence" });
-        runEvidence.addEventListener("click", () => runEvidenceFor(tab, runEvidence, evidenceOut));
-        section.append(
-          el("div", { className: "block" }, [
-            el("h3", { textContent: "Evidence" }),
-            el("div", { className: "row" }, [runEvidence]),
-            evidenceOut,
-          ]),
-        );
+        if (tab.model_path !== "local-gguf") {
+          // Evidence: four commands in this sandbox, and the identifiers from
+          // the index.
+          const evidenceOut = el("div", { className: "evidence" });
+          renderEvidence(evidenceOut, tab);
+          const runEvidence = el("button", { type: "button", className: "primary", textContent: "Run evidence" });
+          runEvidence.addEventListener("click", () => runEvidenceFor(tab, runEvidence, evidenceOut));
+          section.append(
+            el("div", { className: "block" }, [
+              el("h3", { textContent: "Evidence" }),
+              el("div", { className: "row" }, [runEvidence]),
+              evidenceOut,
+            ]),
+          );
 
-        // Command console.
-        const command = el("input", { value: "uname -a" });
-        const run = el("button", { type: "button", className: "primary", textContent: "Run" });
-        const commandOut = el("pre", { className: "out" });
-        run.addEventListener("click", async () => {
-          run.disabled = true;
-          commandOut.textContent = "…";
-          try {
-            const response = await api(`/api/sandboxes/${tab.id}/exec`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ command: command.value }),
-            });
-            await readInto(response, commandOut);
-            setStatus(`${tab.name}: the command ended.`);
-          } catch (error) {
-            commandOut.textContent = `error: ${error.message}`;
-            setStatus(`${tab.name}: the command failed.`, false);
-          } finally {
-            run.disabled = false;
-          }
-        });
-        section.append(
-          el("div", { className: "block" }, [
-            el("h3", { textContent: "Command console" }),
-            el("div", { className: "row" }, [command, run]),
-            commandOut,
-          ]),
-        );
+          // Command console.
+          const command = el("input", { value: "uname -a" });
+          const run = el("button", { type: "button", className: "primary", textContent: "Run" });
+          const commandOut = el("pre", { className: "out" });
+          run.addEventListener("click", async () => {
+            run.disabled = true;
+            commandOut.textContent = "…";
+            try {
+              const response = await api(`/api/sandboxes/${tab.id}/exec`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ command: command.value }),
+              });
+              await readInto(response, commandOut);
+              setStatus(`${tab.name}: the command ended.`);
+            } catch (error) {
+              commandOut.textContent = `error: ${error.message}`;
+              setStatus(`${tab.name}: the command failed.`, false);
+            } finally {
+              run.disabled = false;
+            }
+          });
+          section.append(
+            el("div", { className: "block" }, [
+              el("h3", { textContent: "Command console" }),
+              el("div", { className: "row" }, [command, run]),
+              commandOut,
+            ]),
+          );
 
-        // File write and read.
-        const path = el("input", { value: "hello.txt" });
-        const content = el("textarea", { value: `hello from ${tab.name}` });
-        const write = el("button", { type: "button", className: "primary", textContent: "Write" });
-        const read = el("button", { type: "button", textContent: "Read" });
-        const fileOut = el("pre", { className: "out" });
-        write.addEventListener("click", async () => {
-          try {
-            const result = await json(`/api/sandboxes/${tab.id}/file`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ path: path.value, content: content.value }),
-            });
-            fileOut.textContent = `wrote ${result.written} bytes to ${result.path}`;
-            setStatus(`${tab.name}: the file write ended.`);
-          } catch (error) {
-            fileOut.textContent = `error: ${error.message}`;
-            setStatus(`${tab.name}: the file write failed.`, false);
-          }
-        });
-        read.addEventListener("click", async () => {
-          try {
-            const response = await api(
-              `/api/sandboxes/${tab.id}/file?path=${encodeURIComponent(path.value)}`,
-            );
-            await readInto(response, fileOut);
-            setStatus(`${tab.name}: the file read ended.`);
-          } catch (error) {
-            fileOut.textContent = `error: ${error.message}`;
-            setStatus(`${tab.name}: the file read failed.`, false);
-          }
-        });
-        section.append(
-          el("div", { className: "block" }, [
-            el("h3", { textContent: "File write and read" }),
-            el("div", { className: "row" }, [path]),
-            content,
-            el("div", { className: "row" }, [write, read]),
-            fileOut,
-          ]),
-        );
+          // File write and read.
+          const path = el("input", { value: "hello.txt" });
+          const content = el("textarea", { value: `hello from ${tab.name}` });
+          const write = el("button", { type: "button", className: "primary", textContent: "Write" });
+          const read = el("button", { type: "button", textContent: "Read" });
+          const fileOut = el("pre", { className: "out" });
+          write.addEventListener("click", async () => {
+            try {
+              const result = await json(`/api/sandboxes/${tab.id}/file`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ path: path.value, content: content.value }),
+              });
+              fileOut.textContent = `wrote ${result.written} bytes to ${result.path}`;
+              setStatus(`${tab.name}: the file write ended.`);
+            } catch (error) {
+              fileOut.textContent = `error: ${error.message}`;
+              setStatus(`${tab.name}: the file write failed.`, false);
+            }
+          });
+          read.addEventListener("click", async () => {
+            try {
+              const response = await api(
+                `/api/sandboxes/${tab.id}/file?path=${encodeURIComponent(path.value)}`,
+              );
+              await readInto(response, fileOut);
+              setStatus(`${tab.name}: the file read ended.`);
+            } catch (error) {
+              fileOut.textContent = `error: ${error.message}`;
+              setStatus(`${tab.name}: the file read failed.`, false);
+            }
+          });
+          section.append(
+            el("div", { className: "block" }, [
+              el("h3", { textContent: "File write and read" }),
+              el("div", { className: "row" }, [path]),
+              content,
+              el("div", { className: "row" }, [write, read]),
+              fileOut,
+            ]),
+          );
+
+        }
 
         // One agent turn on this tab's model path.
         const prompt = el("input", { value: "Say hello in one short sentence." });
@@ -923,8 +920,7 @@
       createWorkersAi.addEventListener("click", () => create("workers-ai", "container"));
       createOpenRouter.addEventListener("click", () => create("openrouter", "container"));
       createWorkerLocal.addEventListener("click", () => create("workers-ai", "worker-local"));
-      // The third create waits for the in-container model server (#1276). The
-      // button stays disabled until that path is built.
+      createContainer.addEventListener("click", () => create("local-gguf", "container"));
       destroyAll.addEventListener("click", async () => {
         destroyAll.disabled = true;
         try {

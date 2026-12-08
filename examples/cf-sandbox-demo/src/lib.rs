@@ -16,6 +16,8 @@ mod api;
 #[cfg(target_family = "wasm")]
 mod config;
 #[cfg(target_family = "wasm")]
+mod container_agent;
+#[cfg(target_family = "wasm")]
 mod do_agent;
 #[cfg(target_family = "wasm")]
 mod page;
