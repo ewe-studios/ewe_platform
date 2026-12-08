@@ -11,7 +11,7 @@ env:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
       - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev lld protobuf-compiler pkg-config
@@ -31,12 +31,21 @@ jobs:
             backends/foundation_sandbox/src/native/firecracker_network.rs; then
             exit 1
           fi
-      - name: Verify Linux CLI lifecycle, streaming, and cancellation
+      - name: Build the packaged Linux command and tests
+        run: |
+          cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox \
+            --no-default-features --features operator-cli,slave-cli,provider,testing --test mod --no-run
+      - name: Verify the Linux named lifecycle and streaming
+        run: |
+          timeout --preserve-status 150 cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox \
+            --no-default-features --features operator-cli,slave-cli,provider,testing --test mod \
+            named_linux_slaves_use_exact_routes_and_ownership -- --nocapture
+      - name: Verify the Linux CLI, cancellation, and standalone service
         shell: bash
         run: |
           features=operator-cli,slave-cli,provider,testing
-          for filter in named_linux_slaves_use_exact_routes_and_ownership cli:: control::drop:: control::exec:: contract boundary:: packaged_slave_runs_commands_and_declared_services; do
-            cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox \
+          for filter in cli:: control::drop:: control::exec:: contract boundary:: packaged_slave_runs_commands_and_declared_services; do
+            timeout --preserve-status 150 cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox \
               --no-default-features --features "$features" --test mod "$filter" -- --nocapture
           done
       - name: Check strict Linux Clippy
