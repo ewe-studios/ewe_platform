@@ -10,7 +10,8 @@ Defence Industries Association of Europe (ASD), the owner of the STE standard AS
 Status: **draft**, owner direction 2026-11-27. Features 08 and 09 plan the rename, the layering
 and the registrar supervision (2026-11-28).
 
-Features 00 to 06 and 10 are **complete** (2026-11-30). Feature 07 still needs the live Cloud Run demonstration.
+Features 00 to 06 and 10 are **complete** (2026-11-30).
+Feature 07 verifies two authenticated Cloud Run streams and cleanup (2026-12-09).
 Feature 08 separates the model service from sandbox control.
 Feature 09 verifies registrar supervision on the integration branch.
 The workstreams of the completed features live in
@@ -40,7 +41,7 @@ A feature of this spec is done when its issues are closed, not when its code com
 | 04 | [Live cloud resources with the cloud CLI](features/04-live-cloud-resources/feature.md) | Real AWS and GCP KMS resources, created and destroyed by the cloud CLI, for the gated proof (#984) |
 | 05 | [Remove the auth back edge from connectrpc](features/05-connectrpc-auth-layering/feature.md) | `foundation_connectrpc` no longer depends on `foundation_auth` (#1107, #756) |
 | 06 | [Cloudflare demo](features/06-cloudflare-demo/feature.md) | The sandbox and the agent RPC in one deployed application |
-| 07 | [Google Cloud Run demo](features/07-gcp-cloudrun-demo/feature.md) | Two slaves and a local master on Cloud Run |
+| 07 | [Google Cloud Run demo](features/07-gcp-cloudrun-demo/feature.md) | Two authenticated agent services stream separate model replies to one local client |
 | 08 | [`foundation_ai_agentrpc` and no models in the sandbox](features/08-ai-agentrpc-rename-and-layering/feature.md) | The rename, the end of decision D16, and the model code out of `foundation_sandbox` |
 | 09 | [Registrar supervision](features/09-registrar-supervision/feature.md) | Manifest version 2 with `services`, and the registrar that starts, probes, keeps and stops them |
 | 10 | [Record writes at the host boundary](features/10-host-boundary-record-writes/feature.md) | The create task defers record writes; the host flushes them (#1283) |

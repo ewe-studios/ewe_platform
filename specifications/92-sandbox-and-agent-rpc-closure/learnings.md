@@ -1092,3 +1092,19 @@ The registrar checks local processes on a separate schedule from its reports to 
 The host starts each service in a process group so shutdown reaches its child processes.
 The Linux compiler requires explicit raw pointers for the account lookup output.
 [Unix account lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1593).
+
+## Feature 07 Cloud Run ingress and streams
+
+Cloud Run checks the Google identity token in `X-Serverless-Authorization`.
+The native application checks a separate bearer token in `Authorization`.
+Use HTTP/2 without transport encryption only from the trusted Cloud Run ingress to the container.
+The application rejects missing tokens and tokens for the other service.
+The command-line identity-token mint first obtains an access token when it impersonates a service account.
+Grant the token creator role on the dedicated caller account.
+The identity-token-only role does not permit the access-token step.
+
+A permissive local model fixture accepted the native client's duplicated HTTP Host value.
+OpenRouter rejected the identical model request with status 400 when it contained the duplicate value.
+The request with a single authority returned status 200 and streamed data.
+The client preserves the prepared authority on initial and replayed requests.
+[Native server-sent events issue](https://github.com/ewe-studios/ewe_platform/issues/1682).

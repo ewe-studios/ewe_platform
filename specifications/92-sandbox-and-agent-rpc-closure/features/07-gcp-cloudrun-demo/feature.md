@@ -1,6 +1,6 @@
 ---
 feature: "Google Cloud Run demo: two agent services and a native client"
-status: "pending"
+status: "local and live acceptance verified"
 priority: "high"
 model: "sonnet"
 phase: "3"
@@ -91,3 +91,11 @@ This local check uses a local model fixture and does not need Google Cloud billi
 The deployment script uses Google Cloud CLI and checks ownership before cleanup.
 Use the owner-selected billed project for the live acceptance check.
 A live run verifies the two service URLs, both streams, authentication at both layers, and resource removal.
+
+## Verified outcome
+
+The native client sends a streamed turn to each protected service.
+Both live services return distinct OpenRouter answers.
+The check rejects missing ingress credentials and swapped application credentials.
+The run deletes the two services and its supporting resources.
+[Cloud Run verification record](../../progress.md#feature-07-two-agent-services-on-google-cloud-run).

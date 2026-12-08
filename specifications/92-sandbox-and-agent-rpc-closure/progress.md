@@ -1383,8 +1383,8 @@ documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
 | 06 Cloudflare demo | The six-row matrix is live; #1409 and #1221 record local-runtime limits |
 | 10 host-boundary record writes | The `RecordWriter` and `HostSpawn` seams are on master |
 
-Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
-(registrar supervision).
+At this checkpoint, features 07, 08, and 09 were open.
+See the later records for implementation and verification.
 
 ## Feature 13: a repeatable proof for the AWS and GCP KMS backends (2026-12-01)
 
@@ -1768,3 +1768,48 @@ It also passes the shared manifest tests, formatting, and Clippy with warnings t
 The supervisor tests cover startup, readiness, liveness restart, and reverse-order shutdown.
 The Linux host test checks the bounded log and reaps a real process that ignores termination.
 [Integration package proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48018919266/job/147314807793).
+
+## Feature 07 two agent services on Google Cloud Run
+
+The Cloud Run example deploys two private services from one native application image.
+Each service has its own model name, application token, agent instance, and stream.
+The manifest enables HTTP/2 behind the authenticated ingress.
+The application uses the shared authentication interceptor.
+The mise deploy, test, and destroy tasks resolve to the scripts used in the proof.
+The default native listener and its mutual Transport Layer Security mode remain available.
+
+The Linux check compiles all Agent Remote Procedure Call targets in the model-only feature set.
+Four manifest tests pass, including loopback startup and the ingress authentication cases.
+The two-container fixture rejects unauthenticated ingress and missing or incorrect service credentials.
+Amber and indigo return distinct streamed responses, and the fixture removes its temporary resources.
+[Linux manifest and container checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48114791028).
+
+The live proof uses the billed Key Management Service project `ewestudiosnigeria` in `us-central1`.
+The owner approved enabling the Cloud Run API, which stays enabled.
+The first deployment confirmed private ingress and authenticated agent creation.
+OpenRouter rejected the native client's duplicate HTTP Host value.
+The two services, three secrets, image repository, and two proof service accounts are absent.
+The correction preserves a single authority on initial and replayed requests.
+The Linux check verifies both native wire cases and builds the static AMD64 package.
+Package SHA-256 is `3793c81dc7e6d40818bd6420fe31e07ca021ec19f787900bc7edcb2adc7ed59e`.
+[Authority regression and package](https://github.com/ewe-studios/ewe_platform/actions/runs/48119530093).
+
+The corrected package streams `OpenRouter serves amber.` and `OpenRouter serves indigo.` with Mistral Small 3.2.
+Cloud Run rejects unauthenticated ingress, and each service rejects missing or incorrect application credentials.
+The client creates and destroys its agent instance on each service.
+
+| Service | Historical address |
+| --- | --- |
+| Amber | `https://ewe-demo-proof-848cae9720-amber-yvorswp5da-uc.a.run.app` |
+| Indigo | `https://ewe-demo-proof-848cae9720-indigo-yvorswp5da-uc.a.run.app` |
+
+Both addresses return HTTP 404 after teardown.
+The Google Cloud inventory confirms removal of the two services, three secrets, and the dedicated image repository.
+The two temporary service accounts are also absent.
+The integration candidate is `0cc37f8cd43371b913511d67dc0ed3fcbbd78669`.
+[Integrated candidate check](https://github.com/ewe-studios/ewe_platform/actions/runs/48123372014).
+
+On macOS, both packages pass their all-target checks and the four manifest tests pass.
+The wire fixtures pass their serial rerun and two default reruns.
+One default run can stall after the reconnect test fails.
+[macOS fixture follow-up](https://github.com/ewe-studios/ewe_platform/issues/1684).
