@@ -1,7 +1,7 @@
 //! Manifest parsing and validation against the spec 78 fixtures.
 //!
 //! The files in `tests/fixtures/manifest/` are byte-identical copies of the
-//! canonical spec 78 fixtures. `scripts/ci/manifest_contract.py --check-copies`
+//! canonical spec 78 fixtures. `foundation-ci manifest-contract --check-copies`
 //! holds the two copies together.
 
 use std::path::PathBuf;
@@ -104,11 +104,11 @@ fn marks_fixture_names_the_entry_version() {
 }
 
 #[test]
-fn version_two_is_unsupported() {
-    match parse("invalid/v3-version-2.json") {
+fn an_unknown_version_is_unsupported() {
+    match Manifest::parse(r#"{"manifest_version":3,"entries":[]}"#) {
         Err(InstallError::UnsupportedManifestVersion { found, supported }) => {
-            assert_eq!(found, 2);
-            assert_eq!(supported, 1);
+            assert_eq!(found, 3);
+            assert_eq!(supported, 2);
         }
         other => panic!("expected UnsupportedManifestVersion, got {other:?}"),
     }
@@ -218,4 +218,40 @@ fn a_manifest_over_the_limit_is_refused() {
         }
         other => panic!("expected ManifestTooLarge, got {other:?}"),
     }
+}
+
+#[test]
+fn reads_the_same_service_entry_from_toml_and_json() {
+    use foundation_infracore::manifest::ManifestFormat;
+
+    let toml = r#"
+        manifest_version = 2
+        [[entries]]
+        name = "model-server"
+        version = "1.0.0"
+        source.kind = "cargo"
+        source.crate = "foundation_ai_agentrpc"
+        deploy.kind = "none"
+        [[entries.services]]
+        name = "model-server"
+        command = ["/usr/local/bin/ai_agentrpc", "serve", "--manifest", "/etc/ewe/agent.json"]
+        readiness = {tcp = "127.0.0.1:7443", every = "250ms"}
+    "#;
+    let json = r#"{
+        "manifest_version": 2,
+        "entries": [{
+            "name": "model-server",
+            "version": "1.0.0",
+            "source": {"kind": "cargo", "crate": "foundation_ai_agentrpc"},
+            "deploy": {"kind": "none"},
+            "services": [{
+                "name": "model-server",
+                "command": ["/usr/local/bin/ai_agentrpc", "serve", "--manifest", "/etc/ewe/agent.json"],
+                "readiness": {"tcp": "127.0.0.1:7443", "every": "250ms"}
+            }]
+        }]
+    }"#;
+    let actual = Manifest::parse_with_format(toml, ManifestFormat::Toml).expect("TOML manifest");
+    assert_eq!(actual, Manifest::parse(json).expect("JSON manifest"));
+    assert_eq!(actual.entries[0].services.len(), 1);
 }

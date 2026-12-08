@@ -1,7 +1,7 @@
 //! Manifest view tests (spec 82 feature 01, T2).
 //!
 //! The canonical fixtures are the spec 78 copies in `tests/fixtures/manifest`;
-//! `scripts/ci/manifest_contract.py --check-copies` keeps them byte-identical.
+//! `foundation-ci manifest-contract --check-copies` keeps them byte-identical.
 
 mod support;
 
@@ -75,13 +75,13 @@ fn an_empty_manifest_registers_nothing() {
 
 #[test]
 fn an_unsupported_version_is_refused() {
-    let error = ManifestView::parse(&fixture("invalid/v3-version-2.json"))
-        .expect_err("version 2 is refused");
+    let error = ManifestView::parse(r#"{"manifest_version":3,"entries":[]}"#)
+        .expect_err("version 3 is refused");
     assert_eq!(
         error,
         RegistrarError::UnsupportedManifestVersion {
-            found: 2,
-            supported: 1
+            found: 3,
+            supported: 2
         }
     );
 }
@@ -154,4 +154,156 @@ fn an_unknown_protocol_is_refused() {
     .to_string();
     let error = ManifestView::parse(&text).expect_err("unknown protocol");
     assert!(error.to_string().contains("/proxy/protocol"));
+}
+
+#[test]
+fn service_manifest_loads_in_both_formats_and_prefers_toml() {
+    use foundation_infracore::manifest::ManifestFormat;
+
+    let json = r#"{
+        "manifest_version": 2,
+        "entries": [{
+            "name": "agents",
+            "version": "1.0",
+            "source": {"kind": "url"},
+            "deploy": {"kind": "none"},
+            "services": [{
+                "name": "models",
+                "command": ["/usr/local/bin/ai_agentrpc", "serve"],
+                "endpoints": [{"kind": "tcp", "address": "127.0.0.1:8080"}],
+                "readiness": {"tcp": "127.0.0.1:8080", "every": "250ms"}
+            }]
+        }]
+    }"#;
+    let toml = r#"
+        manifest_version = 2
+        [[entries]]
+        name = "agents"
+        version = "1.0"
+        source.kind = "url"
+        deploy.kind = "none"
+        [[entries.services]]
+        name = "models"
+        command = ["/usr/local/bin/ai_agentrpc", "serve"]
+        endpoints = [{kind = "tcp", address = "127.0.0.1:8080"}]
+        readiness = {tcp = "127.0.0.1:8080", every = "250ms"}
+    "#;
+    let expected = ManifestView::parse(json).expect("the JSON manifest parses");
+    let actual = ManifestView::parse_with_format(toml, ManifestFormat::Toml)
+        .expect("the TOML manifest parses");
+    assert_eq!(actual, expected);
+
+    let directory = tempfile::tempdir().expect("manifest directory");
+    let preferred = directory.path().join("manifest.toml");
+    let fallback = directory.path().join("manifest.json");
+    std::fs::write(&fallback, json).expect("write the fallback");
+    assert_eq!(
+        ManifestView::parse_file(&preferred, 4096).expect("read JSON"),
+        expected
+    );
+    std::fs::write(&fallback, "{}").expect("replace the fallback");
+    std::fs::write(&preferred, toml).expect("write the preferred file");
+    assert_eq!(
+        ManifestView::parse_file(&preferred, 4096).expect("read TOML"),
+        expected
+    );
+}
+
+#[test]
+fn service_manifest_reports_an_invalid_endpoint_at_its_path() {
+    let manifest = r#"
+        manifest_version = 2
+        [[entries]]
+        name = "agents"
+        version = "1.0"
+        source.kind = "url"
+        deploy.kind = "none"
+        [[entries.services]]
+        name = "models"
+        command = ["/usr/local/bin/ai_agentrpc", "serve"]
+        endpoints = [{kind = "udp", address = "127.0.0.1:8080"}]
+    "#;
+    let error = ManifestView::parse_with_format(
+        manifest,
+        foundation_infracore::manifest::ManifestFormat::Toml,
+    )
+    .expect_err("unsupported endpoint");
+    assert!(error
+        .to_string()
+        .contains("/entries/0/services/0/endpoints/0/kind"));
+}
+
+#[test]
+fn service_manifest_refuses_missing_and_duplicate_service_fields() {
+    let entry = |services| {
+        serde_json::json!({
+            "manifest_version": 2,
+            "entries": [{
+                "name": "agents",
+                "version": "1.0.0",
+                "source": {"kind": "cargo"},
+                "deploy": {"kind": "none"},
+                "services": services,
+            }],
+        })
+    };
+    let cases = [
+        (
+            entry(vec![serde_json::json!({"name": "model"})]),
+            "/entries/0/services/0/command",
+        ),
+        (
+            entry(vec![
+                serde_json::json!({"name": "model", "command": ["serve"]}),
+                serde_json::json!({"name": "model", "command": ["serve"]}),
+            ]),
+            "/entries/0/services/1/name",
+        ),
+    ];
+    for (value, path) in cases {
+        let error = ManifestView::parse(&value.to_string()).expect_err("invalid service");
+        assert!(error.to_string().contains(path), "{error}");
+    }
+}
+
+use proptest::prelude::*;
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        rng_seed: proptest::test_runner::RngSeed::Fixed(
+            include_str!("fixtures/supervisor-seed.txt").trim().parse().expect("test seed")
+        ),
+        ..ProptestConfig::default()
+    })]
+
+    #[test]
+    fn generated_service_views_match_in_json_and_toml(
+        port in 1_u16..=65_535,
+        check_period in 1_u64..6000,
+        failures in 1_u16..100,
+    ) {
+        use foundation_infracore::manifest::ManifestFormat;
+
+        let address = format!("127.0.0.1:{port}");
+        let every = format!("{check_period}ms");
+        let toml = format!(r#"
+            manifest_version = 2
+            [[entries]]
+            name = "agents"
+            version = "1.0.0"
+            source.kind = "cargo"
+            deploy.kind = "none"
+            [[entries.services]]
+            name = "model"
+            command = ["serve"]
+            endpoints = [{{kind = "tcp", address = "{address}"}}]
+            startup = {{tcp = "{address}", every = "{every}", failures = {failures}}}
+        "#);
+        let normalized = foundation_infracore::manifest::parse(&toml, ManifestFormat::Toml)
+            .expect("the generated TOML parses");
+        let actual = ManifestView::parse(&normalized.to_string()).expect("the generated JSON parses");
+        let expected = ManifestView::parse_with_format(&toml, ManifestFormat::Toml)
+            .expect("the generated TOML view parses");
+        prop_assert_eq!(actual, expected);
+    }
 }

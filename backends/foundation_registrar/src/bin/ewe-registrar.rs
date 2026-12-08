@@ -26,6 +26,10 @@ use foundation_registrar::{
     RegistrationClient, SystemCommandRunner, SystemdDiscovery, UnavailableDocker,
 };
 
+#[cfg(unix)]
+#[path = "ewe_registrar/supervise.rs"]
+mod supervise;
+
 /// Exit code for a bad configuration or an enrollment failure that needs an
 /// operator.
 const EXIT_USAGE: u8 = 2;
@@ -34,6 +38,19 @@ const EXIT_SUPERSEDED: u8 = 3;
 
 #[valtron]
 async fn main() {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "supervise")
+    {
+        #[cfg(unix)]
+        match supervise::run().await {
+            Ok(()) => return,
+            Err(error) => eprintln!("ewe-registrar: {error}"),
+        }
+        #[cfg(not(unix))]
+        eprintln!("ewe-registrar: local supervision requires a Unix host");
+        std::process::exit(i32::from(EXIT_USAGE));
+    }
     let config = match RegistrarConfig::from_args(std::env::args_os()) {
         Ok(config) => config,
         Err(error) => {

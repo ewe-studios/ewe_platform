@@ -1,27 +1,14 @@
-//! The part of the spec 78 manifest that the sidecar reads.
-//!
-//! WHY: the sidecar reads only `name`, `version`, `source.kind`,
-//! `deploy.kind`, `proxy` and `probes`, and it must not share a Rust crate with
-//! the installer (spec 82 feature 01, section 4.1). The manifest is untrusted
-//! input, so this module validates it before the sidecar uses it.
-//!
-//! WHAT: [`ManifestView`] and its entry, deploy, proxy, route, probe and route
-//! types. Validation reports [`RegistrarError::UnsupportedManifestVersion`] for
-//! a version other than 1 and [`RegistrarError::Manifest`] with a JSON path for
-//! any other fault.
-//!
-//! HOW: `serde_json` reads the value, a short pass checks the version, the
-//! names, the source and deploy kinds and the probe kinds, and then serde
-//! deserializes the typed view. Unknown fields are ignored.
+//! The shared manifest contract and the registrar-specific field checks.
 
 use std::path::Path;
 
+use foundation_infracore::manifest::{self, ManifestError, ManifestFormat};
 use serde::{Deserialize, Serialize};
 
 use crate::error::RegistrarError;
 
 /// The manifest version that this build reads (spec 78).
-pub const SUPPORTED_MANIFEST_VERSION: u32 = 1;
+pub use foundation_infracore::manifest::MANIFEST_VERSION as SUPPORTED_MANIFEST_VERSION;
 
 /// The source kinds that the contract knows (spec 78, validation rule V6).
 pub const SOURCE_KINDS: [&str; 6] = [
@@ -39,7 +26,7 @@ pub const DEPLOY_KINDS: [&str; 3] = ["systemd", "docker", "none"];
 /// The part of the manifest that the sidecar reads. Unknown fields are ignored.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ManifestView {
-    /// The contract version. This build reads version 1.
+    /// The contract version.
     pub manifest_version: u32,
     /// The entries, in the order of the file.
     pub entries: Vec<EntryView>,
@@ -61,6 +48,9 @@ pub struct EntryView {
     pub proxy: Option<ProxyBlock>,
     /// `None`: no probes. A running app counts as ready.
     pub probes: Option<ProbesBlock>,
+    /// The processes that this registrar supervises.
+    #[serde(default)]
+    pub services: Vec<manifest::ServiceSpec>,
 }
 
 /// The part of the source block that the sidecar reads.
@@ -214,37 +204,26 @@ impl ManifestView {
     /// Parse and validate a manifest from text.
     ///
     /// # Errors
-    /// [`RegistrarError::UnsupportedManifestVersion`] for a version other than
-    /// 1, and [`RegistrarError::Manifest`] with a JSON path for any other
-    /// fault.
+    /// Returns [`RegistrarError::UnsupportedManifestVersion`] for an unknown version.
+    /// Other faults return [`RegistrarError::Manifest`] with the field path.
     pub fn parse(text: &str) -> Result<Self, RegistrarError> {
-        let value: serde_json::Value = serde_json::from_str(text).map_err(|error| {
-            RegistrarError::Manifest(format!("/: the manifest is not valid JSON: {error}"))
-        })?;
-        Self::from_value(value)
+        Self::parse_with_format(text, ManifestFormat::Json)
     }
 
-    /// Read, parse and validate a manifest file. The file is limited to
-    /// `max_bytes`.
+    /// Parse one manifest in the selected format.
     ///
     /// # Errors
-    /// [`RegistrarError::Manifest`] when the file cannot be read, is larger
-    /// than `max_bytes`, or is not a valid manifest.
+    /// Returns a field error or an unsupported version.
+    pub fn parse_with_format(text: &str, format: ManifestFormat) -> Result<Self, RegistrarError> {
+        Self::from_value(manifest::parse(text, format).map_err(manifest_error)?)
+    }
+
+    /// Read and validate a bounded JSON or TOML manifest.
+    ///
+    /// # Errors
+    /// Returns the path, limit, version or invalid field on failure.
     pub fn parse_file(path: &Path, max_bytes: u64) -> Result<Self, RegistrarError> {
-        let metadata = std::fs::metadata(path).map_err(|error| {
-            RegistrarError::Manifest(format!("cannot read {}: {error}", path.display()))
-        })?;
-        if metadata.len() > max_bytes {
-            return Err(RegistrarError::Manifest(format!(
-                "{} is {} bytes, over the limit of {max_bytes}",
-                path.display(),
-                metadata.len()
-            )));
-        }
-        let text = std::fs::read_to_string(path).map_err(|error| {
-            RegistrarError::Manifest(format!("cannot read {}: {error}", path.display()))
-        })?;
-        Self::parse(&text)
+        Self::from_value(manifest::read(path, max_bytes).map_err(manifest_error)?)
     }
 
     /// The entries that this sidecar watches, in file order.
@@ -267,7 +246,6 @@ impl ManifestView {
         let object = value
             .as_object()
             .ok_or_else(|| RegistrarError::Manifest("/: the manifest is not an object".into()))?;
-        check_version(object)?;
         validate_shape(object)?;
         validate_names(object)?;
         validate_kinds(object)?;
@@ -282,25 +260,13 @@ impl ManifestView {
     }
 }
 
-fn check_version(
-    object: &serde_json::Map<String, serde_json::Value>,
-) -> Result<(), RegistrarError> {
-    let found = object
-        .get("manifest_version")
-        .and_then(serde_json::Value::as_u64)
-        .and_then(|value| u32::try_from(value).ok())
-        .ok_or_else(|| {
-            RegistrarError::Manifest(
-                "/manifest_version: expected a non-negative 32-bit integer".into(),
-            )
-        })?;
-    if found == SUPPORTED_MANIFEST_VERSION {
-        Ok(())
-    } else {
-        Err(RegistrarError::UnsupportedManifestVersion {
+fn manifest_error(error: ManifestError) -> RegistrarError {
+    match error {
+        ManifestError::Version { found } => RegistrarError::UnsupportedManifestVersion {
             found,
             supported: SUPPORTED_MANIFEST_VERSION,
-        })
+        },
+        other => RegistrarError::Manifest(other.to_string()),
     }
 }
 
