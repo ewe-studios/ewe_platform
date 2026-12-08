@@ -17,7 +17,7 @@ use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::generated::auth::AuthConfig;
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 
-use super::{cloudflare, CloudflareDeployment, CloudflareDeploymentError};
+use super::{cloudflare, valid_token, CloudflareDeployment, CloudflareDeploymentError};
 use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret};
 
 const REGISTRY: &str = "registry.cloudflare.com";
@@ -52,9 +52,9 @@ pub async fn cloudflare_with_docker(
             "invalid CLOUDFLARE_ACCOUNT_ID",
         ));
     }
-    if account.token.expose().trim().is_empty() {
+    if !valid_token(&account.token) {
         return Err(CloudflareDeploymentError::Input(
-            "CLOUDFLARE_API_TOKEN is empty",
+            "CLOUDFLARE_API_TOKEN must contain visible ASCII characters",
         ));
     }
     let ContainerImage::LocalImage(image) = &request.image else {

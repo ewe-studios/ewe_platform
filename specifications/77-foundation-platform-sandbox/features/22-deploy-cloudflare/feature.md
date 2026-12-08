@@ -100,3 +100,20 @@ Scenario: Reject an invalid deployment credential
 Run deterministic adapter tests and a real deployment using an isolated preview name.
 Record the revision and redacted results for deploy, list, create, exec, and stop.
 Remove preview resources and verify their absence before marking the feature complete.
+
+
+## Persistent demo and deployment acceptance
+
+[The interactive Cloudflare demo](../../../../examples/cf-sandbox-demo/README.md) stays available for operators.
+The page creates additional sandbox instances.
+The primary model path uses a selected Durable Object, a container, its slave, and an agent service backed by local `llama.cpp` inference.
+[Issue #1276](https://github.com/ewe-studios/ewe_platform/issues/1276) tracks that model path.
+
+[The Rust acceptance test](../../../../examples/cf-sandbox-demo/test/rust-deploy.sh) deploys a separate, randomly named service.
+It checks both credentials, creates a container via the sandbox command, runs a command, and stops the sandbox.
+It checks the repeat deployment and deletes its own resources.
+Set `EWE_DEMO_PROBE_KVM=1` to record the device and the slave's `can_control` value before stop.
+
+Keep the KVM observation in the test diagnostics.
+Use the separate Linux Docker example for the nested Firecracker proof.
+[Feature 11, Cloudflare](../11-nested-sandboxes/feature.md#66-cloudflare)

@@ -442,7 +442,7 @@ Give the credential Workers Scripts edit access and Containers write access for 
 Keep the deployment credential on the deployment host.
 
 The command takes a prebuilt Worker entry with its adjacent import files.
-It also takes a local Linux AMD64 guest image from Docker Engine.
+It also takes a local Linux AMD64 guest image from Docker Engine. Use a trusted Engine because it receives temporary registry access.
 Build these inputs from the same revision as the host command.
 Use the [sandbox Worker build instructions](../infrastructure/sandbox_worker/README.md).
 The host release archive contains the command. Provide the Worker bundle and Docker image separately.

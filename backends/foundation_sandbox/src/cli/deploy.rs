@@ -67,6 +67,15 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         token: Secret::new(required_env("CLOUDFLARE_API_TOKEN")?),
     };
     let host = SandboxHost::from_ctx(task.context()).map_err(TaskError::operation)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let metadata = std::fs::metadata(&token_file)
+            .map_err(|_| input("cannot read the sandbox token file"))?;
+        if !metadata.is_file() || metadata.permissions().mode() & 0o077 != 0 {
+            return Err(input("use a private sandbox token file with mode 0600"));
+        }
+    }
     let bytes = host
         .fs
         .read(&token_file, host.config.artifact_limits.max_error_message)

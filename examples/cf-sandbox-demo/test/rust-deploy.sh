@@ -9,9 +9,8 @@ digest="$(docker image inspect --format '{{.Id}}' "$EWE_DEMO_GUEST_IMAGE")"
 [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 sandbox="${EWE_SANDBOX_BIN:-agent_sandbox}"
-wrangler="${EWE_WRANGLER_BIN:-wrangler}"
 module="${EWE_DEMO_WORKER_MAIN:-$repo_dir/build/index.js}"
-for tool in "$sandbox" "$wrangler" python3; do
+for tool in "$sandbox" python3; do
     command -v "$tool" >/dev/null
 done
 [[ -f "$module" ]]
@@ -32,34 +31,8 @@ cleanup() {
         "$sandbox" stop "$id" --connect "$url" --token-file "$scratch/token" || result=1
     fi
     if [[ -n "$started" ]]; then
-        if ! python3 "$repo_dir/test/remove-preview.py" "$name"; then
-            result=1
-        fi
-        if "$wrangler" containers images list --filter "(^|/)$name-$name$" --json >"$scratch/registry.json" &&
-            python3 - "$scratch/registry.json" "$name" <<'PY'
-import json
-import sys
-
-rows = json.load(open(sys.argv[1], encoding="utf-8"))
-if not isinstance(rows, list):
-    raise SystemExit(2)
-name = sys.argv[2]
-raise SystemExit(0 if name + "-" + name in json.dumps(rows) else 1)
-PY
-        then
-            "$wrangler" containers images delete "$registry_tag" -y >"$scratch/image-delete.log" 2>&1 || result=1
-        fi
-        if ! "$wrangler" containers images list --filter "(^|/)$name-$name$" --json >"$scratch/registry.json" ||
-            ! python3 - "$scratch/registry.json" "$name" <<'PY'
-import json
-import sys
-
-rows = json.load(open(sys.argv[1], encoding="utf-8"))
-name = sys.argv[2]
-raise SystemExit(0 if isinstance(rows, list) and name + "-" + name not in json.dumps(rows) else 1)
-PY
-        then
-            echo "Preview registry image absence could not be verified." >&2
+        if ! python3 "$repo_dir/test/remove-preview.py" "$name" --image-tag "${digest#sha256:}"; then
+            echo "Preview cleanup failed for $name." >&2
             result=1
         fi
     fi
@@ -114,6 +87,43 @@ id="$("$sandbox" create cloudflare container --image sandbox "${connect[@]}")"
 [[ -n "$id" ]]
 actual="$("$sandbox" exec "$id" "${connect[@]}" -- printf '%s' cloudflare-guest-ok)"
 [[ "$actual" = cloudflare-guest-ok ]]
+if [[ "${EWE_DEMO_PROBE_KVM:-0}" = 1 ]]; then
+kvm="$("$sandbox" exec "$id" "${connect[@]}" -- /bin/sh -c '
+    if [ -c /dev/kvm ]; then
+        printf "%s" "/dev/kvm is present"
+    else
+        printf "%s" "/dev/kvm is absent"
+    fi
+')"
+python3 - "$url" "$id" "$scratch/token" "$kvm" <<'PYPROBE'
+import json
+import pathlib
+import sys
+import urllib.request
+
+url, sandbox, token_file, kvm = sys.argv[1:]
+token = pathlib.Path(token_file).read_text(encoding="utf-8").splitlines()[0]
+request = urllib.request.Request(
+    url + "/ewe.sandbox.control.v1.SandboxService/Get",
+    data=json.dumps({"sandbox_id": sandbox}).encode(),
+    headers={
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+        "Connect-Protocol-Version": "1",
+    },
+)
+with urllib.request.urlopen(request, timeout=30) as response:
+    info = json.loads(response.read(1024 * 1024))
+if info.get("id") != sandbox or not isinstance(info.get("slave"), dict):
+    raise SystemExit("The preview response did not identify the selected sandbox slave.")
+can_control = info["slave"].get("can_control")
+if not isinstance(can_control, bool):
+    raise SystemExit("The slave response omitted can_control.")
+if kvm == "/dev/kvm is absent" and can_control:
+    raise SystemExit("The slave reported control capability without /dev/kvm.")
+print(f"Preview sandbox {sandbox}. {kvm}. The slave reports can_control={str(can_control).lower()}.")
+PYPROBE
+fi
 "$sandbox" stop "$id" "${connect[@]}"
 id=""
 deploy | tee "$scratch/redeploy.out"

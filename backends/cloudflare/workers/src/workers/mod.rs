@@ -674,31 +674,18 @@ pub type CcApplicationRolloutActiveGracePeriod = i64;
 /// `CcCreateApplicationRequest` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CcCreateApplicationRequest {
-    /// `image` property.
-    pub image: String,
-    /// `instance_type` property.
-    pub instance_type: Option<String>,
+    /// `configuration` property.
+    pub configuration: CcSandboxApplicationConfiguration,
+    /// `durable_objects` property.
+    pub durable_objects: CcDurableObjectsConfigurationScriptAndClass,
+    /// `instances` property.
+    pub instances: Option<i64>,
     /// `max_instances` property.
     pub max_instances: Option<i64>,
     /// `name` property.
     pub name: String,
-    /// `network` property.
-    pub network: Option<CcApplicationNetwork>,
-    /// `observability` property.
-    pub observability: Option<CcObservability>,
-    /// `rollout_active_grace_period` property.
-    pub rollout_active_grace_period: Option<i64>,
-}
-
-/// `CcCustomResourceAllocation` type.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct CcCustomResourceAllocation {
-    /// `disk_mb` property.
-    pub disk_mb: i64,
-    /// `memory_mib` property.
-    pub memory_mib: i64,
-    /// `vcpu` property.
-    pub vcpu: f64,
+    /// `scheduling_policy` property.
+    pub scheduling_policy: String,
 }
 
 /// `CcDurableObjectsConfigurationNamespaceId` type.
@@ -706,6 +693,15 @@ pub struct CcCustomResourceAllocation {
 pub struct CcDurableObjectsConfigurationNamespaceId {
     /// `namespace_id` property.
     pub namespace_id: String,
+}
+
+/// `CcDurableObjectsConfigurationScriptAndClass` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcDurableObjectsConfigurationScriptAndClass {
+    /// `class_name` property.
+    pub class_name: String,
+    /// `script_name` property.
+    pub script_name: String,
 }
 
 /// `CcGenerateImageRegistryCredentialsResponse201Response` type.
@@ -753,20 +749,18 @@ pub type CcObservabilityLogs = super::shared::EnabledObject2;
 /// `CcPublicApplication` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CcPublicApplication {
+    /// `configuration` property.
+    pub configuration: Option<CcSandboxApplicationConfiguration>,
     /// `created_at` property.
     pub created_at: String,
-    /// `durable_object` property.
-    pub durable_object: Option<CcDurableObjectsConfigurationNamespaceId>,
+    /// `durable_objects` property.
+    pub durable_objects: Option<CcDurableObjectsConfigurationNamespaceId>,
     /// `health` property.
-    pub health: CcApplicationHealthInstances,
+    pub health: Option<CcApplicationHealthInstances>,
     /// `id` property.
     pub id: String,
-    /// `image` property.
-    pub image: String,
-    /// `instance_type` property.
-    pub instance_type: serde_json::Value,
     /// `max_instances` property.
-    pub max_instances: i64,
+    pub max_instances: Option<i64>,
     /// `name` property.
     pub name: String,
     /// `network` property.
@@ -794,9 +788,6 @@ pub struct CcPublicApplicationResult {
 pub type CcPublicCreateApplicationResponse200Response =
     super::shared::ApiEnvelope<Option<CcPublicApplication>>;
 
-/// `CcPublicInstanceType` type.
-pub type CcPublicInstanceType = serde_json::Value;
-
 /// `CcPublicListApplicationsResponse200Response` type.
 ///
 /// Same shape as `super::shared::ApiEnvelope<Vec<CcPublicApplication>>`.
@@ -816,21 +807,22 @@ pub struct CcPublicListApplicationsResult {
 pub type CcPublicUpdateApplicationResponse200Response =
     super::shared::ApiEnvelope<Option<CcPublicApplication>>;
 
+/// `CcSandboxApplicationConfiguration` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcSandboxApplicationConfiguration {
+    /// `image` property.
+    pub image: String,
+    /// `instance_type` property.
+    pub instance_type: Option<String>,
+}
+
 /// `CcUpdateApplicationRequest` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CcUpdateApplicationRequest {
-    /// `image` property.
-    pub image: Option<String>,
-    /// `instance_type` property.
-    pub instance_type: Option<String>,
+    /// `configuration` property.
+    pub configuration: Option<CcSandboxApplicationConfiguration>,
     /// `max_instances` property.
     pub max_instances: Option<i64>,
-    /// `network` property.
-    pub network: Option<CcApplicationNetwork>,
-    /// `observability` property.
-    pub observability: Option<CcObservability>,
-    /// `rollout_active_grace_period` property.
-    pub rollout_active_grace_period: Option<i64>,
 }
 
 /// `CcV4BaseResponse` type.
@@ -4629,6 +4621,8 @@ pub struct WorkersScriptResponse {
     pub compatibility_flags: Option<Vec<String>>,
     /// `created_on` property.
     pub created_on: Option<String>,
+    /// `deployment_id` property.
+    pub deployment_id: Option<String>,
     /// `etag` property.
     pub etag: Option<String>,
     /// `handlers` property.
@@ -4657,6 +4651,8 @@ pub struct WorkersScriptResponse {
     pub placement_mode: Option<serde_json::Value>,
     /// `placement_status` property.
     pub placement_status: Option<serde_json::Value>,
+    /// `routes` property.
+    pub routes: Option<Vec<WorkersRoute>>,
     /// `tag` property.
     pub tag: Option<String>,
     /// `tags` property.
@@ -4669,8 +4665,8 @@ pub struct WorkersScriptResponse {
 
 /// `WorkersScriptResponseCollection` type.
 ///
-/// Same shape as `super::shared::ApiEnvelope<Vec<serde_json::Value>>`.
-pub type WorkersScriptResponseCollection = super::shared::ApiEnvelope<Vec<serde_json::Value>>;
+/// Same shape as `super::shared::ApiEnvelope<Vec<WorkersScriptResponse>>`.
+pub type WorkersScriptResponseCollection = super::shared::ApiEnvelope<Vec<WorkersScriptResponse>>;
 
 /// `WorkersScriptResponseSingle` type.
 ///
@@ -4686,6 +4682,8 @@ pub struct WorkersScriptResponseUpload {
     pub compatibility_flags: Option<Vec<String>>,
     /// `created_on` property.
     pub created_on: Option<String>,
+    /// `deployment_id` property.
+    pub deployment_id: Option<String>,
     /// `entry_point` property.
     pub entry_point: Option<String>,
     /// `etag` property.
@@ -4716,6 +4714,8 @@ pub struct WorkersScriptResponseUpload {
     pub placement_mode: Option<serde_json::Value>,
     /// `placement_status` property.
     pub placement_status: Option<serde_json::Value>,
+    /// `routes` property.
+    pub routes: Option<Vec<WorkersRoute>>,
     /// `startup_time_ms` property.
     pub startup_time_ms: i64,
     /// `tag` property.
@@ -5285,6 +5285,8 @@ pub struct PublicUpdateApplicationArgs {
 /// Arguments for [`generateImageRegistryCredentials_request`].
 #[derive(Debug, Clone, Default, Serialize, JsonHash)]
 pub struct GenerateImageRegistryCredentialsArgs {
+    /// Path parameter: `account_id`.
+    pub account_id: String,
     /// Path parameter: `domain`.
     pub domain: String,
     /// Request body.
@@ -8559,10 +8561,10 @@ where
 }
 
 // -----------------------------------------------------------------------------
-// GET /accounts/{account_id}/containers
+// GET /accounts/{account_id}/containers/applications
 // -----------------------------------------------------------------------------
 
-/// GET /accounts/{account_id}/containers.
+/// GET /accounts/{account_id}/containers/applications.
 ///
 /// Takes a client and args, builds the request, optionally applies
 /// modifications, then sends it via `send_async().await`.
@@ -8589,7 +8591,7 @@ pub async fn public_list_applications_request<F>(
 where
     F: FnOnce(&mut PreparedRequestBuilder),
 {
-    let path = format!("/accounts/{}/containers", args.account_id);
+    let path = format!("/accounts/{}/containers/applications", args.account_id);
     let endpoint_url = format!("{base_url}{path}");
 
     let mut builder = PreparedRequestBuilder::get(&endpoint_url)
@@ -8739,8 +8741,8 @@ where
     F: FnOnce(&mut PreparedRequestBuilder),
 {
     let path = format!(
-        "/accounts/{{account_id}}/containers/registries/{}/credentials",
-        args.domain
+        "/accounts/{}/containers/registries/{}/credentials",
+        args.account_id, args.domain
     );
     let endpoint_url = format!("{base_url}{path}");
 
@@ -9974,10 +9976,9 @@ where
     let mut builder = PreparedRequestBuilder::post(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -11342,10 +11343,9 @@ where
         args.base64.map(|b| if b { "true" } else { "false" }),
     );
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -11832,10 +11832,9 @@ where
 
     builder = builder.query("bindings_inherit", args.bindings_inherit.as_deref());
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -12088,10 +12087,9 @@ where
     let mut builder = PreparedRequestBuilder::put(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -12385,10 +12383,9 @@ where
     let mut builder = PreparedRequestBuilder::patch(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -13715,10 +13712,9 @@ where
 
     builder = builder.query("bindings_inherit", args.bindings_inherit.as_deref());
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -13872,10 +13868,9 @@ where
     let mut builder = PreparedRequestBuilder::put(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -14614,10 +14609,9 @@ where
     let mut builder = PreparedRequestBuilder::patch(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -15061,10 +15055,9 @@ where
 
     builder = builder.query("bindings_inherit", args.bindings_inherit.as_deref());
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -15214,10 +15207,9 @@ where
     let mut builder = PreparedRequestBuilder::put(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);

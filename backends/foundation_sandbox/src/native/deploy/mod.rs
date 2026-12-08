@@ -81,9 +81,9 @@ pub async fn cloudflare(
     {
         return Err(CloudflareDeploymentError::Input("use a valid Worker name"));
     }
-    if request.sandbox_token.expose().trim().is_empty() {
+    if !valid_token(&request.sandbox_token) {
         return Err(CloudflareDeploymentError::Input(
-            "the sandbox token is empty",
+            "the sandbox token must contain visible ASCII characters",
         ));
     }
     let mut plan = DeploymentPlan::sandbox_worker();
@@ -147,6 +147,11 @@ pub async fn cloudflare(
         }
     }
     Err(CloudflareDeploymentError::Verify { outcome })
+}
+
+fn valid_token(token: &Secret) -> bool {
+    let value = token.expose();
+    !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
 struct SandboxToken(Secret);
