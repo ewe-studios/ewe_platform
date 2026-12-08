@@ -476,15 +476,19 @@ fn stage_first_worker_creates_namespaces_and_uploads_modules() {
         let ctx = Ctx::fixed(std::sync::Arc::new(SimulatedClock::new(
             std::time::Duration::ZERO,
         )));
-        api.stage_worker_in(
-            &ctx,
-            &plan,
-            &[(
-                "SANDBOX_TOKEN".to_string(),
-                Secret::new("guest-secret-example"),
-            )],
-        )
-        .await
+        assert!(matches!(
+            api.stage_worker(&plan, &[]).await,
+            Err(foundation_deployment_cloudflare::deploy::DeployError::HostNotConfigured { .. })
+        ));
+        api.with_upload_context(ctx)
+            .stage_worker(
+                &plan,
+                &[(
+                    "SANDBOX_TOKEN".to_string(),
+                    Secret::new("guest-secret-example"),
+                )],
+            )
+            .await
     })
     .expect("stage the Worker");
     assert!(matches!(
@@ -493,7 +497,7 @@ fn stage_first_worker_creates_namespaces_and_uploads_modules() {
     ));
     let requests = server.join().expect("join the API test server");
     assert!(requests[1].starts_with("PUT /accounts/account/workers/scripts/ewe-sandbox "));
-    assert!(requests[1].contains("boundary=ewe-worker-"));
+    assert!(requests[1].contains("boundary=ewe-"));
     assert!(requests[1].contains(r#""type":"secret_text""#));
     assert!(requests[1].contains("guest-secret-example"));
     assert!(requests[1].contains(r#""new_tag":"v2""#));

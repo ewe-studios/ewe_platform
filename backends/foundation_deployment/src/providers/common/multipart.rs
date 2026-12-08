@@ -9,12 +9,11 @@ use std::fs::File;
 use std::io::{self, Cursor, Read as _};
 use std::path::PathBuf;
 
+use foundation_compact::rng::Rng;
+use foundation_context::Ctx;
 use foundation_core::io::readers::Data;
 use foundation_netio::shared::http::{SendSafeBody, SimpleHeader};
 use foundation_netio::PreparedRequestBuilder;
-
-/// The boundary of a body that names none.
-pub const DEFAULT_BOUNDARY: &str = "ewe-platform-boundary-1f3c9a";
 
 /// One part of a `multipart/form-data` body.
 #[derive(Clone, PartialEq, Eq)]
@@ -91,7 +90,7 @@ pub struct MultipartBody {
 impl Default for MultipartBody {
     fn default() -> Self {
         Self {
-            boundary: DEFAULT_BOUNDARY.to_string(),
+            boundary: String::new(),
             parts: Vec::new(),
             chunk_bytes: std::num::NonZeroUsize::new(8 * 1024)
                 .unwrap_or(std::num::NonZeroUsize::MIN),
@@ -100,7 +99,7 @@ impl Default for MultipartBody {
 }
 
 impl MultipartBody {
-    /// An empty body with the default boundary.
+    /// An empty body. Set a boundary before sending it.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -111,6 +110,23 @@ impl MultipartBody {
     pub fn with_boundary(mut self, boundary: impl Into<String>) -> Self {
         self.boundary = boundary.into();
         self
+    }
+
+    /// Generate a separate boundary for one upload with the context's random source.
+    /// # Errors
+    /// Returns an error when the context has no available random source.
+    pub fn with_random_boundary(self, ctx: &Ctx) -> io::Result<Self> {
+        let rng = ctx.try_rng().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, "the context has no random source")
+        })?;
+        let mut rng = rng
+            .lock()
+            .map_err(|_| io::Error::other("the random source is locked"))?;
+        Ok(self.with_boundary(format!(
+            "ewe-{:016x}{:016x}",
+            rng.next_u64(),
+            rng.next_u64()
+        )))
     }
 
     /// The same body with one more part.
@@ -136,8 +152,9 @@ impl MultipartBody {
     /// Add a multipart body with its content type and length.
     ///
     /// # Errors
-    /// Returns an error if a file cannot be opened or its size cannot be read.
+    /// Returns an error for an invalid boundary or an unreadable file.
     pub fn populate(&self, builder: PreparedRequestBuilder) -> io::Result<PreparedRequestBuilder> {
+        self.validate_boundary()?;
         let mut sections: VecDeque<(Box<dyn io::Read + Send + Sync>, u64)> = VecDeque::new();
         for part in &self.parts {
             let header = self.part_header(part);
@@ -194,8 +211,9 @@ impl MultipartBody {
     /// The content type and the encoded bytes of this body.
     ///
     /// # Errors
-    /// Returns an error if a file part cannot be read to completion.
+    /// Returns an error for an invalid boundary or an unreadable file.
     pub fn encode(&self) -> io::Result<(String, Vec<u8>)> {
+        self.validate_boundary()?;
         let mut bytes = Vec::new();
         for part in &self.parts {
             bytes.extend_from_slice(&self.part_header(part));
@@ -208,6 +226,23 @@ impl MultipartBody {
         }
         bytes.extend_from_slice(format!("--{}--\r\n", self.boundary).as_bytes());
         Ok((self.content_type(), bytes))
+    }
+
+    fn validate_boundary(&self) -> io::Result<()> {
+        // RFC 2046 allows a boundary of 1 to 70 bytes. Use unquoted header characters.
+        if self.boundary.is_empty()
+            || self.boundary.len() > 70
+            || !self
+                .boundary
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"'._+-".contains(&byte))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "the multipart body needs a valid boundary",
+            ));
+        }
+        Ok(())
     }
 
     fn part_header(&self, part: &MultipartPart) -> Vec<u8> {

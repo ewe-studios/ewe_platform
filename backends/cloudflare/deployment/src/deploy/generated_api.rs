@@ -8,7 +8,6 @@
 use std::path::Path;
 
 use foundation_auth::server_credential::Secret;
-use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
 use foundation_deployment::providers::common::ApiError;
 use foundation_deployment::providers::common::{MultipartBody, MultipartPart};
@@ -48,6 +47,7 @@ pub struct GeneratedCloudflareApi {
     worker_name: String,
     base_url: String,
     token: Secret,
+    upload_context: Option<Ctx>,
 }
 
 impl GeneratedCloudflareApi {
@@ -66,7 +66,23 @@ impl GeneratedCloudflareApi {
             worker_name: worker_name.into(),
             base_url: base_url.into(),
             token,
+            upload_context: None,
         }
+    }
+
+    /// Set the context for direct version and staging calls.
+    #[must_use]
+    pub fn with_upload_context(mut self, ctx: Ctx) -> Self {
+        self.upload_context = Some(ctx);
+        self
+    }
+
+    fn upload_context(&self) -> Result<&Ctx, DeployError> {
+        self.upload_context
+            .as_ref()
+            .ok_or_else(|| DeployError::HostNotConfigured {
+                entry: "Worker upload context".to_string(),
+            })
     }
 
     /// The `Authorization` header of one request.
@@ -249,7 +265,7 @@ impl GeneratedCloudflareApi {
         plan: &DeploymentPlan,
         bundle: Option<&PreparedWorkerBundle>,
         secrets: &[(String, Secret)],
-        boundary: Option<String>,
+        ctx: &Ctx,
     ) -> Result<StagedWorker, DeployError> {
         let script_name = plan.worker.name.clone();
         let scripts = self.list_scripts().await?;
@@ -274,11 +290,7 @@ impl GeneratedCloudflareApi {
             Some(bundle) => prepared_worker_parts(bundle, &metadata),
             None => worker_parts(&plan.worker, &metadata)?,
         };
-        let body = if let Some(boundary) = boundary {
-            body.with_boundary(boundary)
-        } else {
-            body
-        };
+        let body = worker_upload_body(body, ctx)?;
         if previous.is_some() {
             let response = worker_versions_upload_version_request(
                 self.http.clone(),
@@ -403,7 +415,10 @@ impl DeploymentApi for GeneratedCloudflareApi {
     ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
         let plan = plan.clone();
         let secrets = secrets.to_vec();
-        Box::pin(async move { self.stage_modules(&plan, None, &secrets, None).await })
+        Box::pin(async move {
+            self.stage_modules(&plan, None, &secrets, self.upload_context()?)
+                .await
+        })
     }
 
     fn stage_worker_in(
@@ -415,11 +430,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
         let ctx = ctx.clone();
         let plan = plan.clone();
         let secrets = secrets.to_vec();
-        Box::pin(async move {
-            let boundary = worker_upload_boundary(&ctx)?;
-            self.stage_modules(&plan, None, &secrets, Some(boundary))
-                .await
-        })
+        Box::pin(async move { self.stage_modules(&plan, None, &secrets, &ctx).await })
     }
 
     fn stage_prepared_worker(
@@ -457,8 +468,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
                     reason: "the secret values must match the references in the plan".to_string(),
                 });
             }
-            let boundary = worker_upload_boundary(&ctx)?;
-            self.stage_modules(&plan, Some(&bundle), &secrets, Some(boundary))
+            self.stage_modules(&plan, Some(&bundle), &secrets, &ctx)
                 .await
         })
     }
@@ -516,9 +526,10 @@ impl DeploymentApi for GeneratedCloudflareApi {
         let bindings = bindings.to_vec();
         let migrations = migrations.to_vec();
         Box::pin(async move {
+            let ctx = self.upload_context()?;
             let metadata =
                 Self::version_metadata(&worker, &main_name(&worker.main), &bindings, &migrations);
-            let body = worker_parts(&worker, &metadata)?;
+            let body = worker_upload_body(worker_parts(&worker, &metadata)?, ctx)?;
             let response = worker_versions_upload_version_request(
                 self.http.clone(),
                 &WorkerVersionsUploadVersionArgs {
@@ -831,21 +842,19 @@ fn worker_metadata_part(metadata: &Value) -> MultipartBody {
     )
 }
 
-fn worker_upload_boundary(ctx: &Ctx) -> Result<String, DeployError> {
-    let rng = ctx
-        .try_rng()
-        .ok_or_else(|| DeployError::HostNotConfigured {
-            entry: "random number generator".to_string(),
-        })?;
-    let mut rng = rng.lock().map_err(|error| DeployError::Io {
-        op: "generate the multipart boundary".to_string(),
-        message: error.to_string(),
-    })?;
-    Ok(format!(
-        "ewe-worker-{:016x}{:016x}",
-        rng.next_u64(),
-        rng.next_u64()
-    ))
+fn worker_upload_body(body: MultipartBody, ctx: &Ctx) -> Result<MultipartBody, DeployError> {
+    body.with_random_boundary(ctx).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            DeployError::HostNotConfigured {
+                entry: "random number generator".to_string(),
+            }
+        } else {
+            DeployError::Io {
+                op: "generate the multipart boundary".to_string(),
+                message: error.to_string(),
+            }
+        }
+    })
 }
 
 fn prepared_worker_parts(bundle: &PreparedWorkerBundle, metadata: &Value) -> MultipartBody {
