@@ -29,6 +29,9 @@ The `check-lockfiles` CI step lists each stale lockfile.
 `cargo hack --mutually-exclusive-features` needs two or more features.
 A one-feature group is an error. Disable the powerset and list the runs.
 
+A standalone workspace does not inherit the root `[profile.uat]`.
+Set `CARGO_PROFILE_UAT_INHERITS=dev` for its commands.
+
 `#[action(host, mobile)]` selects the mobile gate, not the host gate.
 So `pending::restore` stays behind `ewe_action_mobile`.
 

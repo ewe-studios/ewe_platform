@@ -85,6 +85,9 @@ That test needs `wrangler` and `worker-build`, which the package job lacks.
 The package entry now disables the powerset and runs the two meaningful
 feature sets explicitly. Issue 1672.
 
+The standalone wasm examples do not inherit the root `uat` profile.
+The `examples` package now sets `CARGO_PROFILE_UAT_INHERITS=dev`. Issue 1673.
+
 ## Environment note
 
 Run `ewe_ui browser-prepare` before a `ui_todo` build.
