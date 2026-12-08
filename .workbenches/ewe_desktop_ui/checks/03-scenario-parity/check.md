@@ -11,7 +11,11 @@ severity: high
 Each feature document gives the complete Gherkin scenario titles in its executable specification table.
 Use the columns `Scenario` and `Rust test`.
 Put each full test name in backticks, including the module name.
-Use a different test for each scenario.
+Use a different test for each scenario or outline example.
+For a scenario outline, add a mapping for each data row in every `Examples` table.
+Write the complete outline title and then the row values in brackets.
+List the values in column order, separated by a comma and a space.
+For example, use `Open the same view on web and iOS [web]` for the row that contains `web`.
 
 Register a Rust integration test in each feature's metadata.
 Set `acceptance-source` to the repository-relative Rust file path.
@@ -33,7 +37,7 @@ bash .workbenches/ewe_desktop_ui/checks/03-scenario-parity/check.sh \
 
 ## Expected result
 
-The Rust test result shows one pass for each scenario and zero failures, ignored tests, or filtered tests.
+The Rust test result shows one pass for each scenario or example and zero failures, ignored tests, or filtered tests.
 The check prints the number of verified feature documents and exits with status `0`.
 
 ## Failure conditions

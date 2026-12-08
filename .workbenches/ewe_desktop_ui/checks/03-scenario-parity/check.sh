@@ -34,12 +34,56 @@ read_mappings() {
             bad = 1
         }
 
+        function register_scenario(title) {
+            if (title in scenarios) reject("duplicate scenario or outline example: " title)
+            scenarios[title] = 1
+            scenario_count++
+        }
+
+        function finish_examples() {
+            if (examples && !example_count) {
+                reject("Examples has no data rows: " scenario)
+            }
+            examples = 0
+            width = 0
+            example_count = 0
+        }
+
         function finish_scenario() {
+            finish_examples()
             if (scenario != "" && !step) {
                 reject("scenario has no steps: " scenario)
             }
+            if (outline && !outline_rows) {
+                reject("outline has no example rows: " scenario)
+            }
             scenario = ""
             step = 0
+            outline = 0
+            outline_rows = 0
+        }
+
+        function read_example(row,    cells, count, index_cell, value, key) {
+            count = split(row, cells, "|") - 2
+            if (count < 1 || cells[count + 2] != "") {
+                reject("invalid Examples table row: " row)
+                return
+            }
+            if (!width) {
+                width = count
+                return
+            }
+            if (count != width) {
+                reject("Examples row has the wrong number of columns: " row)
+                return
+            }
+            for (index_cell = 2; index_cell <= count + 1; index_cell++) {
+                value = trim(cells[index_cell])
+                key = key (index_cell == 2 ? "" : ", ") value
+            }
+            register_scenario(scenario " [" key "]")
+            example_count++
+            outline_rows++
         }
 
         excerpt && trim($0) == excerpt { excerpt = ""; next }
@@ -84,22 +128,30 @@ read_mappings() {
 
         fence && trim($0) == fence { finish_scenario(); fence = ""; next }
 
-        fence && /^[[:space:]]*Scenario Outline:/ {
-            reject("scenario outlines need explicit test mappings for each example")
+        fence && /^[[:space:]]*(Rule|Background):/ { finish_scenario(); next }
+
+        fence && /^[[:space:]]*Scenario( Outline)?:/ {
+            finish_scenario()
+            outline = ($0 ~ /^[[:space:]]*Scenario Outline:/)
+            scenario = $0
+            sub(/^[[:space:]]*Scenario( Outline)?:/, "", scenario)
+            scenario = trim(scenario)
+            if (scenario == "") reject("scenario has no title")
+            if (!outline) register_scenario(scenario)
             next
         }
 
-        fence && /^[[:space:]]*Scenario:/ {
-            finish_scenario()
-            scenario = $0
-            sub(/^[[:space:]]*Scenario:/, "", scenario)
-            scenario = trim(scenario)
-            if (scenario == "") reject("scenario has no title")
-            if (scenario in scenarios) reject("duplicate scenario: " scenario)
-            scenarios[scenario] = 1
-            scenario_count++
+        fence && /^[[:space:]]*Examples:/ {
+            if (!outline) {
+                reject("Examples requires a scenario outline")
+                next
+            }
+            finish_examples()
+            examples = 1
             next
         }
+
+        fence && examples && /^[[:space:]]*\|/ { read_example(trim($0)); next }
 
         fence && scenario != "" && /^[[:space:]]*(Given|When|Then|And|But|\*)[[:space:]]+[^[:space:]]/ { step = 1 }
 
