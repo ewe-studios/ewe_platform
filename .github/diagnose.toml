@@ -1,5 +1,5 @@
 os = "linux"
 package = "foundation_sandbox"
-args = "--locked --no-default-features --features cli,firecracker,testing --test mod"
+args = "--locked --no-default-features --features operator-cli,testing --test mod"
 filter = "the_typed_helper_rejects_a_negative_poll_interval"
 repeat = 1
