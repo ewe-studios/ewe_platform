@@ -158,8 +158,8 @@ The installer downloads and verifies the pinned Firecracker release. A release
 package also contains the static Linux guest and installs it into the cache.
 On a source build without that embedded guest, build the guest as shown below.
 The installer checks the network setup with the same helper the runtime uses.
-Use `--demo` with the Firecracker installer when that host also builds the
-x86-64 example.
+On AMD64 Ubuntu, run `agent_sandbox install --driver firecracker --build-tools`
+to install the tools for building a Firecracker kernel and guest file system.
 
 If Linux libkrun is your target, install libkrun and its firmware through your
 distribution. Run `agent_sandbox install --driver krun --check` to check the

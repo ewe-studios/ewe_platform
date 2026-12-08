@@ -118,7 +118,7 @@ fn help_describes_the_installer() {
     let output = invoke(UNIFIED, &["install", "--help"]);
     assert!(output.status.success(), "{output:?}");
     let help = String::from_utf8_lossy(&output.stdout);
-    for flag in ["--check", "--driver", "--demo", "--connect"] {
+    for flag in ["--check", "--driver", "--build-tools", "--connect"] {
         assert!(help.contains(flag), "{help}");
     }
 }

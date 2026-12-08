@@ -25,9 +25,9 @@ pub struct InstallArgs {
     /// Check the installed tools and the execution host.
     #[arg(long)]
     pub check: bool,
-    /// Include build tools for the x86-64 Firecracker example.
+    /// Include the AMD64 Ubuntu Firecracker build tools.
     #[arg(long, conflicts_with = "connect")]
-    pub demo: bool,
+    pub build_tools: bool,
     /// Connect to a sandbox service and check its host.
     #[command(flatten)]
     pub remote: ConnectArgs,
@@ -84,12 +84,12 @@ fn prepare_request(
                 InstallDriver::Krun => NativeDriver::Krun,
             }),
             check: args.check,
-            demo: args.demo,
+            build_tools: args.build_tools,
         }));
     };
-    if args.driver.is_some() || args.demo {
+    if args.driver.is_some() || args.build_tools {
         return Err(std::io::Error::other(
-            "omit --driver and --demo when you check a remote execution host",
+            "omit --driver and --build-tools when you check a remote execution host",
         )
         .into());
     }

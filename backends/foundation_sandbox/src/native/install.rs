@@ -39,8 +39,8 @@ pub struct LocalInstall {
     pub driver: Option<InstallDriver>,
     /// Inspect the current tools without installing them.
     pub check: bool,
-    /// Include the tools for the Firecracker example.
-    pub demo: bool,
+    /// Include the AMD64 Ubuntu Firecracker build tools.
+    pub build_tools: bool,
 }
 
 /// Install on the current host or check an existing execution host.
@@ -144,8 +144,8 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     } else {
         InstallDriver::Firecracker
     });
-    if args.demo && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
-        return Err(failure("the Firecracker example builds on x86-64 Linux"));
+    if args.build_tools && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
+        return Err(failure("Firecracker build tools require AMD64 Linux"));
     }
     let driver: Box<dyn SandboxDriver> = match selected {
         #[cfg(all(target_os = "linux", feature = "firecracker"))]
@@ -202,7 +202,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
                     }
                 }
             }
-            if let Err(error) = system::linux_dependencies(task, &host, &stage, &tools, args.demo, args.check).await {
+            if let Err(error) = system::linux_dependencies(task, &host, &stage, &tools, args.build_tools, args.check).await {
                 errors.push(error.to_string());
             }
         }
