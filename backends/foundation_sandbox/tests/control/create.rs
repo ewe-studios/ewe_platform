@@ -14,7 +14,7 @@ use foundation_sandbox::shared::control::{
 use foundation_sandbox::shared::driver::{Capabilities, CreateProgress, HostReport, SandboxDriver};
 use foundation_sandbox::shared::error::{SandboxError, SlaveErrorCode};
 use foundation_sandbox::shared::ids::DriverId;
-use foundation_sandbox::shared::spec::{RootMode, RootSetup, RootSource};
+use foundation_sandbox::shared::spec::{RootFs, RootMode, RootSetup, RootSource, SandboxSpec};
 
 use super::drain_create;
 use super::support;
@@ -83,6 +83,79 @@ fn driver_choice() {
     assert_eq!(handle.info().driver, DriverId::Docker);
     assert_eq!(second.launch_calls(), 1);
     assert_eq!(first.launch_calls(), 0);
+}
+
+// WHY: A remote caller can omit both the driver and the root image.
+// WHAT: The selected host driver supplies the root before launch.
+#[test]
+fn create_resolves_the_default_root_of_the_selected_driver() {
+    let _serial = support::serial();
+    let (ctx, _clock) = support::ctx(53);
+    let slave = Arc::new(ScriptedSlave::new());
+    let disabled = Arc::new(SimDriver::unusable(DriverId::Firecracker, "no kvm"));
+    let root = RootFs::ContainerImage("alpine:3.22".to_string());
+    let selected = Arc::new(SimDriver::new(DriverId::Docker).with_default_root(root.clone()));
+    let store = Arc::new(foundation_sandbox::shared::control::MemoryRecordStore::new());
+    let manager = support::manager(
+        ctx,
+        vec![
+            Arc::clone(&disabled) as Arc<dyn SandboxDriver>,
+            Arc::clone(&selected) as Arc<dyn SandboxDriver>,
+        ],
+        slave,
+        ManagerConfig::default(),
+        store,
+    );
+    let sandbox = support::block_on(manager.create(SandboxSpec::new(RootFs::HostDefault)))
+        .expect("create with the host default root");
+    assert_eq!(sandbox.info().driver, DriverId::Docker);
+    assert_eq!(disabled.launch_calls(), 0);
+    assert_eq!(selected.launch_calls(), 1);
+    assert_eq!(
+        selected.launch_spec().expect("read launched spec").rootfs,
+        root
+    );
+}
+
+// WHY: A host has one namespace for recorded sandbox names.
+// WHAT: A duplicate request cannot launch a second sandbox with that name.
+#[test]
+fn named_sandbox_conflict_preserves_the_first_sandbox() {
+    let _serial = support::serial();
+    let (ctx, _clock) = support::ctx(51);
+    let slave = Arc::new(ScriptedSlave::new());
+    let sim = driver(DriverId::Docker);
+    let (manager, _store) = support::simple_manager(ctx, Arc::clone(&sim), slave);
+    let name = "build".parse().expect("valid sandbox name");
+    let request = spec().with_name(name);
+    let first = support::block_on(manager.create(request.clone())).expect("create build");
+    let duplicate = err(support::block_on(manager.create(request)), "duplicate name");
+    assert_eq!(
+        duplicate,
+        SandboxError::NameConflict {
+            name: "build".to_string(),
+        }
+    );
+    let records = support::block_on(manager.list()).expect("list sandboxes");
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].id, first.id().to_string());
+    assert_eq!(sim.launch_calls(), 1);
+}
+
+// WHY: Later commands need the sandbox identifier for a saved name.
+// WHAT: Name lookup returns the original container sandbox.
+#[test]
+fn named_sandbox_lookup_uses_the_recorded_identifier() {
+    let _serial = support::serial();
+    let (ctx, _clock) = support::ctx(52);
+    let slave = Arc::new(ScriptedSlave::new());
+    let (manager, _store) = support::simple_manager(ctx, driver(DriverId::Docker), slave);
+    let name: foundation_sandbox::shared::ids::SlaveName =
+        "build".parse().expect("valid sandbox name");
+    let first =
+        support::block_on(manager.create(spec().with_name(name.clone()))).expect("create build");
+    let found = support::block_on(manager.get_by_name(name)).expect("find build");
+    assert_eq!(found.id(), first.id());
 }
 
 #[test]

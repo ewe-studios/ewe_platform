@@ -13,6 +13,9 @@ mod files;
 pub use files::{DeploymentFileLocks, FileRegistry};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
+pub(crate) use files::RegistryFiles;
+
+#[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 mod template;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
@@ -22,7 +25,9 @@ pub use template::{setup_project, ProjectTemplateReport};
 mod cloudflare;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
-pub use cloudflare::{CloudflareRegistryCredentials, CloudflareRegistryProvider};
+pub use cloudflare::{
+    connect_cloudflare_host, CloudflareRegistryCredentials, CloudflareRegistryProvider,
+};
 
 /// The native task adapter for a project-owned plan.
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]

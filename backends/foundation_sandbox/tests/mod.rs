@@ -6,6 +6,8 @@ mod pool;
 
 mod contract;
 
+mod host_client;
+
 #[cfg(all(
     not(target_family = "wasm"),
     any(

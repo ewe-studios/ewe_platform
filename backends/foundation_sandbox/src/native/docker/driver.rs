@@ -313,6 +313,12 @@ impl SandboxDriver for DockerDriver {
         DriverId::Docker
     }
 
+    fn default_root(&self, _ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
+        Box::pin(std::future::ready(Ok(RootFs::ContainerImage(
+            "alpine:3.22".to_string(),
+        ))))
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         let config = self.config.clone();
         let api = self.api.clone();

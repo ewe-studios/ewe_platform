@@ -14,7 +14,7 @@ use foundation_errstacks::ErrorTrace;
 use futures::future::{select, select_all, Either};
 
 use crate::shared::control::handle::LocalSandboxOps;
-use crate::shared::control::manager::{apply_default_limits, choose_driver, Inner};
+use crate::shared::control::manager::{apply_default_limits, choose_launch_driver, Inner};
 use crate::shared::control::probe::{ProbeCall, SlaveProbe, Waited};
 use crate::shared::control::record::{created_unix_ms, lifetime_deadline, SandboxRecord};
 use crate::shared::control::slave_client::SlaveClient;
@@ -571,7 +571,7 @@ pub(crate) async fn prepare_create(
 ) -> SandboxResult<PreparedCreate> {
     let (resolved, manifest) = resolve_image(inner, &spec).await?;
     let spec = apply_default_limits(&resolved, &inner.config.limits);
-    let (driver, _report) = choose_driver(inner, &spec).await?;
+    let (driver, _report, spec) = choose_launch_driver(inner, spec).await?;
     if inner.live_count() >= inner.config.max_sandboxes {
         return Err(SandboxError::TooManySessions.into());
     }
@@ -667,7 +667,7 @@ async fn choose(ctx: Ctx, mut task: CreateTask) -> (CreateTask, Status) {
         Err(error) => return fail(task, error.current_context().clone()).await,
     };
     let spec = apply_default_limits(&resolved, &task.inner.config.limits);
-    let (driver, _report) = match choose_driver(&task.inner, &spec).await {
+    let (driver, _report, spec) = match choose_launch_driver(&task.inner, spec).await {
         Ok(chosen) => chosen,
         Err(error) => return fail(task, error.current_context().clone()).await,
     };

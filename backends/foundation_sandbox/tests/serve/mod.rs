@@ -373,6 +373,26 @@ fn unix_live_socket_refused() {
     drop(listener);
 }
 
+// WHY: An existing file can hold other user data.
+// WHAT: The listener reports a conflict and preserves that file.
+#[test]
+fn unix_listener_preserves_existing_regular_file() {
+    let socket = SocketPath::new("regular");
+    std::fs::write(&socket.0, b"existing data").expect("write existing file");
+    let bound = bind_control(
+        &ListenAddress::Unix {
+            path: socket.0.clone(),
+        },
+        Arc::new(ShutdownSignal::new()),
+        &ServeConfig::default(),
+    );
+    assert!(matches!(bound, Err(ServeError::AddressInUse)));
+    assert_eq!(
+        std::fs::read(&socket.0).expect("read existing file"),
+        b"existing data"
+    );
+}
+
 #[test]
 fn unix_path_too_long() {
     let path = format!("/tmp/{}", "a".repeat(200));

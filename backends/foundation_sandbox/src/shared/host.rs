@@ -100,6 +100,8 @@ pub struct HostConfig {
     pub state_dir: PathBuf,
     /// The directory for downloaded and built files.
     pub cache_dir: PathBuf,
+    /// The permanent directory for host identities and sandbox routes.
+    pub registry_dir: PathBuf,
     /// The path of the Linux `agent_sandbox` guest executable.
     pub slave_path: Option<PathBuf>,
     /// The path of the Firecracker program.
@@ -126,6 +128,7 @@ impl Default for HostConfig {
         Self {
             state_dir: PathBuf::new(),
             cache_dir: PathBuf::new(),
+            registry_dir: PathBuf::new(),
             slave_path: None,
             firecracker_path: None,
             firecracker_net_path: None,

@@ -24,7 +24,7 @@ use foundation_core::valtron::{
 };
 use futures::future::{select, Either};
 
-use crate::native::artifacts::ArtifactStore;
+use crate::native::artifacts::{firecracker_default_root, ArtifactStore};
 use crate::native::firecracker::client::FirecrackerClient;
 use crate::native::firecracker::generated::boot_source::BootSource;
 use crate::native::firecracker::generated::default::InstanceInfo;
@@ -42,7 +42,8 @@ use crate::shared::host::{ChildProcess, HostFs, ProcessSpec, SandboxHost};
 use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
-    FsType, GuestArch, KernelSource, NetworkMode, RootMode, RootSetup, RootSource, SandboxSpec,
+    FsType, GuestArch, KernelSource, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
+    SandboxSpec,
 };
 use crate::shared::BoxFuture;
 
@@ -392,6 +393,14 @@ pub fn capabilities() -> Capabilities {
 impl SandboxDriver for FirecrackerDriver {
     fn id(&self) -> DriverId {
         DriverId::Firecracker
+    }
+
+    fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
+        Box::pin(async move {
+            firecracker_default_root(&ctx)
+                .await
+                .map(RootFs::SquashfsImage)
+        })
     }
 
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {

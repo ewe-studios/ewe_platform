@@ -161,7 +161,7 @@ fn bind_unix(
     shutdown: Arc<ShutdownSignal>,
     config: &ServeConfig,
 ) -> Result<Bound, ServeError> {
-    use std::os::unix::fs::PermissionsExt as _;
+    use std::os::unix::fs::{FileTypeExt as _, PermissionsExt as _};
     use std::os::unix::net::{UnixListener, UnixStream};
 
     let length = path.as_os_str().as_encoded_bytes().len();
@@ -171,17 +171,17 @@ fn bind_unix(
             max: config.max_socket_path,
         });
     }
-    if path.exists() {
-        match UnixStream::connect(path) {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_socket() => match UnixStream::connect(path) {
             Ok(_) => return Err(ServeError::AddressInUse),
-            // A socket file with no server behind it is stale.
             Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => {
-                let _ = std::fs::remove_file(path);
+                std::fs::remove_file(path).map_err(ServeError::Bind)?;
             }
-            Err(_) => {
-                let _ = std::fs::remove_file(path);
-            }
-        }
+            Err(error) => return Err(ServeError::Bind(error)),
+        },
+        Ok(_) => return Err(ServeError::AddressInUse),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(ServeError::Bind(error)),
     }
     let listener = UnixListener::bind(path).map_err(ServeError::Bind)?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
@@ -212,7 +212,11 @@ pub fn serve_bound(
     auth: Option<Secret>,
     limits: &SandboxLimits,
 ) {
-    let service = Arc::new(ControlService::new(control, limits.clone()));
+    let host_identity = ctx
+        .get::<crate::host_client::HostIdentity>()
+        .map(|identity| identity.as_ref().clone());
+    let service =
+        Arc::new(ControlService::new(control, limits.clone()).with_host_identity(host_identity));
     let mut router = Router::new();
     if let Some(token) = auth {
         router = router.with_global_interceptors(vec![Arc::new(super::rpc_auth::BearerAuth::new(

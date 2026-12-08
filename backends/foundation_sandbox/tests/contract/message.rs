@@ -160,6 +160,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
     roundtrip(&DriverId::CloudflareContainer);
     roundtrip(&DriverId::CloudflareDo);
     roundtrip(&RootMode::ReadOnly);
+    roundtrip(&RootFs::HostDefault);
     roundtrip(&NetworkMode::Host);
     roundtrip(&FsType::Squashfs);
     roundtrip(&GuestArch::Aarch64);
@@ -401,6 +402,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
     roundtrip(&CreateEvent::Created(info.clone()));
     roundtrip(&ProbeResponse {
         reports: vec![host_report()],
+        host_identity: Some(foundation_sandbox::host_client::HostIdentity::new([42; 32])),
     });
     roundtrip(&ListResponse {
         sandboxes: vec![info],

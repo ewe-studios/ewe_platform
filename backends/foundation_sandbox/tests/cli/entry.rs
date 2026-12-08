@@ -112,6 +112,90 @@ fn guest_help_accepts_a_non_unicode_root_path() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("--plain-root"));
 }
 
+// WHY: A remote registration cannot replace this machine's alias.
+// WHAT: The command rejects local before it reads the token or connects.
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn registration_rejects_the_reserved_local_alias() {
+    let output = invoke(
+        UNIFIED,
+        &[
+            "hosts",
+            "add",
+            "cloudflare",
+            "local",
+            "--endpoint",
+            "https://example.invalid",
+            "--token-file",
+            "absent-token",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(125), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr).trim(),
+        "sandbox hosts: the local host name is reserved"
+    );
+}
+
+// WHY: The host and the driver select different parts of a create request.
+// WHAT: The operator accepts them together and rejects a second endpoint.
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn named_create_selects_the_host_independent_of_the_driver() {
+    use clap::Parser as _;
+    use foundation_sandbox::cli::sandbox::{SandboxCli, SandboxCommand};
+
+    let args = SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "create",
+        "--host",
+        "darktower",
+        "--driver",
+        "docker",
+        "--name",
+        "build",
+    ])
+    .expect("parse the host, driver and name independently");
+    let SandboxCommand::Create(create) = args.command else {
+        panic!("the command is not create");
+    };
+    assert_eq!(
+        create.connect.host.expect("host name").to_string(),
+        "darktower"
+    );
+    assert_eq!(create.spec.driver.as_deref(), Some("docker"));
+    assert_eq!(create.name.expect("sandbox name").as_str(), "build");
+
+    let conflict = SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "create",
+        "--host",
+        "darktower",
+        "--connect",
+        "unix:/tmp/other",
+        "--name",
+        "build",
+    ])
+    .expect_err("reject two ways to select a host");
+    assert_eq!(conflict.kind(), clap::error::ErrorKind::ArgumentConflict);
+}
+
+#[cfg(feature = "installer")]
+#[test]
+// WHY: Release users need the documented operator name.
+// WHAT: The new executable uses that name in the installer help.
+fn ewe_sandbox_displays_its_install_command() {
+    let operator = env!("CARGO_BIN_EXE_ewe_sandbox");
+    let output = invoke(operator, &["install", "--help"]);
+    assert!(output.status.success(), "{output:?}");
+    let help = String::from_utf8(output.stdout).expect("command help is text");
+    assert!(
+        help.contains("Usage: ewe_sandbox install")
+            || help.contains("Usage: ewe_sandbox.exe install"),
+        "{help}"
+    );
+}
+
 #[cfg(feature = "installer")]
 #[test]
 fn help_describes_the_installer() {

@@ -346,6 +346,7 @@ struct DriverScript {
 pub struct SimDriver {
     id: DriverId,
     report: HostReport,
+    default_root: Option<crate::shared::spec::RootFs>,
     script: Mutex<DriverScript>,
     container: Option<Arc<dyn ContainerControl>>,
 }
@@ -373,6 +374,7 @@ impl SimDriver {
         Self {
             id,
             report,
+            default_root: None,
             script: Mutex::new(DriverScript {
                 progress: vec![CreateProgress::Preparing, CreateProgress::SubstrateStarted],
                 launch_error: None,
@@ -396,6 +398,13 @@ impl SimDriver {
             }),
             container: None,
         }
+    }
+
+    /// Set the root for a request that uses the host default.
+    #[must_use]
+    pub fn with_default_root(mut self, root: crate::shared::spec::RootFs) -> Self {
+        self.default_root = Some(root);
+        self
     }
 
     /// A driver that cannot run on this host.
@@ -610,6 +619,17 @@ impl SimDriver {
 impl SandboxDriver for SimDriver {
     fn id(&self) -> DriverId {
         self.id
+    }
+
+    fn default_root(
+        &self,
+        _ctx: Ctx,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::spec::RootFs>> {
+        Box::pin(std::future::ready(
+            self.default_root
+                .clone()
+                .ok_or_else(|| SandboxError::UnsupportedRootFs.into()),
+        ))
     }
 
     fn probe(&self, _ctx: Ctx) -> crate::shared::BoxFuture<'static, HostReport> {

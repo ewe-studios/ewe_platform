@@ -1,0 +1,333 @@
+//! Use verified hosts and saved routes for sandbox operations.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use foundation_context::Ctx;
+use serde::{Deserialize, Serialize};
+
+use crate::shared::command::Command;
+use crate::shared::control::{ExitReport, SandboxHandle, SandboxInfo, SandboxProvider};
+use crate::shared::handles::ExecHandle;
+use crate::shared::ids::SlaveName;
+use crate::shared::spec::SandboxSpec;
+use crate::shared::Secret;
+
+use super::{resolve_sandbox_route, HostIdentity, HostName, NamedHostError, SandboxRoute};
+
+/// The endpoint to use when a client opens a host session.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum HostEndpoint {
+    /// A Cloudflare deployment that serves the sandbox control plane.
+    Cloudflare {
+        /// The web address of the deployed control plane.
+        url: String,
+    },
+    /// A control plane reachable through a paired WireGuard device.
+    WireGuard {
+        /// The host name or address to resolve on each connection.
+        address: String,
+        /// The port for the WireGuard handshake.
+        port: u16,
+    },
+}
+
+/// Connection settings and a reference to the credentials for one host.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct HostRegistration {
+    /// The name to record in the registry.
+    pub name: HostName,
+    /// How to reach the control plane.
+    pub endpoint: HostEndpoint,
+    /// The reference used to read the secret for this host.
+    pub credential: String,
+}
+
+/// The host settings and identity verified during registration.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct RegisteredHost {
+    /// The verified connection settings.
+    pub registration: HostRegistration,
+    /// The stable identity returned by the transport.
+    pub identity: HostIdentity,
+}
+
+/// Store host registrations and routes for one client or central control plane.
+#[async_trait]
+pub trait HostRegistry: Send + Sync {
+    /// Save a verified host under a previously unused name.
+    ///
+    /// # Errors
+    /// Returns a registry failure or an error when the name is already in use.
+    async fn insert_host(&self, host: RegisteredHost) -> Result<(), NamedHostError>;
+
+    /// Read the verified host with this name.
+    ///
+    /// # Errors
+    /// Returns a registry failure or an error when the host is unknown.
+    async fn host(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError>;
+
+    /// Read the sandboxes with this name across the known hosts.
+    ///
+    /// # Errors
+    /// Returns a registry failure.
+    async fn routes(&self, name: &SlaveName) -> Result<Vec<SandboxRoute>, NamedHostError>;
+
+    /// Save the route for a sandbox which the control plane creates.
+    ///
+    /// # Errors
+    /// Returns a registry failure or an error when a different route exists.
+    async fn insert_route(&self, route: SandboxRoute) -> Result<(), NamedHostError>;
+
+    /// Delete the route only if its saved identifiers still match.
+    ///
+    /// # Errors
+    /// Returns a registry failure.
+    async fn remove_route(&self, route: &SandboxRoute) -> Result<(), NamedHostError>;
+}
+
+/// Read credentials without exposing their values in the route registry.
+#[async_trait]
+pub trait HostCredentials: Send + Sync {
+    /// Resolve the credential reference for one host connection.
+    ///
+    /// # Errors
+    /// Returns a credential failure.
+    async fn read(&self, reference: &str) -> Result<Secret, NamedHostError>;
+}
+
+/// An authenticated connection to a control plane.
+pub struct HostSession {
+    /// The control plane identity that the connection verifies.
+    pub identity: HostIdentity,
+    /// The provider bound to this authenticated connection.
+    pub provider: Arc<dyn SandboxProvider>,
+}
+
+/// Open control plane connections with the host platform's transport.
+#[async_trait]
+pub trait HostTransport: Send + Sync {
+    /// Open the control plane on the machine that runs the client.
+    ///
+    /// # Errors
+    /// Returns a transport failure when the local control plane is unavailable.
+    async fn local(&self) -> Result<HostSession, NamedHostError>;
+
+    /// Open a control plane and verify its identity.
+    ///
+    /// # Errors
+    /// Returns a transport or authorization failure before sandbox operations run.
+    async fn connect(
+        &self,
+        endpoint: &HostEndpoint,
+        credential: Secret,
+    ) -> Result<HostSession, NamedHostError>;
+}
+
+/// The registry, secret storage, and routes supplied by the host application.
+pub struct NamedHostServices {
+    /// Registry records for this client.
+    pub registry: Arc<dyn HostRegistry>,
+    /// Secrets referenced by the registry.
+    pub credentials: Arc<dyn HostCredentials>,
+    /// The transport that authenticates each control plane.
+    pub transport: Arc<dyn HostTransport>,
+}
+
+/// Resolve names and send sandbox requests to verified control planes.
+pub struct NamedHostClient(Arc<NamedHostServices>);
+
+impl NamedHostClient {
+    /// Open the client with the services installed by the host application.
+    ///
+    /// # Errors
+    /// Returns an error when the context has no named host services.
+    pub fn from_ctx(ctx: &Ctx) -> Result<Self, NamedHostError> {
+        ctx.get().map(Self).ok_or(NamedHostError::ServicesMissing)
+    }
+
+    /// Verify and save one registration.
+    ///
+    /// # Errors
+    /// Returns a reserved name, identity, connection, or registry error.
+    pub async fn register(
+        &self,
+        registration: HostRegistration,
+        expected_identity: Option<&HostIdentity>,
+    ) -> Result<RegisteredHost, NamedHostError> {
+        if registration.name.is_local() {
+            return Err(NamedHostError::ReservedName);
+        }
+        let session = self.authenticate(&registration).await?;
+        if expected_identity.is_some_and(|expected| expected != &session.identity) {
+            return Err(NamedHostError::HostIdentityChanged {
+                name: registration.name,
+            });
+        }
+        let host = RegisteredHost {
+            registration,
+            identity: session.identity,
+        };
+        self.0.registry.insert_host(host.clone()).await?;
+        Ok(host)
+    }
+
+    /// Create a uniquely named sandbox and remember its exact identifiers.
+    ///
+    /// # Errors
+    /// Returns a connection, sandbox, or registry error.
+    pub async fn create(
+        &self,
+        host: HostName,
+        name: SlaveName,
+        spec: SandboxSpec,
+    ) -> Result<SandboxHandle, NamedHostError> {
+        let session = self.connect(&host).await?;
+        let sandbox = session
+            .provider
+            .create(spec.with_name(name.clone()))
+            .await?;
+        let route = SandboxRoute {
+            host,
+            identity: session.identity,
+            name,
+            id: sandbox.id().clone(),
+        };
+        if let Err(registry) = self.0.registry.insert_route(route).await {
+            let id = sandbox.id().clone();
+            if let Err(stop) = session.provider.stop(id.clone()).await {
+                return Err(NamedHostError::RouteCleanupFailed {
+                    id,
+                    registry: Box::new(registry),
+                    stop: stop.current_context().clone(),
+                });
+            }
+            return Err(registry);
+        }
+        Ok(sandbox)
+    }
+
+    /// Find the sandbox with the specified name on a verified host.
+    ///
+    /// # Errors
+    /// Returns a routing, connection, or sandbox error.
+    pub async fn lookup(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<SandboxHandle, NamedHostError> {
+        let (session, route) = self.open_route(host, name).await?;
+        Ok(session.provider.get(route.id).await?)
+    }
+
+    /// Run a command in a named sandbox.
+    ///
+    /// # Errors
+    /// Returns a routing, connection, or sandbox error.
+    pub async fn exec(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+        command: Command,
+    ) -> Result<ExecHandle, NamedHostError> {
+        Ok(self.lookup(host, name).await?.exec(command).await?)
+    }
+
+    /// List the sandboxes on a verified host.
+    ///
+    /// # Errors
+    /// Returns a connection or sandbox error.
+    pub async fn list(&self, host: &HostName) -> Result<Vec<SandboxInfo>, NamedHostError> {
+        Ok(self.connect(host).await?.provider.list().await?)
+    }
+
+    /// Open the provider on an authenticated host for an explicit identifier.
+    /// # Errors
+    /// Returns an error when the host connection or its identity check fails.
+    pub async fn provider(
+        &self,
+        host: &HostName,
+    ) -> Result<Arc<dyn SandboxProvider>, NamedHostError> {
+        Ok(self.connect(host).await?.provider)
+    }
+
+    /// Stop the named sandbox and remove its saved route.
+    ///
+    /// # Errors
+    /// Returns a routing, connection, sandbox, or registry error.
+    pub async fn stop(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<ExitReport, NamedHostError> {
+        self.finish(host, name, false).await
+    }
+
+    /// Kill the named sandbox and remove its saved route.
+    /// # Errors
+    /// Returns a routing, connection, sandbox, or registry error.
+    pub async fn kill(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<ExitReport, NamedHostError> {
+        self.finish(host, name, true).await
+    }
+
+    async fn finish(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+        kill: bool,
+    ) -> Result<ExitReport, NamedHostError> {
+        let (session, route) = self.open_route(host, name).await?;
+        let report = if kill {
+            session.provider.kill(route.id.clone()).await?
+        } else {
+            session.provider.stop(route.id.clone()).await?
+        };
+        self.0.registry.remove_route(&route).await?;
+        Ok(report)
+    }
+
+    async fn open_route(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<(HostSession, SandboxRoute), NamedHostError> {
+        let routes = self.0.registry.routes(name).await?;
+        let route = resolve_sandbox_route(&routes, name, host)?.clone();
+        let session = self.connect(&route.host).await?;
+        if session.identity != route.identity {
+            return Err(NamedHostError::HostIdentityChanged { name: route.host });
+        }
+        Ok((session, route))
+    }
+
+    async fn connect(&self, host: &HostName) -> Result<HostSession, NamedHostError> {
+        if host.is_local() {
+            return self.0.transport.local().await;
+        }
+        let record = self.0.registry.host(host).await?;
+        if &record.registration.name != host {
+            return Err(NamedHostError::RegistryFailure);
+        }
+        let session = self.authenticate(&record.registration).await?;
+        if session.identity != record.identity {
+            return Err(NamedHostError::HostIdentityChanged { name: host.clone() });
+        }
+        Ok(session)
+    }
+
+    async fn authenticate(
+        &self,
+        registration: &HostRegistration,
+    ) -> Result<HostSession, NamedHostError> {
+        let secret = self.0.credentials.read(&registration.credential).await?;
+        self.0
+            .transport
+            .connect(&registration.endpoint, secret)
+            .await
+    }
+}

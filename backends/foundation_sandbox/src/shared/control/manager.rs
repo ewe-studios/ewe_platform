@@ -26,7 +26,7 @@ use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::ImageResolver;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::PrepareRequest;
-use crate::shared::spec::SandboxSpec;
+use crate::shared::spec::{RootFs, SandboxSpec};
 use crate::shared::BoxFuture;
 
 /// What the manager does with its sandboxes when it is dropped.
@@ -270,28 +270,34 @@ impl Inner {
             .insert(record.id.clone(), record);
     }
 
-    /// Insert a fresh named host record without replacing another route.
+    /// Insert a fresh record without replacing another record with its name.
     pub(crate) fn insert_new(&self, record: Arc<SandboxRecord>) -> SandboxResult<()> {
-        if record.driver != crate::shared::ids::DriverId::Host {
+        let host_slave = record.driver == crate::shared::ids::DriverId::Host;
+        if host_slave {
+            record.spec.host_slave_name()?;
+        }
+        let Some(name) = record.spec.sandbox_name()? else {
             self.insert(record);
             return Ok(());
-        }
-        let name = record.spec.host_slave_name()?;
+        };
         let mut entries = self
             .entries
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if entries.contains_key(&record.id)
-            || entries.values().any(|existing| {
-                existing.driver == crate::shared::ids::DriverId::Host
-                    && existing.spec.host_slave_name().ok().as_ref() == Some(&name)
-            })
+            || entries
+                .values()
+                .any(|existing| existing.spec.sandbox_name().ok().flatten().as_ref() == Some(&name))
         {
-            return Err(SandboxError::InvalidSpec {
-                field: "name".to_string(),
-                reason: format!("a host slave already uses {name}"),
-            }
-            .into());
+            let error = if host_slave {
+                SandboxError::InvalidSpec {
+                    field: "name".to_string(),
+                    reason: format!("a host slave already uses {name}"),
+                }
+            } else {
+                SandboxError::NameConflict { name: name.into() }
+            };
+            return Err(error.into());
         }
         if entries.len() >= self.config.max_sandboxes {
             return Err(SandboxError::TooManySessions.into());
@@ -994,6 +1000,14 @@ pub async fn choose_driver(
     inner: &Inner,
     spec: &SandboxSpec,
 ) -> SandboxResult<(Arc<dyn SandboxDriver>, HostReport)> {
+    let (driver, report, _) = choose_launch_driver(inner, spec.clone()).await?;
+    Ok((driver, report))
+}
+
+pub(crate) async fn choose_launch_driver(
+    inner: &Inner,
+    spec: SandboxSpec,
+) -> SandboxResult<(Arc<dyn SandboxDriver>, HostReport, SandboxSpec)> {
     if let Some(id) = spec.driver {
         let driver = inner.driver(id).ok_or_else(|| SandboxError::InvalidSpec {
             field: "driver".to_string(),
@@ -1007,10 +1021,8 @@ pub async fn choose_driver(
             }
             .into());
         }
-        let driver = driver;
-        let capabilities = report.capabilities.clone();
-        spec.validate(&capabilities)?;
-        return Ok((driver, report));
+        let spec = launch_spec(&inner.ctx, driver.as_ref(), &report, spec).await?;
+        return Ok((driver, report, spec));
     }
 
     let mut reports = Vec::with_capacity(inner.drivers.len());
@@ -1029,9 +1041,9 @@ pub async fn choose_driver(
         if !report.usable {
             continue;
         }
-        match spec.validate(&report.capabilities) {
-            Ok(()) => {
-                chosen = Some((Arc::clone(driver), report.clone()));
+        match launch_spec(&inner.ctx, driver.as_ref(), report, spec.clone()).await {
+            Ok(spec) => {
+                chosen = Some((Arc::clone(driver), report.clone(), spec));
                 break;
             }
             Err(error) => {
@@ -1048,6 +1060,19 @@ pub async fn choose_driver(
         return Err(error);
     }
     Err(SandboxError::NoDriver { reports }.into())
+}
+
+async fn launch_spec(
+    ctx: &Ctx,
+    driver: &dyn SandboxDriver,
+    report: &HostReport,
+    mut spec: SandboxSpec,
+) -> SandboxResult<SandboxSpec> {
+    if spec.rootfs == RootFs::HostDefault {
+        spec.rootfs = driver.default_root(ctx.clone()).await?;
+    }
+    spec.validate(&report.capabilities)?;
+    Ok(spec)
 }
 
 /// The reason of an unusable driver: the message of the first failed check.

@@ -1049,6 +1049,7 @@ impl HostConfig {
     /// |---|---|
     /// | `state_dir` | `EWE_SANDBOX_STATE_DIR`; `$XDG_RUNTIME_DIR/ewe-sbx`; `/tmp/ewe-sbx-<uid>` |
     /// | `cache_dir` | `EWE_SANDBOX_CACHE_DIR`; `$XDG_CACHE_HOME/ewe-sandbox`; `$HOME/.cache/ewe-sandbox` |
+    /// | `registry_dir` | `EWE_SANDBOX_REGISTRY_DIR`; platform configuration directory |
     /// | `slave_path` | `EWE_SANDBOX_SLAVE`; managed guest; `<exe_dir>/agent_sandbox-<guest_arch>` |
     /// | `firecracker_path` | `EWE_FIRECRACKER`; managed runtime; `firecracker` on `PATH` |
     /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/agent_sandbox` |
@@ -1065,6 +1066,12 @@ impl HostConfig {
             .or_else(|| env("XDG_CACHE_HOME").map(|dir| PathBuf::from(dir).join("ewe-sandbox")))
             .or_else(|| env("HOME").map(|dir| PathBuf::from(dir).join(".cache/ewe-sandbox")))
             .unwrap_or_else(|| PathBuf::from(".cache/ewe-sandbox"));
+        let registry_dir = env("EWE_SANDBOX_REGISTRY_DIR")
+            .map(PathBuf::from)
+            .or_else(|| env("XDG_CONFIG_HOME").map(|dir| PathBuf::from(dir).join("ewe-sandbox")))
+            .or_else(|| env("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("ewe-sandbox")))
+            .or_else(|| env("HOME").map(|dir| PathBuf::from(dir).join(".config/ewe-sandbox")))
+            .unwrap_or_else(|| PathBuf::from(".config/ewe-sandbox"));
         let arch = GuestArch::host();
         let slave_path = env("EWE_SANDBOX_SLAVE")
             .map(PathBuf::from)
@@ -1099,6 +1106,7 @@ impl HostConfig {
         Self {
             state_dir,
             cache_dir,
+            registry_dir,
             slave_path: Some(slave_path),
             firecracker_path,
             firecracker_net_path,

@@ -115,6 +115,7 @@ impl crate::shared::control::SandboxProvider for DisabledControl {
 pub struct ControlService {
     control: Arc<dyn crate::shared::control::SandboxProvider>,
     limits: crate::shared::limits::SandboxLimits,
+    host_identity: Option<crate::host_client::HostIdentity>,
 }
 
 impl ControlService {
@@ -124,7 +125,21 @@ impl ControlService {
         control: Arc<dyn crate::shared::control::SandboxProvider>,
         limits: crate::shared::limits::SandboxLimits,
     ) -> Self {
-        Self { control, limits }
+        Self {
+            control,
+            limits,
+            host_identity: None,
+        }
+    }
+
+    /// Set the fingerprint that this server reports during a probe.
+    #[must_use]
+    pub fn with_host_identity(
+        mut self,
+        identity: Option<crate::host_client::HostIdentity>,
+    ) -> Self {
+        self.host_identity = identity;
+        self
     }
 
     fn connect_error(&self, error: &ErrorTrace<SandboxError>) -> ErrorTrace<ConnectError> {
@@ -279,7 +294,10 @@ impl SandboxService for ControlService {
             .probe()
             .await
             .map_err(|error| self.connect_error(&error))?;
-        Ok(Response::new(ProbeResponse { reports }))
+        Ok(Response::new(ProbeResponse {
+            reports,
+            host_identity: self.host_identity.clone(),
+        }))
     }
 
     async fn create(
@@ -677,6 +695,19 @@ impl SandboxRpcClient {
         RpcCtx::client(self.ctx.clone()).with_deadline(timeout)
     }
 
+    /// Read the authenticated control plane identity and available drivers.
+    ///
+    /// # Errors
+    /// Returns the transport or control plane error.
+    pub async fn probe_info(&self) -> SandboxResult<ProbeResponse> {
+        let rpc_ctx = self.rpc_ctx(self.limits.rpc_timeout);
+        self.client
+            .probe(rpc_ctx, Request::new(Empty {}))
+            .await
+            .map(|response| response.msg)
+            .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+    }
+
     fn remote_create(&self, spec: crate::shared::spec::SandboxSpec) -> CreateStreamState {
         CreateStreamState {
             ctx: self.ctx.clone(),
@@ -810,15 +841,7 @@ impl SandboxRpcClient {
 
 impl crate::shared::control::SandboxProvider for SandboxRpcClient {
     fn probe(&self) -> BoxFuture<'_, SandboxResult<Vec<crate::shared::driver::HostReport>>> {
-        let client = Arc::clone(&self.client);
-        let rpc_ctx = self.rpc_ctx(self.limits.rpc_timeout);
-        send_box(async move {
-            client
-                .probe(rpc_ctx, Request::new(Empty {}))
-                .await
-                .map(|response| response.msg.reports)
-                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
-        })
+        send_box(async move { self.probe_info().await.map(|probe| probe.reports) })
     }
 
     fn create(

@@ -16,7 +16,9 @@ use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenM
 use foundation_netio::HttpClientBuilder;
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskResult};
 
-pub use foundation_deployment_cloudflare::deploy::{Binding, ContainerImage, DeploymentPlan};
+pub use foundation_deployment_cloudflare::deploy::{
+    Binding, ContainerImage, DeploymentPlan, SandboxWorkerBuild, SandboxWorkerImage,
+};
 pub use foundation_tasks::{TaskError, TaskSet};
 
 use super::{
@@ -196,7 +198,10 @@ impl DeploymentCredentials<CloudflareRegistryCredentials> for TaskCredentials {
     }
 }
 
-async fn read_private_token(file: &Path, maximum: usize) -> Result<Secret, ProjectDeploymentError> {
+pub(crate) async fn read_private_token(
+    file: &Path,
+    maximum: usize,
+) -> Result<Secret, ProjectDeploymentError> {
     let parent = file
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

@@ -327,6 +327,11 @@ path = "src/bin/agent_sandbox.rs"
 required-features = ["cli"]
 
 [[bin]]
+name = "ewe_sandbox"
+path = "src/bin/ewe_sandbox.rs"
+required-features = ["installer"]
+
+[[bin]]
 name = "agent-sandbox-slave"
 path = "src/bin/agent_sandbox_slave.rs"
 required-features = ["slave-cli"]
