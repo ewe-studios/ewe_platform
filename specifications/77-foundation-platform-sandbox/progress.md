@@ -1233,3 +1233,5 @@ The Worker, application, and registry image are absent after cleanup.
 
 The owner approves the project-owned deployment task in [Feature 22](features/22-deploy-cloudflare/feature.md#approved-project-deployment-task).
 The native example task, independent plans, and isolated demo deployment require their own proof.
+
+Feature 23 has owner approval. The deployment worker takes it after feature 22 verification.

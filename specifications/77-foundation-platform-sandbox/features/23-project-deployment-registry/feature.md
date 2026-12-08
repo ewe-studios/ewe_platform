@@ -1,0 +1,120 @@
+---
+feature: "23. Register project deployments through a library"
+status: "approved for implementation"
+depends_on: "Feature 22 project deployment task"
+---
+
+# Register project deployments through a library
+
+## Goal and glossary
+
+A project owner can register, review, deploy, and update several named Cloudflare sandbox control planes.
+An application can perform the same operations through the public Rust library.
+
+- A control plane is the Worker that accepts sandbox commands for one deployment.
+- A deployment registry stores project deployment definitions and their last confirmed provider state.
+- A deployment key contains a project identifier and a deployment name.
+- A revision identifies a version of one registry record.
+- A Durable Object is a Cloudflare component that stores state for a named instance.
+
+## Project setup
+
+Provide a project template that creates a deploy task using the existing task system.
+Expose template generation through the public library and the sandbox command.
+The generated task accepts a deployment name and calls the public deployment service.
+Reuse the project task on later registrations. Preserve project edits when setup runs again.
+Keep Worker bindings, migrations, container choices, and workload settings in the project plan.
+Use the Cloudflare provider from feature 22 to apply that plan.
+
+## Public library boundary
+
+The caller supplies a registry, a deployment provider, its project plan, and its credential source.
+Expose asynchronous operations to register, read, list, and deploy project deployments.
+Registration saves intent before the first deploy and requires no provider credentials.
+Resolve each control-plane address from the confirmed state for the requested deployment key.
+Keep sandbox creation and the list of running guests in the selected control plane.
+
+The registry interface supports creation, lookup by key, listing by project, and conditional updates by revision.
+Return typed errors for missing records, duplicate registrations, revision conflicts, and storage failures.
+The deployment service accesses records only through this interface.
+The command supplies the filesystem implementation. A library caller can supply another implementation.
+For example, a central Durable Object can supply a SQLite registry and manage several project Workers.
+A PostgreSQL adapter can implement the same interface. Neither database requires changes to deployment logic.
+
+```mermaid
+flowchart LR
+    Task[Project task] --> Service[Public deployment service]
+    Central[Central deployment Worker] --> Service
+    Service --> Registry[Registry interface]
+    Registry --> Files[Project files]
+    Registry --> Database[Application database]
+    Service --> Provider[Cloudflare provider]
+    Provider --> Project[Named project Worker]
+```
+
+Each caller supplies one registry implementation to the same deployment service.
+
+## Files and confirmed state
+
+The filesystem registry stores each deployment under the project root in `deploy/cf/sandboxes/{name}/`.
+Use Tom's Obvious, Minimal Language (TOML) for both files.
+
+| File | Contents |
+|---|---|
+| `deployment.toml` | Project and deployment names, target account identifier, Worker name, container application name, and project plan reference |
+| `state.toml` | Last confirmed definition revision, provider resource identifiers, Worker address, and provider deployment identifier when available |
+
+Create the definition on registration. Write confirmed state after provider verification.
+Read credentials at execution time. Exclude secret values from both files, diagnostics, and task output.
+Validate names before resolving paths. Scope project records to their project root.
+Use atomic file replacement and revision checks. Preserve the last confirmed state after a failed deployment.
+Report partial provider changes. On retry, reconcile the same named resources before recording success.
+Serialize deployments per key or use equivalent concurrency control across the provider operation.
+Independent deployment keys can progress separately.
+Cloudflare tags are optional. Registry lookup works without a tag search.
+
+## Acceptance scenarios
+
+```gherkin
+Scenario: A project registers two deployments
+  Given a project with a generated deploy task
+  When the owner registers preview and production
+  Then each name has its own definition under deploy/cf/sandboxes
+  And Git can track both definitions before either Worker exists
+  And a second setup preserves the edited project task
+
+Scenario: The project deploys through its generated task
+  Given two registered definitions with distinct Worker and container names
+  When the owner deploys both names through the generated task
+  Then each record contains its verified Worker address
+  And each control plane lists only its own test sandbox
+  And updating preview preserves the production resources and record
+
+Scenario: A database caller uses the same service
+  Given a caller with a database registry and no project directory
+  When it registers, lists, and deploys a named project
+  Then it uses the same public operations as the filesystem caller
+  And it retrieves the selected control-plane address from the database
+  And it creates no deployment files
+
+Scenario: A provider changes a resource before verification fails
+  Given an existing confirmed deployment
+  When the next deployment fails verification
+  Then the registry retains the previous confirmed state
+  And a retry reconciles the named resources without creating duplicates
+
+Scenario: Two callers update the same revision
+  Given two callers with the same record revision
+  When one caller updates the record first
+  Then the second caller receives a conflict
+  And the second caller cannot overwrite the confirmed update
+```
+
+## Delivery and evidence
+
+1. Add the public registry contract, deployment operations, and filesystem adapter.
+2. Generate the project task and connect the command to the public entry points.
+3. Run the same registry contract checks against files and a database-backed test implementation.
+4. Test missing records, duplicate names, interrupted writes, unsafe names, secret exclusion, and concurrent deployment attempts.
+5. Verify project isolation with two live preview deployments and record cleanup for both.
+6. Record the exact tested revision and verification results before marking this feature complete.

@@ -2430,3 +2430,5 @@ A response reader that stops at gzip EOF can make the client reuse a socket befo
 The response reader keeps the original wire length after it removes the length header from the decoded response.
 The decoder then consumes the remaining framing and waits for readability when the socket has no data.
 [Failing delayed-chunk test](https://github.com/ewe-studios/ewe_platform/actions/runs/47984240994) · [Passing exchange and compression tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47986195206)
+
+The project deployment registry and the runtime sandbox index track different resources. A deployment registration can exist before its Worker exists.
