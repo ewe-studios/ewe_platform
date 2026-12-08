@@ -25,15 +25,28 @@ nobody called it stays until the first call to it. `List` therefore means
 
 ## Deploy
 
-The Rust library exposes `FoundationCloudflareDeployer::deploy`. It applies
-`DeploymentPlan::sandbox_worker()` with a Cloudflare API client, an injected
-image builder, and a secret store. The image builder uses
-[`foundation_deployment_docker`](../../backends/foundation_deployment_docker)
-for Docker Engine operations. It needs a reachable Engine and credentials
-for image publication. The [generated API adapter](../../backends/cloudflare/deployment/src/deploy/generated_api.rs)
-implements Worker version upload. Applications that use this path supply the
-deployment context. For operator deployment, use Wrangler. The
-`agent_sandbox` command handles runtime control requests.
+The native Rust command uses `FoundationCloudflareDeployer::deploy` with the generated Cloudflare client.
+Its injected image publisher uses [foundation_deployment_docker](../../backends/foundation_deployment_docker).
+It needs a reachable Docker Engine and access to the account's registry.
+See the [operator guide](../../docs/sandbox.md#deploy-a-cloudflare-control-plane) for the credentials and command.
+
+Prepare a Worker bundle and guest image on the build host.
+Build this Worker with the version of `worker-build` in [ci/sandbox.toml](../../ci/sandbox.toml).
+Stage a static Linux AMD64 guest as `agent_sandbox` next to this directory's Dockerfile.
+Use the [guest build instructions](../../docs/sandbox.md#build-or-supply-the-linux-guest-command).
+
+```bash
+cd infrastructure/sandbox_worker
+worker-build --release
+docker build --platform linux/amd64 --tag ewe-sandbox-worker:local .
+```
+
+Keep all files that `build/index.js` imports next to the entry module.
+Provide `build/index.js` and the Engine image tag to the deployment command.
+The command publishes the image and verifies the running control plane.
+This deploy path configures the sandbox service. Configure agent model bindings separately when you use the agent service.
+
+### Deploy with Wrangler
 
 From the repository root, install Node and the Wrangler and Worker build tool
 versions pinned in [ci/sandbox.toml](../../ci/sandbox.toml). Use the installed

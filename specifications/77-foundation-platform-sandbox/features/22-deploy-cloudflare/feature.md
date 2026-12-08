@@ -1,6 +1,6 @@
 ---
 feature: "22. Deploy the sandbox control plane to Cloudflare"
-status: "approved, queued"
+status: "implementation in progress"
 crates: ["foundation_sandbox", "foundation_deployment_cloudflare", "foundation_deployment_docker"]
 ---
 
@@ -28,8 +28,12 @@ This example uses the existing Cloudflare account and credential environment var
 The operator supplies the sandbox token in a protected file.
 
 ```sh
-agent_sandbox deploy cloudflare --token-file "$HOME/.ewe-sandbox-client/worker-token"
+agent_sandbox deploy cloudflare --worker-main build/index.js \
+  --guest-image ewe-sandbox-worker:local --token-file "$HOME/.ewe-sandbox-client/worker-token"
 ```
+
+Build the Worker bundle and prepare the Linux AMD64 guest image from the selected revision.
+The command reads the image from Docker Engine and publishes it with a tag derived from its identifier.
 
 Read the account from `CLOUDFLARE_ACCOUNT_ID` and the deployment credential from `CLOUDFLARE_API_TOKEN`.
 Use the protected file for the Worker secret `SANDBOX_TOKEN` and the authenticated service check.

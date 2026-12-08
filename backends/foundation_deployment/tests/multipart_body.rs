@@ -15,7 +15,7 @@ fn multipart_encodes_named_parts() {
                 .with_filename("index.js")
                 .with_content_type("application/javascript+module"),
         );
-    let (content_type, bytes) = body.encode();
+    let (content_type, bytes) = body.encode().expect("multipart body encodes");
     assert_eq!(content_type, "multipart/form-data; boundary=B");
     let text = String::from_utf8(bytes).expect("the body is text");
     assert!(text.contains(

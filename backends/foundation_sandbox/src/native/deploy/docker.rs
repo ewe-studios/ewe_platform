@@ -1,0 +1,213 @@
+//! Native Docker Engine publication for a Cloudflare sandbox deployment.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use base64::{engine::general_purpose::URL_SAFE, Engine as _};
+use foundation_context::Ctx;
+use foundation_deployment_cloudflare::deploy::{
+    CloudflareDeployHost, ContainerImage, DeployError, DeployFuture, DeploymentOutcome,
+    GeneratedCloudflareApi, ImageBuilder,
+};
+use foundation_deployment_cloudflare::generated::workers::{
+    generate_image_registry_credentials_request, CcImageRegistryCredentialsConfiguration,
+    GenerateImageRegistryCredentialsArgs,
+};
+use foundation_deployment_docker::client::DockerClient;
+use foundation_deployment_docker::generated::auth::AuthConfig;
+use foundation_netio::{DynNetClient, PreparedRequestBuilder};
+
+use super::{cloudflare, CloudflareDeployment, CloudflareDeploymentError};
+use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret};
+
+const REGISTRY: &str = "registry.cloudflare.com";
+const API: &str = "https://api.cloudflare.com/client/v4";
+
+/// Account authorization for the Cloudflare deployment API.
+#[derive(Debug, Clone)]
+pub struct CloudflareAccount {
+    /// The account that receives all deployment resources.
+    pub id: String,
+    /// The API credential of that account.
+    pub token: Secret,
+}
+
+/// Publish a staged Docker image and a prebuilt Worker through Cloudflare.
+///
+/// The caller supplies the Engine client and the Cloudflare HTTP transport.
+/// All control-plane credentials use authenticated HTTPS.
+///
+/// # Errors
+/// Returns invalid input, a registry or deployment failure, or a failed service check.
+pub async fn cloudflare_with_docker(
+    ctx: &Ctx,
+    engine: DockerClient,
+    http: DynNetClient,
+    account: CloudflareAccount,
+    request: CloudflareDeployment,
+    limits: SandboxLimits,
+) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
+    if account.id.len() != 32 || !account.id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(CloudflareDeploymentError::Input(
+            "invalid CLOUDFLARE_ACCOUNT_ID",
+        ));
+    }
+    if account.token.expose().trim().is_empty() {
+        return Err(CloudflareDeploymentError::Input(
+            "CLOUDFLARE_API_TOKEN is empty",
+        ));
+    }
+    let ContainerImage::LocalImage(image) = &request.image else {
+        return Err(CloudflareDeploymentError::Input(
+            "select a local Docker guest image",
+        ));
+    };
+    if image.trim().is_empty() {
+        return Err(CloudflareDeploymentError::Input(
+            "the Docker guest image is empty",
+        ));
+    }
+    let host = SandboxHost::from_ctx(ctx)
+        .map_err(|_| CloudflareDeploymentError::Input("the native sandbox host is missing"))?;
+    if !host.fs.exists(&request.worker_main) {
+        return Err(CloudflareDeploymentError::Input(
+            "the Worker entry module is absent",
+        ));
+    }
+    let config = engine.image_inspect(image).await.map_err(|_| {
+        CloudflareDeploymentError::Input("Docker Engine cannot inspect the staged guest image")
+    })?;
+    if config.os.as_deref() != Some("linux") || config.architecture.as_deref() != Some("amd64") {
+        return Err(CloudflareDeploymentError::Input(
+            "the guest image must target linux/amd64",
+        ));
+    }
+
+    let image_id = config
+        .id
+        .as_deref()
+        .and_then(|id| id.strip_prefix("sha256:"))
+        .filter(|digest| digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .ok_or(CloudflareDeploymentError::Input(
+            "Docker Engine returned no guest image digest",
+        ))?;
+    let api = Arc::new(GeneratedCloudflareApi::new(
+        http.clone(),
+        account.id.clone(),
+        request.name.clone(),
+        API,
+        account.token.clone(),
+    ));
+    api.check_account()
+        .await
+        .map_err(|source| CloudflareDeploymentError::Deploy {
+            worker: request.name.clone(),
+            source,
+        })?;
+    let builder = Arc::new(DockerImagePublisher {
+        engine,
+        http,
+        account,
+        image_id: image_id.to_string(),
+    });
+    let host = CloudflareDeployHost::new()
+        .with_api(api)
+        .with_images(builder);
+    cloudflare(ctx, host, request, limits).await
+}
+
+struct DockerImagePublisher {
+    engine: DockerClient,
+    image_id: String,
+    http: DynNetClient,
+    account: CloudflareAccount,
+}
+
+impl ImageBuilder for DockerImagePublisher {
+    fn reference(&self, tag: &str) -> String {
+        format!("{REGISTRY}/{}/{tag}:{}", self.account.id, self.image_id)
+    }
+
+    fn build(&self, _dockerfile: &Path, _tag: &str) -> DeployFuture<'_, Result<(), DeployError>> {
+        Box::pin(async {
+            Err(DeployError::Unsupported {
+                what: "use a staged linux/amd64 guest image from Docker Engine".to_string(),
+            })
+        })
+    }
+
+    fn tag_local(&self, _name: &str, tag: &str) -> DeployFuture<'_, Result<(), DeployError>> {
+        let name = format!("sha256:{}", self.image_id);
+        let tag = tag.to_string();
+        Box::pin(async move {
+            let (repository, label) = split_tag(&tag)?;
+            self.engine
+                .image_tag(&name, Some(repository), Some(label))
+                .await
+                .map_err(|_| {
+                    publication_failure(&tag, "Docker Engine could not tag the guest image")
+                })
+        })
+    }
+
+    fn push(&self, tag: &str) -> DeployFuture<'_, Result<(), DeployError>> {
+        let tag = tag.to_string();
+        Box::pin(async move {
+            let (repository, label) = split_tag(&tag)?;
+            let auth = self.registry_auth(&tag).await?;
+            self.engine
+                .image_push(repository, Some(label), Some(auth.expose()))
+                .await
+                .map_err(|_| publication_failure(&tag, "Docker Engine could not start the push"))?
+                .finish()
+                .await
+                .map_err(|_| {
+                    publication_failure(&tag, "Docker Engine or the registry refused the push")
+                })
+        })
+    }
+}
+
+impl DockerImagePublisher {
+    async fn registry_auth(&self, image: &str) -> Result<Secret, DeployError> {
+        let result = generate_image_registry_credentials_request(
+            self.http.clone(),
+            &GenerateImageRegistryCredentialsArgs {
+                account_id: self.account.id.clone(),
+                domain: REGISTRY.to_string(),
+                body: CcImageRegistryCredentialsConfiguration {
+                    expiration_minutes: 15,
+                    permissions: vec!["push".to_string(), "pull".to_string()],
+                },
+            },
+            API,
+            Some(|builder: &mut PreparedRequestBuilder| {
+                builder.set_bearer_token(self.account.token.expose());
+            }),
+        )
+        .await
+        .map_err(|_| publication_failure(image, "Cloudflare refused registry credentials"))?
+        .body
+        .result;
+        let login = AuthConfig {
+            username: Some(result.username),
+            password: result.password,
+            serveraddress: Some(result.registry_host),
+        };
+        let auth = serde_json::to_vec(&login)
+            .map_err(|_| publication_failure(image, "could not encode registry credentials"))?;
+        Ok(Secret::new(URL_SAFE.encode(auth)))
+    }
+}
+
+fn split_tag(tag: &str) -> Result<(&str, &str), DeployError> {
+    tag.rsplit_once(':')
+        .ok_or_else(|| publication_failure(tag, "registry tag is missing"))
+}
+
+fn publication_failure(image: &str, step: &str) -> DeployError {
+    DeployError::Push {
+        image: image.to_string(),
+        message: step.to_string(),
+    }
+}

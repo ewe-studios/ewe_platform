@@ -25,6 +25,10 @@ pub mod firecracker_network;
 #[cfg(feature = "docker")]
 pub mod docker;
 
+/// Provision a Cloudflare sandbox control plane.
+#[cfg(feature = "deploy-cloudflare")]
+pub mod deploy;
+
 /// The real host file system behind `HostFs`.
 pub mod host;
 

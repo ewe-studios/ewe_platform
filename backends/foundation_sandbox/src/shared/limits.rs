@@ -565,6 +565,24 @@ impl SandboxLimits {
         self
     }
 
+    /// Match the default remote Cloudflare container and control call deadlines.
+    #[must_use]
+    pub fn for_cloudflare(self) -> Self {
+        self.with_boot_timeout(Duration::from_secs(60))
+            .with_rpc_timeout(Duration::from_secs(30))
+    }
+
+    /// Use the selected driver's defaults for a remote create request.
+    #[must_use]
+    pub fn for_remote_create(self, driver: Option<super::ids::DriverId>) -> Self {
+        if driver == Some(super::ids::DriverId::CloudflareContainer) {
+            let limits = self.for_cloudflare();
+            let wait = limits.create_deadline();
+            return limits.with_rpc_timeout(wait);
+        }
+        self
+    }
+
     /// The deadline of one create: the driver launch, the readiness wait and
     /// `Prepare`.
     ///

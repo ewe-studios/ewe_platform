@@ -26,14 +26,14 @@ features=installer
 ext=
 case "$target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu)
-        features='installer firecracker slave images libkrun-runner'
+        features='installer firecracker slave images libkrun-runner deploy-cloudflare-cli'
         case "$target" in
             x86_64-*) protoc_platform=linux-x64 ;;
             aarch64-*) protoc_platform=linux-arm64 ;;
         esac
         ;;
     aarch64-apple-darwin)
-        features='installer images libkrun-runner'
+        features='installer images libkrun-runner deploy-cloudflare-cli'
         protoc_platform=macos-arm64
         ;;
     x86_64-pc-windows-msvc)

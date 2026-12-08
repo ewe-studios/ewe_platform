@@ -1,0 +1,31 @@
+name: Cloudflare deployment verification
+on: [push]
+concurrency:
+  group: cloudflare-deployment-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cloudflare-deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Install the Protocol Buffers compiler
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - name: Generate Cloudflare client
+        run: cargo run --locked -p foundation_codegentools --features cli --bin genapi -- generate cloudflare
+      - name: Save generated Cloudflare changes
+        run: git diff -- backends/cloudflare > cloudflare-generated.patch
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cloudflare-generated
+          path: cloudflare-generated.patch
+      - name: Test the deployment provider
+        run: cargo test --locked --profile uat -p foundation_deployment_cloudflare --test container_api --test deploy_plan --test deploy_product
+      - name: Test the native public API and command
+        run: cargo test --locked --profile uat -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --test mod deploy::
+      - name: Check the guest build omits the deployer
+        run: |
+          cargo tree --locked -p foundation_sandbox --no-default-features --features cli,slave --target x86_64-unknown-linux-musl > guest-tree
+          if grep -Fq foundation_deployment_cloudflare guest-tree; then exit 1; fi

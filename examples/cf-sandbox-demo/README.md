@@ -5,6 +5,23 @@ platform and the agent RPC service, and one web page shows both in real life.
 The same application is the live end-to-end test: `test/live.sh` deploys a
 preview, runs the proof, and removes the preview.
 
+## Check the Rust deployment
+
+Build the Worker and guest with the source build below.
+Stage the demo image in the Linux AMD64 Docker Engine.
+Set the account and token described in the [operator guide](../../docs/sandbox.md#deploy-a-cloudflare-control-plane).
+
+```bash
+docker build --platform linux/amd64 --tag ewe-cf-demo:local .
+EWE_DEMO_GUEST_IMAGE=ewe-cf-demo:local test/rust-deploy.sh
+```
+
+The test invokes `agent_sandbox deploy cloudflare` with a unique preview name.
+It checks the authenticated list, wrong token, create, execute, stop, and repeat deployment.
+It keeps the token in a private temporary file and removes the Worker, application, and registry image.
+Wrangler only handles registry cleanup in this test.
+The deployed preview uses the protected sandbox service when the Worker has `SANDBOX_TOKEN`.
+
 ## What the page shows
 
 - How many sandboxes run. The count comes from the sandbox index.

@@ -81,6 +81,9 @@ pub struct SandboxCli {
 /// The sub-commands.
 #[derive(Debug, Subcommand)]
 pub enum SandboxCommand {
+    /// Deploy a sandbox control plane.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    Deploy(crate::cli::deploy::DeployArgs),
     /// Install or check the tools for this host.
     #[cfg(feature = "installer")]
     Install(crate::cli::install::InstallArgs),
@@ -424,6 +427,19 @@ pub struct ImageBuildArgs {
 pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
     let limits = SandboxLimits::default();
     match cli.command {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        SandboxCommand::Deploy(args) => {
+            match block_on_future(crate::cli::deploy::deploy(
+                foundation_tasks::TaskContext::new(ctx),
+                args,
+            )) {
+                Ok(()) => 0,
+                Err(error) => {
+                    eprintln!("agent_sandbox deploy: {error}");
+                    i32::from(error.exit_code())
+                }
+            }
+        }
         #[cfg(feature = "installer")]
         SandboxCommand::Install(args) => {
             match block_on_future(async move {
@@ -617,6 +633,7 @@ fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
     if let Err(error) = spec.select_creation_target(target) {
         return usage(&error.to_string());
     }
+    let limits = limits.for_remote_create(spec.driver);
     let provider = match control_plane(&ctx, &request.connect, &limits) {
         Ok(provider) => provider,
         Err(code) => return code,

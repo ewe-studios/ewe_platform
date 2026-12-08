@@ -705,9 +705,9 @@ fn foundation_deploy_mock() {
             )
         })
         .collect();
-    assert!(matches!(positions[0], ApiCall::EnsureContainer { .. }));
-    assert!(matches!(positions[1], ApiCall::UploadVersion { .. }));
-    assert!(matches!(positions[2], ApiCall::PutSecret { .. }));
+    assert!(matches!(positions[2], ApiCall::EnsureContainer { .. }));
+    assert!(matches!(positions[0], ApiCall::UploadVersion { .. }));
+    assert!(matches!(positions[1], ApiCall::PutSecret { .. }));
     assert!(matches!(positions[3], ApiCall::SetRoute { .. }));
     assert!(matches!(positions[4], ApiCall::Promote { .. }));
 
