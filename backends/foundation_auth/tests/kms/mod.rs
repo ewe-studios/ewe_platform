@@ -5,6 +5,7 @@ mod aws_live;
 mod common;
 mod gcp_live;
 mod kms_envelope;
+mod kms_redaction;
 mod kms_vault_transit;
 
 // The specification and CI select this test with the filter `kms::aws_local`.
