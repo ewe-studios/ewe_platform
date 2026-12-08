@@ -36,20 +36,21 @@ for tool in "$python" curl; do
     if ! command -v "$tool" >/dev/null 2>&1; then printf 'Install %s and retry.\n' "$tool" >&2; exit 1; fi
 done
 
-"$python" - "$tag" "$bin_dir" "$target" "$extension" <<'PY'
+"$python" - "$tag" "$bin_dir" "$target" "$extension" "$HOME" <<'PY'
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import shlex
 import subprocess
 import sys
 import tarfile
 import tempfile
 from urllib.parse import quote
 
-tag, bin_dir, target, extension = sys.argv[1:]
+tag, bin_dir, target, extension, home_dir = sys.argv[1:]
 repo = "ewe-studios/ewe_platform"
 api = f"https://api.github.com/repos/{repo}/releases"
 curl = ["curl", "--fail", "--silent", "--show-error", "--location",
@@ -64,6 +65,8 @@ def package(release):
     if release.get("draft"):
         return None
     release_tag = release["tag_name"]
+    if not tag and not re.fullmatch(r"agent_sandbox-v[0-9]+[.][0-9]+[.][0-9]+", release_tag):
+        return None
     safe_tag = release_tag.replace("/", "-")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", safe_tag):
         return None
@@ -76,6 +79,44 @@ def package(release):
     if not all(url.startswith(prefix) for url in urls):
         raise ValueError("Unexpected GitHub asset URL")
     return (release.get("published_at") or "", release_tag, archive, urls)
+
+def configure_path(destination):
+    shell = Path(os.environ.get("SHELL") or "bash").name
+    home = Path(home_dir)
+    if shell == "bash" or shell == "bash.exe":
+        login_paths = [home / name for name in (".bash_profile", ".bash_login", ".profile")]
+        profiles = [home / ".bashrc", next((path for path in login_paths if path.is_file()), login_paths[0])]
+    elif shell == "zsh":
+        profiles = [Path(os.environ.get("ZDOTDIR") or home).expanduser() / ".zshrc"]
+    elif shell == "fish":
+        config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config").expanduser()
+        profiles = [config / "fish" / "config.fish"]
+    else:
+        print(f"Add {destination} to PATH in your shell configuration.", file=sys.stderr)
+        return
+
+    path_entry = str(destination)
+    if extension:
+        path_entry = subprocess.check_output(["cygpath", "-u", path_entry], text=True).strip()
+
+    if shell == "fish":
+        quoted = "'" + path_entry.replace("\\", "\\\\").replace("'", "\\'") + "'"
+        setup = f"if not contains -- {quoted} $PATH\n    set -gx PATH {quoted} $PATH\nend"
+    else:
+        quoted = shlex.quote(path_entry)
+        setup = (
+            'case ":${PATH-}:" in\n'
+            f'    *:{quoted}:*) ;;\n'
+            f'    *) export PATH={quoted}${{PATH:+":$PATH"}} ;;\n'
+            'esac'
+        )
+    entry = f"# Agent Sandbox PATH\n{setup}\n"
+    for profile in profiles:
+        if profile.is_file() and entry.encode() in profile.read_bytes():
+            continue
+        profile.parent.mkdir(parents=True, exist_ok=True)
+        with profile.open("ab") as config_file:
+            config_file.write(("\n" + entry).encode())
 
 try:
     if tag:
@@ -103,7 +144,9 @@ try:
 
     _, release_tag, archive_name, urls = chosen
     executable = "agent_sandbox" + extension
-    destination = Path(bin_dir).expanduser()
+    destination = Path(bin_dir).expanduser().absolute()
+    if any(character in str(destination) for character in ("\n", "\r")) or (not extension and ":" in str(destination)):
+        raise ValueError("The installation directory must be a valid PATH entry")
     with tempfile.TemporaryDirectory() as scratch:
         archive = Path(scratch) / archive_name
         checksum = archive.with_suffix(archive.suffix + ".sha256")
@@ -140,7 +183,16 @@ try:
                 if target == "aarch64-apple-darwin":
                     subprocess.run(["codesign", "--verify", "--strict", str(staged)], check=True)
                 os.replace(staged, destination / executable)
-    print(f"Installed {release_tag} to {destination / executable}")
+    installed = destination / executable
+    configure_path(destination)
+    print(f"Installed {release_tag} to {installed}", flush=True)
+    if extension:
+        print("Install the sandbox runtime on the remote execution host.")
+    else:
+        runtime = subprocess.run([str(installed), "install"], stdin=subprocess.DEVNULL)
+        if runtime.returncode:
+            print("Sandbox runtime setup failed. The downloaded command is still installed.", file=sys.stderr)
+            sys.exit(runtime.returncode if runtime.returncode > 0 else 128 - runtime.returncode)
 except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.CalledProcessError) as error:
     sys.exit(f"Cannot install agent_sandbox: {error}")
 PY

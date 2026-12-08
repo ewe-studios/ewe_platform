@@ -2532,3 +2532,10 @@ record both boot checks, the streamed replies, and cleanup.
   Cleanup confirmed each Worker, container application, and registry image was absent.
 - The macOS installer feature combination reports an unused host import.
   [Issue #1660](https://github.com/ewe-studios/ewe_platform/issues/1660)
+
+## Project site installer
+
+A script that runs through a pipe starts in Bash regardless of the operator's shell.
+The installer reads the operator's shell and writes its startup configuration once.
+The runtime setup uses the exact installed path and propagates its failure status.
+A fresh shell reads the new path. An existing shell can run the installed command by its absolute path.

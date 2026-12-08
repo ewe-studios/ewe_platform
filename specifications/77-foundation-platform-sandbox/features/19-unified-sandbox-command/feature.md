@@ -165,3 +165,44 @@ Both callers use one installation operation.
 - Given both entry paths, when each checks the same host, then each reports the same result.
 - Given a failed capability check, when the task finishes, then the command reports the failure and returns a failure status.
 - Given a guest build, when the guest starts, then it serves commands without host installation dependencies.
+
+## Install the latest release from the project site
+
+Status: owner-approved. Verified on Apple Silicon macOS.
+
+Publish the release installer at a stable path on the project site.
+The installer must download the binary from the official GitHub release assets.
+Keep the release installer and the site copy in sync.
+Use this command on the installation page:
+
+```sh
+curl -fsSL https://ewe-studios.github.io/agent-sandbox/install-release.sh | bash
+```
+
+- Select the latest stable sandbox release by default. Keep the optional `--tag` and `--bin-dir` arguments.
+- Verify the archive checksum and the applicable executable signature before replacing the binary.
+- Run the installed executable by its absolute path. Use the local install operation on supported execution hosts.
+- Preserve client installation on client-only hosts. Explain where to install the runtime on these hosts.
+- Detect the user's shell independently of the Bash process that runs the installer.
+- Add the chosen binary directory to the persistent search path for Bash, Zsh, or Fish.
+- Preserve existing configuration and avoid duplicate entries when the user repeats the command.
+- Honor shell configuration directory settings and quote custom installation paths.
+- Report runtime installation errors and return failure when required host setup fails.
+- Show the help command for a new shell. Give the absolute command for immediate use in the current shell.
+
+```gherkin
+Scenario: An operator installs the latest release
+  Given a supported execution host with a temporary user directory
+  When the operator pipes the published script to Bash without arguments
+  Then the script installs the verified sandbox executable
+  And it runs the local installer from that exact path
+  And a new interactive shell can run agent_sandbox --help
+
+Scenario: An operator selects a release and repeats setup
+  When the operator supplies --tag and repeats setup for Bash, Zsh, or Fish
+  Then the script uses the selected release both times
+  And each shell retains its existing settings and a single effective path entry
+```
+
+Test the published command, custom paths, each shell, and a failed runtime installation.
+Use isolated user directories. Record which hosts pass a real runtime installation.

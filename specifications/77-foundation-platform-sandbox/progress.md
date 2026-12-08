@@ -1360,3 +1360,13 @@ stays unchanged. The model replies come from the local test fixture.
   Its native task also creates a hinted guest and runs a command in a live preview.
   Cleanup confirms the preview resources are absent.
   [Exact integration checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48022428485)
+
+## Project site installer
+
+The project site publishes the one-command installer at a stable address.
+The script selects the latest stable sandbox archive and verifies its checksum.
+On Apple Silicon macOS, the live command installs the signed v0.0.8 package.
+It checks libkrun with the prepared library. A new Zsh shell finds the command.
+Fixtures check repeat setup for Bash, Zsh, and Fish, custom paths, and failure status.
+The driver-specific doctor and Firecracker sample guide require a compatible stable release.
+[Pages deployment](https://github.com/ewe-studios/agent-sandbox/actions/runs/48037991885)
