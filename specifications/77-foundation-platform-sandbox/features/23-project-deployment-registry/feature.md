@@ -1,6 +1,6 @@
 ---
 feature: "23. Register project deployments through a library"
-status: "approved for implementation"
+status: "implemented and verified"
 depends_on: "Feature 22 project deployment task"
 ---
 

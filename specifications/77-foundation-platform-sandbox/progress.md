@@ -1260,3 +1260,27 @@ The test stopped the guest and checked for an empty sandbox list.
 The Worker, container application, and registry image were absent after cleanup.
 The test used a temporary model secret.
 The local model proof remains in [specification 92](../92-sandbox-and-agent-rpc-closure/progress.md).
+
+## Feature 23 project deployment registry
+
+`foundation_sandbox::project_deploy` owns the typed deployment service and records.
+Registration stores the definition without reading credentials.
+The file registry uses the project VFS. The SQL registry uses `foundation_db`.
+The generated native task calls the existing Rust Cloudflare provider.
+
+The common registry tests cover missing records, duplicate names, and conditional updates.
+They also cover a keyed deployment guard, partial provider failures, and retry.
+The file tests cover an interrupted write and a second setup that preserves the edited task.
+Both native jobs passed the registry tests.
+The Linux job also checked the standalone deployment path.
+The WebAssembly check builds the library with its Durable Object SQLite adapter.
+
+The test uses the checksum-verified macOS command and generated task.
+It uses the prepared Worker and guest image from the feature 22 proof.
+The real Cloudflare test registers and deploys two named control planes.
+Each plane lists only its own test guest.
+The test updates preview and checks the production address, files, and running guest.
+Cleanup verified both Workers, both container applications, and both registry images absent.
+
+[Exact hosted verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48010367411)
+checked revision `dc5652cf5d4a04f5a899a2ef9981e2b3a8efe769`.

@@ -2450,3 +2450,20 @@ The deployment feature now enables the model feature explicitly.
 [Agent RPC feature issue](https://github.com/ewe-studios/ewe_platform/issues/1651)
 The deployment-only check reports an unused QR code dependency.
 [Dependency warning issue](https://github.com/ewe-studios/ewe_platform/issues/1652)
+
+## Feature 23 deployment registry
+
+The project service holds a key's write guard across the provider call and confirmation.
+The native virtual filesystem (VFS) uses an exclusive file handle for that guard.
+The two record files use atomic replacement.
+An incomplete temporary file cannot replace the last verified state.
+
+The database adapter uses the existing `foundation_db::core::do_sql::DoSql` seam.
+The native SQLite fixture exercises the same statements as the Durable Object adapter.
+One application shares a database registry and its keyed guards across requests.
+SQL revision checks protect the stored record when another writer has changed it.
+
+The provider probes the selected Worker with its sandbox token before confirming the address.
+It can report provider identifiers when verification fails.
+The registry keeps the prior confirmation after a provider failure.
+A retry applies the same registered resource names.
