@@ -111,9 +111,27 @@ pub async fn cloudflare_with_docker(
         image_id: image_id.to_string(),
     });
     let host = CloudflareDeployHost::new()
-        .with_api(api)
+        .with_api(api.clone())
         .with_images(builder);
-    cloudflare(ctx, host, http, request, limits).await
+    let name = request.name.clone();
+    let deadline = limits.boot_timeout;
+    let backoff = limits.start_retry_backoff;
+    let outcome = cloudflare(ctx, host, http, request, limits).await?;
+    let deadline = ctx.clock().now() + deadline;
+    loop {
+        match api.container_ready(&name).await {
+            Ok(true) => return Ok(outcome),
+            Ok(false) if ctx.clock().now() < deadline => {
+                foundation_context::timer::sleep_for(backoff, ctx).await;
+            }
+            result => {
+                return Err(CloudflareDeploymentError::ContainerNotReady {
+                    outcome,
+                    source: result.err(),
+                });
+            }
+        }
+    }
 }
 
 struct DockerImagePublisher {

@@ -27,14 +27,15 @@ use crate::generated::workers::{
     worker_script_list_workers_request, worker_script_post_subdomain_request,
     worker_script_upload_worker_module_request, worker_subdomain_get_subdomain_request,
     worker_versions_upload_version_request, CcCreateApplicationRequest,
-    CcDurableObjectsConfigurationScriptAndClass, CcSandboxApplicationConfiguration,
-    CcUpdateApplicationRequest, PublicCreateApplicationArgs, PublicListApplicationsArgs,
-    PublicUpdateApplicationArgs, WorkerDeploymentsCreateDeploymentArgs,
+    CcDurableObjectsConfigurationScriptAndClass, CcPublicApplication,
+    CcSandboxApplicationConfiguration, CcUpdateApplicationRequest, PublicCreateApplicationArgs,
+    PublicListApplicationsArgs, PublicUpdateApplicationArgs, WorkerDeploymentsCreateDeploymentArgs,
     WorkerDeploymentsDeleteDeploymentArgs, WorkerDeploymentsGetDeploymentArgs,
     WorkerPutScriptSecretArgs, WorkerRoutesCreateRouteArgs, WorkerScriptListWorkersArgs,
     WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
     WorkerScriptUploadWorkerModuleArgs, WorkerSubdomainGetSubdomainArgs,
-    WorkerVersionsUploadVersionArgs, WorkersDeploymentRequest, WorkersRouteRequest,
+    WorkerVersionsUploadVersionArgs, WorkersDeploymentRequest, WorkersDeploymentVersion,
+    WorkersRouteRequest,
 };
 
 /// The generated calls of the Cloudflare API.
@@ -80,6 +81,40 @@ impl GeneratedCloudflareApi {
     /// Returns an error if the account is inaccessible or has no configured subdomain.
     pub async fn check_account(&self) -> Result<(), DeployError> {
         self.workers_dev_url(&self.worker_name).await.map(|_| ())
+    }
+
+    /// Report whether the named application has a healthy container placement.
+    ///
+    /// # Errors
+    /// Returns an error if Cloudflare refuses the application lookup.
+    pub async fn container_ready(&self, name: &str) -> Result<bool, DeployError> {
+        Ok(self.application(name).await?.is_some_and(|application| {
+            application
+                .health
+                .and_then(|health| health.instances)
+                .and_then(|instances| instances.healthy)
+                .is_some_and(|healthy| healthy > 0)
+        }))
+    }
+
+    async fn application(&self, name: &str) -> Result<Option<CcPublicApplication>, DeployError> {
+        let list = public_list_applications_request(
+            self.http.clone(),
+            &PublicListApplicationsArgs {
+                account_id: self.account_id.clone(),
+                name: Some(name.to_string()),
+                image: None,
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| operation_error("list container applications", error))?;
+        Ok(list
+            .body
+            .result
+            .into_iter()
+            .find(|application| application.name == name))
     }
 
     async fn workers_dev_url(&self, worker_name: &str) -> Result<String, DeployError> {
@@ -172,23 +207,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
         let worker_name = worker_name.to_string();
         let tag = tag.to_string();
         Box::pin(async move {
-            let list = public_list_applications_request(
-                self.http.clone(),
-                &PublicListApplicationsArgs {
-                    account_id: self.account_id.clone(),
-                    name: Some(container.name.clone()),
-                    image: None,
-                },
-                &self.base_url,
-                Some(self.auth()),
-            )
-            .await
-            .map_err(|error| operation_error("list container applications", error))?;
-            let existing = list
-                .body
-                .result
-                .into_iter()
-                .find(|application| application.name == container.name);
+            let existing = self.application(&container.name).await?;
             let configuration = CcSandboxApplicationConfiguration {
                 image: tag,
                 instance_type: Some(container.instance_type.clone()),
@@ -470,10 +489,10 @@ impl DeploymentApi for GeneratedCloudflareApi {
                     force: None,
                     body: WorkersDeploymentRequest {
                         strategy: "percentage".to_string(),
-                        versions: vec![std::collections::HashMap::from([
-                            ("version_id".to_string(), Value::String(version)),
-                            ("percentage".to_string(), json!(100)),
-                        ])],
+                        versions: vec![WorkersDeploymentVersion {
+                            version_id: version,
+                            percentage: 100.0,
+                        }],
                     },
                 },
                 &self.base_url,

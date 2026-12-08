@@ -156,6 +156,33 @@ fn ensure_container_updates_an_existing_application() {
     assert!(requests[1].contains(r#""image":"tag-2""#));
 }
 
+/// A new application only permits create after a healthy placement exists.
+#[test]
+fn container_readiness_checks_the_named_application_health() {
+    let pending = application("ewe-sandbox", "tag-1");
+    let ready = pending.replace("\"healthy\":0", "\"healthy\":1");
+    let responses = vec![
+        (200, envelope(&format!("[{pending}]"))),
+        (200, envelope(&format!("[{ready}]"))),
+    ];
+    let (address, server) = mock_server(responses);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(27, Some(3));
+    block_on_future(async move {
+        assert!(!api.container_ready("ewe-sandbox").await.expect("pending"));
+        assert!(api.container_ready("ewe-sandbox").await.expect("ready"));
+    });
+    for request in server.join().expect("join the API test server") {
+        assert!(request.contains("/containers/applications?name=ewe-sandbox"));
+    }
+}
+
 /// The version upload uses the generated multipart call and returns its id.
 #[test]
 fn upload_version_carries_the_module() {
@@ -242,12 +269,7 @@ fn set_route_creates_the_route() {
 #[test]
 fn promote_switches_traffic() {
     let (address, server) = mock_server(vec![
-        (
-            200,
-            envelope(
-                r#"{"id":"deployment-1","created_on":"2026-01-01T00:00:00Z","source":"api","strategy":"percentage","versions":[]}"#,
-            ),
-        ),
+        (200, envelope(r#"{"id":"deployment-1"}"#)),
         (200, envelope(r#"{"subdomain":"example"}"#)),
     ]);
     let api = GeneratedCloudflareApi::new(
@@ -284,12 +306,7 @@ fn promote_switches_traffic() {
 #[test]
 fn promote_without_subdomain_falls_back() {
     let (address, server) = mock_server(vec![
-        (
-            200,
-            envelope(
-                r#"{"id":"deployment-1","created_on":"2026-01-01T00:00:00Z","source":"api","strategy":"percentage","versions":[]}"#,
-            ),
-        ),
+        (200, envelope(r#"{"id":"deployment-1"}"#)),
         (404, "{}".to_string()),
     ]);
     let api = GeneratedCloudflareApi::new(
@@ -316,12 +333,7 @@ fn promote_without_subdomain_falls_back() {
 /// A plan route is the Worker address, so the promote reads no subdomain.
 #[test]
 fn promote_uses_the_first_route() {
-    let (address, server) = mock_server(vec![(
-        200,
-        envelope(
-            r#"{"id":"deployment-1","created_on":"2026-01-01T00:00:00Z","source":"api","strategy":"percentage","versions":[]}"#,
-        ),
-    )]);
+    let (address, server) = mock_server(vec![(200, envelope(r#"{"id":"deployment-1"}"#))]);
     let api = GeneratedCloudflareApi::new(
         HttpClientBuilder::new().build(),
         "account",

@@ -76,7 +76,12 @@ url="$(awk '/^Address / { print $2 }' "$scratch/deploy.out")"
 connect=(--connect "$url" --token-file "$scratch/token")
 deployed_image="$(awk '/^Image / { print $2 }' "$scratch/deploy.out")"
 [[ "$deployed_image" = "registry.cloudflare.com/${CLOUDFLARE_ACCOUNT_ID}/$registry_tag" ]]
-"$sandbox" list "${connect[@]}"
+attempt=0
+until "$sandbox" list "${connect[@]}"; do
+    (( attempt += 1 ))
+    [[ "$attempt" -lt 12 ]] || exit 1
+    sleep 5
+done
 if "$sandbox" list --connect "$url" --token-file "$scratch/wrong-token" >"$scratch/wrong.out" 2>&1; then
     echo "Cloudflare accepted an incorrect sandbox token." >&2
     exit 1
@@ -98,22 +103,28 @@ kvm="$("$sandbox" exec "$id" "${connect[@]}" -- /bin/sh -c '
 python3 - "$url" "$id" "$scratch/token" "$kvm" <<'PYPROBE'
 import json
 import pathlib
+import subprocess
 import sys
-import urllib.request
 
 url, sandbox, token_file, kvm = sys.argv[1:]
 token = pathlib.Path(token_file).read_text(encoding="utf-8").splitlines()[0]
-request = urllib.request.Request(
-    url + "/ewe.sandbox.control.v1.SandboxService/Get",
-    data=json.dumps({"sandbox_id": sandbox}).encode(),
-    headers={
-        "Authorization": "Bearer " + token,
-        "Content-Type": "application/json",
-        "Connect-Protocol-Version": "1",
-    },
+# Read the token through curl's headers input to keep it out of process arguments.
+body = subprocess.run(
+    [
+        "curl", "--fail", "--silent", "--show-error", "--compressed",
+        "--connect-timeout", "10", "--max-time", "30",
+        "--header", "@-",
+        "--header", "Content-Type: application/json",
+        "--header", "Connect-Protocol-Version: 1",
+        "--data", json.dumps({"sandbox_id": sandbox}),
+        url + "/ewe.sandbox.control.v1.SandboxService/Get",
+    ],
+    input="Authorization: Bearer " + token + "\n",
+    text=True, capture_output=True, check=False,
 )
-with urllib.request.urlopen(request, timeout=30) as response:
-    info = json.loads(response.read(1024 * 1024))
+if body.returncode != 0:
+    raise SystemExit("The authenticated Cloudflare diagnostic request failed: " + body.stderr.strip())
+info = json.loads(body.stdout)
 if info.get("id") != sandbox or not isinstance(info.get("slave"), dict):
     raise SystemExit("The preview response did not identify the selected sandbox slave.")
 can_control = info["slave"].get("can_control")

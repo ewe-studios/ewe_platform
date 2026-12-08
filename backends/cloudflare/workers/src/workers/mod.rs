@@ -3609,8 +3609,9 @@ pub type WorkerCronTriggerUpdateCronTriggersResponse =
 
 /// `WorkerDeploymentsCreateDeploymentResponse` type.
 ///
-/// Same shape as `super::shared::ApiEnvelope<WorkersDeployment>`.
-pub type WorkerDeploymentsCreateDeploymentResponse = super::shared::ApiEnvelope<WorkersDeployment>;
+/// Same shape as `super::shared::ApiEnvelope<WorkersDeploymentCreateResult>`.
+pub type WorkerDeploymentsCreateDeploymentResponse =
+    super::shared::ApiEnvelope<WorkersDeploymentCreateResult>;
 
 /// `WorkerDeploymentsGetDeploymentResponse` type.
 ///
@@ -4189,13 +4190,27 @@ pub struct WorkersDeployment {
     pub versions: Vec<std::collections::HashMap<String, serde_json::Value>>,
 }
 
+/// `WorkersDeploymentCreateResult` type.
+///
+/// Same shape as `super::shared::IdObject2`.
+pub type WorkersDeploymentCreateResult = super::shared::IdObject2;
+
 /// `WorkersDeploymentRequest` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct WorkersDeploymentRequest {
     /// `strategy` property.
     pub strategy: String,
     /// `versions` property.
-    pub versions: Vec<std::collections::HashMap<String, serde_json::Value>>,
+    pub versions: Vec<WorkersDeploymentVersion>,
+}
+
+/// `WorkersDeploymentVersion` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct WorkersDeploymentVersion {
+    /// `percentage` property.
+    pub percentage: f64,
+    /// `version_id` property.
+    pub version_id: String,
 }
 
 /// `WorkersDispatchNamespaceName` type.

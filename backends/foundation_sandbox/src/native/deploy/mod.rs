@@ -47,6 +47,14 @@ pub enum CloudflareDeploymentError {
         /// Provider error for the failed step.
         source: DeployError,
     },
+    /// The Worker exists. The application has no verified healthy placement.
+    #[display("Cloudflare deployment {} exists at {} but its container is not ready", outcome.id, outcome.worker_url)]
+    ContainerNotReady {
+        /// Deployment that the operator can inspect or remove.
+        outcome: DeploymentOutcome,
+        /// Account API error, when the placement lookup fails.
+        source: Option<DeployError>,
+    },
     /// The provider reports a deployment, but the control plane check fails.
     #[display("Cloudflare deployment {} exists at {} but sandbox list failed", outcome.id, outcome.worker_url)]
     Verify {
