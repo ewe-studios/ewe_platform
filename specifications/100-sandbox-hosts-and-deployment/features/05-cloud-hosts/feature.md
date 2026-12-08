@@ -14,6 +14,15 @@ A hosted control plane can use authenticated web transport. Its provider determi
 Registration records an existing deployment and checks its identity. Provisioning creates or updates infrastructure through the project's deployment task.
 The same account can own multiple named hosts with different plans.
 
+### Container image variants
+
+A Cloudflare project owns one deployment plan.
+The plan names a standard Alpine image and a Cloudflare Sandbox product image.
+The selected name determines which container image the deployment uses.
+Generate Wrangler configuration from the plan when the project needs it.
+Preserve the existing bindings and the Durable Object migration order in both generated forms.
+Verify the plan and generated configuration for each image variant.
+
 Cloudflare can own its own control plane and manage its own slaves through its Durable Objects.
 For a Worker target, the Sandboxfile selects a Worker-compatible base or module bundle.
 The provider validates modules, entry point, and bindings against the project deployment plan.
@@ -35,6 +44,12 @@ Scenario: Deploy to an existing Cloudflare container host
   When the developer runs ewe_sandbox deploy --host edge --name web .
   Then the registered control plane starts the compatible Python project
   And a separate deployment in that account keeps its own sandboxes
+
+Scenario: Select either image in the project deployment plan
+  Given the plan names the standard Alpine image and the Cloudflare Sandbox product image
+  When the project generates Wrangler configuration for each image
+  Then each output selects its requested container image
+  And both outputs retain the plan bindings and Durable Object migrations
 
 Scenario: Reject a native workload on a Worker-only host
   Given the registered host supports only Worker workloads

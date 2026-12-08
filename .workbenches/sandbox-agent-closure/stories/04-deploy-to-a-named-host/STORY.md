@@ -20,6 +20,13 @@ The owner approves implementation of this story on December 9, 2026.
 The assigned worker owns all seven features in specification 100.
 [Track implementation and verification](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md).
 
+## Cloudflare and agent service decisions
+
+The owner selects one Cloudflare project plan with named standard Alpine and Cloudflare Sandbox product images.
+Generate Wrangler configuration when required. Preserve the project bindings and migrations for both variants.
+The Rust crate supplies the service executable in the versioned `agent_rpc` preset.
+The preset uses the ordinary deployment command.
+
 ## Activities
 
 Install the operator, register a control plane, select a driver, deploy an artifact, and reach the service.

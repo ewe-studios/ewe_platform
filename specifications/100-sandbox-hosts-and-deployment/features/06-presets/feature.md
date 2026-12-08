@@ -8,6 +8,9 @@ A preset supplies a versioned recipe and service manifest template. The caller s
 The deployment library processes the resolved recipe through its standard build, transfer, startup, and reporting operations.
 Keep fixture programs in the demonstration. Keep service-specific configuration in its preset.
 
+Keep `foundation_ai_agentrpc` as the Rust crate.
+The `agent_rpc` preset packages the crate's `ai_agentrpc` service executable and its service manifest.
+
 Use `agent_rpc` as the preset identifier. Record the selected preset version with the deployment.
 The recipe identifies its executable and manifest template. Resolve secret references on the authorized target.
 The status report identifies the selected host, sandbox, preset version, and service endpoint.
@@ -20,6 +23,7 @@ Scenario: Deploy the agent service
   Given a compatible registered host and a configured model credential reference
   When the developer runs ewe_sandbox deploy --host darktower --name assistant --preset agent_rpc
   Then the host starts the service with the selected model configuration
+  And the service runs the packaged ai_agentrpc executable
   And the client receives a streamed response
 
 Scenario: Add another preset
