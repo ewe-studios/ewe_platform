@@ -26,8 +26,8 @@ for name in greeting report; do
             sha256sum -c guest.sha256
         )
         mode="$(debugfs -R 'stat /usr/local/bin/workload' builds/guest.ext4)"
-        if [[ ! "$mode" =~ Type:[[:space:]]regular[[:space:]]+Mode:[[:space:]]0755 ]]; then
-            echo "Missing regular mode-0755 workload in $name" >&2
+        if [[ ! "$mode" =~ Type:[[:space:]]+regular[[:space:]]+Mode:[[:space:]]+0755 ]]; then
+            printf 'Missing regular mode-0755 workload in %s.\n%s\n' "$name" "${mode%%$'\n'*}" >&2
             exit 1
         fi
         cd container
