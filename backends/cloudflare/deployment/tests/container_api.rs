@@ -206,7 +206,10 @@ fn upload_version_carries_the_module() {
     std::fs::create_dir_all(&directory).expect("the test directory");
     let main = directory.join("index.js");
     std::fs::write(&main, b"export default {}").expect("the test module");
-    let (address, server) = mock_server(vec![(200, envelope(r#"{"id":"v1","resources":{}}"#))]);
+    let (address, server) = mock_server(vec![
+        (200, envelope(r#"{"id":"v1","resources":{}}"#)),
+        (200, envelope(r#"{"id":"v2","resources":{}}"#)),
+    ]);
     let api = GeneratedCloudflareApi::new(
         HttpClientBuilder::new().build(),
         "account",
@@ -229,12 +232,30 @@ fn upload_version_carries_the_module() {
         renamed_classes: Vec::new(),
     }];
     let _pool = initialize_pool(19, Some(3));
-    let version =
-        block_on_future(async move { api.upload_version(&worker, &bindings, &migrations).await })
-            .expect("the upload");
-    assert_eq!(version, "v1");
+    let (first, second) = block_on_future(async move {
+        let ctx = Ctx::fixed(std::sync::Arc::new(SimulatedClock::new(
+            std::time::Duration::ZERO,
+        )));
+        let api = api.with_upload_context(ctx);
+        let first = api.upload_version(&worker, &bindings, &migrations).await?;
+        let second = api.upload_version(&worker, &bindings, &migrations).await?;
+        Ok::<_, foundation_deployment_cloudflare::deploy::DeployError>((first, second))
+    })
+    .expect("both uploads succeed");
+    assert_eq!(first, "v1");
+    assert_eq!(second, "v2");
 
     let requests = server.join().expect("the server thread");
+    let opening = |request: &str| {
+        request
+            .split("\r\n\r\n")
+            .nth(1)
+            .and_then(|body| body.lines().next())
+            .map(str::to_owned)
+            .expect("the multipart opening delimiter")
+    };
+    assert_ne!(opening(&requests[0]), opening(&requests[1]));
+    assert!(requests[1].contains("export default {}"));
     assert!(requests[0].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/versions "));
     assert!(requests[0].contains("name=\"metadata\""));
     assert!(requests[0].contains(r#""main_module":"index.js""#));
