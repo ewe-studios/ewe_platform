@@ -17,7 +17,7 @@ ewe_sandbox install
 ```
 
 The release guide must supply a working installer address. An explicitly requested release tag overrides the default.
-Use `--host local` for this machine. Use `--driver docker` to select Docker on the chosen host.
+Reserve `local` for the machine running the client. A registry entry cannot override it. Use `--host local` for this machine. Use `--driver docker` to select Docker on the chosen host.
 
 ## Acceptance
 

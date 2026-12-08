@@ -88,8 +88,8 @@ Check name collisions and incompatible workloads before sending commands or arti
 - Choose the invitation format, expiry default, and device-key or address restriction syntax.
 - Define service publication syntax and how a client obtains a reachable address for each transport.
 - Define replacement and rollback for a running workload, especially when a deployment changes the guest kernel.
-- Decide whether official Alpine and Debian base images ship as release assets after measuring their sizes.
-- Decide whether to supply a dynamic address updater. A direct WireGuard deployment needs a reachable endpoint.
+- Select the first published base versions and architectures. Verify each release asset through a clean build and guest boot.
+- Select the updater manifest fields and supported address discovery methods. A direct WireGuard deployment needs a reachable endpoint.
 - Specify additional cloud providers after validating their transport, lifecycle, and supported workloads.
 
 [Workbench story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md)

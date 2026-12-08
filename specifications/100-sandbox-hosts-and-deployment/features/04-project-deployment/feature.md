@@ -4,7 +4,7 @@
 
 ## Contract
 
-A directory with a `Sandboxfile` defines the build context and program startup command.
+Every workload deployment has a `Sandboxfile`. A directory with a `Sandboxfile` defines the build context and program startup command.
 A `Kernelfile` defines an optional custom guest kernel. A Dockerfile can supply the base filesystem.
 A manifest identifies the artifact kind, target architecture, checksum, and startup command where applicable.
 Stream artifacts to the target. Verify the complete upload before replacing or starting a workload.
@@ -16,7 +16,12 @@ An ext4 disk contains the Linux guest filesystem. A kernel is a separate boot ar
 The upload associates each artifact with its kind, length, digest, and target architecture.
 The kernel build manifest supplies the expected release string for the guest boot check.
 The client sends artifact bytes as a stream. The receiver checks length and digest before activation.
-The wire format, transfer resumption, and manifest encoding need design review.
+The recipe selects the base and target requirements. The selected host must support those requirements.
+Built artifacts carry the originating Sandboxfile or a verifiable reference to it.
+A preset supplies its own Sandboxfile. A raw disk or archive must resolve to its recipe before deployment.
+Publish versioned regular-host bases on GitHub. Include a Python base with its interpreter and documented target architectures.
+Pin the selected base digest in build metadata. Verify a clean Python build using only the declared release base and project files.
+Review the release catalog, wire format, transfer resumption, and manifest encoding before implementation.
 
 ## Acceptance
 

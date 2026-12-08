@@ -14,6 +14,12 @@ A hosted control plane can use authenticated web transport. Its provider determi
 Registration records an existing deployment and checks its identity. Provisioning creates or updates infrastructure through the project's deployment task.
 The same account can own multiple named hosts with different plans.
 
+Cloudflare can own its own control plane and manage its own slaves through its Durable Objects.
+For a Worker target, the Sandboxfile selects a Worker-compatible base or module bundle.
+The provider validates modules, entry point, and bindings against the project deployment plan.
+For a container target, the Sandboxfile selects a container-compatible base and the existing plan supplies its container binding.
+Review the exact FROM syntax and its mapping to Wrangler or the Rust deployer before implementation.
+
 ## Acceptance
 
 ```gherkin
