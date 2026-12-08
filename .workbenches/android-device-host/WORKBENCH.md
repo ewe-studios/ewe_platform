@@ -22,3 +22,10 @@ Check startup, cancellation, packaging, and support on Linux, macOS, and Windows
 The worker reports local observations and cites the runtime documentation.
 The coordinator reviews those observations and presents them to the owner.
 The owner reviews the findings before the coordinator records design decisions.
+
+## Agreed comparison
+
+Run the same Kotlin operation through both Rust hosts on one selected emulator.
+Read the visible greeting, transfer binary data, and confirm that a disconnect reaches the caller.
+When the final owning Rust handle drops, its Drop implementation must terminate and reap its helper.
+Verify cleanup with a live helper during a blocked operation.

@@ -1,4 +1,4 @@
-# Desktop Hello design proposal
+# Shared Hello design
 
 The current window places small black text against its upper left edge.
 The proposal uses Material 3 type and surface colors to give the greeting a clear place in the window.
@@ -15,7 +15,7 @@ The proposal uses Material 3 type and surface colors to give the greeting a clea
 
 ## Framework and verification
 
-Express the desktop presentation through Foundation layout and style properties.
+Express one shared presentation through Foundation layout and style properties for web, iOS, Android, and desktop.
 Use one shared greeting with the existing named accessibility target.
 Map the required properties to native desktop rendering.
 Keep application colors and text in the fixture.
@@ -23,4 +23,5 @@ Compare the running desktop window with the proposed preview at normal and narro
 Check text contrast and read the greeting through the existing desktop acceptance driver.
 Run the shared source check and all four Hello cases.
 
-The owner reviews the preview before implementation.
+The owner approves the preview and requests the same presentation on all four hosts.
+Verify each host at its available content size and preserve native system controls.
