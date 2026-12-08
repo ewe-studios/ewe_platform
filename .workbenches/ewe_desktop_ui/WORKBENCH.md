@@ -39,6 +39,8 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 - Obtain the owner's approval before recording a research note.
 - Close the story questions before starting a feature.
 - Obtain the owner's approval of the feature plan and its design assets before implementation.
+- Run [check 01](checks/01-stack-syntax/check.md) during specification writing and before specification lock and handoff.
+- Use the [combined syntax and lock command](checks/06-spec-lock/check.md) for specification lock and handoff.
 - Run the applicable checks after each feature and story. Use a fresh agent for each check.
 
 ## Current focus

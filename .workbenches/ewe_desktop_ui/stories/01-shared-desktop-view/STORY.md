@@ -5,6 +5,8 @@
 The application author opens the shared Todo view on desktop.
 The author may choose an optional desktop presentation.
 The shared view keeps its Todo data and actions across web, iOS, Android, and desktop.
+The reusable `foundation_ui_native` renderer handles the shared desktop view operations.
+The Todo application supplies the example view and actions.
 The `ui_todo` example validates the four rendering targets.
 
 GPUI means Zed's Rust user interface framework.
@@ -25,7 +27,7 @@ The owner does not approve a specific layout or an unseen implementation plan.
 ## Behaviours
 
 - B1: The application renders the shared Todo view on web, iOS, Android, and desktop.
-- B2: The desktop renderer preserves the Todo row identity and binds its toggle action.
+- B2: The desktop renderer displays shared native view operations and preserves the identity bound to each action.
 - B3: A desktop toggle changes the selected Todo item.
 - B4: An incoming update changes the selected row and does not change another open row.
 
@@ -49,7 +51,7 @@ Inside this story:
 
 Outside this story:
 
-- GPUI window setup and host packaging.
+- Desktop host packaging.
 - A final desktop layout choice.
 - Browser-specific operations remain outside this native scope.
 - The Todo store and mutation writer, owned by `examples/ui_todo/src/shared/mutations.rs`.
@@ -60,7 +62,7 @@ Outside this story:
 | Todo view | The shared page tree for the Todo application. | `examples/ui_todo/src/shared/mod.rs` |
 | Todo row | One checklist row with text and controls. | `examples/ui_todo/src/shared/mod.rs` |
 | Wire frame | Encoded operations or action messages. | `foundation_ui_wire` |
-| Desktop renderer | Proposed GPUI consumer of native shared operations. | This story |
+| Desktop renderer | Reusable GPUI renderer for native shared operations. | This story |
 | Todo mutation | The state change for add, toggle, or remove. | `examples/ui_todo/src/shared/mutations.rs` |
 
 | Verb | Trigger | Effect |
@@ -89,7 +91,7 @@ Outside this story:
 - M1: A desktop native platform identity maps to `Platform::Desktop`.
 - M2: The adapter accepts shared checklist row, text, and checkmark button operations.
 - M3: The adapter accepts named targets for later updates.
-- M4: The executable specification covers all four rendering targets.
+- M4: Verify desktop behavior and use the existing web, iOS, and Android checks for comparison.
 
 ## Must do
 
@@ -109,13 +111,14 @@ Outside this story:
 
 | Order | Check | Trigger | Evidence |
 | --- | --- | --- | --- |
+| 01 | [Stack syntax](../../checks/01-stack-syntax/check.md) | During writing and before specification lock and handoff | A fresh language model reviewer checks each current file against the workbench stack. |
 | 02 | Workbench documents resolve | After feature | Every local Markdown link resolves and every fence is balanced. |
-| 03 | Scenario parity | After story | Every Gherkin scenario has a matching executable-spec function. |
+| 03 | [Scenario parity](../../checks/03-scenario-parity/check.md) | After story | Rust acceptance tests match the Gherkin scenarios. |
 
 ## Evidence boundary
 
 The existing source proves the shared wire vocabulary and the Todo action path.
-The GPUI adapter and desktop proof are proposed behavior in this story.
-No GPUI rendering proof is recorded as executed.
+The Rust specification describes the desktop behavior.
+Desktop acceptance is pending until a concrete driver can observe a real GPUI window.
 
 [Feature 01](features/01-render-shared-todo-messages.md)
