@@ -55,10 +55,11 @@ Hosted package checks pass on all four targets. Named host driver selection awai
   The image manifest preserves the service ports that the recipe declares.
   The guest compatibility test checks the architecture, driver, and disk support before transfer.
   Project planning, the single guest upload, and guest runtime acceptance are pending.
-- The reporter checks address changes against acknowledged state.
-  The Cloudflare destination uses the regenerated Domain Name System (DNS) types.
-  The gateway source and DNS destination await their exact tests.
-  [DNS type issue](https://github.com/ewe-studios/ewe_platform/issues/1689)
+- The portable reporter validates the manifest and checks the last acknowledged address.
+  Twelve local tests pass. They cover retry timing, restart, public addresses, and destination selection.
+  The secure gateway fixture checks a fragmented response and failure status.
+  The Cloudflare destination, standalone service, and outside-network checks remain pending.
+  [Cloudflare record issue](https://github.com/ewe-studios/ewe_platform/issues/1689)
 
 ## Cloudflare Worker publication
 

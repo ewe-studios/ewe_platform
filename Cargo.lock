@@ -7135,6 +7135,7 @@ dependencies = [
  "tar",
  "toml 0.9.6",
  "tracing",
+ "url",
  "worker",
 ]
 

@@ -52,3 +52,11 @@ Keep the state keys and migration tags when class behavior moves to a library cr
 The sandbox-only plan uses the Worker build that excludes the agent dependency.
 Stage the container record before the index claims its name.
 The index checks and writes the name together. A failed claim prevents the container launch.
+
+## Portable address reporting
+
+Read the destination before each update. A lost acknowledgement can leave the remote address ahead of the saved state.
+After restart, the reporter repairs the saved state from the destination. It does not repeat a completed update.
+The gateway source reads one address from a configured Hypertext Transfer Protocol Secure (HTTPS) endpoint.
+The local fixture proves that the reporter reads the response in fragments and handles the status before the body.
+The router protocol and the outside-network handshake remain unverified.

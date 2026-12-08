@@ -12,6 +12,7 @@ keywords = ["sandbox", "firecracker", "cloudflare", "rpc", "foundation"]
 [dependencies]
 foundation_db = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 # The injected side effects (`Ctx`: clock, config, entropy and the `Env` entry).
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The valtron stream traits and the executor bridges this crate names in its
@@ -146,6 +147,7 @@ foundation_reactor = { path = "../foundation_reactor", version = "0.0.7", option
 libc = { version = "0.2", optional = true }
 
 [features]
+address-reporter = ["dep:toml", "dep:url"]
 # The guest-artifact store (feature 03) and its manifest. It has no TLS: the
 # store itself reads the cache and unpacks archives. A caller that downloads
 # over HTTPS also enables `artifacts-remote`.

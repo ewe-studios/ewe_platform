@@ -2,6 +2,9 @@
 //!
 //! Every test is a module of this binary, registered here.
 
+#[cfg(feature = "address-reporter")]
+mod address_reporter;
+
 mod pool;
 
 mod contract;
