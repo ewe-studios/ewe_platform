@@ -133,12 +133,13 @@ fn host_command(command: HostCommand) -> i32 {
     let config = HostConfig::discover(|name| std::env::var(name).ok(), directory);
     ctx.store(SandboxHost::native(config));
     #[cfg(feature = "deploy-cloudflare-cli")]
-    if std::env::args_os()
-        .next()
-        .is_some_and(|invocation| {
-            std::path::Path::new(&invocation).file_stem() == Some(std::ffi::OsStr::new("ewe_sandbox"))
-        })
-    {
+    ctx.store(foundation_sandbox::cli::hosts::HostRegistryRoot::discover(
+        |name| std::env::var(name).ok(),
+    ));
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if std::env::args_os().next().is_some_and(|invocation| {
+        std::path::Path::new(&invocation).file_stem() == Some(std::ffi::OsStr::new("ewe_sandbox"))
+    }) {
         ctx.store(foundation_sandbox::cli::sandbox::NamedRoutes);
     }
     #[cfg(feature = "installer")]

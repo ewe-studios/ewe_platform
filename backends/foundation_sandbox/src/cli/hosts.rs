@@ -17,6 +17,23 @@ use crate::project_deploy::{connect_cloudflare_host, tasks::read_private_token};
 use crate::shared::host::SandboxHost;
 use crate::shared::limits::SandboxLimits;
 
+/// The permanent directory for host identities and sandbox routes.
+pub struct HostRegistryRoot(PathBuf);
+
+impl HostRegistryRoot {
+    /// Reads the explicit override or uses the platform configuration directory.
+    #[must_use]
+    pub fn discover(env: impl Fn(&str) -> Option<String>) -> Self {
+        let root = env("EWE_SANDBOX_REGISTRY_DIR")
+            .map(PathBuf::from)
+            .or_else(|| env("XDG_CONFIG_HOME").map(|dir| PathBuf::from(dir).join("ewe-sandbox")))
+            .or_else(|| env("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("ewe-sandbox")))
+            .or_else(|| env("HOME").map(|dir| PathBuf::from(dir).join(".config/ewe-sandbox")))
+            .unwrap_or_else(|| PathBuf::from(".config/ewe-sandbox"));
+        Self(root)
+    }
+}
+
 /// The host registration command arguments.
 #[derive(Debug, Args)]
 pub struct HostsArgs {
@@ -106,8 +123,11 @@ pub async fn register(
 
 pub(super) fn host_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
     let host = SandboxHost::from_ctx(ctx)?;
-    host.fs.create_dir_all(&host.config.registry_dir, 0o700)?;
-    NativeFs::new(&host.config.registry_dir).map_err(|_| NamedHostError::RegistryFailure)
+    let root = ctx
+        .get::<HostRegistryRoot>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    host.fs.create_dir_all(&root.0, 0o700)?;
+    NativeFs::new(&root.0).map_err(|_| NamedHostError::RegistryFailure)
 }
 
 pub(super) fn local_socket(ctx: &Ctx) -> Result<PathBuf, NamedHostError> {
@@ -148,10 +168,10 @@ impl HostTransport for NativeHostTransport {
             ConnectAddr::Unix(local_socket(&self.ctx)?),
             self.limits.clone(),
         )?;
-        let identity = client
-            .probe_info()
-            .await?
+        let probe = client.probe_info().await?;
+        let identity = probe
             .host_identity
+            .clone()
             .ok_or(NamedHostError::HostIdentityMissing)?;
         let files = host_files(&self.ctx)?;
         let expected = FileHostRegistry::new(&self.ctx, files)
@@ -164,6 +184,7 @@ impl HostTransport for NativeHostTransport {
         }
         Ok(HostSession {
             identity,
+            probe,
             provider: Arc::new(client),
         })
     }
