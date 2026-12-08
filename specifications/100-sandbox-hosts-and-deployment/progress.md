@@ -7,3 +7,5 @@ The owner confirms local host semantics, a Sandboxfile for each workload, and se
 The proposal adds GitHub base images and a manifest-driven address updater.
 
 The reporter plan covers Cloudflare and an authenticated web endpoint. The deployment examples specify host planning before transfer.
+
+The Worker recipe proposes a pinned Wrangler selector and two live response checks. The bundle adapter remains unimplemented.

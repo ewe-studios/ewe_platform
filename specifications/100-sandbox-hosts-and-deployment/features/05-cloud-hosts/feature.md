@@ -18,7 +18,12 @@ Cloudflare can own its own control plane and manage its own slaves through its D
 For a Worker target, the Sandboxfile selects a Worker-compatible base or module bundle.
 The provider validates modules, entry point, and bindings against the project deployment plan.
 For a container target, the Sandboxfile selects a container-compatible base and the existing plan supplies its container binding.
-Review the exact FROM syntax and its mapping to Wrangler or the Rust deployer before implementation.
+Proposed selector: `FROM cloudflare/wrangler:<exact-version>`. ADD stages the declared project files.
+Wrangler reads the staged project configuration to find the entry module, compatibility date, and module rules.
+Use Wrangler bundling through its dry-run output. Keep the target endpoint and deployment credentials outside the build.
+Define a prepared-module input for the Rust deployer before using this path to publish a bundle.
+Preserve module names, types, bytes, and allowed bindings. Publish to the named workload.
+Verify one JavaScript Worker and one JavaScript Worker importing WebAssembly through the same deployment command.
 
 ## Acceptance
 
@@ -41,3 +46,18 @@ Scenario: Use the registry from a central Worker
 ```
 
 [Specification](../../requirements.md)
+
+## Worker bundle acceptance
+
+```gherkin
+Scenario: Publish JavaScript from a Sandboxfile
+  Given edge supports Worker modules and the recipe selects a pinned Wrangler version
+  When the developer deploys the project to web on edge
+  Then the reported endpoint returns the JavaScript handler's expected response
+
+Scenario: Preserve an imported WebAssembly module
+  Given the JavaScript handler imports a compiled WebAssembly function
+  When the developer deploys the project with the same recipe
+  Then the endpoint returns a value computed by that function
+  And the existing control plane still serves other sandboxes
+```

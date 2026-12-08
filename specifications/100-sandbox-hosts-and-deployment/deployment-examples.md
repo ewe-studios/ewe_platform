@@ -34,12 +34,14 @@ A prebuilt disk and kernel retain the originating recipe and digests.
 ## Deploy a Worker
 
 ```dockerfile
-FROM cloudflare/worker:modules
-ADD worker.mjs /worker/worker.mjs
-ADD compute.wasm /worker/compute.wasm
-ENTRYPOINT /worker/worker.mjs
+FROM cloudflare/wrangler:<exact-version>
+ADD wrangler.toml ./wrangler.toml
+ADD src ./src
 ```
 
+The FROM selector pins the Wrangler build tool. The project configuration selects the main module and compatibility date.
+The same recipe handles a JavaScript entry point that imports a compiled WebAssembly module under src.
+The build adapter must preserve named modules and their types for publication.
 The adapter checks module formats, the entry point, and required bindings against the registered deployment.
 The Worker can import the WebAssembly module from its entry module. Worker-only targets have no native process execution contract.
 The project deployment task provisions the control plane and its Durable Objects.
