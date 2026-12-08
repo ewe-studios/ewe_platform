@@ -378,3 +378,8 @@ workspace = true
 [[example]]
 name = "agent_demo_client"
 required-features = ["multi"]
+
+[[example]]
+name = "cloud-run-client"
+path = "examples/cloud_run_client.rs"
+required-features = ["multi"]

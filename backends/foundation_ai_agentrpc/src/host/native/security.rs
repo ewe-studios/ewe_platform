@@ -426,6 +426,8 @@ pub enum NativeSecurityParts {
     Mtls(Box<MtlsParts>),
     /// Development only: no TLS and no auth.
     Insecure,
+    /// A bearer token on a listener behind an ingress that terminates TLS.
+    IngressBearer(foundation_auth::Secret),
 }
 
 impl std::fmt::Debug for NativeSecurityParts {
@@ -433,6 +435,7 @@ impl std::fmt::Debug for NativeSecurityParts {
         match self {
             Self::Mtls(parts) => f.debug_tuple("Mtls").field(parts).finish(),
             Self::Insecure => f.write_str("Insecure"),
+            Self::IngressBearer(_) => f.write_str("IngressBearer"),
         }
     }
 }
