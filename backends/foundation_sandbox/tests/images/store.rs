@@ -238,7 +238,18 @@ fn sparse_copy_keeps_holes() {
 #[cfg(target_os = "linux")]
 #[test]
 fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
-    let (store, directory, _ctx) = support::store("portable-export");
+    use foundation_sandbox::native::images::ImageStore;
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+
+    let directory = support::TempDir::new("portable-export");
+    let ctx = foundation_context::Ctx::host();
+    let system = foundation_core::env::system(&ctx).expect("the native test effects");
+    ctx.store(system);
+    let host = SandboxHost::native(HostConfig {
+        cache_dir: directory.path().join("cache"),
+        ..HostConfig::default()
+    });
+    let store = ImageStore::new(ctx, host);
     let base = directory.path().join("base");
     std::fs::create_dir(&base).expect("base directory");
     std::fs::write(base.join("hello"), b"portable guest").expect("base content");
