@@ -117,3 +117,70 @@ Set `EWE_DEMO_PROBE_KVM=1` to record the device and the slave's `can_control` va
 Keep the KVM observation in the test diagnostics.
 Use the separate Linux Docker example for the nested Firecracker proof.
 [Feature 11, Cloudflare](../11-nested-sandboxes/feature.md#66-cloudflare)
+
+## Project-owned deployment tasks
+
+The owner approves this refactor. The sandbox deployment worker owns implementation and verification.
+
+The application owns its resource choices and migration history.
+The Cloudflare provider applies the caller's typed deployment plan and credentials.
+The sandbox library supplies reusable sandbox operations.
+The standard sandbox command deploys the standalone sandbox control plane.
+
+Place the interactive demo recipe in `examples/cf-sandbox-demo/src/tasks/deploy.rs`.
+Register the recipe through `foundation_tasks`.
+Expose a native task runner in the example.
+Keep the deployment task and its host dependencies outside the deployed Worker binary.
+
+From the demo directory, the operator runs:
+
+```sh
+cargo run -- tasks deploy --help
+cargo run -- tasks deploy
+```
+
+The task accepts deployment settings and reads credentials from the operator's selected source.
+It selects the demo Worker, container, bindings, secrets, routes, and Durable Object migrations.
+Preserve the deployed application's migration history during upgrades.
+Keep demo settings out of generic provider defaults and the standalone control plane.
+Keep command parsing and output in the runner. Expose the typed task for direct calls.
+
+Verify task discovery, credential selection, and deployment of the interactive example.
+Verify a second project can supply a different plan through the same provider.
+Verify that the standalone control plane still deploys and accepts authenticated requests.
+
+
+## Approved project deployment task
+
+The owner approves a native project task for the persistent example.
+Run it from `examples/cf-sandbox-demo` with `cargo run -- tasks deploy`.
+The task takes the prepared Worker bundle, the prepared Linux container image, and authorized deployment credentials.
+
+Define the typed project plan in `src/tasks/deploy.rs`.
+The example owns its Worker name, bundle, Durable Object bindings, migrations, model configuration, and secret declarations.
+Supply secret values separately from the plan through the provider's secret store.
+Keep the interactive page and the native model route in this example plan.
+The typed wrapper calls `FoundationCloudflareDeployer`. It reuses the generated Cloudflare provider and the existing Docker Engine image publisher.
+
+Keep the standalone `agent_sandbox deploy cloudflare` operation usable with its existing protocol-only plan.
+The standalone command does not use the example crate or its model configuration.
+The WebAssembly Worker build keeps the native task and its provider dependencies out of its target.
+
+```gherkin
+Scenario: Deploy the example through its own task
+  Given a prepared demo Worker bundle and Linux container image
+  And credentials authorized for a disposable preview in the account
+  When the operator runs cargo run -- tasks deploy for that preview
+  Then the Rust provider deploys the example plan
+  And the preview serves its interactive page and selected sandbox route
+  And teardown removes only the preview resources
+
+Scenario: Deploy a standalone sandbox control plane
+  Given a prepared standalone Worker bundle and guest image
+  When the operator uses agent_sandbox deploy cloudflare
+  Then the Rust provider deploys the independent sandbox plan
+  And the plan has no demo model configuration
+```
+
+Test both typed plans. Check task help, native compilation, and the Worker release build.
+Use an isolated deployment for verification and record the exact source revision and cleanup.
