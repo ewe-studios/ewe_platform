@@ -14,6 +14,33 @@ The new operator uses the same command parser and installation task as the exist
 The existing release archives keep their internal file name. The installer exposes both command names.
 The macOS check compares the executable bytes and verifies the signature on the new path.
 
+## Worker builds and host identity
+
+Wrangler's binary module name can start with `./`. Preserve that name in the upload.
+The local Worker runtime executes both a JavaScript handler and a handler that imports WebAssembly.
+An authenticated probe can return the stable host identity while its network address changes.
+The registry stores references to credentials in a separate private store.
+Store the identity and routes in the user's configuration directory.
+The local socket can stay in the temporary run directory.
+The operator can send a default root request to the selected driver.
+The driver resolves the root on the host that runs the sandbox.
+
+The mesh bootstrap seed authenticates the shared bootstrap channel.
+A device-bound invitation still needs proof of the device key.
+A correct handshake can arrive from a different User Datagram Protocol (UDP) port.
+Use the verified packet to update that peer's stored address.
+[WireGuard endpoint issue](https://github.com/ewe-studios/ewe_platform/issues/115)
+
+The old listener tries to delete its path after any failed connection.
+Only a socket with a refused connection can be a stale listener.
+An occupied path that holds a regular file remains in place.
+[Listener issue](https://github.com/ewe-studios/ewe_platform/issues/1692)
+
+Wrangler 4.168.0 supplies the module names, formats, bytes, bindings, and processor time limit.
+The dry-run output omits Durable Object migrations.
+Keep the migrations, routes, and secret references in the deployment plan.
+The prepared runtime bundle excludes source map files.
+
 ## Worker class relocation
 
 The Worker export names identify existing Durable Objects.

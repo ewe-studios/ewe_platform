@@ -2621,3 +2621,29 @@ The current binaries require glibc 2.34. Debian resolves both binaries and start
 Alpine lacks the requested glibc loader. It needs a compatible build or runtime.
 The experiment checks container binary loading. No alternate guest image ships.
 [Official Debian image sizes](https://raw.githubusercontent.com/docker-library/repo-info/master/repos/debian/remote/bookworm-slim.md)
+
+## Feature 19 release evidence
+
+The stable v0.0.8 tag is in the history of `master`.
+It has four host archives, four checksums, and the installer.
+The stable release uses the direct Firecracker command in the project site guide.
+Its doctor command accepts `--driver-order`.
+[Stable release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.8)
+
+The Linux slave test executable calls the native library with an empty environment entry.
+The library exits before it opens its socket. The released entry point supplies the environment.
+The Linux sandbox and Cloudflare stream cap failures have the same cause.
+The fixture also kept its own executor pool alive. The slave waits for that pool before it starts its own.
+The fixture now supplies the requested thread count in the context. The slave starts the only pool.
+The same repair passes the Linux sandbox and Cloudflare suites on the integration pull request.
+[Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
+[Hosted stream cap test](https://github.com/ewe-studios/ewe_platform/actions/runs/48158592357/job/147804657723)
+
+The integrated macOS package check passes on its second attempt.
+The first attempt stops before it starts a job. The retry uses the same source commit.
+[macOS package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48111173052/job/147789650126)
+
+The first Linux fixture correction installs the required environment.
+The fixture still holds the first pool's lifecycle guard when the slave tries to start a second pool.
+Give the slave its thread count through the context. The native entry starts the pool once.
+[First fixture check](https://github.com/ewe-studios/ewe_platform/actions/runs/48156407523)

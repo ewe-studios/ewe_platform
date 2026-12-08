@@ -12,12 +12,12 @@ The draft pull request targets `docs/sandbox-operator-guide` (pull request #1617
 | Feature | State | First required evidence |
 | --- | --- | --- |
 | 01 Operator and target | In progress | Install the release and select the default or explicit driver. |
-| 02 Host registration | Assigned | Pair a device and reconnect from a second network. |
-| 03 Named routing | Assigned | Resolve a saved name and reject an ambiguous name. |
-| 04 Project deployment | Assigned | Start a Python service and verify the selected guest kernel. |
-| 05 Cloud hosts | Assigned | Deploy the native and Wrangler Worker examples and verify container isolation. |
-| 06 Presets | Assigned | Deploy the agent service and receive a streamed response. |
-| 07 Address reporter | Assigned | Report a change, retry a failure, and use both destinations. |
+| 02 Host registration | In progress | Pair a device and reconnect from a second network. |
+| 03 Named routing | In progress | Resolve a saved name and reject an ambiguous name. |
+| 04 Project deployment | In progress | Start a Python service and verify the selected guest kernel. |
+| 05 Cloud hosts | In progress | Deploy the native and Wrangler Worker examples and verify container isolation. |
+| 06 Presets | In progress | Deploy the agent service and receive a streamed response. |
+| 07 Address reporter | In progress | Report a change, retry a failure, and use both destinations. |
 
 Start with the operator and host registry, then add named routing.
 Continue with host planning, verified artifact transfer, cloud deployment, presets, and address reporting.
@@ -28,7 +28,32 @@ Verify the end-to-end cases on the named hosts before recording runtime acceptan
 The updated installer verifies the published macOS Arm64 v0.0.8 archive and installs both executable names.
 Both commands report their own names in the installer help.
 The download-only option leaves runtime setup to the next command.
-Hosted package checks and named host driver selection are pending.
+Hosted package checks pass on all four targets. Named host driver selection awaits its runtime check.
+
+## Current implementation
+
+- The same release archive supplies both installed operator names.
+  [Package verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48161162766)
+- The host registry saves a verified identity and a credential reference.
+  The first native command registers an authenticated Cloudflare endpoint.
+  WireGuard enrollment and outside-network acceptance are pending.
+  An endpoint update now needs an authenticated tunnel packet.
+  [WireGuard endpoint issue](https://github.com/ewe-studios/ewe_platform/issues/115)
+- A saved route holds the host identity and sandbox identifier.
+  The registry checks duplicate names and the route lookup checks the selected identity.
+  The operator uses these records for named create, execute, and stop requests.
+  The host resolves the selected driver's default root before it starts the sandbox.
+  Exact native and hosted checks are pending.
+  [Unix socket issue](https://github.com/ewe-studios/ewe_platform/issues/1692)
+  The first Linux diagnostic stops before tests because the Protocol Buffers compiler is absent.
+  [Retry with the compiler](https://github.com/ewe-studios/ewe_platform/actions/runs/48169148968)
+- The Sandboxfile parser recognizes both pinned Worker build selectors.
+  The image manifest preserves the service ports that the recipe declares.
+  Project planning, the single guest upload, and guest runtime acceptance are pending.
+- The reporter checks address changes against acknowledged state.
+  The Cloudflare destination uses the regenerated Domain Name System (DNS) types.
+  The gateway source and DNS destination await their exact tests.
+  [DNS type issue](https://github.com/ewe-studios/ewe_platform/issues/1689)
 
 ## Cloudflare Worker publication
 
@@ -38,6 +63,7 @@ They check module names, formats, bytes, and the selected bindings.
 The two image choices keep the agent bindings and migration order.
 The sandbox-only plan names two classes and builds with the `entry` feature.
 The local runtime returns the expected JavaScript response and the WebAssembly result `42`.
+The Cloudflare crate passes all 52 tests.
 The live deployment and container isolation checks remain pending.
 
 ## Cloudflare Worker crate boundaries
@@ -48,3 +74,7 @@ The sandbox-only release builds with locked dependencies and excludes the agent 
 The local runtime verifies index insertion, listing, and deletion.
 The legacy migration fixture verifies that a saved session can stream a reply after migration.
 The authenticated Worker entry rejects an invalid token and streams the authorized model reply.
+The separate sandbox-only Worker starts a Linux AMD64 Python container in Wrangler.
+It lists the container, receives the expected HTTP reply inside it, and streams the result through Exec.
+The Stop request ends that container.
+The local Worker rejects a duplicate sandbox name and keeps the first container.

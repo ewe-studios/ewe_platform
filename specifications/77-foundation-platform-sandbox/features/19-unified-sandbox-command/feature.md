@@ -10,6 +10,21 @@ crates: ["foundation_sandbox"]
 
 The owner approves the feature and its implementation on December 7.
 
+The worker for [specification 100](../../../100-sandbox-hosts-and-deployment/progress.md)
+also owns this feature. Changes to the released command go through pull request #1617.
+The new operator name and named host workflows go through draft pull request #1687.
+
+## Delivery status
+
+| Requirement | State |
+| --- | --- |
+| One host dispatcher and guest startup | The hosted Linux sandbox and Cloudflare suites pass with the repaired slave fixture. |
+| Public typed operations | The inventory below identifies the remaining operation gaps. |
+| Platform packages | All four host packages pass the integrated check. |
+| Stable installer and shell setup | Release v0.0.8 passes the recorded installer checks. |
+| Direct Firecracker command | The site shows the v0.0.8 command. The current integration artifacts also boot with the direct command. |
+| Driver diagnostics | Keep the guide compatible with the current release. Verify the new selectors before publication. |
+
 ## Glossary
 
 - The host runs the command that creates a sandbox.
@@ -258,3 +273,63 @@ Scenario: Resume a sandbox release
   When a retry verifies all asset digests
   Then the release becomes public
 ```
+
+## Check sandbox drivers before the first guest boot
+
+Status: plan ready for owner approval.
+
+Expose driver diagnostics through the public sandbox library. The command selects drivers and prints each report.
+Accept `agent_sandbox doctor --driver=firecracker`, `--driver=libkrun`, and `--driver=all`.
+Keep existing doctor invocations working. Report platform or build limitations for explicitly requested drivers.
+A single-driver check returns failure when that driver is unavailable.
+The all-driver check reports each driver and succeeds when at least one is usable.
+
+On Linux, report access to the Kernel-based Virtual Machine (KVM) device and the network tunnel device at `/dev/net/tun`.
+Report whether the helper can create the required namespaces and attach a virtual Ethernet (TAP) interface.
+Report availability of the `unshare` command separately from permission to perform the required namespace operation.
+Use the existing driver probes and network helper. Release all temporary resources after the probe.
+Keep checks specific to the selected platform and driver.
+The macOS libkrun report checks the Apple host's requirements.
+Use one doctor command on the published Firecracker guide before its guest boot example.
+
+```gherkin
+Scenario: An operator checks a Linux Firecracker host
+  When the operator runs agent_sandbox doctor --driver=firecracker
+  Then the report shows virtualization access, tunnel device access, namespace creation, and TAP attachment separately
+  And the report identifies the failing requirement when access is denied
+
+Scenario: An operator checks all drivers
+  When the operator runs agent_sandbox doctor --driver=all
+  Then each driver receives a separate result
+  And an unavailable driver does not hide a working driver
+```
+
+Test individual selectors, all-driver selection, unsupported hosts, and denied device access.
+Verify the published command on Linux and the libkrun command on Apple Silicon.
+
+### Run the released Firecracker example
+
+Show the installed command immediately after the Firecracker driver check.
+Use the command directly on AMD64 Linux with Kernel-based Virtual Machine (KVM) access.
+
+```sh
+agent_sandbox doctor --driver-order firecracker
+agent_sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker guest.'
+```
+
+These commands use the stable v0.0.8 release.
+The run command boots the default guest and prints the exact reply.
+Verify guest shutdown and removal of its run directory.
+Ensure the current shell can find the installed command after the first installation.
+
+### Keep the published guide aligned with the stable release
+
+Use the command names and options supported by the stable release.
+Use `--driver-order firecracker` in the guide until the stable package supports `--driver=firecracker`.
+Run each published command against the binary that the default installer selects.
+Keep explicit tag selection for operators who need a specific version.
+
+Publish the installer with the stable sandbox release from `master`.
+Exclude drafts, prereleases, and unrelated product releases from default selection.
+Verify that the stable tag belongs to the history of `master`.
+Test selection with a newer unrelated product release.

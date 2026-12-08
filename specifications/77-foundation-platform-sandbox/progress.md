@@ -1518,3 +1518,24 @@ The first hosted demo loses access to the KVM device after the Docker build.
 The corrected job installs the same persistent device rule as the other sandbox jobs.
 [Hosted KVM access issue](https://github.com/ewe-studios/ewe_platform/issues/1686)
 [Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/48131499144)
+
+## Feature 19 release verification
+
+The worker for specification 100 also owns feature 19 on pull request #1617.
+The project site runs the installed Firecracker command directly.
+Stable v0.0.8 uses `doctor --driver-order firecracker` before that command.
+
+The integrated release check of `c03ae71fe` passes on Linux x86-64, Linux Arm64, and Windows.
+The Linux x86-64 job also boots the packaged guest with a built kernel.
+The first macOS job is cancelled before it starts. The retry checks the signed package and passes.
+[Integrated release check](https://github.com/ewe-studios/ewe_platform/actions/runs/48111173052)
+
+The Linux slave fixture now supplies the native environment and lets the slave start one executor pool.
+The hosted Cloudflare stream cap test passes against a real Linux slave.
+The Linux sandbox and Cloudflare suites pass on the integration pull request.
+[Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
+[Hosted stream cap test](https://github.com/ewe-studios/ewe_platform/actions/runs/48158592357/job/147804657723)
+[Linux sandbox suite](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147817359315)
+[Cloudflare suite](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147817358587)
+The direct Firecracker demo boots from the downloaded integration artifacts.
+[Downloaded artifact boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147837016146)
