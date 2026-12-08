@@ -6,6 +6,14 @@ if [[ $# != 2 ]]; then
     echo "Usage: $0 libkrun|firecracker BUILD_DIRECTORY" >&2
     exit 2
 fi
+digest() {
+    if command -v sha256sum >/dev/null; then
+        sha256sum "$@"
+    else
+        shasum -a 256 "$@"
+    fi
+}
+
 driver=$1
 bundle=$(cd -- "$2" && pwd)
 cli=${AGENT_SANDBOX:-agent_sandbox}
@@ -28,14 +36,14 @@ if [[ $driver == firecracker && ( ! -r /dev/kvm || ! -w /dev/kvm ) ]]; then
 fi
 (
     cd "$kernel_dir"
-    shasum -a 256 -c SHA256SUMS
+    digest -c SHA256SUMS
 )
 (
     cd "$bundle"
-    shasum -a 256 -c guest.sha256
+    digest -c guest.sha256
 )
 image_file="$bundle/guest.ext4"
-image_digest=$(shasum -a 256 "$image_file")
+image_digest=$(digest "$image_file")
 release=$(python3 - "$kernel_dir/build.json" "$bundle/guest.json" "$arch" "${image_digest%% *}" "$image_file" "$driver" <<'PYTHON'
 import json
 import sys
@@ -209,5 +217,5 @@ sandbox stop --require-clean --connect "$address" "$second"
 test ! -e "$EWE_SANDBOX_STATE_DIR/$second"
 wait_exit "$second_service"
 second=
-[[ $(shasum -a 256 "$image_file") == "$image_digest" ]]
+[[ $(digest "$image_file") == "$image_digest" ]]
 echo 'Both guest services stopped, their run directories are gone, and the image digest matches.'

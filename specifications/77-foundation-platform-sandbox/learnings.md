@@ -2604,3 +2604,20 @@ Tests that drive runtime work share the crate test pool.
 A separate pool per command test can leave parallel tests waiting for one another.
 The bytes-input fixture waits for the worker until its deadline, then checks the data and end marker.
 [Bytes input fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1683).
+
+The example imports a local Docker image with a 251,666,944-byte merged filesystem.
+The cold import takes more than 18 minutes on Dark Tower.
+An export, local extraction, and image create check finishes in one second on the same host.
+The two paths do different validation and write work.
+[Local Docker import performance issue](https://github.com/ewe-studios/ewe_platform/issues/1685)
+
+The pinned Alpine 3.22.8 root archives are 3,647,469 bytes for AMD64 and 3,971,704 for Arm64.
+[Alpine AMD64 archive](https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/)
+[Alpine Arm64 archive](https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/)
+
+The official Debian Bookworm slim layers are 28,247,960 bytes for AMD64 and 28,144,305 for Arm64.
+These figures measure compressed transfers.
+The current binaries require glibc 2.34. Debian resolves both binaries and starts the agent command.
+Alpine lacks the requested glibc loader. It needs a compatible build or runtime.
+The experiment checks container binary loading. No alternate guest image ships.
+[Official Debian image sizes](https://raw.githubusercontent.com/docker-library/repo-info/master/repos/debian/remote/bookworm-slim.md)

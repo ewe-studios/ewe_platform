@@ -256,7 +256,7 @@ jobs:
           export EWE_SANDBOX_CACHE_DIR="$proof/cache"
           export EWE_SANDBOX_STATE_DIR="$proof/state"
           agent_sandbox install --driver firecracker --build-tools
-          cp examples/sandbox-agent-demo/kernels/firecracker/{Kernelfile,demo.config} "$proof/"
+          cp examples/sandbox-agent-demo/{Kernelfile,demo.config} "$proof/"
           (
             cd "$proof"
             agent_sandbox kernel build --amd64

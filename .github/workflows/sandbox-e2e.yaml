@@ -30,6 +30,8 @@ on:
     paths:
       - 'backends/foundation_sandbox/**'
       - 'examples/firecracker-sandbox-demo/**'
+      - 'examples/sandbox-agent-demo/**'
+      - 'ci/sandbox-agent-demo/**'
       - 'backends/foundation_api_common/**'
       - 'backends/foundation_netio/**'
       - 'backends/foundation_http/**'
@@ -45,6 +47,8 @@ on:
     paths:
       - 'backends/foundation_sandbox/**'
       - 'examples/firecracker-sandbox-demo/**'
+      - 'examples/sandbox-agent-demo/**'
+      - 'ci/sandbox-agent-demo/**'
       - 'backends/foundation_api_common/**'
       - 'backends/foundation_netio/**'
       - 'backends/cloudflare/deployment/**'
@@ -601,8 +605,13 @@ jobs:
 
       - name: Enable Linux guest devices
         run: |
-          sudo chmod a+rw /dev/kvm
-          test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -c /dev/kvm
+          python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))'
           if [[ ! -e /dev/net/tun ]]; then
             sudo mkdir -p /dev/net
             sudo mknod /dev/net/tun c 10 200
@@ -611,11 +620,22 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           unshare -Urn true
 
-      - name: Build the guest programs and both explicit kernels
+      - name: Build the reader example
+        id: guest-image
         run: |
-          bundle="$RUNNER_TEMP/agent-demo"
-          mkdir -p "$bundle"/{firecracker,libkrun}
-          examples/sandbox-agent-demo/build-base.sh x86_64 "$bundle/firecracker"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bc bison cpio e2fsprogs flex libelf-dev libssl-dev
+          examples/sandbox-agent-demo/build.sh
+
+      - name: Build the explicit libkrun kernel
+        run: |
+          bundle="$RUNNER_TEMP/agent-demo/libkrun"
+          builds="$PWD/examples/sandbox-agent-demo/builds"
+          mkdir -p "$bundle"
+          for file in guest.ext4 guest.json guest.sha256; do
+            cp --sparse=always "$builds/$file" "$bundle/$file"
+          done
+          cp "$builds/tools/agent_sandbox-guest" "$bundle/agent_sandbox-x86_64"
           docker run --rm -i \
             --mount "type=bind,source=$PWD,target=/repo,readonly" \
             --mount "type=bind,source=$bundle,target=/bundle" \
@@ -626,34 +646,16 @@ jobs:
           config="${CARGO_HOME:-$HOME/.cargo}/config.toml"
           mkdir -p "$(dirname "$config")"
           printf '\n[build]\ntarget-dir = "/tmp/ewe-target"\n' >> "$config"
-          examples/sandbox-agent-demo/build-programs.sh x86_64 /bundle/firecracker
-          for file in base.tar ai_agentrpc agent_demo_client agent_sandbox-x86_64; do
-            ln "/bundle/firecracker/$file" "/bundle/libkrun/$file"
-          done
-          examples/sandbox-agent-demo/build-kernel.sh firecracker x86_64 /bundle/firecracker
-          examples/sandbox-agent-demo/build-kernel.sh libkrun x86_64 /bundle/libkrun
+          ci/sandbox-agent-demo/build-kernel.sh libkrun x86_64 /bundle
           BUILD
           sudo chown -R "$(id -u):$(id -g)" "$bundle"
 
-      - name: Export the Sandboxfile image
-        id: guest-image
-        run: |
-          bundle="$RUNNER_TEMP/agent-demo/firecracker"
-          export AGENT_SANDBOX="$bundle/host/agent_sandbox"
-          export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/agent-demo-cache"
-          export EWE_SANDBOX_SLAVE="$bundle/agent_sandbox-x86_64"
-          "$AGENT_SANDBOX" install --driver firecracker
-          examples/sandbox-agent-demo/build-image.sh firecracker "$bundle"
-          for file in guest.ext4 guest.json guest.sha256; do
-            ln "$bundle/$file" "$RUNNER_TEMP/agent-demo/libkrun/$file"
-          done
-
       - name: Boot and check two Firecracker agent services
         run: |
-          bundle="$RUNNER_TEMP/agent-demo/firecracker"
-          export AGENT_SANDBOX="$bundle/host/agent_sandbox"
-          export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/agent-demo-cache"
-          examples/sandbox-agent-demo/run.sh firecracker "$bundle"
+          bundle="$PWD/examples/sandbox-agent-demo/builds"
+          export AGENT_SANDBOX="$bundle/tools/agent_sandbox"
+          export EWE_SANDBOX_SLAVE="$bundle/tools/agent_sandbox-guest"
+          ci/sandbox-agent-demo/run.sh firecracker "$bundle"
 
       - name: Boot and check two libkrun agent services
         if: ${{ !cancelled() && steps.guest-image.outcome == 'success' }}
@@ -661,7 +663,7 @@ jobs:
           bundle="$RUNNER_TEMP/agent-demo/libkrun"
           docker run --rm -i --device /dev/kvm \
             --mount "type=bind,source=$bundle,target=/bundle,readonly" \
-            --mount "type=bind,source=$PWD/examples/sandbox-agent-demo,target=/demo,readonly" \
+            --mount "type=bind,source=$PWD/ci/sandbox-agent-demo,target=/demo,readonly" \
             --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
             --env AGENT_SANDBOX=/bundle/host/agent_sandbox \
             registry.fedoraproject.org/fedora:44 bash -s <<'RUN'
