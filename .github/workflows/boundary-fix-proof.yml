@@ -1,0 +1,32 @@
+name: Verify exact sandbox boundary repair
+on: [push]
+concurrency:
+  group: sandbox-boundary-repair-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          fetch-depth: 2
+      - run: |
+          git checkout --detach HEAD^
+          git log -1 --format=%H
+          test -z "$(git status --porcelain)"
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - run: |
+          cargo fmt -p foundation_sandbox --check
+          features=guest-services,deploy-cloudflare-cli
+          cargo check --locked -p foundation_sandbox --all-targets --no-default-features --features "$features"
+          cargo test --locked -p foundation_sandbox --no-default-features --features "$features" --test mod boundary::
+          cargo test --locked -p foundation_sandbox --no-default-features --features "$features" --test mod slave::lifecycle::no_blocking_calls
+          cargo test --locked -p foundation_sandbox --no-default-features --features "$features" --test mod guest_services::
+          cargo build --locked -p foundation_sandbox --no-default-features --features "$features" --bin agent_sandbox
+          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
+          generated="$RUNNER_TEMP/boundary-project"
+          mkdir -p "$generated"
+          "$target/debug/agent_sandbox" deploy project setup --project boundary-proof --project-root "$generated" --platform-root "$PWD"
+          CARGO_TARGET_DIR="$target" cargo run --manifest-path "$generated/Cargo.toml" -- tasks deploy --help
