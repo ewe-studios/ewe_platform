@@ -303,14 +303,15 @@ pub struct CloudflareConfig {
 
 impl Default for CloudflareConfig {
     fn default() -> Self {
+        let limits = crate::shared::limits::SandboxLimits::default().for_cloudflare();
         Self {
-            image_name: "sandbox".to_string(),
+            image_name: crate::shared::CLOUDFLARE_SANDBOX_IMAGE.to_string(),
             name: "sandbox".to_string(),
             slave_port: 1024,
             slave_path: "/usr/local/bin/agent_sandbox".to_string(),
             idle_timeout: Duration::from_secs(600),
-            boot_timeout: Duration::from_secs(60),
-            call_timeout: Duration::from_secs(30),
+            boot_timeout: limits.boot_timeout,
+            call_timeout: limits.rpc_timeout,
             wait_timeout: None,
             max_error_message: crate::shared::limits::SandboxLimits::default().max_error_message,
             stream_queue_len: foundation_core::valtron::Pipe::<()>::DEFAULT_DEPTH,

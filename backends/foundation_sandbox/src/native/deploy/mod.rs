@@ -1,0 +1,176 @@
+//! Deploy a sandbox control plane through the Rust Cloudflare provider.
+
+mod docker;
+
+pub use docker::{cloudflare_with_docker, CloudflareAccount};
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use foundation_connectrpc::H1Transport;
+use foundation_context::Ctx;
+use foundation_deployment_cloudflare::deploy::{
+    Binding, CloudflareDeployHost, CloudflareDeployer, ContainerImage, DeployError, DeployFuture,
+    DeploymentOutcome, DeploymentPlan, FoundationCloudflareDeployer, SecretSource, SecretStore,
+};
+
+use crate::shared::control::{SandboxProvider, SandboxRpcClient};
+use crate::shared::error::SandboxError;
+use crate::shared::limits::SandboxLimits;
+use crate::shared::Secret;
+use foundation_netio::DynNetClient;
+
+/// Source files and credentials for one Cloudflare sandbox service.
+#[derive(Debug, Clone)]
+pub struct CloudflareDeployment {
+    /// Name of the Worker and its container application.
+    pub name: String,
+    /// JavaScript entry of the packaged Worker.
+    pub worker_main: PathBuf,
+    /// Source of the guest image.
+    pub image: ContainerImage,
+    /// Token for sandbox calls.
+    pub sandbox_token: Secret,
+}
+
+/// Failure stages for a Cloudflare deployment.
+#[derive(Debug, derive_more::Display, derive_more::Error)]
+pub enum CloudflareDeploymentError {
+    /// The request fails before deployment.
+    #[display("invalid Cloudflare deployment input: {_0}")]
+    Input(#[error(not(source))] &'static str),
+    /// The provider fails to complete the deployment.
+    #[display("Cloudflare deployment of {worker} failed: {source}")]
+    Deploy {
+        /// Name to use to inspect any resources created.
+        worker: String,
+        /// Provider error for the failed step.
+        source: DeployError,
+    },
+    /// The provider reports a deployment, but the control plane check fails.
+    #[display("Cloudflare deployment {} exists at {} but sandbox list failed", outcome.id, outcome.worker_url)]
+    Verify {
+        /// Deployment that the operator can inspect or remove.
+        outcome: DeploymentOutcome,
+    },
+}
+
+/// Deploy and check an authenticated sandbox control plane.
+///
+/// The host supplies the Cloudflare API, image builder, and command runner.
+/// The operation uses the same sandbox plan for the Worker and guest class as the provider.
+///
+/// # Errors
+/// Returns the failed stage. An unsuccessful check retains the deployment identifier.
+pub async fn cloudflare(
+    ctx: &Ctx,
+    host: CloudflareDeployHost,
+    http: DynNetClient,
+    request: CloudflareDeployment,
+    limits: SandboxLimits,
+) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
+    let first = request.name.as_bytes().first().copied();
+    let last = request.name.as_bytes().last().copied();
+    if request.name.len() > 63
+        || !first.is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        || !last.is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        || !request
+            .name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+    {
+        return Err(CloudflareDeploymentError::Input("use a valid Worker name"));
+    }
+    if !valid_token(&request.sandbox_token) {
+        return Err(CloudflareDeploymentError::Input(
+            "the sandbox token must contain visible ASCII characters",
+        ));
+    }
+    let mut plan = DeploymentPlan::sandbox_worker();
+    plan.worker.name.clone_from(&request.name);
+    plan.worker.main = request.worker_main;
+    plan.bindings.push(Binding::PlainText {
+        name: "SANDBOX_CONTROL_ONLY".to_string(),
+        value: "1".to_string(),
+    });
+    let container = plan
+        .containers
+        .first_mut()
+        .ok_or(CloudflareDeploymentError::Input(
+            "the sandbox deployment plan has no container",
+        ))?;
+    container.name.clone_from(&request.name);
+    container.image = request.image;
+
+    let deploy_ctx = ctx.fork();
+    deploy_ctx.store(host.with_secrets(Arc::new(SandboxToken(request.sandbox_token.clone()))));
+    let outcome = FoundationCloudflareDeployer::new()
+        .deploy(deploy_ctx, plan)
+        .await
+        .map_err(|source| CloudflareDeploymentError::Deploy {
+            worker: request.name.clone(),
+            source,
+        })?;
+
+    if let Some(subdomain) = outcome
+        .worker_url
+        .strip_prefix("https://")
+        .and_then(|host| host.strip_prefix(&request.name))
+        .and_then(|host| host.strip_prefix('.'))
+        .and_then(|host| host.strip_suffix(".workers.dev"))
+    {
+        if !subdomain.is_empty()
+            && subdomain
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            let deadline = ctx.clock().now() + limits.boot_timeout;
+            let retry = limits.start_retry_backoff;
+            let transport = Arc::new(H1Transport::new(http));
+            let client = SandboxRpcClient::with_authority(
+                ctx.clone(),
+                transport,
+                limits,
+                &outcome.worker_url,
+            )
+            .with_token(request.sandbox_token);
+            loop {
+                match client.list().await {
+                    Ok(_) => return Ok(outcome),
+                    Err(error) if matches!(error.current_context(), SandboxError::Unauthorized) => {
+                        break
+                    }
+                    Err(_) if ctx.clock().now() >= deadline => break,
+                    Err(_) => foundation_context::timer::sleep_for(retry, ctx).await,
+                }
+            }
+        }
+    }
+    Err(CloudflareDeploymentError::Verify { outcome })
+}
+
+fn valid_token(token: &Secret) -> bool {
+    let value = token.expose();
+    !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
+struct SandboxToken(Secret);
+
+impl SecretStore for SandboxToken {
+    fn get(
+        &self,
+        name: &str,
+        source: &SecretSource,
+    ) -> DeployFuture<'_, Result<Secret, DeployError>> {
+        let supported = name == "SANDBOX_TOKEN" && *source == SecretSource::WorkerSecret;
+        Box::pin(async move {
+            if !supported {
+                return Err(DeployError::InvalidPlan {
+                    field: "secrets".to_string(),
+                    reason: "unknown sandbox secret reference".to_string(),
+                });
+            }
+            Ok(self.0.clone())
+        })
+    }
+}

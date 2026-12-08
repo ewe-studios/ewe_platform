@@ -1,0 +1,251 @@
+{
+  "description": "Use the live Containers application paths and request fields. Pass the account identifier when generating registry credentials.",
+  "source": "https://developers.cloudflare.com/api/resources/containers/subresources/applications/",
+  "patch": {
+    "paths": {
+      "/accounts/{account_id}/containers": null,
+      "/accounts/{account_id}/containers/applications": {
+        "get": {
+          "description": "Lists all the container applications that are associated with your account.",
+          "operationId": "publicListApplications",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/cc_AccountId"
+            },
+            {
+              "description": "Filter containers by name",
+              "in": "query",
+              "name": "name",
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "Filter containers by image",
+              "in": "query",
+              "name": "image",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "$ref": "#/components/responses/cc_PublicListApplicationsResponse200"
+            },
+            "401": {
+              "$ref": "#/components/responses/cc_PublicUnauthorized401"
+            },
+            "500": {
+              "$ref": "#/components/responses/cc_PublicInternalError500"
+            }
+          },
+          "security": [
+            {
+              "api_token": []
+            },
+            {
+              "api_email": [],
+              "api_key": []
+            },
+            {
+              "api_email": [],
+              "api_key": []
+            }
+          ],
+          "summary": "List containers.",
+          "tags": [
+            "Containers"
+          ]
+        }
+      },
+      "/accounts/{account_id}/containers/registries/{domain}/credentials": {
+        "post": {
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/cc_AccountId"
+            },
+            {
+              "in": "path",
+              "name": "domain",
+              "required": true,
+              "schema": {
+                "description": "The domain to get credentials for.",
+                "example": "registry.cloudflare.com",
+                "type": "string"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "workers_script_response_collection": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/workers_api_response_common"
+            },
+            {
+              "type": "object",
+              "required": [
+                "result"
+              ],
+              "properties": {
+                "result": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/workers_script_response"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "workers_script_response": {
+          "properties": {
+            "deployment_id": {
+              "type": "string"
+            },
+            "routes": {
+              "type": "array",
+              "nullable": true,
+              "items": {
+                "$ref": "#/components/schemas/workers_route"
+              }
+            }
+          }
+        },
+        "workers_script_response_upload": {
+          "properties": {
+            "deployment_id": {
+              "type": "string"
+            }
+          }
+        },
+        "cc_SandboxApplicationConfiguration": {
+          "type": "object",
+          "properties": {
+            "image": {
+              "$ref": "#/components/schemas/cc_Image"
+            },
+            "instance_type": {
+              "$ref": "#/components/schemas/cc_InstanceType"
+            }
+          },
+          "required": [
+            "image"
+          ]
+        },
+        "cc_DurableObjectsConfigurationScriptAndClass": {
+          "type": "object",
+          "properties": {
+            "class_name": {
+              "type": "string"
+            },
+            "script_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "class_name",
+            "script_name"
+          ]
+        },
+        "cc_CreateApplicationRequest": {
+          "properties": {
+            "image": null,
+            "instance_type": null,
+            "network": null,
+            "observability": null,
+            "rollout_active_grace_period": null,
+            "configuration": {
+              "$ref": "#/components/schemas/cc_SandboxApplicationConfiguration"
+            },
+            "durable_objects": {
+              "$ref": "#/components/schemas/cc_DurableObjectsConfigurationScriptAndClass"
+            },
+            "instances": {
+              "type": "integer"
+            },
+            "scheduling_policy": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "configuration",
+            "durable_objects",
+            "scheduling_policy"
+          ]
+        },
+        "cc_UpdateApplicationRequest": {
+          "properties": {
+            "image": null,
+            "instance_type": null,
+            "network": null,
+            "observability": null,
+            "rollout_active_grace_period": null,
+            "configuration": {
+              "$ref": "#/components/schemas/cc_SandboxApplicationConfiguration"
+            }
+          }
+        },
+        "cc_PublicApplication": {
+          "properties": {
+            "image": null,
+            "instance_type": null,
+            "durable_object": null,
+            "configuration": {
+              "$ref": "#/components/schemas/cc_SandboxApplicationConfiguration"
+            },
+            "durable_objects": {
+              "$ref": "#/components/schemas/cc_DurableObjectsConfigurationNamespaceId"
+            },
+            "health": {
+              "$ref": "#/components/schemas/cc_ApplicationHealth"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "created_at",
+            "updated_at",
+            "version"
+          ]
+        },
+        "cc_ApplicationHealth": {
+          "type": "object",
+          "properties": {
+            "instances": {
+              "$ref": "#/components/schemas/cc_ApplicationHealthInstances"
+            }
+          }
+        },
+        "cc_ApplicationHealthInstances": {
+          "properties": {
+            "healthy": {
+              "type": "integer"
+            },
+            "stopped": {
+              "type": "integer"
+            },
+            "failed": {
+              "type": "integer"
+            },
+            "starting": {
+              "type": "integer"
+            },
+            "scheduling": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "active",
+            "assigned"
+          ]
+        }
+      }
+    }
+  }
+}

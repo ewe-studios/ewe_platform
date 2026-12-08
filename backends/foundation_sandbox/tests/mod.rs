@@ -6,6 +6,9 @@ mod pool;
 
 mod contract;
 
+#[cfg(all(feature = "deploy-cloudflare", not(target_family = "wasm")))]
+mod deploy;
+
 /// The guest-artifact tests. They need the native store: the HTTP client, the
 /// gzip decoder and the tar reader have no wasm form.
 #[cfg(all(feature = "artifacts", not(target_family = "wasm")))]

@@ -31,6 +31,9 @@ pub mod user;
 #[cfg(feature = "cloudflare")]
 pub mod cloudflare;
 
+/// The root image selector of the default Cloudflare sandbox control plane.
+pub const CLOUDFLARE_SANDBOX_IMAGE: &str = "sandbox";
+
 use std::pin::Pin;
 
 use futures::Stream;

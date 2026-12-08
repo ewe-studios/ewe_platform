@@ -1,9 +1,62 @@
 # cf-sandbox-demo
 
-The Cloudflare demo of spec 92 feature 06. One Worker holds the sandbox
-platform and the agent RPC service, and one web page shows both in real life.
-The same application is the live end-to-end test: `test/live.sh` deploys a
-preview, runs the proof, and removes the preview.
+The Cloudflare demo of spec 92 feature 06 is a persistent interactive control plane.
+An operator can use the page to create another sandbox instance.
+Each container-backed sandbox has its own selected Durable Object and container.
+Keep the persistent Worker and its application available across operator sessions.
+
+## Primary local model path
+
+```mermaid
+flowchart LR
+    Worker --> Object[Selected Durable Object]
+    Object --> Container
+    Container --> Slave[Sandbox slave]
+    Slave --> Agent[Agent RPC service]
+    Agent --> Llama[llama.cpp]
+    Llama --> Model[Small GGUF model]
+```
+
+The selected Object forwards the sandbox session into its container.
+The slave runs the agent service there. That service runs inference with `llama.cpp` and a small local GGUF model file.
+The GGUF file contains the model weights.
+[Issue #1276](https://github.com/ewe-studios/ewe_platform/issues/1276) tracks the local model implementation.
+The current Dockerfile starts the slave. The current page disables the local model row.
+
+Use the persistent deployment steps below for the interactive page.
+Keep that operator endpoint behind your access controls.
+The existing browser matrix uses the configured remote model providers.
+The preview tests create and remove only their own generated names.
+
+## Run the disposable Rust acceptance test
+
+Build the Worker and guest with the source build below.
+Stage the demo image in the Linux AMD64 Docker Engine.
+Set the account and token described in the [operator guide](../../docs/sandbox.md#deploy-a-cloudflare-control-plane).
+
+```bash
+docker build --platform linux/amd64 --tag ewe-cf-demo:local .
+EWE_DEMO_GUEST_IMAGE=ewe-cf-demo:local test/rust-deploy.sh
+```
+
+The test invokes `agent_sandbox deploy cloudflare` with a unique preview name.
+It checks the authenticated list, wrong token, create, execute, stop, and repeat deployment.
+It keeps the token in a private temporary file and removes the Worker, application, and registry image.
+The test uses the account and registry APIs for cleanup.
+The deployed preview uses the protected sandbox service. It needs the Worker secret `SANDBOX_TOKEN`.
+
+The script checks the Rust control plane with the sandbox client.
+Use `test/live.sh` for the separate browser and model matrix proof.
+
+### Cloudflare capability diagnostics
+
+Set `EWE_DEMO_PROBE_KVM=1` to record the container's `/dev/kvm` device and the same slave's `can_control` value.
+[Feature 11](../../specifications/77-foundation-platform-sandbox/features/11-nested-sandboxes/feature.md#66-cloudflare) expects the device to be absent.
+Cloudflare describes the container as running inside its own micro virtual machine. Its sandbox documentation rules out host hardware access.
+[Container runtime](https://developers.cloudflare.com/containers/concepts/architecture/#container-runtime) · [Sandbox limits](https://developers.cloudflare.com/sandbox/sdk/concepts/containers/#limitations)
+
+Use a separate Linux Docker host with usable KVM for nested Firecracker experiments.
+The Cloudflare demo runs the agent and local model in the Durable Object's container.
 
 ## What the page shows
 
