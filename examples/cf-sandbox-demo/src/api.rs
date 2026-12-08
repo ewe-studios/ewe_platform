@@ -83,7 +83,7 @@ fn probe() -> worker::Result<Response> {
         "demo": "cf-sandbox-demo",
         "version": foundation_sandbox::VERSION,
         "driver": "cloudflare-container",
-        "model_paths": ["workers-ai", "openrouter"],
+        "model_paths": ["workers-ai", "openrouter", "local-gguf"],
     }))
 }
 
@@ -181,7 +181,12 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
         None => ModelPath::WorkersAi,
         Some(label) => match ModelPath::from_label(label) {
             Some(path) => path,
-            None => return error_response(400, "model_path must be `workers-ai` or `openrouter`"),
+            None => {
+                return error_response(
+                    400,
+                    "model_path must be `workers-ai`, `openrouter`, or `local-gguf`",
+                )
+            }
         },
     };
     let deployment = match body.deployment.as_deref() {
@@ -195,6 +200,9 @@ async fn create(request: &mut Request, env: &Env, config: &DemoConfig) -> worker
             )
         }
     };
+    if model_path == ModelPath::LocalGguf && deployment != sandbox::Deployment::Container {
+        return error_response(400, "the local model requires a sandbox container");
+    }
     if count == 0 || count > config.max_sandboxes {
         return error_response(
             400,
@@ -366,6 +374,28 @@ async fn stop(env: &Env, config: &DemoConfig, id: &str) -> worker::Result<Respon
     }
 }
 
+/// Checks whether the selected sandbox exposes public maintenance routes.
+async fn maintenance_error(
+    env: &Env,
+    config: &DemoConfig,
+    id: &foundation_sandbox::shared::ids::SandboxId,
+) -> worker::Result<Option<Response>> {
+    let sandboxes = match all_sandboxes(env, config).await {
+        Ok(sandboxes) => sandboxes,
+        Err(error) => return error_response(502, &error).map(Some),
+    };
+    let Some(sandbox) = sandboxes.iter().find(|sandbox| &sandbox.id == id) else {
+        return error_response(404, "the sandbox is not in the index").map(Some);
+    };
+    if sandbox.model_path == ModelPath::LocalGguf {
+        return error_response(403, "the local model sandbox serves chat only").map(Some);
+    }
+    if sandbox.deployment == sandbox::Deployment::WorkerLocal {
+        return error_response(503, "this sandbox has no container").map(Some);
+    }
+    Ok(None)
+}
+
 /// The body of `POST /api/sandboxes/<id>/exec`.
 #[derive(Deserialize)]
 struct ExecBody {
@@ -388,11 +418,8 @@ async fn exec(
         Ok(id) => id,
         Err(response) => return response,
     };
-    if matches!(
-        deployment_of(env, config, &id).await,
-        Some(sandbox::Deployment::WorkerLocal)
-    ) {
-        return error_response(503, "this sandbox has no container");
+    if let Some(response) = maintenance_error(env, config, &id).await? {
+        return Ok(response);
     }
     let body: ExecBody = match json_body(request, config.command_max_bytes * 4).await {
         Ok(body) => body,
@@ -454,11 +481,8 @@ async fn write_file(
         Ok(id) => id,
         Err(response) => return response,
     };
-    if matches!(
-        deployment_of(env, config, &id).await,
-        Some(sandbox::Deployment::WorkerLocal)
-    ) {
-        return error_response(503, "this sandbox has no container");
+    if let Some(response) = maintenance_error(env, config, &id).await? {
+        return Ok(response);
     }
     let body: FileBody = match json_body(request, config.file_max_bytes * 2).await {
         Ok(body) => body,
@@ -495,11 +519,8 @@ async fn read_file(
         Ok(id) => id,
         Err(response) => return response,
     };
-    if matches!(
-        deployment_of(env, config, &id).await,
-        Some(sandbox::Deployment::WorkerLocal)
-    ) {
-        return error_response(503, "this sandbox has no container");
+    if let Some(response) = maintenance_error(env, config, &id).await? {
+        return Ok(response);
     }
     let path = match request.url() {
         Ok(url) => url
@@ -718,61 +739,61 @@ async fn run_chat(
     // The delivery is part of the instance name, so a row that changes mode
     // starts a new instance instead of keeping the old stored mode.
     let instance = format!("{}-{}", id.as_str(), delivery.as_str());
-    // A Durable Object row frames each turn event as one JSON line, because a
-    // Complete row replaces its text on each event. The Worker rows send raw
-    // text.
-    let framing = match deployment {
-        sandbox::Deployment::Do => "json-lines",
-        _ => "text",
+    let target = match (deployment, path) {
+        (sandbox::Deployment::Do, ModelPath::LocalGguf) => {
+            return error_response(400, "the local model requires a sandbox container");
+        }
+        (sandbox::Deployment::Do, _) => Some(do_agent::Target::Object(id.as_str())),
+        (sandbox::Deployment::Container, ModelPath::LocalGguf) => {
+            Some(do_agent::Target::Container(id))
+        }
+        _ => None,
     };
-    match deployment {
-        sandbox::Deployment::Do => {
-            // The touch keeps the sandbox record alive. The agent object serves the turn.
-            if let Err(message) = sandbox::touch(env, id, config).await {
-                let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
-                return with_chat_headers(
-                    response, path, config, &model, id, name, delivery, framing,
-                );
-            }
-            let agent_model = match path {
-                ModelPath::WorkersAi => AGENT_BINDING_MODEL,
-                ModelPath::OpenRouter => "openrouter",
-            };
-            // A second CreateInstance on the same instance can fail; the chat
-            // then uses the instance that exists. If the chat also fails, both
-            // messages reach the page, so a model selection error is visible.
-            let create =
-                do_agent::create(env, config, id.as_str(), &instance, agent_model, delivery).await;
-            return match do_agent::chat(env, config, id.as_str(), &instance, &prompt).await {
-                Ok(response) => {
-                    with_chat_headers(response, path, config, &model, id, name, delivery, framing)
-                }
-                Err(message) => {
-                    let detail = match create {
-                        Ok(_) => message,
-                        Err(create_error) => format!("{create_error}; {message}"),
-                    };
-                    let response = error_response(503, &detail)?;
-                    with_chat_headers(response, path, config, &model, id, name, delivery, framing)
-                }
-            };
+    let framing = if target.is_some() {
+        "json-lines"
+    } else {
+        "text"
+    };
+    if deployment != sandbox::Deployment::WorkerLocal {
+        if let Err(message) = sandbox::touch(env, id, config).await {
+            let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
+            return with_chat_headers(response, path, config, &model, id, name, delivery, framing);
         }
-        sandbox::Deployment::WorkerLocal => {
-            // The row is in the shared index. The turn runs in this Worker.
-        }
-        sandbox::Deployment::Container => {
-            // The container turn runs in the Worker through foundation_ai.
-            if let Err(message) = sandbox::touch(env, id, config).await {
-                let response = error_response(404, &format!("the sandbox is stopped: {message}"))?;
+    }
+    if let Some(target) = target {
+        let agent_model = match path {
+            ModelPath::WorkersAi => AGENT_BINDING_MODEL,
+            ModelPath::OpenRouter => "openrouter",
+            ModelPath::LocalGguf => crate::container_agent::MODEL_NAME,
+        };
+        if path == ModelPath::LocalGguf {
+            if let Err(message) = crate::container_agent::wait_ready(env, config, id).await {
+                let response = error_response(503, &message)?;
                 return with_chat_headers(
                     response, path, config, &model, id, name, delivery, framing,
                 );
             }
         }
+        // The instance can already exist after a previous turn.
+        let create = do_agent::create(env, config, target, &instance, agent_model, delivery).await;
+        let response = match do_agent::chat(env, config, target, &instance, &prompt).await {
+            Ok(response) => response,
+            Err(message) => {
+                let detail = match create {
+                    Ok(_) => message,
+                    Err(create_error) => format!("{create_error}; {message}"),
+                };
+                error_response(503, &detail)?
+            }
+        };
+        return with_chat_headers(response, path, config, &model, id, name, delivery, framing);
     }
     let result = match path {
         ModelPath::WorkersAi => agent::workers_ai_turn(env, config, &prompt).await,
         ModelPath::OpenRouter => agent::openrouter_turn(env, config, &prompt).await,
+        ModelPath::LocalGguf => {
+            return error_response(400, "the local model requires a sandbox container")
+        }
     };
     match result {
         Ok(response) => {
@@ -952,7 +973,7 @@ async fn do_agent_capabilities(
         Ok(body) => body,
         Err(message) => return error_response(400, &message),
     };
-    match do_agent::capabilities(env, config, body.do_name()).await {
+    match do_agent::capabilities(env, config, do_agent::Target::Object(body.do_name())).await {
         Ok(answer) => Response::from_json(&json!({
             "deployment": "do-agent",
             "do": body.do_name(),
@@ -976,7 +997,7 @@ async fn do_agent_create(
     match do_agent::create(
         env,
         config,
-        body.do_name(),
+        do_agent::Target::Object(body.do_name()),
         body.instance(),
         body.model(),
         TextDelivery::Delta,
@@ -1014,7 +1035,15 @@ async fn do_agent_chat(
     if prompt.len() > config.prompt_max_bytes {
         return error_response(400, "the prompt is too long");
     }
-    match do_agent::chat(env, config, body.do_name(), body.instance(), prompt).await {
+    match do_agent::chat(
+        env,
+        config,
+        do_agent::Target::Object(body.do_name()),
+        body.instance(),
+        prompt,
+    )
+    .await
+    {
         Ok(response) => {
             let headers = response.headers();
             headers.set("x-ewe-deployment", "do-agent")?;

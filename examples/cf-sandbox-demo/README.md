@@ -21,7 +21,14 @@ The selected Object forwards the sandbox session into its container.
 The slave runs the agent service there. That service runs inference with `llama.cpp` and a small local GGUF model file.
 The GGUF file contains the model weights.
 [Issue #1276](https://github.com/ewe-studios/ewe_platform/issues/1276) tracks the local model implementation.
-The current Dockerfile starts the slave. The current page disables the local model row.
+Choose **Local model + container**. Send a prompt in its tab or use its `@sandbox-N` name in central chat.
+The sandbox streams a reply from SmolLM2-135M-Instruct on its central processing unit (CPU).
+The demo selects tokens deterministically and limits local replies to 64 tokens by default.
+The image verifies the model archive bytes during the build and includes the Apache 2.0 license.
+The pinned weights are the [Q4_K_M quantization](https://huggingface.co/unsloth/SmolLM2-135M-Instruct-GGUF/tree/9e6855bc4be717fca1ef21360a1db4b29d5c559a) of the [base model](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct).
+
+The demo is one shared workspace. All tabs show the same list and can stop all sandboxes.
+Local model tabs expose chat. The Worker restricts each model call to the selected sandbox and its declared service.
 
 Use the persistent deployment steps below for the interactive page.
 Keep that operator endpoint behind your access controls.
@@ -64,9 +71,8 @@ The Cloudflare demo runs the agent and local model in the Durable Object's conta
 - A **Refresh** button that reads the index again. The page does not reload.
 - Six create buttons, one for each row of the deployment matrix. Each adds one
   sandbox and stores its deployment option and model path as labels of the
-  sandbox spec, so a tab keeps both when the list changes. The **Local model +
-  container** button is disabled until issue #1276 adds the in-container model
-  server.
+  sandbox spec, so a tab keeps both when the list changes. **Local model +
+  container** starts a sandbox that serves the pinned model.
 - A **sandboxes strip** below the create buttons. One card holds each sandbox.
   Each card has its own message box, so the user writes to that sandbox
   directly. The strip reads the index again after every create and every
@@ -97,16 +103,11 @@ Object (DO) in process and a Worker in process. Every row calls
 | Workers AI + container | Container | The same Workers AI binding provider | Nothing. |
 | OpenRouter + container | Container | The same agent catalog | The Worker secret `OPENROUTER_API_KEY`. |
 | Worker only | Worker isolate, no DO, no container | The same Workers AI binding provider | Nothing. The record lives in this isolate and is lost on a restart or a deploy. |
-| Local model + container (disabled) | Container | In-container model server | Issue #1276. |
+| Local model + container | Container | SmolLM2-135M-Instruct through llama.cpp | The pinned model in the image. |
 
 The tab names its path and its model. A path whose secret or binding is absent
 shows the missing value in its tab. The live test prints the same value and
 does not fail silently.
-
-A third path is planned: an agent RPC container host that serves a GGUF file
-from the sandbox container. It waits for issue
-[#1276](https://github.com/ewe-studios/ewe_platform/issues/1276). The demo does
-not run a model server in the container until then.
 
 ## Prerequisites
 
@@ -120,7 +121,10 @@ not run a model server in the container until then.
    musl target.
 5. Docker. `wrangler` uses it to build and push the container image.
 6. [mise](https://mise.jdx.dev/) for the three tasks.
-7. These values in the shell:
+7. Initialize the pinned model engine source with `git submodule update --init --depth 1 tools/llama.cpp` at the repository root.
+8. Build the agent host on Ubuntu 24.04 AMD64 with Clang, libclang, CMake, pkg-config, and protoc.
+   On another host, set `EWE_DEMO_NATIVE_AGENT` to that build's `ai_agentrpc` binary.
+9. Set these values in the shell.
 
 | Name | What it is |
 |---|---|
@@ -177,6 +181,17 @@ deletes the preview Worker and its container. The proof does these steps:
 The script exits non-zero when a step fails. A machine without the Cloudflare
 values prints which value is missing and returns 0; the live run did not
 happen.
+
+### Run the container model proof
+
+```bash
+cd examples/cf-sandbox-demo
+EWE_DEMO_TEST_MODEL_ONLY=1 mise run test
+```
+
+The test deploys a separate preview. It checks two streamed replies, stops one sandbox, and checks another reply from the second.
+It checks the selected sandbox identifier, the model metadata, and access restrictions for public maintenance calls.
+It removes its preview after the checks. This test needs Cloudflare deployment access.
 
 ### Run the agent-host proof
 
@@ -251,6 +266,7 @@ the sandbox gives the values:
 |---|---|---|---|
 | `workers-ai` | Workers AI | `binding AI` | `HTTPS` |
 | `openrouter` | OpenRouter | `https://openrouter.ai/api/v1` | `HTTPS` |
+| `local-gguf` | llama.cpp | Selected sandbox | Connect RPC |
 
 The Worker sets these response headers: `x-ewe-model-path`, `x-ewe-model`,
 `x-ewe-model-service`, `x-ewe-model-address`, `x-ewe-model-protocol`,
@@ -289,7 +305,6 @@ useful for the page and the control probe only:
 
 ```bash
 mise run build
-mkdir -p .dev.vars
 printf '%s\n' 'OPENROUTER_API_KEY=test' > .dev.vars
 wrangler dev --local
 curl -s http://127.0.0.1:8787/api/probe
@@ -305,7 +320,10 @@ for the count and the three tabs.
 | `src/lib.rs` | The Worker entry, the effect bundle and the reused DO classes. |
 | `src/api.rs` | The control API under `/api/`. |
 | `src/sandbox.rs` | The Connect JSON client of the sandbox service. |
-| `src/agent.rs` | The two model paths. |
+| `src/agent.rs` | The model paths. |
+| `src/container_agent.rs` | The client of the selected container model route. |
+| `guest-services.json` | The declared program, loopback endpoint, and permitted calls. |
+| `agent-serve.json` | The native model settings. |
 | `src/page.rs` | The page, served from `foundation_http::wasm`. |
 | `src/config.rs` | Every var and limit, with its default. |
 | `static/index.html` | The page. Plain HTML and JavaScript; no framework. |

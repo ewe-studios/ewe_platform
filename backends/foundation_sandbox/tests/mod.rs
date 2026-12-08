@@ -6,6 +6,8 @@ mod pool;
 
 mod contract;
 
+mod guest_services;
+
 #[cfg(all(feature = "deploy-cloudflare", not(target_family = "wasm")))]
 mod deploy;
 

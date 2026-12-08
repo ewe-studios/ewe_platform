@@ -21,6 +21,12 @@ pub struct DemoConfig {
     /// The most bytes of one prompt. Default 4 KiB: the gRPC default receive
     /// message size is 4 MiB, but a demo prompt is short.
     pub prompt_max_bytes: usize,
+    /// The wait for the local model to load. Default 60 seconds.
+    pub model_ready_timeout_ms: u64,
+    /// The time between model readiness checks. Default 250 milliseconds.
+    pub model_ready_retry_ms: u64,
+    /// The most tokens in a local model reply. Default 64 for a short demo answer.
+    pub local_model_reply_tokens: u32,
     /// The most arguments in one command. Default 32: the conventional
     /// `argv` bound of a small shell tool.
     pub command_max_argv: usize,
@@ -64,6 +70,9 @@ impl Default for DemoConfig {
             exec_timeout_ms: 60_000,
             file_max_bytes: 64 * 1024,
             prompt_max_bytes: 4 * 1024,
+            model_ready_timeout_ms: 60_000,
+            model_ready_retry_ms: 250,
+            local_model_reply_tokens: 64,
             command_max_argv: 32,
             command_max_bytes: 4 * 1024,
             control_body_max_bytes: 128 * 1024,
@@ -93,6 +102,22 @@ impl DemoConfig {
                 as u64,
             file_max_bytes: number(env, "FILE_MAX_BYTES", defaults.file_max_bytes)?,
             prompt_max_bytes: number(env, "PROMPT_MAX_BYTES", defaults.prompt_max_bytes)?,
+            model_ready_timeout_ms: number(
+                env,
+                "MODEL_READY_TIMEOUT_MS",
+                defaults.model_ready_timeout_ms as usize,
+            )? as u64,
+            model_ready_retry_ms: number(
+                env,
+                "MODEL_READY_RETRY_MS",
+                defaults.model_ready_retry_ms as usize,
+            )? as u64,
+            local_model_reply_tokens: u32::try_from(number(
+                env,
+                "LOCAL_MODEL_REPLY_TOKENS",
+                defaults.local_model_reply_tokens as usize,
+            )?)
+            .map_err(|_| "LOCAL_MODEL_REPLY_TOKENS is too large")?,
             command_max_argv: number(env, "COMMAND_MAX_ARGV", defaults.command_max_argv)?,
             command_max_bytes: number(env, "COMMAND_MAX_BYTES", defaults.command_max_bytes)?,
             control_body_max_bytes: number(
