@@ -8,12 +8,12 @@ use foundation_ui_runtime::{
 };
 use serde::Deserialize;
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
-    mod implementation;
-    pub(crate) use implementation::install_host;
-    pub(in crate::shared) use implementation::{apply, restore_view};
-}
+#[cfg(ewe_action_host)]
+mod implementation;
+#[cfg(ewe_action_host)]
+pub(crate) use implementation::install_host;
+#[cfg(ewe_action_host)]
+pub(in crate::shared) use implementation::{apply, restore_view};
 
 #[derive(Deserialize)]
 #[allow(

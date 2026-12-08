@@ -1,0 +1,52 @@
+---
+workbench: ewe_desktop_ui
+created: 2026-12-08
+status: active
+stack: [rust]
+---
+
+# Ewe desktop user interface workbench
+
+## Purpose
+
+Build desktop user interface (UI) experiences with `ewe_ui` and `foundation_ui_native`.
+Keep shared rendering across desktop, web, and mobile. Let applications select platform-specific experiences where needed.
+
+## Order
+
+| Step | Unit | Kind | Depends on | Checks |
+| --- | --- | --- | --- | --- |
+| 01 | [Map the desktop platform and feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | 01-feature-map |
+
+Agree on [the goal](GOAL.md) and [release order](RELEASE.md) before adding the first story.
+
+## Skills
+
+Skill paths are relative to `.agents/ewe-skills/skills/`.
+
+| Skill | Path | Use when |
+| --- | --- | --- |
+| lets-begin | `letsbegin/SKILL.md` | Start or resume the workbench. |
+| lets-begin-task | `letsbegin/tasks/SKILL.md` | Map the desktop platform and feature matrix. |
+| Rust Clean Code | `rust/SKILL.md` | Inspect Rust crates and select their checks. |
+| lets-begin-story | `letsbegin/story/SKILL.md` | Agree on the goal and write stories. |
+| spec-by-example | `letsbegin/story/spec-by-example/SKILL.md` | Write features and their acceptance scenarios. |
+| Code Verification | `systemic-verification/code-verification/SKILL.md` | Verify changes before a commit. |
+
+## Gates
+
+- Pass the matrix checks before starting a dependent story.
+- Obtain the owner's approval before recording a research note.
+- Close the story questions before starting a feature.
+- Obtain the owner's approval of the feature plan and its design assets before implementation.
+- Run the applicable checks after each feature and story. Use a fresh agent for each check.
+
+## Current focus
+
+task-01
+
+## Notes
+
+- The desktop scope uses Zed’s Rust user interface framework (GPUI) directly, subject to the `gpui-pre` fixes.
+- Tauri desktop work is deferred.
+- `RenderPlatform` is a proposed application programming interface (API).

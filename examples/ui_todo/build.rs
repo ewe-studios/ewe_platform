@@ -3,6 +3,12 @@
 mod theme;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let browser = std::env::var_os("CARGO_FEATURE_WEB").is_some()
+        || std::env::var_os("CARGO_FEATURE_BROWSER_TESTS").is_some();
+    let mobile = std::env::var_os("CARGO_FEATURE_MOBILE").is_some();
+    let server = std::env::var_os("CARGO_FEATURE_SERVER").is_some();
+    foundation_buildtools::emit_action_roles_with([browser, mobile, server]);
+
     #[cfg(any(feature = "server", feature = "mobile"))]
     foundation_connectrpc_codegen::build::compile_service("proto", "todos", "todo_service.rs")?;
     if std::env::var("CARGO_CFG_TARGET_FAMILY").as_deref() == Ok("wasm") {

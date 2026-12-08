@@ -64,7 +64,6 @@ clap.workspace = true
 foundation_tasks.workspace = true
 foundation_ui_native = { workspace = true, features = ["tasks"] }
 tempfile.workspace = true
-foundation_ui_runtime = { path = "../../backends/foundation_ui_runtime", features = ["action-browser", "action-mobile", "action-server"] }
 async-trait = { workspace = true }
 foundation_core = { path = "../../backends/foundation_core" }
 
@@ -72,6 +71,7 @@ foundation_core = { path = "../../backends/foundation_core" }
 [build-dependencies]
 foundation_theme = { path = "../../backends/foundation_theme" }
 foundation_resources = { workspace = true, features = ["build"] }
+foundation_buildtools = { path = "../../backends/foundation_buildtools" }
 foundation_connectrpc_codegen = { path = "../../backends/foundation_connectrpc_codegen", optional = true }
 
 [lints]
@@ -83,7 +83,7 @@ default = ["server"]
 server = ["dep:async-channel", "foundation_db/libsql-local", "dep:tempfile", "dep:foundation_resources", "dep:foundation_macros", "dep:foundation_nostd", "foundation_ui_runtime/action-server", "foundation_resources/browser-package", "dep:foundation_wasm_ui", "dep:buffa", "dep:foundation_connectrpc_codegen", "dep:foundation_connectrpc", "dep:foundation_ui_connectrpc", "foundation_ui_http/live-stream", "foundation_core/multi", "dep:foundation_core", "dep:foundation_ui_http", "dep:foundation_http", "dep:futures-lite", "dep:tracing-subscriber"]
 web = ["dep:wasm-bindgen", "foundation_wasm_ui/browser-storage", "foundation_ui_runtime/action-browser", "dep:foundation_core", "dep:foundation_wasm_ui", "foundation_context/host-abi"]
 mobile = ["dep:foundation_ui_gpu", "foundation_ui_runtime/action-mobile", "foundation_ui_runtime/action-server", "dep:foundation_core", "dep:thiserror", "dep:buffa", "dep:foundation_connectrpc_codegen", "dep:foundation_ui_connectrpc", "dep:foundation_connectrpc", "foundation_ui_native/storage", "dep:uniffi"]
-browser-tests = ["server", "dep:foundation_browser", "dep:foundation_codegen", "foundation_wasm_ui/build-hook"]
+browser-tests = ["server", "dep:foundation_browser", "dep:foundation_codegen", "foundation_wasm_ui/build-hook", "foundation_ui_runtime/action-browser"]
 
 [[bin]]
 name = "todo-maintenance"
@@ -108,7 +108,7 @@ required-features = ["browser-tests"]
 [[test]]
 name = "actions"
 path = "tests/mod.rs"
-required-features = ["server"]
+required-features = ["browser-tests"]
 
 [[test]]
 name = "mobile"
