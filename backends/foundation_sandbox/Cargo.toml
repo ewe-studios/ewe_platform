@@ -308,6 +308,8 @@ slave = [
 ]
 # Allow a native slave to supervise and forward to declared guest services.
 guest-services = ["slave"]
+# The separately packaged Linux guest command.
+slave-cli = ["guest-services", "dep:clap"]
 # The simulation helpers (feature 02).
 testing = []
 # Opt-in for the Cloudflare end-to-end tests that keep two containers in one
@@ -321,6 +323,11 @@ dual-container = []
 name = "agent_sandbox"
 path = "src/bin/agent_sandbox.rs"
 required-features = ["cli"]
+
+[[bin]]
+name = "agent-sandbox-slave"
+path = "src/bin/agent_sandbox_slave.rs"
+required-features = ["slave-cli"]
 
 # The slave process of the tests. A libtest test cannot be that process: the
 # harness starts a thread before the test, and the process main thread keeps

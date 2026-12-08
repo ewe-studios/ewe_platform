@@ -206,3 +206,35 @@ Scenario: An operator selects a release and repeats setup
 
 Test the published command, custom paths, each shell, and a failed runtime installation.
 Use isolated user directories. Record which hosts pass a real runtime installation.
+
+## Release the operator and guest executables
+
+Status: owner-approved.
+
+The operator installs `agent_sandbox` on each supported host.
+Every operator package uses the same Cargo feature profile and public command list.
+The library selects platform adapters and reports which operations the host supports.
+Unsupported local operations identify the required execution host.
+Existing installer and managed guest selection remain available.
+
+An operator who builds a Linux container can download `agent-sandbox-slave` separately.
+The release includes static AMD64 and Arm64 slave executables and their checksums.
+Both executables use the same release tag as the operator package.
+The slave uses the shared startup parser, signal setup, and unpack child.
+It supports image build file operations and declared guest services.
+It exposes no host install, deployment, image, or kernel command.
+
+```gherkin
+Scenario: Inspect the operator package
+  Given a released host archive on Linux, macOS, or Windows
+  When the operator verifies the archive and requests command help
+  Then each host advertises the same public commands
+  And an unsupported local operation identifies its platform requirement
+
+Scenario: Use the standalone Linux slave
+  Given an AMD64 or Arm64 Linux container
+  When the operator verifies and starts the matching slave from that release
+  Then the slave serves the guest protocol and runs a command
+  And the slave exposes no host operator commands
+  And the guest libraries support image ADD and declared services
+```
