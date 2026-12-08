@@ -24,17 +24,11 @@ use foundation_netio::shared::client::http_client::HttpClient;
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 use serde::{Deserialize, Serialize};
 
-// Import shared types used by this module
-use super::shared::UnplugParams;
-
 use super::shared::ApiResponse;
 
 // =============================================================================
 // TYPE DECLARATIONS
 // =============================================================================
-
-/// `DmbSizeMib` type.
-pub type DmbSizeMib = i64;
 
 /// `Error` type.
 ///
@@ -44,9 +38,6 @@ pub type Error = super::shared::FaultMessageObject;
 /// `NetworkInterface` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct NetworkInterface {
-    /// `dmb_size_mib` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dmb_size_mib: Option<i64>,
     /// `guest_mac` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guest_mac: Option<String>,
@@ -54,9 +45,6 @@ pub struct NetworkInterface {
     pub host_dev_name: String,
     /// `iface_id` property.
     pub iface_id: String,
-    /// `mtu` property.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mtu: Option<i64>,
     /// `rx_rate_limiter` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rx_rate_limiter: Option<RateLimiter>,
@@ -114,15 +102,6 @@ pub struct PatchGuestNetworkInterfaceByIDArgs {
     pub iface_id: String,
     /// Request body.
     pub body: PartialNetworkInterface,
-}
-
-/// Arguments for [`deleteGuestNetworkInterfaceByID_request`].
-#[derive(Debug, Clone, Default, Serialize, JsonHash)]
-pub struct DeleteGuestNetworkInterfaceByIDArgs {
-    /// Path parameter: `iface_id`.
-    pub iface_id: String,
-    /// Request body.
-    pub body: UnplugParams,
 }
 
 // =============================================================================
@@ -212,54 +191,6 @@ where
     let endpoint_url = format!("{base_url}{path}");
 
     let mut builder = PreparedRequestBuilder::patch(&endpoint_url)
-        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
-
-    builder = builder
-        .body_json(&args.body)
-        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
-
-    if let Some(f) = builder_mod {
-        f(&mut builder);
-    }
-
-    super::shared::send_without_body(client.into(), builder.build()).await
-}
-
-// -----------------------------------------------------------------------------
-// DELETE /network-interfaces/{iface_id}
-// -----------------------------------------------------------------------------
-
-/// DELETE /network-interfaces/{iface_id}.
-///
-/// Takes a client and args, builds the request, optionally applies
-/// modifications, then sends it via `send_async().await`.
-///
-/// # Arguments
-///
-/// * `client` - HTTP client for making the request: a `DynNetClient`, or an `ApiClient` carrying the `BodyLimits` the response is read under
-/// * `args` - Request arguments (path params, query params, body)
-/// * `builder_mod` - Optional closure to modify the request builder (e.g., add headers)
-///
-/// # Example
-///
-/// ```ignore
-/// let response = delete_guest_network_interface_by_id_request(client.clone(), &args, Some(|b: &mut PreparedRequestBuilder| {
-///     b.header("X-Custom-Header", "value");
-/// })).await?;
-/// ```
-pub async fn delete_guest_network_interface_by_id_request<F>(
-    client: impl Into<super::shared::ApiClient>,
-    args: &DeleteGuestNetworkInterfaceByIDArgs,
-    base_url: &str,
-    builder_mod: Option<F>,
-) -> Result<ApiResponse<()>, super::shared::ApiError>
-where
-    F: FnOnce(&mut PreparedRequestBuilder),
-{
-    let path = format!("/network-interfaces/{}", args.iface_id);
-    let endpoint_url = format!("{base_url}{path}");
-
-    let mut builder = PreparedRequestBuilder::delete(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     builder = builder

@@ -15,6 +15,9 @@
 
 pub mod cpio;
 pub(crate) mod fetch;
+/// The recipe and cache for locally built Firecracker kernels.
+#[cfg(target_os = "linux")]
+pub mod kernelfile;
 pub mod manifest;
 mod tarball;
 
@@ -537,28 +540,37 @@ impl ArtifactStore {
             .await
     }
 
-    /// The pinned kernel whose manifest name is `name`, for this architecture.
-    ///
-    /// A name that is not a pinned kernel of `arch` fails with
-    /// [`SandboxError::BinaryNotFound`], so a manifest cannot name an artifact
-    /// that this host does not verify.
+    /// The verified local or pinned kernel of this name and architecture.
     ///
     /// # Errors
-    /// [`SandboxError::BinaryNotFound`] for an unknown name, and the errors of
-    /// [`Self::ensure`].
+    /// Reports unknown names, changed cache entries, or missing artifacts.
     pub async fn firecracker_kernel_named(
         &self,
         name: &str,
         arch: GuestArch,
     ) -> SandboxResult<PathBuf> {
+        self.resolve_firecracker_kernel(name, arch)
+            .await
+            .map(|(path, _)| path)
+    }
+
+    pub(crate) async fn resolve_firecracker_kernel(
+        &self,
+        name: &str,
+        arch: GuestArch,
+    ) -> SandboxResult<(PathBuf, Option<String>)> {
         let pinned = manifest::firecracker_kernel(arch);
-        if pinned.name != name {
-            return Err(SandboxError::BinaryNotFound {
-                name: name.to_string(),
-            }
-            .into());
+        if name == "default" || name == pinned.name {
+            return self.firecracker_kernel(arch).await.map(|path| (path, None));
         }
-        self.firecracker_kernel(arch).await
+        #[cfg(target_os = "linux")]
+        if let Some((path, record)) = self.read_local_kernel(name, arch)? {
+            return Ok((path, Some(record.kernel_sha256)));
+        }
+        Err(SandboxError::BinaryNotFound {
+            name: name.to_string(),
+        }
+        .into())
     }
 
     /// The slave initramfs: a `newc` archive with the slave as `/init`.

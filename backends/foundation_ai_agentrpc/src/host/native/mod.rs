@@ -102,11 +102,14 @@ impl NativeHost {
         let keys = match config.security {
             NativeSecurity::InsecurePlaintext => listener::HostKeys::Insecure,
             NativeSecurity::Mtls { .. } => {
-                let OperatorKeys {
-                    signing,
-                    ca: ca_key,
-                    server: server_key,
-                } = load_operator_keys(&config)?;
+                let (
+                    OperatorKeys {
+                        signing,
+                        ca: ca_key,
+                        server: server_key,
+                    },
+                    previous_signing,
+                ) = security::load_configured_operator_keys(&config, &ctx).await?;
                 let ca = certificate_authority(&config, ca_key, &ctx)?;
                 let identity = server_identity(&config, &ca, &server_key, &ctx)?;
                 let db_path = config.state_dir.join(TRUSTED_CLIENTS_DB_FILE);
@@ -121,7 +124,7 @@ impl NativeHost {
                         state_error(format!("opening the trusted clients: {error}"))
                     })?;
                 listener::HostKeys::Mtls {
-                    signing: Box::new(signing),
+                    signing: Box::new((signing, previous_signing)),
                     ca,
                     identity,
                     trust,

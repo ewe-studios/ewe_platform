@@ -2239,6 +2239,16 @@ The guest prints `Linux x86_64` and the expected marker, then returns status 7.
 The check also confirms that the run directory is empty except for records.
 [Linux libkrun proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160/job/146752787271)
 
+## Match the Firecracker API to the installed release
+
+The development API described fields that the stable executable rejects.
+The stable release has no network interface `mtu` field. The regression
+asserts that the serialized request omits that field.
+The generator left the removed enclave module on disk. Remove the unused
+module and check the generated tree after the build.
+
+## Worker duration validation
+
 The stream duration parser returns `SandboxError::InvalidSpec` for an invalid setting.
 The Durable Object method already converts this type to its result error.
 A `worker::Error` cannot use that conversion. The host-only tests do not compile this part.
@@ -2274,6 +2284,19 @@ The Worker returns HTTP 404 after deletion. Both cloud inventory checks find no 
 The hosted Worker suite reproduces the local checks with the pinned Wrangler.
 Its runner reports the local container routing and state retention limits separately.
 [Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+## December 8, 2026. Build a named kernel
+
+The Sandboxfile kernel instruction selects a kernel by name. The Firecracker example separately verifies and compiles the Linux source.
+
+## December 8, 2026. Named kernel build and selection
+
+The image manifest already carries a kernel name and preserves an explicit kernel path.
+The new cache records the compressed archive digest before extraction.
+Linux 6.1.155 has 83,873 archive entries and 1,298,808,885 unpacked bytes.
+The failed [Linux build](https://github.com/ewe-studios/ewe_platform/actions/runs/47898340288) exposed the reserved variable name in GNU awk.
+The fragment reader uses a different name.
+The release manifest parser also needed a lint fix before strict Clippy could check the library.
 
 Alpine's default command exits when its input is closed.
 The sidecar fixture starts nginx so the sandbox can first reach readiness.
@@ -2340,3 +2363,22 @@ The Cloudflare examples are standalone workspaces. Their feature checks use the 
 The Firecracker network role needs its private helpers only when the command-line interface is enabled.
 The deployment platform build compiles the sandbox command and detects its declaration errors.
 The proxy health test keeps the router alive while it reads the backend state.
+
+## December 8, 2026. Build and install a sandbox-only release
+
+A separate release tag lets the installer select the sandbox assets.
+The package job uses the tagged source files and a separate workflow.
+Each uploaded asset matches the checksum of its downloaded build artifact.
+The first hosted installer check gets a Hypertext Transfer Protocol (HTTP) 403 on macOS.
+The same public installer passes on the local Mac and on the second hosted run.
+The Linux sample needs Kernel-based Virtual Machine (KVM) access and permission to create private namespaces on the runner.
+[Hosted installer and sample checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943)
+
+## December 8, 2026. Verify named kernel selection in two guests
+
+The artifact job can compile the kernel and prepare a base image without starting Firecracker.
+The image build command still requires an installed Firecracker executable.
+The boot job installs that executable before it builds the image with the named kernel.
+The two guests select the cached kernel through the image manifest.
+Both guest records contain the digest from the checked kernel build.
+[Hosted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366/job/147147546112) · [Image build prerequisite](https://github.com/ewe-studios/ewe_platform/issues/1631)

@@ -25,18 +25,18 @@ pub struct FirecrackerRelease {
 pub const fn firecracker_release(arch: GuestArch) -> FirecrackerRelease {
     let (archive_sha256, executable_sha256) = match arch {
         GuestArch::X86_64 => (
-            "00cadf7f21e709e939dc0c8d16e2d2ce7b975a62bec6c50f74b421cc8ab3cab4",
-            "abbb763119b7519d204336b19ffd7629c0967c99f6266815fb072c837d70be06",
+            env!("FOUNDATION_SANDBOX_FIRECRACKER_X86_64_SHA256"),
+            env!("FOUNDATION_SANDBOX_FIRECRACKER_X86_64_EXECUTABLE_SHA256"),
         ),
         GuestArch::Aarch64 => (
-            "58325e6c3c539482a412ec0b60e6f539c3320adebcf8179c7629d06736aee0bd",
-            "3b5487ff3863c12318cc2cf3b4c182f6ccf9a0791d93bdb83fffb776158eac23",
+            env!("FOUNDATION_SANDBOX_FIRECRACKER_AARCH64_SHA256"),
+            env!("FOUNDATION_SANDBOX_FIRECRACKER_AARCH64_EXECUTABLE_SHA256"),
         ),
     };
     FirecrackerRelease {
         archive_sha256,
         executable_sha256,
-        version: "1.15.0",
+        version: env!("FOUNDATION_SANDBOX_FIRECRACKER_VERSION"),
     }
 }
 

@@ -144,11 +144,14 @@ impl StorageProvider {
     ///
     /// Returns an error if the backend initialization fails.
     #[cfg_attr(
-        target_family = "wasm",
+        any(
+            target_family = "wasm",
+            not(any(feature = "turso", feature = "libsql-local"))
+        ),
         expect(
             clippy::unused_async,
             clippy::unused_async_trait_impl,
-            reason = "Native database initialization waits for storage. All targets share the constructor."
+            reason = "Only the Turso and LibSQL backends wait, and wasm never waits. All targets share one async constructor."
         )
     )]
     pub async fn new(backend: StorageBackend) -> StorageResult<Self> {

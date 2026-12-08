@@ -104,6 +104,14 @@ impl FsKeyStore {
         }
     }
 
+    /// Read the stored record without opening a legacy key file.
+    ///
+    /// # Errors
+    /// Returns a storage or record format error.
+    pub fn stored_record<'a>(&'a self, id: &'a KeyId) -> KeyFuture<'a, Option<KeyRecord>> {
+        Box::pin(async move { Self::read_record(&self.record_path(id)) })
+    }
+
     /// Make the record directory, readable only by its owner.
     fn make_dir(&self) -> Result<(), KeyStoreError> {
         let dir = self.records_dir();
@@ -306,7 +314,7 @@ pub fn pem_from_der(der: &[u8]) -> String {
 impl KeyStore for FsKeyStore {
     fn get<'a>(&'a self, id: &'a KeyId) -> KeyFuture<'a, Option<KeyRecord>> {
         Box::pin(async move {
-            if let Some(record) = Self::read_record(&self.record_path(id))? {
+            if let Some(record) = self.stored_record(id).await? {
                 return Ok(Some(record));
             }
             self.legacy_record(id)

@@ -976,14 +976,61 @@ Only the native installer feature enables `foundation_tasks`.
 - The Linux command job passes 24 command-line tests and 7 installer tests.
 - The locked Linux guest graph excludes `foundation_tasks`. The resolved lockfile matches the committed file.
   [Linux command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113376)
-- The updated macOS and Windows command checks wait for runners.
-  [Command and task matrix](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523)
-- The single-executable package check covers all four release targets.
-  [Package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
+- Windows passes 16 command-line tests and 5 installer tests.
+  [Windows command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113377)
+- macOS passes 17 command-line tests and 7 installer tests.
+  [macOS command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113550)
+- The Linux x86-64 and Arm64 packages contain one command and pass both installation runs.
+- Both packages verify the static guest, reuse both installed files, and discover them during a later check.
+- Both package hosts report missing Kernel-based Virtual Machine (KVM) access.
+  [Linux x86-64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768965)
+  [Linux Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768938)
+- The Windows package passes. It reports a missing Linux endpoint with setup instructions.
+  [Windows package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768813)
+- Two macOS package attempts were cancelled before a runner began the package steps.
+  [Package matrix](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
 - The release generator and Windows path fixes pass their setup checks.
   [Closed build settings issue](https://github.com/ewe-studios/ewe_platform/issues/1596)
 - The workspace lock includes the optional task dependency. The locked Linux build passes.
   [Closed dependency lock issue](https://github.com/ewe-studios/ewe_platform/issues/1601)
+
+## Closure evidence for pull request #1567
+
+The clean example builds the kernel and guest image in one job. A second job
+verifies the downloaded artifact and installs Firecracker with `agent_sandbox install`.
+Two guests reach the internet and serve Python requests. Both listeners are removed.
+[Build proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127372)
+[Runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146751526269)
+
+The command and installer tests pass on Linux, macOS and Windows. Both Linux
+packages install twice and reuse the verified files. The Windows package reports
+a missing Linux endpoint with instructions. The local macOS package check passes.
+[Command tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523)
+[Package tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
+
+The Cloudflare Worker build failed in the same clean example run. A new run must
+prove the Cloudflare path. The native macOS libkrun guest and a Windows client
+connected to a Linux sandbox service also need runtime evidence.
+[Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127843)
+[Pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1567/checks)
+
+### macOS release archive check
+
+The package script passes on Apple Silicon with Rust 1.98.0 at `242f2922b`.
+The archive checksum passes. It contains one arm64 executable named `agent_sandbox`.
+Strict signature verification passes. The executable has the hypervisor entitlement.
+The first install extracts the static Linux arm64 guest. The second verifies and reuses it.
+Both runs report the available hypervisor, libkrun 1.19.8, and block device support.
+The later macOS guest boot uses the file descriptor repair and has its own runtime evidence.
+
+### Firecracker release alignment
+
+The installer, generator, and Linux runtime job now use release 1.15.0
+from one manifest. The manifest records the upstream commit and file digests.
+The sandbox workflow verifies the tag and API files before it builds the driver.
+The hosted Linux check regenerates the API and passes 58 Firecracker tests and 7 installer tests.
+[Verification job](https://github.com/ewe-studios/ewe_platform/actions/runs/47858057395/job/146764296277)
+[Issue 1602](https://github.com/ewe-studios/ewe_platform/issues/1602)
 
 ### 2026-12-08 · Cloudflare Worker build
 
@@ -1013,6 +1060,30 @@ Both hosted local Worker harnesses pass on the corrected response encoding.
 The local runtime still skips the cases in issues #1526 and #1528.
 The separate deployed check proves the stream deadline and guest process removal.
 [Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+## December 8, 2026. Build a named kernel
+
+The owner approves [feature 20](features/20-kernelfile-builder/feature.md). Implementation and the two-guest boot check remain open.
+
+## Feature 21 create execution targets
+
+The create command accepts Firecracker, libkrun, Docker, nested, and Cloudflare container targets.
+The typed sandbox request checks the driver and parent before the client connects.
+An authenticated local TCP smoke test checks exact driver rejection and an empty sandbox list.
+The deployed Cloudflare service offers the container target. A Durable Object manages that container.
+A new live deployment check for this command spelling remains pending.
+The local run passes 17 command tests and 25 create tests, including the direct Rust target selection test.
+
+## December 8, 2026. Named kernel checks
+
+[Feature 20](features/20-kernelfile-builder/feature.md) has a local implementation and a hosted test snapshot.
+The Linux-target library check and strict Clippy pass.
+A macOS test confirms that the default kernel name selects the pinned cache entry.
+The [first Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/47898340288) rejects an incorrect source checksum.
+That run stops before compilation because GNU awk rejects a variable name.
+The implementation fixes that error.
+The [updated two-guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900063057) waits for a runner.
+The named kernel build and both guest boots still need verification.
 
 ### 2026-12-08 · Required Linux Docker tests
 
@@ -1090,3 +1161,21 @@ The resumed Apple Silicon builder passes its first two libkrun probes and commit
 The test stops during a four-gibibyte working disk copy so package verification can use the disk.
 The production probe deadline stays the same. The temporary working copy is removed.
 [Apple Silicon issue](https://github.com/ewe-studios/ewe_platform/issues/1624)
+
+## December 8, 2026. Agent Sandbox v0.0.8 release
+
+The [Agent Sandbox release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.8) tags source commit `179c432f2126c2ea7a3f1b1b5fc37ee7284b681b`.
+It includes Linux x86-64, Linux arm64, macOS arm64, and Windows x86-64 packages.
+Each archive passes the host package check and the separate checksum and executable architecture checks.
+The [public installer check](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) passes on all four hosts.
+The [Linux sample](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943/job/147141495207) boots a guest with the released command and prints `Hello from a Firecracker guest.`
+
+## December 8, 2026. Named kernel guest boot
+
+The hosted Linux job builds the checked Linux 6.1.155 kernel.
+The job verifies the packet socket and packet diagnostic configuration.
+It rejects a wrong source checksum, a conflicting lock, and a missing required kernel setting.
+Two Firecracker guests select the same checked image kernel by name.
+Both guests report Linux 6.1.155 and return distinct replies.
+The second service responds after the first guest stops.
+[Hosted build and boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)

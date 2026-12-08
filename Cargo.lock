@@ -5140,6 +5140,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "worker",
+ "x509-parser 0.18.1",
  "zeroize",
 ]
 

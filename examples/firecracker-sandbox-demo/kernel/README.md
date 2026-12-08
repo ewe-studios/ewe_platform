@@ -1,5 +1,62 @@
 # Build the Firecracker guest kernel
 
+## Build a named kernel
+
+Use an x86-64 Linux host. Install the host release that includes `agent_sandbox kernel build`.
+Install Bash, GNU Make, GCC, binutils, Python 3.12 or later, bison, flex, and bc.
+Install the ELF and OpenSSL development headers for the Linux build.
+On Ubuntu, use `build-essential binutils python3 bison flex bc libelf-dev libssl-dev`.
+
+Copy [Kernelfile](Kernelfile) and [packet-capture.config](packet-capture.config) to a writable directory.
+Keep the configuration file next to the recipe.
+Run the build from that directory.
+
+```sh
+agent_sandbox kernel build --file Kernelfile --tag packet-capture
+```
+
+The checked source alias is `linux:6.1.155`.
+For a different source, use its complete Hypertext Transfer Protocol Secure (HTTPS) archive address.
+The command reads the address as written.
+
+```dockerfile
+FROM "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.1.155.tar.xz" WITH_SHA c29387aeee085fbcbd91236224b9df805063bac43615e75cea2c6b29604a5c73
+PROFILE firecracker/x86_64
+CONFIG ./packet-capture.config
+```
+
+`WITH_SHA` checks the Secure Hash Algorithm 256 (SHA-256) digest of the compressed archive.
+A new address without `WITH_SHA` trusts the first successful download.
+A source archive contains build code. Use a source you trust.
+The build writes `Kernelfile.lock` next to the recipe.
+Keep it with the recipe. To change a locked input, review the change and create a new recipe or remove its lock before building.
+
+The command prints the kernel digest and path.
+The cache entry contains `vmlinux`, `resolved.config`, `kernel-release`, and `build.json`.
+The build record includes the compiler version and the input and output digests.
+A failed build preserves an existing tag.
+
+Name the tag in the image recipe.
+
+```dockerfile
+FROM image:my-base-image
+KERNEL packet-capture
+```
+
+Build the image and start Firecracker on the host that has the kernel cache.
+
+```sh
+agent_sandbox image build --file Sandboxfile --tag packet-capture-image
+agent_sandbox run --driver firecracker --image packet-capture-image -- /usr/bin/uname -r
+```
+
+An explicit `--kernel` path takes precedence over the image setting.
+For a named local kernel, the sandbox driver writes `kernel.sha256` in the guest state directory.
+The usual [demo build](../build.sh) still supports the previously released host command.
+Set `EWE_DEMO_NAMED_KERNEL=1` to build and check the named kernel with a host command that supports it.
+
+## Build a loose kernel file
+
 Run the build on a Linux x86-64 host. On Ubuntu, install the build tools.
 
 ```sh

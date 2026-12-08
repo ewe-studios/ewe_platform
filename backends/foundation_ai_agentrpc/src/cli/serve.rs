@@ -1,6 +1,6 @@
 //! Configuration for the native serve command.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use foundation_context::Ctx;
@@ -56,6 +56,8 @@ pub struct ServeManifest {
     pub public_enroll_url: Option<String>,
     /// The directory that holds keys and the trust database.
     pub state_dir: PathBuf,
+    /// The secret file that opens the migrated private keys.
+    pub kek_file: Option<PathBuf>,
     /// The policy that controls access to the service.
     pub token_policy: TokenPolicy,
     /// The model to serve.
@@ -106,6 +108,33 @@ pub enum ServeDevice {
 }
 
 impl ServeManifest {
+    /// Read a service manifest and resolve its key and state paths.
+    /// # Errors
+    /// Returns a command error if the file cannot be read or parsed.
+    pub fn read_file(path: &Path) -> Result<Self, CliError> {
+        let read_error = |error: std::io::Error| {
+            CliError(format!("read service manifest {}: {error}", path.display()))
+        };
+        let absolute = path.canonicalize().map_err(read_error)?;
+        let input = std::fs::File::open(&absolute).map_err(read_error)?;
+        let mut manifest: Self =
+            serde_json::from_reader(std::io::BufReader::new(input)).map_err(|error| {
+                CliError(format!(
+                    "invalid service manifest {}: {error}",
+                    path.display()
+                ))
+            })?;
+        let root = absolute.parent().ok_or_else(|| {
+            CliError(format!(
+                "no directory for service manifest {}",
+                path.display()
+            ))
+        })?;
+        manifest.state_dir = root.join(manifest.state_dir);
+        manifest.kek_file = manifest.kek_file.map(|path| root.join(path));
+        Ok(manifest)
+    }
+
     /// Build the native host configuration and resolve provider keys by name.
     ///
     /// # Errors
@@ -128,6 +157,9 @@ impl ServeManifest {
             bind: self.bind,
             bootstrap_bind: self.bootstrap_bind,
             state_dir: self.state_dir,
+            kek: self
+                .kek_file
+                .map(|path| crate::keys::KekConfig::SecretFile { path }),
             security,
             public_url: self.public_url,
             public_enroll_url: self.public_enroll_url,

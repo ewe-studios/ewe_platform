@@ -1034,3 +1034,22 @@ across each start. This keeps the source and destination databases in place.
 
 A plaintext agent listener needs an HTTP public URL when the manifest omits it.
 The service now sets the default URL from the authentication mode (#1576).
+
+## Shared native key storage
+
+The service did not open the records that the migration command wrote.
+Both commands now use the same state directory and key source resolver.
+An old key file identifier can contain a relative path.
+The selected file can open that record if the key authenticates its ciphertext.
+The host does not read a path from the record or rewrite its contents.
+The diagnostic runner needs the Protocol Buffers compiler to build the service.
+[Initial diagnostic build](https://github.com/ewe-studios/ewe_platform/actions/runs/47835258804)
+[Legacy enrollment helper](https://github.com/ewe-studios/ewe_platform/issues/1594)
+[Signing key rotation](https://github.com/ewe-studios/ewe_platform/issues/1589)
+
+## 2026-12-07 macOS migration and restart
+
+The old test stopped an in-process listener before it opened the same data directory in a new service process.
+On macOS, the second service could not open the trusted client database because the file lock was still held.
+Waiting for the first service process to exit removes this test lifecycle overlap.
+The [hosted macOS run](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) verified the operator's process restart path.

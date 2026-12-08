@@ -46,7 +46,7 @@ use crate::shared::driver::SandboxDriver;
 use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecEvents;
 use crate::shared::host::SandboxHost;
-use crate::shared::ids::DriverId;
+use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::is_image_key;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::listen::ListenAddress;
@@ -103,12 +103,15 @@ pub enum SandboxCommand {
     /// Manage the local sandbox images (feature 13).
     #[cfg(feature = "images")]
     Image(ImageArgs),
+    /// Build and register a Firecracker kernel on this host.
+    #[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+    Kernel(KernelArgs),
 }
 
 /// The options of a sandbox request.
 #[derive(Debug, Clone, Args)]
 pub struct SpecArgs {
-    /// The driver: `firecracker`, `libkrun` or `docker`.
+    /// Request an exact driver from the control plane.
     #[arg(long)]
     pub driver: Option<String>,
     /// The root file system: a directory, a `.ext4` file or a `.squashfs` file.
@@ -123,7 +126,7 @@ pub struct SpecArgs {
     /// A Linux kernel file on the control plane host.
     #[arg(long, conflicts_with = "kernel_name")]
     pub kernel: Option<PathBuf>,
-    /// The name of a pinned Linux kernel.
+    /// The name of a pinned or locally built Linux kernel.
     #[arg(long)]
     pub kernel_name: Option<String>,
     /// The number of virtual CPUs.
@@ -160,7 +163,7 @@ pub struct ConnectArgs {
     /// `http(s)://<address>`. The default is `EWE_SANDBOX_CONNECT`.
     #[arg(long)]
     pub connect: Option<String>,
-    /// The file whose first line is the bearer token of a TCP control plane.
+    /// The file whose first line holds the bearer token for the control plane.
     #[arg(long = "token-file")]
     pub token_file: Option<PathBuf>,
 }
@@ -179,15 +182,76 @@ pub struct RunArgs {
     pub program: Vec<String>,
 }
 
-/// `create`: one sandbox, no command.
+/// Create a sandbox through the control plane at `--connect`.
 #[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
 pub struct CreateArgs {
+    /// The sandbox request when no target subcommand is used.
+    #[command(flatten)]
+    pub spec: SpecArgs,
+    /// The control plane address and credentials.
+    #[command(flatten)]
+    pub connect: ConnectArgs,
+    /// The identifier of the existing nested host.
+    #[arg(long, value_name = "SANDBOX_ID")]
+    pub parent: Option<SandboxId>,
+    /// The execution target on the selected control plane.
+    #[command(subcommand)]
+    pub target: Option<Box<CreateTarget>>,
+}
+
+/// The options used by every create form.
+#[derive(Debug, Args)]
+pub struct CreateRequestArgs {
     /// The sandbox request.
     #[command(flatten)]
     pub spec: SpecArgs,
-    /// Where the control plane is.
+    /// The control plane address and credentials.
     #[command(flatten)]
     pub connect: ConnectArgs,
+    /// The identifier of the existing nested host. Required for `nested`.
+    #[arg(long, value_name = "SANDBOX_ID")]
+    pub parent: Option<SandboxId>,
+}
+
+/// The execution driver requested from a control plane.
+#[derive(Debug, Subcommand)]
+pub enum CreateTarget {
+    /// Start a Firecracker microVM.
+    Firecracker(CreateRequestArgs),
+    /// Start a libkrun microVM.
+    Libkrun(CreateRequestArgs),
+    /// Start a Linux Docker container.
+    Docker(CreateRequestArgs),
+    /// Start a child of an existing nested host.
+    Nested(CreateRequestArgs),
+    /// Select a Cloudflare execution target.
+    Cloudflare {
+        /// The execution target of the Cloudflare control plane.
+        #[command(subcommand)]
+        target: CloudflareCreateTarget,
+    },
+}
+
+/// The targets offered by the Cloudflare control plane.
+#[derive(Debug, Subcommand)]
+pub enum CloudflareCreateTarget {
+    /// Start a Linux container managed by a Durable Object.
+    Container(CreateRequestArgs),
+}
+
+impl CreateTarget {
+    fn into_request(self) -> (DriverId, CreateRequestArgs) {
+        match self {
+            Self::Firecracker(args) => (DriverId::Firecracker, args),
+            Self::Libkrun(args) => (DriverId::Libkrun, args),
+            Self::Docker(args) => (DriverId::Docker, args),
+            Self::Nested(args) => (DriverId::Nested, args),
+            Self::Cloudflare {
+                target: CloudflareCreateTarget::Container(args),
+            } => (DriverId::CloudflareContainer, args),
+        }
+    }
 }
 
 /// `exec`: one command in an existing sandbox.
@@ -358,6 +422,69 @@ pub struct ImageBuildArgs {
     pub context: PathBuf,
 }
 
+/// The Firecracker kernel commands.
+#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+#[derive(Debug, Args)]
+pub struct KernelArgs {
+    #[command(subcommand)]
+    command: KernelCommand,
+}
+
+#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+#[derive(Debug, Subcommand)]
+enum KernelCommand {
+    /// Build a Kernelfile and publish a local tag.
+    Build {
+        /// The recipe path.
+        #[arg(short, long, default_value = "Kernelfile")]
+        file: PathBuf,
+        /// The name to use in the Sandboxfile.
+        #[arg(long)]
+        tag: String,
+        /// The number of parallel make jobs.
+        #[arg(short = 'j', long)]
+        jobs: Option<usize>,
+    },
+}
+
+#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
+    use crate::native::artifacts::{kernelfile::KernelBuildOptions, ArtifactStore};
+
+    let KernelCommand::Build { file, tag, jobs } = args.command;
+    let host = match SandboxHost::from_ctx(&ctx) {
+        Ok(host) => host,
+        Err(error) => return failure(&error),
+    };
+    let path = match std::env::var("PATH") {
+        Ok(path) => path,
+        Err(error) => return usage(&format!("cannot read PATH: {error}")),
+    };
+    let jobs = jobs.unwrap_or_else(|| {
+        std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+    });
+    let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone());
+    match block_on_future(async move {
+        store
+            .build_kernel(
+                &KernelBuildOptions {
+                    file,
+                    tag,
+                    path,
+                    jobs,
+                },
+                &host,
+            )
+            .await
+    }) {
+        Ok((path, record)) => {
+            println!("{}  {}", record.kernel_sha256, path.display());
+            0
+        }
+        Err(error) => failure(&error),
+    }
+}
+
 /// Runs one sub-command and returns its exit code.
 #[must_use]
 pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
@@ -387,6 +514,8 @@ pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         SandboxCommand::Doctor(args) => doctor_command(ctx, args),
         #[cfg(feature = "images")]
         SandboxCommand::Image(args) => image_command(ctx, args),
+        #[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+        SandboxCommand::Kernel(args) => kernel_command(ctx, args),
     }
 }
 
@@ -531,15 +660,33 @@ fn serve_error_text(listen: &ListenAddress, raw: &str) -> String {
 
 /// `create`: one sandbox, remote only.
 fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
-    if resolve_connect(&args.connect).is_none() {
+    let (target, request) = match args.target {
+        Some(target) => {
+            let (driver, request) = (*target).into_request();
+            (Some(driver), request)
+        }
+        None => (
+            None,
+            CreateRequestArgs {
+                spec: args.spec,
+                connect: args.connect,
+                parent: args.parent,
+            },
+        ),
+    };
+    if resolve_connect(&request.connect).is_none() {
         return usage("create needs --connect or EWE_SANDBOX_CONNECT");
     }
-    let provider = match control_plane(&ctx, &args.connect, &limits) {
-        Ok(provider) => provider,
+    let mut spec = match build_spec(&ctx, &request.spec, false) {
+        Ok(spec) => spec,
         Err(code) => return code,
     };
-    let spec = match build_spec(&ctx, &args.spec, false) {
-        Ok(spec) => spec,
+    spec.parent = request.parent;
+    if let Err(error) = spec.select_creation_target(target) {
+        return usage(&error.to_string());
+    }
+    let provider = match control_plane(&ctx, &request.connect, &limits) {
+        Ok(provider) => provider,
         Err(code) => return code,
     };
     match wait_create(provider.create_with_progress(spec)) {
