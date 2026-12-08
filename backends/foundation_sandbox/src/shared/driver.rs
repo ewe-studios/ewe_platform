@@ -15,7 +15,7 @@ use crate::shared::error::{cut, SandboxError, SandboxResult};
 use crate::shared::handles::ExecFileCalls;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::rpc::messages::SlaveInfo;
-use crate::shared::spec::{GuestMount, RootMode, RootSetup, SandboxSpec};
+use crate::shared::spec::{GuestMount, RootFs, RootMode, RootSetup, SandboxSpec};
 use crate::shared::BoxFuture;
 
 /// What a driver can do on this host.
@@ -296,6 +296,14 @@ pub trait SandboxDriver: Send + Sync + 'static {
 
     /// Checks the host. It starts nothing and ends in `rpc_timeout` or sooner.
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport>;
+
+    /// Resolve this driver's default root on the host that runs the sandbox.
+    /// The default implementation requires the caller to select a root.
+    fn default_root(&self, _ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
+        Box::pin(std::future::ready(Err(
+            SandboxError::UnsupportedRootFs.into()
+        )))
+    }
 
     /// Starts one substrate. It emits progress, then one result.
     ///

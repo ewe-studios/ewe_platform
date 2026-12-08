@@ -117,7 +117,7 @@ binary="$stage/check/$name/agent_sandbox$ext"
 test "$(find "$stage/check/$name" -type f -print)" = "$binary"
 "$binary" --help > "$stage/operator-help.log"
 cat "$stage/operator-help.log"
-expected='create deploy doctor exec help image install kernel kill list run serve stop'
+expected='create deploy doctor exec help hosts image install kernel kill list run serve stop'
 commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
     LC_ALL=C sort | paste -sd ' ' -)
 test "$commands" = "$expected"

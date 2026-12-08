@@ -243,7 +243,14 @@ pub fn serve_bound(
     auth: Option<Secret>,
     limits: &SandboxLimits,
 ) {
-    let service = Arc::new(ControlService::new(control, limits.clone()));
+    let host_identity = ctx
+        .get::<crate::host_client::HostIdentity>()
+        .map(|identity| identity.as_ref().clone());
+    let service = Arc::new(
+        ControlService::new(control, limits.clone())
+            .with_host_identity(host_identity)
+            .with_guest_arch(crate::shared::spec::GuestArch::host()),
+    );
     let mut router = Router::new();
     if let Some(token) = auth {
         router = router.with_global_interceptors(vec![Arc::new(super::rpc_auth::BearerAuth::new(

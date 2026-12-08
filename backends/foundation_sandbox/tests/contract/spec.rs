@@ -360,3 +360,46 @@ fn published_tcp_requires_a_unique_loopback_listener_and_a_network() {
     spec.driver = Some(DriverId::Docker);
     assert_invalid(spec.validate(&caps), "published_tcp");
 }
+
+// WHY: A client must check the custom guest requirements before it sends artifacts.
+// WHAT: An incompatible architecture, kernel driver, or disk produces a typed error.
+#[test]
+fn custom_guest_preflight_checks_architecture_driver_and_disk() {
+    use foundation_sandbox::shared::driver::HostReport;
+    use foundation_sandbox::shared::guest_deploy::GuestBundleTarget;
+    use foundation_sandbox::shared::rpc::messages::ProbeResponse;
+    use foundation_sandbox::shared::spec::GuestArch;
+
+    let target = GuestBundleTarget {
+        driver: DriverId::Firecracker,
+        arch: GuestArch::X86_64,
+    };
+    let mut probe = ProbeResponse {
+        reports: vec![HostReport {
+            driver: DriverId::Firecracker,
+            usable: true,
+            checks: Vec::new(),
+            capabilities: capabilities(),
+        }],
+        host_identity: None,
+        guest_arch: Some(GuestArch::X86_64),
+    };
+    target.confirm(&probe).expect("the compatible guest passes");
+
+    let require_failure = |target: GuestBundleTarget, probe: &ProbeResponse, capability| {
+        let error = target.confirm(probe).expect_err("reject the guest requirement");
+        assert_eq!(
+            error.current_context(),
+            &SandboxError::UnsupportedCapability { capability },
+        );
+    };
+    probe.guest_arch = Some(GuestArch::Aarch64);
+    require_failure(target, &probe, "guest architecture x86_64".to_string());
+
+    probe.guest_arch = Some(GuestArch::X86_64);
+    let docker = GuestBundleTarget { driver: DriverId::Docker, ..target };
+    require_failure(docker, &probe, "load a custom kernel with docker".to_string());
+
+    probe.reports[0].capabilities.rootfs_ext4 = false;
+    require_failure(target, &probe, "boot an ext4 guest with firecracker".to_string());
+}

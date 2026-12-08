@@ -16,7 +16,9 @@ use foundation_deployment_cloudflare::deploy::{
     Binding, CloudflareDeployHost, CloudflareDeployer, ContainerImage, DeployError, DeployFuture,
     DeploymentOutcome, DeploymentPlan, FoundationCloudflareDeployer, SecretSource, SecretStore,
 };
+use sha2::{Digest, Sha256};
 
+use crate::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::error::SandboxError;
 use crate::shared::limits::SandboxLimits;
@@ -104,6 +106,12 @@ pub async fn cloudflare(
         name: "SANDBOX_CONTROL_ONLY".to_string(),
         value: "1".to_string(),
     });
+    if let Some(identity) = ctx.get::<HostIdentity>() {
+        plan.bindings.push(Binding::PlainText {
+            name: HOST_IDENTITY_BINDING.to_string(),
+            value: identity.to_string(),
+        });
+    }
     let container = plan
         .containers
         .first_mut()
@@ -190,6 +198,15 @@ pub(crate) async fn verify_control_plane_address(
 pub(crate) fn valid_token(token: &Secret) -> bool {
     let value = token.expose();
     !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
+pub(crate) fn worker_host_identity(account: &str, worker: &str) -> HostIdentity {
+    let fingerprint = Sha256::new()
+        .chain_update(account.to_ascii_lowercase())
+        .chain_update([0_u8])
+        .chain_update(worker.as_bytes())
+        .finalize();
+    HostIdentity::new(fingerprint.into())
 }
 
 struct SandboxToken(Secret);

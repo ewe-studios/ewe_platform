@@ -40,6 +40,8 @@ fn default_workdir() -> String {
 /// caller of `SandboxService` names paths of that machine.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RootFs {
+    /// Use the chosen driver's default root on the control plane host.
+    HostDefault,
     /// A directory on the control plane's host.
     Directory(PathBuf),
     /// A raw ext4 image file on the control plane's host.
@@ -469,7 +471,7 @@ impl SandboxSpec {
             RootFs::ContainerImage(_) => caps.rootfs_container_image,
             // The control plane turns an `Image` into `Ext4Image` before it
             // calls `validate`. A spec that still holds one is not supported.
-            RootFs::Image(_) => false,
+            RootFs::HostDefault | RootFs::Image(_) => false,
         }
     }
 }

@@ -366,6 +366,23 @@ impl SandboxDriver for LibkrunDriver {
         DriverId::Libkrun
     }
 
+    #[cfg(feature = "artifacts")]
+    fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
+        Box::pin(async move {
+            let host = SandboxHost::from_ctx(&ctx)?;
+            let store = crate::native::artifacts::ArtifactStore::new(
+                ctx,
+                Arc::clone(&host.fs),
+                host.config.cache_dir.clone(),
+            )
+            .with_limits(host.config.artifact_limits.clone());
+            store
+                .alpine_rootfs_dir(GuestArch::host())
+                .await
+                .map(RootFs::Directory)
+        })
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         Box::pin(async move {
             // One deadline for every host program: `probe` waits no longer than
@@ -604,9 +621,10 @@ fn resolve_root(
                 lock,
             ))
         }
-        RootFs::SquashfsImage(_) | RootFs::ContainerImage(_) | RootFs::Image(_) => {
-            Err(SandboxError::UnsupportedRootFs.into())
-        }
+        RootFs::HostDefault
+        | RootFs::SquashfsImage(_)
+        | RootFs::ContainerImage(_)
+        | RootFs::Image(_) => Err(SandboxError::UnsupportedRootFs.into()),
     }
 }
 

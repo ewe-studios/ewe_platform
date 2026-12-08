@@ -43,14 +43,17 @@ Hosted package checks pass on all four targets. Named host driver selection awai
   The registry checks duplicate names and the route lookup checks the selected identity.
   The operator uses these records for named create, execute, and stop requests.
   The host resolves the selected driver's default root before it starts the sandbox.
-  The native control tests pass. The named operator and hosted checks are in progress.
+  The macOS tests check a registry restart, an ambiguous name, and the selected driver's default root.
+  The complete named command snapshot passes the hosted Linux checks.
   The Unix listener tests preserve an existing file and a file that replaces its socket.
   [Unix socket issue](https://github.com/ewe-studios/ewe_platform/issues/1692)
   The first Linux diagnostic stops before tests because the Protocol Buffers compiler is absent.
   The second diagnostic finds two candidate type errors. The local changes correct both errors.
-  [Retry with the corrected types](https://github.com/ewe-studios/ewe_platform/actions/runs/48172945168)
+  The next retry mixes two versions of the host session type. The complete session snapshot passes.
+  [Named host and operator checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48178246833)
 - The Sandboxfile parser recognizes both pinned Worker build selectors.
   The image manifest preserves the service ports that the recipe declares.
+  The guest compatibility test checks the architecture, driver, and disk support before transfer.
   Project planning, the single guest upload, and guest runtime acceptance are pending.
 - The reporter checks address changes against acknowledged state.
   The Cloudflare destination uses the regenerated Domain Name System (DNS) types.

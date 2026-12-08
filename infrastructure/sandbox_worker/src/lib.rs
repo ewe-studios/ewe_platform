@@ -188,7 +188,7 @@ pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Res
 
     // Step 4: the target.
     match target {
-        RouteTarget::Probe => probe_response(),
+        RouteTarget::Probe => probe_response(&env),
         RouteTarget::List => forward(&env, INDEX_BINDING, "index", &request, &body, None).await,
         RouteTarget::NewSandbox => {
             let id = SandboxId::generate(&ctx());
@@ -254,7 +254,7 @@ fn connect_error_response(
 }
 
 /// The probe answer of the Worker entry.
-fn probe_response() -> worker::Result<Response> {
+fn probe_response(env: &Env) -> worker::Result<Response> {
     let capabilities = Capabilities {
         rootfs_container_image: true,
         root_modes: vec![RootMode::Overlay],
@@ -281,8 +281,16 @@ fn probe_response() -> worker::Result<Response> {
         ],
         capabilities,
     };
+    let host_identity = env
+        .var(foundation_sandbox::host_client::HOST_IDENTITY_BINDING)
+        .ok()
+        .map(|value| value.to_string().parse())
+        .transpose()
+        .map_err(|error: SandboxError| worker::Error::RustError(error.to_string()))?;
     Response::from_json(&ProbeResponse {
         reports: vec![report],
+        host_identity,
+        guest_arch: Some(foundation_sandbox::shared::spec::GuestArch::X86_64),
     })
 }
 

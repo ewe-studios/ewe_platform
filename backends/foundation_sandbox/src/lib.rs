@@ -18,6 +18,9 @@
 
 pub mod shared;
 
+/// The client registry view for named sandbox requests.
+pub mod host_client;
+
 /// Register and deploy named project control planes.
 pub mod project_deploy;
 

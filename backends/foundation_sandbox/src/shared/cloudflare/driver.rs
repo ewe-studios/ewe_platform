@@ -386,6 +386,12 @@ impl SandboxDriver for CloudflareContainerDriver {
         DriverId::CloudflareContainer
     }
 
+    fn default_root(&self, _ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
+        Box::pin(core::future::ready(Ok(RootFs::ContainerImage(
+            self.config().image_name.clone(),
+        ))))
+    }
+
     fn probe(&self, _ctx: Ctx) -> BoxFuture<'static, HostReport> {
         Box::pin(async move {
             HostReport {
