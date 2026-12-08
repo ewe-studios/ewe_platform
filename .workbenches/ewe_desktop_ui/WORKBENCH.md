@@ -18,7 +18,7 @@ Keep shared rendering across desktop, web, and mobile. Let applications select p
 | --- | --- | --- | --- | --- |
 | 01 | [Map the desktop platform and feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | 01-feature-map |
 
-Agree on [the goal](GOAL.md) and [release order](RELEASE.md) before adding the first story.
+| 02 | [Research rendering and input](tasks/02-research-rendering-and-input/task.md) | task | 01 | 02-docs |
 
 ## Skills
 
@@ -47,7 +47,7 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 
 ## Current focus
 
-task-01
+[Research rendering and input](tasks/02-research-rendering-and-input/task.md).
 
 ## Notes
 

@@ -4,7 +4,7 @@ Updated 2026-12-08.
 
 ## Active unit
 
-task-01
+[Research rendering and input](tasks/02-research-rendering-and-input/task.md).
 
 ## Done
 
