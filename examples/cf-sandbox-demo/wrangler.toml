@@ -5,13 +5,12 @@
 # URL. `mise run test` runs `test/live.sh` against a preview name with
 # teardown. `mise run destroy` removes the Worker and its container.
 #
-# The two model paths:
+# The model paths:
 #   1. Workers AI through the `AI` binding. It needs no secret.
 #   2. OpenRouter through the agent-rpc catalog. It needs the Worker secret
 #      `OPENROUTER_API_KEY`; set it with `wrangler secret put OPENROUTER_API_KEY`.
 #
-# A third path, an agent-rpc container host that serves a GGUF file, waits for
-# issue #1276.
+#   3. A native model in the selected sandbox container.
 name = "ewe-sandbox-demo"
 main = "build/index.js"
 compatibility_date = "2026-05-12"
@@ -27,6 +26,9 @@ MAX_SANDBOXES = "6"
 # container sleep, so the clean stop removes the record and the index entry
 # before the container sleeps (#1321).
 SANDBOX_IDLE_TIMEOUT_SECONDS = "480"
+SANDBOX_GUEST_SERVICE_MANIFEST = "/opt/ewe/guest-services.json"
+SANDBOX_GUEST_SERVICE_LABEL = "model_path"
+SANDBOX_GUEST_SERVICE_VALUE = "local-gguf"
 # The time limit of one command.
 EXEC_TIMEOUT_MS = "60000"
 # The largest file that the demo writes or reads.
@@ -39,7 +41,7 @@ COMMAND_MAX_BYTES = "4096"
 # The largest control JSON body, and the largest error text that the API reads.
 CONTROL_BODY_MAX_BYTES = "131072"
 ERROR_TEXT_MAX_BYTES = "2048"
-# The two model ids.
+# The remote model identifiers.
 # The old `@cf/meta/llama-3.1-8b-instruct` was deprecated on 2026-05-30.
 # The fast fp8 model answers a `messages` request in about 1.5 s.
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"

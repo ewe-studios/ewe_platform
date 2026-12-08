@@ -41,7 +41,7 @@ if [ -n "${missing}" ]; then
     echo "the live proof needs:${missing}" >&2
     exit 2
 fi
-for file in build/index.js agent_sandbox; do
+for file in build/index.js agent_sandbox ai_agentrpc; do
     if [ ! -f "${file}" ]; then
         echo "run \`mise run build\` first: ${file} is absent" >&2
         exit 2
@@ -68,6 +68,9 @@ if wrangler whoami 2>/dev/null | grep -q "You are logged in"; then
 fi
 if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] || { [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && [ -z "${logged_in}" ]; }; then
     echo "the live proof did not run: set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, or log in with wrangler login"
+    if [ "${EWE_DEMO_TEST_MODEL_ONLY:-0}" = 1 ]; then
+        exit 2
+    fi
     exit 0
 fi
 
@@ -315,7 +318,9 @@ if [ -z "${URL}" ]; then
 fi
 say "deployed in $(( $(date +%s) - start )) s: ${URL}"
 
-if [ -n "${OPENROUTER_API_KEY:-}" ]; then
+if [ "${EWE_DEMO_TEST_MODEL_ONLY:-0}" = 1 ]; then
+    say "the local model needs no model provider secret"
+elif [ -n "${OPENROUTER_API_KEY:-}" ]; then
     printf '%s' "${OPENROUTER_API_KEY}" \
         | wrangler secret put OPENROUTER_API_KEY --config "${PREVIEW_CONFIG}" \
             > "${LOG_DIR}/secret.log" 2>&1 \
@@ -350,10 +355,79 @@ if printf '%s' "${page}" | grep -q 'Workers AI + DO' \
     && printf '%s' "${page}" | grep -q 'OpenRouter + container' \
     && printf '%s' "${page}" | grep -q 'Worker only' \
     && printf '%s' "${page}" | grep -q 'Local model + container' \
-    && printf '%s' "${page}" | grep -q 'id="create-container"[^>]*disabled'; then
-    pass "the page has the six rows and the disabled local model"
+    && ! printf '%s' "${page}" | grep -q 'id="create-container"[^>]*disabled'; then
+    pass "the page has all six create rows"
 else
     fail "the page is missing a row"
+fi
+
+# The local model test uses the same isolated deployment and teardown.
+model_turn() {
+    local endpoint=$1 prompt=$2 id=$3 result=$4
+    local payload
+    payload=$(python3 -c 'import json,sys; print(json.dumps({"prompt": sys.argv[1]}))' "${prompt}")
+    curl -fsSN --max-time 240 -X POST "${URL}/api/${endpoint}" \
+        -H 'content-type: application/json' --data-binary "${payload}" \
+        --dump-header "${LOG_DIR}/${result}.headers" --output "${LOG_DIR}/${result}.ndjson" || return 1
+    grep -Fqi "x-ewe-sandbox-id: ${id}" "${LOG_DIR}/${result}.headers" &&
+        grep -Fqi 'x-ewe-model-path: local-gguf' "${LOG_DIR}/${result}.headers" &&
+        grep -Fqi 'x-ewe-model: smollm2-135m-instruct' "${LOG_DIR}/${result}.headers" &&
+        grep -Fqi 'x-ewe-model-service: llama.cpp in the sandbox container' "${LOG_DIR}/${result}.headers" &&
+        python3 - "${LOG_DIR}/${result}.ndjson" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    chunks = [json.loads(line)["text"] for line in stream if line.strip()]
+assert sum(bool(chunk.strip()) for chunk in chunks) >= 2, chunks
+text = "".join(chunks)
+assert any(char.isalpha() for char in text), text
+print(text)
+PY
+}
+
+run_model_proof() {
+    local first second code second_tab
+    step "start two distinct sandbox containers that serve the local model"
+    first=$(create_row local-gguf container "${LOG_DIR}/first-create.ndjson") || return 1
+    second=$(create_row local-gguf container "${LOG_DIR}/second-create.ndjson") || return 1
+    [ -n "${first}" ] && [ -n "${second}" ] && [ "${first}" != "${second}" ] || return 1
+    pass "created ${first} and ${second}"
+
+    step "stream text from the selected container"
+    model_turn "sandboxes/${first}/chat" "What is the capital city of France? Reply in a short sentence." "${first}" first || return 1
+    second_tab=$(curl -fsS --max-time 30 "${URL}/api/sandboxes" | python3 -c         'import json,sys; print(next(tab["name"] for tab in json.load(sys.stdin)["sandboxes"] if tab["id"] == sys.argv[1]))' "${second}") || return 1
+    model_turn chat "@${second_tab} Name three common colors." "${second}" second || return 1
+    pass "both containers supplied model text in multiple chunks"
+
+    step "reject public maintenance on the model container"
+    code=$(curl -sS --max-time 30 -o "${LOG_DIR}/blocked-exec.json" -w '%{http_code}' \
+        -X POST "${URL}/api/sandboxes/${first}/exec" -H 'content-type: application/json' \
+        --data-binary '{"argv":["/bin/true"]}') || return 1
+    [ "${code}" = 403 ] || return 1
+    code=$(curl -sS --max-time 30 -o "${LOG_DIR}/blocked-file.json" -w '%{http_code}' \
+        "${URL}/api/sandboxes/${first}/file?path=example") || return 1
+    [ "${code}" = 403 ] || return 1
+    pass "public execution and file access are rejected"
+
+    step "stop the first sandbox and stream another turn from the second"
+    curl -fsS --max-time 120 -X DELETE "${URL}/api/sandboxes/${first}" >/dev/null || return 1
+    code=$(curl -sS --max-time 30 -o "${LOG_DIR}/stopped-chat.json" -w '%{http_code}' \
+        -X POST "${URL}/api/sandboxes/${first}/chat" -H 'content-type: application/json' \
+        --data-binary '{"prompt":"Hello"}') || return 1
+    [ "${code}" = 404 ] || return 1
+    curl -fsS --max-time 30 "${URL}/api/sandboxes" | python3 -c         'import json,sys; assert [tab["id"] for tab in json.load(sys.stdin)["sandboxes"]] == [sys.argv[1]]' "${second}" || return 1
+    model_turn "sandboxes/${second}/chat" "Write one sentence about a cat." "${second}" after_stop || return 1
+    curl -fsS --max-time 30 "${URL}/api/probe" >/dev/null || return 1
+    pass "the second model and the Worker are still available"
+}
+
+if [ "${EWE_DEMO_TEST_MODEL_ONLY:-0}" = 1 ]; then
+    if run_model_proof; then
+        exit 0
+    fi
+    fail "the local container model proof failed"
+    exit 1
 fi
 
 step "start from zero sandboxes"

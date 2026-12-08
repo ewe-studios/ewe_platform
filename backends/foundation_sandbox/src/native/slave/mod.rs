@@ -20,6 +20,10 @@ pub mod pid1;
 pub mod reaper;
 pub mod root;
 pub mod serve;
+#[cfg(feature = "guest-services")]
+mod service_route;
+#[cfg(feature = "guest-services")]
+pub(crate) mod services;
 pub mod state;
 pub mod sys;
 pub mod unpack;
@@ -560,8 +564,16 @@ impl SlaveService for Slave {
         request: Request<PrepareRequest>,
     ) -> ConnectResult<Response<PrepareResponse>> {
         let max = self.max_error_message();
-        let answer = self.prepare_root(&request.msg);
-        to_connect(answer, max).map(Response::new)
+        let answer = to_connect(self.prepare_root(&request.msg), max)?;
+        #[cfg(feature = "guest-services")]
+        if let Some(services) = self.ctx.get::<services::GuestServices>() {
+            let prepared = to_connect(self.prepared(), max)?;
+            to_connect(
+                services.start(self.ctx.clone(), prepared, Arc::clone(&self.children)),
+                max,
+            )?;
+        }
+        Ok(Response::new(answer))
     }
 
     async fn exec(
@@ -793,6 +805,10 @@ impl SlaveService for Slave {
             #[cfg(feature = "control")]
             let control = self.control();
             let future = async move {
+                #[cfg(feature = "guest-services")]
+                if let Some(services) = ctx.get::<services::GuestServices>() {
+                    services.stop(&ctx).await;
+                }
                 shutdown_sessions(
                     ctx,
                     sessions,
@@ -1011,7 +1027,13 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         debug_assert!(slave.is_pid1());
     }
 
-    serve::serve(&bound, ctx, &slave);
+    serve::serve(&bound, ctx.clone(), &slave);
+    #[cfg(feature = "guest-services")]
+    if let Some(services) = ctx.get::<services::GuestServices>() {
+        foundation_core::valtron::block_on_future(async move {
+            services.stop(&ctx).await;
+        });
+    }
     // The listener loop ended. The children stop first, then the sessions and
     // the uploads of the slave: nothing stays behind.
     #[cfg(feature = "control")]

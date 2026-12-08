@@ -437,6 +437,13 @@ impl DoContainerClient {
         self
     }
 
+    /// The same client for the identifier of this sandbox's container.
+    #[must_use]
+    pub fn with_id(mut self, id: ContainerId) -> Self {
+        self.info.id = id;
+        self
+    }
+
     /// The same client with the deadline of a remote `Wait`.
     #[must_use]
     pub fn with_wait_timeout(mut self, value: Option<Duration>) -> Self {

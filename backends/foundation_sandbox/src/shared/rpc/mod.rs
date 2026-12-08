@@ -12,6 +12,7 @@
 /// server reads the generated procedure paths.
 pub mod container;
 
+pub mod guest_services;
 pub mod messages;
 pub mod sandbox;
 /// The slave service. The module is public so the server reads the generated
