@@ -610,6 +610,65 @@ fn resolve_root(
     }
 }
 
+fn resolve_kernel(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    source: Option<&crate::shared::spec::KernelSource>,
+) -> SandboxResult<Option<PathBuf>> {
+    use crate::shared::spec::{GuestArch, KernelSource};
+
+    let path = match source {
+        Some(KernelSource::Path(path)) => host.fs.canonicalize(path)?,
+        Some(KernelSource::Named(name)) => named_kernel(ctx, host, name)?,
+        None | Some(KernelSource::Default) => return Ok(None),
+    };
+    let header = host.fs.read(&path, 64)?;
+    let matches_format = match GuestArch::host() {
+        GuestArch::Aarch64 => header.get(56..60) == Some(b"ARM\x64"),
+        GuestArch::X86_64 => {
+            header.starts_with(b"\x7fELF\x02\x01") && header.get(18..20) == Some(&[62, 0])
+        }
+    };
+    if !matches_format {
+        return Err(SandboxError::InvalidSpec {
+            field: "kernel".to_string(),
+            reason: format!(
+                "{} is not a libkrun kernel for {}",
+                path.display(),
+                GuestArch::host().as_str()
+            ),
+        }
+        .into());
+    }
+    Ok(Some(path))
+}
+
+#[cfg(feature = "artifacts")]
+fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+    use crate::native::artifacts::{kernelfile::KernelDriver, ArtifactStore};
+    use crate::shared::spec::GuestArch;
+
+    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    store
+        .named_kernel(name, KernelDriver::Libkrun, GuestArch::host())?
+        .map(|(path, _)| path)
+        .ok_or_else(|| {
+            SandboxError::BinaryNotFound {
+                name: name.to_string(),
+            }
+            .into()
+        })
+}
+
+#[cfg(not(feature = "artifacts"))]
+fn named_kernel(_ctx: &Ctx, _host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+    Err(SandboxError::InvalidSpec {
+        field: "kernel".to_string(),
+        reason: format!("this build cannot resolve the named kernel {name}; give a file path"),
+    }
+    .into())
+}
+
 /// Resolves every file of one virtual machine and makes its run directory.
 fn prepare_plan(
     ctx: &Ctx,
@@ -618,6 +677,7 @@ fn prepare_plan(
     log_level: u32,
 ) -> SandboxResult<KrunPlan> {
     let host = SandboxHost::from_ctx(ctx)?;
+    let kernel = resolve_kernel(ctx, &host, spec.kernel.as_ref())?;
     let (user_root, disks, root, lock) = resolve_root(&host, spec)?;
     let runner = resolve_program(
         &host,
@@ -658,6 +718,7 @@ fn prepare_plan(
 
         let config = KrunRunnerConfig {
             libkrun_path: host.config.libkrun_path.clone(),
+            kernel,
             vcpus: spec.vcpus,
             memory_mib: spec.memory_mib,
             boot_root: boot_root.clone(),

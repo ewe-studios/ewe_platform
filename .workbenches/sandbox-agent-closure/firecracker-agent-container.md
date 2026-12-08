@@ -38,7 +38,7 @@ The Linux container builds the files. The native driver runs the two agent servi
 1. Run the local demo with libkrun on Apple Silicon. Use Docker for Linux builds and checks.
 2. Run a separate hosted Linux path with Firecracker and the same guest manifests and service checks.
 3. Use a Kernelfile to pin source, configuration, architecture, format, and a unique kernel release suffix.
-4. Build the Arm64 Linux `Image` for libkrun and the x86-64 Linux `vmlinux` for Firecracker.
+4. Build the Arm64 Linux `Image` and x86-64 Linux `vmlinux` for each driver.
 5. Use a Sandboxfile to install the architecture-specific guest program, agent service, Connect client, and certificates.
 6. Publish kernel and image digests with the build output. Verify both before boot.
 7. Launch through `agent_sandbox` and the public sandbox library. Select the built kernel and image explicitly.
@@ -49,7 +49,7 @@ The Linux container builds the files. The native driver runs the two agent servi
 ### Library changes
 
 - Fix [#1633](https://github.com/ewe-studios/ewe_platform/issues/1633). Libkrun currently ignores an explicit kernel.
-- Extend Kernelfile build and validation with a libkrun Arm64 target and raw Linux `Image` output.
+- Extend Kernelfile build and validation with four driver and architecture profiles. Arm64 produces a raw Linux `Image`.
 - Use one typed kernel selection for both drivers. Resolve the artifact once with its architecture, format, and digest.
 - Carry the resolved kernel through the libkrun launch configuration to the native runner.
 - Resolve the version-compatible `krun_set_kernel` symbol for explicit selection and check its result before guest entry.
@@ -123,3 +123,16 @@ And no guest is created.
 - Record the image marker and the verified host digests for each driver.
 - Record both guest and instance identifiers, the text event counts, and cleanup.
 - Report fixture and real provider results separately.
+
+## Required native boot matrix
+
+| Driver | Guest architecture | Kernel format | Runtime host |
+| --- | --- | --- | --- |
+| libkrun | Arm64 | Raw Linux Image | Native Apple Silicon |
+| libkrun | AMD64 (x86-64) | ELF vmlinux | Native Linux AMD64 |
+| Firecracker | Arm64 | Raw Linux Image | Linux Arm64 with KVM |
+| Firecracker | AMD64 (x86-64) | ELF vmlinux | Linux AMD64 with KVM |
+
+The tagged [libkrun loader](https://github.com/containers/libkrun/blob/v1.19.8/src/vmm/src/builder.rs) uses its raw branch on Arm64 and its ELF branch on AMD64.
+Run the kernel and image identity checks on each pair. Record unavailable runtime hosts as open checks.
+A cross-build alone does not verify a guest boot.

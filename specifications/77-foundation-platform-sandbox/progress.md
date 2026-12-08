@@ -1179,3 +1179,16 @@ Two Firecracker guests select the same checked image kernel by name.
 Both guests report Linux 6.1.155 and return distinct replies.
 The second service responds after the first guest stops.
 [Hosted build and boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)
+
+### 2026-12-08 — Two agent services with built kernels
+
+The owner approved the two-agent demonstration for libkrun and Firecracker.
+The supported build profiles cover AMD64 and Arm64 for both drivers.
+The demo files are in `examples/sandbox-agent-demo`. The acceptance plan is in
+`.workbenches/sandbox-agent-closure/firecracker-agent-container.md`.
+
+The Arm64 Ubuntu base builds in Kiri. A native agent service creates an
+instance through the OpenAI fixture and returns two text events and a final
+result. This diagnostic runs without a virtual machine.
+The native libkrun runtime and the Linux Kernel-based Virtual Machine (KVM)
+checks remain in progress. Linux Arm64 KVM access is unverified.

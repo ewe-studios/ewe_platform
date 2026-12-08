@@ -2382,3 +2382,17 @@ The boot job installs that executable before it builds the image with the named 
 The two guests select the cached kernel through the image manifest.
 Both guest records contain the digest from the checked kernel build.
 [Hosted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366/job/147147546112) · [Image build prerequisite](https://github.com/ewe-studios/ewe_platform/issues/1631)
+
+### 2026-12-08 — External kernels for libkrun and Firecracker
+
+The installed Arm64 libkrun 1.19.8 library exports `krun_set_kernel`. The
+tagged loader accepts raw Linux Image on Arm64 and Executable and Linkable
+Format (ELF) on AMD64. Firecracker uses its Portable Executable (PE) loader
+on Arm64. That Linux Image needs the Extensible Firmware Interface (EFI)
+stub. See [#1633](https://github.com/ewe-studios/ewe_platform/issues/1633).
+
+Libkrun's external-kernel call accepts an absent command line. The tagged
+implementation then retains `/init.krun` and the executable configuration.
+The running guest must report the selected release to prove this path.
+A build on the Mac bind mount produced missing Arm64 syscall definitions.
+The retry extracts and compiles on the Linux container file system.
