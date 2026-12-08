@@ -1,11 +1,16 @@
 ---
-status: draft
-approved: false
+status: approved
+approved: true
+approved-by: user
+approval-quote: "ok, approving research and stories, lets commit nad sign, then lets write the tests for the executable specification"
+session-id: 01a20c97-a390-7911-819a-b54cd6877fce
+approval-time: 2026-12-08T15:13:08.595Z
+content-sha256: a9ebcd1ef79771a7fefe791429ef60cde0419d2ab68189cc1c6f7849959ac5fb
 ---
 
 # Selection across child views
 
-Recovered from the owner discussion. Approval of this note is pending.
+Recovered from the owner discussion.
 
 Who owns the current image when the user selects a thumbnail and two parts of the gallery need the selection?
 

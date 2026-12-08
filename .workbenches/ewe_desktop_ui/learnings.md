@@ -45,5 +45,5 @@ The cookbook source shows how a root retains screens, how a view owns input, and
 The cookbook launch provides no measured zoom result. These records provide no acceptance results for the Foundation stories.
 
 The owner discussed the evidence and specified stable receiver names and explicit command targets.
-The prior session provides no explicit approval of the recovered note bodies.
-The feature links identify the notes as drafts.
+The original discussion did not approve the recovered notes. The owner approved the five notes and three stories in a later message.
+The approval check matches the owner message in the session archive. Executable acceptance evidence remains pending.

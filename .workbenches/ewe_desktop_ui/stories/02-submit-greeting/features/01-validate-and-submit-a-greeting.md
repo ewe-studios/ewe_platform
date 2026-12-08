@@ -109,4 +109,4 @@ No Rust acceptance source or target is registered. No scenario has executable ac
 
 ## Research
 
-- [View actions and form state](../research/01-view-actions-and-form-state.md) (draft)
+- [View actions and form state](../research/01-view-actions-and-form-state.md)

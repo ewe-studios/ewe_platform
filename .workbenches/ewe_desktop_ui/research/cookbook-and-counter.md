@@ -1,13 +1,18 @@
 ---
-status: draft
-approved: false
+status: approved
+approved: true
+approved-by: user
+approval-quote: "ok, approving research and stories, lets commit nad sign, then lets write the tests for the executable specification"
+session-id: 01a20c97-a390-7911-819a-b54cd6877fce
+approval-time: 2026-12-08T15:13:08.595Z
+content-sha256: 3f3c2c3ebe9959047547dbb626ec897f958f4d4e0da6c1da84434d668f653f3c
 ---
 
 # What the GPUI cookbook and counter taught us
 
 Which ideas from the Zed user interface framework (GPUI) counter and cookbook should guide the Ewe desktop work?
 
-This draft records the earlier exploration. Approval of this note is pending.
+This note records the earlier exploration.
 
 ## 1. A view can own its behavior
 

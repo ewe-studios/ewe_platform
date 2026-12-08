@@ -75,5 +75,5 @@ The executable specification is pending for the desktop scenario and for both ro
 
 ## Research
 
-- [Direct GPUI window evidence](../research/01-direct-gpui-window.md) (draft)
-- [Retained views and appearance](../research/02-retained-views-and-appearance.md) (draft)
+- [Direct GPUI window evidence](../research/01-direct-gpui-window.md)
+- [Retained views and appearance](../research/02-retained-views-and-appearance.md)

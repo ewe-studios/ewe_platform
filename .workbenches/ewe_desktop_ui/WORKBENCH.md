@@ -49,7 +49,7 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 
 ## Research
 
-- [What the GPUI cookbook and counter taught us](research/cookbook-and-counter.md) (draft)
+- [What the GPUI cookbook and counter taught us](research/cookbook-and-counter.md)
 
 ## Current focus
 

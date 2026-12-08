@@ -19,14 +19,15 @@ task-01
 - Recorded the story order for shared hello, server-backed greeting, and the server-backed image gallery.
 - Added a first-person context, concrete examples, and ordered events grouped by activity to each story.
 - Moved Gherkin scenarios into feature records. Each story links to its feature.
-- Recovered four draft GPUI research notes under the three stories. Each feature links to its related drafts.
+- Recovered four GPUI research notes under the three stories. Each feature links to its related notes.
+
+- The owner approved the five research notes and the three stories. Executable acceptance evidence remains pending.
 
 ## Next
 
 - Continue reviewing target conditions and trace the desktop entry points.
 - Map direct GPUI coverage on macOS, Linux, and Windows.
 - Confirm negative examples for hello and the gallery with the owner. Confirm the gallery rules for the first and last images.
-- Review the recovered drafts with the owner and obtain explicit approval for each note.
 - Register each feature's Rust acceptance source, Cargo package, and test target. Map each scenario to its test.
 - Obtain an independent syntax review when the feature documents and acceptance sources are ready.
 - Run the registered Rust acceptance tests after implementation.
@@ -34,7 +35,7 @@ task-01
 ## Blockers
 
 The three stories have feature records. They still need registered Rust acceptance tests and consumer demonstrations.
-This review does not record owner approval or a specification lock.
+The specification lock remains pending until the executable scenarios are ready.
 
 ## Last check report
 
@@ -53,4 +54,4 @@ A Rust test fixture passed with a matching registration.
 The same check rejected a wrong target, partial registration, missing source, and zero tests.
 
 The documentation check passed for 28 files with zero problems after the research recovery.
-The research approval check reports missing approval evidence for each draft.
+The approval check matches the owner message for all five notes and three stories.

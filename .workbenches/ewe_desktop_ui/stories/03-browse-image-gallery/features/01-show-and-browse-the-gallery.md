@@ -113,4 +113,4 @@ No Rust acceptance source or target is registered. No scenario has executable ac
 
 ## Research
 
-- [Selection across child views](../research/01-child-selection.md) (draft)
+- [Selection across child views](../research/01-child-selection.md)

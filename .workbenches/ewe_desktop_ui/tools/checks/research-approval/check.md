@@ -20,13 +20,13 @@ The claim that every research note was discussed with the owner and approved.
 ## Prerequisites
 
 - The note is a Markdown file under a `research/` directory.
-- The session transcript is available under the Claude project directory.
+- The original transcript is available in the Claude project directory or the Codex session archive.
 
 ## Required note metadata
 
 Choose a quote that states both approval and understanding.
 For example: "I understand this research and I approve it."
-The script checks the approval term. The coordinator checks that the quote also shows understanding.
+The script checks the approval term and the user role. The coordinator checks the scope of approval.
 
 ```yaml
 ---

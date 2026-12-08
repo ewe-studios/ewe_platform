@@ -1,3 +1,13 @@
+---
+status: approved
+approved: true
+approved-by: user
+approval-quote: "ok, approving research and stories, lets commit nad sign, then lets write the tests for the executable specification"
+session-id: 01a20c97-a390-7911-819a-b54cd6877fce
+approval-time: 2026-12-08T15:13:08.595Z
+content-sha256: 6863e089336aaae6cb6ade273e573f39518256b816b67e56a90043c0ba6af79d
+---
+
 # Render hello
 
 ## Context
