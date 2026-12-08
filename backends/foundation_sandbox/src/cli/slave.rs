@@ -77,6 +77,30 @@ pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
     Some(run_unpack_child(dest, options))
 }
 
+/// Parse and run the standalone Linux guest command.
+#[cfg(feature = "slave-cli")]
+#[must_use]
+pub fn run_standalone() -> i32 {
+    use clap::{CommandFactory as _, FromArgMatches as _};
+
+    let args: Vec<_> = std::env::args_os().take(4).collect();
+    if is_kernel_init(
+        args.first().and_then(|arg| arg.to_str()),
+        crate::native::slave::sys::getpid(),
+    ) {
+        return run_process(SlaveCli::parse_from(["/init"]));
+    }
+    if let Some(code) = unpack_child(&args) {
+        return code;
+    }
+
+    let matches = SlaveCli::command()
+        .name("agent-sandbox-slave")
+        .bin_name("agent-sandbox-slave")
+        .get_matches();
+    run_process(SlaveCli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit()))
+}
+
 /// Block child signals before a thread can start and run the slave.
 #[must_use]
 pub fn run_process(cli: SlaveCli) -> i32 {

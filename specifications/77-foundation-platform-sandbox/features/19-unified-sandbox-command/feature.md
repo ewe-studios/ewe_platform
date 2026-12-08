@@ -83,7 +83,7 @@ The host selects the driver. The guest agent serves commands after boot.
 
 ## Command contract
 
-1. Publish only `agent_sandbox`. Update existing callers to use its subcommands.
+1. Publish `agent_sandbox` as the operator command. Publish the Linux slave separately as described below.
 2. Define `install`, `slave`, `krun`, and `fc_net` in Clap alongside the existing host commands.
 3. Parse the role before starting worker threads. Help and argument errors must work without virtualization.
 4. For host commands that need Valtron, use `#[valtron]` and the same context for host services and the executor.
@@ -206,3 +206,55 @@ Scenario: An operator selects a release and repeats setup
 
 Test the published command, custom paths, each shell, and a failed runtime installation.
 Use isolated user directories. Record which hosts pass a real runtime installation.
+
+## Release the operator and guest executables
+
+Status: owner-approved.
+
+The operator installs `agent_sandbox` on each supported host.
+Every operator package uses the same Cargo feature profile and public command list.
+The library selects platform adapters and reports which operations the host supports.
+Unsupported local operations identify the required execution host.
+Existing installer and managed guest selection remain available.
+
+An operator who builds a Linux container can download `agent-sandbox-slave` separately.
+The release includes static AMD64 and Arm64 slave executables and their checksums.
+Both executables use the same release tag as the operator package.
+The slave uses the shared startup parser, signal setup, and unpack child.
+It supports image build file operations and declared guest services.
+It exposes no host install, deployment, image, or kernel command.
+
+A stable sandbox tag points to a commit on master.
+Its draft release contains the four operator archives, two guest executables, and installer.
+Each file has a SHA-256 checksum.
+The release becomes public after GitHub reports the expected digest for every file.
+A retry keeps matching uploads and completes the missing files.
+
+```gherkin
+Scenario: Inspect the operator package
+  Given a released host archive on Linux, macOS, or Windows
+  When the operator verifies the archive and requests command help
+  Then each host advertises the same public commands
+  And an unsupported local operation identifies its platform requirement
+
+Scenario: Use the standalone Linux slave
+  Given an AMD64 or Arm64 Linux container
+  When the operator verifies and starts the matching slave from that release
+  Then the slave serves the guest protocol and runs a command
+  And the slave exposes no host operator commands
+  And the guest libraries support image ADD and declared services
+
+Scenario: Run a program with the packaged Firecracker operator
+  Given the released Linux operator and an empty project directory
+  When the operator builds the Kernelfile and Sandboxfile
+  And the operator starts Firecracker with those files
+  Then the guest reports the kernel release from the Kernelfile
+  And the program prints its expected output
+
+Scenario: Resume a sandbox release
+  Given the stable tag and release build files
+  When an asset upload fails
+  Then the release stays a draft
+  When a retry verifies all asset digests
+  Then the release becomes public
+```

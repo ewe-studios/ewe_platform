@@ -10,6 +10,8 @@ mod info;
 mod input;
 mod lifecycle;
 mod network;
+#[cfg(feature = "slave-cli")]
+mod release;
 mod root;
 pub(crate) mod support;
 mod unpack;

@@ -24,20 +24,20 @@ use foundation_nativeapis::signal::{signal_task, SignalEvent, SignalKind};
 use futures::{FutureExt as _, StreamExt as _};
 
 use crate::cli::{parse_connect, parse_listen};
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 use crate::native::docker::api::DockerApi;
 use crate::native::host::local_manager;
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 use crate::native::images::build::executor::{BuildEvent, BuildProgress, ImageBuilder};
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 use crate::native::images::build::BuildOptions;
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 use crate::native::images::import::{
     ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportProgress,
 };
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 use crate::native::images::registry::{OciReference, RegistryAuth, RegistryOptions};
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 use crate::native::images::ImageStore;
 use crate::native::serve::{bind_control, serve_bound, ServeConfig, ServeError};
 use crate::shared::command::{Command, ExecEvent, ExitStatus, StdinMode};
@@ -107,7 +107,7 @@ pub enum SandboxCommand {
     #[cfg(feature = "images")]
     Image(ImageArgs),
     /// Build and register a Firecracker kernel on this host.
-    #[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+    #[cfg(feature = "artifacts-remote")]
     Kernel(KernelArgs),
 }
 
@@ -426,14 +426,14 @@ pub struct ImageBuildArgs {
 }
 
 /// The Firecracker kernel commands.
-#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+#[cfg(feature = "artifacts-remote")]
 #[derive(Debug, Args)]
 pub struct KernelArgs {
     #[command(subcommand)]
     command: KernelCommand,
 }
 
-#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+#[cfg(feature = "artifacts-remote")]
 #[derive(Debug, Subcommand)]
 enum KernelCommand {
     /// Build a Kernelfile and export or tag verified kernels.
@@ -459,7 +459,7 @@ enum KernelCommand {
     },
 }
 
-#[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+#[cfg(feature = "artifacts-remote")]
 fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
     use crate::native::artifacts::{
         kernelfile::{KernelBuildOptions, KernelTargets, PortableKernelBuildOptions},
@@ -574,7 +574,7 @@ pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         SandboxCommand::Doctor(args) => doctor_command(ctx, args),
         #[cfg(feature = "images")]
         SandboxCommand::Image(args) => image_command(ctx, args),
-        #[cfg(all(target_os = "linux", feature = "artifacts-remote"))]
+        #[cfg(feature = "artifacts-remote")]
         SandboxCommand::Kernel(args) => kernel_command(ctx, args),
     }
 }
@@ -914,7 +914,7 @@ fn state_name(state: crate::shared::control::SandboxState) -> &'static str {
 }
 
 /// `image`: import, list or remove a local sandbox image.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn image_command(ctx: Ctx, args: ImageArgs) -> i32 {
     match args.command {
         ImageCommand::Create(args) => image_create(&ctx, args),
@@ -926,14 +926,23 @@ fn image_command(ctx: Ctx, args: ImageArgs) -> i32 {
 }
 
 /// The image store of this host.
-#[cfg(feature = "images")]
+#[cfg(all(not(unix), feature = "images"))]
+fn image_command(_ctx: Ctx, _args: ImageArgs) -> i32 {
+    failure(
+        &crate::native::operator::LocalOperation::Image
+            .unavailable()
+            .into(),
+    )
+}
+
+#[cfg(all(unix, feature = "images"))]
 fn image_store(ctx: &Ctx) -> Result<ImageStore, i32> {
     let host = SandboxHost::from_ctx(ctx).map_err(|error| failure(&error))?;
     Ok(ImageStore::new(ctx.clone(), host))
 }
 
 /// `image create`: copy a directory into a new image.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn image_create(ctx: &Ctx, args: ImageCreateArgs) -> i32 {
     let store = match image_store(ctx) {
         Ok(store) => store,
@@ -954,7 +963,7 @@ fn image_create(ctx: &Ctx, args: ImageCreateArgs) -> i32 {
 }
 
 /// `image import`: one source becomes one sandbox image.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
     let source = match ImageSource::parse(&args.source) {
         Ok(source) => source,
@@ -1062,7 +1071,7 @@ fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
 /// The caller's `--username` and `--password-stdin` win over the Docker
 /// configuration file. The second value says whether the Docker configuration
 /// names a credential helper, which this command does not run.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn registry_auth(args: &ImageImportArgs, host: &str) -> Result<(Option<RegistryAuth>, bool), i32> {
     if let Some(username) = &args.username {
         if !args.password_stdin {
@@ -1084,7 +1093,7 @@ fn registry_auth(args: &ImageImportArgs, host: &str) -> Result<(Option<RegistryA
 }
 
 /// The password from standard input, without its line break.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn password_from_stdin() -> Result<Secret, i32> {
     let mut text = String::new();
     std::io::stdin()
@@ -1099,7 +1108,7 @@ fn password_from_stdin() -> Result<Secret, i32> {
 }
 
 /// The credentials of `host` from the Docker configuration file.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn docker_auth(host: &str) -> (Option<RegistryAuth>, bool) {
     let Some(path) = docker_config_path() else {
         return (None, false);
@@ -1114,7 +1123,7 @@ fn docker_auth(host: &str) -> (Option<RegistryAuth>, bool) {
 ///
 /// `DOCKER_CONFIG` wins over `$HOME/.docker`. This read is at the command-line
 /// boundary; the library never reads it (feature 15, section 4.5).
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn docker_config_path() -> Option<PathBuf> {
     if let Some(directory) = std::env::var_os("DOCKER_CONFIG") {
         return Some(PathBuf::from(directory).join("config.json"));
@@ -1123,7 +1132,7 @@ fn docker_config_path() -> Option<PathBuf> {
 }
 
 /// One `auths` entry of the Docker configuration file.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 #[derive(serde::Deserialize)]
 struct DockerConfigAuth {
     /// The base64 form of `user:password`.
@@ -1132,7 +1141,7 @@ struct DockerConfigAuth {
 }
 
 /// The part of the Docker configuration file that this command reads.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 #[derive(serde::Deserialize)]
 struct DockerConfigFile {
     /// The credentials, by registry key.
@@ -1151,7 +1160,7 @@ struct DockerConfigFile {
 /// It reads `auths.<host>.auth` only; it never runs a credential helper. The
 /// second value says whether the file names a helper, so the command can tell
 /// the user that it does not read one.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 #[must_use]
 pub fn docker_auth_from_config(text: &str, host: &str) -> (Option<RegistryAuth>, bool) {
     use base64::prelude::{Engine as _, BASE64_STANDARD};
@@ -1178,7 +1187,7 @@ pub fn docker_auth_from_config(text: &str, host: &str) -> (Option<RegistryAuth>,
 }
 
 /// The Docker configuration keys that name `host`.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn docker_host_keys(host: &str) -> Vec<String> {
     let mut keys = vec![
         host.to_string(),
@@ -1200,7 +1209,7 @@ fn docker_host_keys(host: &str) -> Vec<String> {
 }
 
 /// `image build`: one Sandboxfile becomes one image.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
     let file_path = args
         .file
@@ -1276,7 +1285,7 @@ fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
 }
 
 /// Reads a build file, within the configured size limit.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn read_build_file(path: &Path, max_bytes: u64) -> Result<String, i32> {
     let metadata = std::fs::metadata(path).map_err(|error| {
         eprintln!("agent_sandbox: {}: {error}", path.display());
@@ -1303,7 +1312,7 @@ fn read_build_file(path: &Path, max_bytes: u64) -> Result<String, i32> {
 ///
 /// It keeps the step prefix across output chunks, so one line of output has
 /// one prefix.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 #[derive(Default)]
 struct BuildPrinter {
     index: u32,
@@ -1311,7 +1320,7 @@ struct BuildPrinter {
     at_line_start: bool,
 }
 
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 impl BuildPrinter {
     /// Prints one progress value.
     fn progress(&mut self, progress: &BuildProgress) {
@@ -1374,7 +1383,7 @@ impl BuildPrinter {
 }
 
 /// `image list`: one line for each local image.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn image_list(ctx: &Ctx) -> i32 {
     let store = match image_store(ctx) {
         Ok(store) => store,
@@ -1397,7 +1406,7 @@ fn image_list(ctx: &Ctx) -> i32 {
 }
 
 /// `image rm`: remove one tag or key.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn image_remove(ctx: &Ctx, name: &str) -> i32 {
     let image = if is_image_key(name) {
         ImageRef::Key(name.to_string())
@@ -1415,7 +1424,7 @@ fn image_remove(ctx: &Ctx, name: &str) -> i32 {
 }
 
 /// The text of one import progress value.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn progress_text(progress: &ImportProgress) -> String {
     match progress {
         ImportProgress::Identifying => "identifying the image source".to_string(),
@@ -1430,7 +1439,7 @@ fn progress_text(progress: &ImportProgress) -> String {
 }
 
 /// The command-line text of one image reference.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn image_ref_text(image: &ImageRef) -> String {
     match image {
         ImageRef::Tag(tag) => tag.clone(),
@@ -1439,7 +1448,7 @@ fn image_ref_text(image: &ImageRef) -> String {
 }
 
 /// Parses a `--cmd` value: a JSON array of strings.
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn parse_cmd(value: Option<&str>) -> Result<Option<Vec<String>>, i32> {
     match value {
         None => Ok(None),
@@ -1454,7 +1463,7 @@ fn parse_cmd(value: Option<&str>) -> Result<Option<Vec<String>>, i32> {
 /// A local image is a tag or a 32-character key in the image store. A value
 /// that names no local image stays a Docker container image name, so the
 /// Docker driver of feature 10 keeps working (feature 13, section 6.5).
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef> {
     if !local {
         return None;
@@ -1470,7 +1479,7 @@ fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef
 }
 
 /// A build without the image feature has no local image.
-#[cfg(not(feature = "images"))]
+#[cfg(not(all(unix, feature = "images")))]
 fn local_image_reference(
     _ctx: &Ctx,
     _value: &str,
