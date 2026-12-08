@@ -31,6 +31,9 @@ The mesh bootstrap seed authenticates the shared bootstrap channel.
 A device-bound invitation still needs proof of the device key.
 A correct handshake can arrive from a different User Datagram Protocol (UDP) port.
 Use the verified packet to update that peer's stored address.
+A cookie reply does not authenticate its sender. Keep the stored address when the driver sends a cookie.
+The first macOS fixture reads the socket before it receives the datagram.
+The corrected fixture waits for the driver to read the datagram with a two-second limit.
 [WireGuard endpoint issue](https://github.com/ewe-studios/ewe_platform/issues/115)
 
 The old listener tries to delete its path after any failed connection.

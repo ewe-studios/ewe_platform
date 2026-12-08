@@ -37,7 +37,10 @@ Hosted package checks pass on all four targets. Named host driver selection awai
 - The host registry saves a verified identity and a credential reference.
   The first native command registers an authenticated Cloudflare endpoint.
   WireGuard enrollment and outside-network acceptance are pending.
-  An endpoint update now needs an authenticated tunnel packet.
+  The Linux and macOS tests move an existing peer to a new User Datagram Protocol (UDP) port.
+  A forged packet leaves the saved address unchanged. An authenticated keepalive can change it.
+  The corrected macOS fixture passes ten consecutive runs.
+  [Linux verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48182214759)
   [WireGuard endpoint issue](https://github.com/ewe-studios/ewe_platform/issues/115)
 - A saved route holds the host identity and sandbox identifier.
   The registry checks duplicate names and the route lookup checks the selected identity.
