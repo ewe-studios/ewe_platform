@@ -6,21 +6,26 @@ The [approved feature](features/01-display-shared-text.md) supplies two scenario
 ## Executable specification
 
 The following Rust excerpts show the proposed domain-specific language (DSL).
-Each call corresponds to one Gherkin step. The outline specification stores the target from its fixture. The web fixture sets `self.target` to web. The iOS fixture sets it to iOS.
+Each scenario creates a local `HelloDsl` that borrows the fixture's protocol driver.
+The DSL holds the observation for that scenario. Each step call corresponds to one Gherkin step.
+The outline fixture supplies its example row. Read the target before borrowing the driver.
 
 ```rust
 #[scenario]
-fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
-    self.hello.given_i_define_one_view_that_says("hello");
-    self.hello.when_i_open_it_on_desktop();
-    self.hello.then_i_see_in_the_window("hello");
+pub fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
+    let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
+    dsl.given_i_define_one_view_that_says("hello");
+    dsl.when_i_open_it_on_desktop();
+    dsl.then_i_see_in_the_window("hello");
 }
 
 #[scenario]
-fn open_the_same_view_on_web_and_ios(&mut self) {
-    self.hello.given_i_use_the_same_view_as_my_desktop_application();
-    self.hello.when_i_open_it_on(self.target);
-    self.hello.then_i_see_in_the_view("hello");
+pub fn open_the_same_view_on_web_and_ios(&mut self) {
+    let target = self.fixture.target();
+    let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
+    dsl.given_i_use_the_same_view_as_my_desktop_application();
+    dsl.when_i_open_it_on(target);
+    dsl.then_i_see_in_the_view("hello");
 }
 ```
 
