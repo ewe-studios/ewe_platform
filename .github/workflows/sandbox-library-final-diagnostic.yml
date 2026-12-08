@@ -1,0 +1,22 @@
+name: Sandbox native library boundary and framing
+on: [push]
+concurrency:
+  group: sandbox-library-final-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - run: cargo fmt --check -p foundation_netio -p foundation_sandbox
+      - run: cargo check --locked -p foundation_netio --all-targets
+      - run: cargo test --locked -p foundation_netio --test foundation_netio_tests http_exchange_task_tests
+      - run: cargo test --locked -p foundation_netio --test foundation_netio_tests compression
+      - run: cargo check --locked -p foundation_sandbox --no-default-features --features installer-runtime --all-targets
+      - run: |
+          cargo test --locked -p foundation_sandbox --no-default-features --features installer --test mod install::
+          cargo test --locked -p foundation_sandbox --no-default-features --features installer --test mod boundary::
