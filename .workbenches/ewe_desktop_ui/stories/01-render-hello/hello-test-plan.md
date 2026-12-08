@@ -1,4 +1,7 @@
-# Story 01 test plan for review
+# Story 01 test plan
+
+The owner approves implementation and places the executable specification in `backends/foundation_ui_native/tests/`.
+The native crate owns the test, fixtures, step language, and protocol drivers.
 
 One application author defines a Foundation view once. Opening that application shows `hello` on desktop, web, and iOS.
 The [approved feature](features/01-display-shared-text.md) supplies two scenarios and three cases.

@@ -47,7 +47,7 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 
 ## Current focus
 
-[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner reviews the test plan before implementation.
+[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner approves implementation in `foundation_ui_native`.
 
 ## Notes
 
