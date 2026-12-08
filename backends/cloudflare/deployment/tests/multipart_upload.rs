@@ -10,6 +10,7 @@ use std::net::TcpListener;
 use foundation_cloudflare_workers::workers::{
     worker_script_upload_worker_module_request, WorkerScriptUploadWorkerModuleArgs,
 };
+use foundation_context::Ctx;
 use foundation_core::valtron::{block_on_future, initialize_pool};
 use foundation_deployment::providers::common::{MultipartBody, MultipartPart};
 use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
@@ -43,6 +44,8 @@ fn worker_upload_carries_the_module_part() {
         };
         let module = b"export default { async fetch() {} };".to_vec();
         let body = MultipartBody::new()
+            .with_random_boundary(&Ctx::host())
+            .expect("generate the upload boundary")
             .with_part(
                 MultipartPart::new("metadata", br#"{"main_module":"index.js"}"#.to_vec())
                     .with_content_type("application/json"),

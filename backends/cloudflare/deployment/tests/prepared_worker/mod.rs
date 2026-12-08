@@ -177,7 +177,7 @@ fn prepared_bundle_creates_and_updates_only_the_named_worker() {
         .all(|request| !has_bytes(request, b"edge-control")));
     assert_ne!(multipart_start(&requests[1]), multipart_start(&requests[5]));
     for upload in [&requests[1], &requests[5]] {
-        assert!(multipart_start(upload).starts_with(b"--ewe-worker-"));
+        assert!(multipart_start(upload).starts_with(b"--ewe-"));
         let metadata = metadata(upload);
         assert_eq!(metadata["main_module"], ENTRY);
         assert_eq!(metadata["compatibility_date"], "2026-05-12");

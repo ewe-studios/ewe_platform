@@ -70,6 +70,10 @@ The two image choices keep the agent bindings and migration order.
 The sandbox-only plan names two classes and builds with the `entry` feature.
 The local runtime returns the expected JavaScript response and the WebAssembly result `42`.
 The Cloudflare crate passes all 52 tests.
+Each Worker upload gets a fresh multipart delimiter from the deployment context.
+The shared encoder and the direct Cloudflare upload checks pass on Linux.
+[Cloudflare upload checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48181372791)
+[Shared upload checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48182773697)
 The live deployment and container isolation checks remain pending.
 
 ## Cloudflare Worker crate boundaries

@@ -45,6 +45,11 @@ With container rollout disabled, the dry run includes the container name and cla
 Keep the migrations, routes, and secret references in the deployment plan.
 The prepared runtime bundle excludes source map files.
 
+A multipart upload sends named parts within one request. A delimiter separates the parts.
+Module data can contain a fixed delimiter value. Generate a fresh value for each upload.
+The direct Cloudflare upload methods use the context that the library caller supplies.
+[Multipart delimiter issue](https://github.com/ewe-studios/ewe_platform/issues/1690)
+
 ## Worker class relocation
 
 The Worker export names identify existing Durable Objects.
