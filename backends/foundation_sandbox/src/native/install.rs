@@ -10,86 +10,105 @@ use std::path::{Path, PathBuf};
 
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv};
 
-use crate::cli::install::InstallArgs;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-use crate::cli::install::InstallDriver;
+use crate::native::connect::ConnectAddr;
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::driver::HostReport;
 #[cfg(unix)]
 use crate::shared::host::SandboxHost;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use crate::shared::spec::GuestArch;
+use crate::shared::Secret;
 
 type InstallResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 pub use crate::shared::host::{managed_firecracker, managed_guest};
 
+/// The tool set to prepare on a local sandbox host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstallDriver {
+    /// Firecracker on Linux.
+    Firecracker,
+    /// Libkrun on Apple Silicon or Linux.
+    Krun,
+}
+
+/// Options for installing tools on the current host.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LocalInstall {
+    /// Driver to prepare. The default uses the current host.
+    pub driver: Option<InstallDriver>,
+    /// Inspect the current tools without installing them.
+    pub check: bool,
+    /// Include the tools for the Firecracker example.
+    pub demo: bool,
+}
+
+/// Install on the current host or check an existing execution host.
+#[derive(Debug)]
+pub enum InstallRequest {
+    /// Local driver preparation.
+    Local(LocalInstall),
+    /// Check a remote execution host.
+    Remote {
+        /// Address of the running control plane.
+        address: ConnectAddr,
+        /// Address text to include in the report.
+        label: String,
+        /// Optional control plane credential.
+        token: Option<Secret>,
+    },
+}
+
 /// Install local tools or report the capabilities of a remote execution host.
 ///
+/// The task context supplies the sandbox host and the output sink.
+///
 /// # Errors
-/// Returns an error if acquisition, verification or a required capability check fails.
-pub async fn run(task: &TaskContext, args: InstallArgs) -> InstallResult {
-    let remote = args
-        .remote
-        .connect
-        .clone()
-        .or_else(|| std::env::var("EWE_SANDBOX_CONNECT").ok());
-    if let Some(endpoint) = remote {
-        if args.driver.is_some() || args.demo {
-            return Err(failure(
-                "omit --driver and --demo when you check a remote execution host",
-            ));
+/// Returns an error if acquisition, verification or a capability check fails.
+pub async fn run(task: &TaskContext, request: InstallRequest) -> InstallResult {
+    match request {
+        InstallRequest::Remote {
+            address,
+            label,
+            token,
+        } => check_remote(task, address, &label, token).await,
+        InstallRequest::Local(args) => {
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            {
+                local(task, &args).await
+            }
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+            {
+                let _ = args;
+                Err(failure(format!(
+                    "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host. \
+                     On that host, start `agent_sandbox serve --listen tcp:<host>:<port> --token-file <file>`. \
+                     Then run `agent_sandbox install --connect tcp:<host>:<port> --token-file <file>` here.",
+                    std::env::consts::OS,
+                    std::env::consts::ARCH
+                )))
+            }
         }
-        return check_remote(task, args, &endpoint).await;
-    }
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    {
-        local(task, &args).await
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    {
-        Err(failure(format!(
-            "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host. \
-             On that host, start `agent_sandbox serve --listen tcp:<host>:<port> --token-file <file>`. \
-             Then run `agent_sandbox install --connect tcp:<host>:<port> --token-file <file>` here.",
-            std::env::consts::OS,
-            std::env::consts::ARCH
-        )))
     }
 }
 
-async fn check_remote(task: &TaskContext, args: InstallArgs, endpoint: &str) -> InstallResult {
-    use crate::shared::{host::SandboxHost, Secret};
-
+async fn check_remote(
+    task: &TaskContext,
+    address: ConnectAddr,
+    label: &str,
+    token: Option<Secret>,
+) -> InstallResult {
     let ctx = task.context();
-
     let mut client = SandboxRpcClient::connect(
         ctx.clone(),
-        crate::cli::parse_connect(endpoint).map_err(failure)?,
+        address,
         crate::shared::limits::SandboxLimits::default(),
     )?;
-    let token = if let Some(path) = args.remote.token_file {
-        let host = SandboxHost::from_ctx(ctx)?;
-        let bytes = host
-            .fs
-            .read(&path, host.config.artifact_limits.max_error_message)?;
-        let text = std::str::from_utf8(&bytes)?;
-        let first = text.lines().next().unwrap_or_default().trim();
-        if first.is_empty() {
-            return Err(failure("the token file is empty"));
-        }
-        Some(Secret::new(first))
-    } else {
-        std::env::var("EWE_SANDBOX_TOKEN")
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-            .map(|value| Secret::new(value.trim()))
-    };
     if let Some(token) = token {
         client = client.with_token(token);
     }
     let reports = client.probe().await?;
-    message(task, format!("Execution host {endpoint}")).await?;
+    message(task, format!("Execution host {label}")).await?;
     let mut usable = false;
     for report in &reports {
         usable |= report.usable;
@@ -104,7 +123,7 @@ async fn check_remote(task: &TaskContext, args: InstallArgs, endpoint: &str) -> 
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-async fn local(task: &TaskContext, args: &InstallArgs) -> InstallResult {
+async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     use crate::shared::driver::SandboxDriver;
     use std::sync::Arc;
 
