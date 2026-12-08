@@ -1,6 +1,6 @@
 # Register and pair a host
 
-**Status:** Proposed.
+**Status:** Approved for implementation. Acceptance is pending.
 
 ## Contract
 

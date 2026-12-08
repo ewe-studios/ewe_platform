@@ -1,6 +1,6 @@
 # Route commands to the intended sandbox
 
-**Status:** Proposed.
+**Status:** Approved for implementation. Acceptance is pending.
 
 ## Contract
 

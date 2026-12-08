@@ -1,6 +1,6 @@
 # Named sandbox hosts and project deployment
 
-**Status:** Proposed for review. This document specifies future commands. Implementation approval and runtime verification are pending.
+**Status:** Approved for implementation. Runtime acceptance is pending.
 
 ## Terms
 
@@ -85,7 +85,7 @@ Repeat the service request using a built guest disk and explicit kernel.
 Record the actual host, driver, architecture, artifact digest, and returned response.
 Check name collisions and incompatible workloads before sending commands or artifact bytes.
 
-## Decisions for review
+## Decisions to record during delivery
 
 - Choose release naming and migration for the operator, standalone slave, installer, and existing scripts.
 - Choose the invitation format, expiry default, and device-key or address restriction syntax.

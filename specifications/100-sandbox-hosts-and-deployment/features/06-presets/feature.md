@@ -1,6 +1,6 @@
 # Deploy agent_rpc with the ordinary deployment path
 
-**Status:** Proposed.
+**Status:** Approved for implementation. Acceptance is pending.
 
 ## Contract
 

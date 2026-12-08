@@ -1,13 +1,24 @@
 # Progress
 
-Seven proposed feature records describe the discussed workflows. Review the open decisions before implementation.
-The new command examples are acceptance targets. No new runtime acceptance result is recorded here.
+## Approval and assignment
 
-The owner confirms local host semantics, a Sandboxfile for each workload, and separate Worker and container targets.
-The proposal adds GitHub base images and a manifest-driven address updater.
+The owner approves implementation of all seven features on December 9, 2026.
+The assigned worker owns implementation, verification, and delivery on branch
+`spec/100-sandbox-hosts-and-deployment`.
+The draft pull request targets `docs/sandbox-operator-guide` (pull request #1617).
 
-The reporter plan covers Cloudflare and an authenticated web endpoint. The deployment examples specify host planning before transfer.
+## Delivery
 
-The Worker recipe proposes a pinned Wrangler selector and two live response checks. The bundle adapter remains unimplemented.
+| Feature | State | First required evidence |
+| --- | --- | --- |
+| 01 Operator and target | Assigned | Install the release and select the default or explicit driver. |
+| 02 Host registration | Assigned | Pair a device and reconnect from a second network. |
+| 03 Named routing | Assigned | Resolve a saved name and reject an ambiguous name. |
+| 04 Project deployment | Assigned | Start a Python service and verify the selected guest kernel. |
+| 05 Cloud hosts | Assigned | Deploy the native and Wrangler Worker examples and verify container isolation. |
+| 06 Presets | Assigned | Deploy the agent service and receive a streamed response. |
+| 07 Address reporter | Assigned | Report a change, retry a failure, and use both destinations. |
 
-The Worker target has two proposed selectors. One pins the Ewe deployment crate. The other pins Wrangler.
+Start with the operator and host registry, then add named routing.
+Continue with host planning, verified artifact transfer, cloud deployment, presets, and address reporting.
+Verify the end-to-end cases on the named hosts before recording runtime acceptance.

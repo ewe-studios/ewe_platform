@@ -1,6 +1,6 @@
 # Register a cloud control plane
 
-**Status:** Proposed.
+**Status:** Approved for implementation. Acceptance is pending.
 
 ## Contract
 

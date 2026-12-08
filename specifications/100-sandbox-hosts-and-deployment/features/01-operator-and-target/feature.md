@@ -1,6 +1,6 @@
 # Install the operator and select a target
 
-**Status:** Proposed.
+**Status:** Approved for implementation. Acceptance is pending.
 
 ## Contract
 

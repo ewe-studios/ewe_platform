@@ -14,6 +14,12 @@ When I travel, I can still reach both through my paired device identity.
 - “cloudflare is just another host and not a special subcommand”
 - “agent-rpc is just a deployment agent_sandbox comes with”
 
+## Delivery
+
+The owner approves implementation of this story on December 9, 2026.
+The assigned worker owns all seven features in specification 100.
+[Track implementation and verification](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md).
+
 ## Activities
 
 Install the operator, register a control plane, select a driver, deploy an artifact, and reach the service.
