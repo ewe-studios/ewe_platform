@@ -20,6 +20,8 @@ workers_dev = true
 command = "worker-build --release"
 
 [vars]
+# Best-effort placement for each new sandbox Durable Object.
+SANDBOX_DURABLE_OBJECT_LOCATION_HINT = "apac-se"
 # The most sandboxes, and so the most tabs, that the page creates.
 MAX_SANDBOXES = "6"
 # The idle timeout of one sandbox, in seconds. Default 480: below the 10-minute

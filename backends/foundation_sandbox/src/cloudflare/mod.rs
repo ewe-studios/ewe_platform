@@ -21,6 +21,33 @@ use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::{BoxByteStream, BoxFuture};
 
+/// Look up a named sandbox object with the deployment's optional placement hint.
+///
+/// Cloudflare uses the hint only for the first lookup of this name.
+///
+/// # Errors
+/// Returns an error for an invalid hint or a failed object lookup.
+pub fn sandbox_object_stub(
+    env: &worker::Env,
+    binding: &str,
+    name: &str,
+) -> worker::Result<worker::Stub> {
+    use crate::project_deploy::{DurableObjectLocationHint, DURABLE_OBJECT_LOCATION_HINT_BINDING};
+
+    let namespace = env.durable_object(binding)?;
+    let key = JsValue::from(DURABLE_OBJECT_LOCATION_HINT_BINDING);
+    let value = worker::js_sys::Reflect::get(env.as_ref(), &key)?;
+    if value.is_undefined() {
+        return namespace.get_by_name(name);
+    }
+    let hint = value
+        .as_string()
+        .ok_or_else(|| worker::Error::RustError("the sandbox location hint must be text".into()))?
+        .parse::<DurableObjectLocationHint>()
+        .map_err(|error| worker::Error::RustError(error.to_string()))?;
+    namespace.get_by_name_with_location_hint(name, hint.as_str())
+}
+
 /// The record writer of a Worker Durable Object.
 ///
 /// It queues the record writes of the create task. The Durable Object flushes it

@@ -9,7 +9,7 @@ use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult
 
 use crate::project_deploy::{
     setup_project, DeploymentDefinition, DeploymentKey, DeploymentRegistry, DeploymentUpdate,
-    FileRegistry,
+    DurableObjectLocationHint, FileRegistry,
 };
 
 #[derive(Debug, Args)]
@@ -56,6 +56,9 @@ pub(super) enum ProjectCommand {
         /// Project plan reference to store in the definition.
         #[arg(long, default_value = "src/tasks/deploy.rs")]
         plan_ref: String,
+        /// Cloudflare location hint for new sandbox objects.
+        #[arg(long)]
+        durable_object_location_hint: Option<DurableObjectLocationHint>,
     },
     /// List the deployments registered for a project.
     List {
@@ -66,7 +69,7 @@ pub(super) enum ProjectCommand {
     Show(NamedDeployment),
     /// Print the verified address of the selected control plane.
     Address(NamedDeployment),
-    /// Replace the project plan reference if the revision still matches.
+    /// Update the project definition if the revision still matches.
     Update {
         #[command(flatten)]
         deployment: NamedDeployment,
@@ -74,8 +77,14 @@ pub(super) enum ProjectCommand {
         #[arg(long)]
         revision: u64,
         /// New project plan reference.
+        #[arg(long, required_unless_present_any = ["durable_object_location_hint", "clear_durable_object_location_hint"])]
+        plan_ref: Option<String>,
+        /// Cloudflare location hint for new sandbox objects.
+        #[arg(long, conflicts_with = "clear_durable_object_location_hint")]
+        durable_object_location_hint: Option<DurableObjectLocationHint>,
+        /// Clear the location hint.
         #[arg(long)]
-        plan_ref: String,
+        clear_durable_object_location_hint: bool,
     },
 }
 
@@ -108,6 +117,7 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
             worker,
             container,
             plan_ref,
+            durable_object_location_hint,
         } => {
             let (registry, key) = named_registry(task.context(), &deployment)?;
             let worker_name = worker.unwrap_or_else(|| format!("{}-{}", key.project(), key.name()));
@@ -119,6 +129,7 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
                     worker_name,
                     container_name,
                     plan_ref,
+                    durable_object_location_hint,
                 })
                 .await
                 .map_err(TaskError::operation)?;
@@ -149,6 +160,8 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
             deployment,
             revision,
             plan_ref,
+            durable_object_location_hint,
+            clear_durable_object_location_hint,
         } => {
             let (registry, key) = named_registry(task.context(), &deployment)?;
             let mut definition = registry
@@ -156,7 +169,12 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
                 .await
                 .map_err(TaskError::operation)?
                 .definition;
-            definition.plan_ref = plan_ref;
+            if let Some(plan_ref) = plan_ref {
+                definition.plan_ref = plan_ref;
+            }
+            if clear_durable_object_location_hint || durable_object_location_hint.is_some() {
+                definition.durable_object_location_hint = durable_object_location_hint;
+            }
             let record = registry
                 .compare_update(&key, revision, DeploymentUpdate::Definition(definition))
                 .await

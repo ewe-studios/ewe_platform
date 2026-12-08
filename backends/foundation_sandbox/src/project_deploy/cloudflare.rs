@@ -5,15 +5,15 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
-    CloudflareDeployer, ContainerImage, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
-    SecretStore,
+    Binding, CloudflareDeployer, ContainerImage, DeployError, DeploymentPlan,
+    FoundationCloudflareDeployer, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_netio::DynNetClient;
 
 use super::{
     DeploymentDefinition, PartialProviderResources, ProjectDeploymentProvider, ProviderFailure,
-    ProviderResources, VerifiedDeployment,
+    ProviderResources, VerifiedDeployment, DURABLE_OBJECT_LOCATION_HINT_BINDING,
 };
 use crate::native::deploy::{
     cloudflare_project_host, valid_token, verify_control_plane_address, CloudflareAccount,
@@ -59,7 +59,7 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
         &self,
         ctx: &Ctx,
         definition: &DeploymentDefinition,
-        plan: DeploymentPlan,
+        mut plan: DeploymentPlan,
         credential: CloudflareRegistryCredentials,
     ) -> Result<VerifiedDeployment, ProviderFailure> {
         let failure = || ProviderFailure {
@@ -74,6 +74,14 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
             || !valid_token(&credential.control_token)
         {
             return Err(failure());
+        }
+        if let Some(hint) = definition.durable_object_location_hint {
+            plan.bindings
+                .retain(|binding| binding.name() != DURABLE_OBJECT_LOCATION_HINT_BINDING);
+            plan.bindings.push(Binding::PlainText {
+                name: DURABLE_OBJECT_LOCATION_HINT_BINDING.into(),
+                value: hint.as_str().into(),
+            });
         }
         foundation_deployment_cloudflare::deploy::plan::validate(&plan).map_err(|_| failure())?;
         let route = plan.routes.first().map(|route| route.worker_address());

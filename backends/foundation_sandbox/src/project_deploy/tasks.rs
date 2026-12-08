@@ -22,8 +22,8 @@ pub use foundation_tasks::{TaskError, TaskSet};
 
 use super::{
     CloudflareRegistryCredentials, CloudflareRegistryProvider, DeploymentCredentials,
-    DeploymentDefinition, DeploymentKey, DeploymentRegistry, FileRegistry, ProjectDeploymentError,
-    ProjectDeploymentService,
+    DeploymentDefinition, DeploymentKey, DeploymentRegistry, DeploymentUpdate,
+    DurableObjectLocationHint, FileRegistry, ProjectDeploymentError, ProjectDeploymentService,
 };
 use crate::shared::{limits::SandboxLimits, Secret};
 
@@ -100,6 +100,9 @@ struct DeployArgs {
     /// Private file that holds the control plane bearer token.
     #[arg(long)]
     token_file: PathBuf,
+    /// Store the placement hint on the selected deployment.
+    #[arg(long)]
+    durable_object_location_hint: Option<DurableObjectLocationHint>,
 }
 
 async fn deploy<F>(task: TaskContext, project: &str, args: DeployArgs, plan: &F) -> TaskResult
@@ -114,7 +117,21 @@ where
         .map_err(|_| TaskError::operation(std::io::Error::other("open the project root")))?;
     let registry =
         FileRegistry::new(task.context(), project, root).map_err(TaskError::operation)?;
-    let record = registry.read(&key).await.map_err(TaskError::operation)?;
+    let mut record = registry.read(&key).await.map_err(TaskError::operation)?;
+    if let Some(hint) = args.durable_object_location_hint {
+        if record.definition.durable_object_location_hint != Some(hint) {
+            let mut definition = record.definition.clone();
+            definition.durable_object_location_hint = Some(hint);
+            record = registry
+                .compare_update(
+                    &key,
+                    record.revision,
+                    DeploymentUpdate::Definition(definition),
+                )
+                .await
+                .map_err(TaskError::operation)?;
+        }
+    }
     let plan = plan(ProjectPlanInputs {
         definition: &record.definition,
         worker_main: args.project_root.join(args.worker_main),

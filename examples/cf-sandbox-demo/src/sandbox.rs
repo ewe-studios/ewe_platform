@@ -565,11 +565,13 @@ pub(crate) async fn forward(
     sandbox_id: Option<&SandboxId>,
     framed: bool,
 ) -> Result<Response, String> {
-    let stub = env
-        .durable_object(binding)
-        .map_err(|error| format!("the {binding} binding: {error}"))?
-        .get_by_name(name)
-        .map_err(|error| format!("the {name} Durable Object: {error}"))?;
+    let stub = if binding == SANDBOX_BINDING {
+        foundation_sandbox::cloudflare::sandbox_object_stub(env, binding, name)
+    } else {
+        env.durable_object(binding)
+            .and_then(|namespace| namespace.get_by_name(name))
+    }
+    .map_err(|error| format!("the {name} Durable Object: {error}"))?;
     let headers = worker::Headers::new();
     headers
         .set("content-type", content_type)

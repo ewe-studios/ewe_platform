@@ -126,3 +126,46 @@ Scenario: Two callers update the same revision
 4. Test missing records, duplicate names, interrupted writes, unsafe names, secret exclusion, and concurrent deployment attempts.
 5. Verify project isolation with two live preview deployments and record cleanup for both.
 6. Record the exact tested revision and verification results before marking this feature complete.
+
+## Deployment setting for sandbox Durable Object placement
+
+Status: owner-approved for implementation.
+
+A project can request a region for each new sandbox Durable Object.
+Cloudflare considers the hint on the first lookup. Cloudflare selects the container location separately.
+
+```toml
+# Optional field in deployment.toml
+durable_object_location_hint = "apac-se"
+```
+
+- Add an optional typed field to the public deployment definition in `foundation_sandbox`.
+- Accept the documented Cloudflare hints. Reject unknown values before provider changes.
+- Preserve definitions without this field in both the file registry and the database registry.
+- Let the generated task and the command register or update this field for a named deployment.
+- Pass the configured value to the Worker through a deployment binding.
+- Share the sandbox lookup helper between the authenticated Worker and the interactive demo.
+- Apply the hint on the first lookup for each new sandbox. Preserve the existing instance name for later calls.
+- Configure the sandbox demo example with `apac-se`. Leave the library default unset.
+
+```gherkin
+Scenario: A project requests a Southeast Asia location for new sandbox objects
+  Given a deployment definition with durable_object_location_hint set to "apac-se"
+  When the project deploys its Worker
+  Then the Worker receives "apac-se" from its deployment configuration
+  And both creation paths pass that hint on the first sandbox object lookup
+
+Scenario: Existing deployments keep their current behavior
+  Given a stored definition without a location hint
+  When the project deploys and creates a sandbox
+  Then the Worker uses the default object lookup
+  And existing sandbox identifiers still reach their original objects
+
+Scenario: A project supplies an unsupported location
+  When the owner sets an unknown hint
+  Then validation reports the invalid value before deployment
+```
+
+Test both registry formats, task arguments, provider bindings, and runtime lookup options.
+Verify a live preview can create and use a sandbox with the hint.
+Record the configured hint separately from any observed container location.
