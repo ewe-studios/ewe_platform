@@ -1,0 +1,65 @@
+# Story 01 test plan for review
+
+One application author defines a Foundation view once. Opening that application shows `hello` on desktop, web, and iOS.
+The [approved feature](features/01-display-shared-text.md) supplies two scenarios and three cases.
+
+## Executable specification
+
+The following Rust excerpts show the proposed domain-specific language (DSL).
+Each call corresponds to one Gherkin step. The outline specification stores the target from its fixture. The web fixture sets `self.target` to web. The iOS fixture sets it to iOS.
+
+```rust
+#[scenario]
+fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
+    self.hello.given_i_define_one_view_that_says("hello");
+    self.hello.when_i_open_it_on_desktop();
+    self.hello.then_i_see_in_the_window("hello");
+}
+
+#[scenario]
+fn open_the_same_view_on_web_and_ios(&mut self) {
+    self.hello.given_i_use_the_same_view_as_my_desktop_application();
+    self.hello.when_i_open_it_on(self.target);
+    self.hello.then_i_see_in_the_view("hello");
+}
+```
+
+Register the first scenario with the desktop fixture.
+Register the same outline body twice, once with the web fixture and once with the iOS fixture.
+Keep the body independent of the driver type. Give each scenario its own specification block and generated registration macro.
+The proposed fixture registrations use the existing `ewe_specs` fixture form:
+
+```rust
+desktop_hello_tests!(desktop, DesktopHelloFixture);
+shared_hello_tests!(web, BrowserHelloFixture);
+shared_hello_tests!(ios, IosHelloFixture);
+```
+
+Cargo must list `desktop::open_the_shared_view_in_a_real_desktop_window`, `web::open_the_same_view_on_web_and_ios`, and `ios::open_the_same_view_on_web_and_ios`.
+The parity check must accept the shared method name and require both full names for the outline.
+
+## Fixture and driver responsibilities
+
+- The consumer fixture defines one Rust view with the framework's text element. Each host opens that same definition through the application's registered action.
+- The Given step establishes the shared fixture. Check its source and entry point across the three builds. For a separate origin check, change only the shared text in an isolated fixture copy. Rebuild all three hosts. Each must display the changed text. Run the approved scenarios against the original fixture.
+- The When step opens the application through the selected protocol driver and retains the observation of that opening.
+- The Then step checks the visible text in the receiving view or window. The DSL owns the expected text.
+- The driver opens the host, waits for its first rendered view, and reads its output. It must report absent or incorrect text.
+
+## Implementation context and acceptance evidence
+
+The proposed platform wrapper selects the presentation for the receiving platform. It returns a typed view to the existing action.
+The action sends that view through its receiver using `full_view`. The desktop renderer belongs in `foundation_ui_native`.
+The Hello fixture can use the default shared presentation on all three platforms. [Existing action](../../../../backends/foundation_ui_project/templates/mobile-rust/src/lib.rs#L18) · [Full-view placement](../../../../backends/foundation_ui_runtime/src/view/render.rs#L214)
+
+| Case | Required observation |
+| --- | --- |
+| Desktop | Open the consumer in a real GPUI window. Read the displayed text from the window and capture its rendered content. GPUI is Zed's Rust user interface framework. |
+| Web | Open the consumer with `foundation_browser`. Use a locator to check that the text is visible and reads exactly `hello`. |
+| iOS | Launch the consumer on the simulator. Use the existing Apple application test interface to read the visible text. |
+
+Check the Foundation text operation at the framework boundary as supporting evidence. Preserve the three real host observations as the story result.
+An empty window, an inaccessible host, or a view that displays different text cannot pass.
+Record the test name, host, and result for each case. Record any host that cannot run.
+
+[Host research](../../tasks/02-research-rendering-and-input/observations.md) · [Browser fixture](../../../../examples/ui_todo/tests/support/browser_server.rs#L15) · [iOS test](../../../../examples/ui_todo/ios/todo_server/UITests/TodoTests.swift#L275)
