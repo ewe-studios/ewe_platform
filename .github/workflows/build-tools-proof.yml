@@ -1,0 +1,34 @@
+name: Verify exact sandbox build tools option
+on: [push]
+concurrency:
+  group: sandbox-build-tools-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          fetch-depth: 2
+      - run: |
+          git checkout --detach HEAD^
+          git log -1 --format=%H
+          test -z "$(git status --porcelain)"
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - run: |
+          cargo fmt -p foundation_sandbox --check
+          cargo check --locked -p foundation_sandbox --all-targets --features installer
+          cargo test --locked -p foundation_sandbox --features installer --test mod install::
+          cargo test --locked -p foundation_sandbox --features installer --test mod cli::entry::help_describes_the_installer -- --exact
+          cargo build --locked -p foundation_sandbox --features installer --bin agent_sandbox
+          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
+          "$target/debug/agent_sandbox" install --help | tee "$RUNNER_TEMP/help"
+          grep -F -- '--build-tools' "$RUNNER_TEMP/help"
+          grep -F -- 'AMD64 Ubuntu Firecracker build tools' "$RUNNER_TEMP/help"
+          ! grep -F -- '--demo' "$RUNNER_TEMP/help"
+          if "$target/debug/agent_sandbox" install --demo >"$RUNNER_TEMP/old" 2>&1; then exit 1; fi
+          grep -F -- "unexpected argument '--demo'" "$RUNNER_TEMP/old"
+          if "$target/debug/agent_sandbox" install --driver krun --check --build-tools >"$RUNNER_TEMP/krun" 2>&1; then exit 1; fi
+          grep -F 'Firecracker build tools require AMD64 Linux' "$RUNNER_TEMP/krun"
