@@ -902,12 +902,12 @@ fn list_command(ctx: Ctx, args: ConnectArgs, limits: SandboxLimits) -> i32 {
     match block_on_future(async move { lister.list().await }) {
         Ok(sandboxes) => {
             for sandbox in sandboxes {
-                println!(
-                    "{} {} {}",
-                    sandbox.id,
-                    sandbox.driver,
-                    state_name(sandbox.state)
-                );
+                let state = state_name(sandbox.state);
+                if let Some(name) = sandbox.slave.and_then(|slave| slave.name) {
+                    println!("{} {} {state} name={name}", sandbox.id, sandbox.driver);
+                } else {
+                    println!("{} {} {state}", sandbox.id, sandbox.driver);
+                }
             }
             0
         }

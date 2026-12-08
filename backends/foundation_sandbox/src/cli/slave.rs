@@ -142,14 +142,6 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         }
     };
     if let (Some(name), Some(path)) = (cli.name, cli.token_file) {
-        if !matches!(&address, ListenAddr::Unix { .. })
-            && !matches!(&address, ListenAddr::Tcp { addr } if addr.ip().is_loopback())
-        {
-            eprintln!(
-                "agent_sandbox slave: a named slave needs a Unix socket or loopback listener"
-            );
-            return 64;
-        }
         match crate::native::slave::SlaveIdentity::from_file(
             &crate::native::host::NativeFs,
             name,

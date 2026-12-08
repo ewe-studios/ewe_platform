@@ -1,8 +1,32 @@
 //! Named slave routing with real Linux command processes.
 
-use std::path::Path;
+use std::os::unix::fs::DirBuilderExt as _;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
+
+struct TestDirectory(PathBuf);
+
+impl TestDirectory {
+    fn new() -> Self {
+        let base = Path::new("/tmp");
+        for sequence in 0..100 {
+            let path = base.join(format!("ewe-n-{}-{sequence}", std::process::id()));
+            match std::fs::DirBuilder::new().mode(0o700).create(&path) {
+                Ok(()) => return Self(path),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => panic!("create the host slave fixture: {error}"),
+            }
+        }
+        panic!("no directory is available for the host slave test");
+    }
+}
+
+impl Drop for TestDirectory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
 
 struct Service(Child);
 
@@ -103,11 +127,8 @@ fn parent_pid(socket: &Path, name: &str) -> u32 {
 /// WHAT: Route to two named external processes, reject impersonation, and clean owned state.
 #[test]
 fn named_linux_slaves_use_exact_routes_and_ownership() {
-    let dir = tempfile::Builder::new()
-        .prefix("ewe-n-")
-        .tempdir_in("/tmp")
-        .expect("a short local directory");
-    let root = dir.path();
+    let dir = TestDirectory::new();
+    let root = &dir.0;
     let a_socket = root.join("a.sock");
     let b_socket = root.join("b.sock");
     let c_socket = root.join("c.sock");
@@ -146,6 +167,10 @@ fn named_linux_slaves_use_exact_routes_and_ownership() {
     );
     assert_eq!(parent_pid(&c_socket, "builder"), a.0.id());
     assert_eq!(parent_pid(&c_socket, "runner"), b.0.id());
+    let discover = text(call(&c_socket, &["list"]));
+    assert!(discover.lines().any(|row| row.ends_with("name=builder")));
+    assert!(discover.lines().any(|row| row.ends_with("name=runner")));
+
     let create = ["create", "--driver", "host", "--name", "builder"];
     assert!(!call(&c_socket, &create).status.success());
 
@@ -175,6 +200,50 @@ fn named_linux_slaves_use_exact_routes_and_ownership() {
     );
     text(call(&c_socket, &["stop", "--require-clean", id.as_str()]));
     assert!(!state.join("host-slaves").join(&id).exists());
+    // SAFETY: Signal zero checks a process identifier and sends no signal.
+    assert_eq!(
+        unsafe { libc::kill(i32::try_from(managed_pid).unwrap(), 0) },
+        -1
+    );
+
+    let contenders = std::thread::scope(|scope| {
+        let request = || call(&c_socket, &["create", "--driver", "host", "--name", "race"]);
+        let first = scope.spawn(request);
+        let second = scope.spawn(request);
+        [first.join().unwrap(), second.join().unwrap()]
+    });
+    assert_eq!(
+        contenders
+            .iter()
+            .filter(|result| result.status.success())
+            .count(),
+        1
+    );
+    let winner = contenders
+        .into_iter()
+        .find(|result| result.status.success())
+        .unwrap();
+    let winner = text(winner);
+    text(call(&c_socket, &["stop", "--require-clean", &winner]));
+
+    let failed = call(
+        &c_socket,
+        &[
+            "create",
+            "--driver",
+            "host",
+            "--name",
+            "retryable",
+            "--workdir",
+            "/proc/1/ewe-sandbox-inaccessible",
+        ],
+    );
+    assert!(!failed.status.success());
+    let recovered = text(call(
+        &c_socket,
+        &["create", "--driver", "host", "--name", "retryable"],
+    ));
+    text(call(&c_socket, &["stop", "--require-clean", &recovered]));
 
     a.stop();
     let mut impostor = slave(&a_socket, "impostor", &key_a);

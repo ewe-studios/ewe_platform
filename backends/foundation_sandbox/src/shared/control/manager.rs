@@ -851,8 +851,9 @@ impl SandboxManager {
             state.client = Some(client);
             state.slave = Some(info);
         }
-        self.inner.insert_new(Arc::new(record))?;
-        self.get(id).await
+        let record = Arc::new(record);
+        self.inner.insert_new(Arc::clone(&record))?;
+        Ok(handle_record(Arc::clone(&self.inner), record))
     }
 }
 
@@ -874,6 +875,20 @@ impl Drop for SandboxManager {
             }
         }
     }
+}
+
+fn handle_record(
+    inner: Arc<Inner>,
+    record: Arc<SandboxRecord>,
+) -> crate::shared::control::SandboxHandle {
+    let id = record.id.clone();
+    let ops = crate::shared::control::LocalSandboxOps::new(
+        Arc::clone(&inner),
+        record,
+        inner.ctx.clone(),
+        inner.config.limits.clone(),
+    );
+    crate::shared::control::SandboxHandle::new(id, Arc::new(ops))
 }
 
 impl SandboxProvider for SandboxManager {
@@ -927,14 +942,7 @@ impl SandboxProvider for SandboxManager {
                     .ok_or(SandboxError::SlaveHandshake)?;
                 prepare_external_slave(&record, &client).await?;
             }
-            let ops: Arc<dyn crate::shared::control::SandboxOps> =
-                Arc::new(crate::shared::control::LocalSandboxOps::new(
-                    Arc::clone(&inner),
-                    record,
-                    inner.ctx.clone(),
-                    inner.config.limits.clone(),
-                ));
-            Ok(crate::shared::control::SandboxHandle::new(id, ops))
+            Ok(handle_record(inner, record))
         })
     }
 

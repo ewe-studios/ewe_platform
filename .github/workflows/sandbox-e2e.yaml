@@ -20,6 +20,6 @@ jobs:
         with:
           key: named-host-slaves
           cache-on-failure: true
-      - run: cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave --test mod named_linux_slaves_use_exact_routes_and_ownership -- --nocapture
-      - run: cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave --test mod contract
-      - run: cargo +nightly-2026-09-20 clippy --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave --all-targets --no-deps -- -D warnings
+      - run: cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave,provider --test mod named_linux_slaves_use_exact_routes_and_ownership -- --nocapture
+      - run: cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave,provider --test mod contract
+      - run: cargo +nightly-2026-09-20 clippy --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave,provider --all-targets --no-deps -- -D warnings

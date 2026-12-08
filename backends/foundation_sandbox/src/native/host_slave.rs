@@ -45,6 +45,8 @@ impl HostSlaveDriver {
             || spec.network != NetworkMode::Host
             || !spec.mounts.is_empty()
             || !spec.published_tcp.is_empty()
+            || !spec.dns.is_empty()
+            || spec.memory_mib != 512
             || spec.kernel.is_some()
             || spec.nested_host
         {

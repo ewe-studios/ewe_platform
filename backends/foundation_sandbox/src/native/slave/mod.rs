@@ -967,6 +967,14 @@ pub fn block_sigchld() -> std::io::Result<()> {
 /// Runs the slave. It returns the exit code when the slave is not process
 /// identifier 1, and never returns when it is.
 pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
+    if ctx.get::<SlaveIdentity>().is_some()
+        && !matches!(&args.listen, ListenAddr::Unix { .. })
+        && !matches!(&args.listen, ListenAddr::Tcp { addr } if addr.ip().is_loopback())
+    {
+        write_error("agent_sandbox slave: a named slave needs a Unix socket or loopback listener");
+        return 64;
+    }
+
     if let Err(error) = block_sigchld() {
         write_error(&format!(
             "agent_sandbox slave: the signal mask failed: {error}"
