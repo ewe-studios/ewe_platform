@@ -28,10 +28,8 @@ The declared stack comes from the metadata at the top of [WORKBENCH.md](../../WO
    ```
 
 The snapshot contains the workbench, goal, and release documents, and all files under the stories directory.
-It includes the desktop acceptance test in `backends/foundation_ui_native/tests/gpui_rendering.rs`.
+It includes each acceptance source registered in feature metadata. See [check 03](../03-scenario-parity/check.md).
 It also includes added or changed native test files and changes to the native package manifest.
-Added or changed files under `examples/ui_todo` remain in scope.
-The example scope starts from the workbench setup commit, so existing browser and mobile helpers keep their original languages.
 Pass any additional executable samples or test sources as repository-relative paths to both commands.
 Pass the same extra paths when you lock those files.
 

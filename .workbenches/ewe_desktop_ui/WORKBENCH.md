@@ -18,7 +18,11 @@ Keep shared rendering across desktop, web, and mobile. Let applications select p
 | --- | --- | --- | --- | --- |
 | 01 | [Map the desktop platform and feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | 01-feature-map |
 
-Agree on [the goal](GOAL.md) and [release order](RELEASE.md) before adding the first story.
+| 02 | [Render hello](stories/01-render-hello/STORY.md) | story | 01 | 01–10 |
+| 03 | [Submit a greeting](stories/02-submit-greeting/STORY.md) | story | 02 | 01–10 |
+| 04 | [Browse an image gallery](stories/03-browse-image-gallery/STORY.md) | story | 02 | 01–10 |
+
+See [the goal](GOAL.md) and [release order](RELEASE.md).
 
 ## Skills
 

@@ -47,7 +47,7 @@ Lock the agreed files once, after the owner agrees:
   --session-id <session-id> \
   --approval-quote "<the owner's words that approve the specification>" \
   .workbenches/ewe_desktop_ui/stories/<xx-story>/features/<xx-feature>.md \
-  backends/foundation_ui_native/tests/gpui_rendering.rs
+  path/to/tests/<registered-acceptance-source>.rs
 ```
 
 Check the lock at every gate and before every commit that changes the system:
@@ -57,6 +57,7 @@ Check the lock at every gate and before every commit that changes the system:
   .workbenches/ewe_desktop_ui/spec-lock.json
 ```
 
+Include each feature document and its registered acceptance source in the lock.
 The check command reads every locked path from the lock file.
 Add paths outside the default syntax scope to the syntax snapshot when you prepare the report.
 The lower-level `check.py` command only checks or writes the freeze record. It cannot satisfy this gate.

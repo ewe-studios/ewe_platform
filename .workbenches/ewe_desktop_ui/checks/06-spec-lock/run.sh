@@ -4,6 +4,40 @@ set -euo pipefail
 check_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$check_dir" rev-parse --show-toplevel)
 syntax_check="$check_dir/../01-stack-syntax/check.sh"
+source "$check_dir/../acceptance-registration.sh"
+
+verify_acceptance_scope() (
+  cd "$root"
+  feature_count=0
+  for path in "$@"; do
+    case "$path" in
+      .workbenches/ewe_desktop_ui/stories/*/features/*.md)
+        registration=$(read_acceptance_registration "$path")
+        if [[ -z "$registration" ]]; then
+          printf 'FAIL: Feature has no acceptance registration: %s.\n' "$path" >&2
+          return 1
+        fi
+        source_path=${registration%%$'\t'*}
+        included=false
+        for candidate in "$@"; do
+          if [[ "$candidate" == "$source_path" ]]; then
+            included=true
+            break
+          fi
+        done
+        if [[ "$included" == false || ! -f "$source_path" ]]; then
+          printf 'FAIL: Lock the registered acceptance source: %s.\n' "$source_path" >&2
+          return 1
+        fi
+        feature_count=$((feature_count + 1))
+        ;;
+    esac
+  done
+  if [[ "$feature_count" -eq 0 ]]; then
+    printf 'FAIL: Supply at least one feature with an acceptance registration.\n' >&2
+    return 1
+  fi
+)
 
 if [[ $# -lt 3 || ( "$1" != lock && "$1" != check ) ]]; then
   printf 'Usage: run.sh <lock|check> <review-file> <lock-file> [lock arguments ...]\n' >&2
@@ -42,6 +76,7 @@ if [[ "$command" == lock ]]; then
     exit 2
   fi
 
+  verify_acceptance_scope "${locked_paths[@]}"
   "$syntax_check" verify "$report" "${locked_paths[@]}"
   exec python3 "$check_dir/check.py" lock "$root" "$lock_file" "${arguments[@]}"
 fi
@@ -65,5 +100,6 @@ while IFS= read -r path; do
   paths+=("$path")
 done <<< "$locked_paths"
 
+verify_acceptance_scope "${paths[@]}"
 "$syntax_check" verify "$report" "${paths[@]}"
 exec python3 "$check_dir/check.py" check "$root" "$lock_file"

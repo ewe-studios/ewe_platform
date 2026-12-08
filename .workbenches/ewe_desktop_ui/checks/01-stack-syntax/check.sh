@@ -5,8 +5,8 @@ check_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$check_dir" rev-parse --show-toplevel)
 workbench=.workbenches/ewe_desktop_ui
 native=backends/foundation_ui_native
-acceptance=$native/tests/gpui_rendering.rs
-# This commit establishes the workbench before the desktop story changes the example.
+source "$check_dir/../acceptance-registration.sh"
+# This commit establishes the workbench before the desktop changes.
 baseline=95c38dc067ad978b919a5b883304e4715c3a94e4
 tab=$'\t'
 
@@ -33,11 +33,20 @@ snapshot() (
   ' "$workbench/WORKBENCH.md") || fail "Missing or invalid stack declaration in WORKBENCH.md."
   printf 'STACK\t%s\n' "$stack"
 
+  feature_paths=$(find "$workbench/stories" -type f -path '*/features/*.md')
+  sources=()
+  while IFS= read -r feature; do
+    [[ -n "$feature" ]] || continue
+    registration=$(read_acceptance_registration "$feature") || exit 1
+    [[ -n "$registration" ]] || continue
+    sources+=("${registration%%"$tab"*}")
+  done <<< "$feature_paths"
+
   {
-    printf '%s\0' "$workbench/WORKBENCH.md" "$workbench/GOAL.md" "$workbench/RELEASE.md" "$acceptance" "$@"
+    printf '%s\0' "$workbench/WORKBENCH.md" "$workbench/GOAL.md" "$workbench/RELEASE.md" ${sources[@]+"${sources[@]}"} "$@"
     find "$workbench/stories" \( -type f -o -type l \) -print0
-    git diff --name-only --diff-filter=ACMRT -z "$baseline" -- examples/ui_todo "$native/Cargo.toml" "$native/tests"
-    git ls-files --others --exclude-standard -z -- examples/ui_todo "$native/tests"
+    git diff --name-only --diff-filter=ACMRT -z "$baseline" -- "$native/Cargo.toml" "$native/tests"
+    git ls-files --others --exclude-standard -z -- "$native/tests"
   } | while IFS= read -r -d '' path; do
     case "$path" in
       *"$tab"*|*$'\n'*|*$'\r'*) fail "Review paths cannot contain tabs or line breaks." ;;
