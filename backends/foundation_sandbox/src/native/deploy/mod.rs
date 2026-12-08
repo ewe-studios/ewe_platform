@@ -123,44 +123,71 @@ pub async fn cloudflare(
             source,
         })?;
 
-    if let Some(subdomain) = outcome
-        .worker_url
-        .strip_prefix("https://")
-        .and_then(|host| host.strip_prefix(&request.name))
-        .and_then(|host| host.strip_prefix('.'))
-        .and_then(|host| host.strip_suffix(".workers.dev"))
+    if verify_control_plane(
+        ctx,
+        http,
+        &request.name,
+        &outcome.worker_url,
+        request.sandbox_token,
+        limits,
+    )
+    .await
     {
-        if !subdomain.is_empty()
-            && subdomain
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-        {
-            let deadline = ctx.clock().now() + limits.boot_timeout;
-            let retry = limits.start_retry_backoff;
-            let transport = Arc::new(H1Transport::new(http));
-            let client = SandboxRpcClient::with_authority(
-                ctx.clone(),
-                transport,
-                limits,
-                &outcome.worker_url,
-            )
-            .with_token(request.sandbox_token);
-            loop {
-                match client.list().await {
-                    Ok(_) => return Ok(outcome),
-                    Err(error) if matches!(error.current_context(), SandboxError::Unauthorized) => {
-                        break
-                    }
-                    Err(_) if ctx.clock().now() >= deadline => break,
-                    Err(_) => foundation_context::timer::sleep_for(retry, ctx).await,
-                }
-            }
-        }
+        Ok(outcome)
+    } else {
+        Err(CloudflareDeploymentError::Verify { outcome })
     }
-    Err(CloudflareDeploymentError::Verify { outcome })
 }
 
-fn valid_token(token: &Secret) -> bool {
+pub(crate) async fn verify_control_plane(
+    ctx: &Ctx,
+    http: DynNetClient,
+    worker: &str,
+    address: &str,
+    token: Secret,
+    limits: SandboxLimits,
+) -> bool {
+    let account = address
+        .strip_prefix("https://")
+        .and_then(|host| host.strip_prefix(worker))
+        .and_then(|host| host.strip_prefix('.'))
+        .and_then(|host| host.strip_suffix(".workers.dev"));
+    if !account.is_some_and(|value| {
+        !value.is_empty()
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    }) {
+        return false;
+    }
+    verify_control_plane_address(ctx, http, address, token, limits).await
+}
+
+pub(crate) async fn verify_control_plane_address(
+    ctx: &Ctx,
+    http: DynNetClient,
+    address: &str,
+    token: Secret,
+    limits: SandboxLimits,
+) -> bool {
+    let deadline = ctx.clock().now() + limits.boot_timeout;
+    let retry = limits.start_retry_backoff;
+    let transport = Arc::new(H1Transport::new(http));
+    let client =
+        SandboxRpcClient::with_authority(ctx.clone(), transport, limits, address).with_token(token);
+    loop {
+        match client.list().await {
+            Ok(_) => return true,
+            Err(error) if matches!(error.current_context(), SandboxError::Unauthorized) => {
+                return false;
+            }
+            Err(_) if ctx.clock().now() >= deadline => return false,
+            Err(_) => foundation_context::timer::sleep_for(retry, ctx).await,
+        }
+    }
+}
+
+pub(crate) fn valid_token(token: &Secret) -> bool {
     let value = token.expose();
     !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_graphic())
 }

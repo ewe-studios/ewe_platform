@@ -18,6 +18,9 @@
 
 pub mod shared;
 
+/// Register and deploy named project control planes.
+pub mod project_deploy;
+
 /// The version of this crate.
 ///
 /// The slave and the Cloudflare Worker report this value, so a caller can see

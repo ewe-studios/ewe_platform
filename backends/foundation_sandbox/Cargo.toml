@@ -10,6 +10,8 @@ description = "One core library that starts sandboxes and runs commands in them:
 keywords = ["sandbox", "firecracker", "cloudflare", "rpc", "foundation"]
 
 [dependencies]
+foundation_db = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
 # The injected side effects (`Ctx`: clock, config, entropy and the `Env` entry).
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The valtron stream traits and the executor bridges this crate names in its
@@ -162,7 +164,7 @@ artifacts-remote = [
 # feature pulls the signal handle of `agent_sandbox run` and the HTTP server of
 # `serve`; it pulls no C TLS library, so the guest stays a static musl
 # program (decision D11).
-deploy-cloudflare-cli = ["cli", "deploy-cloudflare", "dep:foundation_tasks"]
+deploy-cloudflare-cli = ["cli", "deployment-project-task"]
 cli = [
     "dep:clap",
     "dep:foundation_nativeapis",
@@ -273,6 +275,13 @@ firecracker_vm = []
 firecracker_vsock = []
 # The libkrun driver (feature 09). Native Unix only.
 libkrun = []
+# Named deployment storage and native project tasks.
+deployment-registry-files = ["dep:foundation_nativeapis", "foundation_nativeapis/vfs-native", "dep:toml"]
+deployment-registry-db = ["dep:foundation_db"]
+deployment-registry-db-tests = ["deployment-registry-db", "foundation_db/turso"]
+deployment-registry-do-sql = ["deployment-registry-db", "foundation_db/do-sql", "dep:worker"]
+deployment-project-task = ["deployment-registry-files", "deploy-cloudflare", "dep:clap", "dep:foundation_tasks"]
+
 # Cloudflare deployment is a native host tool.
 deploy-cloudflare = ["control", "dep:foundation_deployment_cloudflare", "docker", "foundation_netio/ssl"]
 

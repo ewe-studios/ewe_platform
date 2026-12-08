@@ -44,6 +44,7 @@ use crate::shared::command::{Command, ExecEvent, ExitStatus, StdinMode};
 use crate::shared::control::{SandboxHandle, SandboxProvider, SandboxRpcClient};
 use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecEvents;
+#[cfg(feature = "artifacts")]
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::is_image_key;

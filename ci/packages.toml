@@ -949,7 +949,7 @@ windows-reason = "Known bug on Windows: #529: Unix-only fd and socket code does 
 # programs and serves the control plane; the `provider` run proves the
 # `Provider` facade (spec 77 feature 06).
 wasm = "enforce"
-wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare"]
+wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql"]
 runs = [
     "",
     "slave",
@@ -957,6 +957,7 @@ runs = [
     "slave cli testing",
     "cli provider testing",
     "installer",
+    "deployment-registry-files deployment-registry-db-tests",
     "cloudflare testing",
     "libkrun libkrun-runner testing",
     # The Docker driver and the nested driver tests (features 10 and 11): the
@@ -981,8 +982,8 @@ clippy-deny-warnings = true
 # no Firecracker program or no `mkfs.ext4` (issues #994 and #996). Windows keeps
 # the contract, control and CLI runs: the import needs Docker and the image store
 # is Unix only.
-macos-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli"]
-windows-runs = ["", "testing", "cli testing", "installer", "cloudflare testing"]
+macos-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli", "deployment-registry-files deployment-registry-db-tests"]
+windows-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "deployment-registry-files deployment-registry-db-tests"]
 
 [packages.foundation_event_stream]
 # The shared subscription core is the Cloudflare Worker surface, so it must

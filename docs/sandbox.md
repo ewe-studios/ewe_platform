@@ -465,6 +465,60 @@ Use the reported address and create command. The Worker selects its deployed gue
 Repeat the command with the same name to update the service.
 If deployment creates resources but the service check fails, inspect the reported deployment identifier and address.
 
+## Register project deployments
+
+Use `agent_sandbox deploy project` from a build with the Cloudflare deployment capability.
+Prepare a Worker bundle and Linux AMD64 guest image with the preceding instructions.
+Create the project directory and run these commands from it.
+Set `CLOUDFLARE_ACCOUNT_ID` to the account that receives the deployments.
+
+```sh
+agent_sandbox deploy project setup --project example --platform-root /path/to/ewe_platform
+agent_sandbox deploy project register preview --project example --account-id "$CLOUDFLARE_ACCOUNT_ID"
+agent_sandbox deploy project register production --project example --account-id "$CLOUDFLARE_ACCOUNT_ID"
+agent_sandbox deploy project list --project example
+```
+
+Setup creates a native task launcher and a plan in `src/tasks/deploy.rs`.
+Use `--platform-root` to build against a checkout of the platform.
+The task owns the Worker bindings, migrations, and container choices.
+Setup preserves existing project files on a second run.
+An existing task runner can register the generated module's `task_set()`.
+
+The two definitions are visible in `deploy/cf/sandboxes/preview/deployment.toml` and `deploy/cf/sandboxes/production/deployment.toml`.
+Add those files to Git before you deploy.
+Registration needs the account identifier only.
+The generated names are `example-preview` and `example-production`.
+Use `--worker` and `--container` to select your own distinct names.
+
+Set `CLOUDFLARE_API_TOKEN` in the shell that runs the task.
+Keep a different private sandbox token file for each deployment.
+Use the paths of the prepared artifacts.
+
+```sh
+cargo run -- tasks deploy preview --worker-main build/index.js \
+  --guest-image ewe-sandbox-guest:local --token-file /path/to/preview.token
+cargo run -- tasks deploy production --worker-main build/index.js \
+  --guest-image ewe-sandbox-guest:local --token-file /path/to/production.token
+
+preview_url="$(agent_sandbox deploy project address preview --project example)"
+agent_sandbox list --connect "$preview_url" --token-file /path/to/preview.token
+agent_sandbox deploy project show production --project example
+```
+
+The task writes `state.toml` after it verifies the selected control plane.
+The file holds the address and provider identifiers.
+The task reads secret values at execution.
+Keep the token files outside your versioned project.
+Run the selected task again to reconcile its resources.
+A failed update keeps the previous confirmed address.
+Review a record with `show` before changing its plan reference with `update --revision`.
+
+Library callers use `foundation_sandbox::project_deploy` with their own provider and credentials.
+`FileRegistry` uses a project-scoped asynchronous virtual filesystem (VFS).
+A Cloudflare Durable Object can share a `DatabaseRegistry` made with its SQLite storage.
+Enable `deployment-registry-do-sql` for that adapter.
+
 ## Connect to Cloudflare
 
 Deploy with the steps above or the [Wrangler path](../infrastructure/sandbox_worker/README.md#deploy).

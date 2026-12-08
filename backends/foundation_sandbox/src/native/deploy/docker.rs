@@ -99,7 +99,7 @@ pub struct CloudflareProjectHost {
     pub deployment: CloudflareDeployHost,
     /// Public Worker address in the selected account.
     pub worker_url: String,
-    api: Arc<GeneratedCloudflareApi>,
+    pub(crate) api: Arc<GeneratedCloudflareApi>,
 }
 
 impl CloudflareProjectHost {

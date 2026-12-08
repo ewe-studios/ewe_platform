@@ -175,6 +175,19 @@ pub struct Route {
     pub zone: Option<String>,
 }
 
+impl Route {
+    /// The public Worker address described by this route pattern.
+    #[must_use]
+    pub fn worker_address(&self) -> String {
+        let address = self.pattern.trim_end_matches('*').trim_end_matches('/');
+        if address.contains("://") {
+            address.to_string()
+        } else {
+            format!("https://{address}")
+        }
+    }
+}
+
 /// One secret of the Worker. It holds a name and a source, never a value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SecretRef {
