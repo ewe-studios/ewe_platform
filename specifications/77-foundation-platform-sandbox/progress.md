@@ -1385,3 +1385,8 @@ The worked Cloudflare client replays the recorded live local-model stream.
 The test checks the sandbox selection, model headers, and cleanup.
 This guide change creates no Cloudflare resources.
 [Exact Pages deployment and delivered examples](https://github.com/ewe-studios/agent-sandbox/actions/runs/48044321030)
+
+The exact custom-program example passes with the matching source host and Linux guest.
+The build formats the ext4 base, applies the Sandboxfile, and prints `Hello from the custom guest.`
+The test removes its temporary build tree.
+[Hosted custom-program proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48043753266)
