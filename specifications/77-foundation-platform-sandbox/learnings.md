@@ -2432,3 +2432,21 @@ The decoder then consumes the remaining framing and waits for readability when t
 [Failing delayed-chunk test](https://github.com/ewe-studios/ewe_platform/actions/runs/47984240994) · [Passing exchange and compression tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47986195206)
 
 The project deployment registry and the runtime sandbox index track different resources. A deployment registration can exist before its Worker exists.
+
+## Feature 22 project build and preview
+
+The demo's native task and WebAssembly entry use target-specific dependencies.
+The Worker build does not link the Docker client or task runner.
+The project plan sets the Workers address from the authorized account before upload.
+The address also sets the audience in the project's agent configuration.
+
+Run `clang --print-targets` before a macOS Worker source build.
+The hosted Apple Clang in the failed run did not provide `wasm32`, which `zstd-sys` needs.
+Local LLVM Clang reports the target. The hosted exact Worker build uses Linux.
+[Compiler requirement issue](https://github.com/ewe-studios/ewe_platform/issues/1649)
+
+The Agent Remote Procedure Call (RPC) deployment feature uses the model configuration type.
+The deployment feature now enables the model feature explicitly.
+[Agent RPC feature issue](https://github.com/ewe-studios/ewe_platform/issues/1651)
+The deployment-only check reports an unused QR code dependency.
+[Dependency warning issue](https://github.com/ewe-studios/ewe_platform/issues/1652)
