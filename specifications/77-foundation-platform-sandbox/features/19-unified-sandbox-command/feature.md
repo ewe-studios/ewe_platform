@@ -20,7 +20,7 @@ The new operator name and named host workflows go through draft pull request #16
 | --- | --- |
 | One host dispatcher and guest startup | Implemented. Repeat the Linux slave and hosted stream tests after issue #1688. |
 | Public typed operations | The inventory below identifies the remaining operation gaps. |
-| Platform packages | Linux and Windows pass the integrated check. The macOS job needs a run. |
+| Platform packages | All four host packages pass the integrated check. |
 | Stable installer and shell setup | Release v0.0.8 passes the recorded installer checks. |
 | Direct Firecracker command | The project site shows the command from release v0.0.8. Repeat the command against the next release. |
 | Driver diagnostics | Keep the guide compatible with the current release. Verify the new selectors before publication. |

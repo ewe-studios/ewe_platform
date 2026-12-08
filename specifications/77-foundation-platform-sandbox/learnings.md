@@ -2634,3 +2634,12 @@ The Linux slave test executable calls the native library with an empty environme
 The library exits before it opens its socket. The released entry point supplies the environment.
 The Linux sandbox and Cloudflare stream cap failures have the same cause.
 [Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
+
+The integrated macOS package check passes on its second attempt.
+The first attempt stops before it starts a job. The retry uses the same source commit.
+[macOS package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48111173052/job/147789650126)
+
+The first Linux fixture correction installs the required environment.
+The fixture still holds the first pool's lifecycle guard when the slave tries to start a second pool.
+Give the slave its thread count through the context. The native entry starts the pool once.
+[First fixture check](https://github.com/ewe-studios/ewe_platform/actions/runs/48156407523)

@@ -1527,9 +1527,9 @@ Stable v0.0.8 uses `doctor --driver-order firecracker` before that command.
 
 The integrated release check of `c03ae71fe` passes on Linux x86-64, Linux Arm64, and Windows.
 The Linux x86-64 job also boots the packaged guest with a built kernel.
-The macOS job has no runner or steps and is cancelled. Repeat that gate.
+The first macOS job is cancelled before it starts. The retry checks the signed package and passes.
 [Integrated release check](https://github.com/ewe-studios/ewe_platform/actions/runs/48111173052)
 
 The Linux sandbox tests and Cloudflare stream cap check fail before the slave starts.
-The test executable lacks the required environment. Fix this test setup and repeat both jobs.
+The test executable needs the native environment and one executor pool. The second correction awaits the exact stream test.
 [Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
