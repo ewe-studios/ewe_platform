@@ -41,6 +41,10 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 - Obtain the owner's approval of the feature plan and its design assets before implementation.
 - Run the applicable checks after each feature and story. Use a fresh agent for each check.
 
+## Research
+
+- [What the GPUI cookbook and counter taught us](research/cookbook-and-counter.md)
+
 ## Current focus
 
 task-01
