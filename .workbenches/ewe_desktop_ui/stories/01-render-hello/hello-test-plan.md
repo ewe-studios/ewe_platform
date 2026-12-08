@@ -15,21 +15,29 @@ Each scenario creates a local `HelloDsl` that borrows the fixture's protocol dri
 The DSL holds the observation for that scenario. Each step call corresponds to one Gherkin step.
 The outline fixture supplies its example row. Read the target before borrowing the driver.
 
+The Tokio test entry awaits each scenario. The fixture starts the Valtron services once for the test process.
+The browser uses that same pool. A Valtron test guard would keep the browser pool from starting.
+Host driver calls that wait use async functions. Synchronous host tools run on blocking workers.
+[Browser pool](../../../../backends/foundation_browser/src/runtime.rs#L23) · [Pool guard](../../../../backends/foundation_core/src/valtron/executors/multi/mod.rs#L482) · [Valtron test entry](../../../../backends/foundation_macros/src/valtron_entry.rs#L552)
+
 ```rust
 #[scenario]
-pub fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
+#[tokio::test]
+pub async fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
     let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
-    dsl.given_i_define_one_view_that_says("hello");
-    dsl.when_i_open_it_on_desktop();
+    dsl.given_i_define_one_view_that_says("hello").await;
+    dsl.when_i_open_it_on_desktop().await;
     dsl.then_i_see_in_the_window("hello");
 }
 
 #[scenario]
-pub fn open_the_same_view_on_web_ios_and_android(&mut self) {
+#[tokio::test]
+pub async fn open_the_same_view_on_web_ios_and_android(&mut self) {
     let target = self.fixture.target();
     let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
-    dsl.given_i_use_the_same_view_as_my_desktop_application();
-    dsl.when_i_open_it_on(target);
+    dsl.given_i_use_the_same_view_as_my_desktop_application()
+        .await;
+    dsl.when_i_open_it_on(target).await;
     dsl.then_i_see_in_the_view("hello");
 }
 ```
@@ -59,8 +67,13 @@ The parity check must accept the shared method name and require all three full n
 
 ## Implementation context and acceptance evidence
 
-The proposed platform wrapper selects the presentation for the receiving platform. It returns a typed view to the existing action.
-The action sends that view through its receiver using `full_view`. The desktop renderer belongs in `foundation_ui_native`.
+The owner approves direct action registration for types that implement `RenderPlatform`.
+The application registers the view instance with the existing action registry.
+The framework selects the method for the receiving platform.
+Each async method receives the original context and typed interaction and returns `ActionResult`.
+The default mobile and desktop methods call `web` with both arguments.
+The Hello view sends its text to its receiver through `full_view`.
+The desktop renderer belongs in `foundation_ui_native`.
 The Hello fixture can use the default shared presentation on all four platforms. [Existing action](../../../../backends/foundation_ui_project/templates/mobile-rust/src/lib.rs#L18) · [Full-view placement](../../../../backends/foundation_ui_runtime/src/view/render.rs#L214)
 
 | Case | Required observation |
