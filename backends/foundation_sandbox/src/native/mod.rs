@@ -33,7 +33,7 @@ pub mod deploy;
 pub mod host;
 
 /// The tools for a local or remote execution host.
-#[cfg(feature = "installer")]
+#[cfg(feature = "installer-runtime")]
 pub mod install;
 
 /// The sandbox image store (feature 12). It starts `mkfs.ext4` and reads and

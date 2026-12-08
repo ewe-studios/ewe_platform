@@ -3,6 +3,8 @@
 use clap::{Args, ValueEnum};
 
 use crate::cli::sandbox::ConnectArgs;
+use crate::native::install::{InstallDriver as NativeDriver, InstallRequest, LocalInstall};
+use crate::shared::{host::SandboxHost, Secret};
 
 /// The driver to install on this host.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -59,9 +61,62 @@ pub async fn install(
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
     }
-    let result = crate::native::install::run(&task, args).await;
+    let request = prepare_request(task.context(), args).map_err(TaskError::operation)?;
+    let result = crate::native::install::run(&task, request).await;
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
     }
     result.map_err(TaskError::operation)
+}
+
+fn prepare_request(
+    ctx: &foundation_context::Ctx,
+    args: InstallArgs,
+) -> Result<InstallRequest, Box<dyn std::error::Error + Send + Sync>> {
+    let endpoint = args
+        .remote
+        .connect
+        .or_else(|| std::env::var("EWE_SANDBOX_CONNECT").ok());
+    let Some(label) = endpoint else {
+        return Ok(InstallRequest::Local(LocalInstall {
+            driver: args.driver.map(|driver| match driver {
+                InstallDriver::Firecracker => NativeDriver::Firecracker,
+                InstallDriver::Krun => NativeDriver::Krun,
+            }),
+            check: args.check,
+            demo: args.demo,
+        }));
+    };
+    if args.driver.is_some() || args.demo {
+        return Err(std::io::Error::other(
+            "omit --driver and --demo when you check a remote execution host",
+        )
+        .into());
+    }
+    let address = crate::cli::parse_connect(&label).map_err(std::io::Error::other)?;
+    let token = if let Some(path) = args.remote.token_file {
+        let host = SandboxHost::from_ctx(ctx)?;
+        let bytes = host
+            .fs
+            .read(&path, host.config.artifact_limits.max_error_message)?;
+        let first = std::str::from_utf8(&bytes)?
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .trim();
+        if first.is_empty() {
+            return Err(std::io::Error::other("the token file is empty").into());
+        }
+        Some(Secret::new(first))
+    } else {
+        std::env::var("EWE_SANDBOX_TOKEN")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .map(|value| Secret::new(value.trim()))
+    };
+    Ok(InstallRequest::Remote {
+        address,
+        label,
+        token,
+    })
 }

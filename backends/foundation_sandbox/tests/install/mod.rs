@@ -103,3 +103,23 @@ fn typed_install_uses_host_cancellation() {
         130
     );
 }
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn native_installer_rejects_demo_with_libkrun() {
+    use foundation_context::Ctx;
+    use foundation_sandbox::native::install::{run, InstallDriver, InstallRequest, LocalInstall};
+    use foundation_tasks::TaskContext;
+
+    let task = TaskContext::new(Ctx::host());
+    let request = InstallRequest::Local(LocalInstall {
+        driver: Some(InstallDriver::Krun),
+        check: true,
+        demo: true,
+    });
+    let error = futures::executor::block_on(run(&task, request))
+        .expect_err("the unsupported driver combination fails before acquiring tools");
+    assert!(error
+        .to_string()
+        .contains("the Firecracker example builds on x86-64 Linux"));
+}

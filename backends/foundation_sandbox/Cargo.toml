@@ -277,7 +277,9 @@ libkrun = []
 deploy-cloudflare = ["control", "dep:foundation_deployment_cloudflare", "docker", "foundation_netio/ssl"]
 
 # The execution host installer. The Linux guest build leaves this feature off.
-installer = ["cli", "control", "artifacts-remote", "libkrun", "libkrun-runner", "dep:foundation_tasks"]
+installer = ["cli", "installer-runtime", "libkrun-runner"]
+# Typed installer operation for native embedders.
+installer-runtime = ["control", "artifacts-remote", "libkrun", "dep:foundation_tasks"]
 # The image importer (feature 13): the Docker source, the tar source and the
 # Alpine source. It needs the image store (`control`), the Alpine archive
 # (`artifacts`) and the Docker Engine client (`docker`). The store itself stays
