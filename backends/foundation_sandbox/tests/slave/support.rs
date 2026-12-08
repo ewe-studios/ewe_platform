@@ -121,7 +121,7 @@ impl SlaveProcess {
         let plain_root = plain_root.unwrap_or_else(|| PathBuf::from("/"));
         // The driver blocks `SIGCHLD` in `main`, before any thread starts.
         let program = env!("CARGO_BIN_EXE_slave_test_driver");
-        let mut child = Command::new(program)
+        let child = Command::new(program)
             .env("EWE_SLAVE_SOCKET", &socket)
             .env("EWE_SLAVE_PLAIN_ROOT", &plain_root)
             .env("EWE_SLAVE_THREADS", threads.to_string())
@@ -133,23 +133,38 @@ impl SlaveProcess {
             .stderr(Stdio::inherit())
             .spawn()
             .expect("the slave process starts");
+        Self::await_ready(directory, socket, child)
+    }
+
+    /// Start the separate Linux release executable with a service manifest.
+    #[cfg(feature = "slave-cli")]
+    pub fn start_packaged(program: &Path, manifest: &Path) -> Self {
+        let directory = TempDir::new("release");
+        let socket = directory.join("slave.sock");
+        let child = Command::new(program)
+            .args(["--listen", &format!("unix:{}", socket.display())])
+            .args(["--plain-root", "/"])
+            .arg("--service-manifest")
+            .arg(manifest)
+            .env("EWE_SANDBOX_SERVICE_TOKEN", "release-test-service-token")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .expect("the packaged slave starts");
+        Self::await_ready(directory, socket, child)
+    }
+
+    fn await_ready(directory: TempDir, socket: PathBuf, child: Child) -> Self {
         let caller = Caller::connect(&socket);
-        let mut attempts = 0_usize;
-        loop {
-            if caller.info().is_ok() {
-                break;
-            }
-            attempts += 1;
-            assert!(attempts < 1_000, "the slave did not answer within 20 s");
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let _ = &mut child;
-        Self {
+        let slave = Self {
             child,
             _directory: directory,
             socket,
             caller,
-        }
+        };
+        wait_until(|| slave.caller.info().is_ok(), Duration::from_secs(20));
+        slave
     }
 
     /// The Unix socket path of the listener.

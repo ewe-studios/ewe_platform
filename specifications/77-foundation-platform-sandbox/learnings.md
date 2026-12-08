@@ -2546,3 +2546,9 @@ The native builder exports an ext4 disk and its checksum. The Docker build needs
 The generic example verifies the checksum, then reads one regular executable with read-only debugfs.
 The inode report contains variable spacing before the mode. The example accepts that spacing and checks mode 0755.
 A shared Dockerfile adds the extracted program to its own Linux base with the sandbox slave.
+
+The operator package uses one build profile across its hosts.
+The Linux guest executable uses a separate profile with declared services.
+The AMD64 static executable is 4.2 MiB and serves Info, Prepare, and Exec in Linux.
+The unpack child preserves an executable file and its content from an archive.
+The release test uses the guest embedded in the extracted host package.

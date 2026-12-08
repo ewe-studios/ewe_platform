@@ -1399,3 +1399,9 @@ The Rust project task deployed separate greeting and report previews with separa
 Each sandbox reached SlaveReady, listed only under its own address, and printed its expected result.
 Both addresses rejected the other token. The cleanup verified both Workers, applications, and registry tags were absent.
 [Hosted workload build](https://github.com/ewe-studios/ewe_platform/actions/runs/48069536365)
+
+The standalone AMD64 slave runs the guest protocol on a private socket.
+The command rejects host commands and extracts the packaged test program.
+The common operator feature profile compiles on Apple Silicon.
+The release matrix must verify all four archives and run the packaged ADD example.
+The stable v0.0.8 release still has the ADD limitation in issue #1666.

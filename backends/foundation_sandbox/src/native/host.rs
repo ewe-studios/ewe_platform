@@ -71,7 +71,7 @@ pub fn local_manager(
     ctx: &Ctx,
     order: Option<Vec<DriverId>>,
 ) -> SandboxResult<Arc<crate::shared::control::SandboxManager>> {
-    #[cfg(feature = "images")]
+    #[cfg(all(unix, feature = "images"))]
     use crate::native::images::ImageStore;
     use crate::native::record::FileRecordStore;
     use crate::shared::control::SandboxManager;
@@ -133,7 +133,7 @@ pub fn local_manager(
     );
     // A local `run --image` needs the image store to resolve the reference
     // (feature 13, section 6.5).
-    #[cfg(feature = "images")]
+    #[cfg(all(unix, feature = "images"))]
     let manager = manager.with_image_resolver(Arc::new(ImageStore::new(ctx.clone(), host.clone())));
     Ok(Arc::new(manager))
 }
