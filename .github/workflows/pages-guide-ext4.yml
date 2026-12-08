@@ -24,6 +24,8 @@ jobs:
           sudo sysctl -w kernel.unprivileged_userns_clone=1
       - name: Build and run the guide guest
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           root="$RUNNER_TEMP/guide-home"
           mkdir "$root"
@@ -34,7 +36,15 @@ jobs:
           export EWE_SANDBOX_CACHE_DIR="$build/cache"
           export EWE_SANDBOX_STATE_DIR="$build/state"
           export EWE_SANDBOX_DRIVERS=firecracker
-          curl -fsSL https://ewe-studios.github.io/agent-sandbox/install-release.sh | bash
+          release=agent_sandbox-v0.0.8
+          package="agent_sandbox-$release-x86_64-unknown-linux-gnu"
+          mkdir -p "$build/release" "$HOME/.local/bin"
+          gh release download "$release" --repo ewe-studios/ewe_platform \
+            --pattern "$package.tar.gz*" --dir "$build/release"
+          (cd "$build/release" && sha256sum -c "$package.tar.gz.sha256" && tar -xzf "$package.tar.gz")
+          install -m 0755 "$build/release/$package/agent_sandbox" "$HOME/.local/bin/agent_sandbox"
+          unset GH_TOKEN
+          agent_sandbox install --driver firecracker
           cli=$(command -v agent_sandbox)
           sudo debootstrap --variant=minbase --include=ca-certificates \
             --keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg \
