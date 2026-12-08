@@ -106,14 +106,14 @@ pub async fn cloudflare_with_docker(
         })?;
     let builder = Arc::new(DockerImagePublisher {
         engine,
-        http,
+        http: http.clone(),
         account,
         image_id: image_id.to_string(),
     });
     let host = CloudflareDeployHost::new()
         .with_api(api)
         .with_images(builder);
-    cloudflare(ctx, host, request, limits).await
+    cloudflare(ctx, host, http, request, limits).await
 }
 
 struct DockerImagePublisher {

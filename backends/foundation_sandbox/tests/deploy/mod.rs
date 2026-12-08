@@ -19,6 +19,7 @@ fn invalid_worker_name_fails_before_the_deployer_needs_an_api() {
         cloudflare(
             &ctx,
             CloudflareDeployHost::new(),
+            foundation_netio::HttpClientBuilder::new().build(),
             CloudflareDeployment {
                 name: "../other-worker".to_string(),
                 worker_main: PathBuf::from("index.js"),

@@ -7,16 +7,17 @@ pub use docker::{cloudflare_with_docker, CloudflareAccount};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use foundation_connectrpc::H1Transport;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
     CloudflareDeployHost, CloudflareDeployer, ContainerImage, DeployError, DeployFuture,
     DeploymentOutcome, DeploymentPlan, FoundationCloudflareDeployer, SecretSource, SecretStore,
 };
 
-use crate::native::connect::ConnectAddr;
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::Secret;
+use foundation_netio::DynNetClient;
 
 /// Source files and credentials for one Cloudflare sandbox service.
 #[derive(Debug, Clone)]
@@ -63,6 +64,7 @@ pub enum CloudflareDeploymentError {
 pub async fn cloudflare(
     ctx: &Ctx,
     host: CloudflareDeployHost,
+    http: DynNetClient,
     request: CloudflareDeployment,
     limits: SandboxLimits,
 ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
@@ -101,26 +103,32 @@ pub async fn cloudflare(
         .deploy(deploy_ctx, plan)
         .await
         .map_err(|source| CloudflareDeploymentError::Deploy {
-            worker: request.name,
+            worker: request.name.clone(),
             source,
         })?;
 
-    if let Some(authority) = outcome.worker_url.strip_prefix("https://") {
-        if authority.ends_with(".workers.dev")
-            && authority
+    if let Some(subdomain) = outcome
+        .worker_url
+        .strip_prefix("https://")
+        .and_then(|host| host.strip_prefix(&request.name))
+        .and_then(|host| host.strip_prefix('.'))
+        .and_then(|host| host.strip_suffix(".workers.dev"))
+    {
+        if !subdomain.is_empty()
+            && subdomain
                 .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-')
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         {
-            let endpoint = ConnectAddr::Url(outcome.worker_url.clone());
-            if let Ok(client) = SandboxRpcClient::connect(ctx.clone(), endpoint, limits) {
-                if client
-                    .with_token(request.sandbox_token)
-                    .list()
-                    .await
-                    .is_ok()
-                {
-                    return Ok(outcome);
-                }
+            let transport = Arc::new(H1Transport::new(http));
+            let client = SandboxRpcClient::with_authority(
+                ctx.clone(),
+                transport,
+                limits,
+                &outcome.worker_url,
+            )
+            .with_token(request.sandbox_token);
+            if client.list().await.is_ok() {
+                return Ok(outcome);
             }
         }
     }
