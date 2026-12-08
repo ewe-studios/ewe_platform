@@ -1,0 +1,19 @@
+name: Native sandbox manager library operation
+on: [push]
+concurrency:
+  group: sandbox-native-manager-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - run: cargo fmt --check -p foundation_sandbox
+      - run: cargo check --locked -p foundation_sandbox --no-default-features --features installer,images,firecracker --all-targets
+      - run: cargo test --locked -p foundation_sandbox --no-default-features --features installer,images,firecracker --test mod native_host::local_manager_requires_the_injected_host
+      - run: |
+          cargo test --locked -p foundation_sandbox --no-default-features --features installer,images,firecracker --test mod boundary::
