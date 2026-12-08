@@ -18,7 +18,7 @@ use foundation_nativeapis::dataplane::netstack::{OverlayListener, OverlayStream}
 use foundation_nativeapis::dataplane::{DataPlane, NetStack, NetStackConfig};
 use foundation_nativeapis::native::net::UdpSocket;
 use foundation_wireguard::native::TunnelDriver;
-use foundation_wireguard::{IdentityKeypair, WgSeed, WgTunnel};
+use foundation_wireguard::{IdentityKeypair, WgOutcome, WgSeed, WgTunnel};
 use tracing_test::traced_test;
 
 /// The real clock for this host-level test.
@@ -45,6 +45,79 @@ fn wgtunnel_without_session_emits_handshake_initiation() {
         }
         other => panic!("expected a handshake initiation, got {other:?}"),
     }
+}
+
+// WHY: A reconnect can arrive from a new UDP port.
+// WHAT: Only an authenticated handshake moves the endpoint and receives a reply.
+#[test]
+fn authenticated_handshake_moves_the_udp_endpoint() {
+    let ctx = test_ctx();
+    let host = IdentityKeypair::from_secret_bytes([17; 32]);
+    let peer = IdentityKeypair::from_secret_bytes([29; 32]);
+    let host_socket = UdpSocket::bind("127.0.0.1:0").expect("bind the host socket");
+    let host_address = host_socket
+        .get_ref()
+        .local_addr()
+        .expect("the host address");
+    let stale = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind the old peer socket");
+    let stale_address = stale.local_addr().expect("the original peer address");
+    let current = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind the current peer socket");
+    current
+        .set_read_timeout(Some(Duration::from_secs(1)))
+        .expect("set the response timeout");
+    let current_address = current.local_addr().expect("the new peer address");
+    let host_ip = "10.9.0.1".parse().expect("the host overlay address");
+    let peer_ip = "10.9.0.2".parse().expect("the peer overlay address");
+    let mut driver = TunnelDriver::new(
+        host_socket,
+        NetStack::new(NetStackConfig::new(host_ip, 24), &ctx),
+        ctx,
+    );
+    driver.add_peer(
+        WgTunnel::new(host.secret().clone(), peer.public(), None, None, 1),
+        stale_address,
+        peer_ip,
+    );
+
+    current
+        .send_to(b"invalid datagram", host_address)
+        .expect("send an invalid datagram");
+    assert!(driver.drive_once(Instant::now()).0);
+    assert_eq!(driver.peer_endpoint(peer_ip), Some(stale_address));
+
+    let mut client = WgTunnel::new(peer.secret().clone(), host.public(), None, None, 2);
+    let WgOutcome::WriteToNetwork(handshake) = client.encapsulate(&[]) else {
+        panic!("the peer did not start a handshake");
+    };
+    current
+        .send_to(&handshake, host_address)
+        .expect("send the handshake");
+    assert!(driver.drive_once(Instant::now()).0);
+    let mut bytes = [0; 512];
+    let (length, sender) = current
+        .recv_from(&mut bytes)
+        .expect("read the reply at the new endpoint");
+    assert_eq!(sender, host_address);
+    let WgOutcome::WriteToNetwork(keepalive) =
+        client.decapsulate(Some(sender.ip()), &bytes[..length])
+    else {
+        panic!("the reply did not authenticate the host");
+    };
+    assert_eq!(driver.peer_endpoint(peer_ip), Some(current_address));
+
+    let mut forged = keepalive.clone();
+    *forged.last_mut().expect("the keepalive has a tag") ^= 1;
+    stale
+        .send_to(&forged, host_address)
+        .expect("send a packet with a damaged authentication tag");
+    assert!(driver.drive_once(Instant::now()).0);
+    assert_eq!(driver.peer_endpoint(peer_ip), Some(current_address));
+
+    stale
+        .send_to(&keepalive, host_address)
+        .expect("send the authenticated keepalive");
+    assert!(driver.drive_once(Instant::now()).0);
+    assert_eq!(driver.peer_endpoint(peer_ip), Some(stale_address));
 }
 
 /// Drive both nodes one pump each, giving the loopback kernel a moment to deliver.

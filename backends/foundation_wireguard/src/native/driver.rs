@@ -27,6 +27,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::shared::tunnel::{WgOutcome, WgTunnel};
+use foundation_boringtun::noise::{Packet, Tunn};
 use foundation_context::Ctx;
 use foundation_core::valtron::{EventReadiness, ReadinessWaker, TaskIterator, TaskStatus};
 use foundation_nativeapis::dataplane::{DataPlane, NetStack};
@@ -131,6 +132,15 @@ impl<D: DataPlane> TunnelDriver<D> {
     #[must_use]
     pub fn peer_ips(&self) -> Vec<IpAddr> {
         self.peers.iter().map(|p| p.tunnel_ip).collect()
+    }
+
+    /// Return the current UDP endpoint of a peer's overlay address.
+    #[must_use]
+    pub fn peer_endpoint(&self, tunnel_ip: IpAddr) -> Option<SocketAddr> {
+        self.peers
+            .iter()
+            .find(|peer| peer.tunnel_ip == tunnel_ip)
+            .map(|peer| peer.endpoint)
     }
 
     /// Number of attached peers.
@@ -279,17 +289,46 @@ fn handle_inbound<D: DataPlane>(
 ) {
     match peer.tunnel.decapsulate(Some(src.ip()), datagram) {
         WgOutcome::WriteToNetwork(ciphertext) => {
-            let _ = socket.send_to(&ciphertext, peer.endpoint);
-            // Drain any queued packets per boringtun's decapsulate contract.
-            while let Some(more) = peer.tunnel.flush_network() {
-                let _ = socket.send_to(&more, peer.endpoint);
+            let authenticated = matches!(
+                (
+                    Tunn::parse_incoming_packet(datagram),
+                    Tunn::parse_incoming_packet(&ciphertext)
+                ),
+                (
+                    Ok(Packet::HandshakeInit(_)),
+                    Ok(Packet::HandshakeResponse(_))
+                ) | (Ok(Packet::HandshakeResponse(_)), Ok(Packet::PacketData(_)))
+            );
+            send_response(socket, src, &ciphertext);
+            if authenticated {
+                peer.endpoint = src;
+                while let Some(more) = peer.tunnel.flush_network() {
+                    send_response(socket, src, &more);
+                }
             }
         }
-        WgOutcome::WriteToTunnel(ip_packet) => dataplane.inject_inbound_ip(&ip_packet),
+        WgOutcome::WriteToTunnel(ip_packet) => {
+            peer.endpoint = src;
+            dataplane.inject_inbound_ip(&ip_packet);
+        }
         WgOutcome::Error(err) => {
             tracing::debug!(endpoint = %peer.endpoint, error = %err, "decapsulate failed");
         }
-        WgOutcome::Done => {}
+        WgOutcome::Done => {
+            // An empty data packet is a verified keepalive.
+            if matches!(
+                Tunn::parse_incoming_packet(datagram),
+                Ok(Packet::PacketData(_))
+            ) {
+                peer.endpoint = src;
+            }
+        }
+    }
+}
+
+fn send_response(socket: &UdpSocket, address: SocketAddr, packet: &[u8]) {
+    if let Err(error) = socket.send_to(packet, address) {
+        tracing::debug!(%address, %error, "cannot send the tunnel response");
     }
 }
 
