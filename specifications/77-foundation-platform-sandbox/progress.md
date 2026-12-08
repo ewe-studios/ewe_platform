@@ -1428,3 +1428,21 @@ The Linux AMD64 and Arm64 packages pass the standalone slave service test.
 The packaged AMD64 operator applies the Sandboxfile and runs the installed program.
 The Apple Silicon operator archive also passes its packaging checks.
 [Operator package test](https://github.com/ewe-studios/ewe_platform/actions/runs/48096537076)
+
+The Dark Tower examples use the verified source archive for `fffde84f5`.
+The native Python example boots two guests from its built Linux 6.1.155 kernel.
+Both validate external domain resolution and HTTPS.
+Both published ports answer, and the second service survives the first guest shutdown.
+The example confirms that both ports and run directories disappear.
+The Python log is `/tmp/ewe-fc-source.JHMhym/python-runtime.log`.
+
+The project Linux container runs two Firecracker guests with the kernel and tunnel devices.
+Both report Linux 6.1.155-ewe-agent-firecracker and preserve independent writes.
+The first and second agent instances stream replies from the local model fixture.
+The second instance accepts another turn after the first guest stops.
+The test verifies both run directory removals and the original image digest.
+The container agent log is `/tmp/ewe-fc-source.JHMhym/agent-runtime.log`.
+
+All four operator packages pass on Linux AMD64, Linux Arm64, Apple Silicon, and Windows.
+The stable attachment fixture passes on Dark Tower Linux at `c9cc77c6a`.
+It verifies failed uploads, draft retry, and public digest checks with a test release service.

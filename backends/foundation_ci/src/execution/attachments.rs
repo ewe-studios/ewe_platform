@@ -113,29 +113,33 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
                 "Missing binary or checksum for {name}"
             )));
         };
-        let mut lines =
-            BufReader::new(fs::File::open(&checksum).map_err(TaskError::operation)?).lines();
-        let line = lines
-            .next()
-            .transpose()
-            .map_err(TaskError::operation)?
-            .ok_or_else(|| TaskError::operation("Empty release checksum"))?;
-        let (hash, path) = line
-            .split_once("  ")
-            .ok_or_else(|| TaskError::operation("Invalid release checksum record"))?;
-        if Path::new(path).file_name() != archive.file_name()
-            || lines
-                .next()
-                .transpose()
-                .map_err(TaskError::operation)?
-                .is_some()
-            || crate::staging::sha256(&archive).map_err(TaskError::operation)? != hash
-        {
-            return Err(TaskError::operation(format!("Invalid checksum for {name}")));
-        }
+        verify_checksum(&name, &archive, &checksum)?;
         files.extend([archive, checksum]);
     }
     Ok(files)
+}
+
+fn verify_checksum(name: &str, archive: &Path, checksum: &Path) -> TaskResult {
+    let mut lines = BufReader::new(fs::File::open(checksum).map_err(TaskError::operation)?).lines();
+    let line = lines
+        .next()
+        .transpose()
+        .map_err(TaskError::operation)?
+        .ok_or_else(|| TaskError::operation("Empty release checksum"))?;
+    let (hash, path) = line
+        .split_once("  ")
+        .ok_or_else(|| TaskError::operation("Invalid release checksum record"))?;
+    if Path::new(path).file_name() != archive.file_name()
+        || lines
+            .next()
+            .transpose()
+            .map_err(TaskError::operation)?
+            .is_some()
+        || crate::staging::sha256(archive).map_err(TaskError::operation)? != hash
+    {
+        return Err(TaskError::operation(format!("Invalid checksum for {name}")));
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
