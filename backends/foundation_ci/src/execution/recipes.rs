@@ -374,7 +374,7 @@ fn example_commands(
                 powerset_commands(
                     &pkg.name,
                     s,
-                    profile,
+                    "dev",
                     "build",
                     Some(manifest.as_str()),
                     Some("wasm32-unknown-unknown"),
