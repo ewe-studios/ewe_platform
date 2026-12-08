@@ -10,3 +10,11 @@ These observations cover the research probes. Production integration and Linux a
 The probes used the host Android Debug Bridge server. Direct connections and physical phones still need comparison.
 
 The reproduction instructions and logs are local files in this worktree under `.artefacts/android-device-host/paired/`.
+
+Both probes also passed after transfer to the Spec 100 worktree.
+The reproduction uses a local copy of the exact Hello application package.
+The fixture shut down its headless test emulator after the run.
+The separate demonstration emulator still showed its application.
+See `jni-relocated.log` and `child-relocated.log` beside the earlier results.
+
+The owner approves the [implementation plan](plan.md). The Android worker starts implementation in this worktree.
