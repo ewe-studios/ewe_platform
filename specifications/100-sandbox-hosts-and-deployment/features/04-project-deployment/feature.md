@@ -1,0 +1,53 @@
+# Deploy a directory, program bundle, or guest disk
+
+**Status:** Proposed.
+
+## Contract
+
+A directory with a `Sandboxfile` defines the build context and program startup command.
+A `Kernelfile` defines an optional custom guest kernel. A Dockerfile can supply the base filesystem.
+A manifest identifies the artifact kind, target architecture, checksum, and startup command where applicable.
+Stream artifacts to the target. Verify the complete upload before replacing or starting a workload.
+A running slave accepts compatible program bundles. The host driver boots guest disks and kernels.
+Select the build architecture from the target. Report the address reachable by the calling client for a published service.
+
+A program archive uses a compressed tar file with paths relative to its declared program root.
+An ext4 disk contains the Linux guest filesystem. A kernel is a separate boot artifact.
+The upload associates each artifact with its kind, length, digest, and target architecture.
+The kernel build manifest supplies the expected release string for the guest boot check.
+The client sends artifact bytes as a stream. The receiver checks length and digest before activation.
+The wire format, transfer resumption, and manifest encoding need design review.
+
+## Acceptance
+
+```gherkin
+Scenario: Deploy a local Python program
+  Given a project contains server.py and a Sandboxfile declaring Python, startup, and a service port
+  When the developer runs ewe_sandbox deploy --host darktower --name web .
+  Then the host creates web if needed and starts the declared service
+  And the Mac receives the expected response at the reported address
+  When the developer repeats the deployment
+  Then it targets the same named sandbox
+
+Scenario: Send a built program
+  Given the registry uniquely identifies the existing web sandbox
+  When the developer deploys a compatible program archive with --name web
+  Then the slave starts the verified program in that sandbox
+
+Scenario: Boot a built guest
+  Given builds/guest.ext4 and builds/amd64/vmlinux match the target driver
+  When the developer deploys the disk and explicit kernel to a new named sandbox
+  Then the guest reports the selected kernel version and serves the expected response
+
+Scenario: Reject an incompatible deployment
+  Given the target cannot run the selected architecture or guest kernel
+  When the client checks the deployment
+  Then it reports the unsupported requirement before uploading
+
+Scenario: Interrupt an upload
+  Given a compatible target
+  When the connection closes before the upload completes
+  Then the host never starts the incomplete workload
+```
+
+[Specification](../../requirements.md)

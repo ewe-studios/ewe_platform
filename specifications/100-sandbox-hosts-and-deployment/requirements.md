@@ -1,0 +1,95 @@
+# Named sandbox hosts and project deployment
+
+**Status:** Proposed for review. This document specifies future commands. Implementation approval and runtime verification are pending.
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| Client | The program or library caller that sends sandbox requests. |
+| Host | A named registration for one control plane. A host can represent a cloud deployment. |
+| Control plane | The service that authorizes requests and manages sandboxes for a host. |
+| Driver | The mechanism the host uses to run a workload, such as Docker or Firecracker. |
+| Slave | The process in a sandbox that starts and controls programs. |
+| Invitation | An enrollment credential issued by a host. |
+| Artifact | A program bundle, guest filesystem, or kernel with a declared purpose. |
+| Preset | A versioned recipe and configuration template consumed by the ordinary deployment operation. |
+
+## Structure
+
+```mermaid
+flowchart LR
+    C[Mac client] --> L[foundation_sandbox]
+    W[Central Cloudflare Worker] --> L
+    L --> R[Injected host registry and credential store]
+    L --> T[Control plane client]
+    T --> D[Dark Tower control plane]
+    T --> E[Cloudflare control plane]
+    D --> S[Linux sandbox and slave]
+    E --> K[Worker or container workload]
+```
+
+A client selects a host. The host selects a compatible driver and manages each sandbox.
+A Mac needs a local control plane only when it manages local sandboxes.
+A virtual private server can run its own control plane. A cloud service can also call another control plane.
+
+## Features
+
+1. [Install and select a host and driver](features/01-operator-and-target/feature.md)
+2. [Register hosts and pair a device](features/02-host-registration/feature.md)
+3. [Route commands by sandbox name](features/03-named-routing/feature.md)
+4. [Deploy a project or built artifact](features/04-project-deployment/feature.md)
+5. [Register cloud deployments](features/05-cloud-hosts/feature.md)
+6. [Deploy a versioned preset](features/06-presets/feature.md)
+
+## Library contract
+
+Expose registration, lookup, creation, deployment, execution, and stop through public async Rust interfaces in `foundation_sandbox`.
+The operator binary parses commands and calls these interfaces. A Worker can call the same interfaces.
+Inject the registry, credential store, host transport, build service, and deployment provider.
+Use the existing `foundation_nativeapis` virtual filesystem and `foundation_db` storage interfaces where applicable.
+Keep credentials in the credential store. Registry records hold credential references.
+Store the sandbox identifier with its name and host identity. Host adapters publish supported workloads, artifact formats, architectures, and drivers.
+Reuse the existing deployment provider and project plans for infrastructure changes.
+
+## Example session
+
+These proposed commands run on the Mac after release installation and host enrollment.
+
+```bash
+ewe_sandbox install
+ewe_sandbox create --host darktower --name build
+ewe_sandbox exec --name build -- uname -m
+ewe_sandbox deploy --host darktower --name web .
+ewe_sandbox deploy --name web ./builds/web.tar.gz
+ewe_sandbox deploy --host darktower --name web-v2 --rootfs ./builds/guest.ext4 --kernel ./builds/amd64/vmlinux
+ewe_sandbox deploy --host edge --name assistant --preset agent_rpc
+```
+
+## Delivery order
+
+First expose host registration and named routing through the library and operator.
+Next verify project and artifact deployment on Dark Tower, including the outside-network test.
+Then verify the same library contract against Cloudflare and the versioned preset.
+Keep driver-specific checks for Docker, Firecracker, libkrun, and the supported cloud workload types.
+
+## Acceptance across features
+
+Pair the Mac at home. Create named build and web sandboxes on Dark Tower.
+Run a Linux build in one. Request the Python service identity from the Mac.
+Restart the client and move the Mac to an outside network. Reach both existing sandboxes with the saved enrollment.
+Repeat the service request using a built guest disk and explicit kernel.
+Record the actual host, driver, architecture, artifact digest, and returned response.
+Check name collisions and incompatible workloads before sending commands or artifact bytes.
+
+## Decisions for review
+
+- Choose release naming and migration for the operator, standalone slave, installer, and existing scripts.
+- Choose the invitation format, expiry default, and device-key or address restriction syntax.
+- Define service publication syntax and how a client obtains a reachable address for each transport.
+- Define replacement and rollback for a running workload, especially when a deployment changes the guest kernel.
+- Decide whether official Alpine and Debian base images ship as release assets after measuring their sizes.
+- Decide whether to supply a dynamic address updater. A direct WireGuard deployment needs a reachable endpoint.
+- Specify additional cloud providers after validating their transport, lifecycle, and supported workloads.
+
+[Workbench story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md)
