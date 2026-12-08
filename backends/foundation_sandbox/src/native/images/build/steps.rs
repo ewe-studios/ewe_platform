@@ -104,6 +104,19 @@ pub fn plan_add(
     mode: Option<u32>,
     limits: &BuildLimits,
 ) -> SandboxResult<AddPlan> {
+    plan_add_excluding(fs, context, source, destination, mode, limits, None)
+}
+
+/// Plans one copy without adding generated output from an ancestor source.
+pub(super) fn plan_add_excluding(
+    fs: &Arc<dyn HostFs>,
+    context: &Path,
+    source: &str,
+    destination: &str,
+    mode: Option<u32>,
+    limits: &BuildLimits,
+    excluded_dir: Option<&Path>,
+) -> SandboxResult<AddPlan> {
     let canonical_context = fs.canonicalize(context).map_err(|error| {
         invalid(format!(
             "the build context {} is not readable: {error}",
@@ -139,6 +152,7 @@ pub fn plan_add(
         mode,
         &mut entries,
         &mut guest_paths,
+        excluded_dir,
     )?;
     entries.sort_by(|left, right| left.path.cmp(&right.path));
     entries.dedup_by(|left, right| left.path == right.path);
@@ -189,6 +203,10 @@ pub fn plan_fetch(cache_path: &Path, destination: &str, size: u64) -> TarPlan {
 }
 
 /// Collects the entries of one `ADD` source.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one traversal keeps the input and both output lists"
+)]
 fn collect_add(
     fs: &Arc<dyn HostFs>,
     canonical: &Path,
@@ -197,6 +215,7 @@ fn collect_add(
     mode: Option<u32>,
     entries: &mut Vec<TarSpec>,
     tree: &mut Vec<TreeEntry>,
+    excluded_dir: Option<&Path>,
 ) -> SandboxResult<()> {
     let meta = fs.entry_meta(canonical)?;
     match meta.kind {
@@ -223,7 +242,16 @@ fn collect_add(
                 size: 0,
                 source: TarSource::Empty,
             });
-            walk_directory(fs, canonical, canonical, root, mode, entries, tree)
+            walk_directory(
+                fs,
+                canonical,
+                canonical,
+                root,
+                mode,
+                entries,
+                tree,
+                excluded_dir,
+            )
         }
         EntryKind::Symlink | EntryKind::Other => Err(invalid(format!(
             "the ADD source {source} must be a file or a directory"
@@ -232,6 +260,10 @@ fn collect_add(
 }
 
 /// Walks one directory that `ADD` copies.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "recursion keeps the original input and both output lists"
+)]
 fn walk_directory(
     fs: &Arc<dyn HostFs>,
     root: &Path,
@@ -240,10 +272,14 @@ fn walk_directory(
     mode: Option<u32>,
     entries: &mut Vec<TarSpec>,
     tree: &mut Vec<TreeEntry>,
+    excluded_dir: Option<&Path>,
 ) -> SandboxResult<()> {
     let mut children = fs.read_dir(directory)?;
     children.sort();
     for child in children {
+        if excluded_dir == Some(child.as_path()) {
+            continue;
+        }
         let meta = fs.entry_meta(&child)?;
         let relative = child.strip_prefix(root).map_err(|_| {
             invalid(format!(
@@ -269,7 +305,16 @@ fn walk_directory(
                     size: 0,
                     content: String::new(),
                 });
-                walk_directory(fs, root, &child, guest_root, mode, entries, tree)?;
+                walk_directory(
+                    fs,
+                    root,
+                    &child,
+                    guest_root,
+                    mode,
+                    entries,
+                    tree,
+                    excluded_dir,
+                )?;
             }
             EntryKind::File => {
                 let file_mode = mode.unwrap_or(meta.mode & 0o777);

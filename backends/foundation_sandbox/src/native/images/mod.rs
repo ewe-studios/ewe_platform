@@ -17,6 +17,7 @@ use foundation_context::Ctx;
 use futures::future::{select, Either};
 use sha2::{Digest as _, Sha256};
 
+use crate::native::publication::FilePublication;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{EntryKind, HostFs, ProcessSpec, SandboxHost};
 use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
@@ -514,6 +515,69 @@ impl ImageStore {
         manifest.check_schema()?;
         check_arch(&manifest)?;
         Ok((store.join("rootfs.ext4"), manifest))
+    }
+
+    /// Exports a committed image as a guest disk, manifest, and checksum.
+    ///
+    /// # Errors
+    /// Reports a missing image, unverified disk, or failed publication.
+    pub async fn export_portable(
+        &self,
+        image: &ImageRef,
+        directory: &Path,
+    ) -> SandboxResult<ImageManifest> {
+        let (source, manifest) = self.resolve(image).await?;
+        let fs = self.host.fs.as_ref();
+        fs.create_dir_all(directory, 0o755)?;
+        let guard = directory.join(".guest-export.guard");
+        fs.write(&guard, b"")?;
+        let _lock = fs.lock_exclusive(&guard)?;
+        let mut publication = FilePublication::new(fs, |path| {
+            let mut name = path.as_os_str().to_os_string();
+            name.push(format!(".tmp-{}", self.random_name()?));
+            Ok(PathBuf::from(name))
+        });
+        let disk = directory.join("guest.ext4");
+        publication.prepare(disk, |staged| {
+            fs.clone_file(&source, staged)?;
+            let header = fs.read(staged, 1082)?;
+            if !header.ends_with(&[0x53, 0xef]) || header.len() < 1082 {
+                return Err(SandboxError::InvalidSpec {
+                    field: "guest disk".into(),
+                    reason: "the image does not have an ext4 superblock".into(),
+                }
+                .into());
+            }
+            let (hash, size) = self.hash_file(staged)?;
+            if size != manifest.rootfs_size {
+                return Err(SandboxError::InvalidSpec {
+                    field: "guest disk size".into(),
+                    reason: format!("expected {} bytes, received {size}", manifest.rootfs_size),
+                }
+                .into());
+            }
+            if hash != manifest.rootfs_sha256 {
+                return Err(SandboxError::ArtifactHashMismatch {
+                    expected: manifest.rootfs_sha256.clone(),
+                    actual: hash,
+                }
+                .into());
+            }
+            Ok(())
+        })?;
+        let record = serde_json::to_vec_pretty(&manifest).map_err(|error| SandboxError::Io {
+            op: "encode the guest build record".into(),
+            message: error.to_string(),
+        })?;
+        publication.prepare(directory.join("guest.json"), |stage| {
+            fs.write(stage, &record)
+        })?;
+        let sums = format!("{}  guest.ext4\n", manifest.rootfs_sha256);
+        publication.prepare(directory.join("guest.sha256"), |stage| {
+            fs.write(stage, sums.as_bytes())
+        })?;
+        publication.commit()?;
+        Ok(manifest)
     }
 
     /// Every committed image, in directory order.
