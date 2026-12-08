@@ -1680,13 +1680,28 @@ Use this inventory for the successor pull request.
 | Specs 77 and 92 Cloudflare runtime | Resolve the intermittent response framing failure. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker stays in the separate Linux example. [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634) |
 | Spec 92 Feature 06 | Deploy the persistent demo with the manifest-defined local model. Verify two instances, scoped streaming, unauthorized rejection, and survival of the second instance after stop. [Local model issue](https://github.com/ewe-studios/ewe_platform/issues/1276) |
 | Specs 83 and 92 operational proofs | Keep the deployed agent model path, two-service Cloud Run smoke, and version 2 registrar lifecycle separate from the local key and migration proofs. |
-| Spec 92 Features 16 and 17 | The two-agent portable-disk walkthrough and the published Pages guide are approved. Each needs its own acceptance run. The verified kernel builds and public release sample are inputs to those runs. |
+| Spec 92 Feature 16 | The approved two-agent portable-disk walkthrough needs a full acceptance run. The kernel exports and earlier two-guest boot are inputs to that run. |
 | Spec 92 Feature 15 | The dependency resolver and workspace entropy audits remain open. [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447) · [Entropy audit](https://github.com/ewe-studios/ewe_platform/issues/453) |
 
 The successor sandbox run at `a47d9c81` passes its Cloudflare harness and downloaded Firecracker example.
 Its native suite passes 408 tests and fails the command boundary check on the deployment boot deadline.
+The exact native fix passes the boundary and deployment tests.
 The current pull request checks remain the delivery gate.
+[Hosted boundary check](https://github.com/ewe-studios/ewe_platform/actions/runs/47984530301)
 [Sandbox run](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168619) · [Command boundary issue](https://github.com/ewe-studios/ewe_platform/issues/1638) · [Current checks](https://github.com/ewe-studios/ewe_platform/pull/1617/checks)
 
 The vendored Firecracker proposal remains under review.
 [Proposal issue](https://github.com/ewe-studios/ewe_platform/issues/1598)
+
+
+## Feature 17 public release guide
+
+The [Agent Sandbox guide](https://ewe-studios.github.io/agent-sandbox/) is public.
+GitHub Pages builds commit `c86bb90f6127f55035afbe70cb428cf0ab67339e`.
+The public page and stylesheet match the checked files.
+The release, installer, pinned sample script, and linked guide return HTTP 200.
+A fresh Apple Silicon install verifies the published archive checksum and executable signature.
+The installed binary reports the released command help.
+The [four-host run](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) passes every installer check.
+Its Linux job boots a guest and prints `Hello from a Firecracker guest.`.
+The site lists the developer preview commands separately.

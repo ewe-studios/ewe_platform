@@ -1198,6 +1198,15 @@ async fn prepare_plan(
         }
         .into());
     }
+    // The Firecracker child starts in its run directory.
+    let child_path = |path: PathBuf| {
+        if path.is_absolute() {
+            Ok(path)
+        } else {
+            host.fs.canonicalize(&path)
+        }
+    };
+    let rootfs = child_path(rootfs)?;
     let firecracker = resolve_program(
         &host,
         host.config.firecracker_path.as_deref(),
@@ -1226,7 +1235,8 @@ async fn prepare_plan(
         }
         _ => (store.firecracker_kernel(GuestArch::host()).await?, None),
     };
-    let initramfs = store.slave_initramfs(&slave).await?;
+    let kernel = child_path(kernel)?;
+    let initramfs = child_path(store.slave_initramfs(&slave).await?)?;
     // A writable image has one writer. The lock is taken before the VM starts,
     // so a second writable sandbox on the same file fails here.
     let lock = if spec.root_mode == RootMode::Writable {
