@@ -4,7 +4,7 @@ Updated 2026-12-08.
 
 ## Active unit
 
-[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner reviews the test plan before implementation.
+[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner approves implementation in `foundation_ui_native`.
 
 ## Done
 
