@@ -48,7 +48,10 @@ jobs:
           cargo test --locked -p foundation_sandbox --profile uat --features 'installer images testing' --test mod artifacts::kernelfile:: -- --nocapture
           cargo test --locked -p foundation_sandbox --profile uat --features 'installer images testing' --test mod images::store::portable_image_export -- --nocapture
           cargo build --locked -p foundation_sandbox --profile uat --features 'installer images' --bin agent_sandbox
+          rustup target add x86_64-unknown-linux-musl
+          RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" cargo build --locked -p foundation_sandbox --profile agent --target x86_64-unknown-linux-musl --no-default-features --features 'cli slave' --bin agent_sandbox
           printf '%s\n' "$PWD/target/uat" >> "$GITHUB_PATH"
+          printf '%s\n' "EWE_SANDBOX_SLAVE=$PWD/target/x86_64-unknown-linux-musl/agent/agent_sandbox" "EWE_FIRECRACKER_NET=$PWD/target/uat/agent_sandbox" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v8
         with:
           name: portable-kernels
