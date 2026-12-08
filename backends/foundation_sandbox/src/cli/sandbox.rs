@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use clap::{Args, Parser, Subcommand};
 use foundation_context::Ctx;
-use foundation_core::valtron::{block_on_future, Stream as ValtronStream};
+use foundation_core::valtron::{block_on_future, StreamIteratorExt as _};
 use foundation_http::ShutdownSignal;
 use foundation_nativeapis::signal::{signal_task, SignalEvent, SignalKind};
 use futures::{FutureExt as _, StreamExt as _};
@@ -576,7 +576,7 @@ pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         SandboxCommand::Run(args) => run_command(ctx, args, limits),
         SandboxCommand::Serve(args) => serve_command(ctx, args, limits),
         SandboxCommand::Create(args) => create_command(ctx, args, limits),
-        SandboxCommand::Exec(args) => exec_command(ctx, args, limits),
+        SandboxCommand::Exec(args) => block_on_future(exec_command(ctx, args, limits)),
         SandboxCommand::List(args) => list_command(ctx, args, limits),
         SandboxCommand::Stop(args) => {
             stop_or_kill(ctx, args.target, limits, false, args.require_clean)
@@ -629,7 +629,7 @@ fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
         StdinMode::Null
     };
     eprintln!("agent_sandbox: creating the sandbox");
-    let sandbox = match wait_create(provider.create_with_progress(spec)) {
+    let sandbox = match block_on_future(wait_create(provider.create_with_progress(spec))) {
         Ok(sandbox) => sandbox,
         Err(error) => return failure(&error),
     };
@@ -690,19 +690,21 @@ fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
-    let restore = Arc::clone(&manager);
-    if let Err(error) = block_on_future(async move { restore.restore().await }) {
-        eprintln!("agent_sandbox: the restore failed: {error}");
-    }
-    for registration in args.slaves {
-        let control = Arc::clone(&manager);
-        let ctx = ctx.clone();
-        let limits = limits.clone();
-        if let Err(error) =
-            block_on_future(async move { registration.register(ctx, &control, limits).await })
-        {
-            return failure(&error);
+    let control = Arc::clone(&manager);
+    let setup_ctx = ctx.clone();
+    let setup_limits = limits.clone();
+    if let Err(error) = block_on_future(async move {
+        if let Err(error) = control.restore().await {
+            eprintln!("agent_sandbox: the restore failed: {error}");
         }
+        for registration in args.slaves {
+            registration
+                .register(setup_ctx.clone(), &control, setup_limits.clone())
+                .await?;
+        }
+        Ok(())
+    }) {
+        return failure(&error);
     }
     let shutdown = Arc::new(ShutdownSignal::new());
     let bound = match bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default()) {
@@ -806,13 +808,15 @@ fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
         Ok(provider) => provider,
         Err(code) => return code,
     };
-    match wait_create(provider.create_with_progress(spec)) {
-        Ok(sandbox) => {
-            println!("{}", sandbox.id());
-            0
+    block_on_future(async move {
+        match wait_create(provider.create_with_progress(spec)).await {
+            Ok(sandbox) => {
+                println!("{}", sandbox.id());
+                0
+            }
+            Err(error) => failure(&error),
         }
-        Err(error) => failure(&error),
-    }
+    })
 }
 
 fn host_create_spec(
@@ -844,7 +848,7 @@ fn host_create_spec(
 }
 
 /// `exec`: one command in an existing sandbox.
-fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
+async fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
     if resolve_connect(&args.connect).is_none() {
         return usage("exec needs --connect or EWE_SANDBOX_CONNECT");
     }
@@ -863,30 +867,29 @@ fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
     } else {
         StdinMode::Piped
     };
-    let getter = Arc::clone(&provider);
     let id = match args.sandbox_id.map(|value| value.parse()).transpose() {
         Ok(id) => id,
         Err(error) => return usage(&format!("the sandbox identifier is not valid: {error}")),
     };
-    let sandbox = match block_on_future(async move {
-        match (args.name, id) {
-            (Some(name), _) => getter.get_by_name(name).await,
-            (_, Some(id)) => getter.get(id).await,
-            _ => unreachable!("the command requires a target"),
-        }
-    }) {
+    let target = match (args.name, id) {
+        (Some(name), _) => provider.get_by_name(name).await,
+        (_, Some(id)) => provider.get(id).await,
+        _ => unreachable!("the command requires a target"),
+    };
+    let sandbox = match target {
         Ok(sandbox) => sandbox,
         Err(error) => return failure(&error),
     };
     let signals = start_signal_task(&ctx);
-    block_on_future(run_events(
+    run_events(
         ctx,
         sandbox,
         command,
         limits,
         signals,
         CommandScope::ExistingSandbox,
-    ))
+    )
+    .await
 }
 
 /// `list`: one line for each live sandbox.
@@ -1799,19 +1802,17 @@ fn default_rootfs(_ctx: &Ctx) -> Result<PathBuf, i32> {
 }
 
 /// Drives a create stream and prints its progress.
-fn wait_create(
-    mut stream: crate::shared::handles::CreateStream,
+async fn wait_create(
+    stream: crate::shared::handles::CreateStream,
 ) -> Result<SandboxHandle, foundation_errstacks::ErrorTrace<SandboxError>> {
-    loop {
-        match stream.next() {
-            Some(ValtronStream::Pending(progress)) => {
-                eprintln!("agent_sandbox: {progress:?}");
-            }
-            Some(ValtronStream::Next(result)) => return result,
-            Some(_) => {}
-            None => return Err(SandboxError::StreamLost.into()),
-        }
-    }
+    stream
+        .map_pending(|progress| eprintln!("agent_sandbox: {progress:?}"))
+        .into_ready_future()
+        .await
+        .map_or_else(
+            || Err(SandboxError::StreamLost.into()),
+            |(result, _)| result,
+        )
 }
 
 enum CommandScope {
