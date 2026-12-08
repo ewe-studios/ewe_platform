@@ -168,7 +168,7 @@ esac
 
     write_asset(arm);
     let valid = run(false, false);
-    assert!(valid.status.success(), "{:?}", valid);
+    assert!(valid.status.success(), "{valid:?}");
     let args = fs::read_to_string(&upload).unwrap();
     for name in [amd, arm, "operator.tar.gz"] {
         assert!(args.lines().any(|arg| Path::new(arg) == dist.join(name)));
@@ -231,7 +231,7 @@ fn verify_sandbox_publication(
     assert_eq!(fs::read_to_string(&state).unwrap(), partial);
 
     let resumed = run(true, false);
-    assert!(resumed.status.success(), "{:?}", resumed);
+    assert!(resumed.status.success(), "{resumed:?}");
     assert_eq!(fs::read_to_string(&state).unwrap(), complete);
     let args = fs::read_to_string(upload).unwrap();
     let already_uploaded = assets[0].split('"').nth(3).unwrap();
@@ -243,6 +243,6 @@ fn verify_sandbox_publication(
 
     fs::remove_file(upload).unwrap();
     let idempotent = run(true, true);
-    assert!(idempotent.status.success(), "{:?}", idempotent);
+    assert!(idempotent.status.success(), "{idempotent:?}");
     assert!(!upload.exists());
 }
