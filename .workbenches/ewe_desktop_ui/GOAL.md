@@ -9,4 +9,11 @@ They can select platform-specific experiences where needed.
 
 ## Status
 
-The owner and coordinator will agree on the stories and their outcomes after they discuss the desktop platform and feature matrix.
+The owner and coordinator will agree on the remaining stories and their outcomes after they discuss the desktop platform and feature matrix.
+
+## Confirmed first story outcome
+
+The first story opens the shared Todo view on desktop.
+The application author can select a desktop-specific presentation for that view.
+The application author chooses the layout.
+The `ui_todo` example validates the shared view on web, iOS, Android, and desktop.
