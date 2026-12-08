@@ -967,27 +967,7 @@ pub fn block_sigchld() -> std::io::Result<()> {
 /// Runs the slave. It returns the exit code when the slave is not process
 /// identifier 1, and never returns when it is.
 pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
-    if ctx.get::<SlaveIdentity>().is_some()
-        && !matches!(&args.listen, ListenAddr::Unix { .. })
-        && !matches!(&args.listen, ListenAddr::Tcp { addr } if addr.ip().is_loopback())
-    {
-        write_error("agent_sandbox slave: a named slave needs a Unix socket or loopback listener");
-        return 64;
-    }
-
-    if let Err(error) = block_sigchld() {
-        write_error(&format!(
-            "agent_sandbox slave: the signal mask failed: {error}"
-        ));
-        return 70;
-    }
-    // A micro virtual machine (VM) starts this program from an initramfs entry
-    // named `/init`, so the kernel names process identifier (PID) 1 `init`.
-    // Name the program, so a process list and a kernel panic line show it.
-    if let Err(error) = sys::set_thread_name("agent_sandbox") {
-        write_error(&format!(
-            "agent_sandbox slave: the process name was not set: {error}"
-        ));
+    if !initialize_process_signals() {
         return 70;
     }
     let pid1 = sys::getpid() == 1;
@@ -1012,15 +992,13 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
 
     start_pool(&ctx);
 
-    let shutdown = Arc::new(ShutdownSignal::new());
-    if ctx.get::<SlaveIdentity>().is_some() {
-        if let Err(error) = watch_named_slave_signals(&ctx, Arc::clone(&shutdown)) {
-            write_error(&format!(
-                "agent_sandbox slave: cannot watch stop signals: {error}"
-            ));
+    let shutdown = match slave_shutdown(&ctx, &args.listen) {
+        Ok(shutdown) => shutdown,
+        Err(error) => {
+            write_error(&format!("agent_sandbox slave: {error}"));
             return 69;
         }
-    }
+    };
     let bound = match serve::bind_with_mode(&args.listen, Arc::clone(&shutdown), args.socket_mode) {
         Ok(bound) => bound,
         Err(error) => {
@@ -1071,11 +1049,13 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         debug_assert!(slave.is_pid1());
     }
 
-    serve::serve(&bound, ctx.clone(), &slave);
     #[cfg(feature = "guest-services")]
-    if let Some(services) = ctx.get::<services::GuestServices>() {
+    let shutdown_ctx = ctx.clone();
+    serve::serve(&bound, ctx, &slave);
+    #[cfg(feature = "guest-services")]
+    if let Some(services) = shutdown_ctx.get::<services::GuestServices>() {
         foundation_core::valtron::block_on_future(async move {
-            services.stop(&ctx).await;
+            services.stop(&shutdown_ctx).await;
         });
     }
     // The listener loop ended. The children stop first, then the sessions and
@@ -1096,6 +1076,43 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         pid1::finish_and_power_off(&host);
     }
     0
+}
+
+fn initialize_process_signals() -> bool {
+    if let Err(error) = block_sigchld() {
+        write_error(&format!(
+            "agent_sandbox slave: the signal mask failed: {error}"
+        ));
+        return false;
+    }
+    // A micro virtual machine (VM) starts this program from an initramfs entry
+    // named `/init`, so the kernel names process identifier (PID) 1 `init`.
+    // Name the program, so a process list and a kernel panic line show it.
+    if let Err(error) = sys::set_thread_name("agent_sandbox") {
+        write_error(&format!(
+            "agent_sandbox slave: the process name was not set: {error}"
+        ));
+        return false;
+    }
+    true
+}
+
+fn slave_shutdown(ctx: &Ctx, listen: &ListenAddr) -> SandboxResult<Arc<ShutdownSignal>> {
+    let shutdown = Arc::new(ShutdownSignal::new());
+    if ctx.get::<SlaveIdentity>().is_none() {
+        return Ok(shutdown);
+    }
+    if !matches!(listen, ListenAddr::Unix { .. })
+        && !matches!(listen, ListenAddr::Tcp { addr } if addr.ip().is_loopback())
+    {
+        return Err(SandboxError::InvalidSpec {
+            field: "listen".to_string(),
+            reason: "a named slave needs a Unix socket or loopback listener".to_string(),
+        }
+        .into());
+    }
+    watch_named_slave_signals(ctx, Arc::clone(&shutdown))?;
+    Ok(shutdown)
 }
 
 fn watch_named_slave_signals(ctx: &Ctx, shutdown: Arc<ShutdownSignal>) -> SandboxResult<()> {

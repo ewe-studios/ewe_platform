@@ -854,7 +854,7 @@ impl SandboxManager {
         }
         let record = Arc::new(record);
         self.inner.insert_new(Arc::clone(&record))?;
-        Ok(handle_record(Arc::clone(&self.inner), record))
+        Ok(handle_record(&self.inner, record))
     }
 }
 
@@ -879,12 +879,12 @@ impl Drop for SandboxManager {
 }
 
 fn handle_record(
-    inner: Arc<Inner>,
+    inner: &Arc<Inner>,
     record: Arc<SandboxRecord>,
 ) -> crate::shared::control::SandboxHandle {
     let id = record.id.clone();
     let ops = crate::shared::control::LocalSandboxOps::new(
-        Arc::clone(&inner),
+        Arc::clone(inner),
         record,
         inner.ctx.clone(),
         inner.config.limits.clone(),
@@ -943,7 +943,7 @@ impl SandboxProvider for SandboxManager {
                     .ok_or(SandboxError::SlaveHandshake)?;
                 prepare_external_slave(&record, &client).await?;
             }
-            Ok(handle_record(inner, record))
+            Ok(handle_record(&inner, record))
         })
     }
 

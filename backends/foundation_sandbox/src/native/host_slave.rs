@@ -34,32 +34,15 @@ impl HostSlaveDriver {
     }
 
     fn start(
-        ctx: Ctx,
+        ctx: &Ctx,
         program: PathBuf,
-        id: SandboxId,
+        id: &SandboxId,
         spec: SandboxSpec,
     ) -> SandboxResult<Substrate> {
         let name = spec.host_slave_name()?;
-        if !matches!(&spec.rootfs, RootFs::Directory(path) if path == Path::new("/"))
-            || spec.root_mode != RootMode::Overlay
-            || spec.network != NetworkMode::Host
-            || !spec.mounts.is_empty()
-            || !spec.published_tcp.is_empty()
-            || !spec.dns.is_empty()
-            || spec.memory_mib != 512
-            || spec.kernel.is_some()
-            || spec.nested_host
-        {
-            return Err(SandboxError::InvalidSpec {
-                field: "driver".to_string(),
-                reason:
-                    "a host slave uses the host root and network without guest mounts or a kernel"
-                        .to_string(),
-            }
-            .into());
-        }
-        let host = SandboxHost::from_ctx(&ctx)?;
-        let dir = run_dir(&host, &id);
+        validate_host_spec(&spec)?;
+        let host = SandboxHost::from_ctx(ctx)?;
+        let dir = run_dir(&host, id);
         let socket = dir.join("slave.sock");
         check_socket_path(&socket)?;
         let endpoint = SlaveEndpoint::Unix {
@@ -83,7 +66,7 @@ impl HostSlaveDriver {
                     text
                 }),
         );
-        let transport = host.connector.connect(&ctx, &endpoint, &spec.limits)?;
+        let transport = host.connector.connect(ctx, &endpoint, &spec.limits)?;
         let client = Arc::new(SlaveClient::authenticated(
             ctx.clone(),
             transport,
@@ -179,7 +162,7 @@ impl SandboxDriver for HostSlaveDriver {
     ) -> LaunchStream {
         let program = self.program.clone();
         Box::new(std::iter::once_with(move || {
-            Stream::Next(Self::start(ctx, program, id, spec))
+            Stream::Next(Self::start(&ctx, program, &id, spec))
         }))
     }
 
@@ -199,6 +182,27 @@ impl SandboxDriver for HostSlaveDriver {
             Ok(None)
         })
     }
+}
+
+fn validate_host_spec(spec: &SandboxSpec) -> SandboxResult<()> {
+    if !matches!(&spec.rootfs, RootFs::Directory(path) if path == Path::new("/"))
+        || spec.root_mode != RootMode::Overlay
+        || spec.network != NetworkMode::Host
+        || !spec.mounts.is_empty()
+        || !spec.published_tcp.is_empty()
+        || !spec.dns.is_empty()
+        || spec.memory_mib != 512
+        || spec.kernel.is_some()
+        || spec.nested_host
+    {
+        return Err(SandboxError::InvalidSpec {
+            field: "driver".to_string(),
+            reason: "a host slave uses the host root and network without guest mounts or a kernel"
+                .to_string(),
+        }
+        .into());
+    }
+    Ok(())
 }
 
 fn run_dir(host: &SandboxHost, id: &SandboxId) -> PathBuf {
