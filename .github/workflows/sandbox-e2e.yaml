@@ -12,11 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4.4.0
         with:
-          ref: 70f1ab04bd36cb8a39ada16103c4bff6ebf07020
+          ref: cf76e89528da578f132a7cf93be7c572a0082ae6
           submodules: false
       - name: Install native and cross-build tools
         run: |
-          test "$(git rev-parse HEAD)" = 70f1ab04bd36cb8a39ada16103c4bff6ebf07020
+          test "$(git rev-parse HEAD)" = cf76e89528da578f132a7cf93be7c572a0082ae6
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bc bison build-essential curl flex gcc-aarch64-linux-gnu libelf-dev libssl-dev xz-utils
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")

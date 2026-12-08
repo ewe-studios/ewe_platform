@@ -111,16 +111,16 @@ fi
 
 required=(DEVTMPFS EXT4_FS OVERLAY_FS TMPFS VIRTIO_BLK VSOCKETS VIRTIO_VSOCKETS)
 if [[ $arch == x86_64 ]]; then
-    required+=(X86_64 SERIAL_8250_CONSOLE)
+    required+=(X86_64)
 else
     required+=(ARM64 ARM64_4K_PAGES)
 fi
 if [[ $driver == firecracker ]]; then
-    required+=(BLK_DEV_INITRD RD_GZIP INET VIRTIO_NET VIRTIO_MMIO VIRTIO_PCI)
+    required+=(BLK_DEV_INITRD RD_GZIP SERIAL_8250_CONSOLE DEVTMPFS_MOUNT INET VIRTIO_NET VIRTIO_MMIO VIRTIO_PCI)
     if [[ $arch == x86_64 ]]; then
         required+=(KVM_GUEST VIRTIO_MMIO_CMDLINE_DEVICES)
     else
-        required+=(EFI_STUB SERIAL_AMBA_PL011_CONSOLE)
+        required+=(EFI_STUB)
     fi
 else
     required+=(VIRTIO_FS VIRTIO_MMIO)
