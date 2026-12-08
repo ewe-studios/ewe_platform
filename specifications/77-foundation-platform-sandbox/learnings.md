@@ -2621,3 +2621,16 @@ The current binaries require glibc 2.34. Debian resolves both binaries and start
 Alpine lacks the requested glibc loader. It needs a compatible build or runtime.
 The experiment checks container binary loading. No alternate guest image ships.
 [Official Debian image sizes](https://raw.githubusercontent.com/docker-library/repo-info/master/repos/debian/remote/bookworm-slim.md)
+
+## Feature 19 release evidence
+
+The stable v0.0.8 tag is in the history of `master`.
+It has four host archives, four checksums, and the installer.
+The stable release uses the direct Firecracker command in the project site guide.
+Its doctor command accepts `--driver-order`.
+[Stable release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.8)
+
+The Linux slave test executable calls the native library with an empty environment entry.
+The library exits before it opens its socket. The released entry point supplies the environment.
+The Linux sandbox and Cloudflare stream cap failures have the same cause.
+[Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)

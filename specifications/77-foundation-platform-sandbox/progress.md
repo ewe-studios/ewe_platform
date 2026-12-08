@@ -1518,3 +1518,18 @@ The first hosted demo loses access to the KVM device after the Docker build.
 The corrected job installs the same persistent device rule as the other sandbox jobs.
 [Hosted KVM access issue](https://github.com/ewe-studios/ewe_platform/issues/1686)
 [Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/48131499144)
+
+## Feature 19 release verification
+
+The worker for specification 100 also owns feature 19 on pull request #1617.
+The project site runs the installed Firecracker command directly.
+Stable v0.0.8 uses `doctor --driver-order firecracker` before that command.
+
+The integrated release check of `c03ae71fe` passes on Linux x86-64, Linux Arm64, and Windows.
+The Linux x86-64 job also boots the packaged guest with a built kernel.
+The macOS job has no runner or steps and is cancelled. Repeat that gate.
+[Integrated release check](https://github.com/ewe-studios/ewe_platform/actions/runs/48111173052)
+
+The Linux sandbox tests and Cloudflare stream cap check fail before the slave starts.
+The test executable lacks the required environment. Fix this test setup and repeat both jobs.
+[Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
