@@ -95,17 +95,24 @@ Use ordinary files that remain usable after moving the directory to another mach
 Check the architecture of each kernel before publishing it.
 Report success for `--all` only after both targets pass verification.
 
-A Dockerfile can copy a kernel from its build context.
+A single-target Sandboxfile build exports its guest filesystem to `./builds/guest.ext4`.
+The operator can copy that file with the kernel for the same architecture.
+The kernel build preserves the guest disk. The image build preserves the kernel directories.
+Record the guest architecture in the image build record.
+A disk containing architecture-specific programs needs a kernel for the same architecture.
+
+A Dockerfile can copy the kernel and guest disk from its build context.
 
 ```dockerfile
 COPY builds/amd64/vmlinux /opt/sandbox/kernels/vmlinux
+COPY builds/guest.ext4 /opt/sandbox/guest.ext4
 ```
 
 On an AMD64 execution host, boot with a compatible guest filesystem.
 
 ```sh
 agent_sandbox run --driver firecracker --kernel ./builds/amd64/vmlinux \
-  --rootfs ./rootfs.ext4 -- /bin/uname -m
+  --rootfs ./builds/guest.ext4 -- /bin/uname -m
 ```
 
 The Sandboxfile supplies the guest filesystem separately.
