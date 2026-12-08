@@ -15,12 +15,13 @@ jobs:
         with:
           node-version: 22
       - run: rustup toolchain install nightly-2026-09-20 --profile minimal --target wasm32-unknown-unknown
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
       - uses: Swatinem/rust-cache@v2
         with:
           key: cloudflare-exact-worker
           workspaces: examples/cf-sandbox-demo
           cache-on-failure: true
-      - run: cargo install worker-build --locked --version 0.8.7
+      - run: command -v worker-build || cargo install worker-build --locked --version 0.8.7
       - working-directory: examples/cf-sandbox-demo
         run: |
           worker-build --release
