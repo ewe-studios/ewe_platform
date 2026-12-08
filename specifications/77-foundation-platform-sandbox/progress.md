@@ -1206,5 +1206,22 @@ Each guest writes a different value at the same path. The real agent services
 return two text events and a final result through the deterministic fixture.
 After the first guest stops, the other guest retains its value and answers
 again. Both run directories are removed. The disk digest stays unchanged.
-The [AMD64 runner check](https://github.com/ewe-studios/ewe_platform/actions/runs/47997490294)
-is in progress.
+The [first AMD64 check](https://github.com/ewe-studios/ewe_platform/actions/runs/47997490294/job/147244306445)
+builds both kernels, then stops at Firecracker helper discovery. The
+[corrected AMD64 check](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
+passes on commit `fb04c944e`. It builds both kernels and exports the guest disk
+before it starts the two driver checks.
+
+| Driver | Architecture | Guest kernel release | Two-agent check |
+|---|---|---|---|
+| libkrun | Arm64 | `6.12.62` | Passed on native Apple Silicon |
+| libkrun | AMD64 | `6.12.62-ewe-agent-libkrun` | Passed on Linux |
+| Firecracker | AMD64 | `6.1.155-ewe-agent-firecracker` | Passed on Linux |
+| Firecracker | Arm64 | Pending | Requires a Linux Arm64 KVM host |
+
+Both Linux drivers boot the same exported disk. Its digest is
+`0315b6d066dd47fc1371f55c5ccbd4c1f06d0f9b867db591ac65bd93fcb2d0db`.
+Each driver boots two guests with independent writes. Both agents stream two
+text events and a final result. The surviving agent repeats its reply after
+the other guest stops. Both run directories are removed and the disk digest
+stays unchanged. The model replies come from the local test fixture.

@@ -2420,3 +2420,15 @@ previous deadline. The same call then built and exported the Sandboxfile disk.
 The demo now starts the control command directly and waits for its process.
 The native run returns zero with this change. See
 [#1645](https://github.com/ewe-studios/ewe_platform/issues/1645).
+
+The Linux demo staged its host command under a different file name.
+Host discovery uses the name `agent_sandbox` to locate the built-in
+Firecracker network role. The demo now stages `host/agent_sandbox`.
+[#1648](https://github.com/ewe-studios/ewe_platform/issues/1648) tracks the
+failure.
+
+The corrected Linux job installs Firecracker 1.15.0 and Fedora libkrun 1.19.8.
+Each driver boots its explicit kernel and reads the marker from the same disk.
+Independent guest writes and the unchanged export digest confirm disk isolation.
+The [hosted job logs](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
+record both boot checks, the streamed replies, and cleanup.
