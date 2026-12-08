@@ -2,15 +2,15 @@
 use foundation_ui_runtime::action::{ActionResult, Context, Interaction};
 use serde::{Deserialize, Serialize};
 
-foundation_ui_runtime::host! {
-    mod host;
-    pub(crate) mod records;
-    pub(super) use host::{install, reconcile};
-}
+#[cfg(ewe_action_host)]
+mod host;
+#[cfg(ewe_action_host)]
+pub(crate) mod records;
+#[cfg(ewe_action_host)]
+pub(super) use host::{install, reconcile};
 
-foundation_ui_runtime::mobile! {
-    pub(super) use host::restore;
-}
+#[cfg(ewe_action_mobile)]
+pub(super) use host::restore;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PendingChange {

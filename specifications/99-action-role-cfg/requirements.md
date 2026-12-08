@@ -94,52 +94,75 @@ An aligned app calls `emit_action_roles()` in its `build.rs` and uses `#[cfg(ewe
 
 ### App refactor
 
-`ui_todo` keeps the runtime macros as the source of the decision.
-It replaces the trait and the marker with two type aliases:
+`ui_todo` migrates to app-local role cfgs and field-level gating.
+
+Its `build.rs` calls:
 
 ```rust
-foundation_ui_runtime::host! {
-    #[derive(Clone, Default)]
-    struct ClientState { ... }
+let browser = std::env::var_os("CARGO_FEATURE_WEB").is_some()
+    || std::env::var_os("CARGO_FEATURE_BROWSER_TESTS").is_some();
+let mobile = std::env::var_os("CARGO_FEATURE_MOBILE").is_some();
+let server = std::env::var_os("CARGO_FEATURE_SERVER").is_some();
+foundation_buildtools::emit_action_roles_with([browser, mobile, server]);
+```
 
-    type Client = ClientState;
+The manifest removes the all-roles dev-dependency.
+It adds `foundation_ui_runtime/action-browser` to the `browser-tests` feature.
+The `actions` test requires `browser-tests`.
+The app and the runtime then see the same role set.
 
-    impl StoreState {
-        fn client_filter(&self) -> Filter { self.client.filter.clone() }
-    }
-}
+`ClientState` is always defined. Only its host fields are gated:
 
-foundation_ui_runtime::not_host! {
-    type Client = ();
-
-    impl StoreState {
-        fn client_filter(&self) -> Filter { Filter::All }
-    }
+```rust
+#[derive(Clone, Default)]
+struct ClientState {
+    filter: Filter,
+    #[cfg(ewe_action_host)]
+    query: String,
+    #[cfg(ewe_action_host)]
+    search_rows: Option<Vec<Todo>>,
+    #[cfg(ewe_action_host)]
+    correcting: Option<String>,
+    #[cfg(ewe_action_host)]
+    deferred: std::collections::BTreeMap<u64, RecordChange>,
 }
 
 #[derive(Clone, Default)]
 struct StoreState {
     ...
-    client: Client,
+    client: ClientState,
     ...
 }
 ```
 
-`snapshot` calls `self.client_filter()`.
-`install_cache` has one definition for each role.
+`snapshot` uses `self.client.filter.clone()` in every build.
+
+`install_cache` gates only the host calls:
+
+```rust
+pub fn install_cache(ctx: &Ctx) {
+    ctx.store(TodoStore::default());
+    #[cfg(ewe_action_host)]
+    pending::install(ctx);
+    #[cfg(ewe_action_host)]
+    countdown::install_host(ctx);
+}
+```
+
+Every other role gate uses `#[cfg(ewe_action_*)]` on the item.
 
 ```mermaid
 flowchart TD
     RBS[Runtime build script] --> RC[Runtime role cfgs]
     RC --> HM[Hidden role macro]
     HM --> PM[Public role macros]
-    PM --> APP[App items]
-    ABS[App build script] --> H[emit_action_roles]
+    PM --> OTHER[Apps without a build script]
+    ABS[App build script] --> H[emit_action_roles_with]
     H --> AC[App role cfgs]
-    AC --> FIELD[App items and fields]
+    AC --> APP[App items and fields]
 ```
 
-Caption: The runtime path gates app items. The app path enables field gating for aligned apps.
+Caption: The app build script sets the same roles that the runtime uses. Field gating depends on this agreement.
 
 ## Requirements
 
@@ -171,12 +194,19 @@ When no app role feature is set, it uses the target rule.
 ### R5. App simplification
 
 `ui_todo` has no `HostRole`, `HostCache`, or `ActiveRole`.
-`StoreState.client` has type `Client`.
-`Client` is `ClientState` on a host build and `()` on a non-host build.
+`StoreState.client` has type `ClientState` in every build.
+Only the host fields of `ClientState` are gated.
 
 ### R6. No new Cargo features
 
 No feature is added to the runtime, the build helper, or the app.
+
+### R7. Test alignment
+
+`ui_todo` removes the all-roles dev-dependency.
+Its `browser-tests` feature enables the runtime browser role.
+Its `actions` test requires `browser-tests`.
+The app and the runtime then see the same role set.
 
 ## Scenarios
 
@@ -218,10 +248,14 @@ Then no role trait and no const-generic marker appear
 | `backends/foundation_ui_runtime/src/action/roles.rs` | Add the public wrappers and the `@not_items` arm. |
 | `backends/foundation_ui_runtime/build.rs` | Use the helper. |
 | `backends/foundation_ui_runtime/Cargo.toml` | Add the build-dependency. |
-| `examples/ui_todo/src/shared/mod.rs` | Remove the trait and marker. |
-| `examples/ui_todo/src/shared/countdown.rs` | Use `host!`. |
-| `examples/ui_todo/src/shared/pending/mod.rs` | Use `host!`. |
-| `examples/ui_todo/src/shared/countdown/host/mod.rs` | Use `host!`. |
+| `examples/ui_todo/Cargo.toml` | Remove the all-roles dev-dependency, add the build-dependency, align the test features. |
+| `ci/packages.toml` | Add the `browser-tests` run for `ui_todo`. |
+| `examples/ui_todo/build.rs` | Call `emit_action_roles_with`. |
+| `examples/ui_todo/src/shared/mod.rs` | Remove the trait and marker, add field gates. |
+| `examples/ui_todo/src/shared/countdown.rs` | Use `#[cfg(ewe_action_host)]`. |
+| `examples/ui_todo/src/shared/pending/mod.rs` | Use `#[cfg(ewe_action_*)]`. |
+| `examples/ui_todo/src/shared/pending/host.rs` | Use `#[cfg(ewe_action_mobile)]`. |
+| `examples/ui_todo/src/shared/countdown/host/mod.rs` | Use `#[cfg(ewe_action_host)]`. |
 
 ## Verification
 
@@ -231,15 +265,17 @@ cargo check -p foundation_ui_runtime
 cargo check -p foundation_ui_runtime --features action-server
 cargo check -p foundation_ui_runtime --features action-browser
 cargo check -p foundation_ui_runtime --features action-mobile
-cargo test -p ui_todo --features server --test actions
+cargo test -p ui_todo --features browser-tests --test actions
+cargo check -p ui_todo --features browser-tests --lib
 cargo check -p ui_todo --features mobile --lib
+cargo check -p ui_todo --lib
 ```
 
 The browser check follows the existing `ewe_ui browser-prepare` recipe in Specification 95. The local Cargo target is shared. Do not set an alternate target directory.
 
 ## Risks
 
-- The app and runtime role sets can differ when a dev-dependency adds roles. App-local field cfgs are safe only when the two sets match. `ui_todo` uses the runtime macros, so it does not depend on the app-local cfgs.
+- The app and runtime role sets must match. The app's `build.rs` and the runtime's build script read the same feature graph. A dev-dependency that adds extra roles breaks the agreement. The `ui_todo` manifest now keeps the two sets aligned.
 - The public macros add seven names to the runtime's interface. Keep them documented and stable.
 - `server!` and `not_host!` are not the same. Document the difference.
 
@@ -248,5 +284,7 @@ The browser check follows the existing `ewe_ui browser-prepare` recipe in Specif
 - The seven macros exist.
 - The helper has tests.
 - `ui_todo` has no role trait and no const-generic marker.
+- `ui_todo` uses `#[cfg(ewe_action_host)]` on the host fields of `ClientState`.
+- The app and runtime role sets agree in every test feature set.
 - All verification commands pass.
 - `progress.md` and `learnings.md` are current.

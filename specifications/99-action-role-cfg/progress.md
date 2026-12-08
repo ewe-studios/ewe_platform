@@ -18,14 +18,24 @@ All listed verification commands pass.
    It keeps `rerun-if-changed` and reads its own `action-*` features.
    It then calls `foundation_buildtools::emit_action_roles_with`.
 6. Add `foundation_buildtools` as a path build-dependency.
-7. Refactor `ui_todo`.
+7. Migrate `ui_todo` to app-local role cfgs.
    Remove `HostRole`, `HostCache`, and `ActiveRole`.
-   Put `ClientState` and `type Client` in the role macros.
-   Add `client_filter` in one small `impl StoreState` block for each role.
-   Define `install_cache` once for each role.
-   Rename the hidden macro uses to `host!` and `mobile!`.
-   Add a `dead_code` allow with a reason to the non-host client field.
-8. Keep the behavior and the wire format.
+   The app build script calls `emit_action_roles_with`.
+   The browser role is `CARGO_FEATURE_WEB` or `CARGO_FEATURE_BROWSER_TESTS`.
+   `ClientState` is always defined. Its host fields have `#[cfg(ewe_action_host)]`.
+   `StoreState.client` has type `ClientState` in every build.
+   `snapshot` reads `self.client.filter.clone()`.
+   `install_cache` gates the host calls with `#[cfg(ewe_action_host)]` on each statement.
+   Every other role gate uses `#[cfg(ewe_action_*)]` on the item.
+8. Align the test features.
+   The manifest removes the all-roles dev-dependency.
+   The `browser-tests` feature enables the runtime browser role.
+   The `actions` test requires `browser-tests`.
+9. Add the CI runs for `ui_todo`.
+   `runs` and `clippy-runs` are `["", "browser-tests"]`.
+   The empty run keeps the non-host server path covered.
+   The `browser-tests` run keeps the `actions` test covered.
+10. Keep the behavior and the wire format.
    Add no Cargo feature.
 
 ## Files changed
@@ -37,11 +47,14 @@ All listed verification commands pass.
 - `backends/foundation_ui_runtime/build.rs`
 - `backends/foundation_ui_runtime/Cargo.toml`
 - `Cargo.lock`
+- `examples/ui_todo/Cargo.toml`
+- `examples/ui_todo/build.rs`
 - `examples/ui_todo/src/shared/mod.rs`
 - `examples/ui_todo/src/shared/countdown.rs`
 - `examples/ui_todo/src/shared/countdown/host/mod.rs`
 - `examples/ui_todo/src/shared/pending/mod.rs`
 - `examples/ui_todo/src/shared/pending/host.rs`
+- `ci/packages.toml`
 
 ## Verification
 
@@ -50,14 +63,19 @@ All listed verification commands pass.
 - `cargo check -p foundation_ui_runtime --features action-server`: pass.
 - `cargo check -p foundation_ui_runtime --features action-browser`: pass.
 - `cargo check -p foundation_ui_runtime --features action-mobile`: pass.
-- `cargo test -p ui_todo --features server --test actions`: 16 passed.
+- `cargo test -p ui_todo --features browser-tests --test actions`: 16 passed.
+- `cargo check -p ui_todo --features browser-tests --lib`: pass.
 - `cargo check -p ui_todo --features mobile --lib`: pass.
-- `cargo check -p ui_todo --lib` (default server features, non-host path): pass.
+- `cargo check -p ui_todo --lib`: pass.
 
 ## Environment note
 
-Run `ewe_ui browser-prepare` before a `ui_todo` server build.
-Without the browser receipt, the `ui_todo` build script stops.
+Run `ewe_ui browser-prepare` before a `ui_todo` build.
+The receipt tracks each source file and the manifest.
+Run `browser-prepare` again after each source or manifest edit.
+
+A manifest change needs a lock update.
+Run `cargo metadata --offline` before the next `--locked` command.
 
 The worktree checkout had about 200 corrupt tracked files.
 The corrupt files were under `foundation_auth` through `foundation_ci`.
@@ -70,6 +88,6 @@ I mounted it again with `diskutil mount /dev/disk4s1`.
 
 After the remount, the resource publisher swap rename fails with
 `Operation not supported (os error 45)` when a destination exists.
-Remove the stale `debug/public/ui_todo` and `debug/build/ui_todo/*/out/resources`
-directories before a `ui_todo` build.
+Remove `/Volumes/Outside/cargo-target/debug/public/ui_todo` before each
+`ui_todo` feature set.
 The publisher then uses the plain rename fallback.

@@ -17305,6 +17305,7 @@ dependencies = [
  "clap",
  "font8x8",
  "foundation_browser",
+ "foundation_buildtools",
  "foundation_codegen",
  "foundation_compact",
  "foundation_connectrpc",

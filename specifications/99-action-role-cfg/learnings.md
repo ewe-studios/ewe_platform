@@ -4,23 +4,31 @@
 
 A build-script cfg stays inside its package. A consumer cannot read it.
 A `macro_rules!` macro keeps complete items only. It cannot keep a struct field.
-The runtime's role set can be wider than the app's features when a dev-dependency enables extra roles.
-For that reason, `ui_todo` keeps the runtime macros as its single source of the decision.
+The runtime's role set can be wider than the app's features when a dev-dependency adds roles.
+For that reason, the app now writes its own role cfgs and gates its fields.
 
-The `@not_items` arm gives the `not_host!` gate.
-The enabled copy removes the items. The disabled copy keeps them.
+The app build script must read the same features as the runtime build script.
+`ui_todo` sets browser for `web` and `browser-tests`.
+It sets mobile for `mobile` and server for `server`.
+The runtime sees the same set through the feature graph.
 
-`server!` and `not_host!` differ when a build enables both the host role and the server role.
-`server!` depends on `ewe_action_server`.
-`not_host!` depends on the absence of `ewe_action_host`.
+The `browser-tests` feature must enable `foundation_ui_runtime/action-browser`.
+Without it, the app and the runtime disagree on the host role.
+The all-roles dev-dependency hides that disagreement. Remove it.
 
-`emit_action_roles` reads `CARGO_FEATURE_WEB`, not `CARGO_FEATURE_BROWSER`.
-The runtime build script passes explicit booleans to `emit_action_roles_with`.
+A manifest change needs a lock update.
+Run `cargo metadata --offline` before the next `--locked` command.
+
+A test with `required-features` does not run under the default `runs` entry.
+Add the required feature to `runs` and `clippy-runs` to keep CI coverage.
+
+`#[action(host, mobile)]` selects the mobile gate, not the host gate.
+So `pending::restore` stays behind `ewe_action_mobile`.
 
 The `ui_todo` build script needs a browser preparation receipt.
-Run `ewe_ui browser-prepare` before a server build in a fresh worktree.
-The receipt tracks each package source file.
-Run `browser-prepare` again after each source edit.
+Run `ewe_ui browser-prepare` before a build in a fresh worktree.
+The receipt tracks each source file and the manifest.
+Run `browser-prepare` again after each source or manifest edit.
 
 A fresh worktree can hold corrupt tracked files.
 Compare each file with its index blob to find them.
@@ -30,4 +38,4 @@ Check the volume mount before a long build.
 
 The HFS volume returns `ENOTSUP` for `renameatx_np` with `RENAME_SWAP`.
 The resource publisher uses that call when the destination exists.
-Remove the stale resource destinations to use the plain rename fallback.
+Remove the stale public resource destination to use the plain rename fallback.

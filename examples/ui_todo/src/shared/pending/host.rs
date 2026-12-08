@@ -58,10 +58,9 @@ async fn change_pending<T>(
     Ok(result)
 }
 
-foundation_ui_runtime::mobile! {
-    pub(in crate::shared) async fn restore(ctx: &Context) -> ActionResult {
-        change_pending(ctx, |_| Ok((false, ()))).await
-    }
+#[cfg(ewe_action_mobile)]
+pub(in crate::shared) async fn restore(ctx: &Context) -> ActionResult {
+    change_pending(ctx, |_| Ok((false, ()))).await
 }
 
 pub(super) async fn submit_todo(ctx: &Context, event: Interaction<()>) -> ActionResult {

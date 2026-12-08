@@ -471,6 +471,10 @@ runs = ["", "--no-default-features"]
 
 [packages.ui_todo]
 browser-preparation = true
+# The `actions` test needs the host role, which `browser-tests` enables.
+# The empty run keeps the non-host server path covered.
+runs = ["", "browser-tests"]
+clippy-runs = ["", "browser-tests"]
 
 [packages.foundation_signals]
 # The reactive graph is `no_std + alloc` (the wasm UI crates use it that way);
