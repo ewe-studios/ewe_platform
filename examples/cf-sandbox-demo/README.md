@@ -28,6 +28,37 @@ Keep that operator endpoint behind your access controls.
 The existing browser matrix uses the configured remote model providers.
 The preview tests create and remove only their own generated names.
 
+## Deploy the project with its Rust task
+
+Build the Worker bundle and prepare the container files with `mise run build`.
+Stage both artifacts on the machine that runs the deployment task.
+Provide `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `OPENROUTER_API_KEY` in its environment.
+The task uploads the model credential as a Worker secret.
+Keep the deployment credential on the machine that runs the task.
+
+```bash
+mise run build
+docker build --platform linux/amd64 --tag ewe-cf-demo:local .
+cargo run --locked -- tasks deploy
+```
+
+The task reads the project bindings, migrations, and container settings from `wrangler.toml`.
+It uses `build/index.js` by default.
+Use `--worker-main` for a different bundle path or `--guest-image` for a different local Docker image.
+The command prints the persistent Worker address and container image.
+Keep the operator address behind your access controls.
+
+Use a separate preview to test the project deployment and its selected container.
+
+```bash
+EWE_DEMO_GUEST_IMAGE=ewe-cf-demo:local test/project-deploy.sh
+```
+
+The test checks the interactive page and creates, runs a command in, and stops one selected container.
+It then removes only the preview and its resources.
+The model matrix has its own live test in `test/live.sh`.
+The standalone sandbox acceptance test below uses a different plan and a protected sandbox service.
+
 ## Run the disposable Rust acceptance test
 
 Build the Worker and guest with the source build below.
