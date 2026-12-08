@@ -76,3 +76,21 @@ master proves it talks to two independent remote slaves.
 - `test/live.sh` passes, and `destroy` leaves nothing behind.
 - The README lets a reader deploy and use it from that file alone.
 - Both URLs are in `progress.md` and in the report to the owner.
+
+## Approved implementation update
+
+Reuse the saved Cloud Run example and the current native agent Remote Procedure Call (RPC) host.
+Each service runs `ai_agentrpc serve` and uses a separate application bearer token.
+Use an independent model session on each service. Keep the OpenRouter key on the services.
+Use an authenticated Cloud Run ingress. Cloud Run validates the caller identity token.
+The native host validates the application bearer token after the ingress forwards the request.
+Use HTTPS outside Cloud Run. Use unencrypted HTTP/2 only between the ingress and each service.
+
+The local acceptance check starts two separate services on a private Docker network.
+An ingress fixture requires an invocation credential before it forwards each request.
+The two services accept only their own application tokens and stream different test replies.
+This local check uses a local model fixture and does not need Google Cloud billing or an OpenRouter key.
+
+The deployment script uses Google Cloud CLI and checks ownership before cleanup.
+Use the owner-selected billed project for the live acceptance check.
+A live run verifies the two service URLs, both streams, authentication at both layers, and resource removal.

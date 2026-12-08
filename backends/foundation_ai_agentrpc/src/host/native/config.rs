@@ -119,6 +119,11 @@ pub enum NativeSecurity {
     /// Development only: no TLS and no auth. The host refuses to start unless
     /// `bind` is a loopback address.
     InsecurePlaintext,
+    /// A shared token on a listener behind an ingress that terminates Transport Layer Security.
+    IngressBearer {
+        /// The token provisioned for this service.
+        token: foundation_auth::Secret,
+    },
 }
 
 impl Default for NativeSecurity {
@@ -363,7 +368,7 @@ impl NativeHostConfig {
     pub fn agent_public_url(&self, bound: &str) -> String {
         self.public_url.clone().unwrap_or_else(|| {
             let scheme = match self.security {
-                NativeSecurity::Mtls { .. } => "https",
+                NativeSecurity::Mtls { .. } | NativeSecurity::IngressBearer { .. } => "https",
                 NativeSecurity::InsecurePlaintext => "http",
             };
             format!("{scheme}://{bound}")
