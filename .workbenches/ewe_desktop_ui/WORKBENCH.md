@@ -49,4 +49,6 @@ task-01
 
 - The desktop scope uses Zed’s Rust user interface framework (GPUI) directly, subject to the `gpui-pre` fixes.
 - Tauri desktop work is deferred.
-- `RenderPlatform` is a proposed application programming interface (API).
+- An application type implements the proposed `RenderPlatform` trait with a render method for web, mobile, and desktop.
+- The caller passes a value of that type to a wrapper. The wrapper selects the method for the active rendering platform.
+- Shared rendering remains available. The rendering platform and the host or server origin of an action are separate.
