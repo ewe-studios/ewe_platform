@@ -35,6 +35,9 @@ mod publication;
 /// The real host file system behind `HostFs`.
 pub mod host;
 
+/// Select the local operator facilities supported by the host.
+pub mod operator;
+
 /// The tools for a local or remote execution host.
 #[cfg(feature = "installer-runtime")]
 pub mod install;

@@ -2539,3 +2539,9 @@ A script that runs through a pipe starts in Bash regardless of the operator's sh
 The installer reads the operator's shell and writes its startup configuration once.
 The runtime setup uses the exact installed path and propagates its failure status.
 A fresh shell reads the new path. An existing shell can run the installed command by its absolute path.
+
+The operator package uses one build profile across its hosts.
+The Linux guest executable uses a separate profile with declared services.
+The AMD64 static executable is 4.2 MiB and serves Info, Prepare, and Exec in Linux.
+The unpack child preserves an executable file and its content from an archive.
+The release test uses the guest embedded in the extracted host package.

@@ -1390,3 +1390,9 @@ The exact custom-program example passes with the matching source host and Linux 
 The build formats the ext4 base, applies the Sandboxfile, and prints `Hello from the custom guest.`
 The test removes its temporary build tree.
 [Hosted custom-program proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48043753266)
+
+The standalone AMD64 slave runs the guest protocol on a private socket.
+The command rejects host commands and extracts the packaged test program.
+The common operator feature profile compiles on Apple Silicon.
+The release matrix must verify all four archives and run the packaged ADD example.
+The stable v0.0.8 release still has the ADD limitation in issue #1666.

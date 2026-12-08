@@ -169,6 +169,8 @@ cli = [
     "dep:clap",
     "dep:foundation_nativeapis",
 ]
+# The public operator command with every supported native adapter.
+operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
 # and the `NetClient` seam of the shared container transport.
 cloudflare = ["control", "dep:foundation_netio", "dep:worker"]

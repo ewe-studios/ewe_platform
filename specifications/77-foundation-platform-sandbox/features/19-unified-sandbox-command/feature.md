@@ -83,7 +83,7 @@ The host selects the driver. The guest agent serves commands after boot.
 
 ## Command contract
 
-1. Publish only `agent_sandbox`. Update existing callers to use its subcommands.
+1. Publish `agent_sandbox` as the operator command. Publish the Linux slave separately as described below.
 2. Define `install`, `slave`, `krun`, and `fc_net` in Clap alongside the existing host commands.
 3. Parse the role before starting worker threads. Help and argument errors must work without virtualization.
 4. For host commands that need Valtron, use `#[valtron]` and the same context for host services and the executor.

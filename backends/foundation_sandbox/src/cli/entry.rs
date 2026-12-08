@@ -20,16 +20,18 @@ enum Role {
     Host(SandboxCommand),
     /// Serve commands and files inside a sandbox.
     #[cfg(all(feature = "slave", target_os = "linux"))]
+    #[command(hide = true)]
     Slave(SlaveCli),
     /// Run or check the libkrun process.
     #[cfg(all(
         feature = "libkrun-runner",
         any(target_os = "linux", target_os = "macos")
     ))]
+    #[command(hide = true)]
     Krun(KrunArgs),
     /// Run or check a Firecracker network helper.
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
-    #[command(name = "fc_net")]
+    #[command(name = "fc_net", hide = true)]
     FcNet(foundation_sandbox::native::firecracker_network::HelperCli),
 }
 
