@@ -164,6 +164,11 @@ fn bearer_flow() {
         "the token request has the repository pull scope: {}",
         token.path
     );
+    assert!(
+        token.path.contains("service=test%2C%20registry"),
+        "the token request preserves the comma and space in the challenge: {}",
+        token.path
+    );
     let manifest = requests
         .iter()
         .rev()

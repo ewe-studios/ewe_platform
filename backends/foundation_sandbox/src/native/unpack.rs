@@ -36,6 +36,7 @@ pub struct UnpackLimits {
     /// The most entries that the reader applies.
     pub max_entries: usize,
     /// The most file data bytes that the reader writes.
+    /// The same limit bounds trailing data after the end marker and one padding block.
     pub max_bytes: u64,
     /// The longest path in bytes.
     pub max_path_bytes: usize,
@@ -151,7 +152,9 @@ pub fn unpack<R: Read>(
         message: error.to_string(),
     })? {
         if is_zero(&block) {
-            // The first zero block ends the archive; a second one is padding.
+            // The first zero block ends the archive. Read up to EOF so the
+            // streaming writer can send padding before it commits the upload.
+            reader.drain_trailing(limits.max_bytes)?;
             break;
         }
         let header = Header::parse(&block)?;
@@ -496,6 +499,22 @@ impl<R: Read> TarReader<R> {
             }
         }
         Ok(Some(block))
+    }
+
+    fn drain_trailing(&mut self, max_bytes: u64) -> Result<(), UnpackError> {
+        let limit = max_bytes.saturating_add(BLOCK as u64);
+        let mut tail = self.inner.by_ref().take(limit.saturating_add(1));
+        let size = io::copy(&mut tail, &mut io::sink()).map_err(|error| UnpackError::Entry {
+            path: String::new(),
+            errno: error.raw_os_error(),
+            message: error.to_string(),
+        })?;
+        if size > limit {
+            return Err(UnpackError::Limit {
+                message: format!("{UNPACK_LIMIT_MESSAGE}: more than {limit} trailing bytes"),
+            });
+        }
+        Ok(())
     }
 
     fn read_data(&mut self, size: u64) -> Result<Vec<u8>, UnpackError> {

@@ -3579,6 +3579,7 @@ static NO_SPLIT_HEADERS: &[SimpleHeader] = &[
     SimpleHeader::ETAG,
     SimpleHeader::SERVER,
     SimpleHeader::LAST_MODIFIED,
+    SimpleHeader::WWW_AUTHENTICATE,
 ];
 
 #[derive(Clone)]

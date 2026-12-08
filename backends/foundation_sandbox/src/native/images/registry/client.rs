@@ -721,14 +721,16 @@ impl RegistryClient {
         let cached = self.cached_authorization(reference);
         let mut response = self.open_response(url, accept, cached.as_deref()).await?;
         if response.status == 401 {
-            let challenge = header_first(&response.headers, &SimpleHeader::WWW_AUTHENTICATE)
-                .map(str::to_string);
+            let challenge = response
+                .headers
+                .get(&SimpleHeader::WWW_AUTHENTICATE)
+                .and_then(|values| parse_www_authenticate(&values.join(",")));
             // Drain the failed body so the connection goes back to the pool.
             drop(
                 self.read_error_body(&mut response.stream, self.options.limits.max_error_body)
                     .await,
             );
-            let Some(challenge) = challenge.and_then(|text| parse_www_authenticate(&text)) else {
+            let Some(challenge) = challenge else {
                 return Err(unauthorized());
             };
             let authorization = if challenge.is_bearer() {
