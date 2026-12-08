@@ -6,7 +6,8 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 
 use foundation_auth::server_credential::Secret;
-use foundation_core::valtron::{block_on_future, initialize_pool};
+use foundation_context::Ctx;
+use foundation_core::valtron::{block_on_future, initialize_pool, SimulatedClock};
 use foundation_deployment_cloudflare::{
     Binding, ContainerDeployment, ContainerImage, DeploymentApi, DeploymentId, DeploymentStatus,
     DoMigration, GeneratedCloudflareApi, Route, WorkerDeployment,
@@ -14,6 +15,7 @@ use foundation_deployment_cloudflare::{
 use foundation_netio::HttpClientBuilder;
 
 mod http_fixture;
+mod prepared_worker;
 
 use http_fixture::read_request;
 
@@ -21,13 +23,22 @@ use http_fixture::read_request;
 fn mock_server(
     responses: Vec<(u16, String)>,
 ) -> (SocketAddr, std::thread::JoinHandle<Vec<String>>) {
+    mock_server_with(responses, |request| {
+        String::from_utf8_lossy(&request).into_owned()
+    })
+}
+
+fn mock_server_with<T: Send + 'static>(
+    responses: Vec<(u16, String)>,
+    convert: impl Fn(Vec<u8>) -> T + Send + 'static,
+) -> (SocketAddr, std::thread::JoinHandle<Vec<T>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("the test socket");
     let address = listener.local_addr().expect("the test address");
     let handle = std::thread::spawn(move || {
         let mut requests = Vec::new();
         for (status, body) in responses {
             let (mut stream, _) = listener.accept().expect("the test connection");
-            requests.push(String::from_utf8_lossy(&read_request(&mut stream)).to_string());
+            requests.push(convert(read_request(&mut stream)));
             let reason = if status == 200 { "OK" } else { "Not Found" };
             let response = format!(
                 "HTTP/1.1 {status} {reason}\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{}",
@@ -462,7 +473,11 @@ fn stage_first_worker_creates_namespaces_and_uploads_modules() {
     plan.worker.main = main;
     let _pool = initialize_pool(24, Some(3));
     let staged = block_on_future(async move {
-        api.stage_worker(
+        let ctx = Ctx::fixed(std::sync::Arc::new(SimulatedClock::new(
+            std::time::Duration::ZERO,
+        )));
+        api.stage_worker_in(
+            &ctx,
             &plan,
             &[(
                 "SANDBOX_TOKEN".to_string(),
@@ -478,6 +493,7 @@ fn stage_first_worker_creates_namespaces_and_uploads_modules() {
     ));
     let requests = server.join().expect("join the API test server");
     assert!(requests[1].starts_with("PUT /accounts/account/workers/scripts/ewe-sandbox "));
+    assert!(requests[1].contains("boundary=ewe-worker-"));
     assert!(requests[1].contains(r#""type":"secret_text""#));
     assert!(requests[1].contains("guest-secret-example"));
     assert!(requests[1].contains(r#""new_tag":"v2""#));

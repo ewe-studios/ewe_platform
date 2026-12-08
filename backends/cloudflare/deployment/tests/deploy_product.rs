@@ -14,7 +14,10 @@ use std::time::Duration;
 use foundation_auth::server_credential::Secret;
 use foundation_context::Ctx;
 use foundation_core::valtron::{block_on_future, SimulatedClock};
-use foundation_deployment_cloudflare::deploy::DeployFuture;
+use foundation_deployment_cloudflare::deploy::wrangler::{wrangler_toml, wrangler_toml_with_build};
+use foundation_deployment_cloudflare::deploy::{
+    DeployFuture, SandboxWorkerBuild, SandboxWorkerImage,
+};
 use foundation_deployment_cloudflare::{
     validate, Binding, CloudflareDeployHost, CloudflareDeployer, CommandOutput, CommandRunner,
     CommandSpec, ContainerDeployment, ContainerImage, DeployError, DeploymentApi, DeploymentId,
@@ -290,4 +293,85 @@ fn product_deploy_plan() {
         toml.contains("name = \"ewe-sandbox\""),
         "the wrangler.toml names the same Worker: {toml}"
     );
+}
+
+#[test]
+fn project_agent_build_renders_the_requested_image_and_the_same_migrations() {
+    let standard = DeploymentPlan::sandbox_project(
+        SandboxWorkerImage::StandardAlpine,
+        SandboxWorkerBuild::AgentEnabled,
+    );
+    let product = DeploymentPlan::sandbox_project(
+        SandboxWorkerImage::CloudflareSandboxProduct,
+        SandboxWorkerBuild::AgentEnabled,
+    );
+    validate(&standard).expect("validate the standard project plan");
+    validate(&product).expect("validate the product project plan");
+    assert_eq!(
+        standard.containers[0].image,
+        ContainerImage::Dockerfile(PathBuf::from("./Dockerfile"))
+    );
+    assert_eq!(
+        product.containers[0].image,
+        ContainerImage::Dockerfile(PathBuf::from("./Dockerfile.product"))
+    );
+    let mut same_image = standard.clone();
+    same_image.containers[0].image = product.containers[0].image.clone();
+    assert_eq!(same_image, product);
+
+    let mut legacy_standard = DeploymentPlan::sandbox_worker();
+    assert_eq!(
+        legacy_standard.containers[0].image,
+        ContainerImage::Dockerfile(PathBuf::from("Dockerfile"))
+    );
+    legacy_standard.containers[0].image = standard.containers[0].image.clone();
+    assert_eq!(legacy_standard, standard);
+    assert_eq!(DeploymentPlan::sandbox_worker_product(), product);
+
+    let standard_toml = wrangler_toml(&standard);
+    let product_toml = wrangler_toml(&product);
+    assert!(standard_toml.contains(r#"image = "./Dockerfile""#));
+    assert!(product_toml.contains(r#"image = "./Dockerfile.product""#));
+    assert_eq!(
+        standard_toml.replace("\"./Dockerfile\"", "\"./Dockerfile.product\""),
+        product_toml
+    );
+    assert!(standard_toml.contains("name = \"SANDBOX\"\nclass_name = \"SandboxDo\""));
+    assert!(standard_toml.contains("name = \"SANDBOX_INDEX\"\nclass_name = \"SandboxIndexDo\""));
+    assert!(standard_toml.contains("name = \"AGENT_RUNTIME\"\nclass_name = \"AgentDo\""));
+    assert!(standard_toml.contains("[ai]\nbinding = \"AI\""));
+    assert!(standard_toml.contains("tag = \"v1\"\nnew_sqlite_classes = [\"SandboxDo\", \"SandboxIndexDo\", \"ModelSlaveDo\"]\n\n[[migrations]]\ntag = \"v2\"\nrenamed_classes = [{ from = \"ModelSlaveDo\", to = \"AgentDo\" }]"));
+}
+
+#[test]
+fn project_sandbox_only_build_renders_an_independent_worker_with_two_classes() {
+    let build = SandboxWorkerBuild::SandboxOnly;
+    let mut plan = DeploymentPlan::sandbox_project(SandboxWorkerImage::StandardAlpine, build);
+    validate(&plan).expect("validate the sandbox-only project plan");
+    assert_eq!(plan.worker.name, "ewe-sandbox-only");
+    assert_eq!(plan.containers[0].name, "ewe-sandbox-only");
+    assert_eq!(
+        plan.bindings.iter().map(Binding::name).collect::<Vec<_>>(),
+        ["SANDBOX", "SANDBOX_INDEX"]
+    );
+    assert_eq!(plan.migrations.len(), 1);
+    assert_eq!(plan.migrations[0].tag, "v1");
+    assert_eq!(
+        plan.migrations[0].new_sqlite_classes,
+        ["SandboxDo", "SandboxIndexDo"]
+    );
+    assert!(plan.migrations[0].renamed_classes.is_empty());
+
+    let toml = wrangler_toml_with_build(&plan, build.wrangler_build_command());
+    assert!(toml.contains(
+        "command = \"worker-build --release . -- --no-default-features --features entry\""
+    ));
+    assert!(toml.contains("tag = \"v1\"\nnew_sqlite_classes = [\"SandboxDo\", \"SandboxIndexDo\"]"));
+    assert!(!toml.contains("AGENT_RUNTIME"));
+    assert!(!toml.contains("ModelSlaveDo"));
+    assert!(!toml.contains("[ai]"));
+
+    plan.worker.main = PathBuf::from("built.wasm");
+    let prepared_toml = wrangler_toml_with_build(&plan, build.wrangler_build_command());
+    assert!(!prepared_toml.contains("[build]"));
 }

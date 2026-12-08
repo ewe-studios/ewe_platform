@@ -29,3 +29,13 @@ The updated installer verifies the published macOS Arm64 v0.0.8 archive and inst
 Both commands report their own names in the installer help.
 The download-only option leaves runtime setup to the next command.
 Hosted package checks and named host driver selection are pending.
+
+## Cloudflare Worker publication
+
+The Rust deployer uploads prepared modules to the selected Worker.
+The local network tests verify the first upload and the next version update.
+They check module names, formats, bytes, and the selected bindings.
+The two image choices keep the agent bindings and migration order.
+The sandbox-only plan names two classes and builds with the `entry` feature.
+The local runtime returns the expected JavaScript response and the WebAssembly result `42`.
+The live deployment and container isolation checks remain pending.

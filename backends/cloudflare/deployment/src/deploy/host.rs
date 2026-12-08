@@ -11,12 +11,13 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use foundation_auth::server_credential::Secret;
+use foundation_context::Ctx;
 
 use crate::deploy::plan::{
     Binding, ContainerDeployment, DeploymentId, DeploymentPlan, DeploymentStatus, DoMigration,
     Route, SecretSource, WorkerDeployment,
 };
-use crate::deploy::DeployError;
+use crate::deploy::{DeployError, PreparedWorkerBundle};
 
 /// A boxed future that is `Send`.
 pub type DeployFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -80,6 +81,37 @@ pub trait DeploymentApi: Send + Sync + 'static {
                     .await?;
             }
             Ok(StagedWorker::Version(version))
+        })
+    }
+
+    /// Upload modules from the native Worker build with the deployment context.
+    ///
+    /// # Errors
+    /// Returns the first error from the API.
+    fn stage_worker_in(
+        &self,
+        _ctx: &Ctx,
+        plan: &DeploymentPlan,
+        values: &[(String, Secret)],
+    ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
+        self.stage_worker(plan, values)
+    }
+
+    /// Upload an explicit module list with the bindings and secrets in the plan.
+    ///
+    /// # Errors
+    /// Returns an error if the adapter cannot upload the prepared modules.
+    fn stage_prepared_worker(
+        &self,
+        _ctx: &Ctx,
+        _plan: &DeploymentPlan,
+        _bundle: &PreparedWorkerBundle,
+        _values: &[(String, Secret)],
+    ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
+        Box::pin(async {
+            Err(DeployError::Unsupported {
+                what: "prepared Worker module upload".to_string(),
+            })
         })
     }
 

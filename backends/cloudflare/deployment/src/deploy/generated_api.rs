@@ -8,6 +8,8 @@
 use std::path::Path;
 
 use foundation_auth::server_credential::Secret;
+use foundation_compact::rng::Rng;
+use foundation_context::Ctx;
 use foundation_deployment::providers::common::ApiError;
 use foundation_deployment::providers::common::{MultipartBody, MultipartPart};
 use foundation_netio::DynNetClient;
@@ -18,7 +20,7 @@ use crate::deploy::host::{DeployFuture, DeploymentApi, Promotion, StagedWorker};
 use crate::deploy::plan::{
     Binding, ContainerDeployment, DeploymentPlan, DoMigration, Route, WorkerDeployment,
 };
-use crate::deploy::{DeployError, DeploymentId, DeploymentStatus};
+use crate::deploy::{validate, DeployError, DeploymentId, DeploymentStatus, PreparedWorkerBundle};
 use crate::generated::workers::{
     public_create_application_request, public_list_applications_request,
     public_update_application_request, worker_deployments_create_deployment_request,
@@ -162,7 +164,7 @@ impl GeneratedCloudflareApi {
             Some(self.auth()),
         )
         .await
-        .map_err(|error| stage_error("read the account Worker subdomain", error))?;
+        .map_err(|error| stage_error("read the account Worker subdomain", &error))?;
         let subdomain = result.body.result.subdomain;
         if subdomain.is_empty() {
             return Err(DeployError::Api {
@@ -186,17 +188,23 @@ impl GeneratedCloudflareApi {
             Some(self.auth()),
         )
         .await
-        .map_err(|error| stage_error("read Worker state", error))?;
+        .map_err(|error| stage_error("read Worker state", &error))?;
         Ok(response.body.result)
     }
 
-    fn staged_metadata(plan: &DeploymentPlan, secrets: &[(String, Secret)], first: bool) -> Value {
+    fn staged_metadata(
+        plan: &DeploymentPlan,
+        main_module: &str,
+        secrets: &[(String, Secret)],
+        first: bool,
+    ) -> Value {
         let migrations = if first {
             plan.migrations.as_slice()
         } else {
             &[]
         };
-        let mut metadata = Self::version_metadata(&plan.worker, &plan.bindings, migrations);
+        let mut metadata =
+            Self::version_metadata(&plan.worker, main_module, &plan.bindings, migrations);
         if let Some(bindings) = metadata["bindings"].as_array_mut() {
             bindings.extend(secrets.iter().map(|(name, value)| {
                 json!({"type": "secret_text", "name": name, "text": value.expose()})
@@ -213,11 +221,12 @@ impl GeneratedCloudflareApi {
     /// The JSON metadata of one Worker version upload.
     fn version_metadata(
         worker: &WorkerDeployment,
+        main_module: &str,
         bindings: &[Binding],
         migrations: &[DoMigration],
     ) -> Value {
         let mut metadata = json!({
-            "main_module": main_name(&worker.main),
+            "main_module": main_module,
             "compatibility_date": worker.compatibility_date,
             "bindings": bindings.iter().map(binding_json).collect::<Vec<_>>(),
         });
@@ -233,6 +242,90 @@ impl GeneratedCloudflareApi {
             });
         }
         metadata
+    }
+
+    async fn stage_modules(
+        &self,
+        plan: &DeploymentPlan,
+        bundle: Option<&PreparedWorkerBundle>,
+        secrets: &[(String, Secret)],
+        boundary: Option<String>,
+    ) -> Result<StagedWorker, DeployError> {
+        let script_name = plan.worker.name.clone();
+        let scripts = self.list_scripts().await?;
+        let previous = scripts
+            .iter()
+            .find(|script| script.id.as_deref() == Some(script_name.as_str()));
+        let desired_tag = plan.migrations.last().map(|step| step.tag.as_str());
+        if previous.is_some_and(|script| script.migration_tag.as_deref() != desired_tag) {
+            return Err(DeployError::Conflict {
+                message: "the live Worker has a different Durable Object migration tag".to_string(),
+            });
+        }
+        let native_main;
+        let main_module = if let Some(bundle) = bundle {
+            bundle.main_module.as_str()
+        } else {
+            native_main = main_name(&plan.worker.main);
+            native_main.as_str()
+        };
+        let metadata = Self::staged_metadata(plan, main_module, secrets, previous.is_none());
+        let body = match bundle {
+            Some(bundle) => prepared_worker_parts(bundle, &metadata),
+            None => worker_parts(&plan.worker, &metadata)?,
+        };
+        let body = if let Some(boundary) = boundary {
+            body.with_boundary(boundary)
+        } else {
+            body
+        };
+        if previous.is_some() {
+            let response = worker_versions_upload_version_request(
+                self.http.clone(),
+                &WorkerVersionsUploadVersionArgs {
+                    account_id: self.account_id.clone(),
+                    script_name,
+                    bindings_inherit: None,
+                },
+                &self.base_url,
+                &body,
+                Some(self.auth()),
+            )
+            .await
+            .map_err(|error| stage_error("upload Worker version", &error))?;
+            let version = response.body.result.id.ok_or_else(|| DeployError::Api {
+                status: 0,
+                message: "the Worker upload returned no version identifier".to_string(),
+            })?;
+            return Ok(StagedWorker::ExistingDeployment(version));
+        }
+
+        let response = worker_script_upload_worker_module_request(
+            self.http.clone(),
+            &WorkerScriptUploadWorkerModuleArgs {
+                account_id: self.account_id.clone(),
+                script_name,
+                bindings_inherit: None,
+            },
+            &self.base_url,
+            &body,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| stage_error("create Worker script", &error))?;
+        if let Some(id) = response.body.result.deployment_id {
+            return Ok(StagedWorker::FirstDeployment(DeploymentId::new(id)));
+        }
+        let scripts = self.list_scripts().await?;
+        let id = scripts
+            .into_iter()
+            .find(|script| script.id.as_deref() == Some(plan.worker.name.as_str()))
+            .and_then(|script| script.deployment_id)
+            .ok_or_else(|| DeployError::Api {
+                status: 0,
+                message: "the new Worker has no deployment identifier".to_string(),
+            })?;
+        Ok(StagedWorker::FirstDeployment(DeploymentId::new(id)))
     }
 }
 
@@ -310,69 +403,63 @@ impl DeploymentApi for GeneratedCloudflareApi {
     ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
         let plan = plan.clone();
         let secrets = secrets.to_vec();
-        Box::pin(async move {
-            let script_name = plan.worker.name.clone();
-            let scripts = self.list_scripts().await?;
-            let previous = scripts
-                .iter()
-                .find(|script| script.id.as_deref() == Some(script_name.as_str()));
-            let metadata = Self::staged_metadata(&plan, &secrets, previous.is_none());
-            if let Some(previous) = previous {
-                let desired_tag = plan.migrations.last().map(|step| step.tag.as_str());
-                if previous.migration_tag.as_deref() != desired_tag {
-                    return Err(DeployError::Conflict {
-                        message: "the live Worker has a different Durable Object migration tag"
-                            .to_string(),
-                    });
-                }
-                let body = worker_parts(&plan.worker, &metadata)?;
-                let response = worker_versions_upload_version_request(
-                    self.http.clone(),
-                    &WorkerVersionsUploadVersionArgs {
-                        account_id: self.account_id.clone(),
-                        script_name,
-                        bindings_inherit: None,
-                    },
-                    &self.base_url,
-                    &body,
-                    Some(self.auth()),
-                )
-                .await
-                .map_err(|error| stage_error("upload Worker version", error))?;
-                let version = response.body.result.id.ok_or_else(|| DeployError::Api {
-                    status: 0,
-                    message: "the Worker upload returned no version identifier".to_string(),
-                })?;
-                return Ok(StagedWorker::ExistingDeployment(version));
-            }
+        Box::pin(async move { self.stage_modules(&plan, None, &secrets, None).await })
+    }
 
-            let body = worker_parts(&plan.worker, &metadata)?;
-            let response = worker_script_upload_worker_module_request(
-                self.http.clone(),
-                &WorkerScriptUploadWorkerModuleArgs {
-                    account_id: self.account_id.clone(),
-                    script_name,
-                    bindings_inherit: None,
-                },
-                &self.base_url,
-                &body,
-                Some(self.auth()),
-            )
-            .await
-            .map_err(|error| stage_error("create Worker script", error))?;
-            if let Some(id) = response.body.result.deployment_id {
-                return Ok(StagedWorker::FirstDeployment(DeploymentId::new(id)));
+    fn stage_worker_in(
+        &self,
+        ctx: &Ctx,
+        plan: &DeploymentPlan,
+        secrets: &[(String, Secret)],
+    ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
+        let ctx = ctx.clone();
+        let plan = plan.clone();
+        let secrets = secrets.to_vec();
+        Box::pin(async move {
+            let boundary = worker_upload_boundary(&ctx)?;
+            self.stage_modules(&plan, None, &secrets, Some(boundary))
+                .await
+        })
+    }
+
+    fn stage_prepared_worker(
+        &self,
+        ctx: &Ctx,
+        plan: &DeploymentPlan,
+        bundle: &PreparedWorkerBundle,
+        secrets: &[(String, Secret)],
+    ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
+        let ctx = ctx.clone();
+        let plan = plan.clone();
+        let bundle = bundle.clone();
+        let secrets = secrets.to_vec();
+        Box::pin(async move {
+            validate(&plan)?;
+            bundle.validate(&plan.worker)?;
+            if plan.worker.name != self.worker_name
+                || !self
+                    .worker_name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+            {
+                return Err(DeployError::InvalidPlan {
+                    field: "worker.name".to_string(),
+                    reason: "the Worker name must match the configured upload target".to_string(),
+                });
             }
-            let scripts = self.list_scripts().await?;
-            let id = scripts
-                .into_iter()
-                .find(|script| script.id.as_deref() == Some(plan.worker.name.as_str()))
-                .and_then(|script| script.deployment_id)
-                .ok_or_else(|| DeployError::Api {
-                    status: 0,
-                    message: "the new Worker has no deployment identifier".to_string(),
-                })?;
-            Ok(StagedWorker::FirstDeployment(DeploymentId::new(id)))
+            if !secrets
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .eq(plan.secrets.iter().map(|secret| secret.name.as_str()))
+            {
+                return Err(DeployError::InvalidPlan {
+                    field: "secrets".to_string(),
+                    reason: "the secret values must match the references in the plan".to_string(),
+                });
+            }
+            let boundary = worker_upload_boundary(&ctx)?;
+            self.stage_modules(&plan, Some(&bundle), &secrets, Some(boundary))
+                .await
         })
     }
 
@@ -409,7 +496,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
                     Some(self.auth()),
                 )
                 .await
-                .map_err(|error| stage_error("enable the Worker address", error))?;
+                .map_err(|error| stage_error("enable the Worker address", &error))?;
                 worker_url
             };
             Ok(Promotion {
@@ -429,7 +516,8 @@ impl DeploymentApi for GeneratedCloudflareApi {
         let bindings = bindings.to_vec();
         let migrations = migrations.to_vec();
         Box::pin(async move {
-            let metadata = Self::version_metadata(&worker, &bindings, &migrations);
+            let metadata =
+                Self::version_metadata(&worker, &main_name(&worker.main), &bindings, &migrations);
             let body = worker_parts(&worker, &metadata)?;
             let response = worker_versions_upload_version_request(
                 self.http.clone(),
@@ -689,10 +777,7 @@ fn worker_parts(worker: &WorkerDeployment, metadata: &Value) -> Result<Multipart
         op: "read the Worker module bundle".to_string(),
         message: error.to_string(),
     };
-    let mut body = MultipartBody::new().with_part(
-        MultipartPart::new("metadata", metadata.to_string().into_bytes())
-            .with_content_type("application/json"),
-    );
+    let mut body = worker_metadata_part(metadata);
     let root = worker.main.parent().unwrap_or_else(|| Path::new("."));
     let mut directories = vec![root.to_path_buf()];
     while let Some(directory) = directories.pop() {
@@ -739,10 +824,46 @@ fn worker_parts(worker: &WorkerDeployment, metadata: &Value) -> Result<Multipart
     Ok(body)
 }
 
+fn worker_metadata_part(metadata: &Value) -> MultipartBody {
+    MultipartBody::new().with_part(
+        MultipartPart::new("metadata", metadata.to_string().into_bytes())
+            .with_content_type("application/json"),
+    )
+}
+
+fn worker_upload_boundary(ctx: &Ctx) -> Result<String, DeployError> {
+    let rng = ctx
+        .try_rng()
+        .ok_or_else(|| DeployError::HostNotConfigured {
+            entry: "random number generator".to_string(),
+        })?;
+    let mut rng = rng.lock().map_err(|error| DeployError::Io {
+        op: "generate the multipart boundary".to_string(),
+        message: error.to_string(),
+    })?;
+    Ok(format!(
+        "ewe-worker-{:016x}{:016x}",
+        rng.next_u64(),
+        rng.next_u64()
+    ))
+}
+
+fn prepared_worker_parts(bundle: &PreparedWorkerBundle, metadata: &Value) -> MultipartBody {
+    let mut body = worker_metadata_part(metadata);
+    for module in &bundle.modules {
+        body = body.with_part(
+            MultipartPart::file(&module.name, &module.path)
+                .with_filename(&module.name)
+                .with_content_type(module.kind.content_type()),
+        );
+    }
+    body
+}
+
 // Cloudflare may echo a rejected field. The payload can contain a secret.
-fn stage_error(stage: &str, error: ApiError) -> DeployError {
+fn stage_error(stage: &str, error: &ApiError) -> DeployError {
     let status = match error {
-        ApiError::HttpStatus { code, .. } => code,
+        ApiError::HttpStatus { code, .. } => *code,
         _ => 0,
     };
     DeployError::Api {
