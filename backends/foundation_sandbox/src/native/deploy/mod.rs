@@ -2,7 +2,10 @@
 
 mod docker;
 
-pub use docker::{cloudflare_on_native_host, cloudflare_with_docker, CloudflareAccount};
+pub use docker::{
+    cloudflare_on_native_host, cloudflare_project_host, cloudflare_with_docker, CloudflareAccount,
+    CloudflareProjectHost,
+};
 
 use std::path::PathBuf;
 use std::sync::Arc;

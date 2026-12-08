@@ -207,6 +207,7 @@ fn upload_version_carries_the_module() {
         name: "ewe-sandbox".to_string(),
         main,
         compatibility_date: "2026-05-12".to_string(),
+        cpu_ms: Some(60_000),
     };
     let bindings = vec![Binding::Ai {
         name: "AI".to_string(),
@@ -226,6 +227,7 @@ fn upload_version_carries_the_module() {
     assert!(requests[0].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/versions "));
     assert!(requests[0].contains("name=\"metadata\""));
     assert!(requests[0].contains(r#""main_module":"index.js""#));
+    assert!(requests[0].contains(r#""limits":{"cpu_ms":60000}"#));
     assert!(
         requests[0].contains(
             r#""migrations":{"new_tag":"v1","steps":[{"new_sqlite_classes":["SandboxDo"]}]}"#
