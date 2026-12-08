@@ -181,11 +181,8 @@ pub struct RunArgs {
 
 /// Create a sandbox through the control plane at `--connect`.
 #[derive(Debug, Args)]
-pub struct CreateArgs {
-    /// The sandbox request.
-    #[command(flatten)]
 #[command(args_conflicts_with_subcommands = true)]
-    pub spec: SpecArgs,
+pub struct CreateArgs {
     /// The sandbox request when no target subcommand is used.
     #[command(flatten)]
     pub spec: SpecArgs,
@@ -203,12 +200,12 @@ pub struct CreateArgs {
 /// The options used by every create form.
 #[derive(Debug, Args)]
 pub struct CreateRequestArgs {
+    /// The sandbox request.
+    #[command(flatten)]
+    pub spec: SpecArgs,
     /// The control plane address and credentials.
     #[command(flatten)]
     pub connect: ConnectArgs,
-}
-
-/// `exec`: one command in an existing sandbox.
     /// The identifier of the existing nested host. Required for `nested`.
     #[arg(long, value_name = "SANDBOX_ID")]
     pub parent: Option<SandboxId>,
@@ -252,6 +249,9 @@ impl CreateTarget {
             } => (DriverId::CloudflareContainer, args),
         }
     }
+}
+
+/// `exec`: one command in an existing sandbox.
 #[derive(Debug, Args)]
 pub struct ExecArgs {
     /// Where the control plane is.
@@ -592,11 +592,25 @@ fn serve_error_text(listen: &ListenAddress, raw: &str) -> String {
 
 /// `create`: one sandbox, remote only.
 fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
-    if resolve_connect(&args.connect).is_none() {
+    let (target, request) = match args.target {
+        Some(target) => {
+            let (driver, request) = (*target).into_request();
+            (Some(driver), request)
+        }
+        None => (
+            None,
+            CreateRequestArgs {
+                spec: args.spec,
+                connect: args.connect,
+                parent: args.parent,
+            },
+        ),
+    };
+    if resolve_connect(&request.connect).is_none() {
         return usage("create needs --connect or EWE_SANDBOX_CONNECT");
     }
-    let provider = match control_plane(&ctx, &args.connect, &limits) {
-        Ok(provider) => provider,
+    let mut spec = match build_spec(&ctx, &request.spec, false) {
+        Ok(spec) => spec,
         Err(code) => return code,
     };
     spec.parent = request.parent;
@@ -690,26 +704,12 @@ fn stop_or_kill(
     kill: bool,
     require_clean: bool,
 ) -> i32 {
-    let (target, request) = match args.target {
-        Some(target) => {
-            let (driver, request) = (*target).into_request();
-            (Some(driver), request)
-        }
-        None => (
-            None,
-            CreateRequestArgs {
-                spec: args.spec,
-                connect: args.connect,
-                parent: args.parent,
-            },
-        ),
-    };
-    if resolve_connect(&request.connect).is_none() {
+    if resolve_connect(&args.connect).is_none() {
         let name = if kill { "kill" } else { "stop" };
         return usage(&format!("{name} needs --connect or EWE_SANDBOX_CONNECT"));
     }
-    let mut spec = match build_spec(&ctx, &request.spec, false) {
-        Ok(spec) => spec,
+    let provider = match control_plane(&ctx, &args.connect, &limits) {
+        Ok(provider) => provider,
         Err(code) => return code,
     };
     let id = match args.sandbox_id.parse() {
