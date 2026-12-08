@@ -34,3 +34,16 @@ Reuse Foundation action registration, frame handling, and the mobile remote host
 Select the local or remote entry at launch so the existing local greeting stays available.
 Connect desktop updates to the open window. The current desktop frame entry opens a window from one frame.
 Keep the protocol details inside each host driver. Express the shared observations in the scenario language.
+
+## Desktop protocol drivers
+
+Use one driver for the local desktop session and a second driver for the server session.
+Both drive a real GPUI window and observe its accessible greeting.
+The shared scenario calls its domain steps. Each driver supplies the matching steps through the same interface.
+
+The server fixture owns the server process, its endpoint, and its editable greeting.
+The remote driver starts the desktop client with that endpoint.
+The client declares the server action and supplies the transport to `NativeCore::remote`.
+The existing action router sends the interaction to the server.
+The desktop renderer consumes the returned Foundation frame through its usual rendering path.
+The driver observes the window after the first reply and after a second reply updates the same window.
