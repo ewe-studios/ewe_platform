@@ -67,6 +67,65 @@ agent_sandbox kernel build --file Kernelfile --tag packet-capture
 Use `KERNEL packet-capture` in each guest's [Sandboxfile](../14-sandboxfile-builder/feature.md).
 Keep explicit kernel paths and the existing default kernel available to callers.
 
+## Build portable kernel files
+
+The operator can build for AMD64, Arm64, or both architectures from one recipe.
+Run one of these commands in the directory containing the Kernelfile.
+
+```sh
+agent_sandbox kernel build --amd64
+agent_sandbox kernel build --arm64
+agent_sandbox kernel build --all
+```
+
+Each command uses the current directory for its `builds/` output.
+These commands work without a tag. Tags remain available for local cache lookup.
+Keep existing single-target recipes and explicit kernel paths working.
+Select one architecture flag per invocation. Report conflicting flags before starting a build.
+Resolve the profile, compiler, and configuration separately for each target.
+Report an incompatible profile or a missing cross-compiler with the requested target name.
+
+| Target | Boot file | Format |
+| --- | --- | --- |
+| AMD64 | `builds/amd64/vmlinux` | Executable and Linkable Format (ELF) kernel for x86-64 |
+| Arm64 | `builds/arm64/Image` | Raw Arm64 Linux boot image |
+
+Place the resolved configuration, build record, and checksums beside each kernel.
+Use ordinary files that remain usable after moving the directory to another machine.
+Check the architecture of each kernel before publishing it.
+Report success for `--all` only after both targets pass verification.
+
+A Dockerfile can copy a kernel from its build context.
+
+```dockerfile
+COPY builds/amd64/vmlinux /opt/sandbox/kernels/vmlinux
+```
+
+On an AMD64 execution host, boot with a compatible guest filesystem.
+
+```sh
+agent_sandbox run --driver firecracker --kernel ./builds/amd64/vmlinux \
+  --rootfs ./rootfs.ext4 -- /bin/uname -m
+```
+
+The Sandboxfile supplies the guest filesystem separately.
+Verify direct boot with the appropriate kernel and guest image for both architectures and both drivers.
+
+```gherkin
+Scenario: Export both kernels from one recipe
+  Given the build host has both target toolchains
+  When the operator runs agent_sandbox kernel build --all
+  Then builds/amd64/vmlinux contains an AMD64 kernel
+  And builds/arm64/Image contains an Arm64 kernel
+  And each exported kernel matches its recorded checksum
+  And a Docker build can copy the kernels without access to the sandbox cache
+
+Scenario: Export one architecture
+  Given an empty builds directory
+  When the operator requests one architecture
+  Then the builder exports only the requested target
+```
+
 ## Build contract
 
 1. Read one `FROM` with a Linux version or a complete quoted archive address, one `PROFILE`, and zero or more ordered `CONFIG` entries.
