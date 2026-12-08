@@ -84,3 +84,14 @@ jobs:
           cmp "$checked/$executable" "$default/$executable"
           "$checked/$executable" --help
           "$checked/$executable" install --help
+
+      - name: Run the Firecracker sample from the released binary
+        if: inputs.smoke == true && matrix.runner == 'ubuntu-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+          AGENT_SANDBOX_BIN="$RUNNER_TEMP/sandbox-tagged-bin/agent_sandbox" bash ci/sandbox-release-sample.sh
