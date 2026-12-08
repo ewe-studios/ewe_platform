@@ -12,6 +12,7 @@ severity: medium
 
 Fail when a relative link points to a missing file, or a code fence is unbalanced.
 A broken record cannot guide a fresh agent.
+Use [Check 03](../03-scenario-parity/check.md) for executable acceptance evidence.
 
 ## Falsifies
 
