@@ -56,14 +56,54 @@ impl SlaveClient {
         transport: Arc<dyn Transport>,
         limits: SandboxLimits,
     ) -> SandboxResult<Self> {
-        let client = SlaveServiceClient::new(
+        Self::with_options(
+            ctx,
             transport,
             SLAVE_AUTHORITY,
+            limits,
             ClientOptions::new().with_codec("json"),
         )
-        .map_err(|error| SandboxError::Io {
-            op: "slave_client".to_string(),
-            message: error.to_string(),
+    }
+
+    /// A named host slave client that authenticates all calls.
+    ///
+    /// Use a private local socket or a transport that verifies the remote host.
+    /// Use an absent name only to discover the name in an authenticated Info call.
+    /// # Errors
+    /// Returns an error when the generated client rejects its settings.
+    pub fn authenticated(
+        ctx: Ctx,
+        transport: Arc<dyn Transport>,
+        authority: &str,
+        limits: SandboxLimits,
+        token: &crate::shared::Secret,
+        name: Option<&crate::shared::ids::SlaveName>,
+    ) -> SandboxResult<Self> {
+        let mut options = ClientOptions::new().with_codec("json").with_header(
+            "AUTHORIZATION".to_string(),
+            foundation_auth::server_credential::bearer_header(token),
+        );
+        if let Some(name) = name {
+            options = options.with_header(
+                crate::shared::ids::SLAVE_NAME_HEADER.to_string(),
+                name.to_string(),
+            );
+        }
+        Self::with_options(ctx, transport, authority, limits, options)
+    }
+
+    fn with_options(
+        ctx: Ctx,
+        transport: Arc<dyn Transport>,
+        authority: &str,
+        limits: SandboxLimits,
+        options: ClientOptions,
+    ) -> SandboxResult<Self> {
+        let client = SlaveServiceClient::new(transport, authority, options).map_err(|error| {
+            SandboxError::Io {
+                op: "slave_client".to_string(),
+                message: error.to_string(),
+            }
         })?;
         Ok(Self {
             ctx,
