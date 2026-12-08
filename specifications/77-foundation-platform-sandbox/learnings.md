@@ -2366,3 +2366,12 @@ The first hosted installer check gets a Hypertext Transfer Protocol (HTTP) 403 o
 The same public installer passes on the local Mac and on the second hosted run.
 The Linux sample needs Kernel-based Virtual Machine (KVM) access and permission to create private namespaces on the runner.
 [Hosted installer and sample checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943)
+
+## December 8, 2026. Verify named kernel selection in two guests
+
+The artifact job can compile the kernel and prepare a base image without starting Firecracker.
+The image build command still requires an installed Firecracker executable.
+The boot job installs that executable before it builds the image with the named kernel.
+The two guests select the cached kernel through the image manifest.
+Both guest records contain the digest from the checked kernel build.
+[Hosted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366/job/147147546112) · [Image build prerequisite](https://github.com/ewe-studios/ewe_platform/issues/1631)
