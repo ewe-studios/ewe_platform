@@ -824,6 +824,7 @@ async fn prepare_external_slave(
     Ok(info)
 }
 
+#[cfg(not(target_family = "wasm"))]
 impl SandboxManager {
     pub(crate) async fn register_host_slave(
         &self,

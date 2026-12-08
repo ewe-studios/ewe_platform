@@ -169,3 +169,24 @@ Scenario: A project supplies an unsupported location
 Test both registry formats, task arguments, provider bindings, and runtime lookup options.
 Verify a live preview can create and use a sandbox with the hint.
 Record the configured hint separately from any observed container location.
+
+## Generic Cloudflare project example
+
+Use the existing project registry and Cloudflare provider to deploy two small Linux workloads.
+Use one Worker bundle and two distinct named deployments.
+Each workload uses its Sandboxfile to add a program to a native ext4 image.
+Read that program from the ext4 image and check its type and mode.
+Use a shared Dockerfile to package the extracted program and sandbox slave in a Linux AMD64 image.
+This step copies one known file. The container image has its own base and sandbox slave entry point.
+Use a separate sandbox token for each named deployment. The programs need no model service or keys.
+
+```gherkin
+Scenario: Two named Cloudflare deployments run different programs
+  Given a generic sandbox Worker bundle and two Linux AMD64 workload images
+  And the project registry has a definition and a separate sandbox token for each workload
+  When the operator deploys both names through the project task
+  And creates a container and executes the workload program at each confirmed address
+  Then each program prints its own expected text
+  And each deployment lists only its own sandbox
+  And stopping each sandbox and removing the disposable previews leaves no preview resources
+```

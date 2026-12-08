@@ -541,6 +541,15 @@ Library callers use `foundation_sandbox::project_deploy` with their own provider
 A Cloudflare Durable Object can share a `DatabaseRegistry` made with its SQLite storage.
 Enable `deployment-registry-do-sql` for that adapter.
 
+## Deploy two generic Cloudflare workloads
+
+Use the [two-workload example](../examples/cf-sandbox-project/README.md) with matching preview commands.
+It uses a Sandboxfile per workload and builds one ext4 disk per program.
+The example verifies each disk checksum and extracts the executable into a Docker build context.
+The project task deploys two named container images through the Rust provider.
+Each named deployment has its own sandbox token and runs its own program.
+The disposable check verifies both outputs and removes its cloud resources.
+
 ## Connect to Cloudflare
 
 Deploy with the steps above or the [Wrangler path](../infrastructure/sandbox_worker/README.md#deploy).

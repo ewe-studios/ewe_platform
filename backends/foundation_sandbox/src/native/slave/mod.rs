@@ -1013,6 +1013,14 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
     start_pool(&ctx);
 
     let shutdown = Arc::new(ShutdownSignal::new());
+    if ctx.get::<SlaveIdentity>().is_some() {
+        if let Err(error) = watch_named_slave_signals(&ctx, Arc::clone(&shutdown)) {
+            write_error(&format!(
+                "agent_sandbox slave: cannot watch stop signals: {error}"
+            ));
+            return 69;
+        }
+    }
     let bound = match serve::bind_with_mode(&args.listen, Arc::clone(&shutdown), args.socket_mode) {
         Ok(bound) => bound,
         Err(error) => {
@@ -1088,6 +1096,39 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         pid1::finish_and_power_off(&host);
     }
     0
+}
+
+fn watch_named_slave_signals(ctx: &Ctx, shutdown: Arc<ShutdownSignal>) -> SandboxResult<()> {
+    use foundation_core::valtron::{from_future, send, EventReadiness as _, ReadinessWaker};
+    use foundation_nativeapis::signal::{signal_task, SignalKind};
+
+    let io_error = |error: &dyn std::fmt::Display| SandboxError::Io {
+        op: "watch named slave signals".to_string(),
+        message: error.to_string(),
+    };
+    let (task, bus) = signal_task(ctx.clone()).map_err(|error| io_error(&error))?;
+    let queue = bus.subscribe_events();
+    send(task).map_err(|error| io_error(&error))?;
+    send(from_future(async move {
+        futures::future::poll_fn(|cx| {
+            let _ = queue
+                .readiness()
+                .register(&ReadinessWaker::from_waker(cx.waker().clone()));
+            while let Ok(event) = queue.pop() {
+                if matches!(
+                    event.kind,
+                    SignalKind::Interrupt | SignalKind::Terminate | SignalKind::Quit
+                ) {
+                    shutdown.turn_on();
+                    return std::task::Poll::Ready(());
+                }
+            }
+            std::task::Poll::Pending
+        })
+        .await;
+    }))
+    .map_err(|error| io_error(&error))?;
+    Ok(())
 }
 
 /// Starts the valtron pool, unless the caller started one.

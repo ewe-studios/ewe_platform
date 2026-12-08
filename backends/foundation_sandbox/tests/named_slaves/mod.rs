@@ -174,13 +174,40 @@ fn named_linux_slaves_use_exact_routes_and_ownership() {
     let create = ["create", "--driver", "host", "--name", "builder"];
     assert!(!call(&c_socket, &create).status.success());
 
-    let id = text(call(
+    assert_managed_lifecycle(&c_socket, &state);
+
+    a.stop();
+    assert!(!a_socket.exists(), "the stopped slave left its socket");
+    let mut impostor = slave(&a_socket, "impostor", &key_a);
+    assert!(
+        !call(&c_socket, &["exec", "--name", "builder", "--", "/bin/true"])
+            .status
+            .success()
+    );
+    impostor.stop();
+    assert!(!a_socket.exists(), "the stopped slave left its socket");
+    let mut restarted = slave(&a_socket, "builder", &key_a);
+    assert_eq!(parent_pid(&c_socket, "builder"), restarted.0.id());
+
+    provider.stop();
+    assert!(restarted.0.try_wait().unwrap().is_none());
+    assert!(b.0.try_wait().unwrap().is_none());
+    let mut new_control = spawn(
+        control(&c_socket, &state, &[&register_a, &register_b]),
         &c_socket,
+    );
+    assert_eq!(parent_pid(&c_socket, "runner"), b.0.id());
+    new_control.stop();
+}
+
+fn assert_managed_lifecycle(socket: &Path, state: &Path) {
+    let id = text(call(
+        socket,
         &["create", "--driver", "host", "--name", "managed"],
     ));
-    let managed_pid = parent_pid(&c_socket, "managed");
+    let managed_pid = parent_pid(socket, "managed");
     let output = call(
-        &c_socket,
+        socket,
         &[
             "exec",
             id.as_str(),
@@ -198,7 +225,7 @@ fn named_linux_slaves_use_exact_routes_and_ownership() {
             .unwrap(),
         managed_pid
     );
-    text(call(&c_socket, &["stop", "--require-clean", id.as_str()]));
+    text(call(socket, &["stop", "--require-clean", id.as_str()]));
     assert!(!state.join("host-slaves").join(&id).exists());
     // SAFETY: Signal zero checks a process identifier and sends no signal.
     assert_eq!(
@@ -207,7 +234,7 @@ fn named_linux_slaves_use_exact_routes_and_ownership() {
     );
 
     let contenders = std::thread::scope(|scope| {
-        let request = || call(&c_socket, &["create", "--driver", "host", "--name", "race"]);
+        let request = || call(socket, &["create", "--driver", "host", "--name", "race"]);
         let first = scope.spawn(request);
         let second = scope.spawn(request);
         [first.join().unwrap(), second.join().unwrap()]
@@ -224,10 +251,10 @@ fn named_linux_slaves_use_exact_routes_and_ownership() {
         .find(|result| result.status.success())
         .unwrap();
     let winner = text(winner);
-    text(call(&c_socket, &["stop", "--require-clean", &winner]));
+    text(call(socket, &["stop", "--require-clean", &winner]));
 
     let failed = call(
-        &c_socket,
+        socket,
         &[
             "create",
             "--driver",
@@ -240,29 +267,8 @@ fn named_linux_slaves_use_exact_routes_and_ownership() {
     );
     assert!(!failed.status.success());
     let recovered = text(call(
-        &c_socket,
+        socket,
         &["create", "--driver", "host", "--name", "retryable"],
     ));
-    text(call(&c_socket, &["stop", "--require-clean", &recovered]));
-
-    a.stop();
-    let mut impostor = slave(&a_socket, "impostor", &key_a);
-    assert!(
-        !call(&c_socket, &["exec", "--name", "builder", "--", "/bin/true"])
-            .status
-            .success()
-    );
-    impostor.stop();
-    let mut restarted = slave(&a_socket, "builder", &key_a);
-    assert_eq!(parent_pid(&c_socket, "builder"), restarted.0.id());
-
-    provider.stop();
-    assert!(restarted.0.try_wait().unwrap().is_none());
-    assert!(b.0.try_wait().unwrap().is_none());
-    let mut new_control = spawn(
-        control(&c_socket, &state, &[&register_a, &register_b]),
-        &c_socket,
-    );
-    assert_eq!(parent_pid(&c_socket, "runner"), b.0.id());
-    new_control.stop();
+    text(call(socket, &["stop", "--require-clean", &recovered]));
 }
