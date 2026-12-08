@@ -19,14 +19,15 @@ container=$(docker create --platform "$platform" ubuntu:24.04 sh -ec '
     apt-get clean
     rm -rf /var/lib/apt/lists/*
 ')
-archive=$(mktemp "$out/base.XXXXXX")
+archive=
 cleanup() {
     local result=$?
     docker rm "$container" >/dev/null || result=1
-    rm -f -- "$archive" || result=1
+    if [[ -n $archive ]]; then rm -f -- "$archive" || result=1; fi
     exit "$result"
 }
 trap cleanup EXIT
+archive=$(mktemp "$out/base.XXXXXX")
 docker start -a "$container"
 test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" = 0
 docker inspect --format '{{.Image}}' "$container" > "$out/base-image"

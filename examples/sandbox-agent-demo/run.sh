@@ -110,8 +110,11 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-cp "$demo"/{Sandboxfile,image-marker,model_fixture.py,openrouter.json,service.json,start-service.sh} "$work"
-cp "$bundle"/{ai_agentrpc,agent_demo_client} "$work"
+mkdir -m 0755 "$work/payload"
+install -m 0644 "$demo/Sandboxfile" "$work/Sandboxfile"
+install -m 0644 "$demo"/{image-marker,model_fixture.py,openrouter.json,service.json} "$work/payload"
+install -m 0755 "$demo/start-service.sh" "$bundle/ai_agentrpc" "$work/payload"
+install -m 0755 "$bundle/agent_demo_client" "$work/payload/client"
 sandbox image import "tar:$bundle/base.tar" --tag agent-demo-base --size-mib 256
 image=$(sandbox image build --file "$work/Sandboxfile" --size-mib 256 "$work")
 [[ $image =~ ^[a-f0-9]{32}$ ]]

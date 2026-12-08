@@ -1191,4 +1191,4 @@ The Arm64 Ubuntu base builds in Kiri. A native agent service creates an
 instance through the OpenAI fixture and returns two text events and a final
 result. This diagnostic runs without a virtual machine.
 The native libkrun runtime and the Linux Kernel-based Virtual Machine (KVM)
-checks remain in progress. Linux Arm64 KVM access is unverified.
+checks remain in progress. [#1636](https://github.com/ewe-studios/ewe_platform/issues/1636) tracks the missing Linux Arm64 KVM host.

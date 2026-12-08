@@ -1,8 +1,2 @@
 FROM image:agent-demo-base
-ADD --mode 0755 ai_agentrpc /opt/agent-demo/ai_agentrpc
-ADD --mode 0755 agent_demo_client /opt/agent-demo/client
-ADD --mode 0644 model_fixture.py /opt/agent-demo/model_fixture.py
-ADD --mode 0644 service.json /opt/agent-demo/service.json
-ADD --mode 0644 image-marker /opt/agent-demo/image-marker
-ADD --mode 0755 start-service.sh /opt/agent-demo/start-service.sh
-ADD --mode 0644 openrouter.json /opt/agent-demo/openrouter.json
+ADD payload /opt/agent-demo
