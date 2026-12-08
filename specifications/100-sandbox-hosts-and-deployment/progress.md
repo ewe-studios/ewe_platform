@@ -11,7 +11,7 @@ The draft pull request targets `docs/sandbox-operator-guide` (pull request #1617
 
 | Feature | State | First required evidence |
 | --- | --- | --- |
-| 01 Operator and target | Assigned | Install the release and select the default or explicit driver. |
+| 01 Operator and target | In progress | Install the release and select the default or explicit driver. |
 | 02 Host registration | Assigned | Pair a device and reconnect from a second network. |
 | 03 Named routing | Assigned | Resolve a saved name and reject an ambiguous name. |
 | 04 Project deployment | Assigned | Start a Python service and verify the selected guest kernel. |
@@ -22,3 +22,10 @@ The draft pull request targets `docs/sandbox-operator-guide` (pull request #1617
 Start with the operator and host registry, then add named routing.
 Continue with host planning, verified artifact transfer, cloud deployment, presets, and address reporting.
 Verify the end-to-end cases on the named hosts before recording runtime acceptance.
+
+## Operator name
+
+The updated installer verifies the published macOS Arm64 v0.0.8 archive and installs both executable names.
+Both commands report their own names in the installer help.
+The download-only option leaves runtime setup to the next command.
+Hosted package checks and named host driver selection are pending.

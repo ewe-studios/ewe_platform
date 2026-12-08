@@ -1,6 +1,6 @@
 # Operate sandbox hosts and clients
 
-Use `agent_sandbox` to run a command in an isolated Linux environment. The control
+Use `ewe_sandbox` to run a command in an isolated Linux environment. The control
 plane creates the sandbox through a driver. Inside the sandbox,
 `agent_sandbox slave` serves commands and files. A microVM starts the slave as
 process identifier 1.
@@ -25,21 +25,23 @@ that runs it.
 ## Install the host command
 
 On Linux, Apple Silicon macOS, or Windows with Git Bash, use Bash, curl, and Python 3.
+Run the installer from the repository checkout.
 
 ```bash
-curl -fsSL https://ewe-studios.github.io/agent-sandbox/install-release.sh | bash
-agent_sandbox --help
+bash scripts/sandbox/install-release.sh --download-only
+ewe_sandbox install
 ```
 
 If your current shell cannot find the command, open a new shell.
-You can also use `~/.local/bin/agent_sandbox --help` in the current shell.
-Pass `--tag RELEASE_TAG` or `--bin-dir DIRECTORY` after `bash -s --` to select
-a release or installation directory.
+You can also use `~/.local/bin/ewe_sandbox install` in the current shell.
+Pass `--tag RELEASE_TAG` or `--bin-dir DIRECTORY` to select a release or installation directory.
+The published installer follows the command names and options of the [project site](https://ewe-studios.github.io/agent-sandbox/).
 
 The installer verifies the archive checksum and the macOS signature.
 It adds the binary directory to the Bash, Zsh, or Fish search path.
-On Linux and Apple Silicon macOS, it runs local runtime setup with the installed command.
-On Windows, install the runtime on the remote execution host.
+It makes the same verified executable available as `ewe_sandbox` and `agent_sandbox`.
+Without `--download-only`, it also runs local runtime setup on Linux and Apple Silicon macOS.
+On Windows, run the download command locally. Run the install command on the remote execution host.
 If no stable release has the required assets, use the source build or continuous integration artifact path below.
 
 

@@ -122,6 +122,9 @@ commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands &
     LC_ALL=C sort | paste -sd ' ' -)
 test "$commands" = "$expected"
 "$binary" install --help
+public_operator="$stage/check/ewe_sandbox$ext"
+cp "$binary" "$public_operator"
+"$public_operator" install --help | grep -E '^Usage: ewe_sandbox([.]exe)? install([[:space:]]|$)'
 "$binary" image --help
 "$binary" kernel build --help
 if [[ "$target" != *-linux-gnu ]]; then

@@ -4,7 +4,7 @@
 
 ## Contract
 
-Use `ewe_sandbox` as the proposed operator name. The download script installs the released executable.
+Use `ewe_sandbox` as the operator name. The download script installs the released executable.
 The `install` command detects the local platform and prepares its supported tools.
 `--host` selects the control plane. `--driver` selects a runtime on that host.
 A host supplies its default driver when the caller omits the driver.
@@ -12,7 +12,7 @@ A host supplies its default driver when the caller omits the driver.
 Install the latest release with the published shell installer. The proposed guide has two steps:
 
 ```bash
-curl -fsSL "$INSTALLER_URL" | bash
+curl -fsSL "$INSTALLER_URL" | bash -s -- --download-only
 ewe_sandbox install
 ```
 

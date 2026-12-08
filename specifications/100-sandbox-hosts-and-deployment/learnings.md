@@ -7,3 +7,9 @@ The separate Python example runs ordinary web services. [Python service](../../e
 The mesh already supplies a private network connector. [WireGuard connector](../../backends/foundation_wireguard/src/native/overlay_connector.rs)
 
 Existing examples prove local components. The remote travel scenario requires a separate Mac-to-host run.
+
+## Operator and package compatibility
+
+The new operator uses the same command parser and installation task as the existing entry point.
+The existing release archives keep their internal file name. The installer exposes both command names.
+The macOS check compares the executable bytes and verifies the signature on the new path.

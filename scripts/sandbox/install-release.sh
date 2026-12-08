@@ -3,13 +3,15 @@
 set -euo pipefail
 
 usage() {
-    printf 'Usage: %s [--tag RELEASE_TAG] [--bin-dir DIRECTORY]\n' "${0##*/}"
+    printf 'Usage: %s [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--download-only]\n' "${0##*/}"
 }
 tag=
 bin_dir=
+runtime_setup=yes
 while (($#)); do
     case "$1" in
         --help|-h) usage; exit 0 ;;
+        --download-only) runtime_setup=no; shift ;;
         --tag|--bin-dir)
             if (($# < 2)) || [[ -z "$2" || "$2" == --* ]]; then usage >&2; exit 2; fi
             if [[ "$1" == --tag ]]; then tag=$2; else bin_dir=$2; fi
@@ -36,7 +38,7 @@ for tool in "$python" curl; do
     if ! command -v "$tool" >/dev/null 2>&1; then printf 'Install %s and retry.\n' "$tool" >&2; exit 1; fi
 done
 
-"$python" - "$tag" "$bin_dir" "$target" "$extension" "$HOME" <<'PY'
+"$python" - "$tag" "$bin_dir" "$target" "$extension" "$HOME" "$runtime_setup" <<'PY'
 import hashlib
 import json
 import os
@@ -50,7 +52,7 @@ import tarfile
 import tempfile
 from urllib.parse import quote
 
-tag, bin_dir, target, extension, home_dir = sys.argv[1:]
+tag, bin_dir, target, extension, home_dir, runtime_setup = sys.argv[1:]
 repo = "ewe-studios/ewe_platform"
 api = f"https://api.github.com/repos/{repo}/releases"
 curl = ["curl", "--fail", "--silent", "--show-error", "--location",
@@ -156,6 +158,7 @@ try:
 
     _, release_tag, archive_name, urls = chosen
     executable = "agent_sandbox" + extension
+    operator = "ewe_sandbox" + extension
     destination = Path(bin_dir).expanduser().absolute()
     if any(character in str(destination) for character in ("\n", "\r")) or (not extension and ":" in str(destination)):
         raise ValueError("The installation directory must be a valid PATH entry")
@@ -194,17 +197,22 @@ try:
                 staged.chmod(0o755)
                 if target == "aarch64-apple-darwin":
                     subprocess.run(["codesign", "--verify", "--strict", str(staged)], check=True)
+                staged_operator = Path(staging) / operator
+                shutil.copy2(staged, staged_operator)
                 os.replace(staged, destination / executable)
-    installed = destination / executable
+                os.replace(staged_operator, destination / operator)
+    installed = destination / operator
     configure_path(destination)
     print(f"Installed {release_tag} to {installed}", flush=True)
     if extension:
         print("Install the sandbox runtime on the remote execution host.")
-    else:
+    elif runtime_setup == "yes":
         runtime = subprocess.run([str(installed), "install"], stdin=subprocess.DEVNULL)
         if runtime.returncode:
             print("Sandbox runtime setup failed. The downloaded command is still installed.", file=sys.stderr)
             sys.exit(runtime.returncode if runtime.returncode > 0 else 128 - runtime.returncode)
+    else:
+        print(f"Run {shlex.quote(str(installed))} install to set up the runtime.")
 except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.CalledProcessError) as error:
     sys.exit(f"Cannot install agent_sandbox: {error}")
 PY
