@@ -47,7 +47,7 @@ Lock the agreed files once, after the owner agrees:
   --session-id <session-id> \
   --approval-quote "<the owner's words that approve the specification>" \
   .workbenches/ewe_desktop_ui/stories/<xx-story>/features/<xx-feature>.md \
-  examples/ui_todo/tests/gpui_rendering.rs
+  backends/foundation_ui_native/tests/gpui_rendering.rs
 ```
 
 Check the lock at every gate and before every commit that changes the system:

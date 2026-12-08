@@ -4,7 +4,8 @@ set -euo pipefail
 check_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$check_dir" rev-parse --show-toplevel)
 workbench=.workbenches/ewe_desktop_ui
-acceptance=examples/ui_todo/tests/gpui_rendering.rs
+native=backends/foundation_ui_native
+acceptance=$native/tests/gpui_rendering.rs
 # This commit establishes the workbench before the desktop story changes the example.
 baseline=95c38dc067ad978b919a5b883304e4715c3a94e4
 tab=$'\t'
@@ -35,8 +36,8 @@ snapshot() (
   {
     printf '%s\0' "$workbench/WORKBENCH.md" "$workbench/GOAL.md" "$workbench/RELEASE.md" "$acceptance" "$@"
     find "$workbench/stories" \( -type f -o -type l \) -print0
-    git diff --name-only --diff-filter=ACMRT -z "$baseline" -- examples/ui_todo
-    git ls-files --others --exclude-standard -z -- examples/ui_todo
+    git diff --name-only --diff-filter=ACMRT -z "$baseline" -- examples/ui_todo "$native/Cargo.toml" "$native/tests"
+    git ls-files --others --exclude-standard -z -- examples/ui_todo "$native/tests"
   } | while IFS= read -r -d '' path; do
     case "$path" in
       *"$tab"*|*$'\n'*|*$'\r'*) fail "Review paths cannot contain tabs or line breaks." ;;
