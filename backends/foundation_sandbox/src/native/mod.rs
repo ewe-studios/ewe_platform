@@ -29,6 +29,9 @@ pub mod docker;
 #[cfg(feature = "deploy-cloudflare")]
 pub mod deploy;
 
+#[cfg(any(feature = "artifacts", all(unix, feature = "control")))]
+mod publication;
+
 /// The real host file system behind `HostFs`.
 pub mod host;
 
