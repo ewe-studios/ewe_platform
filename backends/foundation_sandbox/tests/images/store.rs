@@ -234,3 +234,74 @@ fn sparse_copy_keeps_holes() {
         std::fs::read(&copy).expect("the copy")
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
+    use foundation_sandbox::native::images::ImageStore;
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+
+    let directory = support::TempDir::new("portable-export");
+    let ctx = foundation_context::Ctx::host();
+    let system = foundation_core::env::system(&ctx).expect("the native test effects");
+    ctx.store(system);
+    let host = SandboxHost::native(HostConfig {
+        cache_dir: directory.path().join("cache"),
+        ..HostConfig::default()
+    });
+    let store = ImageStore::new(ctx, host);
+    let base = directory.path().join("base");
+    std::fs::create_dir(&base).expect("base directory");
+    std::fs::write(base.join("hello"), b"portable guest").expect("base content");
+    let image = crate::pool::block_on(store.create_from_directory(&base, 16, None))
+        .expect("real ext4 image");
+    let (cached, expected) = crate::pool::block_on(store.resolve(&image)).expect("committed disk");
+    let output = directory.path().join("builds");
+    let kernel_dir = output.join("amd64");
+    std::fs::create_dir_all(&kernel_dir).expect("kernel directory");
+    let kernel = kernel_dir.join("vmlinux");
+    std::fs::write(&kernel, b"independent kernel").expect("kernel sentinel");
+
+    let record =
+        crate::pool::block_on(store.export_portable(&image, &output)).expect("the export succeeds");
+    assert_eq!(record, expected);
+    assert_eq!(record.arch, GuestArch::host());
+    assert_eq!(record.rootfs_size, 16 * 1024 * 1024);
+    assert_eq!(
+        std::fs::read(output.join("guest.ext4")).expect("the exported disk"),
+        std::fs::read(&cached).expect("the cached disk")
+    );
+    assert_eq!(
+        std::fs::read_to_string(output.join("guest.sha256")).expect("the checksums"),
+        format!("{}  guest.ext4\n", record.rootfs_sha256)
+    );
+    let manifest = std::fs::read(output.join("guest.json")).expect("the build record");
+    assert_eq!(
+        serde_json::from_slice::<foundation_sandbox::shared::images::ImageManifest>(&manifest)
+            .expect("decoded record"),
+        record
+    );
+
+    let mut corrupt = std::fs::OpenOptions::new()
+        .write(true)
+        .open(&cached)
+        .expect("cached disk for corruption test");
+    corrupt.seek(SeekFrom::End(-1)).expect("final byte");
+    corrupt.write_all(&[0xff]).expect("corrupt the cached disk");
+    let error = crate::pool::block_on(store.export_portable(&image, &output))
+        .expect_err("the corrupt cached disk cannot replace the export");
+    assert!(matches!(
+        error.current_context(),
+        foundation_sandbox::shared::error::SandboxError::ArtifactHashMismatch { .. }
+    ));
+    let output_disk = std::fs::read(output.join("guest.ext4")).expect("previous disk survives");
+    assert_ne!(output_disk.last(), Some(&0xff));
+    assert_eq!(
+        std::fs::read(output.join("guest.json")).expect("previous record"),
+        manifest
+    );
+    assert_eq!(
+        std::fs::read(kernel).expect("kernel survives"),
+        b"independent kernel"
+    );
+}

@@ -25,6 +25,9 @@ pub mod firecracker_network;
 #[cfg(feature = "docker")]
 pub mod docker;
 
+#[cfg(any(feature = "artifacts", all(unix, feature = "control")))]
+mod publication;
+
 /// The real host file system behind `HostFs`.
 pub mod host;
 
