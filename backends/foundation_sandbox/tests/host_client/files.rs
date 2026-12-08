@@ -116,3 +116,152 @@ fn the_private_store_reopens_the_host_credential() {
         assert_eq!(stored.expose(), token.expose());
     });
 }
+
+#[cfg(feature = "testing")]
+mod routing {
+    use std::collections::BTreeMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    use foundation_sandbox::host_client::{
+        HostIdentity, HostSession, HostTransport, NamedHostClient, NamedHostError,
+        NamedHostServices,
+    };
+    use foundation_sandbox::shared::control::testing::{spec, ScriptedSlave, SimDriver};
+    use foundation_sandbox::shared::ids::{DriverId, SlaveName};
+    use foundation_sandbox::shared::rpc::messages::ProbeResponse;
+
+    use super::{
+        Ctx, FileHostCredentials, FileHostRegistry, HostEndpoint, HostRegistration, NativeFs,
+        SandboxLimits, Secret, TestDirectory,
+    };
+    use crate::control::support;
+
+    #[derive(Default)]
+    struct Transport {
+        hosts: BTreeMap<String, (String, HostSession)>,
+        attempts: AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl HostTransport for Transport {
+        async fn local(&self) -> Result<HostSession, NamedHostError> {
+            panic!("the selected hosts are remote");
+        }
+
+        async fn connect(
+            &self,
+            endpoint: &HostEndpoint,
+            token: Secret,
+        ) -> Result<HostSession, NamedHostError> {
+            self.attempts.fetch_add(1, Ordering::Relaxed);
+            let HostEndpoint::Cloudflare { url } = endpoint else {
+                panic!("the registered hosts use HTTPS");
+            };
+            let (expected_token, session) = &self.hosts[url];
+            assert_eq!(token.expose(), expected_token.as_str());
+            Ok(HostSession {
+                identity: session.identity.clone(),
+                probe: session.probe.clone(),
+                provider: Arc::clone(&session.provider),
+            })
+        }
+    }
+
+    #[test]
+    fn named_lookup_qualifies_an_ambiguous_route_after_restart() {
+        let _serial = support::serial();
+        support::block_on(async {
+            let ctx = Ctx::host();
+            let directory = TestDirectory::new(&ctx);
+            let files = NativeFs::new(&directory.0).expect("open the registry");
+            let registry = Arc::new(FileHostRegistry::new(&ctx, files.clone()));
+            let limits = SandboxLimits::default();
+            let credentials = Arc::new(FileHostCredentials::new(files, &limits));
+            let mut transport = Transport::default();
+            let mut registrations = Vec::new();
+            for (name, seed) in [("darktower", 41_u8), ("lab", 42)] {
+                let (host_ctx, _clock) = support::ctx(seed.into());
+                let (manager, _store) = support::simple_manager(
+                    host_ctx,
+                    Arc::new(SimDriver::new(DriverId::Docker)),
+                    Arc::new(ScriptedSlave::new()),
+                );
+                let url = format!("https://{name}.example.invalid");
+                let access_token = format!("{name}-token");
+                let identity = HostIdentity::new([seed; 32]);
+                transport.hosts.insert(
+                    url.clone(),
+                    (
+                        access_token.clone(),
+                        HostSession {
+                            identity: identity.clone(),
+                            probe: ProbeResponse {
+                                reports: Vec::new(),
+                                host_identity: Some(identity),
+                                guest_arch: None,
+                            },
+                            provider: Arc::new(manager),
+                        },
+                    ),
+                );
+                let credential = credentials
+                    .store(&ctx, &Secret::new(access_token))
+                    .await
+                    .expect("save the host token");
+                registrations.push(HostRegistration {
+                    name: name.parse().expect("valid host name"),
+                    endpoint: HostEndpoint::Cloudflare { url },
+                    credential,
+                });
+            }
+            let transport = Arc::new(transport);
+            ctx.store(NamedHostServices {
+                registry,
+                credentials,
+                transport: transport.clone(),
+            });
+            let client = NamedHostClient::from_ctx(&ctx).expect("build the client");
+            let name = "build".parse::<SlaveName>().expect("valid sandbox name");
+            let mut created = Vec::new();
+            for registration in registrations {
+                let host = registration.name.clone();
+                client
+                    .register(registration, None)
+                    .await
+                    .expect("register host");
+                let sandbox = client
+                    .create(host.clone(), name.clone(), spec())
+                    .await
+                    .expect("create named sandbox");
+                created.push((host, sandbox.id().clone()));
+            }
+            let [(_, first), (lab, second)] = created.as_slice() else {
+                panic!("both hosts must start a sandbox");
+            };
+            assert_ne!(first, second);
+
+            let restarted = Ctx::host();
+            let files = NativeFs::new(&directory.0).expect("reopen the registry");
+            restarted.store(NamedHostServices {
+                registry: Arc::new(FileHostRegistry::new(&restarted, files.clone())),
+                credentials: Arc::new(FileHostCredentials::new(files, &limits)),
+                transport: transport.clone(),
+            });
+            let client = NamedHostClient::from_ctx(&restarted).expect("restart the client");
+            let attempts = transport.attempts.load(Ordering::Relaxed);
+            let result = client.lookup(None, &name).await;
+            assert!(matches!(
+                result,
+                Err(NamedHostError::AmbiguousSandbox { .. })
+            ));
+            assert_eq!(transport.attempts.load(Ordering::Relaxed), attempts);
+            let selected = client
+                .lookup(Some(lab), &name)
+                .await
+                .expect("find the lab sandbox");
+            assert_eq!(selected.id(), second);
+            assert_eq!(transport.attempts.load(Ordering::Relaxed), attempts + 1);
+        });
+    }
+}

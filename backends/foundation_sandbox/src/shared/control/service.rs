@@ -116,6 +116,7 @@ pub struct ControlService {
     control: Arc<dyn crate::shared::control::SandboxProvider>,
     limits: crate::shared::limits::SandboxLimits,
     host_identity: Option<crate::host_client::HostIdentity>,
+    guest_arch: Option<crate::shared::spec::GuestArch>,
 }
 
 impl ControlService {
@@ -129,6 +130,7 @@ impl ControlService {
             control,
             limits,
             host_identity: None,
+            guest_arch: None,
         }
     }
 
@@ -139,6 +141,13 @@ impl ControlService {
         identity: Option<crate::host_client::HostIdentity>,
     ) -> Self {
         self.host_identity = identity;
+        self
+    }
+
+    /// Set the guest architecture that this server reports.
+    #[must_use]
+    pub fn with_guest_arch(mut self, arch: crate::shared::spec::GuestArch) -> Self {
+        self.guest_arch = Some(arch);
         self
     }
 
@@ -297,6 +306,7 @@ impl SandboxService for ControlService {
         Ok(Response::new(ProbeResponse {
             reports,
             host_identity: self.host_identity.clone(),
+            guest_arch: self.guest_arch,
         }))
     }
 

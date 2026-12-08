@@ -208,7 +208,7 @@ impl HostConnectArgs {
         self.host.is_some()
             || (self.direct.connect.is_none()
                 && self.direct.token_file.is_none()
-                && (ctx.get::<NamedRoutes>().is_some() || !self.uses_direct_endpoint()))
+                && ctx.get::<NamedRoutes>().is_some())
     }
 }
 
@@ -681,6 +681,8 @@ fn named_failure(error: &NamedHostError) -> i32 {
 /// `run`: create, execute, copy the output, stop.
 async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     let local = !args.connect.has_endpoint();
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    let local = local || (args.connect.host.is_none() && args.connect.uses_named_route(&ctx));
     let provider = if local {
         local_manager(&ctx, None)
             .map(|manager| -> Arc<dyn SandboxProvider> { manager })
@@ -743,6 +745,8 @@ fn parse_slave_registration(
 }
 
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    let publish_identity = args.listen.is_none() || ctx.get::<NamedRoutes>().is_some();
     let listen = match args.listen {
         Some(raw) => match parse_listen(&raw) {
             Ok(listen) => listen,
@@ -764,7 +768,7 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
         Err(code) => return code,
     };
     #[cfg(feature = "deploy-cloudflare-cli")]
-    {
+    if publish_identity {
         let files = match crate::cli::hosts::host_files(&ctx) {
             Ok(files) => files,
             Err(error) => return named_failure(&error),
@@ -1773,21 +1777,31 @@ fn resolve_connect(args: &ConnectArgs) -> Option<String> {
         .or_else(|| std::env::var(CONNECT_ENV).ok())
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 async fn command_provider(
     ctx: &Ctx,
     args: &HostConnectArgs,
     limits: &SandboxLimits,
 ) -> Result<Arc<dyn SandboxProvider>, i32> {
-    #[cfg(feature = "deploy-cloudflare-cli")]
-    if let Some(host) = &args.host {
+    if args.uses_named_route(ctx) {
         let client =
             crate::cli::hosts::client(ctx, limits).map_err(|error| named_failure(&error))?;
+        let host = args.host.clone().unwrap_or_else(HostName::local);
         return client
-            .provider(host)
+            .provider(&host)
             .await
             .map_err(|error| named_failure(&error));
     }
     control_plane(ctx, &args.direct, limits)
+}
+
+#[cfg(not(feature = "deploy-cloudflare-cli"))]
+fn command_provider(
+    ctx: &Ctx,
+    args: &HostConnectArgs,
+    limits: &SandboxLimits,
+) -> std::future::Ready<Result<Arc<dyn SandboxProvider>, i32>> {
+    std::future::ready(control_plane(ctx, &args.direct, limits))
 }
 
 async fn select_sandbox(

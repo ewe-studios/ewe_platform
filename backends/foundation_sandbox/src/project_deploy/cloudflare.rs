@@ -8,11 +8,10 @@ use foundation_context::Ctx;
 use foundation_core::url::Uri;
 use foundation_deployment_cloudflare::deploy::{
     Binding, CloudflareDeployer, ContainerImage, DeployError, DeploymentPlan,
-    FoundationCloudflareDeployer, SecretStore,
+    FoundationCloudflareDeployer, PreparedWorkerBundle, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_netio::DynNetClient;
-use sha2::{Digest, Sha256};
 
 use super::{
     DeploymentDefinition, PartialProviderResources, ProjectDeploymentProvider, ProviderFailure,
@@ -20,8 +19,8 @@ use super::{
 };
 use crate::host_client::{HostIdentity, HostSession, NamedHostError, HOST_IDENTITY_BINDING};
 use crate::native::deploy::{
-    cloudflare_project_host, valid_token, verify_control_plane_address, CloudflareAccount,
-    CloudflareProjectHost,
+    cloudflare_project_host, valid_token, verify_control_plane_address, worker_host_identity,
+    CloudflareAccount, CloudflareProjectHost,
 };
 use crate::shared::{control::SandboxRpcClient, limits::SandboxLimits, Secret};
 
@@ -56,13 +55,14 @@ pub async fn connect_cloudflare_host(
     let client =
         SandboxRpcClient::with_authority(ctx, Arc::new(H1Transport::new(http)), limits, endpoint)
             .with_token(token);
-    let identity = client
-        .probe_info()
-        .await?
+    let probe = client.probe_info().await?;
+    let identity = probe
         .host_identity
+        .clone()
         .ok_or(NamedHostError::HostIdentityMissing)?;
     Ok(HostSession {
         identity,
+        probe,
         provider: Arc::new(client),
     })
 }
@@ -82,6 +82,7 @@ pub struct CloudflareRegistryProvider {
     engine: DockerClient,
     http: DynNetClient,
     limits: SandboxLimits,
+    prepared: Option<PreparedWorkerBundle>,
 }
 
 impl CloudflareRegistryProvider {
@@ -92,7 +93,15 @@ impl CloudflareRegistryProvider {
             engine,
             http,
             limits,
+            prepared: None,
         }
+    }
+
+    /// Publish a completed Worker build with the project plan.
+    #[must_use]
+    pub fn with_prepared_worker(mut self, bundle: PreparedWorkerBundle) -> Self {
+        self.prepared = Some(bundle);
+        self
     }
 }
 
@@ -121,20 +130,18 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
         {
             return Err(failure());
         }
-        if !plan
+        match plan
             .bindings
             .iter()
-            .any(|binding| binding.name() == HOST_IDENTITY_BINDING)
+            .find(|binding| binding.name() == HOST_IDENTITY_BINDING)
         {
-            let fingerprint = Sha256::new()
-                .chain_update(definition.account_id.to_ascii_lowercase())
-                .chain_update([0_u8])
-                .chain_update(definition.worker_name.as_bytes())
-                .finalize();
-            plan.bindings.push(Binding::PlainText {
+            Some(Binding::PlainText { value, .. }) if value.parse::<HostIdentity>().is_ok() => {}
+            Some(_) => return Err(failure()),
+            None => plan.bindings.push(Binding::PlainText {
                 name: HOST_IDENTITY_BINDING.to_string(),
-                value: HostIdentity::new(fingerprint.into()).to_string(),
-            });
+                value: worker_host_identity(&definition.account_id, &definition.worker_name)
+                    .to_string(),
+            }),
         }
         if let Some(hint) = definition.durable_object_location_hint {
             plan.bindings
@@ -177,10 +184,16 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
                 .clone()
                 .with_secrets(credential.worker_secrets),
         );
-        let outcome = match FoundationCloudflareDeployer::new()
-            .deploy(deployment_ctx, plan)
-            .await
-        {
+        let deployer = FoundationCloudflareDeployer::new();
+        let outcome = match &self.prepared {
+            Some(bundle) => {
+                deployer
+                    .deploy_prepared(deployment_ctx, plan, bundle.clone())
+                    .await
+            }
+            None => deployer.deploy(deployment_ctx, plan).await,
+        };
+        let outcome = match outcome {
             Ok(outcome) => outcome,
             Err(error) => {
                 let deployment_id = match error {

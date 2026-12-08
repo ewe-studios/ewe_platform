@@ -394,6 +394,31 @@ fn unix_listener_preserves_existing_regular_file() {
 }
 
 #[test]
+fn unix_listener_preserves_the_file_that_replaces_its_socket() {
+    let _serial = crate::control::support::serial();
+    with_watchdog(|| {
+        let ctx = ctx(81);
+        let driver = SimDriver::new(DriverId::Firecracker);
+        let control = manager(&ctx, driver, Arc::new(ScriptedSlave::new()));
+        let socket = SocketPath::new("replacement");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let listen = ListenAddress::Unix {
+            path: socket.0.clone(),
+        };
+        let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
+            .expect("the Unix listener binds");
+        std::fs::remove_file(&socket.0).expect("unlink the original socket");
+        std::fs::write(&socket.0, b"replacement data").expect("write the replacement file");
+
+        let server = serve(ctx, control, bound, None);
+        shutdown.turn_on();
+        server.join().expect("the Unix listener stops");
+        let data = std::fs::read(&socket.0).expect("the replacement file remains");
+        assert_eq!(data, b"replacement data");
+    });
+}
+
+#[test]
 fn unix_path_too_long() {
     let path = format!("/tmp/{}", "a".repeat(200));
     let shutdown = Arc::new(ShutdownSignal::new());

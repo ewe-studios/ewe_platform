@@ -8,6 +8,7 @@
 
 use std::io;
 use std::net::SocketAddr;
+#[cfg(unix)]
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -104,7 +105,8 @@ impl std::error::Error for ServeError {}
 pub struct Bound {
     acceptor: Arc<dyn Acceptor>,
     shutdown: Arc<ShutdownSignal>,
-    socket_path: Option<PathBuf>,
+    #[cfg(unix)]
+    socket_path: Option<(PathBuf, std::fs::Metadata)>,
     local: Option<SocketAddr>,
 }
 
@@ -144,6 +146,7 @@ pub fn bind_control(
             Ok(Bound {
                 acceptor: Arc::new(listener),
                 shutdown,
+                #[cfg(unix)]
                 socket_path: None,
                 local,
             })
@@ -175,7 +178,9 @@ fn bind_unix(
         Ok(metadata) if metadata.file_type().is_socket() => match UnixStream::connect(path) {
             Ok(_) => return Err(ServeError::AddressInUse),
             Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => {
-                std::fs::remove_file(path).map_err(ServeError::Bind)?;
+                if !remove_original_socket(path, &metadata).map_err(ServeError::Bind)? {
+                    return Err(ServeError::AddressInUse);
+                }
             }
             Err(error) => return Err(ServeError::Bind(error)),
         },
@@ -184,14 +189,40 @@ fn bind_unix(
         Err(error) => return Err(ServeError::Bind(error)),
     }
     let listener = UnixListener::bind(path).map_err(ServeError::Bind)?;
+    let metadata = std::fs::symlink_metadata(path).map_err(ServeError::Bind)?;
+    if !metadata.file_type().is_socket() {
+        return Err(ServeError::AddressInUse);
+    }
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
         .map_err(ServeError::Bind)?;
     Ok(Bound {
         acceptor: Arc::new(UnixAcceptor { listener }),
         shutdown,
-        socket_path: Some(path.to_path_buf()),
+        socket_path: Some((path.to_path_buf(), metadata)),
         local: None,
     })
+}
+
+#[cfg(unix)]
+fn remove_original_socket(
+    path: &std::path::Path,
+    original: &std::fs::Metadata,
+) -> io::Result<bool> {
+    use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
+
+    match std::fs::symlink_metadata(path) {
+        Ok(current)
+            if current.file_type().is_socket()
+                && current.dev() == original.dev()
+                && current.ino() == original.ino() =>
+        {
+            std::fs::remove_file(path)?;
+            Ok(true)
+        }
+        Ok(_) => Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(true),
+        Err(error) => Err(error),
+    }
 }
 
 /// A Unix domain socket has no listener on a non-Unix host.
@@ -215,8 +246,11 @@ pub fn serve_bound(
     let host_identity = ctx
         .get::<crate::host_client::HostIdentity>()
         .map(|identity| identity.as_ref().clone());
-    let service =
-        Arc::new(ControlService::new(control, limits.clone()).with_host_identity(host_identity));
+    let service = Arc::new(
+        ControlService::new(control, limits.clone())
+            .with_host_identity(host_identity)
+            .with_guest_arch(crate::shared::spec::GuestArch::host()),
+    );
     let mut router = Router::new();
     if let Some(token) = auth {
         router = router.with_global_interceptors(vec![Arc::new(super::rpc_auth::BearerAuth::new(
@@ -256,8 +290,11 @@ pub fn serve_bound(
     let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
     server.serve_with_acceptor(&*bound.acceptor, &bound.shutdown);
 
-    if let Some(path) = &bound.socket_path {
-        let _ = std::fs::remove_file(path);
+    #[cfg(unix)]
+    if let Some((path, original)) = &bound.socket_path {
+        if let Err(error) = remove_original_socket(path, original) {
+            tracing::warn!(%error, path = %path.display(), "cannot remove the control socket");
+        }
     }
 }
 

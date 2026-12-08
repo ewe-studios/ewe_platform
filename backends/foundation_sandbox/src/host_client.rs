@@ -55,6 +55,8 @@ pub struct HostName(SlaveName);
 
 impl HostName {
     /// Return the reserved name for the machine that runs the client.
+    /// # Panics
+    /// Panics if the name rules reject the reserved name `local`.
     #[must_use]
     pub fn local() -> Self {
         Self("local".parse().expect("local is a valid name"))

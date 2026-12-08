@@ -17,7 +17,9 @@ use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::generated::auth::AuthConfig;
 use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
 
-use super::{cloudflare, valid_token, CloudflareDeployment, CloudflareDeploymentError};
+use super::{
+    cloudflare, valid_token, worker_host_identity, CloudflareDeployment, CloudflareDeploymentError,
+};
 use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret};
 
 const REGISTRY: &str = "registry.cloudflare.com";
@@ -77,11 +79,13 @@ pub async fn cloudflare_with_docker(
             "the Worker entry module is absent",
         ));
     }
+    let publish_context = ctx.fork();
+    publish_context.store(worker_host_identity(&account.id, &request.name));
     let prepared =
         cloudflare_project_host(engine, http.clone(), account, &request.name, image).await?;
     let name = request.name.clone();
     let outcome = cloudflare(
-        ctx,
+        &publish_context,
         prepared.deployment.clone(),
         http,
         request,

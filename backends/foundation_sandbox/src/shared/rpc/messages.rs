@@ -525,6 +525,9 @@ pub struct ProbeResponse {
     /// The identity configured for the authenticated control plane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_identity: Option<crate::host_client::HostIdentity>,
+    /// The architecture of a guest on this host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest_arch: Option<crate::shared::spec::GuestArch>,
 }
 
 /// The response of `List`.

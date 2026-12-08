@@ -10,6 +10,7 @@ use crate::shared::command::Command;
 use crate::shared::control::{ExitReport, SandboxHandle, SandboxInfo, SandboxProvider};
 use crate::shared::handles::ExecHandle;
 use crate::shared::ids::SlaveName;
+use crate::shared::rpc::messages::ProbeResponse;
 use crate::shared::spec::SandboxSpec;
 use crate::shared::Secret;
 
@@ -101,6 +102,8 @@ pub trait HostCredentials: Send + Sync {
 pub struct HostSession {
     /// The control plane identity that the connection verifies.
     pub identity: HostIdentity,
+    /// The capabilities returned by the authenticated control plane.
+    pub probe: ProbeResponse,
     /// The provider bound to this authenticated connection.
     pub provider: Arc<dyn SandboxProvider>,
 }
@@ -240,6 +243,13 @@ impl NamedHostClient {
     /// Returns a connection or sandbox error.
     pub async fn list(&self, host: &HostName) -> Result<Vec<SandboxInfo>, NamedHostError> {
         Ok(self.connect(host).await?.provider.list().await?)
+    }
+
+    /// Read the capabilities of a verified host before deployment.
+    /// # Errors
+    /// Returns an error when the host connection or its identity check fails.
+    pub async fn inspect(&self, host: &HostName) -> Result<ProbeResponse, NamedHostError> {
+        Ok(self.connect(host).await?.probe)
     }
 
     /// Open the provider on an authenticated host for an explicit identifier.
