@@ -1073,3 +1073,7 @@ Both focused command tests pass. The Linux release feature set compiles.
 The shared installer selects the current stable release in an isolated home.
 It verifies the archive, starts the runtime installer, and updates the shell path.
 [Package and guest check](https://github.com/ewe-studios/ewe_platform/actions/runs/48039884956)
+The hosted AMD64 package detects a denied tunnel device and a working namespace.
+With tunnel access restored, Firecracker passes and the sample prints its exact reply.
+The sample removes its temporary state.
+[AMD64 package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48039884956/job/147386626486)

@@ -2298,3 +2298,9 @@ The release job builds an archive before it starts the Firecracker sample.
 An isolated Apple Silicon install verifies the shared installer against the current stable release.
 The master build restores the Firecracker parser lint fix from issue #1625.
 The Linux build removes the unused network error helper from issue #1663.
+
+The hosted runner receives an HTTP 403 from the anonymous GitHub release API.
+The installer accepts a read-only token for metadata requests.
+It sends the token through curl configuration input and does not follow API redirects.
+The asset request uses no token.
+An authenticated isolated install also passes on Apple Silicon. See issue #1665.
