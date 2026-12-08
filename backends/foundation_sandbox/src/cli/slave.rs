@@ -40,6 +40,10 @@ pub struct SlaveCli {
     /// mode keeps other users out.
     #[arg(long, default_value = "600", value_parser = parse_octal_mode)]
     pub socket_mode: u32,
+    /// Start and expose the services declared in this manifest.
+    #[cfg(feature = "guest-services")]
+    #[arg(long)]
+    pub service_manifest: Option<std::path::PathBuf>,
 }
 
 /// Parses an octal file mode, such as `666` or `0600`.
@@ -129,6 +133,34 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             return 64;
         }
     };
+    #[cfg(feature = "guest-services")]
+    if let Some(path) = cli
+        .service_manifest
+        .or_else(|| std::env::var_os("EWE_SANDBOX_SERVICE_MANIFEST").map(std::path::PathBuf::from))
+    {
+        let credential = match std::env::var("EWE_SANDBOX_SERVICE_TOKEN") {
+            Ok(token) if !token.is_empty() => crate::shared::Secret::new(token),
+            _ => {
+                eprintln!("agent_sandbox slave: the guest service credential is missing");
+                return 64;
+            }
+        };
+        let limits = crate::shared::limits::SandboxLimits::default();
+        match crate::native::slave::services::GuestServices::load(
+            &crate::native::host::NativeFs,
+            &path,
+            credential,
+            limits,
+        ) {
+            Ok(services) => {
+                ctx.store(services);
+            }
+            Err(error) => {
+                eprintln!("agent_sandbox slave: {error}");
+                return 64;
+            }
+        }
+    }
     run_slave(
         ctx,
         SlaveArgs {

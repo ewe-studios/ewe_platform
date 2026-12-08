@@ -875,15 +875,14 @@ const THREADS_BITS: usize = 8;
 /// Max value for the thread counters.
 const THREADS_MAX: usize = (1 << THREADS_BITS) - 1;
 
-/// [`get_allocatable_thread_count`] ensures we allocate enough of threads as requested
-/// less 1 as the 1 thread will be used for waiting for kill signal and the remaining
-/// for task execution in situations where on 2 threads can be created apart from the current
-/// process.
+/// Return the worker allocation for the available processors.
+///
+/// A pool with one available processor uses its minimum thread count.
 ///
 /// # Panics
 ///
 /// Panics if the desired thread count is greater than the maximum allowed threads.
-/// Panics if the desired thread count is zero.
+/// Panics if the desired count is zero or requests one thread on a system with multiple processors.
 #[must_use]
 pub fn get_allocatable_thread_count() -> usize {
     let max_threads = get_max_threads();
@@ -896,11 +895,13 @@ pub fn get_allocatable_thread_count() -> usize {
 
     assert!((desired_threads != 0), "Desired thread count cant be zero");
 
-    assert!((max_threads >= 2), "Available thread cant be less than 2 we use 1 thread for the service kill signal, and 1 for tasks");
+    if max_threads == 1 {
+        return 1;
+    }
 
     assert!((desired_threads >= 2), "Requested thread cant be less than 2 we use 1 thread for the service kill signal, and 1 for tasks");
 
-    // return size of threads with us keeping 2 for our purposes.
+    // Reserve capacity for shutdown when the request uses all available processors.
     if desired_threads == max_threads {
         return max_threads - 1;
     }
