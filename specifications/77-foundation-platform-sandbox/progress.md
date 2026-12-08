@@ -1077,3 +1077,7 @@ The hosted AMD64 package detects a denied tunnel device and a working namespace.
 With tunnel access restored, Firecracker passes and the sample prints its exact reply.
 The sample removes its temporary state.
 [AMD64 package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48039884956/job/147386626486)
+
+The public installer accepts the hosted runner bearer token format.
+The released installer boots a Firecracker guest and prints both guide messages.
+[Public quickstart check](https://github.com/ewe-studios/agent-sandbox/actions/runs/48098353773)

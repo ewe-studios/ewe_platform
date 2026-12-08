@@ -2304,3 +2304,8 @@ The installer accepts a read-only token for metadata requests.
 It sends the token through curl configuration input and does not follow API redirects.
 The asset request uses no token.
 An authenticated isolated install also passes on Apple Silicon. See issue #1665.
+
+The GitHub runner token can contain characters outside the base64url alphabet.
+Accept the bearer token grammar before passing the credential through curl configuration input.
+Keep authentication on GitHub metadata requests and disable redirects for those requests.
+[Installer token defect](https://github.com/ewe-studios/ewe_platform/issues/1676)

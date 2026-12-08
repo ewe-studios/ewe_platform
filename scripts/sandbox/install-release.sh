@@ -66,7 +66,7 @@ def api_get(url):
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     config = None
     if token:
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", token):
+        if not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
             raise ValueError("Invalid GitHub API token format")
         # Keep the credential off the command line and do not follow redirects.
         command.remove("--location")
