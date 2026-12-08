@@ -47,6 +47,10 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 - Use the [combined syntax and lock command](checks/06-spec-lock/check.md) for specification lock and handoff.
 - Run the applicable checks after each feature and story. Use a fresh agent for each check.
 
+## Research
+
+- [What the GPUI cookbook and counter taught us](research/cookbook-and-counter.md) (draft)
+
 ## Current focus
 
 task-01
