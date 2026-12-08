@@ -3,7 +3,6 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_core::valtron::{self, from_future, timer::sleep_for};
@@ -12,6 +11,7 @@ use futures::StreamExt as _;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::HostFs;
 use crate::shared::ids::ExecId;
+use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{ExecEventKind, ExecRequest};
 use crate::shared::services::{GuestService, GuestServiceManifest, RestartPolicy};
 use crate::shared::Secret;
@@ -20,28 +20,11 @@ use super::exec::{self, SessionTable};
 use super::reaper::ChildTable;
 use super::state::PrepareRecord;
 
-/// Startup and shutdown limits for the supervisor.
-pub(crate) struct ServiceLimits {
-    restart_min: Duration,
-    restart_max: Duration,
-    stop_grace: Duration,
-}
-
-impl Default for ServiceLimits {
-    fn default() -> Self {
-        Self {
-            restart_min: Duration::from_millis(200),
-            restart_max: Duration::from_secs(30),
-            stop_grace: Duration::from_secs(2),
-        }
-    }
-}
-
 /// Validated guest service declarations and their running processes.
 pub(crate) struct GuestServices {
     manifest: GuestServiceManifest,
     credential: Secret,
-    limits: ServiceLimits,
+    limits: SandboxLimits,
     sessions: Arc<SessionTable>,
     started: AtomicBool,
     stopping: AtomicBool,
@@ -52,8 +35,9 @@ impl GuestServices {
         fs: &dyn HostFs,
         path: &Path,
         credential: Secret,
-        max_manifest_bytes: usize,
+        limits: SandboxLimits,
     ) -> SandboxResult<Self> {
+        let max_manifest_bytes = limits.max_message_bytes;
         if fs.file_size(path)? > max_manifest_bytes as u64 {
             return Err(SandboxError::ArtifactTooLarge {
                 limit: max_manifest_bytes as u64,
@@ -69,7 +53,7 @@ impl GuestServices {
         Ok(Self {
             manifest: GuestServiceManifest::parse_json(text)?,
             credential,
-            limits: ServiceLimits::default(),
+            limits,
             sessions: Arc::new(SessionTable::new()),
             started: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
@@ -120,7 +104,7 @@ impl GuestServices {
         children: &Arc<ChildTable>,
         service: GuestService,
     ) {
-        let mut delay = self.limits.restart_min;
+        let mut delay = self.limits.start_retry_backoff;
         while !self.stopping.load(Ordering::Acquire) {
             let request = ExecRequest {
                 exec_id: ExecId::generate(ctx).to_string(),
@@ -163,7 +147,7 @@ impl GuestServices {
                 break;
             }
             sleep_for(delay, ctx).await;
-            delay = delay.saturating_mul(2).min(self.limits.restart_max);
+            delay = delay.saturating_mul(2).min(self.limits.boot_timeout);
         }
     }
 
@@ -176,7 +160,7 @@ impl GuestServices {
             signal(session, libc::SIGTERM);
         }
         if !sessions.is_empty() {
-            sleep_for(self.limits.stop_grace, ctx).await;
+            sleep_for(self.limits.shutdown_grace, ctx).await;
             for session in self.sessions.snapshot() {
                 signal(&session, libc::SIGKILL);
             }

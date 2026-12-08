@@ -1,4 +1,4 @@
-name: Cloudflare guest model build
+name: Cloudflare guest model runtime
 on: [push]
 concurrency:
   group: cloudflare-guest-model-${{ github.ref }}
@@ -17,15 +17,16 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: cloudflare-model-package
-      - run: |
-          cargo test --locked --no-default-features -p foundation_sandbox --profile uat --test mod guest_services::
-          cargo build --locked -p foundation_ai_agentrpc --bin ai_agentrpc --release --no-default-features --features gguf
-          RUSTFLAGS='-C linker=rust-lld -C link-self-contained=yes' cargo build --locked -p foundation_sandbox --bin agent_sandbox --profile agent --no-default-features --features guest-services,cli --target x86_64-unknown-linux-musl
+          cache-on-failure: true
+      - name: Build the native llama.cpp agent
+        run: cargo build --locked -p foundation_ai_agentrpc --bin ai_agentrpc --release --no-default-features --features gguf
+      - name: Build the sandbox slave
+        run: RUSTFLAGS='-C linker=rust-lld -C link-self-contained=yes' cargo build --locked -p foundation_sandbox --bin agent_sandbox --profile agent --no-default-features --features guest-services,cli --target x86_64-unknown-linux-musl
+      - name: Stage the programs
+        run: |
           cp target/release/ai_agentrpc examples/cf-sandbox-demo/
           cp target/x86_64-unknown-linux-musl/agent/agent_sandbox examples/cf-sandbox-demo/
           cd examples/cf-sandbox-demo
-          docker build --platform linux/amd64 --tag ewe-cf-model-proof .
-          docker run --rm --entrypoint /usr/local/bin/ai_agentrpc ewe-cf-model-proof --help
           sha256sum agent_sandbox ai_agentrpc > SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
@@ -35,3 +36,14 @@ jobs:
             examples/cf-sandbox-demo/ai_agentrpc
             examples/cf-sandbox-demo/SHA256SUMS
           retention-days: 5
+      - name: Check the packaged Linux guest model
+        run: |
+          docker build --platform linux/amd64 --tag ewe-cf-model-proof examples/cf-sandbox-demo
+          export GUEST_TOKEN=$(openssl rand -hex 32)
+          echo "::add-mask::$GUEST_TOKEN"
+          ctn=$(docker run -d --memory=256m -p 127.0.0.1:11024:1024 \
+            -e EWE_SANDBOX_SERVICE_MANIFEST=/opt/ewe/guest-services.json \
+            -e EWE_SANDBOX_SERVICE_TOKEN="$GUEST_TOKEN" ewe-cf-model-proof)
+          trap 'docker logs "$ctn"; docker rm -f "$ctn" >/dev/null' EXIT
+          python3 ci/cloudflare-guest-model-diagnostic.py
+          docker inspect --format '{{.State.OOMKilled}}' "$ctn" | grep -Fx false

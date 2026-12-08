@@ -10,7 +10,7 @@ FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libgomp1 libstdc++6 \
     && rm -rf /var/lib/apt/lists/* && mkdir -p /workspace
 COPY --chmod=0755 agent_sandbox ai_agentrpc /usr/local/bin/
-COPY guest-services.json agent-serve.json /opt/ewe/
+COPY guest-services.json agent-serve.json MODEL-LICENSE-APACHE MODEL-NOTICE /opt/ewe/
 COPY --from=model /model/model.gguf /opt/ewe/model.gguf
 ENTRYPOINT ["/usr/local/bin/agent_sandbox", "slave"]
 CMD ["--listen", "tcp:0.0.0.0:1024"]

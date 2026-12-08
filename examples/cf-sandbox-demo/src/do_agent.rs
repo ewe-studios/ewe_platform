@@ -99,6 +99,15 @@ pub async fn capabilities(
         &pb::GetCapabilitiesRequest::default(),
     )
     .await?;
+    if matches!(target, Target::Container(_))
+        && (answer.host_kind != "native"
+            || !answer.models.iter().any(|model| {
+                model.name == crate::container_agent::MODEL_NAME
+                    && model.kind == buffa::EnumValue::Known(pb::ModelKind::MODEL_KIND_GGUF)
+            }))
+    {
+        return Err("the selected sandbox did not report the native GGUF model".into());
+    }
     Ok(json!({
         "host_kind": answer.host_kind,
         "protocols": answer.protocols,
@@ -353,12 +362,12 @@ impl Stream for TurnFrames {
                 }
                 Poll::Ready(None) => {
                     this.ended = true;
-                    if this.buffer.is_empty() {
-                        return Poll::Ready(None);
-                    }
-                    return Poll::Ready(Some(Err(worker::Error::RustError(
-                        "the response ended in the middle of a frame".to_string(),
-                    ))));
+                    let message = if this.buffer.is_empty() {
+                        "the response ended without a Connect trailer"
+                    } else {
+                        "the response ended in the middle of a frame"
+                    };
+                    return Poll::Ready(Some(Err(worker::Error::RustError(message.into()))));
                 }
                 Poll::Pending => return Poll::Pending,
             }

@@ -90,7 +90,9 @@ impl ServiceRoute {
             if matches!(
                 name.to_ascii_lowercase().as_str(),
                 "content-type" | "connect-protocol-version" | "connect-timeout-ms"
-            ) && value.bytes().all(|byte| byte == b' ' || byte.is_ascii_graphic())
+            ) && value
+                .bytes()
+                .all(|byte| byte == b' ' || byte.is_ascii_graphic())
             {
                 builder = builder.header(name, value);
             }

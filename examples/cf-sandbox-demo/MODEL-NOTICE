@@ -1,0 +1,7 @@
+SmolLM2-135M-Instruct by Hugging Face
+https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+
+Q4_K_M GGUF conversion by Unsloth, revision 9e6855bc4be717fca1ef21360a1db4b29d5c559a
+https://huggingface.co/unsloth/SmolLM2-135M-Instruct-GGUF
+
+The model and conversion are distributed under the Apache License, Version 2.0.

@@ -28,6 +28,8 @@ fn rejects_external_endpoints_and_ambiguous_routes() {
         ("GetCapabilities", "ChatStream"),
         ("GetCapabilities", "GetCapabilities?test"),
     ] {
-        assert!(GuestServiceManifest::parse_json(&MANIFEST.replace(original, replacement)).is_err());
+        assert!(
+            GuestServiceManifest::parse_json(&MANIFEST.replace(original, replacement)).is_err()
+        );
     }
 }

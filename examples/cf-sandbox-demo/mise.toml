@@ -19,7 +19,7 @@ rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
 # linux/amd64.
 root_target=$(cargo metadata --manifest-path ../../Cargo.toml --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-  cargo build --manifest-path ../../Cargo.toml -p foundation_sandbox --bin agent_sandbox \
+  cargo build --manifest-path ../../Cargo.toml --locked -p foundation_sandbox --bin agent_sandbox \
     --profile agent --no-default-features --features guest-services,cli \
     --target x86_64-unknown-linux-musl
 cp "${root_target}/x86_64-unknown-linux-musl/agent/agent_sandbox" agent_sandbox

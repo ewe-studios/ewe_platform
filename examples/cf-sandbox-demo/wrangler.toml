@@ -5,7 +5,7 @@
 # URL. `mise run test` runs `test/live.sh` against a preview name with
 # teardown. `mise run destroy` removes the Worker and its container.
 #
-# The two model paths:
+# The model paths:
 #   1. Workers AI through the `AI` binding. It needs no secret.
 #   2. OpenRouter through the agent-rpc catalog. It needs the Worker secret
 #      `OPENROUTER_API_KEY`; set it with `wrangler secret put OPENROUTER_API_KEY`.
@@ -41,7 +41,7 @@ COMMAND_MAX_BYTES = "4096"
 # The largest control JSON body, and the largest error text that the API reads.
 CONTROL_BODY_MAX_BYTES = "131072"
 ERROR_TEXT_MAX_BYTES = "2048"
-# The two model ids.
+# The remote model identifiers.
 # The old `@cf/meta/llama-3.1-8b-instruct` was deprecated on 2026-05-30.
 # The fast fp8 model answers a `messages` request in about 1.5 s.
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"

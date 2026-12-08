@@ -150,7 +150,7 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             &crate::native::host::NativeFs,
             &path,
             credential,
-            limits.max_message_bytes,
+            limits,
         ) {
             Ok(services) => {
                 ctx.store(services);

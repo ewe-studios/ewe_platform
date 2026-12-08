@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 use std::net::SocketAddr;
-use std::path::{Component, Path};
 
 use serde::Deserialize;
 
@@ -182,12 +181,7 @@ fn valid_name(text: &str) -> bool {
 }
 
 fn absolute_path(text: &str) -> bool {
-    let path = Path::new(text);
-    path.is_absolute()
-        && !text.contains('\0')
-        && !path
-            .components()
-            .any(|component| component == Component::ParentDir)
+    text.starts_with('/') && !text.contains('\0') && !text.split('/').any(|part| part == "..")
 }
 
 fn rpc_path(text: &str) -> bool {
