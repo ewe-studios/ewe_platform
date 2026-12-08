@@ -720,6 +720,7 @@ impl RegistryClient {
     ) -> SandboxResult<HttpResponse> {
         let cached = self.cached_authorization(reference);
         let mut response = self.open_response(url, accept, cached.as_deref()).await?;
+        eprintln!("OCI diagnostic request status {}", response.status);
         if response.status == 401 {
             let challenge = header_first(&response.headers, &SimpleHeader::WWW_AUTHENTICATE)
                 .map(str::to_string);
@@ -728,9 +729,11 @@ impl RegistryClient {
                 self.read_error_body(&mut response.stream, self.options.limits.max_error_body)
                     .await,
             );
+            eprintln!("OCI diagnostic challenge present {}", challenge.is_some());
             let Some(challenge) = challenge.and_then(|text| parse_www_authenticate(&text)) else {
                 return Err(unauthorized());
             };
+            eprintln!("OCI diagnostic parsed bearer {} realm {} service {} scope {}", challenge.is_bearer(), challenge.param("realm").is_some(), challenge.param("service").is_some(), challenge.param("scope").is_some());
             let authorization = if challenge.is_bearer() {
                 let token = self.fetch_token(reference, &challenge).await?;
                 format!("Bearer {}", token.expose())
@@ -745,6 +748,7 @@ impl RegistryClient {
             response = self
                 .open_response(url, accept, Some(&authorization))
                 .await?;
+            eprintln!("OCI diagnostic retry status {}", response.status);
             if response.status == 401 || response.status == 403 {
                 return Err(unauthorized());
             }
@@ -796,6 +800,7 @@ impl RegistryClient {
 
         let basic = basic_header(self.options.auth_for(&reference.registry));
         let mut response = self.open_response(&url, None, basic.as_deref()).await?;
+        eprintln!("OCI diagnostic token status {}", response.status);
         if response.status != 200 {
             let body = self
                 .read_error_body(&mut response.stream, self.options.limits.max_error_body)
@@ -819,7 +824,9 @@ impl RegistryClient {
                 message: error.to_string(),
             })?;
         let expires_in = answer.expires_in;
-        let Some(text) = answer.into_token() else {
+        let token = answer.into_token();
+        eprintln!("OCI diagnostic token parsed {}", token.is_some());
+        let Some(text) = token else {
             return Err(unauthorized());
         };
         let limit = self.options.limits.token_ttl;
