@@ -1,187 +1,21 @@
-name: Release binaries
-
-# Builds release binaries inside the CI image, so a release is built with
-# exactly the toolchain, libraries and submodules CI tested with.
-#
-#   - push a tag `v*` (or release-plz tags `ewe_platform-v*`): build, upload as workflow artifacts and attach to the
-#     GitHub release for that tag (created as a draft if it doesn't exist)
-#   - run it manually: build and upload as workflow artifacts only
-#   - set verification_image on a manual run: verify the default archive locally in the job
-#
-# Linux x86_64 binaries come from the default image. The CUDA variant (the
-# llama.cpp-backed binaries with `foundation_ai/cuda`, built in the cuda
-# image) is opt-in, because nvcc makes it long.
-
+name: Verify sandbox-only release
 on:
-  push:
-    tags:
-      - "v*"
-      # Tagged by release-plz when it publishes the ewe_platform crate
-      # (.github/workflows/release-plz.yaml).
-      - "ewe_platform-v*"
   workflow_dispatch:
     inputs:
-      packages:
-        description: Bin packages to build (space separated)
-        type: string
-        default: "ewe_platform answerme-agent foundation_deployment_platform foundation_codegentools foundation_keychain foundation_connectrpc_codegen foundation_testbed"
-      cuda:
-        description: Also build the CUDA variant of the llama.cpp-backed binaries
+      smoke:
+        description: Download and verify the published release instead of building it
         type: boolean
         default: false
-      verification_image:
-        description: Verify the default archive without uploads. Supply a published default image by digest.
-        type: string
-        default: ""
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
-
+concurrency:
+  group: sandbox-release-validation-${{ github.ref }}
+  cancel-in-progress: false
 env:
-  CARGO_TERM_COLOR: always
+  SANDBOX_RELEASE_TAG: agent_sandbox-v0.0.8
   CARGO_INCREMENTAL: "0"
-  # The same list as the workflow_dispatch default, for tag pushes.
-  DEFAULT_PACKAGES: "ewe_platform answerme-agent foundation_deployment_platform foundation_codegentools foundation_keychain foundation_connectrpc_codegen foundation_testbed"
-  # Packages built again with foundation_ai/cuda for the CUDA variant.
-  CUDA_PACKAGES: "ewe_platform answerme-agent"
-
 jobs:
-  image:
-    if: github.event_name != 'workflow_dispatch' || inputs.verification_image == ''
-    name: CI image
-    uses: ./.github/workflows/platform-images.yaml
-    with:
-      config: ci/ewe-platform-image/config.toml
-    secrets:
-      registry-password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
-
-  image-cuda:
-    name: CI image (cuda)
-    if: inputs.cuda == true && inputs.verification_image == ''
-    uses: ./.github/workflows/platform-images.yaml
-    with:
-      config: ci/ewe-platform-image/config.toml
-      flavor: cuda
-      free-disk: true
-    secrets:
-      registry-password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
-
-  linux:
-    name: Linux x86_64
-    needs: image
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    container:
-      image: ${{ needs.image.outputs.image-ref }}
-      credentials:
-        username: ${{ needs.image.outputs.registry-username }}
-        password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4.4.0
-        with:
-          fetch-depth: 1
-          submodules: false
-
-      - name: Link the baked submodules
-        uses: ./ci/platform-images/actions/link-submodules
-
-      - name: Build
-        id: build
-        env:
-          PACKAGES: ${{ inputs.packages || env.DEFAULT_PACKAGES }}
-        run: cargo run --locked --profile uat -p foundation_ci -- release-binaries --packages "$PACKAGES" --tag "$GITHUB_REF_NAME" --github-output
-
-      - name: Upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.build.outputs.name }}
-          path: dist/${{ steps.build.outputs.name }}.tar.gz*
-          if-no-files-found: error
-
-  linux-cuda:
-    name: Linux x86_64 (CUDA)
-    needs: image-cuda
-    runs-on: ubuntu-latest
-    timeout-minutes: 240
-    env:
-      IMAGE: ${{ needs.image-cuda.outputs.image-ref }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4.4.0
-        with:
-          fetch-depth: 1
-          submodules: false
-
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          sudo docker image prune --all --force
-
-      - name: Log in to Docker Hub
-        if: needs.image-cuda.outputs.registry-username != ''
-        uses: docker/login-action@v4.8.0
-        with:
-          username: ${{ needs.image-cuda.outputs.registry-username }}
-          password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
-
-      - name: Build in the CUDA image
-        id: build
-        run: |
-          set -euo pipefail
-          docker pull "$IMAGE"
-          docker run --rm --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
-            --volume "$GITHUB_OUTPUT:/ci-output" --env GITHUB_OUTPUT=/ci-output \
-            --env GITHUB_ACTIONS --env CARGO_TERM_COLOR --env CARGO_INCREMENTAL \
-            "$IMAGE" bash -euc '
-              cargo run --locked --profile uat -p foundation_ci -- link-submodules
-              exec cargo run --locked --profile uat -p foundation_ci -- release-binaries --cuda --github-output --tag "$1" --packages "$2"
-            ' release "$GITHUB_REF_NAME" "$CUDA_PACKAGES"
-
-      - name: Upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.build.outputs.name }}
-          path: dist/${{ steps.build.outputs.name }}.tar.gz*
-          if-no-files-found: error
-
-  verify-archive:
-    name: Verify the default Linux release archive
-    if: github.event_name == 'workflow_dispatch' && inputs.verification_image != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    env:
-      IMAGE: ${{ inputs.verification_image }}
-    steps:
-      - uses: actions/checkout@v4.4.0
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-          submodules: false
-
-      - name: Build and test the archive from a published image
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! "$IMAGE" =~ ^ewestudios/ewe-platform-ci@sha256:[a-f0-9]{64}$ ]]; then
-            printf 'Supply the published default CI image by digest.\n' >&2
-            exit 2
-          fi
-          docker pull --platform linux/amd64 "$IMAGE"
-          docker run --rm --platform linux/amd64 \
-            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
-            --env CARGO_INCREMENTAL --env CARGO_TERM_COLOR --env DEFAULT_PACKAGES \
-            --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory \
-            --env GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE" \
-            "$IMAGE" bash ci/verify_release_archive.sh
-
   sandbox-plan:
-    if: github.event_name != 'workflow_dispatch' || inputs.verification_image == ''
     runs-on: ubuntu-latest
     outputs:
       parallel: ${{ steps.limit.outputs.parallel }}
@@ -225,34 +59,28 @@ jobs:
       - name: Build and check the sandbox package
         id: build
         shell: bash
-        run: bash ci/package_sandbox.sh "$GITHUB_REF_NAME"
+        if: inputs.smoke == false
+        run: bash ci/package_sandbox.sh "$SANDBOX_RELEASE_TAG"
       - name: Upload the sandbox package
+        if: inputs.smoke == false
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.build.outputs.name }}
           path: dist/${{ steps.build.outputs.name }}.tar.gz*
           if-no-files-found: error
 
-  publish:
-    name: Attach to the GitHub release
-    needs: [linux, sandbox]
-    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/ewe_platform-v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4.4.0
-        with:
-          submodules: false
 
-      - name: Download
-        uses: actions/download-artifact@v8
-        with:
-          path: dist
-          merge-multiple: true
-
-      - name: Upload to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: cargo run --locked --profile uat -p foundation_ci -- attach-binaries --tag "$TAG"
+      - name: Install the released sandbox from GitHub
+        if: inputs.smoke == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          checked="$RUNNER_TEMP/sandbox-tagged-bin"
+          default="$RUNNER_TEMP/sandbox-default-bin"
+          bash scripts/sandbox/install-release.sh --tag "$SANDBOX_RELEASE_TAG" --bin-dir "$checked"
+          bash scripts/sandbox/install-release.sh --bin-dir "$default"
+          executable=agent_sandbox
+          if [ "$RUNNER_OS" = Windows ]; then executable=agent_sandbox.exe; fi
+          cmp "$checked/$executable" "$default/$executable"
+          "$checked/$executable" --help
+          "$checked/$executable" install --help
