@@ -1492,3 +1492,17 @@ The host command dispatcher awaits its operations on the executable runtime.
 The slave starts that runtime after process identifier 1 initialization and signal setup.
 The Linux process test sends several input chunks and checks the byte count after input ends.
 The command source check rejects direct future drives in the sandbox commands and runtime helpers.
+
+### 2026-12-09 — Short two-agent example
+
+Dark Tower runs the reader build from revision `9ff976fce`.
+The Dockerfile builds the operator, the matching guest executable, and the Ubuntu base.
+The Sandboxfile reads the local Docker image and exports a 384 MiB `guest.ext4`.
+The Kernelfile exports `vmlinux` with release `6.1.155-ewe-agent-firecracker`.
+The separate acceptance command boots both AMD64 guests with these files.
+Both agents stream two text events and complete a turn.
+The second instance completes a new turn after the first guest stops.
+Both run directories disappear, and the guest disk checksum stays the same.
+The log is `/tmp/ewe-simple-agent-demo.ZkVA54/build-and-runtime.log`.
+The runner keeps the libkrun acceptance separate from the reader guide.
+[Hosted Firecracker and libkrun acceptance](https://github.com/ewe-studios/ewe_platform/actions/runs/48126279843)
