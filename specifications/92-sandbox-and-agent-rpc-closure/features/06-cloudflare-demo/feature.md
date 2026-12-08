@@ -1,6 +1,6 @@
 ---
 feature: "Cloudflare demo: sandbox and agent RPC in one application"
-status: "original scope complete; container model extension pre-approved"
+status: "original scope complete and container model extension verified"
 priority: "high"
 model: "sonnet"
 phase: "3"
@@ -201,3 +201,8 @@ Scenario: Run a local model in the selected sandbox
   Then the second instance still serves a turn
   And the control plane remains available
 ```
+
+## Container model verification
+
+The selected container streamed eight events from llama.cpp. The second container served another turn after the first stopped.
+The shared deployment passed a separate check. See the [deployment record](https://github.com/ewe-studios/ewe_platform/commit/23875e9bf).
