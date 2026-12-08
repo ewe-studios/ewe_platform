@@ -135,7 +135,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 printf 'Verified exported guest disk: %s\n' "$image_digest"
-sandbox serve --listen "$address" --driver-order "$driver" >"$work/control.log" 2>&1 &
+"$cli" serve --listen "$address" --driver-order "$driver" >"$work/control.log" 2>&1 &
 server_pid=$!
 for _ in {1..100}; do
     [[ -S $work/control.sock ]] && break

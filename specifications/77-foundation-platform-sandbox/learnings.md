@@ -2414,3 +2414,9 @@ run time. The normal CLI stopped at 60 seconds. The same formatter, tree,
 and 256 mebibyte image completed in 128.64 seconds on Apple Silicon.
 [#1640](https://github.com/ewe-studios/ewe_platform/issues/1640) tracks the
 separate image format limit.
+
+The direct CLI format check created the 384 mebibyte Ubuntu disk after the
+previous deadline. The same call then built and exported the Sandboxfile disk.
+The demo now starts the control command directly and waits for its process.
+The native run returns zero with this change. See
+[#1645](https://github.com/ewe-studios/ewe_platform/issues/1645).

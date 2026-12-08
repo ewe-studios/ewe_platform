@@ -1198,3 +1198,13 @@ Native Apple Silicon libkrun boots the checked Linux 6.12.62 Image from
 The demo now uses the exported `builds/guest.ext4` and its checksum.
 The two-guest test checks different writable values at the same guest path.
 The portable image export and two live guest services remain in progress.
+
+The complete native Apple Silicon demo exits zero. Both libkrun guests boot
+the exported 384 mebibyte disk and report the explicit Linux 6.12.62 release.
+The disk digest is `f869ad5f0cf04e9b1071e7158488d698f2cc5e628e15d14723daeb0eff209a2d`.
+Each guest writes a different value at the same path. The real agent services
+return two text events and a final result through the deterministic fixture.
+After the first guest stops, the other guest retains its value and answers
+again. Both run directories are removed. The disk digest stays unchanged.
+The [AMD64 runner check](https://github.com/ewe-studios/ewe_platform/actions/runs/47997490294)
+is in progress.
