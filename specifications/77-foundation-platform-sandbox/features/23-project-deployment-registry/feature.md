@@ -30,7 +30,10 @@ Use the Cloudflare provider from feature 22 to apply that plan.
 
 The `foundation_sandbox` crate owns the public deployment service, registry interface, and deployment record types.
 Expose these operations to native applications and Cloudflare Workers.
-Keep the filesystem adapter in the native part of `foundation_sandbox`.
+Build the file registry on the virtual filesystem (VFS) interface in `foundation_nativeapis`.
+Inject `AsyncVfsFileSystem` for project file access. The native command supplies the host filesystem.
+Build the database registry on `foundation_db`. The application supplies its database backend.
+For SQLite in a Durable Object, use the existing `foundation_db` support behind its `do-sql` feature.
 Keep provider-specific resource operations in `foundation_deployment_cloudflare`.
 
 The caller supplies a registry, a deployment provider, its project plan, and its credential source.
@@ -119,7 +122,7 @@ Scenario: Two callers update the same revision
 
 1. Add the public registry contract, deployment operations, and filesystem adapter.
 2. Generate the project task and connect the command to the public entry points.
-3. Run the same registry contract checks against files and a database-backed test implementation.
+3. Run the same registry contract checks against the VFS adapter and a database adapter backed by `foundation_db`.
 4. Test missing records, duplicate names, interrupted writes, unsafe names, secret exclusion, and concurrent deployment attempts.
 5. Verify project isolation with two live preview deployments and record cleanup for both.
 6. Record the exact tested revision and verification results before marking this feature complete.
