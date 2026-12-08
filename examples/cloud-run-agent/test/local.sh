@@ -54,7 +54,7 @@ for label in amber indigo; do
         --platform linux/amd64 --network "container:$model" \
         -e EWE_SLAVE_TOKEN -e OPENROUTER_API_KEY -e PORT=8080 \
         -e EWE_MODEL_ID=fixture -e "EWE_MODEL_LABEL=openrouter-$label" \
-        -e EWE_MODEL_BASE_URL=http://127.0.0.1:8000/v1 "$image" >/dev/null
+        -e EWE_MODEL_BASE_URL=http://127.0.0.1:8000 "$image" >/dev/null
     names+=("$app")
 done
 
