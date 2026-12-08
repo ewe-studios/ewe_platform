@@ -78,3 +78,10 @@ pub mod serve;
 /// another target.
 #[cfg(all(target_os = "linux", feature = "slave"))]
 pub mod slave;
+
+#[cfg(any(feature = "control", all(target_os = "linux", feature = "slave")))]
+mod rpc_auth;
+
+/// The named Linux host slave driver.
+#[cfg(all(target_os = "linux", feature = "control"))]
+pub mod host_slave;

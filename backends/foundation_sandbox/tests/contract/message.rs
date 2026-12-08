@@ -231,6 +231,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
 
     // Slave-side messages.
     roundtrip(&SlaveInfo {
+        name: None,
         slave_version: text.to_string(),
         arch: "x86_64".to_string(),
         kernel: text.to_string(),
@@ -365,6 +366,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
         created_unix_ms: number,
         expires_at_unix_ms: Some(number),
         slave: Some(SlaveInfo {
+            name: None,
             slave_version: text.to_string(),
             arch: "x86_64".to_string(),
             kernel: text.to_string(),
