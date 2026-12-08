@@ -1,5 +1,5 @@
 os = "linux"
-package = "foundation_deployment_cloudflare"
-args = "--locked --test container_api --test multipart_upload --test deploy_plan"
+package = "foundation_deployment"
+args = "--locked --test multipart_body"
 filter = ""
 repeat = 1
