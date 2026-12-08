@@ -602,7 +602,7 @@ pub(crate) async fn prepare_create(
     );
     record.manifest = manifest;
     let record = Arc::new(record);
-    inner.insert(Arc::clone(&record));
+    inner.insert_new(Arc::clone(&record))?;
     let keep = RegistryKeep {
         inner,
         id: Some(id.clone()),
@@ -703,7 +703,9 @@ async fn choose(ctx: Ctx, mut task: CreateTask) -> (CreateTask, Status) {
     );
     record.manifest = manifest;
     let record = Arc::new(record);
-    task.inner.insert(Arc::clone(&record));
+    if let Err(error) = task.inner.insert_new(Arc::clone(&record)) {
+        return fail(task, error.current_context().clone()).await;
+    }
     task.record = Some(Arc::clone(&record));
     task.guard.set_record(Arc::clone(&record));
     if let Err(error) = task.inner.store.put(record.stored()).await {
@@ -781,12 +783,19 @@ async fn launch_state(
             if let Some(calls) = calls {
                 return nested_ready(task, id, spec, calls, slave).await;
             }
-            let transport = match task.inner.connector.connect(&ctx, &endpoint, &spec.limits) {
-                Ok(transport) => transport,
-                Err(error) => return fail(task, error.current_context().clone()).await,
-            };
-            let client = match SlaveClient::new(ctx.clone(), transport, spec.limits.clone()) {
-                Ok(client) => Arc::new(client),
+            let client = match handle.authenticated_slave().map_or_else(
+                || {
+                    task.inner
+                        .connector
+                        .connect(&ctx, &endpoint, &spec.limits)
+                        .and_then(|transport| {
+                            SlaveClient::new(ctx.clone(), transport, spec.limits.clone())
+                        })
+                        .map(Arc::new)
+                },
+                Ok,
+            ) {
+                Ok(client) => client,
                 Err(error) => return fail(task, error.current_context().clone()).await,
             };
             if let Some(record) = task.record.clone() {

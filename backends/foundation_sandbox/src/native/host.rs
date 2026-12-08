@@ -114,11 +114,16 @@ pub fn local_manager(
             }
             // A nested child and the Cloudflare drivers are not part of a
             // native local host.
-            DriverId::None
+            DriverId::Host
+            | DriverId::None
             | DriverId::Nested
             | DriverId::CloudflareContainer
             | DriverId::CloudflareDo => {}
         }
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(driver) = ctx.get::<crate::native::host_slave::HostSlaveDriver>() {
+        drivers.push(driver);
     }
     let store = FileRecordStore::new(Arc::clone(&host.fs), host.config.state_dir.clone())?;
     // The nested driver serves a child sandbox in a parent container

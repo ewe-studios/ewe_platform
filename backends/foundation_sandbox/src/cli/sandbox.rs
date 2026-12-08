@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use clap::{Args, Parser, Subcommand};
 use foundation_context::Ctx;
-use foundation_core::valtron::{block_on_future, Stream as ValtronStream};
+use foundation_core::valtron::StreamIteratorExt as _;
 use foundation_http::ShutdownSignal;
 use foundation_nativeapis::signal::{signal_task, SignalEvent, SignalKind};
 use futures::{FutureExt as _, StreamExt as _};
@@ -189,6 +189,10 @@ pub struct RunArgs {
 #[derive(Debug, Args)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct CreateArgs {
+    /// Name for a newly managed host slave.
+    #[arg(long)]
+    pub name: Option<crate::shared::ids::SlaveName>,
+
     /// The sandbox request when no target subcommand is used.
     #[command(flatten)]
     pub spec: SpecArgs,
@@ -264,7 +268,11 @@ pub struct ExecArgs {
     #[command(flatten)]
     pub connect: ConnectArgs,
     /// The sandbox identifier.
-    pub sandbox_id: String,
+    #[arg(required_unless_present = "name")]
+    pub sandbox_id: Option<String>,
+    /// Run the command on this named host slave.
+    #[arg(long, conflicts_with = "sandbox_id")]
+    pub name: Option<crate::shared::ids::SlaveName>,
     /// A command environment entry, as `KEY=VALUE`.
     #[arg(long = "env", value_name = "KEY=VALUE")]
     pub env: Vec<String>,
@@ -309,6 +317,9 @@ pub struct ServeArgs {
     /// The driver order, as a comma list.
     #[arg(long = "driver-order")]
     pub driver_order: Option<String>,
+    /// Register an existing slave. Repeat for multiple slaves.
+    #[arg(long = "slave", value_name = "address=ADDRESS,token-file=PATH", value_parser = parse_slave_registration)]
+    pub slaves: Vec<crate::native::connect::SlaveRegistration>,
 }
 
 /// `doctor`.
@@ -460,7 +471,7 @@ enum KernelCommand {
 }
 
 #[cfg(feature = "artifacts-remote")]
-fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
+async fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
     use crate::native::artifacts::{
         kernelfile::{KernelBuildOptions, KernelTargets, PortableKernelBuildOptions},
         ArtifactStore,
@@ -493,7 +504,7 @@ fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
         (_, _, _) => KernelTargets::Recipe,
     };
     let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone());
-    match block_on_future(async move {
+    let result = async {
         if let (KernelTargets::Recipe, Some(tag)) = (targets, tag.as_ref()) {
             return store
                 .build_kernel(
@@ -521,7 +532,9 @@ fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
                 &host,
             )
             .await
-    }) {
+    }
+    .await;
+    match result {
         Ok(kernels) => {
             for (path, record) in kernels {
                 println!("{}  {}", record.kernel_sha256, path.display());
@@ -532,17 +545,14 @@ fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
     }
 }
 
-/// Runs one sub-command and returns its exit code.
+/// Run one sandbox command and return its process exit code.
 #[must_use]
-pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
+pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
     let limits = SandboxLimits::default();
     match cli.command {
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Deploy(args) => {
-            match block_on_future(crate::cli::deploy::deploy(
-                foundation_tasks::TaskContext::new(ctx),
-                args,
-            )) {
+            match crate::cli::deploy::deploy(foundation_tasks::TaskContext::new(ctx), args).await {
                 Ok(()) => 0,
                 Err(error) => {
                     eprintln!("agent_sandbox deploy: {error}");
@@ -552,9 +562,8 @@ pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         }
         #[cfg(feature = "installer")]
         SandboxCommand::Install(args) => {
-            match block_on_future(async move {
-                crate::cli::install::install(foundation_tasks::TaskContext::new(ctx), args).await
-            }) {
+            match crate::cli::install::install(foundation_tasks::TaskContext::new(ctx), args).await
+            {
                 Ok(()) => 0,
                 Err(error) => {
                     eprintln!("agent_sandbox install: {error}");
@@ -562,20 +571,20 @@ pub fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
                 }
             }
         }
-        SandboxCommand::Run(args) => run_command(ctx, args, limits),
-        SandboxCommand::Serve(args) => serve_command(ctx, args, limits),
-        SandboxCommand::Create(args) => create_command(ctx, args, limits),
-        SandboxCommand::Exec(args) => exec_command(ctx, args, limits),
-        SandboxCommand::List(args) => list_command(ctx, args, limits),
+        SandboxCommand::Run(args) => run_command(ctx, args, limits).await,
+        SandboxCommand::Serve(args) => serve_command(ctx, args, limits).await,
+        SandboxCommand::Create(args) => create_command(ctx, args, limits).await,
+        SandboxCommand::Exec(args) => exec_command(ctx, args, limits).await,
+        SandboxCommand::List(args) => list_command(ctx, args, limits).await,
         SandboxCommand::Stop(args) => {
-            stop_or_kill(ctx, args.target, limits, false, args.require_clean)
+            stop_or_kill(ctx, args.target, limits, false, args.require_clean).await
         }
-        SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true, false),
-        SandboxCommand::Doctor(args) => doctor_command(ctx, args),
+        SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true, false).await,
+        SandboxCommand::Doctor(args) => doctor_command(ctx, args).await,
         #[cfg(feature = "images")]
-        SandboxCommand::Image(args) => image_command(ctx, args),
+        SandboxCommand::Image(args) => image_command(ctx, args, &limits).await,
         #[cfg(feature = "artifacts-remote")]
-        SandboxCommand::Kernel(args) => kernel_command(ctx, args),
+        SandboxCommand::Kernel(args) => kernel_command(ctx, args).await,
     }
 }
 
@@ -592,7 +601,7 @@ fn failure(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> i32 {
 }
 
 /// `run`: create, execute, copy the output, stop.
-fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
+async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     let connect = resolve_connect(&args.connect);
     let local = connect.is_none();
     let provider = if local {
@@ -606,7 +615,7 @@ fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
         Ok(provider) => provider,
         Err(code) => return code,
     };
-    let spec = match build_spec(&ctx, &args.spec, local) {
+    let spec = match build_spec(&ctx, &args.spec, local).await {
         Ok(spec) => spec,
         Err(code) => return code,
     };
@@ -618,23 +627,40 @@ fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
         StdinMode::Null
     };
     eprintln!("agent_sandbox: creating the sandbox");
-    let sandbox = match wait_create(provider.create_with_progress(spec)) {
+    let sandbox = match wait_create(provider.create_with_progress(spec)).await {
         Ok(sandbox) => sandbox,
         Err(error) => return failure(&error),
     };
     let signals = start_signal_task(&ctx);
-    block_on_future(run_events(
+    run_events(
         ctx,
         sandbox,
         command,
         limits,
         signals,
         CommandScope::NewSandbox,
-    ))
+    )
+    .await
 }
 
 /// `serve`: bind, serve and stop every sandbox at the end.
-fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
+fn parse_slave_registration(
+    value: &str,
+) -> Result<crate::native::connect::SlaveRegistration, String> {
+    let pair = value
+        .strip_prefix("address=")
+        .and_then(|value| value.split_once(",token-file="));
+    let (address, path) = pair.ok_or_else(|| "use address=ADDRESS,token-file=PATH".to_string())?;
+    if path.is_empty() {
+        return Err("the slave registration needs a credential file".to_string());
+    }
+    Ok(crate::native::connect::SlaveRegistration {
+        address: crate::cli::parse_connect(address)?,
+        token_file: PathBuf::from(path),
+    })
+}
+
+async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     let listen = match parse_listen(&args.listen) {
         Ok(listen) => listen,
         Err(error) => return usage(&error),
@@ -651,13 +677,28 @@ fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
         Some(Ok(order)) => Some(order),
         None => None,
     };
+    #[cfg(all(target_os = "linux", feature = "slave"))]
+    match std::env::current_exe() {
+        Ok(path) => ctx.store(crate::native::host_slave::HostSlaveDriver::new(path)),
+        Err(error) => {
+            eprintln!("agent_sandbox: cannot locate the native slave program: {error}");
+            return EXIT_FAILURE;
+        }
+    }
     let manager = match local_manager(&ctx, order) {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
-    let restore = Arc::clone(&manager);
-    if let Err(error) = block_on_future(async move { restore.restore().await }) {
+    if let Err(error) = manager.restore().await {
         eprintln!("agent_sandbox: the restore failed: {error}");
+    }
+    for registration in args.slaves {
+        if let Err(error) = registration
+            .register(ctx.clone(), &manager, limits.clone())
+            .await
+        {
+            return failure(&error);
+        }
     }
     let shutdown = Arc::new(ShutdownSignal::new());
     let bound = match bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default()) {
@@ -679,37 +720,59 @@ fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
         Some(addr) => eprintln!("agent_sandbox: listening on tcp:{addr}"),
         None => eprintln!("agent_sandbox: listening on {listen}"),
     }
-    if let Some(queue) = start_signal_task(&ctx) {
-        let shutdown = Arc::clone(&shutdown);
-        std::thread::Builder::new()
-            .name("agent_sandbox-signal".to_string())
-            .spawn(move || loop {
-                let event = futures::executor::block_on(next_signal(queue.clone()));
-                if matches!(
-                    event.kind,
-                    SignalKind::Interrupt | SignalKind::Terminate | SignalKind::Quit
-                ) {
-                    shutdown.turn_on();
-                    return;
-                }
-            })
-            .ok();
-    }
-
+    let signals = start_signal_task(&ctx);
     let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
-    serve_bound(ctx.clone(), control, &bound, auth, &limits);
+    let (complete, serve_done) = futures::channel::oneshot::channel();
+    if let Err(error) = foundation_core::valtron::run_background_job(move || {
+        serve_bound(ctx, control, &bound, auth, &limits);
+        let _ = complete.send(());
+    }) {
+        eprintln!("agent_sandbox: cannot start the control server: {error}");
+        return EXIT_FAILURE;
+    }
+    let served = wait_for_server(serve_done, signals, &shutdown).await;
 
-    // The listener stopped. Stop every sandbox that is still live.
-    let listing = Arc::clone(&manager);
-    if let Ok(sandboxes) = block_on_future(async move { listing.list().await }) {
+    // Stop every sandbox that is still live after the listener stops.
+    if let Ok(sandboxes) = manager.list().await {
         for info in sandboxes {
             if let Ok(id) = info.id.parse() {
-                let stopper = Arc::clone(&manager);
-                let _ = block_on_future(async move { stopper.stop(id).await });
+                let _ = manager.stop(id).await;
             }
         }
     }
+    if served.is_err() {
+        eprintln!("agent_sandbox: the control server exited without a result");
+        return EXIT_FAILURE;
+    }
     0
+}
+
+async fn wait_for_server(
+    mut done: futures::channel::oneshot::Receiver<()>,
+    signals: Option<foundation_core::valtron::EventQueue<SignalEvent>>,
+    shutdown: &ShutdownSignal,
+) -> Result<(), futures::channel::oneshot::Canceled> {
+    let Some(queue) = signals else {
+        return done.await;
+    };
+    let terminate = async move {
+        loop {
+            if matches!(
+                next_signal(queue.clone()).await.kind,
+                SignalKind::Interrupt | SignalKind::Terminate | SignalKind::Quit
+            ) {
+                break;
+            }
+        }
+    };
+    futures::pin_mut!(terminate);
+    match futures::future::select(&mut done, terminate).await {
+        futures::future::Either::Left((result, _)) => result,
+        futures::future::Either::Right(((), _)) => {
+            shutdown.turn_on();
+            done.await
+        }
+    }
 }
 
 /// The text of a bind failure that is a usage error.
@@ -721,7 +784,8 @@ fn serve_error_text(listen: &ListenAddress, raw: &str) -> String {
 }
 
 /// `create`: one sandbox, remote only.
-fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
+async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
+    let name = args.name;
     let (target, request) = match args.target {
         Some(target) => {
             let (driver, request) = (*target).into_request();
@@ -739,9 +803,17 @@ fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
     if resolve_connect(&request.connect).is_none() {
         return usage("create needs --connect or EWE_SANDBOX_CONNECT");
     }
-    let mut spec = match build_spec(&ctx, &request.spec, false) {
-        Ok(spec) => spec,
-        Err(code) => return code,
+    let mut spec = match (request.spec.driver.as_deref(), name) {
+        (Some("host"), Some(name)) => match host_create_spec(&request.spec, name) {
+            Ok(spec) => spec,
+            Err(code) => return code,
+        },
+        (Some("host"), None) => return usage("create --driver host needs --name"),
+        (_, Some(_)) => return usage("create --name requires --driver host"),
+        (_, None) => match build_spec(&ctx, &request.spec, false).await {
+            Ok(spec) => spec,
+            Err(code) => return code,
+        },
     };
     spec.parent = request.parent;
     if let Err(error) = spec.select_creation_target(target) {
@@ -752,7 +824,7 @@ fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
         Ok(provider) => provider,
         Err(code) => return code,
     };
-    match wait_create(provider.create_with_progress(spec)) {
+    match wait_create(provider.create_with_progress(spec)).await {
         Ok(sandbox) => {
             println!("{}", sandbox.id());
             0
@@ -761,18 +833,42 @@ fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
     }
 }
 
+fn host_create_spec(
+    args: &SpecArgs,
+    name: crate::shared::ids::SlaveName,
+) -> Result<SandboxSpec, i32> {
+    if args.rootfs.is_some()
+        || args.image.is_some()
+        || args.image_key.is_some()
+        || args.kernel.is_some()
+        || args.kernel_name.is_some()
+        || args.dns.is_some()
+        || args.read_only
+        || !args.publish.is_empty()
+        || args.vcpus != 1
+        || args.memory_mib != 512
+        || !matches!(args.network.as_str(), "none" | "host")
+    {
+        return Err(usage(
+            "a host slave uses the host root and network without guest resources",
+        ));
+    }
+    let mut spec = SandboxSpec::named_host(name);
+    spec.env = parse_env(&args.env).map_err(|error| usage(&error))?;
+    if args.workdir != "/workspace" {
+        spec.workdir.clone_from(&args.workdir);
+    }
+    Ok(spec)
+}
+
 /// `exec`: one command in an existing sandbox.
-fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
+async fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
     if resolve_connect(&args.connect).is_none() {
         return usage("exec needs --connect or EWE_SANDBOX_CONNECT");
     }
     let provider = match control_plane(&ctx, &args.connect, &limits) {
         Ok(provider) => provider,
         Err(code) => return code,
-    };
-    let id = match args.sandbox_id.parse() {
-        Ok(id) => id,
-        Err(error) => return usage(&format!("the sandbox identifier is not valid: {error}")),
     };
     let mut command = Command::new(&args.program);
     command.env = match parse_env(&args.env) {
@@ -785,24 +881,33 @@ fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
     } else {
         StdinMode::Piped
     };
-    let getter = Arc::clone(&provider);
-    let sandbox = match block_on_future(async move { getter.get(id).await }) {
+    let id = match args.sandbox_id.map(|value| value.parse()).transpose() {
+        Ok(id) => id,
+        Err(error) => return usage(&format!("the sandbox identifier is not valid: {error}")),
+    };
+    let target = match (args.name, id) {
+        (Some(name), _) => provider.get_by_name(name).await,
+        (_, Some(id)) => provider.get(id).await,
+        _ => unreachable!("the command requires a target"),
+    };
+    let sandbox = match target {
         Ok(sandbox) => sandbox,
         Err(error) => return failure(&error),
     };
     let signals = start_signal_task(&ctx);
-    block_on_future(run_events(
+    run_events(
         ctx,
         sandbox,
         command,
         limits,
         signals,
         CommandScope::ExistingSandbox,
-    ))
+    )
+    .await
 }
 
 /// `list`: one line for each live sandbox.
-fn list_command(ctx: Ctx, args: ConnectArgs, limits: SandboxLimits) -> i32 {
+async fn list_command(ctx: Ctx, args: ConnectArgs, limits: SandboxLimits) -> i32 {
     if resolve_connect(&args).is_none() {
         return usage("list needs --connect or EWE_SANDBOX_CONNECT");
     }
@@ -810,16 +915,15 @@ fn list_command(ctx: Ctx, args: ConnectArgs, limits: SandboxLimits) -> i32 {
         Ok(provider) => provider,
         Err(code) => return code,
     };
-    let lister = Arc::clone(&provider);
-    match block_on_future(async move { lister.list().await }) {
+    match provider.list().await {
         Ok(sandboxes) => {
             for sandbox in sandboxes {
-                println!(
-                    "{} {} {}",
-                    sandbox.id,
-                    sandbox.driver,
-                    state_name(sandbox.state)
-                );
+                let state = state_name(sandbox.state);
+                if let Some(name) = sandbox.slave.and_then(|slave| slave.name) {
+                    println!("{} {} {state} name={name}", sandbox.id, sandbox.driver);
+                } else {
+                    println!("{} {} {state}", sandbox.id, sandbox.driver);
+                }
             }
             0
         }
@@ -828,7 +932,7 @@ fn list_command(ctx: Ctx, args: ConnectArgs, limits: SandboxLimits) -> i32 {
 }
 
 /// `stop` and `kill`.
-fn stop_or_kill(
+async fn stop_or_kill(
     ctx: Ctx,
     args: IdArgs,
     limits: SandboxLimits,
@@ -847,11 +951,10 @@ fn stop_or_kill(
         Ok(id) => id,
         Err(error) => return usage(&format!("the sandbox identifier is not valid: {error}")),
     };
-    let actor = Arc::clone(&provider);
     let result = if kill {
-        block_on_future(async move { actor.kill(id).await })
+        provider.kill(id).await
     } else {
-        block_on_future(async move { actor.stop(id).await })
+        provider.stop(id).await
     };
     match result {
         Ok(report) if require_clean && (report.killed || report.substrate_exit_code != Some(0)) => {
@@ -867,7 +970,7 @@ fn stop_or_kill(
 }
 
 /// `doctor`: report what each driver can do on this host.
-fn doctor_command(ctx: Ctx, args: DoctorArgs) -> i32 {
+async fn doctor_command(ctx: Ctx, args: DoctorArgs) -> i32 {
     let order = match args.driver_order.as_deref().map(parse_driver_order) {
         Some(Err(error)) => return usage(&error),
         Some(Ok(order)) => Some(order),
@@ -877,8 +980,7 @@ fn doctor_command(ctx: Ctx, args: DoctorArgs) -> i32 {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
-    let prober = Arc::clone(&manager);
-    let reports = match block_on_future(async move { prober.probe().await }) {
+    let reports = match manager.probe().await {
         Ok(reports) => reports,
         Err(error) => return failure(&error),
     };
@@ -915,24 +1017,28 @@ fn state_name(state: crate::shared::control::SandboxState) -> &'static str {
 
 /// `image`: import, list or remove a local sandbox image.
 #[cfg(all(unix, feature = "images"))]
-fn image_command(ctx: Ctx, args: ImageArgs) -> i32 {
+async fn image_command(ctx: Ctx, args: ImageArgs, limits: &SandboxLimits) -> i32 {
     match args.command {
-        ImageCommand::Create(args) => image_create(&ctx, args),
-        ImageCommand::Import(args) => image_import(&ctx, args),
-        ImageCommand::List => image_list(&ctx),
-        ImageCommand::Rm(args) => image_remove(&ctx, &args.image),
-        ImageCommand::Build(args) => image_build(&ctx, args),
+        ImageCommand::Create(args) => image_create(&ctx, args).await,
+        ImageCommand::Import(args) => image_import(&ctx, args, limits.max_message_bytes).await,
+        ImageCommand::List => image_list(&ctx).await,
+        ImageCommand::Rm(args) => image_remove(&ctx, &args.image).await,
+        ImageCommand::Build(args) => image_build(&ctx, args).await,
     }
 }
 
 /// The image store of this host.
 #[cfg(all(not(unix), feature = "images"))]
-fn image_command(_ctx: Ctx, _args: ImageArgs) -> i32 {
-    failure(
+fn image_command(
+    _ctx: Ctx,
+    _args: ImageArgs,
+    _limits: &SandboxLimits,
+) -> impl std::future::Future<Output = i32> {
+    std::future::ready(failure(
         &crate::native::operator::LocalOperation::Image
             .unavailable()
             .into(),
-    )
+    ))
 }
 
 #[cfg(all(unix, feature = "images"))]
@@ -943,16 +1049,14 @@ fn image_store(ctx: &Ctx) -> Result<ImageStore, i32> {
 
 /// `image create`: copy a directory into a new image.
 #[cfg(all(unix, feature = "images"))]
-fn image_create(ctx: &Ctx, args: ImageCreateArgs) -> i32 {
+async fn image_create(ctx: &Ctx, args: ImageCreateArgs) -> i32 {
     let store = match image_store(ctx) {
         Ok(store) => store,
         Err(code) => return code,
     };
-    let result = block_on_future(async move {
-        store
-            .create_from_directory(&args.from_dir, args.size_mib, args.tag.as_deref())
-            .await
-    });
+    let result = store
+        .create_from_directory(&args.from_dir, args.size_mib, args.tag.as_deref())
+        .await;
     match result {
         Ok(image) => {
             println!("{}", image_ref_text(&image));
@@ -964,7 +1068,7 @@ fn image_create(ctx: &Ctx, args: ImageCreateArgs) -> i32 {
 
 /// `image import`: one source becomes one sandbox image.
 #[cfg(all(unix, feature = "images"))]
-fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
+async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usize) -> i32 {
     let source = match ImageSource::parse(&args.source) {
         Ok(source) => source,
         Err(error) => return usage(&error),
@@ -993,10 +1097,11 @@ fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
             Ok(reference) => reference,
             Err(error) => return usage(&error.to_string()),
         };
-        let (auth, helpers) = match registry_auth(&args, &reference.registry) {
-            Ok(auth) => auth,
-            Err(code) => return code,
-        };
+        let (auth, helpers) =
+            match registry_auth(&args, &reference.registry, max_password_bytes).await {
+                Ok(auth) => auth,
+                Err(code) => return code,
+            };
         helper_present = helpers;
         direct_credentials = auth.is_some();
         let auth = auth.map_or_default(|auth| vec![(reference.registry.clone(), auth)]);
@@ -1030,7 +1135,7 @@ fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
         importer = importer.with_registry(registry);
     }
     let mut stream = importer.import_with_progress(source, options);
-    let report = block_on_future(async move {
+    let report = async {
         while let Some(event) = stream.next().await {
             match event {
                 ImportEvent::Progress(progress) => {
@@ -1040,7 +1145,8 @@ fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
             }
         }
         Err(SandboxError::StreamLost.into())
-    });
+    }
+    .await;
     match report {
         Ok(report) => {
             println!("{}", image_ref_text(&report.image));
@@ -1072,12 +1178,16 @@ fn image_import(ctx: &Ctx, args: ImageImportArgs) -> i32 {
 /// configuration file. The second value says whether the Docker configuration
 /// names a credential helper, which this command does not run.
 #[cfg(all(unix, feature = "images"))]
-fn registry_auth(args: &ImageImportArgs, host: &str) -> Result<(Option<RegistryAuth>, bool), i32> {
+async fn registry_auth(
+    args: &ImageImportArgs,
+    host: &str,
+    max_password_bytes: usize,
+) -> Result<(Option<RegistryAuth>, bool), i32> {
     if let Some(username) = &args.username {
         if !args.password_stdin {
             return Err(usage("--username needs --password-stdin"));
         }
-        let password = password_from_stdin()?;
+        let password = password_from_stdin(max_password_bytes).await?;
         return Ok((
             Some(RegistryAuth::Basic {
                 username: username.clone(),
@@ -1094,11 +1204,27 @@ fn registry_auth(args: &ImageImportArgs, host: &str) -> Result<(Option<RegistryA
 
 /// The password from standard input, without its line break.
 #[cfg(all(unix, feature = "images"))]
-fn password_from_stdin() -> Result<Secret, i32> {
-    let mut text = String::new();
-    std::io::stdin()
-        .read_to_string(&mut text)
+async fn password_from_stdin(max_bytes: usize) -> Result<Secret, i32> {
+    let (complete, password) = futures::channel::oneshot::channel();
+    std::thread::Builder::new()
+        .name("agent_sandbox-registry-password".to_string())
+        .spawn(move || {
+            let mut text = String::new();
+            let result = std::io::stdin()
+                .lock()
+                .take((max_bytes as u64).saturating_add(1))
+                .read_to_string(&mut text)
+                .map(|_| text);
+            let _ = complete.send(result);
+        })
+        .map_err(|error| usage(&format!("cannot start the password reader: {error}")))?;
+    let text = password
+        .await
+        .map_err(|_| usage("the password reader exited without a result"))?
         .map_err(|error| usage(&format!("the standard input: {error}")))?;
+    if text.len() > max_bytes {
+        return Err(usage("--password-stdin exceeded the message size limit"));
+    }
     let password = text.strip_suffix('\n').unwrap_or(&text);
     let password = password.strip_suffix('\r').unwrap_or(password);
     if password.is_empty() {
@@ -1210,7 +1336,7 @@ fn docker_host_keys(host: &str) -> Vec<String> {
 
 /// `image build`: one Sandboxfile becomes one image.
 #[cfg(all(unix, feature = "images"))]
-fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
+async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
     let file_path = args
         .file
         .clone()
@@ -1262,7 +1388,7 @@ fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
     );
     let mut stream =
         builder.build_portable_with_progress(file, args.context, options, PathBuf::from("builds"));
-    let result = block_on_future(async move {
+    let result = async {
         let mut printer = BuildPrinter::default();
         while let Some(event) = stream.next().await {
             match event {
@@ -1274,7 +1400,8 @@ fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
             }
         }
         Err(SandboxError::StreamLost.into())
-    });
+    }
+    .await;
     match result {
         Ok(image) => {
             println!("{}", image_ref_text(&image));
@@ -1384,12 +1511,12 @@ impl BuildPrinter {
 
 /// `image list`: one line for each local image.
 #[cfg(all(unix, feature = "images"))]
-fn image_list(ctx: &Ctx) -> i32 {
+async fn image_list(ctx: &Ctx) -> i32 {
     let store = match image_store(ctx) {
         Ok(store) => store,
         Err(code) => return code,
     };
-    match block_on_future(async move { store.list().await }) {
+    match store.list().await {
         Ok(manifests) => {
             for manifest in manifests {
                 println!(
@@ -1407,7 +1534,7 @@ fn image_list(ctx: &Ctx) -> i32 {
 
 /// `image rm`: remove one tag or key.
 #[cfg(all(unix, feature = "images"))]
-fn image_remove(ctx: &Ctx, name: &str) -> i32 {
+async fn image_remove(ctx: &Ctx, name: &str) -> i32 {
     let image = if is_image_key(name) {
         ImageRef::Key(name.to_string())
     } else {
@@ -1417,7 +1544,7 @@ fn image_remove(ctx: &Ctx, name: &str) -> i32 {
         Ok(store) => store,
         Err(code) => return code,
     };
-    match block_on_future(async move { store.remove(&image).await }) {
+    match store.remove(&image).await {
         Ok(()) => 0,
         Err(error) => failure(&error),
     }
@@ -1587,7 +1714,7 @@ fn parse_publish(value: &str) -> Result<PublishedTcpPort, String> {
 }
 
 /// Builds a sandbox request from the arguments.
-fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i32> {
+async fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i32> {
     if usize::from(args.rootfs.is_some())
         + usize::from(args.image.is_some())
         + usize::from(args.image_key.is_some())
@@ -1638,7 +1765,7 @@ fn build_spec(ctx: &Ctx, args: &SpecArgs, local: bool) -> Result<SandboxSpec, i3
         if matches!(driver, Some(id) if id != DriverId::Firecracker) {
             return Err(usage("this driver needs --rootfs or --image"));
         }
-        RootFs::SquashfsImage(default_rootfs(ctx)?)
+        RootFs::SquashfsImage(default_rootfs(ctx).await?)
     } else {
         return Err(usage(
             "run and create with --connect need --rootfs, --image or --image-key",
@@ -1691,48 +1818,45 @@ fn rootfs_from_path(path: &Path) -> Result<RootFs, i32> {
 
 /// The default continuous integration (CI) root file system of Firecracker.
 #[cfg(all(feature = "artifacts", target_os = "linux"))]
-fn default_rootfs(ctx: &Ctx) -> Result<PathBuf, i32> {
+async fn default_rootfs(ctx: &Ctx) -> Result<PathBuf, i32> {
     let host = SandboxHost::from_ctx(ctx).map_err(|error| failure(&error))?;
-    // `block_on_future` runs the future on a task, so the future must own the
-    // store. An `Arc` gives it that ownership.
-    let store = Arc::new(crate::native::artifacts::ArtifactStore::new(
+    let store = crate::native::artifacts::ArtifactStore::new(
         ctx.clone(),
         host.fs.clone(),
         host.config.cache_dir.clone(),
-    ));
+    );
     eprintln!("agent_sandbox: fetching the default kernel and root file system");
-    let kernel_store = Arc::clone(&store);
     let arch = GuestArch::host();
-    let _kernel = block_on_future(async move { kernel_store.firecracker_kernel(arch).await })
+    store
+        .firecracker_kernel(arch)
+        .await
         .map_err(|error| failure(&error))?;
-    let rootfs_store = Arc::clone(&store);
-    let arch = GuestArch::host();
-    block_on_future(async move { rootfs_store.firecracker_ci_rootfs(arch).await })
+    store
+        .firecracker_ci_rootfs(arch)
+        .await
         .map_err(|error| failure(&error))
 }
 
 /// Another build or target has no default image.
 #[cfg(not(all(feature = "artifacts", target_os = "linux")))]
-fn default_rootfs(_ctx: &Ctx) -> Result<PathBuf, i32> {
-    Err(usage(
+fn default_rootfs(_ctx: &Ctx) -> impl std::future::Future<Output = Result<PathBuf, i32>> {
+    std::future::ready(Err(usage(
         "this build has no default image; give --rootfs or --image",
-    ))
+    )))
 }
 
 /// Drives a create stream and prints its progress.
-fn wait_create(
-    mut stream: crate::shared::handles::CreateStream,
+async fn wait_create(
+    stream: crate::shared::handles::CreateStream,
 ) -> Result<SandboxHandle, foundation_errstacks::ErrorTrace<SandboxError>> {
-    loop {
-        match stream.next() {
-            Some(ValtronStream::Pending(progress)) => {
-                eprintln!("agent_sandbox: {progress:?}");
-            }
-            Some(ValtronStream::Next(result)) => return result,
-            Some(_) => {}
-            None => return Err(SandboxError::StreamLost.into()),
-        }
-    }
+    stream
+        .map_pending(|progress| eprintln!("agent_sandbox: {progress:?}"))
+        .into_ready_future()
+        .await
+        .map_or_else(
+            || Err(SandboxError::StreamLost.into()),
+            |(result, _)| result,
+        )
 }
 
 enum CommandScope {
@@ -1758,9 +1882,29 @@ async fn run_events(
             return EXIT_FAILURE;
         }
     };
-    if let Some(stdin) = handle.stdin() {
-        spawn_input(stdin);
+    let stdin = handle.stdin();
+    let chunk_bytes = limits.chunk_bytes;
+    let output = command_output(&ctx, owned, &mut handle, signals, &limits);
+    let input = async move {
+        if let Some(stdin) = stdin {
+            forward_input(stdin, chunk_bytes).await;
+        }
+        std::future::pending::<std::convert::Infallible>().await
+    };
+    futures::pin_mut!(output, input);
+    match futures::future::select(output, input).await {
+        futures::future::Either::Left((code, _)) => code,
+        futures::future::Either::Right((never, _)) => match never {},
     }
+}
+
+async fn command_output(
+    ctx: &Ctx,
+    owned: Option<&SandboxHandle>,
+    handle: &mut crate::shared::handles::ExecHandle,
+    signals: Option<foundation_core::valtron::EventQueue<SignalEvent>>,
+    limits: &SandboxLimits,
+) -> i32 {
     let mut events = handle.events();
     loop {
         let next = match &signals {
@@ -1791,13 +1935,13 @@ async fn run_events(
             }
             Next::Signal(event) => {
                 return interrupted(
-                    &ctx,
+                    ctx,
                     owned,
-                    &handle,
+                    handle,
                     &mut events,
                     signals.as_ref(),
                     event,
-                    &limits,
+                    limits,
                 )
                 .await;
             }
@@ -1814,31 +1958,45 @@ async fn kill_owned_sandbox(owned: Option<&SandboxHandle>) {
     }
 }
 
-/// Copies the standard input of the program to its input writer.
-fn spawn_input(stdin: crate::shared::handles::ExecStdin) {
-    let _ = std::thread::Builder::new()
+/// Forward standard input to the command with one chunk in flight.
+async fn forward_input(mut stdin: crate::shared::handles::ExecStdin, chunk_bytes: usize) {
+    let (chunks, mut stream) = futures::channel::mpsc::unbounded();
+    // A native read can wait for user input. Keep that wait off the runtime.
+    let reader = std::thread::Builder::new()
         .name("agent_sandbox-stdin".to_string())
         .spawn(move || {
-            let mut input = std::io::stdin();
-            let mut buffer = vec![0_u8; 64 * 1024];
+            let mut input = std::io::stdin().lock();
+            let mut buffer = vec![0_u8; chunk_bytes];
             loop {
-                match input.read(&mut buffer) {
-                    Ok(count) if count > 0 => {
-                        let data = buffer[..count].to_vec();
-                        let writer = stdin.clone();
-                        let result = block_on_future(async move {
-                            let mut writer = writer;
-                            writer.write(&data).await
-                        });
-                        if result.is_err() {
-                            return;
-                        }
+                let count = match input.read(&mut buffer) {
+                    Ok(0) => return,
+                    Ok(count) => count,
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(error) => {
+                        eprintln!("agent_sandbox: cannot read standard input: {error}");
+                        return;
                     }
-                    _ => break,
+                };
+                let (written, wait) = std::sync::mpsc::channel();
+                if chunks
+                    .unbounded_send((buffer[..count].to_vec(), written))
+                    .is_err()
+                    || wait.recv().is_err()
+                {
+                    return;
                 }
             }
-            let _ = block_on_future(async move { stdin.close().await });
         });
+    if let Err(error) = reader {
+        eprintln!("agent_sandbox: cannot start the standard input reader: {error}");
+    }
+    while let Some((chunk, written)) = stream.next().await {
+        if stdin.write(&chunk).await.is_err() {
+            return;
+        }
+        let _ = written.send(());
+    }
+    let _ = stdin.close().await;
 }
 
 /// Handles a signal for one command.

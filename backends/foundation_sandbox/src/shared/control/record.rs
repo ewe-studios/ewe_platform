@@ -242,6 +242,8 @@ pub struct RecordState {
 
 /// One sandbox, as the manager and the handles share it.
 pub struct SandboxRecord {
+    /// The control plane only holds a connection to this slave.
+    pub(crate) external_slave: bool,
     /// The sandbox identifier.
     pub id: SandboxId,
     /// The driver that runs the sandbox.
@@ -271,6 +273,7 @@ impl SandboxRecord {
         expires_at_unix_ms: Option<u64>,
     ) -> Self {
         Self {
+            external_slave: false,
             id,
             driver,
             spec,

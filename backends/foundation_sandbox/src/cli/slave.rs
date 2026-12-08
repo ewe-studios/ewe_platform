@@ -21,6 +21,14 @@ pub struct SlaveCli {
     #[arg(long)]
     pub listen: Option<String>,
 
+    /// Advertise this authenticated host slave name.
+    #[arg(long, requires = "token_file")]
+    pub name: Option<crate::shared::ids::SlaveName>,
+
+    /// A private file whose first line contains the named slave credential.
+    #[arg(long, requires = "name")]
+    pub token_file: Option<std::path::PathBuf>,
+
     /// Also serve `SandboxService` on this listener (feature 11).
     ///
     /// The inner control plane runs Firecracker micro virtual machines (VMs)
@@ -157,6 +165,22 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             return 64;
         }
     };
+    if let (Some(name), Some(path)) = (cli.name, cli.token_file) {
+        match crate::native::slave::SlaveIdentity::from_file(
+            &crate::native::host::NativeFs,
+            name,
+            &path,
+            &crate::shared::limits::SandboxLimits::default(),
+        ) {
+            Ok(identity) => {
+                ctx.store(identity);
+            }
+            Err(error) => {
+                eprintln!("agent_sandbox slave: {error}");
+                return 64;
+            }
+        }
+    }
     #[cfg(feature = "guest-services")]
     if let Some(path) = cli
         .service_manifest
