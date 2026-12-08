@@ -137,3 +137,8 @@ Completed specs 78 and 82 stay as historical records and keep their original nam
 10. Feature 14 before feature 07: the client needs TLS h2 to reach Cloud Run.
 11. Feature 15 after feature 11: clear the open high issues, one commit per issue.
 12. Feature 02 last: a list of independent, small corrections, in severity order.
+
+## Approved follow-up features
+
+- [Two agents with portable kernels and guest disks](features/16-two-agent-kernel-demo/feature.md)
+- [Install the release and try the sandbox](features/17-release-and-pages/feature.md)

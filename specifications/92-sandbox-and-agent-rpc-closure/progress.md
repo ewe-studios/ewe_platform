@@ -1656,3 +1656,37 @@ The macOS regression for [#1604](https://github.com/ewe-studios/ewe_platform/iss
 The test waits for each process to exit before it starts the next stage.
 One [hosted macOS test](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) passed both the current and legacy key identifier cases.
 It checks the original certificate, existing client trust, wrong key rejection, and rejection of a spent enrollment token.
+
+## Closure inventory for pull request #1617
+
+The earlier #1567 evidence records the checks that ran at that revision.
+Use this inventory for the successor pull request.
+
+### Verified evidence
+
+| Scope | Evidence |
+| --- | --- |
+| Spec 77 installer | The v0.0.8 archives pass on Linux AMD64, Linux Arm64, Apple Silicon, and Windows AMD64. The released executable boots the Linux sample. [Public installer and sample](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) |
+| Spec 77 kernels | The AMD64 named Firecracker kernel boots two guests. The portable export builds both architectures and verifies the Docker copy. The libkrun checks verify its two export targets. [Named boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366) · [Portable export](https://github.com/ewe-studios/ewe_platform/actions/runs/47978377436) · [libkrun export](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776) |
+| Spec 83 keys | The native restart passes on Linux and macOS. The Linux rotation regression accepts the previous and active credentials after restart. [macOS restart](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) · [Linux rotation](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) |
+| Specs 77 and 92 Cloudflare | The isolated Rust preview passes authorization, create, exec, stop, repeat deployment, and cleanup. This is evidence for the control path. The preview uses a separate Worker and container application. [Deploy checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47974556376) · [Live record](../77-foundation-platform-sandbox/progress.md#december-8-2026-cloudflare-control-plane-deployment) |
+| Spec 92 key provider checks | The local Google Cloud and Amazon key management workflows pass at `a47d9c81`. [Google](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168586) · [Amazon](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168678) |
+
+### Open implementation and acceptance gates
+
+| Scope | Remaining check |
+| --- | --- |
+| Spec 77 named kernel and image | Boot the Arm64 Firecracker export on a Linux host with Kernel-based Virtual Machine access. Resolve the libkrun image probe and verify the full image build. Verify the portable guest disk output. [Arm64 runner](https://github.com/ewe-studios/ewe_platform/issues/1636) · [libkrun image probe](https://github.com/ewe-studios/ewe_platform/issues/1624) |
+| Specs 77 and 92 Cloudflare runtime | Resolve the intermittent response framing failure. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker stays in the separate Linux example. [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634) |
+| Spec 92 Feature 06 | Deploy the persistent demo with the manifest-defined local model. Verify two instances, scoped streaming, unauthorized rejection, and survival of the second instance after stop. [Local model issue](https://github.com/ewe-studios/ewe_platform/issues/1276) |
+| Specs 83 and 92 operational proofs | Keep the deployed agent model path, two-service Cloud Run smoke, and version 2 registrar lifecycle separate from the local key and migration proofs. |
+| Spec 92 Features 16 and 17 | The two-agent portable-disk walkthrough and the published Pages guide are approved. Each needs its own acceptance run. The verified kernel builds and public release sample are inputs to those runs. |
+| Spec 92 Feature 15 | The dependency resolver and workspace entropy audits remain open. [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447) · [Entropy audit](https://github.com/ewe-studios/ewe_platform/issues/453) |
+
+The successor sandbox run at `a47d9c81` passes its Cloudflare harness and downloaded Firecracker example.
+Its native suite passes 408 tests and fails the command boundary check on the deployment boot deadline.
+The current pull request checks remain the delivery gate.
+[Sandbox run](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168619) · [Command boundary issue](https://github.com/ewe-studios/ewe_platform/issues/1638) · [Current checks](https://github.com/ewe-studios/ewe_platform/pull/1617/checks)
+
+The vendored Firecracker proposal remains under review.
+[Proposal issue](https://github.com/ewe-studios/ewe_platform/issues/1598)

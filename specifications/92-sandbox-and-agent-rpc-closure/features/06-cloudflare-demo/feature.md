@@ -1,6 +1,6 @@
 ---
 feature: "Cloudflare demo: sandbox and agent RPC in one application"
-status: "complete"
+status: "original scope complete; container model extension pre-approved"
 priority: "high"
 model: "sonnet"
 phase: "3"
@@ -53,7 +53,7 @@ The page is static HTML and WebAssembly (wasm) from `foundation_http::wasm`; no 
 
 Each tab names its model path. A path whose secret or binding is absent shows that plainly, and the live test names it instead of failing silently.
 
-The demo had a third path: a deterministic echo server in the sandbox container. The owner removed it on 2026-11-28. The slave must not have a model mode. The real third path, an agent RPC container host that serves a GGUF file, waits for issue #1276.
+The demo had a third path: a deterministic echo server in the sandbox container. The owner removed it on 2026-11-28. The slave must not have a model mode. Issue #1276 tracks the approved third path. See the container model extension below.
 
 **Files of the example:**
 
@@ -111,7 +111,7 @@ and a model path, then calls `foundation_sandbox` and `foundation_ai`.
 | 3 | Container | Workers AI | The container runs `agent-slave` for `exec` and files. The model turn uses the catalog. |
 | 4 | Container | OpenRouter | The same container with the OpenRouter catalog. |
 | 5 | Worker only | Workers AI | The negative control: the agent runner lives in the Worker isolate with no durable state. It shows what breaks: loss on an isolate restart or a deploy, no per-sandbox serialization, no idle stop and count drift. |
-| 6 | Container | Local model | Disabled until issue #1276 adds the in-container model server. |
+| 6 | Container | Local model | Disabled in the verified demo. Issue #1276 tracks the approved model service. |
 
 The Worker-only row exists to show the cost of no DO. It does not have a
 durable record, an idle alarm or a serialized per-sandbox history. The proof
@@ -175,3 +175,24 @@ for each row. The proof in `progress.md` holds five chats (two DO, two container
 and one Worker), the evidence on both container rows, the typed
 `this sandbox has no container` answer on the DO and Worker-only rows, and a
 bounded log tail with no `exceededCpu`. The five rows are left running.
+
+## Approved container model extension
+
+The owner pre-approves the persistent container model path in issue 1276.
+The deployed page creates an instance through its Durable Object.
+The container starts the sandbox slave and the manifest-defined native agent service.
+The agent service loads the pinned small instruction model with llama.cpp.
+Restrict Worker calls to the selected sandbox and its declared agent service.
+Use the existing authenticated route and keep model credentials off the page.
+Keep the native model listener on loopback. Verify the fixed service route in a deployed container.
+
+```gherkin
+Scenario: Run a local model in the selected sandbox
+  Given the persistent demo can create two independent container instances
+  When the user sends a prompt to the first instance
+  Then its native model streams a reply through the Worker
+  And an unauthorized call fails
+  When the first instance stops
+  Then the second instance still serves a turn
+  And the control plane remains available
+```
