@@ -1530,6 +1530,8 @@ The Linux x86-64 job also boots the packaged guest with a built kernel.
 The first macOS job is cancelled before it starts. The retry checks the signed package and passes.
 [Integrated release check](https://github.com/ewe-studios/ewe_platform/actions/runs/48111173052)
 
-The Linux sandbox tests and Cloudflare stream cap check fail before the slave starts.
-The test executable needs the native environment and one executor pool. The second correction awaits the exact stream test.
+The Linux slave fixture now supplies the native environment and lets the slave start one executor pool.
+The hosted Cloudflare stream cap test passes against a real Linux slave.
+The complete sandbox suite must still pass on the integration pull request.
 [Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
+[Hosted stream cap test](https://github.com/ewe-studios/ewe_platform/actions/runs/48158592357/job/147804657723)

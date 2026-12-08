@@ -2633,7 +2633,10 @@ Its doctor command accepts `--driver-order`.
 The Linux slave test executable calls the native library with an empty environment entry.
 The library exits before it opens its socket. The released entry point supplies the environment.
 The Linux sandbox and Cloudflare stream cap failures have the same cause.
+The fixture also kept its own executor pool alive. The slave waits for that pool before it starts its own.
+The fixture now supplies the requested thread count in the context. The slave starts the only pool.
 [Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
+[Hosted stream cap test](https://github.com/ewe-studios/ewe_platform/actions/runs/48158592357/job/147804657723)
 
 The integrated macOS package check passes on its second attempt.
 The first attempt stops before it starts a job. The retry uses the same source commit.

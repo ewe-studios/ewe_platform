@@ -18,7 +18,7 @@ The new operator name and named host workflows go through draft pull request #16
 
 | Requirement | State |
 | --- | --- |
-| One host dispatcher and guest startup | Implemented. Repeat the Linux slave and hosted stream tests after issue #1688. |
+| One host dispatcher and guest startup | The hosted Linux slave starts and passes the stream cap test. The full sandbox suite remains open. |
 | Public typed operations | The inventory below identifies the remaining operation gaps. |
 | Platform packages | All four host packages pass the integrated check. |
 | Stable installer and shell setup | Release v0.0.8 passes the recorded installer checks. |
