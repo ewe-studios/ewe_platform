@@ -238,10 +238,12 @@ runs = [""]
 # WebSocket client are Unix only (`foundation_http` gates its native server
 # modules on `cfg(unix)`). macOS is Unix and runs them.
 [packages.durable_transport_matrix]
-runs = [""]
 # The Durable Object test needs `wrangler` and `worker-build`, which the
-# package job does not install. Keep it out of the feature powerset.
-powerset-exclusive = ["do-driver"]
+# package job does not install. The feature powerset would enable it.
+# Run the two meaningful feature sets explicitly instead.
+powerset = false
+runs = ["", "--no-default-features"]
+clippy-runs = ["", "--no-default-features"]
 windows-tests = "none"
 windows-reason = "The native HTTP server and the WebSocket client are Unix only: foundation_http gates its native server modules on cfg(unix)."
 

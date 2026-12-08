@@ -26,6 +26,9 @@ A new build-dependency changes every nested lockfile that depends on the crate.
 Run `cargo metadata --offline` in each nested package.
 The `check-lockfiles` CI step lists each stale lockfile.
 
+`cargo hack --mutually-exclusive-features` needs two or more features.
+A one-feature group is an error. Disable the powerset and list the runs.
+
 `#[action(host, mobile)]` selects the mobile gate, not the host gate.
 So `pending::restore` stays behind `ewe_action_mobile`.
 

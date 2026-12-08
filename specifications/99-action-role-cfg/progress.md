@@ -82,7 +82,8 @@ The test now gates on that feature. Issue 1668.
 
 The full CI run also enabled the `do-driver` feature in the feature powerset.
 That test needs `wrangler` and `worker-build`, which the package job lacks.
-The package entry now excludes `do-driver` from the powerset. Issue 1672.
+The package entry now disables the powerset and runs the two meaningful
+feature sets explicitly. Issue 1672.
 
 ## Environment note
 
