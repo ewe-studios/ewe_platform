@@ -2656,3 +2656,12 @@ The library launch takes an owned channel from its caller.
 The test simulation uses the control plane record module.
 The typed helper diagnostic enables the complete operator feature set.
 [Testing feature dependency](https://github.com/ewe-studios/ewe_platform/issues/1696)
+
+## Typed sandbox run
+
+The terminal code stays in the command adapter. The library returns the command result and the cleanup result.
+A library caller reads live events or signals the program with the same execution handle.
+The first hosted diagnostic builds an unpackaged operator with no embedded guest.
+Its installation check reports the missing guest before it can run a program.
+Build the matching static guest and give its path to the test operator.
+[Initial diagnostic](https://github.com/ewe-studios/ewe_platform/actions/runs/48188788397)

@@ -59,7 +59,7 @@ Verify the public surface from an external crate test. Keep command tests for ar
 | `doctor` | `native::host::local_manager` builds the control plane. `SandboxProvider::probe` returns driver reports. | The driver selector proposal awaits owner approval. |
 | `serve` | The command uses the control plane factory and the typed `bind_control` and `serve_bound` operations. | The adapter supplies signals and terminal output. |
 | `create` | The command calls `SandboxSpec::select_creation_target` and `SandboxProvider::create_with_progress`. | The command preserves explicit driver selection. |
-| `run` | The provider creates a sandbox. Its handle executes and stops it. | Expose the one-command lifecycle with cleanup and a typed command stream. |
+| `run` | `SandboxRun::create` and `execute` expose create progress, live command events, and the cleanup result. | Linux checks normal exit, failed startup, and forced cleanup. |
 | `exec`, `list`, `stop`, and `kill` | `SandboxHandle::exec` and the provider's lifecycle methods. | Keep printing and exit conversion at the command boundary. |
 | File calls | `SandboxHandle::read_file`, `write_file`, and `unpack`; the service also supports streamed upload calls. | Use the public calls for file operations. There is no top-level file command. |
 | `image create`, `image list`, and `image rm` | `ImageStore::create_from_directory`, `list`, and `remove`. | Keep image selection and presentation in the adapter. |
