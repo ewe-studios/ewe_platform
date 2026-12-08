@@ -317,6 +317,27 @@ impl SandboxSpec {
             return Err(SandboxError::UnsupportedNetwork.into());
         }
 
+        self.validate_published_ports()?;
+
+        if !self.mounts.is_empty() && !caps.host_mounts {
+            return Err(SandboxError::UnsupportedMount.into());
+        }
+
+        if !self.limits.all_positive() {
+            return Err(invalid("limits", "every limit must be more than zero"));
+        }
+        if self.limits.chunk_bytes > self.limits.max_message_bytes / 2 {
+            return Err(invalid(
+                "limits",
+                "chunk_bytes must be at most half of max_message_bytes",
+            ));
+        }
+
+        Ok(())
+    }
+
+    /// Checks which addresses this sandbox can publish on the host.
+    fn validate_published_ports(&self) -> SandboxResult<()> {
         if !self.published_tcp.is_empty()
             && (self.network != NetworkMode::Host
                 || self.driver != Some(crate::shared::ids::DriverId::Firecracker))
@@ -339,21 +360,6 @@ impl SandboxSpec {
                 ));
             }
         }
-
-        if !self.mounts.is_empty() && !caps.host_mounts {
-            return Err(SandboxError::UnsupportedMount.into());
-        }
-
-        if !self.limits.all_positive() {
-            return Err(invalid("limits", "every limit must be more than zero"));
-        }
-        if self.limits.chunk_bytes > self.limits.max_message_bytes / 2 {
-            return Err(invalid(
-                "limits",
-                "chunk_bytes must be at most half of max_message_bytes",
-            ));
-        }
-
         Ok(())
     }
 
