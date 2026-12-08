@@ -79,6 +79,6 @@ The authenticated Worker entry rejects an invalid token and streams the authoriz
 The separate sandbox-only Worker starts a Linux AMD64 Python container in Wrangler.
 It lists the container, receives the expected HTTP reply inside it, and streams the result through Exec.
 The Stop request ends that container.
-The local Worker rejects a duplicate sandbox name and keeps the first container.
-The index now checks and claims the name during one guarded local storage operation.
-The simultaneous-create test is pending.
+The index checks and claims a name during one guarded local storage operation.
+Two simultaneous requests produce one sandbox and one `already_exists` response.
+The index lists the original identifier. Its Python service answers before the test stops the container.

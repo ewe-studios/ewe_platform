@@ -185,6 +185,7 @@ pub struct SandboxSpec {
 }
 
 pub(crate) const HOST_SLAVE_NAME_LABEL: &str = "ewe.host-slave-name";
+pub(crate) const SANDBOX_NAME_LABEL: &str = "ewe.sandbox-name";
 
 impl SandboxSpec {
     /// A request to launch a named process on the local Linux host.
@@ -212,6 +213,39 @@ impl SandboxSpec {
                 reason: "the host driver requires a name".to_string(),
             })?
             .parse()
+            .map_err(Into::into)
+    }
+
+    /// Add the name that identifies this sandbox within its host.
+    #[must_use]
+    pub fn with_name(mut self, name: crate::shared::ids::SlaveName) -> Self {
+        if self.driver == Some(crate::shared::ids::DriverId::Host) {
+            self.labels
+                .insert(HOST_SLAVE_NAME_LABEL.to_string(), name.to_string());
+        }
+        self.labels
+            .insert(SANDBOX_NAME_LABEL.to_string(), name.into());
+        self
+    }
+
+    /// Read the requested name, including names from older host records.
+    ///
+    /// # Errors
+    /// Returns an error when a stored name is invalid.
+    pub fn sandbox_name(&self) -> SandboxResult<Option<crate::shared::ids::SlaveName>> {
+        let name = self.labels.get(SANDBOX_NAME_LABEL);
+        let host = self.labels.get(HOST_SLAVE_NAME_LABEL);
+        if let (Some(name), Some(host)) = (name, host) {
+            if name != host {
+                return Err(invalid(
+                    "name",
+                    "the sandbox and host slave names must match",
+                ));
+            }
+        }
+        name.or(host)
+            .map(|name| name.parse())
+            .transpose()
             .map_err(Into::into)
     }
 

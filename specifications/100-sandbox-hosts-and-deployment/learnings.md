@@ -50,3 +50,5 @@ The prepared runtime bundle excludes source map files.
 The Worker export names identify existing Durable Objects.
 Keep the state keys and migration tags when class behavior moves to a library crate.
 The sandbox-only plan uses the Worker build that excludes the agent dependency.
+Stage the container record before the index claims its name.
+The index checks and writes the name together. A failed claim prevents the container launch.

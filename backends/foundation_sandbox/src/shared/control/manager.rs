@@ -270,28 +270,34 @@ impl Inner {
             .insert(record.id.clone(), record);
     }
 
-    /// Insert a fresh named host record without replacing another route.
+    /// Insert a fresh record without replacing another record with its name.
     pub(crate) fn insert_new(&self, record: Arc<SandboxRecord>) -> SandboxResult<()> {
-        if record.driver != crate::shared::ids::DriverId::Host {
+        let host_slave = record.driver == crate::shared::ids::DriverId::Host;
+        if host_slave {
+            record.spec.host_slave_name()?;
+        }
+        let Some(name) = record.spec.sandbox_name()? else {
             self.insert(record);
             return Ok(());
-        }
-        let name = record.spec.host_slave_name()?;
+        };
         let mut entries = self
             .entries
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if entries.contains_key(&record.id)
-            || entries.values().any(|existing| {
-                existing.driver == crate::shared::ids::DriverId::Host
-                    && existing.spec.host_slave_name().ok().as_ref() == Some(&name)
-            })
+            || entries
+                .values()
+                .any(|existing| existing.spec.sandbox_name().ok().flatten().as_ref() == Some(&name))
         {
-            return Err(SandboxError::InvalidSpec {
-                field: "name".to_string(),
-                reason: format!("a host slave already uses {name}"),
-            }
-            .into());
+            let error = if host_slave {
+                SandboxError::InvalidSpec {
+                    field: "name".to_string(),
+                    reason: format!("a host slave already uses {name}"),
+                }
+            } else {
+                SandboxError::NameConflict { name: name.into() }
+            };
+            return Err(error.into());
         }
         if entries.len() >= self.config.max_sandboxes {
             return Err(SandboxError::TooManySessions.into());

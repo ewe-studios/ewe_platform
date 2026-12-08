@@ -12,12 +12,14 @@ use foundation_compact::SendWrapper;
 use crate::shared::cloudflare::SandboxIndex;
 use crate::shared::control::SandboxInfo;
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::ids::SandboxId;
+use crate::shared::ids::{SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::ListResponse;
 use crate::shared::BoxFuture;
 
 use super::{connect_error_response, read_bounded_body, INDEX_BINDING, INDEX_PREFIX, LIST_PATH};
+
+const RECORD_PREFIX: &str = "sbx:";
 
 /// One worker error of the index call as a sandbox error.
 fn index_error(error: worker::Error) -> foundation_errstacks::ErrorTrace<SandboxError> {
@@ -73,16 +75,40 @@ impl SandboxIndexObject {
                             )
                         }
                     };
-                    if let Err(error) = self.state.storage().put(&format!("sbx:{id}"), &info).await
-                    {
-                        return Err(worker::Error::from(error.to_string()));
+                    if info.id != id.as_str() {
+                        return self.error_response(
+                            &request,
+                            SandboxError::InvalidSpec {
+                                field: "sandbox_info.id".to_string(),
+                                reason: "the record identifier differs from the index path"
+                                    .to_string(),
+                            },
+                        );
+                    }
+                    let name = match info.name() {
+                        Ok(name) => name,
+                        Err(error) => {
+                            return self.error_response(&request, error.current_context().clone());
+                        }
+                    };
+                    let key = format!("{RECORD_PREFIX}{id}");
+                    if let Some(name) = name {
+                        if !self.put_named(key, info, name.clone()).await? {
+                            return self.error_response(
+                                &request,
+                                SandboxError::NameConflict { name: name.into() },
+                            );
+                        }
+                    } else {
+                        self.state.storage().put(&key, &info).await?;
                     }
                     worker::Response::empty()
                 }
                 worker::Method::Delete => {
-                    if let Err(error) = self.state.storage().delete(&format!("sbx:{id}")).await {
-                        return Err(worker::Error::from(error.to_string()));
-                    }
+                    self.state
+                        .storage()
+                        .delete(&format!("{RECORD_PREFIX}{id}"))
+                        .await?;
                     worker::Response::empty()
                 }
                 _ => self.error_response(
@@ -105,6 +131,32 @@ impl SandboxIndexObject {
         )
     }
 
+    /// Keep other index requests out while local storage claims the name.
+    async fn put_named(
+        &self,
+        key: String,
+        info: SandboxInfo,
+        name: SlaveName,
+    ) -> worker::Result<bool> {
+        let storage = self.state.storage();
+        self.state
+            .block_concurrency_while(async move {
+                let rows = storage
+                    .list_with_options(worker::ListOptions::new().prefix(RECORD_PREFIX))
+                    .await?;
+                for existing in records(rows)? {
+                    let existing_name =
+                        existing.name().map_err(super::worker_error_from_sandbox)?;
+                    if existing.id != info.id && existing_name.as_ref() == Some(&name) {
+                        return Ok(false);
+                    }
+                }
+                storage.put(&key, info).await?;
+                Ok(true)
+            })
+            .await
+    }
+
     fn error_response(
         &self,
         request: &worker::Request,
@@ -117,25 +169,29 @@ impl SandboxIndexObject {
     async fn list(&self) -> worker::Result<ListResponse> {
         let storage = self.state.storage();
         let map = storage
-            .list_with_options(worker::ListOptions::new().prefix("sbx:"))
+            .list_with_options(worker::ListOptions::new().prefix(RECORD_PREFIX))
             .await?;
-        // `list_with_options` gives a `js_sys::Map`, not a plain object. A
-        // plain `Object::values` sees none of its entries, so the list was
-        // always empty. Read the Map's own values (issue #1125).
-        let values = map.values();
-        let mut sandboxes = Vec::new();
-        loop {
-            let next = values.next().map_err(|error| {
-                worker::Error::from(format!("the index list failed: {error:?}"))
-            })?;
-            if next.done() {
-                break;
-            }
-            let info: SandboxInfo = serde_wasm_bindgen::from_value(next.value())
-                .map_err(|error| worker::Error::from(error.to_string()))?;
-            sandboxes.push(info);
+        Ok(ListResponse {
+            sandboxes: records(map)?,
+        })
+    }
+}
+
+fn records(map: worker::js_sys::Map) -> worker::Result<Vec<SandboxInfo>> {
+    // Read the Map values. Object values cannot read a Map (issue #1125).
+    let values = map.values();
+    let mut records = Vec::new();
+    loop {
+        let next = values
+            .next()
+            .map_err(|error| worker::Error::from(format!("the index list failed: {error:?}")))?;
+        if next.done() {
+            return Ok(records);
         }
-        Ok(ListResponse { sandboxes })
+        records.push(
+            serde_wasm_bindgen::from_value(next.value())
+                .map_err(|error| worker::Error::from(error.to_string()))?,
+        );
     }
 }
 
@@ -157,6 +213,7 @@ impl WorkerSandboxIndex {
         method: worker::Method,
         path: String,
         body: Option<Vec<u8>>,
+        name: Option<SlaveName>,
     ) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(SendWrapper::new(async move {
             let namespace = self.0.durable_object(INDEX_BINDING).map_err(index_error)?;
@@ -177,6 +234,8 @@ impl WorkerSandboxIndex {
             let status = response.status_code();
             if (200..300).contains(&status) {
                 Ok(())
+            } else if let (409, Some(name)) = (status, name) {
+                Err(SandboxError::NameConflict { name: name.into() }.into())
             } else {
                 Err(SandboxError::Io {
                     op: "index".to_string(),
@@ -190,6 +249,10 @@ impl WorkerSandboxIndex {
 
 impl SandboxIndex for WorkerSandboxIndex {
     fn put(&self, info: SandboxInfo) -> BoxFuture<'_, SandboxResult<()>> {
+        let name = match info.name() {
+            Ok(name) => name,
+            Err(error) => return Box::pin(std::future::ready(Err(error))),
+        };
         let body = match serde_json::to_vec(&info) {
             Ok(body) => body,
             Err(error) => {
@@ -203,10 +266,15 @@ impl SandboxIndex for WorkerSandboxIndex {
             }
         };
         let path = format!("{INDEX_PREFIX}{}", info.id);
-        self.send(worker::Method::Put, path, Some(body))
+        self.send(worker::Method::Put, path, Some(body), name)
     }
 
     fn remove(&self, id: &SandboxId) -> BoxFuture<'_, SandboxResult<()>> {
-        self.send(worker::Method::Delete, format!("{INDEX_PREFIX}{id}"), None)
+        self.send(
+            worker::Method::Delete,
+            format!("{INDEX_PREFIX}{id}"),
+            None,
+            None,
+        )
     }
 }
