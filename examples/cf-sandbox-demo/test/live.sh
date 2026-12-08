@@ -349,13 +349,13 @@ fi
 
 step "the page shows the six create rows"
 page="$(curl -sS "${URL}/")"
-if printf '%s' "${page}" | grep -q 'Workers AI + DO' \
-    && printf '%s' "${page}" | grep -q 'OpenRouter + DO' \
-    && printf '%s' "${page}" | grep -q 'Workers AI + container' \
-    && printf '%s' "${page}" | grep -q 'OpenRouter + container' \
-    && printf '%s' "${page}" | grep -q 'Worker only' \
-    && printf '%s' "${page}" | grep -q 'Local model + container' \
-    && ! printf '%s' "${page}" | grep -q 'id="create-container"[^>]*disabled'; then
+if grep -q 'Workers AI + DO' <<< "${page}" \
+    && grep -q 'OpenRouter + DO' <<< "${page}" \
+    && grep -q 'Workers AI + container' <<< "${page}" \
+    && grep -q 'OpenRouter + container' <<< "${page}" \
+    && grep -q 'Worker only' <<< "${page}" \
+    && grep -q 'Local model + container' <<< "${page}" \
+    && ! grep -q 'id="create-container"[^>]*disabled' <<< "${page}"; then
     pass "the page has all six create rows"
 else
     fail "the page is missing a row"
@@ -366,7 +366,7 @@ model_turn() {
     local endpoint=$1 prompt=$2 id=$3 result=$4
     local payload
     payload=$(python3 -c 'import json,sys; print(json.dumps({"prompt": sys.argv[1]}))' "${prompt}")
-    curl -fsSN --max-time 240 -X POST "${URL}/api/${endpoint}" \
+    curl --fail-with-body -sSN --max-time 240 -X POST "${URL}/api/${endpoint}" \
         -H 'content-type: application/json' --data-binary "${payload}" \
         --dump-header "${LOG_DIR}/${result}.headers" --output "${LOG_DIR}/${result}.ndjson" || return 1
     grep -Fqi "x-ewe-sandbox-id: ${id}" "${LOG_DIR}/${result}.headers" &&

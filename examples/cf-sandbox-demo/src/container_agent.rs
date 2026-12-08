@@ -1,26 +1,19 @@
 //! The agent call over the selected sandbox's authenticated container route.
 
-use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_connectrpc::{ClientOptions, Request, RpcCtx};
-use foundation_context::Ctx;
-use foundation_sandbox::cloudflare::WorkerServiceBinding;
-use foundation_sandbox::shared::cloudflare::transport::{BindingSource, PortSource};
-use foundation_sandbox::shared::cloudflare::{
-    CloudflareConfig, ContainerPortTransport, DoContainerClient, PortError, PortRequest,
-    PortResponse,
-};
-use foundation_sandbox::shared::container::{ContainerId, ContainerOps};
+use foundation_connectrpc::Envelope;
+use foundation_sandbox::shared::container::PortRequest;
 use foundation_sandbox::shared::ids::SandboxId;
-use foundation_sandbox::shared::limits::SandboxLimits;
-use foundation_sandbox::shared::rpc::guest_services::GuestServiceRouteClient;
-use foundation_sandbox::shared::rpc::messages::ContainerFetchEvent;
-use foundation_sandbox::shared::BoxFuture;
-use futures::stream;
+use foundation_sandbox::shared::rpc::messages::{ContainerFetchEvent, ContainerFetchRequest};
+use foundation_sandbox::shared::rpc::{container, guest_services};
+use futures::{stream, StreamExt};
 use worker::{Env, Response};
 
-use crate::sandbox::{SANDBOX_BINDING, SANDBOX_ID_HEADER};
+use crate::config::DemoConfig;
+use crate::sandbox::{self, ConnectFrames, WorkerBytes, SANDBOX_BINDING};
+
+const CONNECT_JSON: &str = "application/connect+json";
 
 /// The registered name of the native model in the demo container.
 pub(crate) const MODEL_NAME: &str = "smollm2-135m-instruct";
@@ -63,78 +56,75 @@ pub(crate) async fn wait_ready(
     }
 }
 
-struct ContainerPort {
-    client: DoContainerClient,
-    port: u16,
-}
-
-impl PortSource for ContainerPort {
-    fn fetch(
-        &self,
-        _ctx: &Ctx,
-        request: PortRequest,
-    ) -> BoxFuture<'_, Result<PortResponse, PortError>> {
-        Box::pin(async move {
-            self.client
-                .fetch(self.port, request)
-                .await
-                .map_err(|error| PortError::Other(error.to_string()))
-        })
-    }
-}
-
-/// Forwards one agent request through the selected sandbox's container.
+/// Forwards one agent call on the Worker request that selected the sandbox.
 pub(crate) async fn send(
     env: &Env,
+    config: &DemoConfig,
     id: &SandboxId,
     path: &str,
     content_type: &str,
     body: Vec<u8>,
 ) -> Result<Response, String> {
-    let ctx = crate::ctx();
-    let config = CloudflareConfig::default();
-    let limits = SandboxLimits::default().for_cloudflare();
-    let binding = Arc::new(WorkerServiceBinding::new(
-        env.clone(),
-        SANDBOX_ID_HEADER,
-        limits.max_error_message,
-    ));
-    let source = BindingSource::new(SANDBOX_BINDING.into(), id.clone(), binding);
-    let transport = Arc::new(ContainerPortTransport::new(Arc::new(source)));
-    let container = ContainerId::new(id.to_string()).map_err(|error| error.to_string())?;
-    let client = DoContainerClient::new(ctx.clone(), transport, limits).with_id(container);
-    let source = ContainerPort {
-        client,
-        port: config.slave_port,
+    let agent_request = PortRequest {
+        method: "POST".into(),
+        path: path.into(),
+        headers: vec![
+            ("content-type".into(), content_type.into()),
+            ("connect-protocol-version".into(), "1".into()),
+        ],
+        body,
     };
-    let transport = Arc::new(ContainerPortTransport::new(Arc::new(source)));
-    let service = GuestServiceRouteClient::new(
-        transport,
-        "http://guest.local",
-        ClientOptions::new().with_codec("json"),
+    let data = serde_json::to_vec(&agent_request).map_err(|error| error.to_string())?;
+    let mut body = Vec::new();
+    Envelope {
+        flags: 0,
+        data: data.into(),
+    }
+    .encode_into(&mut body);
+    let request = ContainerFetchRequest {
+        container_id: id.to_string(),
+        port: foundation_sandbox::shared::cloudflare::CloudflareConfig::default().slave_port,
+        request: PortRequest {
+            method: "POST".into(),
+            path: guest_services::procedure::FETCH.into(),
+            headers: vec![("content-type".into(), CONNECT_JSON.into())],
+            body,
+        },
+    };
+    let body = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
+    let response = sandbox::forward(
+        env,
+        SANDBOX_BINDING,
+        id.as_str(),
+        container::procedure::FETCH,
+        CONNECT_JSON,
+        &body,
+        Some(id),
+        true,
     )
-    .map_err(|error| error.to_string())?;
-    let mut response = service
-        .fetch(
-            RpcCtx::client(ctx),
-            Request::new(PortRequest {
-                method: "POST".into(),
-                path: path.into(),
-                headers: vec![
-                    ("content-type".into(), content_type.into()),
-                    ("connect-protocol-version".into(), "1".into()),
-                ],
-                body,
-            }),
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-    let head = response
-        .receive()
-        .await
-        .map_err(|error| error.to_string())?;
-    let Some(ContainerFetchEvent::Head { status, headers }) = head else {
-        return Err("the guest service response has no head".into());
+    .await?;
+    if response.status_code() != 200 {
+        let status = response.status_code();
+        let error = crate::do_agent::bounded_text(response, config.error_text_max_bytes).await;
+        return Err(format!("the container fetch answered {status}: {error}"));
+    }
+    let (status, _, guest_body) = read_fetch(ConnectFrames::new(response)?).await?;
+    if status != 200 {
+        return Err(format!("the guest route answered {status}"));
+    }
+    let (status, headers, agent_body) = read_fetch(ConnectFrames::from_stream(guest_body)).await?;
+    Response::from_stream(agent_body)
+        .map(|response| response.with_status(status).with_headers(headers))
+        .map_err(|error| error.to_string())
+}
+
+/// Reads the response head and exposes the typed chunk events as body bytes.
+async fn read_fetch(
+    mut frames: ConnectFrames,
+) -> Result<(u16, worker::Headers, WorkerBytes), String> {
+    let Some(ContainerFetchEvent::Head { status, headers }) = fetch_event(&mut frames).await?
+    else {
+        return Err("the container fetch has no response head".into());
     };
     let headers = headers
         .into_iter()
@@ -143,21 +133,28 @@ pub(crate) async fn send(
             Ok::<_, worker::Error>(headers)
         })
         .map_err(|error| error.to_string())?;
-    let body = stream::unfold(Some(response), |state| async move {
-        let mut response = state?;
-        match response.receive().await {
-            Ok(Some(ContainerFetchEvent::Chunk { data })) => Some((Ok(data), Some(response))),
+    let body = Box::pin(stream::unfold(Some(frames), |state| async move {
+        let mut frames = state?;
+        match fetch_event(&mut frames).await {
+            Ok(Some(ContainerFetchEvent::Chunk { data })) => Some((Ok(data), Some(frames))),
             Ok(None) => None,
             Ok(Some(ContainerFetchEvent::Head { .. })) => Some((
                 Err(worker::Error::RustError(
-                    "the guest service repeated its response head".into(),
+                    "the container fetch repeated its response head".into(),
                 )),
                 None,
             )),
-            Err(error) => Some((Err(worker::Error::RustError(error.to_string())), None)),
+            Err(error) => Some((Err(worker::Error::RustError(error)), None)),
         }
-    });
-    Response::from_stream(body)
-        .map(|response| response.with_status(status).with_headers(headers))
-        .map_err(|error| error.to_string())
+    }));
+    Ok((status, headers, body))
+}
+
+async fn fetch_event(frames: &mut ConnectFrames) -> Result<Option<ContainerFetchEvent>, String> {
+    frames
+        .next()
+        .await
+        .transpose()?
+        .map(|value| serde_json::from_value(value).map_err(|error| error.to_string()))
+        .transpose()
 }

@@ -226,7 +226,8 @@ async fn send(
     let do_name = match target {
         Target::Object(name) => name,
         Target::Container(id) => {
-            return crate::container_agent::send(env, id, procedure, content_type, body).await;
+            return crate::container_agent::send(env, config, id, procedure, content_type, body)
+                .await;
         }
     };
     let stub = env
@@ -255,7 +256,7 @@ async fn send(
 }
 
 /// The bounded text of one error body.
-async fn bounded_text(mut response: Response, max: usize) -> String {
+pub(crate) async fn bounded_text(mut response: Response, max: usize) -> String {
     let Ok(mut body) = response.stream() else {
         return String::new();
     };
