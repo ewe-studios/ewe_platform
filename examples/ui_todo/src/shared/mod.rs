@@ -24,8 +24,7 @@ use foundation_ui_wire::{ErrorCode, MountSurface};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
+foundation_ui_runtime::host! {
     use foundation_ui_runtime::view::{place, PlacementKind, Target};
 }
 
@@ -70,27 +69,7 @@ struct CommitServices {
     writer: Option<mutations::Writer>,
 }
 
-struct HostRole<const ENABLED: bool>;
-
-trait HostCache {
-    type State: Clone + Default;
-
-    fn filter(state: &Self::State) -> Filter;
-    fn install(ctx: &Ctx);
-}
-
-impl HostCache for HostRole<false> {
-    type State = ();
-
-    fn filter((): &Self::State) -> Filter {
-        Filter::All
-    }
-
-    fn install(_: &Ctx) {}
-}
-
-foundation_ui_runtime::__ewe_action_host! {
-    @items
+foundation_ui_runtime::host! {
     #[derive(Clone, Default)]
     struct ClientState {
         filter: Filter,
@@ -100,26 +79,33 @@ foundation_ui_runtime::__ewe_action_host! {
         deferred: std::collections::BTreeMap<u64, RecordChange>,
     }
 
-    impl HostCache for HostRole<true> {
-        type State = ClientState;
+    type Client = ClientState;
 
-        fn filter(state: &Self::State) -> Filter {
-            state.filter.clone()
-        }
-
-        fn install(ctx: &Ctx) {
-            pending::install(ctx);
-            countdown::install_host(ctx);
+    impl StoreState {
+        fn client_filter(&self) -> Filter {
+            self.client.filter.clone()
         }
     }
 }
 
-type ActiveRole = HostRole<{ foundation_ui_runtime::__ewe_action_host!(@enabled) }>;
+foundation_ui_runtime::not_host! {
+    type Client = ();
+
+    impl StoreState {
+        fn client_filter(&self) -> Filter {
+            Filter::All
+        }
+    }
+}
 
 #[derive(Clone, Default)]
 struct StoreState {
     items: Vec<Todo>,
-    client: <ActiveRole as HostCache>::State,
+    #[allow(
+        dead_code,
+        reason = "A non-host build stores a unit client value and reads no fields."
+    )]
+    client: Client,
     position: u64,
     pending: std::collections::BTreeMap<String, Pending>,
     add_dialog: bool,
@@ -150,7 +136,7 @@ impl StoreState {
     fn snapshot(&self) -> TodoApp {
         TodoApp {
             items: self.items.clone(),
-            filter: ActiveRole::filter(&self.client),
+            filter: self.client_filter(),
             add_dialog: self.add_dialog,
             delete_target: self.delete_target,
             draft: self.draft.clone(),
@@ -370,8 +356,7 @@ pub(crate) fn page_tree(state: &TodoApp, surface: MountSurface) -> Html {
     </Stack> }
 }
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
+foundation_ui_runtime::host! {
     fn replace(ctx: &Context, name: &str, tree: Html) -> ActionResult {
         place(
             ctx,
@@ -423,8 +408,7 @@ async fn refresh_count(ctx: &Context, _event: Interaction<()>) -> ActionResult {
     )
 }
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
+foundation_ui_runtime::host! {
     fn dialog(ctx: &Context, state: &TodoApp) -> ActionResult {
         let cancel = html! {<CancelButton on:tap={close_dialog}>Cancel</CancelButton>};
         let confirmation = state.delete_target.map(|id| {
@@ -553,8 +537,7 @@ async fn search_todos(ctx: &Context, event: Interaction<()>) -> ActionResult {
     cache.render_rows(ctx)
 }
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
+foundation_ui_runtime::host! {
     impl StoreState {
         fn select_search(&mut self) {
             let query = self.client.query.trim().to_lowercase();
@@ -633,8 +616,7 @@ impl StoreState {
     }
 }
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
+foundation_ui_runtime::host! {
     impl StoreState {
         fn ingest(&mut self, delivery: TodoDelivery) -> bool {
             let before = self.position;
@@ -770,10 +752,20 @@ async fn initialize_todos(ctx: &Context, _event: Interaction<()>) -> ActionResul
     app(ctx, &todo_store(ctx)?.snapshot())
 }
 
-/// Install the local display cache.
-pub fn install_cache(ctx: &Ctx) {
-    ctx.store(TodoStore::default());
-    ActiveRole::install(ctx);
+foundation_ui_runtime::host! {
+    /// Install the local display cache.
+    pub fn install_cache(ctx: &Ctx) {
+        ctx.store(TodoStore::default());
+        pending::install(ctx);
+        countdown::install_host(ctx);
+    }
+}
+
+foundation_ui_runtime::not_host! {
+    /// Install the local display cache.
+    pub fn install_cache(ctx: &Ctx) {
+        ctx.store(TodoStore::default());
+    }
 }
 
 fn action_registry(

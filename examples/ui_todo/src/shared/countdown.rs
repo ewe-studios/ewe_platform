@@ -120,8 +120,7 @@ impl NativeCountdownLease {
 
 mod host;
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
+foundation_ui_runtime::host! {
     pub(crate) use host::install_host;
     pub(super) use host::{apply, restore_view};
 }

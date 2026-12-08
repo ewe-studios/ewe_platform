@@ -2,15 +2,13 @@
 use foundation_ui_runtime::action::{ActionResult, Context, Interaction};
 use serde::{Deserialize, Serialize};
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
+foundation_ui_runtime::host! {
     mod host;
     pub(crate) mod records;
     pub(super) use host::{install, reconcile};
 }
 
-foundation_ui_runtime::__ewe_action_mobile! {
-    @items
+foundation_ui_runtime::mobile! {
     pub(super) use host::restore;
 }
 
