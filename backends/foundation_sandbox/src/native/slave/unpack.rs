@@ -380,6 +380,12 @@ impl UnpackSessions {
         };
         let _ = readiness.set_writable(false);
         if let Err(error) = result {
+            if error.kind() == std::io::ErrorKind::BrokenPipe {
+                // An early child failure can close its input before Commit.
+                drop(stdin);
+                drop(readiness);
+                self.commit(upload_id.as_str(), next).await?;
+            }
             if let Some(mut session) = self.lock().remove(&upload_id) {
                 let _ = session.child.kill();
                 let _ = session.child.wait();
@@ -452,10 +458,18 @@ impl UnpackSessions {
             }
         };
         self.stage(&upload_id, 2);
-        let _status = session.child.wait().map_err(|error| SandboxError::Io {
-            op: "wait for the unpack child".to_string(),
-            message: error.to_string(),
-        })?;
+        match session.child.wait() {
+            Ok(_) => {}
+            // The slave reaper can collect the child before this wait.
+            Err(error) if error.raw_os_error() == Some(libc::ECHILD) => {}
+            Err(error) => {
+                return Err(SandboxError::Io {
+                    op: "wait for the unpack child".to_string(),
+                    message: error.to_string(),
+                }
+                .into());
+            }
+        }
         self.stage(&upload_id, 3);
         let output = match output {
             Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),

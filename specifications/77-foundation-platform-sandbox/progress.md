@@ -1084,3 +1084,64 @@ That run stops before compilation because GNU awk rejects a variable name.
 The implementation fixes that error.
 The [updated two-guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900063057) waits for a runner.
 The named kernel build and both guest boots still need verification.
+
+### 2026-12-08 · Required Linux Docker tests
+
+The job loads Alpine and nginx before it runs the sandbox tests.
+The sidecar exit test reaches readiness, signals the main process, and verifies cleanup.
+The required suite still finds a Docker daemon timeout and a concurrent removal error.
+[Linux Docker evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47878799042/job/146837597805)
+
+All 17 Docker simulation tests pass with the removal and error reporting changes.
+A real Docker daemon confirms that its removal wait completes after deletion.
+The required Linux run is in progress. The Engine time limits stay the same.
+[Linux Docker rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/47882688217)
+
+The Linux runner passes the real Docker restore and cleanup test.
+A diagnostic run measures a successful cold Engine Create at 6,100 milliseconds.
+The next required run uses the remaining sandbox boot deadline for Create.
+[Cold Create evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47885488762/job/146861386742) · [Required Linux proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47889752167)
+
+The normal Linux run passes cold Docker Create, restore, and sidecar exit.
+The sidecar HTTP check now waits for the server. A delayed nginx listener confirms the check.
+[Linux result](https://github.com/ewe-studios/ewe_platform/actions/runs/47889752167/job/146876532272)
+
+The required Linux job passes all seven Docker tests without skips.
+The same job passes all seven again in the broader 396-test suite.
+That suite reports skips for the two artifact cases and the host with no KVM.
+[Required Docker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47891910872/job/146884143859)
+
+### 2026-12-08 · Required artifact downloads
+
+Both pinned artifact downloads and the probe regression pass locally with skips disabled.
+The required Linux job passes both downloads and the response head regression without skips.
+[Linux artifact proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47894633485/job/146893756233)
+
+### 2026-12-08 · Native image runtime
+
+The signed Apple Silicon runner boots a real ext4 image and prints `Linux aarch64`.
+The command exits with status zero. The sandbox removes its run directory.
+The image build now reaches the native unpack child after the route repair.
+The child rejects the first directory marker in the pinned Alpine archive.
+[Missing routes](https://github.com/ewe-studios/ewe_platform/issues/1619) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47899864376)
+
+A real Linux Arm64 container starts on a Docker host with no KVM device.
+Its probe reports the missing device. The shutdown call exits with status zero.
+The direct check uses a Linux volume for the control socket and removes its test resources.
+The exact `nested::no_kvm::e2e_nested_no_kvm_host` test passes in 0.98 seconds.
+The Linux controller and guest use the real Arm64 Docker host. The test volume and image are removed.
+
+The Linux unpack child now accepts the unmodified pinned Alpine archive.
+It applies 520 entries with 8,532,050 bytes of file data. The seven unpack tests pass.
+The exact Apple Silicon build then reaches Commit and reproduces a child reaper race.
+[Alpine archive defect](https://github.com/ewe-studios/ewe_platform/issues/1620)
+
+The real Linux slave accepts a valid archive and writes the expected file.
+A malformed archive returns the child checksum error during the write.
+The slave shuts down with status zero and the test container is removed.
+[Child error](https://github.com/ewe-studios/ewe_platform/issues/1621) · [Child reaper](https://github.com/ewe-studios/ewe_platform/issues/1622) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)
+
+The Apple Silicon ext4 guest also receives an HTTP 200 response from the host loopback server.
+The full image build still has no passing result. Its latest runs time out during the host probe.
+The Linux image job remains queued. The native child checks above pass.
+[Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)

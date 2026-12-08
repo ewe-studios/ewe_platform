@@ -2297,3 +2297,62 @@ Linux 6.1.155 has 83,873 archive entries and 1,298,808,885 unpacked bytes.
 The failed [Linux build](https://github.com/ewe-studios/ewe_platform/actions/runs/47898340288) exposed the reserved variable name in GNU awk.
 The fragment reader uses a different name.
 The release manifest parser also needed a lint fix before strict Clippy could check the library.
+
+Alpine's default command exits when its input is closed.
+The sidecar fixture starts nginx so the sandbox can first reach readiness.
+A direct Docker signal exits the main process and exercises normal cleanup.
+[Sidecar regression](https://github.com/ewe-studios/ewe_platform/issues/1610)
+
+A detached manager can still watch a container that a new manager has restored.
+Docker can reject the second removal request while the first request runs.
+The driver waits for the exact container to be removed on that response.
+Other conflicts remain errors. Create errors now identify the Engine operation.
+[Removal race](https://github.com/ewe-studios/ewe_platform/issues/1612) · [Create diagnostic](https://github.com/ewe-studios/ewe_platform/issues/1613)
+
+The cold Engine Create can complete successfully after the general five-second call limit.
+Create now uses the time left in the configured sandbox boot deadline.
+The launch does not send Create when that deadline has passed.
+The other Engine operations and guest calls still use their configured limits.
+[Cold Create evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47885488762/job/146861386742)
+
+Guest readiness and nginx readiness are separate events.
+The HTTP check waits for nginx before it reads the response prefix.
+The shell checks the download status before it runs the output command.
+[Server readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1615)
+
+The final Linux job uses the normal boot deadline and the corrected readiness check.
+It passes acceptance, no network, daemon diagnostics, restore, sidecar, main exit, and stop.
+[Required Docker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47891910872/job/146884143859)
+
+### 2026-12-08 · Artifact speed probe
+
+The exchange sends its response head before body data.
+The probe now checks status before it counts body bytes.
+The required tests download both artifacts directly and report download failures.
+
+### 2026-12-08 · Native image and nested runtime
+
+The Connect handlers for unpack exist. The native HTTP route tables omit their procedure paths.
+A direct request to a live libkrun guest proves that this omission sends HTTP status 404.
+The repaired guest runs the unpack child. That child rejects the Alpine archive root marker.
+[Unpack route defect](https://github.com/ewe-studios/ewe_platform/issues/1619)
+
+The Docker share from macOS does not accept the control socket used by the nested host test.
+The same slave binds the socket on a native Linux volume.
+The Arm64 image requires an explicit architecture build argument until its default is repaired.
+[Arm64 image defect](https://github.com/ewe-studios/ewe_platform/issues/1616)
+
+The pinned Alpine archive starts with a relative root directory marker.
+The reader now accepts that marker and keeps the destination root metadata.
+A real Linux child applies the rest of the archive.
+[Root directory marker](https://github.com/ewe-studios/ewe_platform/issues/1620)
+
+The child can close its input before the last write if an archive entry fails.
+The slave reads the child result before it reports the broken pipe.
+The common reaper can collect the child first. The session still requires the complete result.
+Other errors from the process wait still fail the operation.
+
+The signed libkrun runner can start an ext4 guest with host networking.
+The full image builder checks the host again before it starts its fill sandbox.
+On this Mac, that check can exceed the shared deadline while the direct library probe succeeds.
+[Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624)
