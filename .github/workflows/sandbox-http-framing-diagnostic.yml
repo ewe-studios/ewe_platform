@@ -1,0 +1,12 @@
+name: Sandbox HTTP framing regression
+on: [push]
+concurrency:
+  group: sandbox-http-framing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  framing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: cargo test --locked -p foundation_netio --test foundation_netio_tests exchange_waits_for_the_delayed_gzip_chunk_terminator

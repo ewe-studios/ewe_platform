@@ -329,3 +329,77 @@ fn test_connection_close_is_not_pooled() {
         "a Connection: close socket must not return to the pool"
     );
 }
+
+/// The compressed member can finish before the chunked message ends.
+#[cfg(feature = "gzip")]
+#[test]
+fn exchange_waits_for_the_delayed_gzip_chunk_terminator() {
+    use std::io::{BufRead, BufReader};
+
+    fn read_head(reader: &mut impl BufRead) {
+        loop {
+            let mut line = String::new();
+            assert_ne!(reader.read_line(&mut line).expect("request head reads"), 0);
+            if line == "\r\n" {
+                return;
+            }
+        }
+    }
+
+    let _guard = foundation_core::valtron::initialize_pool(89, Some(4));
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let address = listener.local_addr().expect("address");
+    let (first_finished, finish_signal) = std::sync::mpsc::channel();
+    let server = std::thread::spawn(move || {
+        let (socket, _) = listener.accept().expect("accept");
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("request deadline");
+        let mut reader = BufReader::new(socket);
+        read_head(&mut reader);
+
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        encoder.write_all(b"first").expect("encode text");
+        let payload = encoder.finish().expect("finish gzip member");
+        let socket = reader.get_mut();
+        write!(
+            socket,
+            "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n{:x}\r\n",
+            payload.len()
+        )
+        .expect("response head");
+        socket.write_all(&payload).expect("compressed payload");
+        socket.write_all(b"\r\n").expect("chunk separator");
+        let _ = finish_signal.recv_timeout(Duration::from_millis(500));
+        socket.write_all(b"0\r\n\r\n").expect("chunk terminator");
+
+        read_head(&mut reader);
+        reader
+            .get_mut()
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nsecond")
+            .expect("second response");
+    });
+
+    let url = format!("http://{address}/test");
+    let (pool, config) = default_pool_and_config();
+    let read_response = || {
+        let mut request = request_to(SimpleMethod::GET, &url);
+        request.body = foundation_netio::shared::http::SendSafeBody::None;
+        let task =
+            HttpExchangeTask::new(request, config.max_redirects, pool.clone(), config.clone());
+        let mut bytes = Vec::new();
+        for item in valtron::execute(task, None).expect("execute exchange") {
+            match item {
+                Stream::Next(HttpExchange::BodyChunk(chunk)) => bytes.extend_from_slice(&chunk),
+                Stream::Next(HttpExchange::Failed(error)) => return Err(error),
+                _ => {}
+            }
+        }
+        Ok(bytes)
+    };
+
+    assert_eq!(read_response().expect("first response"), b"first");
+    let _ = first_finished.send(());
+    assert_eq!(read_response().expect("second response"), b"second");
+    server.join().expect("server completed");
+}
