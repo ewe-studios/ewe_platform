@@ -1,6 +1,17 @@
-# Android device control from Rust
+# Android native library integration with dadb
 
-The owner requests research before feature design.
+The goal is to add host device control to the Android tooling for `foundation_ui_native`.
+Our Kotlin library will adapt device operations from `dadb`. Rust `Screen` will use the same selected device for each operation.
+The owner requests a featureless specification while the team compares the two host modes.
+
+## Integration scope
+
+- Provide a reusable host component alongside the [Android libraries](../../mobile/android/).
+- Let the [Rust screen driver](../../backends/foundation_ui_native/src/tasks/device/android.rs) use a handle for one selected emulator or phone.
+- Expose shell commands, exit status, binary uploads, and binary downloads through that handle.
+- Let Rust choose how it starts the Kotlin code for a session.
+
+The Kotlin component runs on the development computer. The exact module name and default host mode remain open.
 
 ## Question
 
