@@ -110,3 +110,7 @@ The target must cover the same outcomes on the three rendering targets.
 | Select an image by its thumbnail | Pending |
 
 No Rust acceptance source or target is registered. No scenario has executable acceptance evidence.
+
+## Research
+
+- [Selection across child views](../research/01-child-selection.md) (draft)

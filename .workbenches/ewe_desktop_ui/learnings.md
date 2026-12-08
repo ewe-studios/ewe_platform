@@ -7,6 +7,7 @@
 | 01 | Scenario parity accepted Python in a Rust workbench | Specification checks | 2026-12-08 |
 | 02 | Fixed acceptance paths became stale | Specification checks | 2026-12-08 |
 | 03 | Story structure and executable evidence need separate checks | Story review | 2026-12-08 |
+| 04 | Desktop example evidence has limits | GPUI research | 2026-12-08 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -36,3 +37,13 @@ The documentation check verifies links and code fences. A text review verifies w
 
 Scenario parity stops at missing acceptance registration for all three features.
 The records still need Rust test mappings and results. The demonstrations still need observations from the rendering targets.
+
+## 04. Desktop example evidence has limits
+
+The standalone GPUI counter provides native window and input evidence on macOS.
+The cookbook source shows how a root retains screens, how a view owns input, and how a parent receives a selection.
+The cookbook launch provides no measured zoom result. These records provide no acceptance results for the Foundation stories.
+
+The owner discussed the evidence and specified stable receiver names and explicit command targets.
+The prior session provides no explicit approval of the recovered note bodies.
+The feature links identify the notes as drafts.

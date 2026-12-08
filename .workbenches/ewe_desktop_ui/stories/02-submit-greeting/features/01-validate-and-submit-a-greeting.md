@@ -106,3 +106,7 @@ The target must cover the same outcomes on the three rendering targets.
 | Submit the entered value | Pending |
 
 No Rust acceptance source or target is registered. No scenario has executable acceptance evidence.
+
+## Research
+
+- [View actions and form state](../research/01-view-actions-and-form-state.md) (draft)

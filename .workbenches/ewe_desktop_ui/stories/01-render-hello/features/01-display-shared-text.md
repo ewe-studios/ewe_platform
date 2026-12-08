@@ -72,3 +72,8 @@ Renderer tests belong in each framework crate's `tests/` directory. The shared v
 ## Implementation
 
 The executable specification is pending for the desktop scenario and for both rows of the web and iOS scenario.
+
+## Research
+
+- [Direct GPUI window evidence](../research/01-direct-gpui-window.md) (draft)
+- [Retained views and appearance](../research/02-retained-views-and-appearance.md) (draft)
