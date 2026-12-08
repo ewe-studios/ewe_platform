@@ -2647,3 +2647,12 @@ The first Linux fixture correction installs the required environment.
 The fixture still holds the first pool's lifecycle guard when the slave tries to start a second pool.
 Give the slave its thread count through the context. The native entry starts the pool once.
 [First fixture check](https://github.com/ewe-studios/ewe_platform/actions/runs/48156407523)
+
+The Firecracker helper expects an open file descriptor from the control plane.
+Check that descriptor before the command takes ownership of it.
+The library launch takes an owned channel from its caller.
+[Firecracker frame descriptor](https://github.com/ewe-studios/ewe_platform/issues/1694)
+
+The test simulation uses the control plane record module.
+The typed helper diagnostic enables the complete operator feature set.
+[Testing feature dependency](https://github.com/ewe-studios/ewe_platform/issues/1696)

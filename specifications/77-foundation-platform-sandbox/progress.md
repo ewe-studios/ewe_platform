@@ -1539,3 +1539,13 @@ The Linux sandbox and Cloudflare suites pass on the integration pull request.
 [Cloudflare suite](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147817358587)
 The direct Firecracker demo boots from the downloaded integration artifacts.
 [Downloaded artifact boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147837016146)
+
+## Typed Firecracker network helper
+
+The library exposes the network probe and the launch operation.
+The launch takes an owned Unix datagram channel. The command checks its inherited descriptor before it opens the channel.
+Linux builds the candidate and boots two guests from downloaded artifacts.
+The second Python service still responds after the first guest stops.
+[Firecracker boot proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48174605294/job/147874418323)
+The library test rejects a negative frame check interval with the full operator feature set.
+[Typed helper verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48179125400)

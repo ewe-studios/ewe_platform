@@ -1257,7 +1257,10 @@ pub struct HelperCli {
 #[must_use]
 pub fn run_cli(cli: HelperCli) -> i32 {
     if cli.probe {
-        return helper_result(probe_helper());
+        return helper_result(probe_helper(&GuestNetworkConfig::default()).map(|()| {
+            println!("Firecracker network namespace, device and packet socket are available");
+            0
+        }));
     }
     let (Some(tap), Some(mtu), Some(poll_ms), Some(parent), Some((program, args))) = (
         cli.tap,
@@ -1270,23 +1273,26 @@ pub fn run_cli(cli: HelperCli) -> i32 {
             "the helper needs network settings and a program",
         )));
     };
-    helper_result(helper_main(&HelperArgs {
+    let launch = HelperLaunch {
         tap,
         mtu,
         poll_ms,
         parent,
         program: program.clone(),
         program_args: args.to_vec(),
-    }))
+    };
+    helper_result(inherited_frames().and_then(|frames| run_helper(&launch, frames)))
 }
 
+/// Check that the helper can create the configured guest network.
+/// Call this from a dedicated process because it changes that process's namespaces.
+/// # Errors
+/// Returns the operating system error and the network step that failed.
 #[cfg(feature = "cli")]
-fn probe_helper() -> std::io::Result<i32> {
-    let config = GuestNetworkConfig::default();
+pub fn probe_helper(config: &GuestNetworkConfig) -> std::io::Result<()> {
     let mtu = u32::try_from(config.mtu).map_err(std::io::Error::other)?;
     let (_packet, _interface) = open_network(&config.tap, mtu)?;
-    println!("Firecracker network namespace, device and packet socket are available");
-    Ok(0)
+    Ok(())
 }
 
 #[cfg(feature = "cli")]
@@ -1302,17 +1308,21 @@ fn open_network(tap: &str, mtu: u32) -> std::io::Result<(std::os::fd::OwnedFd, i
     ))
 }
 
-/// The arguments of the helper.
+/// The network and process settings for one Firecracker helper.
 #[cfg(feature = "cli")]
-struct HelperArgs {
-    tap: String,
-    mtu: u32,
+pub struct HelperLaunch {
+    /// The interface name in the guest network namespace.
+    pub tap: String,
+    /// The maximum transmission unit of the guest interface.
+    pub mtu: u32,
     /// The longest wait between two frame checks, in milliseconds.
-    poll_ms: i32,
+    pub poll_ms: i32,
     /// The process that started the helper, for the parent-death signal.
-    parent: libc::pid_t,
-    program: String,
-    program_args: Vec<String>,
+    pub parent: libc::pid_t,
+    /// The Firecracker executable.
+    pub program: String,
+    /// The arguments passed to Firecracker.
+    pub program_args: Vec<String>,
 }
 
 /// Adds the name of the failed step to an operating system error.
@@ -1324,9 +1334,33 @@ fn step_context(step: &str, error: &std::io::Error) -> std::io::Error {
     std::io::Error::new(error.kind(), format!("{step}: {error}"))
 }
 
-/// The body of the helper.
 #[cfg(feature = "cli")]
-fn helper_main(parsed: &HelperArgs) -> std::io::Result<i32> {
+fn inherited_frames() -> std::io::Result<UnixDatagram> {
+    // SAFETY: fcntl checks whether descriptor 3 is open.
+    if unsafe { libc::fcntl(FRAME_DESCRIPTOR, libc::F_GETFD) } < 0 {
+        return Err(step_context(
+            "open the inherited frame channel",
+            &std::io::Error::last_os_error(),
+        ));
+    }
+    // SAFETY: this dedicated process owns the open descriptor passed by its parent.
+    let frames = unsafe { UnixDatagram::from_raw_fd(FRAME_DESCRIPTOR) };
+    frames
+        .peer_addr()
+        .map_err(|error| step_context("inspect the inherited frame channel", &error))?;
+    Ok(frames)
+}
+
+/// Start Firecracker and relay frames until it exits.
+/// Call this in the dedicated helper process before starting any other threads.
+/// The helper configures its namespaces and owns the frame channel during the run.
+/// # Errors
+/// Returns the operating system error and the launch or relay step that failed.
+#[cfg(feature = "cli")]
+pub fn run_helper(parsed: &HelperLaunch, frames: UnixDatagram) -> std::io::Result<i32> {
+    if parsed.poll_ms < 0 {
+        return Err(invalid("the frame check interval must be non-negative"));
+    }
     // Set the parent-death signal for this process, so a control plane that
     // dies ends the VM. An exec of a binary without file capabilities keeps
     // the signal that the spawner set; this call also keeps the guarantee if a
@@ -1348,8 +1382,6 @@ fn helper_main(parsed: &HelperArgs) -> std::io::Result<i32> {
         ));
     }
     let (packet, interface) = open_network(&parsed.tap, parsed.mtu)?;
-    // SAFETY: descriptor 3 is the frame channel that the control plane passed.
-    let frames = unsafe { UnixDatagram::from_raw_fd(FRAME_DESCRIPTOR) };
     frames
         .set_nonblocking(true)
         .map_err(|error| step_context("make the frame channel non-blocking", &error))?;

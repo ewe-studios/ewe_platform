@@ -67,7 +67,7 @@ Verify the public surface from an external crate test. Keep command tests for ar
 | `slave` | `native::slave::Slave` serves the guest protocol. The startup entry takes `SlaveArgs` and returns an exit status. | Separate typed startup and shutdown results from bootstrap and exit presentation. |
 | Internal unpack child | `UnpackSessions` manages streamed file uploads. The archive extractor takes a reader and typed settings. | Keep the child protocol as an adapter around the extractor and its typed result. |
 | `krun` | `KrunLibrary::load`, `probe`, and `run` already return typed results. | Keep configuration file decoding and result printing in the adapter. |
-| `fc_net` | `make_namespace_with` supplies a typed namespace primitive. | Expose the complete probe and launch operations that the helper adapter uses. |
+| `fc_net` | `probe_helper` checks the guest network. `run_helper` starts Firecracker and relays its frames. | The packaged boot and the typed input check pass on Linux. |
 | `kernel build` | Feature 20 exposes `ArtifactStore::build_kernel` with typed options. | Verify the typed operation and command adapter with the Feature 20 proof. |
 | `deploy cloudflare` | The Rust deployer accepts a typed plan and host context. | Feature 22 must expose the account deployment and service verification operation. |
 
