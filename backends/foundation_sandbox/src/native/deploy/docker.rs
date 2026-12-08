@@ -15,7 +15,7 @@ use foundation_deployment_cloudflare::generated::workers::{
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::generated::auth::AuthConfig;
-use foundation_netio::{DynNetClient, PreparedRequestBuilder};
+use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
 
 use super::{cloudflare, valid_token, CloudflareDeployment, CloudflareDeploymentError};
 use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret};
@@ -30,6 +30,24 @@ pub struct CloudflareAccount {
     pub id: String,
     /// The API credential of that account.
     pub token: Secret,
+}
+
+/// Deploy prepared artifacts through the configured native Docker Engine.
+///
+/// # Errors
+/// Returns an error when the Engine, deployment, or readiness check fails.
+pub async fn cloudflare_on_native_host(
+    ctx: &Ctx,
+    account: CloudflareAccount,
+    request: CloudflareDeployment,
+) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
+    let limits = SandboxLimits::default().for_cloudflare();
+    let http = HttpClientBuilder::new()
+        .read_timeout(limits.boot_timeout)
+        .build();
+    let engine = DockerClient::connect_with_defaults()
+        .map_err(|_| CloudflareDeploymentError::Input("cannot connect to Docker Engine"))?;
+    cloudflare_with_docker(ctx, engine, http, account, request, limits).await
 }
 
 /// Publish a staged Docker image and a prebuilt Worker through Cloudflare.
