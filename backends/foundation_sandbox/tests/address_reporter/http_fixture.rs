@@ -48,3 +48,34 @@ where
         panic!("the test received a different exchange method")
     }
 }
+
+#[cfg(feature = "address-reporter-cloudflare")]
+impl<F> foundation_netio::websocket::shared::connector::WebSocketConnector for FixtureHttpClient<F>
+where
+    F: Send,
+{
+    fn open_websocket(
+        &self,
+        _url: &str,
+        _config: foundation_netio::websocket::shared::client::WebSocketConnectConfig,
+    ) -> Result<
+        foundation_netio::websocket::shared::client::WebSocketClient,
+        foundation_netio::websocket::shared::error::WebSocketError,
+    > {
+        Err(foundation_netio::websocket::shared::error::WebSocketError::ConnectionClosed)
+    }
+
+    fn open_websocket_task(
+        &self,
+        _url: &str,
+        _config: foundation_netio::websocket::shared::client::WebSocketConnectConfig,
+    ) -> Result<
+        (
+            foundation_netio::websocket::shared::connector::WsExchangeTask,
+            foundation_netio::websocket::shared::client::MessageDelivery,
+        ),
+        foundation_netio::websocket::shared::error::WebSocketError,
+    > {
+        Err(foundation_netio::websocket::shared::error::WebSocketError::ConnectionClosed)
+    }
+}

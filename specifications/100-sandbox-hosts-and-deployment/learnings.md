@@ -65,3 +65,13 @@ After restart, the reporter repairs the saved state from the destination. It doe
 The gateway source reads one address from a configured Hypertext Transfer Protocol Secure (HTTPS) endpoint.
 The local fixture proves that the reporter reads the response in fragments and handles the status before the body.
 The router protocol and the outside-network handshake remain unverified.
+
+## Cloudflare address records
+
+The nested response schema discards the record address and proxy mode during generation.
+The provider overlay preserves those fields. A typed single-record update changes the address and proxy mode.
+The existing general update still accepts all fields for other record formats.
+Read by exact record name and address family. Refuse an update when more than one record matches.
+The generated file check reserves the zones crate for generator output. Keep handwritten tests in the sandbox crate.
+The batch API still emits an empty patch item. Track its correction separately.
+[Batch record issue](https://github.com/ewe-studios/ewe_platform/issues/1695)

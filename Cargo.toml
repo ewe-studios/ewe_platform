@@ -73,6 +73,7 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 [workspace.dependencies]
 image = { version = "0.25.10", default-features = false }
 foundation_cloudflare_storage = { path = "backends/cloudflare/storage", version = "0.1.4" }
+foundation_cloudflare_zones = { path = "backends/cloudflare/zones", version = "0.1.4" }
 foundation_netio = { path = "backends/foundation_netio", version = "0.0.20", default-features = false }
 foundation_core = { path = "backends/foundation_core", version = "0.0.27" }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }

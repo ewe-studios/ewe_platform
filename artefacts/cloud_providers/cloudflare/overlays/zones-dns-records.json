@@ -1,0 +1,155 @@
+{
+  "description": "Expose DNS record fields from the nested union. Add a typed address patch and retain the arbitrary patch body and batch patch shape.",
+  "patch": {
+    "components": {
+      "schemas": {
+        "dns_records_address_only_patch": {
+          "description": "Change record content and proxy mode on an existing A or AAAA record.",
+          "properties": {
+            "content": {
+              "description": "The formatted content of the DNS record.",
+              "type": "string"
+            },
+            "proxied": {
+              "$ref": "#/components/schemas/dns_records_proxied"
+            }
+          },
+          "required": [
+            "content",
+            "proxied"
+          ],
+          "type": "object"
+        },
+        "dns_records_dns_record_batch_patch": {
+          "$ref": "#/components/schemas/dns_records_dns_record_patch_raw"
+        },
+        "dns_records_dns_record_patch": {
+          "anyOf": null,
+          "description": "Send a DNS record patch. The general form preserves every supplied field.",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/dns_records_dns_record_patch_raw"
+            },
+            {
+              "$ref": "#/components/schemas/dns_records_address_only_patch"
+            }
+          ]
+        },
+        "dns_records_dns_record_patch_raw": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/dns_records_dns_record_without_data"
+            },
+            {
+              "$ref": "#/components/schemas/dns_records_dns_record_with_data"
+            }
+          ],
+          "description": "The existing record patch body for arbitrary record types and fields.",
+          "type": "object"
+        },
+        "dns_records_dns_record_response": {
+          "allOf": null,
+          "discriminator": null,
+          "properties": {
+            "comment": {
+              "$ref": "#/components/schemas/dns_records_comment"
+            },
+            "comment_modified_on": {
+              "description": "When the record comment was last modified. Omitted if there is no comment.",
+              "example": "2024-01-01T05:20:00.12345Z",
+              "format": "date-time",
+              "readOnly": true,
+              "type": "string",
+              "x-stainless-terraform-configurability": "computed"
+            },
+            "content": {
+              "description": "The formatted content of the DNS record.",
+              "type": "string"
+            },
+            "created_on": {
+              "description": "When the record was created.",
+              "example": "2014-01-01T05:20:00.12345Z",
+              "format": "date-time",
+              "readOnly": true,
+              "type": "string",
+              "x-stainless-terraform-configurability": "computed"
+            },
+            "data": {
+              "additionalProperties": true,
+              "description": "Record data with fields that depend on the record type.",
+              "type": "object"
+            },
+            "id": {
+              "$ref": "#/components/schemas/dns_records_identifier"
+            },
+            "meta": {
+              "description": "Extra Cloudflare-specific information about the record.",
+              "readOnly": true,
+              "type": "object",
+              "x-stainless-terraform-configurability": "computed"
+            },
+            "modified_on": {
+              "description": "When the record was last modified.",
+              "example": "2014-01-01T05:20:00.12345Z",
+              "format": "date-time",
+              "readOnly": true,
+              "type": "string",
+              "x-stainless-terraform-configurability": "computed"
+            },
+            "name": {
+              "$ref": "#/components/schemas/dns_records_name"
+            },
+            "priority": {
+              "$ref": "#/components/schemas/dns_records_priority"
+            },
+            "private_routing": {
+              "description": "Whether private routing is enabled.",
+              "type": "boolean"
+            },
+            "proxiable": {
+              "description": "Whether the record can be proxied by Cloudflare or not.",
+              "example": true,
+              "readOnly": true,
+              "type": "boolean",
+              "x-stainless-terraform-configurability": "computed"
+            },
+            "proxied": {
+              "$ref": "#/components/schemas/dns_records_proxied"
+            },
+            "settings": {
+              "additionalProperties": true,
+              "description": "Record settings with fields that depend on the record type.",
+              "type": "object"
+            },
+            "tags": {
+              "$ref": "#/components/schemas/dns_records_tags"
+            },
+            "tags_modified_on": {
+              "description": "When the record tags were last modified. Omitted if there are no tags.",
+              "example": "2025-01-01T05:20:00.12345Z",
+              "format": "date-time",
+              "readOnly": true,
+              "type": "string",
+              "x-stainless-terraform-configurability": "computed"
+            },
+            "ttl": {
+              "$ref": "#/components/schemas/dns_records_ttl"
+            },
+            "type": {
+              "description": "The DNS record type.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "proxiable",
+            "created_on",
+            "modified_on",
+            "meta"
+          ]
+        }
+      }
+    }
+  },
+  "source": "The vendored DNS record schemas, https://developers.cloudflare.com/api/dns/records/methods/list/ and https://developers.cloudflare.com/api/dns/records/methods/edit/."
+}

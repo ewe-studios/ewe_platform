@@ -1,7 +1,11 @@
+#[cfg(all(not(target_family = "wasm"), feature = "address-reporter-cloudflare"))]
+mod cloudflare_dns;
 #[cfg(not(target_family = "wasm"))]
 mod gateway_https;
 #[cfg(not(target_family = "wasm"))]
 mod http_fixture;
+#[cfg(all(not(target_family = "wasm"), feature = "address-reporter-cloudflare"))]
+mod zone_types;
 
 use std::collections::VecDeque;
 use std::future::pending;

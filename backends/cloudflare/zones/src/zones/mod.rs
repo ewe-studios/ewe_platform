@@ -3374,6 +3374,15 @@ pub struct DnsRecordsAAAARecord {
 /// Same shape as `DnsRecordsAAAARecord`.
 pub type DnsRecordsARecord = DnsRecordsAAAARecord;
 
+/// `DnsRecordsAddressOnlyPatch` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct DnsRecordsAddressOnlyPatch {
+    /// `content` property.
+    pub content: String,
+    /// `proxied` property.
+    pub proxied: bool,
+}
+
 /// `DnsRecordsApiResponseCollection` type.
 ///
 /// Same shape as `super::shared::AddressingApiResponseCollectionShape`.
@@ -3474,7 +3483,23 @@ pub type DnsRecordsDnsRecordBatchPost = super::shared::EmptyObject;
 pub type DnsRecordsDnsRecordBatchPut = super::shared::EmptyObject;
 
 /// `DnsRecordsDnsRecordPatch` type.
-pub type DnsRecordsDnsRecordPatch = serde_json::Value;
+///
+/// Send a DNS record patch. The general form preserves every supplied field.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonHash)]
+#[serde(untagged)]
+pub enum DnsRecordsDnsRecordPatch {
+    DnsRecordsDnsRecordPatchRaw(serde_json::Value),
+    DnsRecordsAddressOnlyPatch(DnsRecordsAddressOnlyPatch),
+}
+
+impl Default for DnsRecordsDnsRecordPatch {
+    fn default() -> Self {
+        Self::DnsRecordsDnsRecordPatchRaw(<serde_json::Value as Default>::default())
+    }
+}
+
+/// `DnsRecordsDnsRecordPatchRaw` type.
+pub type DnsRecordsDnsRecordPatchRaw = serde_json::Value;
 
 /// `DnsRecordsDnsRecordPost` type.
 pub type DnsRecordsDnsRecordPost = serde_json::Value;
@@ -3482,20 +3507,43 @@ pub type DnsRecordsDnsRecordPost = serde_json::Value;
 /// `DnsRecordsDnsRecordResponse` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct DnsRecordsDnsRecordResponse {
+    /// `comment` property.
+    pub comment: Option<String>,
     /// `comment_modified_on` property.
     pub comment_modified_on: Option<String>,
+    /// `content` property.
+    pub content: Option<String>,
     /// `created_on` property.
     pub created_on: String,
+    /// `data` property.
+    pub data: Option<serde_json::Value>,
     /// `id` property.
     pub id: String,
     /// `meta` property.
     pub meta: serde_json::Value,
     /// `modified_on` property.
     pub modified_on: String,
+    /// `name` property.
+    pub name: Option<String>,
+    /// `priority` property.
+    pub priority: Option<f64>,
+    /// `private_routing` property.
+    pub private_routing: Option<bool>,
     /// `proxiable` property.
     pub proxiable: bool,
+    /// `proxied` property.
+    pub proxied: Option<bool>,
+    /// `settings` property.
+    pub settings: Option<serde_json::Value>,
+    /// `tags` property.
+    pub tags: Option<Vec<String>>,
     /// `tags_modified_on` property.
     pub tags_modified_on: Option<String>,
+    /// `ttl` property.
+    pub ttl: Option<f64>,
+    /// `type` property.
+    #[serde(rename = "type")]
+    pub r#type: Option<String>,
 }
 
 /// `DnsRecordsDnsRecordScanBatchAccept` type.

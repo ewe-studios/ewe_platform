@@ -58,7 +58,9 @@ Hosted package checks pass on all four targets. Named host driver selection awai
 - The portable reporter validates the manifest and checks the last acknowledged address.
   Twelve local tests pass. They cover retry timing, restart, public addresses, and destination selection.
   The secure gateway fixture checks a fragmented response and failure status.
-  The Cloudflare destination, standalone service, and outside-network checks remain pending.
+  The Cloudflare suite passes all 18 tests. It includes the portable reporter and the generated Domain Name System (DNS) types.
+  The destination rejects ambiguous records and verifies the address and proxy mode in the response.
+  The generated output check passes. The standalone service and outside-network checks remain pending.
   [Cloudflare record issue](https://github.com/ewe-studios/ewe_platform/issues/1689)
 
 ## Cloudflare Worker publication

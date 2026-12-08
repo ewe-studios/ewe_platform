@@ -7,6 +7,9 @@
 
 mod manifest;
 
+#[cfg(all(not(target_family = "wasm"), feature = "address-reporter-cloudflare"))]
+mod cloudflare_dns;
+
 #[cfg(not(target_family = "wasm"))]
 mod gateway_https;
 
@@ -20,6 +23,8 @@ use foundation_context::env::Timer;
 use foundation_context::Ctx;
 use futures::lock::Mutex;
 
+#[cfg(all(not(target_family = "wasm"), feature = "address-reporter-cloudflare"))]
+pub use cloudflare_dns::CloudflareDnsDestination;
 #[cfg(not(target_family = "wasm"))]
 pub use gateway_https::GatewayHttpsDiscovery;
 pub use manifest::{AddressFamily, Destination, Discovery, Manifest, ManifestError};
