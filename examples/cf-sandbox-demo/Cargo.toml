@@ -22,6 +22,7 @@ sandbox_worker = { path = "../../infrastructure/sandbox_worker", default-feature
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["control", "cloudflare"] }
 # The effect bundle and the single-threaded executor of a Worker.
 foundation_context = { path = "../../backends/foundation_context" }
+foundation_connectrpc = { path = "../../backends/foundation_connectrpc", default-features = false, features = ["wasm-fetch"] }
 foundation_core = { path = "../../backends/foundation_core", default-features = false, features = ["std", "js-wasmbindgen"] }
 # The host timer of the Worker and `SendWrapper` for the JavaScript values.
 foundation_compact = { path = "../../backends/foundation_compact", default-features = false }

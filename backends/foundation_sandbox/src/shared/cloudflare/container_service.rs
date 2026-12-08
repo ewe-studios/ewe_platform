@@ -11,11 +11,12 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use futures::{Stream, StreamExt};
 
+use crate::shared::cloudflare::CloudflareConfig;
 use crate::shared::container::{ContainerControl, ContainerId};
-use crate::shared::control::exec_session_with_id;
+use crate::shared::control::{exec_session_with_id, SandboxProvider};
 use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecFileCalls;
-use crate::shared::ids::ExecId;
+use crate::shared::ids::{ExecId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{
     ContainerDestroyRequest, ContainerExecInputRequest, ContainerExecRequest,
@@ -34,6 +35,7 @@ pub struct ContainerControlService {
     calls: Arc<dyn ExecFileCalls>,
     /// Runs the exec input and timeout futures on the host coroutine (#1404).
     spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
+    guest_route: Option<GuestRoute>,
 }
 
 impl ContainerControlService {
@@ -51,6 +53,7 @@ impl ContainerControlService {
             limits,
             calls,
             spawn: None,
+            guest_route: None,
         }
     }
 
@@ -61,6 +64,24 @@ impl ContainerControlService {
         spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     ) -> Self {
         self.spawn = spawn;
+        self
+    }
+
+    /// Associates the protected guest service route with this sandbox.
+    #[must_use]
+    pub fn with_guest_route(
+        mut self,
+        sandbox: SandboxId,
+        provider: Arc<dyn SandboxProvider>,
+        config: Arc<CloudflareConfig>,
+    ) -> Self {
+        if config.guest_service.is_some() {
+            self.guest_route = Some(GuestRoute {
+                sandbox,
+                provider,
+                config,
+            });
+        }
         self
     }
 
@@ -93,6 +114,41 @@ impl ContainerControlService {
             .await
             .map_err(|error| self.connect_error(&error))?
             .ok_or_else(Self::not_found)
+    }
+}
+
+struct GuestRoute {
+    sandbox: SandboxId,
+    provider: Arc<dyn SandboxProvider>,
+    config: Arc<CloudflareConfig>,
+}
+
+impl GuestRoute {
+    async fn authorize(
+        &self,
+        request: &mut ContainerFetchRequest,
+    ) -> crate::shared::error::SandboxResult<()> {
+        if request.container_id != self.sandbox.as_str()
+            || request.port != self.config.slave_port
+            || request.request.method != "POST"
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let handle = self.provider.get(self.sandbox.clone()).await?;
+        let info = handle.info();
+        let service = self
+            .config
+            .guest_service_for(&info.labels)
+            .ok_or(SandboxError::Unauthorized)?;
+        request
+            .request
+            .headers
+            .retain(|(key, _)| !key.eq_ignore_ascii_case("authorization"));
+        request.request.headers.push((
+            "authorization".into(),
+            foundation_auth::server_credential::bearer_header(&service.credential),
+        ));
+        Ok(())
     }
 }
 
@@ -147,9 +203,20 @@ impl ContainerService for ContainerControlService {
         _ctx: RpcCtx,
         req: Request<ContainerFetchRequest>,
     ) -> ConnectResult<Pin<Box<dyn Stream<Item = ConnectResult<ContainerFetchEvent>> + Send>>> {
-        let handle = self.handle(&req.msg.container_id).await?;
+        let mut request = req.into_message();
+        if request.request.path == crate::shared::rpc::guest_services::procedure::FETCH {
+            let route = self
+                .guest_route
+                .as_ref()
+                .ok_or_else(|| self.connect_error(&SandboxError::Unauthorized.into()))?;
+            route
+                .authorize(&mut request)
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
+        let handle = self.handle(&request.container_id).await?;
         let response = handle
-            .fetch(req.msg.port, req.msg.request)
+            .fetch(request.port, request.request)
             .await
             .map_err(|error| self.connect_error(&error))?;
         let head = ContainerFetchEvent::Head {

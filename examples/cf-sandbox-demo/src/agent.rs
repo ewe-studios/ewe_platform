@@ -42,6 +42,8 @@ pub enum ModelPath {
     WorkersAi,
     /// OpenRouter through a direct Worker fetch.
     OpenRouter,
+    /// The native model in the chosen sandbox container.
+    LocalGguf,
 }
 
 impl ModelPath {
@@ -51,6 +53,7 @@ impl ModelPath {
         match label {
             "workers-ai" => Some(Self::WorkersAi),
             "openrouter" => Some(Self::OpenRouter),
+            "local-gguf" => Some(Self::LocalGguf),
             _ => None,
         }
     }
@@ -61,6 +64,7 @@ impl ModelPath {
         match self {
             Self::WorkersAi => "workers-ai",
             Self::OpenRouter => "openrouter",
+            Self::LocalGguf => "local-gguf",
         }
     }
 
@@ -70,6 +74,7 @@ impl ModelPath {
         match self {
             Self::WorkersAi => "Cloudflare Workers AI (AI binding)",
             Self::OpenRouter => "OpenRouter (agent catalog)",
+            Self::LocalGguf => "Local model (sandbox container)",
         }
     }
 
@@ -79,6 +84,7 @@ impl ModelPath {
         match self {
             Self::WorkersAi => config.workers_ai_model.clone(),
             Self::OpenRouter => config.openrouter_model.clone(),
+            Self::LocalGguf => crate::container_agent::MODEL_NAME.into(),
         }
     }
 
@@ -89,6 +95,7 @@ impl ModelPath {
         match self {
             Self::WorkersAi => "Workers AI",
             Self::OpenRouter => "OpenRouter",
+            Self::LocalGguf => "llama.cpp in the sandbox container",
         }
     }
 
@@ -99,6 +106,7 @@ impl ModelPath {
         match self {
             Self::WorkersAi => format!("binding {}", config.ai_binding),
             Self::OpenRouter => openrouter_address(&config.openrouter_base_url),
+            Self::LocalGguf => "selected sandbox".into(),
         }
     }
 
@@ -108,6 +116,7 @@ impl ModelPath {
     pub fn protocol(self, config: &DemoConfig) -> &'static str {
         match self {
             Self::WorkersAi => "HTTPS",
+            Self::LocalGguf => "Connect RPC",
             Self::OpenRouter => {
                 if config.openrouter_base_url.starts_with("http://") {
                     "HTTP"

@@ -10,7 +10,7 @@
 # `worker-build` 0.8.7. The README shows how to install them.
 
 [tasks.build]
-description = "Build the static slave and the Worker module"
+description = "Build the guest programs and Worker module"
 run = """
 set -euo pipefail
 rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
@@ -20,9 +20,22 @@ rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
 root_target=$(cargo metadata --manifest-path ../../Cargo.toml --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
   cargo build --manifest-path ../../Cargo.toml -p foundation_sandbox --bin agent_sandbox \
-    --profile agent --no-default-features --features slave,cli \
+    --profile agent --no-default-features --features guest-services,cli \
     --target x86_64-unknown-linux-musl
 cp "${root_target}/x86_64-unknown-linux-musl/agent/agent_sandbox" agent_sandbox
+
+# The model host runs in the Ubuntu 24.04 image. Build on Linux AMD64
+# with an Ubuntu 24.04 compatible toolchain, or supply that build's binary.
+if [ -n "${EWE_DEMO_NATIVE_AGENT:-}" ]; then
+    install -m 0755 "${EWE_DEMO_NATIVE_AGENT}" ai_agentrpc
+elif [ "$(uname -s):$(uname -m)" = "Linux:x86_64" ]; then
+    cargo build --manifest-path ../../Cargo.toml --locked -p foundation_ai_agentrpc \
+      --bin ai_agentrpc --release --no-default-features --features gguf
+    install -m 0755 "${root_target}/release/ai_agentrpc" ai_agentrpc
+else
+    echo "supply an Ubuntu 24.04 AMD64 ai_agentrpc build in EWE_DEMO_NATIVE_AGENT" >&2
+    exit 2
+fi
 
 # The Worker module.
 worker-build --release

@@ -14,11 +14,12 @@ use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
     port_error_from_text, CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm,
-    DoRecordStore, DoStorage, SandboxIndex,
+    DoRecordStore, DoStorage, SandboxIndex, ServiceBinding,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
 use crate::shared::error::{SandboxError, SandboxResult};
+use crate::shared::ids::SandboxId;
 use crate::shared::{BoxByteStream, BoxFuture};
 
 /// The record writer of a Worker Durable Object.
@@ -296,55 +297,113 @@ impl ContainerApi for WorkerContainer {
             let fetcher = container.get_tcp_port(port).map_err(|error| {
                 port_error_from_text(&error.to_string(), self.max_error_message)
             })?;
-            let headers = worker::Headers::new();
-            for (name, value) in &request.headers {
-                headers
-                    .append(name, value)
-                    .map_err(|error| PortError::Other(error.to_string()))?;
-            }
-            let init = worker::RequestInit::new();
-            let mut init = init;
-            init.with_method(worker::Method::from(request.method));
-            init.with_headers(headers);
-            if !request.body.is_empty() {
-                let body = worker::js_sys::Uint8Array::from(request.body.as_slice());
-                init.with_body(Some(JsValue::from(body)));
-            }
-            let path = if request.path.starts_with('/') {
-                format!("http://container.local{}", request.path)
-            } else {
-                format!("http://container.local/{}", request.path)
-            };
-            let worker_request = worker::Request::new_with_init(&path, &init)
-                .map_err(|error| PortError::Other(error.to_string()))?;
-            let mut response = fetcher
+            let worker_request = worker_port_request("http://container.local", request)?;
+            let response = fetcher
                 .fetch_request(worker_request)
                 .await
                 .map_err(|error| {
                     port_error_from_text(&error.to_string(), self.max_error_message)
                 })?;
-            let status = response.status_code();
-            let headers = response.headers().entries().collect::<Vec<_>>();
-            let stream = response.stream().map_err(|error| {
-                port_error_from_text(&error.to_string(), self.max_error_message)
-            })?;
-            let body = stream.map(|item| {
-                item.map_err(|error| {
-                    SandboxError::Io {
-                        op: "container fetch".to_string(),
-                        message: error.to_string(),
-                    }
-                    .into()
-                })
-            });
-            let body: BoxByteStream = Box::pin(WasmSendStream(SendWrapper::new(body)));
-            Ok(PortResponse {
-                status,
-                headers,
-                body,
-            })
+            worker_port_response(response, self.max_error_message)
         }))
     }
+}
+
+/// Calls a Durable Object by its sandbox identifier.
+pub struct WorkerServiceBinding {
+    env: SendWrapper<worker::Env>,
+    sandbox_header: &'static str,
+    max_error_message: usize,
+}
+
+impl WorkerServiceBinding {
+    /// Uses the Worker environment and the configured sandbox routing header.
+    #[must_use]
+    pub fn new(env: worker::Env, sandbox_header: &'static str, max_error_message: usize) -> Self {
+        Self {
+            env: SendWrapper::new(env),
+            sandbox_header,
+            max_error_message,
+        }
+    }
+}
+
+impl ServiceBinding for WorkerServiceBinding {
+    fn fetch(
+        &self,
+        binding: &str,
+        name: &SandboxId,
+        mut request: PortRequest,
+    ) -> BoxFuture<'_, Result<PortResponse, PortError>> {
+        request
+            .headers
+            .retain(|(key, _)| !key.eq_ignore_ascii_case(self.sandbox_header));
+        request
+            .headers
+            .push((self.sandbox_header.into(), name.to_string()));
+        let stub = self
+            .env
+            .durable_object(binding)
+            .and_then(|namespace| namespace.get_by_name(name.as_str()));
+        let limit = self.max_error_message;
+        Box::pin(SendWrapper::new(async move {
+            let stub = stub.map_err(|error| port_error_from_text(&error.to_string(), limit))?;
+            let request = worker_port_request("https://sandbox.rpc", request)?;
+            let response = stub
+                .fetch_with_request(request)
+                .await
+                .map_err(|error| port_error_from_text(&error.to_string(), limit))?;
+            worker_port_response(response, limit)
+        }))
+    }
+}
+
+fn worker_port_request(
+    authority: &str,
+    request: PortRequest,
+) -> Result<worker::Request, PortError> {
+    let headers = worker::Headers::new();
+    for (name, value) in request.headers {
+        headers
+            .append(&name, &value)
+            .map_err(|error| PortError::Other(error.to_string()))?;
+    }
+    let mut init = worker::RequestInit::new();
+    init.with_method(worker::Method::from(request.method));
+    init.with_headers(headers);
+    if !request.body.is_empty() {
+        let body = worker::js_sys::Uint8Array::from(request.body.as_slice());
+        init.with_body(Some(JsValue::from(body)));
+    }
+    let path = format!("{authority}/{}", request.path.trim_start_matches('/'));
+    worker::Request::new_with_init(&path, &init)
+        .map_err(|error| PortError::Other(error.to_string()))
+}
+
+fn worker_port_response(
+    mut response: worker::Response,
+    limit: usize,
+) -> Result<PortResponse, PortError> {
+    let status = response.status_code();
+    let headers = response.headers().entries().collect::<Vec<_>>();
+    let stream = response
+        .stream()
+        .map_err(|error| port_error_from_text(&error.to_string(), limit))?;
+    let body = stream.map(|item| {
+        item.map_err(|error| {
+            SandboxError::Io {
+                op: "container fetch".to_string(),
+                message: error.to_string(),
+            }
+            .into()
+        })
+    });
+    let body: BoxByteStream = Box::pin(WasmSendStream(SendWrapper::new(body)));
+    Ok(PortResponse {
+        status,
+        headers,
+        body,
+    })
 }
 
 /// `DoStorage` over the Durable Object's `worker::Storage`.

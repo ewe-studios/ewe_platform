@@ -1,16 +1,16 @@
-# The container image of the demo sandbox.
-#
-# The image runs the static slave, which is process identifier 1 and owns the
-# signal handling. `mise run build` copies the program here before `wrangler`
-# builds the image. It is in `.gitignore`.
-#
-# A third model path needs a model host beside the slave in this image. It
-# waits for issue #1276.
-FROM alpine:3.22
+FROM ubuntu:24.04 AS model
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /model
+RUN curl -fsSL --retry 3 -o model.gguf \
+    https://huggingface.co/unsloth/SmolLM2-135M-Instruct-GGUF/resolve/9e6855bc4be717fca1ef21360a1db4b29d5c559a/SmolLM2-135M-Instruct-Q4_K_M.gguf \
+    && echo 'ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747  model.gguf' | sha256sum -c -
 
-COPY agent_sandbox /usr/local/bin/agent_sandbox
-
-RUN chmod +x /usr/local/bin/agent_sandbox && mkdir -p /workspace
-
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libgomp1 libstdc++6 \
+    && rm -rf /var/lib/apt/lists/* && mkdir -p /workspace
+COPY --chmod=0755 agent_sandbox ai_agentrpc /usr/local/bin/
+COPY guest-services.json agent-serve.json /opt/ewe/
+COPY --from=model /model/model.gguf /opt/ewe/model.gguf
 ENTRYPOINT ["/usr/local/bin/agent_sandbox", "slave"]
 CMD ["--listen", "tcp:0.0.0.0:1024"]

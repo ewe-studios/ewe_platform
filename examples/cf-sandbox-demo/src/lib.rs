@@ -9,6 +9,7 @@
 mod agent;
 mod api;
 mod config;
+mod container_agent;
 mod do_agent;
 mod page;
 mod sandbox;

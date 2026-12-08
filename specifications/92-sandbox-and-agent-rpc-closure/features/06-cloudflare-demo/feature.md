@@ -184,6 +184,12 @@ The container starts the sandbox slave and the manifest-defined native agent ser
 The agent service loads the pinned small instruction model with llama.cpp.
 Restrict Worker calls to the selected sandbox and its declared agent service.
 Use the existing authenticated route and keep model credentials off the page.
+The example uses one shared workspace. Each visitor sees the shared sandbox list.
+The tabs, model choices, and stop-all action belong to that example.
+There are no account or per-user sandbox ownership features.
+A service credential permits only a request to the selected sandbox and its declared service.
+The browser never receives that credential.
+
 Keep the native model listener on loopback. Verify the fixed service route in a deployed container.
 
 ```gherkin

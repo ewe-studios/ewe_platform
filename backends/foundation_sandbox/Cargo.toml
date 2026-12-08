@@ -297,6 +297,8 @@ slave = [
     "foundation_nativeapis/fd",
     "foundation_core/multi",
 ]
+# Allow a native slave to supervise and forward to declared guest services.
+guest-services = ["slave"]
 # The simulation helpers (feature 02).
 testing = []
 # Opt-in for the Cloudflare end-to-end tests that keep two containers in one

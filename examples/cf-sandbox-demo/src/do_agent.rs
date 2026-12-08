@@ -17,6 +17,7 @@ use std::task::{Context, Poll};
 use buffa::Message;
 use foundation_ai::agentic::TextDelivery;
 use foundation_ai_agentrpc::proto::v1 as pb;
+use foundation_sandbox::shared::ids::SandboxId;
 use futures::{Stream, StreamExt};
 use serde_json::json;
 use worker::{Env, Request, Response};
@@ -32,18 +33,27 @@ const UNARY: &str = "application/proto";
 /// The server-stream Connect content type.
 const STREAM: &str = "application/connect+proto";
 
+/// The checked route to one agent runtime.
+#[derive(Clone, Copy)]
+pub enum Target<'a> {
+    /// The in-process agent Durable Object.
+    Object(&'a str),
+    /// The native agent of the selected sandbox.
+    Container(&'a SandboxId),
+}
+
 /// One Connect unary call to the DO agent and its raw reply.
 async fn unary_call(
     env: &Env,
     config: &DemoConfig,
-    do_name: &str,
+    target: Target<'_>,
     procedure: &str,
     message: &impl Message,
 ) -> Result<Vec<u8>, String> {
     let mut response = send(
         env,
         config,
-        do_name,
+        target,
         procedure,
         UNARY,
         message.encode_to_vec(),
@@ -64,11 +74,11 @@ async fn unary_call(
 async fn unary_typed<T: Message>(
     env: &Env,
     config: &DemoConfig,
-    do_name: &str,
+    target: Target<'_>,
     procedure: &str,
     message: &impl Message,
 ) -> Result<T, String> {
-    let bytes = unary_call(env, config, do_name, procedure, message).await?;
+    let bytes = unary_call(env, config, target, procedure, message).await?;
     T::decode_from_slice(&bytes).map_err(|error| format!("the {procedure} reply: {error}"))
 }
 
@@ -79,12 +89,12 @@ async fn unary_typed<T: Message>(
 pub async fn capabilities(
     env: &Env,
     config: &DemoConfig,
-    do_name: &str,
+    target: Target<'_>,
 ) -> Result<serde_json::Value, String> {
     let answer: pb::GetCapabilitiesResponse = unary_typed(
         env,
         config,
-        do_name,
+        target,
         "/ewe.agent_rpc.v1.AgentService/GetCapabilities",
         &pb::GetCapabilitiesRequest::default(),
     )
@@ -114,7 +124,7 @@ pub async fn capabilities(
 pub async fn create(
     env: &Env,
     config: &DemoConfig,
-    do_name: &str,
+    target: Target<'_>,
     instance: &str,
     model: &str,
     delivery: TextDelivery,
@@ -128,7 +138,7 @@ pub async fn create(
     let answer: pb::InstanceInfo = unary_typed(
         env,
         config,
-        do_name,
+        target,
         "/ewe.agent_rpc.v1.AgentService/CreateInstance",
         &request,
     )
@@ -149,7 +159,7 @@ pub async fn create(
 pub async fn chat(
     env: &Env,
     config: &DemoConfig,
-    do_name: &str,
+    target: Target<'_>,
     instance: &str,
     prompt: &str,
 ) -> Result<Response, String> {
@@ -166,7 +176,7 @@ pub async fn chat(
     let response = send(
         env,
         config,
-        do_name,
+        target,
         "/ewe.agent_rpc.v1.AgentService/ChatStream",
         STREAM,
         envelope,
@@ -194,11 +204,17 @@ fn wire_delivery(delivery: TextDelivery) -> buffa::EnumValue<pb::TextDelivery> {
 async fn send(
     env: &Env,
     config: &DemoConfig,
-    do_name: &str,
+    target: Target<'_>,
     procedure: &str,
     content_type: &str,
     body: Vec<u8>,
 ) -> Result<Response, String> {
+    let do_name = match target {
+        Target::Object(name) => name,
+        Target::Container(id) => {
+            return crate::container_agent::send(env, id, procedure, content_type, body).await;
+        }
+    };
     let stub = env
         .durable_object(AGENT_BINDING)
         .map_err(|error| format!("the {AGENT_BINDING} binding: {error}"))?

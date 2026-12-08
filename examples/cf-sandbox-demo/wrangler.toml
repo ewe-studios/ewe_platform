@@ -10,8 +10,7 @@
 #   2. OpenRouter through the agent-rpc catalog. It needs the Worker secret
 #      `OPENROUTER_API_KEY`; set it with `wrangler secret put OPENROUTER_API_KEY`.
 #
-# A third path, an agent-rpc container host that serves a GGUF file, waits for
-# issue #1276.
+#   3. A native model in the selected sandbox container.
 name = "ewe-sandbox-demo"
 main = "build/index.js"
 compatibility_date = "2026-05-12"
@@ -27,6 +26,9 @@ MAX_SANDBOXES = "6"
 # container sleep, so the clean stop removes the record and the index entry
 # before the container sleeps (#1321).
 SANDBOX_IDLE_TIMEOUT_SECONDS = "480"
+SANDBOX_GUEST_SERVICE_MANIFEST = "/opt/ewe/guest-services.json"
+SANDBOX_GUEST_SERVICE_LABEL = "model_path"
+SANDBOX_GUEST_SERVICE_VALUE = "local-gguf"
 # The time limit of one command.
 EXEC_TIMEOUT_MS = "60000"
 # The largest file that the demo writes or reads.
