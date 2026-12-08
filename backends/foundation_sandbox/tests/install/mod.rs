@@ -14,9 +14,29 @@ fn install_help_lists_local_and_remote_checks() {
         Err(error) => error,
     };
     assert_eq!(error.kind(), ErrorKind::DisplayHelp);
-    for flag in ["--driver", "--check", "--demo", "--connect", "--token-file"] {
+    assert!(error
+        .to_string()
+        .contains("AMD64 Ubuntu Firecracker build tools"));
+    for flag in [
+        "--driver",
+        "--check",
+        "--build-tools",
+        "--connect",
+        "--token-file",
+    ] {
         assert!(error.to_string().contains(flag), "missing {flag}");
     }
+}
+
+#[test]
+fn install_accepts_build_tools_and_rejects_the_old_flag() {
+    let parsed = Command::try_parse_from(["install", "--driver", "firecracker", "--build-tools"])
+        .expect("the build tools flag parses");
+    assert!(parsed.install.build_tools);
+    let error = Command::try_parse_from(["install", "--demo"])
+        .err()
+        .expect("the old flag is rejected");
+    assert_eq!(error.kind(), ErrorKind::UnknownArgument);
 }
 
 #[test]
@@ -30,7 +50,12 @@ fn install_accepts_both_libkrun_spellings() {
 
 #[test]
 fn install_rejects_remote_and_local_package_selection() {
-    let args = ["install", "--connect", "tcp:localhost:5000", "--demo"];
+    let args = [
+        "install",
+        "--connect",
+        "tcp:localhost:5000",
+        "--build-tools",
+    ];
     let error = match Command::try_parse_from(args) {
         Ok(_) => panic!("the local and remote choices must conflict"),
         Err(error) => error,
@@ -68,7 +93,7 @@ fn registered_and_typed_install_share_the_failure_status() {
         InstallArgs {
             driver: None,
             check: false,
-            demo: false,
+            build_tools: false,
             remote: ConnectArgs {
                 connect: Some("bad-address".to_string()),
                 token_file: None,
@@ -106,7 +131,7 @@ fn typed_install_uses_host_cancellation() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
-fn native_installer_rejects_demo_with_libkrun() {
+fn native_installer_rejects_build_tools_with_libkrun() {
     use foundation_context::Ctx;
     use foundation_sandbox::native::install::{run, InstallDriver, InstallRequest, LocalInstall};
     use foundation_tasks::TaskContext;
@@ -115,11 +140,11 @@ fn native_installer_rejects_demo_with_libkrun() {
     let request = InstallRequest::Local(LocalInstall {
         driver: Some(InstallDriver::Krun),
         check: true,
-        demo: true,
+        build_tools: true,
     });
     let error = futures::executor::block_on(run(&task, request))
         .expect_err("the unsupported driver combination fails before acquiring tools");
     assert!(error
         .to_string()
-        .contains("the Firecracker example builds on x86-64 Linux"));
+        .contains("Firecracker build tools require AMD64 Linux"));
 }

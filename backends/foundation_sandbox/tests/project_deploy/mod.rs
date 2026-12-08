@@ -6,9 +6,9 @@ use async_trait::async_trait;
 use foundation_context::Ctx;
 use foundation_sandbox::project_deploy::{
     DeploymentCredentials, DeploymentDefinition, DeploymentKey, DeploymentRegistry,
-    DeploymentUpdate, PartialProviderResources, ProjectDeploymentError, ProjectDeploymentProvider,
-    ProjectDeploymentService, ProviderFailure, ProviderResources, RegistryError,
-    VerifiedDeployment,
+    DeploymentUpdate, DurableObjectLocationHint, PartialProviderResources, ProjectDeploymentError,
+    ProjectDeploymentProvider, ProjectDeploymentService, ProviderFailure, ProviderResources,
+    RegistryError, VerifiedDeployment,
 };
 use foundation_sandbox::shared::Secret;
 
@@ -91,7 +91,29 @@ fn definition(name: &str) -> DeploymentDefinition {
         worker_name: format!("project-{name}"),
         container_name: format!("application-{name}"),
         plan_ref: "deploy/plan.toml".to_string(),
+        durable_object_location_hint: (name == "preview")
+            .then_some(DurableObjectLocationHint::ApacSe),
     }
+}
+
+#[test]
+fn validates_documented_location_hints() {
+    for code in [
+        "wnam", "enam", "sam", "weur", "eeur", "apac", "apac-ne", "apac-se", "oc", "afr", "me",
+    ] {
+        let hint = code.parse::<DurableObjectLocationHint>().unwrap();
+        assert_eq!(hint.as_str(), code);
+        assert_eq!(serde_json::to_value(hint).unwrap(), code);
+    }
+    assert!(matches!(
+        "unsupported".parse::<DurableObjectLocationHint>(),
+        Err(RegistryError::InvalidDefinition {
+            field: "durable_object_location_hint"
+        })
+    ));
+    let mut document = serde_json::to_value(definition("preview")).unwrap();
+    document["durable_object_location_hint"] = serde_json::json!("unsupported");
+    assert!(serde_json::from_value::<DeploymentDefinition>(document).is_err());
 }
 
 async fn registry_contract(ctx: &Ctx, registry: &dyn DeploymentRegistry) {
@@ -111,6 +133,10 @@ async fn registry_contract(ctx: &Ctx, registry: &dyn DeploymentRegistry) {
         let registered = service.register(definition(name)).await.unwrap();
         assert_eq!(registered.revision, 1);
         assert!(registered.confirmed.is_none());
+        assert_eq!(
+            registry.read(&key(name)).await.unwrap().definition,
+            definition(name)
+        );
     }
     assert_eq!(provider.calls.load(Ordering::SeqCst), 0);
     assert_eq!(

@@ -402,7 +402,11 @@ async fn forward(
     body: &[u8],
     sandbox_id: Option<&SandboxId>,
 ) -> worker::Result<Response> {
-    let stub = env.durable_object(binding)?.get_by_name(name)?;
+    let stub = if binding == SANDBOX_BINDING {
+        foundation_sandbox::cloudflare::sandbox_object_stub(env, binding, name)?
+    } else {
+        env.durable_object(binding)?.get_by_name(name)?
+    };
     let headers = request.headers().clone();
     if let Some(id) = sandbox_id {
         headers.set(SANDBOX_ID_HEADER, id.as_str())?;

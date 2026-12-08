@@ -109,6 +109,27 @@ On macOS, install and verify the native libkrun runtime and the signed host exec
 On Windows, check the selected supported runtime or configured Linux host. Report any missing execution host and the next setup step.
 Use the existing installer and artifact code where it meets these requirements.
 
+### Firecracker build tools
+
+Status: owner-approved.
+
+Use `agent_sandbox install --driver firecracker --build-tools` on AMD64 Ubuntu.
+This option selects the existing build tool packages for a Firecracker kernel and guest file system.
+The rename replaces the previous option. It preserves package selection and host checks.
+
+```gherkin
+Scenario: An operator selects the Firecracker build tools
+  Given an AMD64 Ubuntu Firecracker host
+  When the operator passes --build-tools to install
+  Then the installer selects the existing build tool packages
+  And install help identifies AMD64 Ubuntu Firecracker build tools
+
+Scenario: A remote host check does not install local build tools
+  When the operator passes --build-tools with --connect
+  Then the installer rejects the argument combination
+```
+
+
 ## Acceptance scenarios
 
 - Given a Linux host with KVM, when the operator installs and runs the demo, then two Firecracker guests serve distinct replies.

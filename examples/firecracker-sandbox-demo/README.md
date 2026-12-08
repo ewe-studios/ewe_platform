@@ -70,6 +70,9 @@ Use this source recipe for development or CI. To build the full bundle from sour
 run `examples/firecracker-sandbox-demo/build.sh --source "$artifact_dir"` after
 setting up the compiler and Linux build tools.
 
+If the AMD64 Ubuntu build host already has the updated command and Rust toolchain,
+run `agent_sandbox install --driver firecracker --build-tools` to select its build tools.
+
 Run these commands from the repository root on x86-64 Linux.
 Install the pinned Rust toolchain and the Protocol Buffers compiler (`protoc`) on this build machine.
 The [Connect build script](../../backends/foundation_connectrpc/build.rs) always uses the compiler

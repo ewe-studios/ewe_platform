@@ -1,6 +1,5 @@
 //! Start declared services with the slave's process runner and reaper.
 
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,7 +9,6 @@ use foundation_core::valtron::{self, from_future, timer::sleep_for};
 use futures::StreamExt as _;
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::HostFs;
 use crate::shared::ids::ExecId;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{ExecEventKind, ExecRequest};
@@ -32,22 +30,12 @@ pub(crate) struct GuestServices {
 }
 
 impl GuestServices {
-    pub(crate) fn load(
-        fs: &dyn HostFs,
-        path: &Path,
+    pub(crate) fn from_manifest(
+        bytes: &[u8],
         credential: Secret,
         limits: SandboxLimits,
     ) -> SandboxResult<Self> {
-        let max_manifest_bytes = limits.max_message_bytes;
-        if fs.file_size(path)? > max_manifest_bytes as u64 {
-            return Err(SandboxError::ArtifactTooLarge {
-                limit: max_manifest_bytes as u64,
-                message: "the guest service manifest exceeds the configured size".into(),
-            }
-            .into());
-        }
-        let bytes = fs.read(path, max_manifest_bytes)?;
-        let text = std::str::from_utf8(&bytes).map_err(|error| SandboxError::InvalidSpec {
+        let text = std::str::from_utf8(bytes).map_err(|error| SandboxError::InvalidSpec {
             field: "guest service manifest".into(),
             reason: error.to_string(),
         })?;

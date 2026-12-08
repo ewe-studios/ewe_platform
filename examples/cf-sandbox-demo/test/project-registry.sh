@@ -54,7 +54,8 @@ cp "$root/src/tasks/deploy.rs" "$root/task-copy"
 cmp "$root/task-copy" "$root/src/tasks/deploy.rs"
 
 "$sandbox" deploy project register preview "${registry[@]}" \
-    --account-id "$CLOUDFLARE_ACCOUNT_ID" --worker "$preview" --container "$preview" >/dev/null
+    --account-id "$CLOUDFLARE_ACCOUNT_ID" --worker "$preview" --container "$preview" \
+    --durable-object-location-hint apac-se >/dev/null
 "$sandbox" deploy project register production "${registry[@]}" \
     --account-id "$CLOUDFLARE_ACCOUNT_ID" --worker "$production" --container "$production" >/dev/null
 records="$root/deploy/cf/sandboxes"
@@ -62,6 +63,8 @@ test -s "$records/preview/deployment.toml"
 test -s "$records/production/deployment.toml"
 test ! -e "$records/preview/state.toml"
 test ! -e "$records/production/state.toml"
+grep -q '^durable_object_location_hint = "apac-se"$' "$records/preview/deployment.toml"
+! grep -q '^durable_object_location_hint' "$records/production/deployment.toml"
 "$sandbox" deploy project list "${registry[@]}" |
     python3 -c 'import json, sys; assert {row["definition"]["key"]["name"] for row in json.load(sys.stdin)} == {"preview", "production"}'
 
@@ -81,12 +84,20 @@ fi
 "${task[@]}" tasks deploy --help
 
 deploy() {
-    "${task[@]}" tasks deploy "$1" --project-root "$root" --worker-main "$bundle" \
-        --guest-image "$EWE_DEMO_GUEST_IMAGE" --token-file "$root/$1.token"
+    local name=$1
+    shift
+    "${task[@]}" tasks deploy "$name" --project-root "$root" --worker-main "$bundle" \
+        --guest-image "$EWE_DEMO_GUEST_IMAGE" --token-file "$root/$name.token" "$@"
 }
+if deploy preview --durable-object-location-hint unsupported >"$root/invalid" 2>&1; then
+    echo "The task accepted an unsupported Durable Object location." >&2
+    exit 1
+fi
+grep -q durable_object_location_hint "$root/invalid"
+test ! -e "$records/preview/state.toml"
 
 preview_started=1
-deploy preview
+deploy preview --durable-object-location-hint apac-se
 preview_address="$("$sandbox" deploy project address preview "${registry[@]}")"
 [[ "$preview_address" = https://"$preview".*.workers.dev ]]
 production_started=1
@@ -105,7 +116,7 @@ production_list="$("$sandbox" list "${production_args[@]}")"
 
 cp "$records/production/state.toml" "$root/production-state"
 cp "$records/production/deployment.toml" "$root/production-definition"
-"$sandbox" deploy project update preview "${registry[@]}" --revision 2 --plan-ref src/tasks/deploy.rs#verified >/dev/null
+"$sandbox" deploy project update preview "${registry[@]}" --revision 2 --plan-ref src/tasks/deploy.rs#verified --durable-object-location-hint apac-se >/dev/null
 deploy preview
 cmp "$records/production/state.toml" "$root/production-state"
 cmp "$records/production/deployment.toml" "$root/production-definition"

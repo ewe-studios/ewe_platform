@@ -95,6 +95,80 @@ fn validate_name(name: &str, field: &'static str) -> Result<(), RegistryError> {
     Ok(())
 }
 
+/// The Worker binding that holds the location hint for new sandbox objects.
+pub const DURABLE_OBJECT_LOCATION_HINT_BINDING: &str = "SANDBOX_DURABLE_OBJECT_LOCATION_HINT";
+
+/// A best-effort Cloudflare location for a new Durable Object.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DurableObjectLocationHint {
+    /// Cloudflare location code `wnam`.
+    Wnam,
+    /// Cloudflare location code `enam`.
+    Enam,
+    /// Cloudflare location code `sam`.
+    Sam,
+    /// Cloudflare location code `weur`.
+    Weur,
+    /// Cloudflare location code `eeur`.
+    Eeur,
+    /// Cloudflare location code `apac`.
+    Apac,
+    /// Cloudflare location code `apac-ne`.
+    ApacNe,
+    /// Cloudflare location code `apac-se`.
+    ApacSe,
+    /// Cloudflare location code `oc`.
+    Oc,
+    /// Cloudflare location code `afr`.
+    Afr,
+    /// Cloudflare location code `me`.
+    Me,
+}
+
+impl DurableObjectLocationHint {
+    /// Return the Cloudflare location code.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Wnam => "wnam",
+            Self::Enam => "enam",
+            Self::Sam => "sam",
+            Self::Weur => "weur",
+            Self::Eeur => "eeur",
+            Self::Apac => "apac",
+            Self::ApacNe => "apac-ne",
+            Self::ApacSe => "apac-se",
+            Self::Oc => "oc",
+            Self::Afr => "afr",
+            Self::Me => "me",
+        }
+    }
+}
+
+impl std::str::FromStr for DurableObjectLocationHint {
+    type Err = RegistryError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "wnam" => Ok(Self::Wnam),
+            "enam" => Ok(Self::Enam),
+            "sam" => Ok(Self::Sam),
+            "weur" => Ok(Self::Weur),
+            "eeur" => Ok(Self::Eeur),
+            "apac" => Ok(Self::Apac),
+            "apac-ne" => Ok(Self::ApacNe),
+            "apac-se" => Ok(Self::ApacSe),
+            "oc" => Ok(Self::Oc),
+            "afr" => Ok(Self::Afr),
+            "me" => Ok(Self::Me),
+            _ => Err(RegistryError::InvalidDefinition {
+                field: "durable_object_location_hint",
+            }),
+        }
+    }
+}
+
 /// The owner's intent for a named deployment. This record holds no secrets.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct DeploymentDefinition {
@@ -108,6 +182,9 @@ pub struct DeploymentDefinition {
     pub container_name: String,
     /// The caller's reference to the project plan.
     pub plan_ref: String,
+    /// Optional placement hint for new sandbox Durable Objects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub durable_object_location_hint: Option<DurableObjectLocationHint>,
 }
 
 impl DeploymentDefinition {
