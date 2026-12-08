@@ -1,0 +1,62 @@
+name: Build generic Cloudflare workload contexts
+on: [push]
+permissions:
+  contents: read
+concurrency:
+  group: sandbox-ext4-guide-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prepare Firecracker host
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq debootstrap ubuntu-keyring e2fsprogs protobuf-compiler
+          sudo chmod a+rw /dev/kvm
+          if [ ! -e /dev/net/tun ]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod a+rw /dev/net/tun
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo sysctl -w kernel.unprivileged_userns_clone=1
+      - name: Build and run the guide guest
+        shell: bash
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --locked -p foundation_sandbox --profile uat --features cli,images,installer --bin agent_sandbox
+          RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" cargo build --locked -p foundation_sandbox \
+            --target x86_64-unknown-linux-musl --profile agent --no-default-features --features cli,slave --bin agent_sandbox
+          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
+          root="$RUNNER_TEMP/guide-home"
+          mkdir -p "$root/.local/bin"
+          export HOME="$root" SHELL=/bin/bash
+          export PATH="$HOME/.local/bin:$PATH"
+          install -m 0755 "$target/uat/agent_sandbox" "$HOME/.local/bin/agent_sandbox"
+          export EWE_SANDBOX_SLAVE="$target/x86_64-unknown-linux-musl/agent/agent_sandbox"
+          build=$(mktemp -d /tmp/ewe-image-guide.XXXXXX)
+          trap 'sudo rm -rf -- "$build"' EXIT
+          export EWE_SANDBOX_CACHE_DIR="$build/cache"
+          export EWE_SANDBOX_STATE_DIR="$build/state"
+          export EWE_SANDBOX_DRIVERS=firecracker
+          agent_sandbox install --driver firecracker
+          cli=$(command -v agent_sandbox)
+          sudo debootstrap --variant=minbase --include=ca-certificates \
+            --keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg \
+            noble "$build/root" https://archive.ubuntu.com/ubuntu/
+          sudo env EWE_SANDBOX_CACHE_DIR="$EWE_SANDBOX_CACHE_DIR" "$cli" \
+            image create --from-dir "$build/root" --size-mib 512 --tag guide-base
+          sudo chown -R "$(id -u):$(id -g)" "$EWE_SANDBOX_CACHE_DIR"
+          examples/cf-sandbox-project/build-context.sh "$build/workloads"
+          cmp "$build/workloads/greeting/container/workload" examples/cf-sandbox-project/workloads/greeting/program
+          cmp "$build/workloads/report/container/workload" examples/cf-sandbox-project/workloads/report/program
+          mkdir "$RUNNER_TEMP/generic-contexts"
+          tar -C "$build/workloads" -czf "$RUNNER_TEMP/generic-contexts/workloads.tar.gz" greeting/container report/container
+          (cd "$RUNNER_TEMP/generic-contexts" && sha256sum workloads.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: generic-cloudflare-contexts
+          path: ${{ runner.temp }}/generic-contexts/
