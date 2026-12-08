@@ -1,0 +1,19 @@
+name: Check the sandbox project registry
+on: [push]
+concurrency:
+  group: sandbox-project-registry-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - run: cargo check --locked -p foundation_sandbox --all-targets --no-default-features --features deployment-registry-files,deployment-registry-db-tests,deploy-cloudflare
+      - run: cargo test --locked -p foundation_sandbox --no-default-features --features deployment-registry-files,deployment-registry-db-tests,deploy-cloudflare --test mod project_deploy
+      - run: |
+          rustup target add wasm32-unknown-unknown
+          cargo check --locked -p foundation_sandbox --target wasm32-unknown-unknown --no-default-features --features deployment-registry-do-sql

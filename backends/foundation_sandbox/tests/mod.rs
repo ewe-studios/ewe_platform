@@ -6,6 +6,15 @@ mod pool;
 
 mod contract;
 
+#[cfg(all(
+    not(target_family = "wasm"),
+    any(
+        feature = "deployment-registry-files",
+        feature = "deployment-registry-db-tests"
+    )
+))]
+mod project_deploy;
+
 #[cfg(all(feature = "deploy-cloudflare", not(target_family = "wasm")))]
 mod deploy;
 

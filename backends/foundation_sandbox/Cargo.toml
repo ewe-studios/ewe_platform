@@ -10,6 +10,7 @@ description = "One core library that starts sandboxes and runs commands in them:
 keywords = ["sandbox", "firecracker", "cloudflare", "rpc", "foundation"]
 
 [dependencies]
+foundation_db = { workspace = true, optional = true }
 # The injected side effects (`Ctx`: clock, config, entropy and the `Env` entry).
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The valtron stream traits and the executor bridges this crate names in its
@@ -273,6 +274,12 @@ firecracker_vm = []
 firecracker_vsock = []
 # The libkrun driver (feature 09). Native Unix only.
 libkrun = []
+# Named deployment storage and native project tasks.
+deployment-registry-files = ["dep:foundation_nativeapis", "foundation_nativeapis/vfs-native", "dep:toml"]
+deployment-registry-db = ["dep:foundation_db"]
+deployment-registry-db-tests = ["deployment-registry-db", "foundation_db/turso"]
+deployment-registry-do-sql = ["deployment-registry-db", "foundation_db/do-sql", "dep:worker"]
+
 # Cloudflare deployment is a native host tool.
 deploy-cloudflare = ["control", "dep:foundation_deployment_cloudflare", "docker", "foundation_netio/ssl"]
 
