@@ -490,19 +490,24 @@ fn authorized(state: &State, request: &RecordedRequest) -> bool {
 
 /// The 401 answer with the challenge of this server.
 fn challenge_answer(state: &State, _request: &RecordedRequest) -> Answer {
-    let challenge = match &state.challenge {
-        Challenge::Bearer { .. } | Challenge::None => format!(
-            "Bearer realm=\"{}/token\",service=\"the test registry\",scope=\"repository:test/image:pull\"",
-            state.realm_base()
-        ),
-        Challenge::Basic { .. } => "Basic realm=\"the test registry\"".to_string(),
+    let basic = (
+        "WWW-Authenticate",
+        "Basic realm=\"the test registry\"".to_string(),
+    );
+    let headers = match &state.challenge {
+        Challenge::Bearer { .. } | Challenge::None => vec![
+            basic,
+            (
+                "WWW-Authenticate",
+                format!(
+                    "Bearer realm=\"{}/token\",service=\"test, registry\",scope=\"repository:test/image:pull\"",
+                    state.realm_base()
+                ),
+            ),
+        ],
+        Challenge::Basic { .. } => vec![basic],
     };
-    (
-        401,
-        "Unauthorized",
-        vec![("WWW-Authenticate", challenge)],
-        text_body("no token"),
-    )
+    (401, "Unauthorized", headers, text_body("no token"))
 }
 
 impl State {
