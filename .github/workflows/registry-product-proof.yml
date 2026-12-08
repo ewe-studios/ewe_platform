@@ -1,0 +1,58 @@
+name: Verify the exact project deployment registry
+on: [push]
+concurrency:
+  group: sandbox-project-registry-product-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          fetch-depth: 2
+      - run: |
+          git checkout --detach HEAD^
+          git log -1 --format=%H
+          test -z "$(git status --porcelain)"
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - run: |
+          cargo fmt -p foundation_sandbox -p foundation_deployment_cloudflare -p foundation_nativeapis --check
+          cargo check --locked -p foundation_sandbox --all-targets --no-default-features --features deployment-registry-db-tests,deploy-cloudflare-cli
+          cargo test --locked -p foundation_sandbox --no-default-features --features deployment-registry-db-tests,deploy-cloudflare-cli --test mod project_deploy
+          cargo test --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --test mod deploy::
+      - run: |
+          rustup target add wasm32-unknown-unknown
+          cargo check --locked -p foundation_sandbox --target wasm32-unknown-unknown --no-default-features --features deployment-registry-do-sql
+  task:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          fetch-depth: 2
+      - run: |
+          git checkout --detach HEAD^
+          git log -1 --format=%H
+          test -z "$(git status --porcelain)"
+      - run: brew install protobuf
+      - run: |
+          cargo check --locked -p foundation_sandbox --all-targets --no-default-features --features deployment-registry-db-tests,deploy-cloudflare-cli
+          cargo test --locked -p foundation_sandbox --no-default-features --features deployment-registry-db-tests,deploy-cloudflare-cli --test mod project_deploy
+          cargo build --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --bin agent_sandbox
+          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
+          generated="$RUNNER_TEMP/project-registry-generated"
+          mkdir -p "$generated"
+          "$target/debug/agent_sandbox" deploy project --help
+          "$target/debug/agent_sandbox" deploy project setup --project registry-proof --project-root "$generated" --platform-root "$PWD"
+          CARGO_TARGET_DIR="$target" cargo run --manifest-path "$generated/Cargo.toml" -- tasks deploy --help
+          mkdir -p "$RUNNER_TEMP/registry-proof"
+          tar -C "$target/debug" -cf "$RUNNER_TEMP/registry-proof/native.tar" agent_sandbox registry-proof
+          cd "$RUNNER_TEMP/registry-proof"
+          shasum -a 256 native.tar > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sandbox-registry-project-task
+          path: ${{ runner.temp }}/registry-proof/*
