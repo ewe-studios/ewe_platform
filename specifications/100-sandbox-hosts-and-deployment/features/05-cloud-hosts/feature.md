@@ -18,7 +18,9 @@ Cloudflare can own its own control plane and manage its own slaves through its D
 For a Worker target, the Sandboxfile selects a Worker-compatible base or module bundle.
 The provider validates modules, entry point, and bindings against the project deployment plan.
 For a container target, the Sandboxfile selects a container-compatible base and the existing plan supplies its container binding.
-Proposed selector: `FROM cloudflare/wrangler:<exact-version>`. ADD stages the declared project files.
+The native selector is `FROM ewe/Cloudflare:<crate-version>`. Pin the foundation_deployment_cloudflare version.
+Use the native Worker build and direct publication path for a supported Rust Worker.
+The Wrangler selector is `FROM Cloudflare/wrangler:<wrangler-version>`. ADD stages the declared project files.
 Wrangler reads the staged project configuration to find the entry module, compatibility date, and module rules.
 Use Wrangler bundling through its dry-run output. Keep the target endpoint and deployment credentials outside the build.
 Define a prepared-module input for the Rust deployer before using this path to publish a bundle.
@@ -60,4 +62,12 @@ Scenario: Preserve an imported WebAssembly module
   When the developer deploys the project with the same recipe
   Then the endpoint returns a value computed by that function
   And the existing control plane still serves other sandboxes
+```
+
+```gherkin
+Scenario: Publish a Rust Worker through the Ewe selector
+  Given the recipe selects a supported foundation_deployment_cloudflare version
+  When the developer deploys the Rust Worker project to edge
+  Then the native path builds its modules and publishes through the Rust deployer
+  And the returned endpoint answers the expected request without invoking Wrangler
 ```

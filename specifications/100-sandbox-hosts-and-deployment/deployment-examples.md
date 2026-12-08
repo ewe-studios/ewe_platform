@@ -31,10 +31,22 @@ A virtual machine driver validates the architecture and kernel format.
 A plain container driver rejects this request before upload.
 A prebuilt disk and kernel retain the originating recipe and digests.
 
-## Deploy a Worker
+## Deploy a Rust Worker with the Ewe toolchain
 
 ```dockerfile
-FROM cloudflare/wrangler:<exact-version>
+FROM ewe/Cloudflare:0.2.5
+ADD Cargo.toml ./Cargo.toml
+ADD Cargo.lock ./Cargo.lock
+ADD src ./src
+```
+
+This example assumes a self-contained Rust Worker crate. Add any required workspace files for a workspace crate.
+The version selects the supported foundation_deployment_cloudflare crate version. The native path prepares the Worker modules and publishes through the Rust deployer.
+
+## Deploy a Worker with Wrangler
+
+```dockerfile
+FROM Cloudflare/wrangler:<wrangler-version>
 ADD wrangler.toml ./wrangler.toml
 ADD src ./src
 ```
