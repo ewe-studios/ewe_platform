@@ -17,18 +17,23 @@ task-01
 - Removed the superseded checklist contract and its review receipt.
 - Registered acceptance source, package, and target through feature metadata in the verification checks.
 - Recorded the story order for shared hello, server-backed greeting, and the server-backed image gallery.
+- Added a first-person context, concrete examples, and ordered events grouped by activity to each story.
+- Moved Gherkin scenarios into feature records. Each story links to its feature.
 
 ## Next
 
 - Continue reviewing target conditions and trace the desktop entry points.
 - Map direct GPUI coverage on macOS, Linux, and Windows.
-- Agree on feature scenarios and the executable acceptance source for each story.
+- Confirm negative examples for hello and the gallery with the owner. Confirm the gallery rules for the first and last images.
+- Discuss the evidence for each story with the owner before recording research findings.
+- Register each feature's Rust acceptance source, Cargo package, and test target. Map each scenario to its test.
 - Obtain an independent syntax review when the feature documents and acceptance sources are ready.
 - Run the registered Rust acceptance tests after implementation.
 
 ## Blockers
 
-The stories have no feature records or executable acceptance evidence yet.
+The three stories have feature records. They still need registered Rust acceptance tests and consumer demonstrations.
+This review does not record owner approval or a specification lock.
 
 ## Last check report
 
@@ -39,6 +44,9 @@ It rejects review findings for Python in an executable specification, Rust code 
 The combined lock and handoff command fails when the syntax report is missing.
 The current stories do not have a syntax review receipt or executable acceptance results.
 
-Scenario parity reports missing feature documents for each new story.
+The documentation check passed for 24 files with zero problems.
+A text review found the examples and ordered events in the stories and Gherkin in their feature records.
+The story prose and Gherkin contain no references to markup, the desktop toolkit, or technical routes.
+Scenario parity returned status 1 for each story because the feature lacks acceptance source, package, and target registration.
 A Rust test fixture passed with a matching registration.
 The same check rejected a wrong target, partial registration, missing source, and zero tests.

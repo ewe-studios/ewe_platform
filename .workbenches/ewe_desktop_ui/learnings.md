@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | 01 | Scenario parity accepted Python in a Rust workbench | Specification checks | 2026-12-08 |
 | 02 | Fixed acceptance paths became stale | Specification checks | 2026-12-08 |
+| 03 | Story structure and executable evidence need separate checks | Story review | 2026-12-08 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -26,3 +27,12 @@ The previous checks named specific Rust files. Removing the checklist draft left
 Feature metadata now identifies the Rust source, Cargo package, and integration test target.
 Scenario parity checks the registration and runs the target.
 A story without feature documents has no scenario parity result.
+
+## 03. Story structure and executable evidence need separate checks
+
+The story records describe the person's situation and the events in each example.
+The feature records describe the same observable results with Gherkin scenarios.
+The documentation check verifies links and code fences. A text review verifies where the examples and scenarios appear.
+
+Scenario parity stops at missing acceptance registration for all three features.
+The records still need Rust test mappings and results. The demonstrations still need observations from the rendering targets.
