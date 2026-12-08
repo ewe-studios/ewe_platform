@@ -1,82 +1,61 @@
 # Render hello
 
-## Product goals
+## Context
+
+I am writing an application. I want to use one view in a desktop window, in a browser, and on iOS.
+
+## Product goal
 
 [Share user interfaces across platforms](../../GOAL.md#what-we-want).
 
-## Context
-
-Hypertext Markup Language (HTML) describes the shared view.
-GPUI is Zed's Rust user interface framework. It displays the view in a native desktop window.
-
 ## Owner's outcome
 
-As an application author, I want the same HTML view to show `hello` on desktop, web, and iOS.
+I write the view once and see `hello` on all three targets.
 
 ## Start
 
-The application has one HTML view with the visible text `hello`.
-
-## Behaviours
-
-- `foundation_ui_native` renders the view in a real GPUI desktop window.
-- The web and iOS renderers show the same view.
+I have an application with one shared view that contains the text `hello`.
 
 ## Examples
 
-### Example - Open the same view on each target
+### Open the same view on each target
 
-I write an HTML view that says `hello`. I open it in a desktop window, on the web, and on iOS. I see `hello` each time.
+I write a view that says `hello`. I open my application on desktop and see `hello` in its window. I then open the same view in a browser and on iOS. I see `hello` each time.
 
-#### Narratives
+#### Write my view
 
-1. I define the HTML view with the text `hello`.
+1. I write one view that says `hello`.
+
+#### Open my application
+
 2. I open the desktop application and see `hello` in its window.
-3. I open the same view on the web and see `hello`.
+3. I open the same view in a browser and see `hello`.
 4. I open the same view on iOS and see `hello`.
 
-#### Activities
+## Behaviours
 
-- Define the shared view.
-- Open the view and read its text on each target.
+- My desktop application opens a native window and shows `hello`.
+- My browser and iOS applications show `hello` from the same view.
 
 ## Entities and aggregates
 
-The shared view contains the HTML and its text. Each target displays that view in its own application surface.
-
-## Acceptance scenarios
-
-```gherkin
-Feature: Render hello
-
-  Scenario: Open the shared view in a real desktop window
-    Given an HTML view with the text "hello"
-    When foundation_ui_native opens the view on desktop
-    Then a real GPUI window displays "hello"
-
-  Scenario Outline: Open the same view on web and iOS
-    Given the same HTML view used by the desktop application
-    When I open the view on <target>
-    Then the view displays "hello"
-
-    Examples:
-      | target |
-      | web    |
-      | iOS    |
-```
+My shared view contains the text I want to show. Each application displays that view on its own screen.
 
 ## End
 
-The user sees `hello` on each of the three targets.
+I see `hello` on all three targets.
+
+## Features
+
+- [Display shared text](features/01-display-shared-text.md)
 
 ## Checks
 
 | Order | Check | Trigger | Purpose |
 | --- | --- | --- | --- |
 | 01 | Framework tests | after-feature | Exercise the shared view through the public renderer interfaces. |
-| 02 | Consumer demonstration | after-story | Open the same view in a real GPUI window, on the web, and on iOS. |
+| 02 | Consumer demonstration | after-story | Open the same view in a native desktop window, in a browser, and on iOS. |
 
 ## Authority and boundaries
 
-The framework crates own the renderer tests in their `tests/` directories. A separate consumer example shows how to open the shared view.
-The target checks are pending.
+The framework crates own the renderer tests. A separate consumer example shows how I open the shared view.
