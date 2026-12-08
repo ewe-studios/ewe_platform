@@ -270,6 +270,36 @@ impl Inner {
             .insert(record.id.clone(), record);
     }
 
+    /// Insert a fresh named host record without replacing another route.
+    pub(crate) fn insert_new(&self, record: Arc<SandboxRecord>) -> SandboxResult<()> {
+        if record.driver != crate::shared::ids::DriverId::Host {
+            self.insert(record);
+            return Ok(());
+        }
+        let name = record.spec.host_slave_name()?;
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if entries.contains_key(&record.id)
+            || entries.values().any(|existing| {
+                existing.driver == crate::shared::ids::DriverId::Host
+                    && existing.spec.host_slave_name().ok().as_ref() == Some(&name)
+            })
+        {
+            return Err(SandboxError::InvalidSpec {
+                field: "name".to_string(),
+                reason: format!("a host slave already uses {name}"),
+            }
+            .into());
+        }
+        if entries.len() >= self.config.max_sandboxes {
+            return Err(SandboxError::TooManySessions.into());
+        }
+        entries.insert(record.id.clone(), record);
+        Ok(())
+    }
+
     /// The record of one sandbox.
     pub fn record(&self, id: &SandboxId) -> Option<Arc<SandboxRecord>> {
         self.entries
@@ -761,6 +791,73 @@ impl SandboxManager {
     }
 }
 
+/// Check the name again before using a registered endpoint.
+async fn prepare_external_slave(
+    record: &SandboxRecord,
+    client: &crate::shared::control::SlaveClient,
+) -> SandboxResult<crate::shared::rpc::messages::SlaveInfo> {
+    use crate::shared::spec::{RootMode, RootSetup, RootSource};
+    let timeout = record.spec.limits.rpc_timeout;
+    let mut info = client.info(timeout).await?;
+    if info.name.as_ref() != Some(&record.spec.host_slave_name()?) {
+        return Err(SandboxError::Unauthorized.into());
+    }
+    if !info.prepared {
+        client
+            .prepare(
+                PrepareRequest {
+                    root: RootSetup {
+                        source: RootSource::Plain,
+                        mode: RootMode::Overlay,
+                    },
+                    workdir: "/".to_string(),
+                    env: Vec::new(),
+                    mounts: Vec::new(),
+                    dns: Vec::new(),
+                    limits: crate::shared::control::create::slave_limits(&record.spec.limits),
+                },
+                timeout,
+            )
+            .await?;
+        info.prepared = true;
+    }
+    Ok(info)
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl SandboxManager {
+    pub(crate) async fn register_host_slave(
+        &self,
+        name: crate::shared::ids::SlaveName,
+        client: Arc<crate::shared::control::SlaveClient>,
+    ) -> SandboxResult<crate::shared::control::SandboxHandle> {
+        let mut spec = SandboxSpec::named_host(name);
+        spec.limits = client.limits().clone();
+        let id = SandboxId::generate(&self.inner.ctx);
+        let mut record = SandboxRecord::new(
+            id.clone(),
+            crate::shared::ids::DriverId::Host,
+            spec,
+            created_unix_ms(&self.inner.ctx),
+            None,
+        );
+        record.external_slave = true;
+        let info = prepare_external_slave(&record, &client).await?;
+        {
+            let mut state = record
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            state.state = SandboxState::Ready;
+            state.client = Some(client);
+            state.slave = Some(info);
+        }
+        let record = Arc::new(record);
+        self.inner.insert_new(Arc::clone(&record))?;
+        Ok(handle_record(&self.inner, record))
+    }
+}
+
 impl Drop for SandboxManager {
     fn drop(&mut self) {
         if self.inner.config.on_drop != DropPolicy::KillAll {
@@ -779,6 +876,20 @@ impl Drop for SandboxManager {
             }
         }
     }
+}
+
+fn handle_record(
+    inner: &Arc<Inner>,
+    record: Arc<SandboxRecord>,
+) -> crate::shared::control::SandboxHandle {
+    let id = record.id.clone();
+    let ops = crate::shared::control::LocalSandboxOps::new(
+        Arc::clone(inner),
+        record,
+        inner.ctx.clone(),
+        inner.config.limits.clone(),
+    );
+    crate::shared::control::SandboxHandle::new(id, Arc::new(ops))
 }
 
 impl SandboxProvider for SandboxManager {
@@ -822,14 +933,17 @@ impl SandboxProvider for SandboxManager {
             let record = inner.record(&id).ok_or_else(|| SandboxError::NotFound {
                 what: "sandbox".to_string(),
             })?;
-            let ops: Arc<dyn crate::shared::control::SandboxOps> =
-                Arc::new(crate::shared::control::LocalSandboxOps::new(
-                    Arc::clone(&inner),
-                    record,
-                    inner.ctx.clone(),
-                    inner.config.limits.clone(),
-                ));
-            Ok(crate::shared::control::SandboxHandle::new(id, ops))
+            if record.external_slave {
+                let client = record
+                    .state
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .client
+                    .clone()
+                    .ok_or(SandboxError::SlaveHandshake)?;
+                prepare_external_slave(&record, &client).await?;
+            }
+            Ok(handle_record(&inner, record))
         })
     }
 
@@ -909,7 +1023,7 @@ pub async fn choose_driver(
         // A nested child names its driver and its parent: the validate rule
         // requires `driver: Nested` exactly when `parent` is set. So the
         // automatic choice never picks the nested driver (feature 11).
-        if driver.id() == DriverId::Nested {
+        if matches!(driver.id(), DriverId::Nested | DriverId::Host) {
             continue;
         }
         if !report.usable {

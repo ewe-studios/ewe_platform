@@ -17,7 +17,7 @@ struct Cli {
 enum Role {
     #[cfg(feature = "control")]
     #[command(flatten)]
-    Host(SandboxCommand),
+    Host(Box<SandboxCommand>),
     /// Serve commands and files inside a sandbox.
     #[cfg(all(feature = "slave", target_os = "linux"))]
     Slave(SlaveCli),
@@ -82,7 +82,7 @@ pub fn run() -> i32 {
         .command
     {
         #[cfg(feature = "control")]
-        Role::Host(command) => host_command(HostCommand::Sandbox(command)),
+        Role::Host(command) => host_command(HostCommand::Sandbox(*command)),
         #[cfg(all(feature = "slave", target_os = "linux"))]
         Role::Slave(args) => run_process(args),
         #[cfg(all(

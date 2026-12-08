@@ -158,6 +158,9 @@ pub struct InfoRequest {}
 /// What the slave reports about itself.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SlaveInfo {
+    /// The authenticated name of a standalone host slave.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<crate::shared::ids::SlaveName>,
     /// The slave version.
     pub slave_version: String,
     /// The architecture: `x86_64` or `aarch64`.

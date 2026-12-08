@@ -29,6 +29,21 @@ use crate::shared::unpack::{UnpackOptions, UNPACK_LIMIT_MESSAGE};
 
 use super::{slave_error, sys};
 
+fn parse_child_outcome(output: std::io::Result<Vec<u8>>) -> SandboxResult<ChildOutcome> {
+    let bytes = output.map_err(|error| SandboxError::Io {
+        op: "read the unpack result".to_string(),
+        message: error.to_string(),
+    })?;
+    let text = String::from_utf8_lossy(&bytes);
+    serde_json::from_str(text.trim()).map_err(|error| {
+        SandboxError::Io {
+            op: "parse the unpack result".to_string(),
+            message: format!("{}: {error}", text.trim()),
+        }
+        .into()
+    })
+}
+
 /// The first argument of the unpack child process.
 pub const UNPACK_CHILD_FLAG: &str = "--unpack-child";
 
@@ -160,7 +175,7 @@ impl UnpackSessions {
             stages.insert(upload_id.clone(), stage);
         }
         #[cfg(not(feature = "testing"))]
-        let _ = (upload_id, stage);
+        let _ = (self, upload_id, stage);
     }
 
     /// Forgets the stage of an ended commit.
@@ -174,7 +189,7 @@ impl UnpackSessions {
             stages.remove(upload_id);
         }
         #[cfg(not(feature = "testing"))]
-        let _ = upload_id;
+        let _ = (self, upload_id);
     }
 
     /// The stage of each commit that has not ended: the identifier and the
@@ -471,22 +486,7 @@ impl UnpackSessions {
             }
         }
         self.stage(&upload_id, 3);
-        let output = match output {
-            Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),
-            Err(error) => {
-                return Err(SandboxError::Io {
-                    op: "read the unpack result".to_string(),
-                    message: error.to_string(),
-                }
-                .into());
-            }
-        };
-        let outcome = serde_json::from_str::<ChildOutcome>(output.trim()).map_err(|error| {
-            SandboxError::Io {
-                op: "parse the unpack result".to_string(),
-                message: format!("{}: {error}", output.trim()),
-            }
-        })?;
+        let outcome = parse_child_outcome(output)?;
         self.stage_done(&upload_id);
         match outcome {
             ChildOutcome::Ok { entries, bytes } => Ok((entries, bytes)),

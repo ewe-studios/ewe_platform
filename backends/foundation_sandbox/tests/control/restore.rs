@@ -74,6 +74,7 @@ impl SlaveCaller for CountingCaller {
         self.calls.fetch_add(1, Ordering::SeqCst);
         Box::pin(async move {
             Ok(SlaveInfo {
+                name: None,
                 slave_version: "test".to_string(),
                 arch: "x86_64".to_string(),
                 kernel: "test".to_string(),

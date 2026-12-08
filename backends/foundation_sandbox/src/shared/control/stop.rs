@@ -37,6 +37,9 @@ pub async fn stop_record(
     inner: Arc<Inner>,
     record: Arc<SandboxRecord>,
 ) -> SandboxResult<ExitReport> {
+    if record.external_slave {
+        return Ok(detach_external_slave(&inner, &record));
+    }
     // The children of a parent stop first (feature 11, invariant I3).
     stop_children(&inner, &record).await;
     let mut wait_for_stop = false;
@@ -136,6 +139,9 @@ pub async fn kill_record(
     inner: Arc<Inner>,
     record: Arc<SandboxRecord>,
 ) -> SandboxResult<ExitReport> {
+    if record.external_slave {
+        return Ok(detach_external_slave(&inner, &record));
+    }
     // The children of a parent stop first (feature 11, invariant I3).
     kill_children(&inner, &record).await;
     let mut wait_for_stop = false;
@@ -260,6 +266,20 @@ async fn force_exit(substrate: &Arc<dyn SubstrateHandle>, inner: &Arc<Inner>) ->
 }
 
 /// Moves the record to `Stopped`, removes it and keeps the report.
+fn detach_external_slave(inner: &Inner, record: &SandboxRecord) -> ExitReport {
+    let mut state = record
+        .state
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let report = ExitReport::default();
+    state.state = SandboxState::Stopped;
+    state.exit = Some(report);
+    drop(state);
+    inner.remember_exit(record.id.clone(), report);
+    inner.remove(&record.id);
+    report
+}
+
 async fn finish(inner: &Arc<Inner>, record: &Arc<SandboxRecord>, report: ExitReport) {
     {
         let mut state = record

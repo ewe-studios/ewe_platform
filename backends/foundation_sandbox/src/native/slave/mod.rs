@@ -90,6 +90,30 @@ pub struct SlaveArgs {
     pub socket_mode: u32,
 }
 
+/// A host slave's name and private bearer credential.
+pub struct SlaveIdentity {
+    /// The name the slave returns on an authenticated Info call.
+    pub name: crate::shared::ids::SlaveName,
+    /// The credential required on every call to this slave.
+    pub token: crate::shared::Secret,
+}
+
+impl SlaveIdentity {
+    /// Read the credential for an authenticated named slave.
+    ///
+    /// # Errors
+    /// Returns an error if the file does not contain a valid credential.
+    pub fn from_file(
+        fs: &dyn crate::shared::host::HostFs,
+        name: crate::shared::ids::SlaveName,
+        token_file: &std::path::Path,
+        limits: &SandboxLimits,
+    ) -> SandboxResult<Self> {
+        let token = super::rpc_auth::read_slave_token(fs, token_file, limits.max_message_bytes)?;
+        Ok(Self { name, token })
+    }
+}
+
 /// The slave service.
 pub struct Slave {
     ctx: Ctx,
@@ -549,6 +573,10 @@ impl SlaveService for Slave {
             sys::uname().unwrap_or_else(|_| ("unknown".to_string(), "unknown".to_string()));
         let state = self.lock_state().clone();
         Ok(Response::new(SlaveInfo {
+            name: self
+                .ctx
+                .get::<SlaveIdentity>()
+                .map(|identity| identity.name.clone()),
             slave_version: env!("CARGO_PKG_VERSION").to_string(),
             arch,
             kernel,
@@ -939,19 +967,7 @@ pub fn block_sigchld() -> std::io::Result<()> {
 /// Runs the slave. It returns the exit code when the slave is not process
 /// identifier 1, and never returns when it is.
 pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
-    if let Err(error) = block_sigchld() {
-        write_error(&format!(
-            "agent_sandbox slave: the signal mask failed: {error}"
-        ));
-        return 70;
-    }
-    // A micro virtual machine (VM) starts this program from an initramfs entry
-    // named `/init`, so the kernel names process identifier (PID) 1 `init`.
-    // Name the program, so a process list and a kernel panic line show it.
-    if let Err(error) = sys::set_thread_name("agent_sandbox") {
-        write_error(&format!(
-            "agent_sandbox slave: the process name was not set: {error}"
-        ));
+    if !initialize_process_signals() {
         return 70;
     }
     let pid1 = sys::getpid() == 1;
@@ -976,7 +992,13 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
 
     start_pool(&ctx);
 
-    let shutdown = Arc::new(ShutdownSignal::new());
+    let shutdown = match slave_shutdown(&ctx, &args.listen) {
+        Ok(shutdown) => shutdown,
+        Err(error) => {
+            write_error(&format!("agent_sandbox slave: {error}"));
+            return 69;
+        }
+    };
     let bound = match serve::bind_with_mode(&args.listen, Arc::clone(&shutdown), args.socket_mode) {
         Ok(bound) => bound,
         Err(error) => {
@@ -1027,11 +1049,13 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         debug_assert!(slave.is_pid1());
     }
 
-    serve::serve(&bound, ctx.clone(), &slave);
     #[cfg(feature = "guest-services")]
-    if let Some(services) = ctx.get::<services::GuestServices>() {
+    let shutdown_ctx = ctx.clone();
+    serve::serve(&bound, ctx, &slave);
+    #[cfg(feature = "guest-services")]
+    if let Some(services) = shutdown_ctx.get::<services::GuestServices>() {
         foundation_core::valtron::block_on_future(async move {
-            services.stop(&ctx).await;
+            services.stop(&shutdown_ctx).await;
         });
     }
     // The listener loop ended. The children stop first, then the sessions and
@@ -1052,6 +1076,76 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         pid1::finish_and_power_off(&host);
     }
     0
+}
+
+fn initialize_process_signals() -> bool {
+    if let Err(error) = block_sigchld() {
+        write_error(&format!(
+            "agent_sandbox slave: the signal mask failed: {error}"
+        ));
+        return false;
+    }
+    // A micro virtual machine (VM) starts this program from an initramfs entry
+    // named `/init`, so the kernel names process identifier (PID) 1 `init`.
+    // Name the program, so a process list and a kernel panic line show it.
+    if let Err(error) = sys::set_thread_name("agent_sandbox") {
+        write_error(&format!(
+            "agent_sandbox slave: the process name was not set: {error}"
+        ));
+        return false;
+    }
+    true
+}
+
+fn slave_shutdown(ctx: &Ctx, listen: &ListenAddr) -> SandboxResult<Arc<ShutdownSignal>> {
+    let shutdown = Arc::new(ShutdownSignal::new());
+    if ctx.get::<SlaveIdentity>().is_none() {
+        return Ok(shutdown);
+    }
+    if !matches!(listen, ListenAddr::Unix { .. })
+        && !matches!(listen, ListenAddr::Tcp { addr } if addr.ip().is_loopback())
+    {
+        return Err(SandboxError::InvalidSpec {
+            field: "listen".to_string(),
+            reason: "a named slave needs a Unix socket or loopback listener".to_string(),
+        }
+        .into());
+    }
+    watch_named_slave_signals(ctx, Arc::clone(&shutdown))?;
+    Ok(shutdown)
+}
+
+fn watch_named_slave_signals(ctx: &Ctx, shutdown: Arc<ShutdownSignal>) -> SandboxResult<()> {
+    use foundation_core::valtron::{from_future, send, EventReadiness as _, ReadinessWaker};
+    use foundation_nativeapis::signal::{signal_task, SignalKind};
+
+    let io_error = |error: &dyn std::fmt::Display| SandboxError::Io {
+        op: "watch named slave signals".to_string(),
+        message: error.to_string(),
+    };
+    let (task, bus) = signal_task(ctx.clone()).map_err(|error| io_error(&error))?;
+    let queue = bus.subscribe_events();
+    send(task).map_err(|error| io_error(&error))?;
+    send(from_future(async move {
+        futures::future::poll_fn(|cx| {
+            let _ = queue
+                .readiness()
+                .register(&ReadinessWaker::from_waker(cx.waker().clone()));
+            while let Ok(event) = queue.pop() {
+                if matches!(
+                    event.kind,
+                    SignalKind::Interrupt | SignalKind::Terminate | SignalKind::Quit
+                ) {
+                    shutdown.turn_on();
+                    return std::task::Poll::Ready(());
+                }
+            }
+            std::task::Poll::Pending
+        })
+        .await;
+    }))
+    .map_err(|error| io_error(&error))?;
+    Ok(())
 }
 
 /// Starts the valtron pool, unless the caller started one.
