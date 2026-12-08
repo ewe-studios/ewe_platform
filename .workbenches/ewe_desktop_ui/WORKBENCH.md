@@ -48,7 +48,9 @@ task-01
 ## Notes
 
 - The desktop scope uses Zed’s Rust user interface framework (GPUI) directly, subject to the `gpui-pre` fixes.
+- The GPUI desktop host uses the existing native core in `foundation_ui_native`.
+- Add `NativePlatform::Desktop` and map it to the existing wire value `Platform::Desktop`.
 - Tauri desktop work is deferred.
-- An application type implements the proposed `RenderPlatform` trait with a render method for web, mobile, and desktop.
+- An application type implements the proposed `RenderPlatform` trait with the methods `web()`, `mobile()`, and `desktop()`.
 - The caller passes a value of that type to a wrapper. The wrapper selects the method for the active rendering platform.
 - Shared rendering remains available. The rendering platform and the host or server origin of an action are separate.

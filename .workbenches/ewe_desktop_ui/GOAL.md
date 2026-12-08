@@ -17,3 +17,9 @@ The first story opens the shared Todo view on desktop.
 The application author can select a desktop-specific presentation for that view.
 The application author chooses the layout.
 The `ui_todo` example validates the shared view on web, iOS, Android, and desktop.
+
+## Owner approval
+
+The owner approves the shared rendering outcome and the optional desktop presentation.
+The owner approves `ui_todo` validation on web, iOS, Android, and desktop.
+This approval does not select a specific layout or approve an unseen implementation plan.
