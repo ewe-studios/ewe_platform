@@ -145,13 +145,7 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
                 return 64;
             }
         };
-        let limits = crate::shared::limits::SandboxLimits::default();
-        match crate::native::slave::services::GuestServices::load(
-            &crate::native::host::NativeFs,
-            &path,
-            credential,
-            limits,
-        ) {
+        match load_guest_services(&path, credential) {
             Ok(services) => {
                 ctx.store(services);
             }
@@ -170,6 +164,28 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             socket_mode: cli.socket_mode,
         },
     )
+}
+
+#[cfg(feature = "guest-services")]
+fn load_guest_services(
+    path: &std::path::Path,
+    credential: crate::shared::Secret,
+) -> crate::shared::error::SandboxResult<crate::native::slave::services::GuestServices> {
+    use crate::shared::error::SandboxError;
+    use crate::shared::host::HostFs;
+
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let fs = crate::native::host::NativeFs;
+    let maximum = limits.max_message_bytes;
+    if fs.file_size(path)? > maximum as u64 {
+        return Err(SandboxError::ArtifactTooLarge {
+            limit: maximum as u64,
+            message: "the guest service manifest exceeds the configured size".into(),
+        }
+        .into());
+    }
+    let bytes = fs.read(path, maximum)?;
+    crate::native::slave::services::GuestServices::from_manifest(&bytes, credential, limits)
 }
 
 /// Mounts the kernel file systems before the kernel command line is read.

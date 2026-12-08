@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use clap::Args;
-use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
     DeployError, DeployFuture, SecretRef, SecretSource, SecretStore,
 };
@@ -15,7 +14,7 @@ use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType};
 use foundation_netio::HttpClientBuilder;
-use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskResult, TaskRunner};
+use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskResult};
 
 pub use foundation_deployment_cloudflare::deploy::{Binding, ContainerImage, DeploymentPlan};
 pub use foundation_tasks::{TaskError, TaskSet};
@@ -61,27 +60,12 @@ where
 
 /// Run a project's native task set with the command environment.
 pub fn run_native_tasks(tasks: Result<TaskSet, TaskError>) -> ExitCode {
-    let result = tasks.and_then(|set| {
-        let ctx = Ctx::host();
-        let env = foundation_core::env::system(&ctx).map_err(TaskError::operation)?;
-        ctx.store(TaskEnv::native(&ctx));
-        let mut runner = TaskRunner::new(ctx.clone(), std::env::args_os().collect())
-            .with_name("project", "Operate the project deployments");
-        runner.register(set)?;
-        run_tasks(ctx, env, runner)
-    });
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("project deployment: {error}");
-            ExitCode::from(error.exit_code())
-        }
-    }
-}
-
-#[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env)]
-fn run_tasks(ctx: Ctx, env: foundation_core::env::Env, tasks: TaskRunner) -> TaskResult {
-    foundation_core::valtron::block_on_future(tasks.run())
+    foundation_tasks::run_entry("project", move |mut runner| {
+        Box::pin(async move {
+            runner.register(tasks?)?;
+            runner.run().await
+        })
+    })
 }
 
 #[derive(Debug, Args)]
