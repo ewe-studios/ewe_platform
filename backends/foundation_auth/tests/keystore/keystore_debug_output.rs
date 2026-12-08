@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use foundation_auth::keystore::{
-    EnvelopeSealer, FakeKms, KekSealer, KeyMaterial, KeyProtection, KeySealer, MemoryKeyStore,
+    EnvelopeSealer, FakeKms, FixedKek, KekSealer, KeyMaterial, KeyProtection, KeySealer,
+    MemoryKeyStore,
 };
 use foundation_core::valtron::valtron_test;
 
@@ -91,4 +92,12 @@ async fn a_wrong_passphrase_error_holds_no_plaintext() {
         .await
         .expect_err("the key is wrong");
     assert!(!format!("{error}").contains("secret private key"));
+}
+
+#[test]
+fn a_fixed_kek_debug_holds_no_key_bytes() {
+    let source = FixedKek::new("fixed-key", [171; 32]);
+    let debug = format!("{source:?}");
+    assert!(debug.contains("fixed-key"));
+    assert!(!debug.contains("171"));
 }
