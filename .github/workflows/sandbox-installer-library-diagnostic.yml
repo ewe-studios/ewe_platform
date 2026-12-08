@@ -1,0 +1,18 @@
+name: Sandbox installer library operations
+on: [push]
+concurrency:
+  group: sandbox-installer-library-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - run: cargo fmt --check -p foundation_sandbox
+      - run: cargo check --locked -p foundation_sandbox --no-default-features --features installer-runtime --all-targets
+      - run: |
+          cargo test --locked -p foundation_sandbox --no-default-features --features installer --test mod install::
