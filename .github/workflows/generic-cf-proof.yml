@@ -48,7 +48,7 @@ jobs:
             --keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg \
             noble "$build/root" https://archive.ubuntu.com/ubuntu/
           sudo env EWE_SANDBOX_CACHE_DIR="$EWE_SANDBOX_CACHE_DIR" "$cli" \
-            image create --from-dir "$build/root" --size-mib 512 --tag guide-base
+            image create --from-dir "$build/root" --size-mib 512 --tag cloudflare-project-base
           sudo chown -R "$(id -u):$(id -g)" "$EWE_SANDBOX_CACHE_DIR"
           examples/cf-sandbox-project/build-context.sh "$build/workloads"
           cmp "$build/workloads/greeting/container/workload" examples/cf-sandbox-project/workloads/greeting/program
