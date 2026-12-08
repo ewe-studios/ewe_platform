@@ -189,9 +189,21 @@ impl DockerImagePublisher {
         .map_err(|_| publication_failure(image, "Cloudflare refused registry credentials"))?
         .body
         .result;
+        if result.account_id != self.account.id || result.registry_host != REGISTRY {
+            return Err(publication_failure(
+                image,
+                "Cloudflare returned credentials for another registry",
+            ));
+        }
+        let password = result
+            .password
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| {
+                publication_failure(image, "Cloudflare returned no registry password")
+            })?;
         let login = AuthConfig {
             username: Some(result.username),
-            password: result.password,
+            password: Some(password),
             serveraddress: Some(result.registry_host),
         };
         let auth = serde_json::to_vec(&login)

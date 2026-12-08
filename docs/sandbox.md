@@ -428,6 +428,14 @@ remove the client token copy when you finish a disposable test.
 ## Deploy a Cloudflare control plane
 
 Use a Linux or macOS `agent_sandbox` package with the `deploy-cloudflare-cli` build feature.
+Check that `agent_sandbox deploy cloudflare --help` works.
+To build this command from source, first install the Protocol Buffers compiler described in [host installation](#install-the-host-command).
+
+```bash
+cargo install --locked --path backends/foundation_sandbox --no-default-features \
+  --features deploy-cloudflare-cli --bin agent_sandbox
+```
+
 Enable Workers and Containers in the account and configure its `workers.dev` subdomain.
 Set `CLOUDFLARE_ACCOUNT_ID` and supply `CLOUDFLARE_API_TOKEN` through your secret manager.
 Give the credential Workers Scripts edit access and Containers write access for that account.
@@ -453,7 +461,7 @@ agent_sandbox deploy cloudflare --name ewe-sandbox \
 
 Keep the token file private and share it only with authorized callers.
 The command publishes it as `SANDBOX_TOKEN` and verifies an authenticated list.
-Use the reported address, guest image, and create command.
+Use the reported address and create command. The Worker selects its deployed guest image with `--image sandbox`.
 Repeat the command with the same name to update the service.
 If deployment creates resources but the service check fails, inspect the reported deployment identifier and address.
 
@@ -488,7 +496,7 @@ its deployment, so a request cannot use a path from your client machine.
 
 ```bash
 worker_url=https://your-sandbox.example.workers.dev
-worker_image=your-configured-image-name
+worker_image=sandbox
 token="$HOME/.ewe-sandbox-client/worker-token"
 id=$(agent_sandbox create cloudflare container --connect "$worker_url" \
   --token-file "$token" --image "$worker_image")

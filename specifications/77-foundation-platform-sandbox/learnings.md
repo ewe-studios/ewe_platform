@@ -2356,3 +2356,13 @@ The signed libkrun runner can start an ext4 guest with host networking.
 The full image builder checks the host again before it starts its fill sandbox.
 On this Mac, that check can exceed the shared deadline while the direct library probe succeeds.
 [Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624)
+
+## December 8, 2026. Build and install a sandbox-only release
+
+A separate release tag lets the installer select the sandbox assets.
+The package job uses the tagged source files and a separate workflow.
+Each uploaded asset matches the checksum of its downloaded build artifact.
+The first hosted installer check gets a Hypertext Transfer Protocol (HTTP) 403 on macOS.
+The same public installer passes on the local Mac and on the second hosted run.
+The Linux sample needs Kernel-based Virtual Machine (KVM) access and permission to create private namespaces on the runner.
+[Hosted installer and sample checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943)

@@ -100,7 +100,7 @@ pub async fn fetch(
     let ctx = ctx();
     let target = request.path();
     // A control-plane deployment exposes only the protected sandbox service.
-    if env.secret(sandbox_worker::SANDBOX_TOKEN_SECRET).is_ok() {
+    if env.var("SANDBOX_CONTROL_ONLY").is_ok() {
         return sandbox_worker::handle_authenticated(request, env).await;
     }
     if request.method() == worker::Method::Get && (target == "/" || target == "/index.html") {

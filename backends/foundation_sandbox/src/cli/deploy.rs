@@ -9,7 +9,7 @@ use foundation_netio::HttpClientBuilder;
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult, TaskSet};
 
 use crate::native::deploy::{cloudflare_with_docker, CloudflareAccount, CloudflareDeployment};
-use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret};
+use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret, CLOUDFLARE_SANDBOX_IMAGE};
 
 /// Select a hosting platform for the sandbox control plane.
 #[derive(Debug, Args)]
@@ -111,7 +111,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         .ok_or_else(|| input("the deployment has no guest image"))?;
     let command = format!(
         "agent_sandbox create cloudflare container --image {} --connect {} --token-file {}",
-        quote(image),
+        quote(CLOUDFLARE_SANDBOX_IMAGE),
         quote(&result.worker_url),
         quote_path(&token_file),
     );

@@ -103,6 +103,43 @@ impl GeneratedCloudflareApi {
         Ok(format!("https://{worker_name}.{subdomain}.workers.dev"))
     }
 
+    async fn list_scripts(
+        &self,
+    ) -> Result<Vec<crate::generated::workers::WorkersScriptResponse>, DeployError> {
+        let response = worker_script_list_workers_request(
+            self.http.clone(),
+            &WorkerScriptListWorkersArgs {
+                account_id: self.account_id.clone(),
+                tags: None,
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| stage_error("read Worker state", error))?;
+        Ok(response.body.result)
+    }
+
+    fn staged_metadata(plan: &DeploymentPlan, secrets: &[(String, Secret)], first: bool) -> Value {
+        let migrations = if first {
+            plan.migrations.as_slice()
+        } else {
+            &[]
+        };
+        let mut metadata = Self::version_metadata(&plan.worker, &plan.bindings, migrations);
+        if let Some(bindings) = metadata["bindings"].as_array_mut() {
+            bindings.extend(secrets.iter().map(|(name, value)| {
+                json!({"type": "secret_text", "name": name, "text": value.expose()})
+            }));
+        }
+        if !plan.containers.is_empty() {
+            metadata["containers"] = Value::Array(plan.containers.iter().map(|container|
+                json!({"name": container.name, "class_name": container.class_name})
+            ).collect());
+        }
+        metadata
+    }
+
     /// The JSON metadata of one Worker version upload.
     fn version_metadata(
         worker: &WorkerDeployment,
@@ -158,6 +195,13 @@ impl DeploymentApi for GeneratedCloudflareApi {
             };
             let max_instances = Some(i64::from(container.max_instances));
             if let Some(application) = existing {
+                if application.configuration.is_some_and(|existing| {
+                    existing.image == configuration.image
+                        && existing.instance_type == configuration.instance_type
+                }) && application.max_instances == max_instances
+                {
+                    return Ok(());
+                }
                 public_update_application_request(
                     self.http.clone(),
                     &PublicUpdateApplicationArgs {
@@ -166,7 +210,6 @@ impl DeploymentApi for GeneratedCloudflareApi {
                         body: CcUpdateApplicationRequest {
                             configuration: Some(configuration),
                             max_instances,
-                            ..CcUpdateApplicationRequest::default()
                         },
                     },
                     &self.base_url,
@@ -189,7 +232,6 @@ impl DeploymentApi for GeneratedCloudflareApi {
                             instances: Some(0),
                             scheduling_policy: "default".to_string(),
                             max_instances,
-                            ..CcCreateApplicationRequest::default()
                         },
                     },
                     &self.base_url,
@@ -211,39 +253,11 @@ impl DeploymentApi for GeneratedCloudflareApi {
         let secrets = secrets.to_vec();
         Box::pin(async move {
             let script_name = plan.worker.name.clone();
-            let scripts = worker_script_list_workers_request(
-                self.http.clone(),
-                &WorkerScriptListWorkersArgs {
-                    account_id: self.account_id.clone(),
-                    tags: None,
-                },
-                &self.base_url,
-                Some(self.auth()),
-            )
-            .await
-            .map_err(|error| stage_error("read Worker state", error))?;
+            let scripts = self.list_scripts().await?;
             let previous = scripts
-                .body
-                .result
                 .iter()
                 .find(|script| script.id.as_deref() == Some(script_name.as_str()));
-            let mut metadata = Self::version_metadata(&plan.worker, &plan.bindings, &[]);
-            if let Some(bindings) = metadata["bindings"].as_array_mut() {
-                bindings.extend(secrets.iter().map(|(name, value)| {
-                    json!({"type": "secret_text", "name": name, "text": value.expose()})
-                }));
-            }
-            let containers = plan
-                .containers
-                .iter()
-                .map(
-                    |container| json!({"name": container.name, "class_name": container.class_name}),
-                )
-                .collect::<Vec<_>>();
-            if !containers.is_empty() {
-                metadata["containers"] = json!(containers);
-            }
-
+            let metadata = Self::staged_metadata(&plan, &secrets, previous.is_none());
             if let Some(previous) = previous {
                 let desired_tag = plan.migrations.last().map(|step| step.tag.as_str());
                 if previous.migration_tag.as_deref() != desired_tag {
@@ -270,15 +284,9 @@ impl DeploymentApi for GeneratedCloudflareApi {
                     status: 0,
                     message: "the Worker upload returned no version identifier".to_string(),
                 })?;
-                return Ok(StagedWorker::Version(version));
+                return Ok(StagedWorker::ExistingDeployment(version));
             }
 
-            if let Some(last) = plan.migrations.last() {
-                metadata["migrations"] = json!({
-                    "new_tag": last.tag,
-                    "steps": plan.migrations.iter().map(migration_json).collect::<Vec<_>>(),
-                });
-            }
             let body = worker_parts(&plan.worker, &metadata)?;
             let response = worker_script_upload_worker_module_request(
                 self.http.clone(),
@@ -296,20 +304,8 @@ impl DeploymentApi for GeneratedCloudflareApi {
             if let Some(id) = response.body.result.deployment_id {
                 return Ok(StagedWorker::FirstDeployment(DeploymentId::new(id)));
             }
-            let scripts = worker_script_list_workers_request(
-                self.http.clone(),
-                &WorkerScriptListWorkersArgs {
-                    account_id: self.account_id.clone(),
-                    tags: None,
-                },
-                &self.base_url,
-                Some(self.auth()),
-            )
-            .await
-            .map_err(|error| stage_error("read the new Worker deployment", error))?;
+            let scripts = self.list_scripts().await?;
             let id = scripts
-                .body
-                .result
                 .into_iter()
                 .find(|script| script.id.as_deref() == Some(plan.worker.name.as_str()))
                 .and_then(|script| script.deployment_id)
@@ -331,7 +327,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
         let route = route.cloned();
         Box::pin(async move {
             let deployment_id = match worker {
-                StagedWorker::Version(version) => {
+                StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => {
                     return self.promote(&worker_name, &version, route.as_ref()).await;
                 }
                 StagedWorker::FirstDeployment(id) => id,

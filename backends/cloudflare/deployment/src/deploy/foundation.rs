@@ -7,7 +7,7 @@ use std::path::Path;
 
 use foundation_context::Ctx;
 
-use crate::deploy::host::{require, CommandSpec};
+use crate::deploy::host::{require, CommandSpec, StagedWorker};
 use crate::deploy::plan::{
     validate, Binding, ContainerDeployment, ContainerImage, DeploymentId, DeploymentOutcome,
     DeploymentPlan, DeploymentStatus, DoMigration, WorkerDeployment,
@@ -82,11 +82,14 @@ impl FoundationCloudflareDeployer {
         }
         let version = api.stage_worker(&plan, &values).await?;
 
-        // A first upload creates the Durable Object namespace. The application
-        // can only bind to the class after that upload.
-        for (container, tag) in plan.containers.iter().zip(&container_tags) {
-            api.ensure_container(&plan.worker.name, container, tag)
-                .await?;
+        // A first upload creates the namespace before the application can bind to it.
+        // On updates, keep the old guest image until the Worker promotion succeeds.
+        let update_after_promotion = matches!(version, StagedWorker::ExistingDeployment(_));
+        if !update_after_promotion {
+            for (container, tag) in plan.containers.iter().zip(&container_tags) {
+                api.ensure_container(&plan.worker.name, container, tag)
+                    .await?;
+            }
         }
 
         // Step 7: set the routes.
@@ -99,6 +102,18 @@ impl FoundationCloudflareDeployer {
         let promotion = api
             .activate_worker(&plan.worker.name, version, plan.routes.first())
             .await?;
+
+        if update_after_promotion {
+            for (container, tag) in plan.containers.iter().zip(&container_tags) {
+                api.ensure_container(&plan.worker.name, container, tag)
+                    .await
+                    .map_err(|source| DeployError::PostPromotion {
+                        deployment: promotion.deployment_id.clone(),
+                        container: container.name.clone(),
+                        source: Box::new(source),
+                    })?;
+            }
+        }
 
         // Step 9: the outcome.
         Ok(DeploymentOutcome {

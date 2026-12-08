@@ -82,19 +82,37 @@
     "components": {
       "schemas": {
         "workers_script_response_collection": {
-          "properties": {
-            "result": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/workers_script_response"
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/workers_api_response_common"
+            },
+            {
+              "type": "object",
+              "required": [
+                "result"
+              ],
+              "properties": {
+                "result": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/workers_script_response"
+                  }
+                }
               }
             }
-          }
+          ]
         },
         "workers_script_response": {
           "properties": {
             "deployment_id": {
               "type": "string"
+            },
+            "routes": {
+              "type": "array",
+              "nullable": true,
+              "items": {
+                "$ref": "#/components/schemas/workers_route"
+              }
             }
           }
         },

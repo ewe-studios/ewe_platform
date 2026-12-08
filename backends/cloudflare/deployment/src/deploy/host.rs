@@ -97,7 +97,7 @@ pub trait DeploymentApi: Send + Sync + 'static {
         let route = route.cloned();
         Box::pin(async move {
             match worker {
-                StagedWorker::Version(version) => {
+                StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => {
                     self.promote(&worker_name, &version, route.as_ref()).await
                 }
                 StagedWorker::FirstDeployment(_) => Err(DeployError::Unsupported {
@@ -150,6 +150,8 @@ pub trait DeploymentApi: Send + Sync + 'static {
 pub enum StagedWorker {
     /// An existing service has a new version ready for promotion.
     Version(String),
+    /// An existing Worker will receive a staged version before its image changes.
+    ExistingDeployment(String),
     /// The first script upload created a deployment and its namespaces.
     FirstDeployment(DeploymentId),
 }

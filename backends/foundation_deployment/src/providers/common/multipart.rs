@@ -10,7 +10,7 @@ use std::io::{self, Cursor, Read as _};
 use std::path::PathBuf;
 
 use foundation_core::io::readers::Data;
-use foundation_netio::shared::http::SendSafeBody;
+use foundation_netio::shared::http::{SendSafeBody, SimpleHeader};
 use foundation_netio::PreparedRequestBuilder;
 
 /// The boundary of a body that names none.
@@ -164,14 +164,17 @@ impl MultipartBody {
                 .ok_or_else(|| io::Error::other("multipart body exceeds the maximum length"))
         })?;
 
-        let chunk_bytes = self.chunk_bytes.get() as u64;
+        let chunk_bytes = self.chunk_bytes.get();
         let stream = std::iter::from_fn(move || {
             while let Some((reader, remaining)) = sections.front_mut() {
                 if *remaining == 0 {
                     sections.pop_front();
                     continue;
                 }
-                let mut block = vec![0; (*remaining).min(chunk_bytes) as usize];
+                let take = usize::try_from(*remaining)
+                    .unwrap_or(chunk_bytes)
+                    .min(chunk_bytes);
+                let mut block = vec![0; take];
                 let read = reader.read_exact(&mut block);
                 if let Err(error) = read {
                     sections.clear();
@@ -183,8 +186,8 @@ impl MultipartBody {
             None
         });
         Ok(builder
-            .header("content-type", self.content_type())
-            .header("content-length", len.to_string())
+            .header(SimpleHeader::CONTENT_TYPE, self.content_type())
+            .header(SimpleHeader::CONTENT_LENGTH, len.to_string())
             .body(SendSafeBody::Stream(Some(Box::new(stream)))))
     }
 
@@ -213,11 +216,15 @@ impl MultipartBody {
             self.boundary, part.name,
         );
         if let Some(filename) = &part.filename {
-            output.push_str(&format!("; filename=\"{filename}\""));
+            output.push_str("; filename=\"");
+            output.push_str(filename);
+            output.push('"');
         }
         output.push_str("\r\n");
         if let Some(content_type) = &part.content_type {
-            output.push_str(&format!("Content-Type: {content_type}\r\n"));
+            output.push_str("Content-Type: ");
+            output.push_str(content_type);
+            output.push_str("\r\n");
         }
         output.push_str("\r\n");
         output.into_bytes()

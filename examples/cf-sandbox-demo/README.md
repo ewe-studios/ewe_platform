@@ -20,7 +20,7 @@ The test invokes `agent_sandbox deploy cloudflare` with a unique preview name.
 It checks the authenticated list, wrong token, create, execute, stop, and repeat deployment.
 It keeps the token in a private temporary file and removes the Worker, application, and registry image.
 Wrangler only handles registry cleanup in this test.
-The deployed preview uses the protected sandbox service when the Worker has `SANDBOX_TOKEN`.
+The deployed preview uses the protected sandbox service. It needs the Worker secret `SANDBOX_TOKEN`.
 
 ## What the page shows
 

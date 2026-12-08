@@ -305,7 +305,7 @@ impl Default for CloudflareConfig {
     fn default() -> Self {
         let limits = crate::shared::limits::SandboxLimits::default().for_cloudflare();
         Self {
-            image_name: "sandbox".to_string(),
+            image_name: crate::shared::CLOUDFLARE_SANDBOX_IMAGE.to_string(),
             name: "sandbox".to_string(),
             slave_port: 1024,
             slave_path: "/usr/local/bin/agent_sandbox".to_string(),

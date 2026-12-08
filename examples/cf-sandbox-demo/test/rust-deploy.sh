@@ -35,7 +35,7 @@ cleanup() {
         if ! python3 "$repo_dir/test/remove-preview.py" "$name"; then
             result=1
         fi
-        if "$wrangler" containers images list --filter "^$name-$name$" --json >"$scratch/registry.json" &&
+        if "$wrangler" containers images list --filter "(^|/)$name-$name$" --json >"$scratch/registry.json" &&
             python3 - "$scratch/registry.json" "$name" <<'PY'
 import json
 import sys
@@ -49,7 +49,7 @@ PY
         then
             "$wrangler" containers images delete "$registry_tag" -y >"$scratch/image-delete.log" 2>&1 || result=1
         fi
-        if ! "$wrangler" containers images list --filter "^$name-$name$" --json >"$scratch/registry.json" ||
+        if ! "$wrangler" containers images list --filter "(^|/)$name-$name$" --json >"$scratch/registry.json" ||
             ! python3 - "$scratch/registry.json" "$name" <<'PY'
 import json
 import sys
@@ -110,7 +110,7 @@ if "$sandbox" list --connect "$url" --token-file "$scratch/wrong-token" >"$scrat
 fi
 grep -Eiq 'unauthorized|unauthenticated' "$scratch/wrong.out"
 
-id="$("$sandbox" create cloudflare container --image "$deployed_image" "${connect[@]}")"
+id="$("$sandbox" create cloudflare container --image sandbox "${connect[@]}")"
 [[ -n "$id" ]]
 actual="$("$sandbox" exec "$id" "${connect[@]}" -- printf '%s' cloudflare-guest-ok)"
 [[ "$actual" = cloudflare-guest-ok ]]

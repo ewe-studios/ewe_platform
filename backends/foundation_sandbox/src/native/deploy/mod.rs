@@ -10,11 +10,12 @@ use std::sync::Arc;
 use foundation_connectrpc::H1Transport;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
-    CloudflareDeployHost, CloudflareDeployer, ContainerImage, DeployError, DeployFuture,
+    Binding, CloudflareDeployHost, CloudflareDeployer, ContainerImage, DeployError, DeployFuture,
     DeploymentOutcome, DeploymentPlan, FoundationCloudflareDeployer, SecretSource, SecretStore,
 };
 
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
+use crate::shared::error::SandboxError;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::Secret;
 use foundation_netio::DynNetClient;
@@ -88,6 +89,10 @@ pub async fn cloudflare(
     let mut plan = DeploymentPlan::sandbox_worker();
     plan.worker.name.clone_from(&request.name);
     plan.worker.main = request.worker_main;
+    plan.bindings.push(Binding::PlainText {
+        name: "SANDBOX_CONTROL_ONLY".to_string(),
+        value: "1".to_string(),
+    });
     let container = plan
         .containers
         .first_mut()
@@ -119,6 +124,8 @@ pub async fn cloudflare(
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         {
+            let deadline = ctx.clock().now() + limits.boot_timeout;
+            let retry = limits.start_retry_backoff;
             let transport = Arc::new(H1Transport::new(http));
             let client = SandboxRpcClient::with_authority(
                 ctx.clone(),
@@ -127,8 +134,15 @@ pub async fn cloudflare(
                 &outcome.worker_url,
             )
             .with_token(request.sandbox_token);
-            if client.list().await.is_ok() {
-                return Ok(outcome);
+            loop {
+                match client.list().await {
+                    Ok(_) => return Ok(outcome),
+                    Err(error) if matches!(error.current_context(), SandboxError::Unauthorized) => {
+                        break
+                    }
+                    Err(_) if ctx.clock().now() >= deadline => break,
+                    Err(_) => foundation_context::timer::sleep_for(retry, ctx).await,
+                }
             }
         }
     }
