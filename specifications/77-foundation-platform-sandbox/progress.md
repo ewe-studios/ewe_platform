@@ -1145,3 +1145,11 @@ The Apple Silicon ext4 guest also receives an HTTP 200 response from the host lo
 The full image build still has no passing result. Its latest runs time out during the host probe.
 The Linux image job remains queued. The native child checks above pass.
 [Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)
+
+## December 8, 2026. Agent Sandbox v0.0.8 release
+
+The [Agent Sandbox release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.8) tags source commit `179c432f2126c2ea7a3f1b1b5fc37ee7284b681b`.
+It includes Linux x86-64, Linux arm64, macOS arm64, and Windows x86-64 packages.
+Each archive passes the host package check and the separate checksum and executable architecture checks.
+The [public installer check](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) passes on all four hosts.
+The [Linux sample](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943/job/147141495207) boots a guest with the released command and prints `Hello from a Firecracker guest.`
