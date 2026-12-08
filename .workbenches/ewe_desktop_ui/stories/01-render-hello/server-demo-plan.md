@@ -69,3 +69,15 @@ The project template supplies editable defaults. The application build bundles t
 The desktop host loads the bundled application assets before the first view arrives.
 Verify the override with a distinct application image while the first reply waits.
 Then release the reply and verify that the application views replace the splash.
+
+### Build and runtime configuration
+
+The application build script calls the shared launch resource helper.
+The helper reads the application assets, validates them, and declares its source files to Cargo.
+Changing an image or launch theme triggers a rebuild of its bundle.
+The renderer consumes the resulting bundle. The application can select a different source directory through the build helper.
+Verify the normal build with a replacement image and changed colors. Verify that invalid input identifies the source file.
+
+The application supplies its window settings, theme, accessible splash description, action names, and named view targets.
+The host selects the server endpoint at launch. Tests inject their endpoints and wait settings.
+Keep sample greetings and expected colors in the example and its tests.
