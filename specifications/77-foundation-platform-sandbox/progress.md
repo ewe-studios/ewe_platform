@@ -1405,3 +1405,9 @@ The command rejects host commands and extracts the packaged test program.
 The common operator feature profile compiles on Apple Silicon.
 The release matrix must verify all four archives and run the packaged ADD example.
 The stable v0.0.8 release still has the ADD limitation in issue #1666.
+
+The sandbox release workflow accepts tags in the installer namespace.
+The package check builds the Firecracker example kernel with the packaged operator.
+It selects the exported kernel and Sandboxfile image for the boot check.
+The test requires the expected kernel release and program output.
+The attachment task checks both standalone guest binaries and their checksums.

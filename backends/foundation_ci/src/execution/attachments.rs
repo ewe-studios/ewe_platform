@@ -1,5 +1,5 @@
 //! Validate release archives and attach them to the release for an existing tag.
-use crate::{workspace::capture, CiEnvironment};
+use crate::{CiEnvironment, workspace::capture};
 use clap::Args;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Deserialize;
@@ -23,13 +23,15 @@ struct Attach {
 pub(super) fn register(set: &mut TaskSet) -> TaskResult {
     set.add(
         "attach-binaries",
-        "Verify and upload binary release archives",
+        "Verify and upload release binaries",
         attach,
     )?;
     set.expose("attach-binaries", &["attach-binaries"])
 }
 
-fn archives(dir: &Path) -> Result<Vec<PathBuf>, TaskError> {
+fn release_files(dir: &Path, tag: &str) -> Result<Vec<PathBuf>, TaskError> {
+    let slave_names = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+        .map(|target| format!("agent-sandbox-slave-{tag}-{target}"));
     let mut archives = BTreeMap::<String, (Option<PathBuf>, Option<PathBuf>)>::new();
     for item in fs::read_dir(dir).map_err(TaskError::operation)? {
         let item = item.map_err(TaskError::operation)?;
@@ -43,27 +45,40 @@ fn archives(dir: &Path) -> Result<Vec<PathBuf>, TaskError> {
             .map_err(|_| TaskError::operation("Invalid release filename"))?;
         if !kind.is_file() {
             return Err(TaskError::operation(format!(
-                "Expected a regular archive file: {name}"
+                "Expected a regular release file: {name}"
             )));
         }
-        if name.ends_with(".tar.gz") {
-            archives.entry(name).or_default().0 = Some(item.path());
-        } else if let Some(archive) = name.strip_suffix(".tar.gz.sha256") {
-            archives.entry(format!("{archive}.tar.gz")).or_default().1 = Some(item.path());
-        } else {
+        let asset = name.strip_suffix(".sha256");
+        let binary = asset.unwrap_or(&name);
+        if !binary.ends_with(".tar.gz") && !slave_names.iter().any(|slave| slave == binary) {
             return Err(TaskError::operation(format!(
                 "Unexpected release asset {name}"
             )));
         }
+        let entry = archives.entry(binary.to_owned()).or_default();
+        if asset.is_some() {
+            entry.1 = Some(item.path());
+        } else {
+            entry.0 = Some(item.path());
+        }
+    }
+    if tag.starts_with("agent_sandbox-v") {
+        for slave in slave_names {
+            if !archives.contains_key(&slave) {
+                return Err(TaskError::operation(format!(
+                    "Missing release asset {slave}"
+                )));
+            }
+        }
     }
     if archives.is_empty() {
-        return Err(TaskError::operation("Missing release archives"));
+        return Err(TaskError::operation("Missing release binaries"));
     }
     let mut files = Vec::new();
     for (name, pair) in archives {
         let (Some(archive), Some(checksum)) = pair else {
             return Err(TaskError::operation(format!(
-                "Missing archive or checksum for {name}"
+                "Missing binary or checksum for {name}"
             )));
         };
         let mut lines =
@@ -114,7 +129,7 @@ async fn present(ctx: &TaskContext, repo: &str, tag: &str) -> Result<bool, TaskE
         .split_once('/')
         .filter(|(o, n)| !o.is_empty() && !n.is_empty() && !n.contains('/'))
         .ok_or_else(|| TaskError::operation("Expected owner/repository"))?;
-    let query="query($owner:String!,$name:String!,$tag:String!){repository(owner:$owner,name:$name){release(tagName:$tag){tagName}}}";
+    let query = "query($owner:String!,$name:String!,$tag:String!){repository(owner:$owner,name:$name){release(tagName:$tag){tagName}}}";
     let command = ProcessCommand::new("gh")
         .args(["api", "graphql", "-f"])
         .arg(format!("query={query}"))
@@ -140,7 +155,7 @@ async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
         .repo
         .or_else(|| host.text("GITHUB_REPOSITORY"))
         .ok_or_else(|| TaskError::operation("Missing release repository"))?;
-    let files = archives(&host.root.join(args.dir))?;
+    let files = release_files(&host.root.join(args.dir), &args.tag)?;
     if !present(&ctx, &repo, &args.tag).await? {
         let create = ProcessCommand::new("gh").args([
             "release",

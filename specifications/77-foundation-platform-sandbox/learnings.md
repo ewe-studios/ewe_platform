@@ -2552,3 +2552,8 @@ The Linux guest executable uses a separate profile with declared services.
 The AMD64 static executable is 4.2 MiB and serves Info, Prepare, and Exec in Linux.
 The unpack child preserves an executable file and its content from an archive.
 The release test uses the guest embedded in the extracted host package.
+
+The release attachment task previously accepted only compressed archives.
+The sandbox release requires a separate executable for each Linux guest architecture.
+Validate the two exact guest asset names and their checksums before upload.
+[Release attachment defect](https://github.com/ewe-studios/ewe_platform/issues/1678)

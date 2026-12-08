@@ -5,6 +5,7 @@ name: Release binaries
 #
 #   - push a tag `v*` (or release-plz tags `ewe_platform-v*`): build, upload as workflow artifacts and attach to the
 #     GitHub release for that tag (created as a draft if it doesn't exist)
+#   - push an agent_sandbox-v* tag: build and attach only the sandbox packages
 #   - run it manually: build and upload as workflow artifacts only
 #   - set verification_image on a manual run: verify the default archive locally in the job
 #
@@ -16,6 +17,7 @@ on:
   push:
     tags:
       - "v*"
+      - "agent_sandbox-v*"
       # Tagged by release-plz when it publishes the ewe_platform crate
       # (.github/workflows/release-plz.yaml).
       - "ewe_platform-v*"
@@ -55,7 +57,7 @@ env:
 
 jobs:
   image:
-    if: ${{ !inputs.sandbox_only && (github.event_name != 'workflow_dispatch' || inputs.verification_image == '') }}
+    if: ${{ !inputs.sandbox_only && !startsWith(github.ref, 'refs/tags/agent_sandbox-v') && (github.event_name != 'workflow_dispatch' || inputs.verification_image == '') }}
     name: CI image
     uses: ./.github/workflows/platform-images.yaml
     with:
@@ -251,7 +253,14 @@ jobs:
           export PATH="$proof/$PACKAGE:$PATH"
           export EWE_SANDBOX_CACHE_DIR="$proof/cache"
           export EWE_SANDBOX_STATE_DIR="$proof/state"
-          agent_sandbox install --driver firecracker
+          agent_sandbox install --driver firecracker --build-tools
+          cp examples/sandbox-agent-demo/kernels/firecracker/{Kernelfile,demo.config} "$proof/"
+          (
+            cd "$proof"
+            agent_sandbox kernel build --amd64
+            cd builds/amd64
+            sha256sum -c SHA256SUMS
+          )
           docker pull alpine:3.22
           container=$(docker create alpine:3.22)
           trap 'docker rm "$container" >/dev/null' EXIT
@@ -269,9 +278,12 @@ jobs:
           CMD ["/usr/local/bin/hello"]
           SANDBOXFILE
           agent_sandbox image build --tag guide-program .
-          reply=$(agent_sandbox run --driver firecracker --image guide-program -- /usr/local/bin/hello </dev/null)
+          reply=$(agent_sandbox run --driver firecracker \
+            --kernel ./builds/amd64/vmlinux --image guide-program \
+            -- /bin/sh -c 'uname -r; exec /usr/local/bin/hello' </dev/null)
           printf '%s\n' "$reply"
-          test "$reply" = 'Hello from your program.'
+          expected=$(printf '%s\n' '6.1.155-ewe-agent-firecracker' 'Hello from your program.')
+          test "$reply" = "$expected"
 
       - name: Upload the standalone Linux slave
         if: steps.build.outputs.guest_name != ''
@@ -293,7 +305,11 @@ jobs:
   publish:
     name: Attach to the GitHub release
     needs: [linux, sandbox]
-    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/ewe_platform-v')
+    if: >-
+      ${{ always() && needs.sandbox.result == 'success' &&
+          ((startsWith(github.ref, 'refs/tags/agent_sandbox-v') && needs.linux.result == 'skipped') ||
+           ((startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/ewe_platform-v')) &&
+            needs.linux.result == 'success')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

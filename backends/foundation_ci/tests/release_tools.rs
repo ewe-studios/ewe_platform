@@ -86,3 +86,84 @@ chmod +x "$1/bin/release-plz"
         3
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn attach_binaries_checks_both_standalone_slaves_before_upload() {
+    use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command};
+
+    let fixture = tempfile::tempdir().unwrap();
+    let tools = fixture.path();
+    let dist = tools.join("dist");
+    fs::create_dir(&dist).unwrap();
+    let upload = tools.join("upload.log");
+    let gh = tools.join("gh");
+    fs::write(
+        &gh,
+        r#"#!/bin/sh
+set -eu
+case "$1 $2" in
+  'api graphql') printf '%s\n' '{"data":{"repository":{"release":{"tagName":"agent_sandbox-v9.9.9"}}}}' ;;
+  'release upload') printf '%s\n' "$@" > "$RELEASE_TEST_UPLOAD" ;;
+  *) exit 1 ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+    let paths = std::iter::once(tools.to_owned())
+        .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))
+        .collect::<Vec<_>>();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .current_dir(&root)
+            .env("PATH", std::env::join_paths(&paths).unwrap())
+            .env("RELEASE_TEST_UPLOAD", &upload)
+            .args([
+                "attach-binaries",
+                "--tag",
+                "agent_sandbox-v9.9.9",
+                "--repo",
+                "fixture/releases",
+                "--dir",
+            ])
+            .arg(&dist)
+            .output()
+            .unwrap()
+    };
+    let write_asset = |name: &str| {
+        let hash = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+        fs::write(dist.join(name), "hello").unwrap();
+        fs::write(
+            dist.join(format!("{name}.sha256")),
+            format!("{hash}  {name}\n"),
+        )
+        .unwrap();
+    };
+    let amd = "agent-sandbox-slave-agent_sandbox-v9.9.9-x86_64-unknown-linux-musl";
+    let arm = "agent-sandbox-slave-agent_sandbox-v9.9.9-aarch64-unknown-linux-musl";
+    write_asset("operator.tar.gz");
+    write_asset(amd);
+    let missing = run();
+    assert!(!missing.status.success());
+    assert!(!upload.exists());
+
+    write_asset(arm);
+    fs::write(dist.join(arm), "wrong bytes").unwrap();
+    let corrupt = run();
+    assert!(!corrupt.status.success());
+    assert!(!upload.exists());
+
+    write_asset(arm);
+    let valid = run();
+    assert!(valid.status.success(), "{:?}", valid);
+    let args = fs::read_to_string(upload).unwrap();
+    for name in [amd, arm, "operator.tar.gz"] {
+        assert!(args.lines().any(|arg| Path::new(arg) == dist.join(name)));
+        assert!(
+            args.lines()
+                .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256")))
+        );
+    }
+}
