@@ -1407,3 +1407,10 @@ Docker exported an AMD64 Alpine file tree. Image Create formatted the tree as ex
 A Sandboxfile selected that image and Firecracker ran its shell.
 The check verified the BusyBox file mode, the shell link, and the guest output.
 [Hosted release proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48100640669)
+
+The matching preview builds from pinned Alpine, Docker Alpine, and the public Alpine registry.
+Each exported disk passes its checksum and contains the expected BusyBox mode and shell link.
+Firecracker runs the shell from each disk with x86-64 output.
+The malformed upload returns the unpack child's checksum error.
+Eight archive tests and seven registry authentication tests pass.
+[Live Firecracker check](https://github.com/ewe-studios/ewe_platform/actions/runs/48102036968) · [Focused Rust checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48106806150)

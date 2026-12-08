@@ -2556,3 +2556,8 @@ The anonymous Open Container Initiative pull received a complete challenge on th
 The HTTP reader split its parameters. The registry client read only the first value.
 The token response was successful, and the next manifest request returned unauthorized.
 [Docker import issue](https://github.com/ewe-studios/ewe_platform/issues/1679) · [Registry challenge issue](https://github.com/ewe-studios/ewe_platform/issues/1677)
+
+The tar reader drains bounded trailing data before the child returns success.
+The tail does not create entries or add to file byte counts.
+The HTTP reader preserves each authentication field, including quoted commas.
+The registry client reads all authentication fields and retains the existing Bearer preference.
