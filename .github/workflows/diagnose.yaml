@@ -73,6 +73,12 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
+      - name: Install the Protocol Buffers compiler
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes protobuf-compiler
+
       - name: Run the test
         run: |
           py=$(command -v python3 || command -v python)
@@ -96,5 +102,47 @@ jobs:
                   print("::endgroup::")
                   print(f"::error::attempt {attempt} of {repeat} failed")
                   sys.exit(1)
+          required = ["run_streams_command_and_stops_after_exit", "run_kills_sandbox_when_exec_cannot_start", "run_kills_sandbox_when_caller_aborts"]
+          for name in required:
+              assert name in proc.stdout, proc.stdout
+          print(proc.stdout)
           print(f"all {repeat} attempts passed")
           PY
+
+      - name: Run the current operator on a Firecracker guest
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -c /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          if [[ ! -e /dev/net/tun ]]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod a+rw /dev/net/tun
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare -Urn true
+          proof=$(mktemp -d "$RUNNER_TEMP/spec77-typed-run.XXXXXX")
+          export EWE_SANDBOX_CACHE_DIR="$proof/cache"
+          export EWE_SANDBOX_STATE_DIR="$proof/state"
+          operator="$PWD/target/debug/agent_sandbox"
+          timeout 120 "$operator" install --driver firecracker
+          reply=$(timeout 120 "$operator" run --driver firecracker -- /bin/echo 'Hello from a Firecracker guest.' </dev/null)
+          test "$reply" = 'Hello from a Firecracker guest.'
+          command_exit=0
+          timeout 120 "$operator" run --driver firecracker -- /bin/sh -c 'echo typed-run; exit 7' \
+            </dev/null > "$proof/program.stdout" || command_exit=$?
+          test "$command_exit" -eq 7
+          test "$(cat "$proof/program.stdout")" = 'typed-run'
+          python3 - "$EWE_SANDBOX_STATE_DIR" <<'CHECK'
+          from pathlib import Path
+          import re, sys
+          root = Path(sys.argv[1])
+          leftovers = [p for p in root.iterdir() if re.fullmatch(r"[0-9a-f]{12}", p.name)] if root.is_dir() else []
+          assert not leftovers, leftovers
+          print("Both direct guest runs returned their expected output and released their run directories.")
+          CHECK
