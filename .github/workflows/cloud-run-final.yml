@@ -1,0 +1,32 @@
+name: Verify the two Cloud Run agent services locally
+on: [push]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cloud-run-proof-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prepare the Rust build host
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang cmake lld musl-tools pkg-config protobuf-compiler
+          rustup target add x86_64-unknown-linux-musl
+      - name: Verify the native host and two-service example
+        run: |
+          cargo fmt -p foundation_ai_agentrpc --check
+          cargo check --locked -p foundation_ai_agentrpc --all-targets --no-default-features --features multi
+          cargo test --locked -p foundation_ai_agentrpc --no-default-features --features multi --test serve_manifest_tests
+          cargo test --locked -p foundation_netio --test foundation_netio_tests event_source::reconnecting_integration_tests
+      - name: Run both services behind a local HTTPS ingress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48119530093 --name cloud-run-agent --dir "$RUNNER_TEMP/cloud-run-agent"
+          (cd "$RUNNER_TEMP/cloud-run-agent" && sha256sum -c SHA256SUMS)
+          examples/cloud-run-agent/test/local.sh "$RUNNER_TEMP/cloud-run-agent/ai_agentrpc"
