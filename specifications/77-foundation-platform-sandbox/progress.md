@@ -1185,3 +1185,20 @@ Two Firecracker guests select the same checked image kernel by name.
 Both guests report Linux 6.1.155 and return distinct replies.
 The second service responds after the first guest stops.
 [Hosted build and boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)
+
+## December 8, 2026. Portable kernel exports
+
+[Feature 20](features/20-kernelfile-builder/feature.md) exports both targets from one recipe.
+Hosted Linux builds both Firecracker kernels from revision `cf76e895`.
+The Dockerfile copies both files from a separate build context.
+The copied files match the original bytes.
+The AMD64 output matches the checksum of the kernel in the earlier two-guest proof.
+The separate libkrun run verifies each single-target flag and checks every output file.
+The local macOS crate check passes.
+[Firecracker export and Docker copy](https://github.com/ewe-studios/ewe_platform/actions/runs/47978377436/job/147181366367)
+[libkrun single-target checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776/job/147182051400)
+[Earlier AMD64 two-guest boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47969471189/job/147159166411)
+
+Direct Arm64 Firecracker boot still needs a Linux host with access to the Kernel-based Virtual Machine (KVM).
+The libkrun driver tests use the portable outputs separately.
+[Arm64 Firecracker runtime blocker](https://github.com/ewe-studios/ewe_platform/issues/1636)

@@ -2397,3 +2397,14 @@ The boot job installs that executable before it builds the image with the named 
 The two guests select the cached kernel through the image manifest.
 Both guest records contain the digest from the checked kernel build.
 [Hosted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366/job/147147546112) · [Image build prerequisite](https://github.com/ewe-studios/ewe_platform/issues/1631)
+
+## December 8, 2026. Portable kernel formats and toolchains
+
+The Firecracker and libkrun configuration pins differ by architecture.
+AMD64 loaders need an executable kernel in Executable and Linkable Format (ELF).
+Arm64 loaders use the raw Linux Image format.
+Firecracker also checks the Arm64 Extensible Firmware Interface (EFI) header.
+Both Firecracker profiles use the 8250 serial console for the current guest boot arguments.
+The libkrun profiles require the built-in shared filesystem driver.
+One lock keeps the checked source and the target-specific configuration checksums.
+The builder stages both targets before it replaces any lock, tag, or export.
