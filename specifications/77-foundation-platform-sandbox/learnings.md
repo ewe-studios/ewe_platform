@@ -2408,3 +2408,9 @@ during a writable guest import. Read progress stopped near seven or eight
 mebibytes. [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637)
 tracks the remote procedure call deadline during this transfer.
 The example prepares a file tree and exports the Sandboxfile result instead.
+
+The populated image formatter used the download idle deadline as its total
+run time. The normal CLI stopped at 60 seconds. The same formatter, tree,
+and 256 mebibyte image completed in 128.64 seconds on Apple Silicon.
+[#1640](https://github.com/ewe-studios/ewe_platform/issues/1640) tracks the
+separate image format limit.

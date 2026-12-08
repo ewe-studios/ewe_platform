@@ -303,6 +303,10 @@ pub struct ImageLimits {
     /// Default 4096. The file is sparse, so its disk use is its content; a
     /// guest that fills it gets `ENOSPC` and the error names this limit.
     pub default_size_mib: u32,
+    /// The longest time to format and populate one local image.
+    /// Default 5 minutes, the containerd container runtime's default image pull window.
+    #[serde(default = "image_format_timeout", with = "duration_millis")]
+    pub format_timeout: Duration,
     /// The oldest age of a work image that the store removes at start.
     ///
     /// Default 24 h. A work image older than this belongs to a tool that died;
@@ -339,10 +343,15 @@ pub struct ImageLimits {
     pub blob_cache_min_age: Duration,
 }
 
+fn image_format_timeout() -> Duration {
+    Duration::from_mins(5)
+}
+
 impl Default for ImageLimits {
     fn default() -> Self {
         Self {
             default_size_mib: 4096,
+            format_timeout: image_format_timeout(),
             work_max_age: Duration::from_hours(24),
             pull_timeout: Duration::from_mins(10),
             max_archive_bytes: 16 * 1024 * 1024 * 1024,
@@ -363,6 +372,13 @@ impl ImageLimits {
     #[must_use]
     pub fn with_default_size_mib(mut self, value: u32) -> Self {
         self.default_size_mib = value;
+        self
+    }
+
+    /// Replaces [`Self::format_timeout`].
+    #[must_use]
+    pub fn with_format_timeout(mut self, value: Duration) -> Self {
+        self.format_timeout = value;
         self
     }
 

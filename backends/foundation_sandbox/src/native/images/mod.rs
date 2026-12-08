@@ -253,7 +253,7 @@ impl ImageStore {
             extra_fds: Vec::new(),
         };
         let child = self.host.processes.spawn(spec)?;
-        let deadline = self.ctx.clock().now() + self.host.config.artifact_limits.idle_timeout;
+        let deadline = self.ctx.clock().now() + self.limits().format_timeout;
         let mut tail = Vec::new();
         let exit = {
             let timer = self.ctx.require_env().ok().map(|env| env.timer());
