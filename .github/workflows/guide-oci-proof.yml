@@ -1,0 +1,63 @@
+name: Verify the prepared Alpine custom program
+on: [push]
+permissions:
+  contents: read
+concurrency:
+  group: sandbox-oci-guide-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prepare Firecracker host
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq debootstrap ubuntu-keyring e2fsprogs protobuf-compiler
+          sudo chmod a+rw /dev/kvm
+          if [ ! -e /dev/net/tun ]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod a+rw /dev/net/tun
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo sysctl -w kernel.unprivileged_userns_clone=1
+      - name: Build and run the guide guest
+        shell: bash
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --locked -p foundation_sandbox --profile uat --features cli,images,installer --bin agent_sandbox
+          RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" cargo build --locked -p foundation_sandbox \
+            --target x86_64-unknown-linux-musl --profile agent --no-default-features --features cli,slave --bin agent_sandbox
+          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
+          root="$RUNNER_TEMP/guide-home"
+          mkdir -p "$root/.local/bin"
+          export HOME="$root" SHELL=/bin/bash
+          export PATH="$HOME/.local/bin:$PATH"
+          install -m 0755 "$target/uat/agent_sandbox" "$HOME/.local/bin/agent_sandbox"
+          export EWE_SANDBOX_SLAVE="$target/x86_64-unknown-linux-musl/agent/agent_sandbox"
+          build=$(mktemp -d /tmp/ewe-image-guide.XXXXXX)
+          trap 'sudo rm -rf -- "$build"' EXIT
+          export EWE_SANDBOX_CACHE_DIR="$build/cache"
+          export EWE_SANDBOX_STATE_DIR="$build/state"
+          export EWE_SANDBOX_DRIVERS=firecracker
+          agent_sandbox install --driver firecracker
+          cli=$(command -v agent_sandbox)
+
+          cd "$build"
+          mkdir rootfs context
+          container=$(docker create --platform linux/amd64 alpine:3.22)
+          docker export "$container" | tar -xf - -C rootfs
+          docker rm "$container"
+          agent_sandbox image create --from-dir rootfs --size-mib 512 --tag guide-base
+          printf '%s\n' '#!/bin/sh' 'printf "%s\n" "Hello from your program."' >context/hello
+          cat >context/Sandboxfile <<'SANDBOXFILE'
+          FROM image:guide-base
+          ADD --mode 0755 hello /usr/local/bin/hello
+          CMD ["/usr/local/bin/hello"]
+          SANDBOXFILE
+          agent_sandbox image build --tag guide-program context
+          answer="$(agent_sandbox run --driver firecracker --image guide-program -- /usr/local/bin/hello)"
+          test "$answer" = 'Hello from your program.'
+          printf '%s\n' "$answer"
