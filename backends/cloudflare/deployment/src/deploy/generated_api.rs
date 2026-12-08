@@ -105,6 +105,33 @@ impl GeneratedCloudflareApi {
         }))
     }
 
+    /// Read the container application identifier for a configured name.
+    ///
+    /// # Errors
+    /// Returns an error if the account API refuses the lookup.
+    pub async fn container_application_id(
+        &self,
+        name: &str,
+    ) -> Result<Option<String>, DeployError> {
+        Ok(self
+            .application(name)
+            .await?
+            .map(|application| application.id))
+    }
+
+    /// Read the identifier of a Worker in the current account.
+    ///
+    /// # Errors
+    /// Returns an error if the account API refuses the lookup.
+    pub async fn worker_id(&self, name: &str) -> Result<Option<String>, DeployError> {
+        Ok(self
+            .list_scripts()
+            .await?
+            .into_iter()
+            .filter_map(|worker| worker.id)
+            .find(|id| id == name))
+    }
+
     async fn application(&self, name: &str) -> Result<Option<CcPublicApplication>, DeployError> {
         let list = public_list_applications_request(
             self.http.clone(),
@@ -365,7 +392,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
                 StagedWorker::FirstDeployment(id) => id,
             };
             let worker_url = if let Some(route) = route {
-                route_url(&route.pattern)
+                route.worker_address()
             } else {
                 let worker_url = self.workers_dev_url(&worker_name).await?;
                 worker_script_post_subdomain_request(
@@ -518,7 +545,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
             // subdomain completes the workers.dev address. A refused subdomain
             // read falls back to the bare workers.dev form.
             let worker_url = if let Some(route) = route {
-                route_url(&route.pattern)
+                route.worker_address()
             } else {
                 match worker_subdomain_get_subdomain_request(
                     self.http.clone(),
@@ -609,19 +636,6 @@ fn migration_json(migration: &DoMigration) -> Value {
         value["renamed_classes"] = json!(entries);
     }
     value
-}
-
-/// The public address of one route pattern.
-///
-/// A plan route is a URL pattern such as `sandbox.example.com/*`. The Worker
-/// address is its scheme and host, without the trailing wildcard.
-fn route_url(pattern: &str) -> String {
-    let address = pattern.trim_end_matches('*').trim_end_matches('/');
-    if address.contains("://") {
-        address.to_string()
-    } else {
-        format!("https://{address}")
-    }
 }
 
 /// The file name of one Worker module.

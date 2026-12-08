@@ -1,0 +1,263 @@
+//! The native task adapter for deployment plans that a project owns.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use clap::Args;
+use foundation_context::Ctx;
+use foundation_deployment_cloudflare::deploy::{
+    DeployError, DeployFuture, SecretRef, SecretSource, SecretStore,
+};
+use foundation_deployment_docker::client::DockerClient;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType};
+use foundation_netio::HttpClientBuilder;
+use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskResult, TaskRunner};
+
+pub use foundation_deployment_cloudflare::deploy::{Binding, ContainerImage, DeploymentPlan};
+pub use foundation_tasks::{TaskError, TaskSet};
+
+use super::{
+    CloudflareRegistryCredentials, CloudflareRegistryProvider, DeploymentCredentials,
+    DeploymentDefinition, DeploymentKey, DeploymentRegistry, FileRegistry, ProjectDeploymentError,
+    ProjectDeploymentService,
+};
+use crate::shared::{limits::SandboxLimits, Secret};
+
+/// Inputs that the project's plan function uses to select its own settings.
+pub struct ProjectPlanInputs<'a> {
+    /// The selected registered deployment.
+    pub definition: &'a DeploymentDefinition,
+    /// The prepared Worker bundle entry path.
+    pub worker_main: PathBuf,
+    /// The tag of the image already in Docker Engine.
+    pub guest_image: String,
+}
+
+/// Register a project-owned plan at `tasks deploy <name>`.
+///
+/// # Errors
+/// Returns a task registration error for invalid names.
+pub fn project_task_set<F>(project: &'static str, plan: F) -> Result<TaskSet, TaskError>
+where
+    F: Fn(ProjectPlanInputs<'_>) -> Result<DeploymentPlan, TaskError> + Send + Sync + 'static,
+{
+    let mut tasks = TaskSet::new(project).with_namespace("project");
+    let plan = Arc::new(plan);
+    tasks.add(
+        "deploy",
+        "Deploy one registered Cloudflare control plane",
+        move |task, args| {
+            let plan = plan.clone();
+            async move { deploy(task, project, args, &*plan).await }
+        },
+    )?;
+    tasks.expose("deploy", &["tasks", "deploy"])?;
+    Ok(tasks)
+}
+
+/// Run a project's native task set with the command environment.
+pub fn run_native_tasks(tasks: Result<TaskSet, TaskError>) -> ExitCode {
+    let result = tasks.and_then(|set| {
+        let ctx = Ctx::host();
+        let env = foundation_core::env::system(&ctx).map_err(TaskError::operation)?;
+        ctx.store(TaskEnv::native(&ctx));
+        let mut runner = TaskRunner::new(ctx.clone(), std::env::args_os().collect())
+            .with_name("project", "Operate the project deployments");
+        runner.register(set)?;
+        run_tasks(ctx, env, runner)
+    });
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("project deployment: {error}");
+            ExitCode::from(error.exit_code())
+        }
+    }
+}
+
+#[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env)]
+fn run_tasks(ctx: Ctx, env: foundation_core::env::Env, tasks: TaskRunner) -> TaskResult {
+    foundation_core::valtron::block_on_future(tasks.run())
+}
+
+#[derive(Debug, Args)]
+struct DeployArgs {
+    /// Name of a registered deployment in this project.
+    name: String,
+    /// Directory that contains the project deployment registry.
+    #[arg(long, default_value = ".")]
+    project_root: PathBuf,
+    /// JavaScript entry of the prepared Worker bundle.
+    #[arg(long, default_value = "build/index.js")]
+    worker_main: PathBuf,
+    /// Tag of the prepared Linux AMD64 image in Docker Engine.
+    #[arg(long)]
+    guest_image: String,
+    /// Private file that holds the control plane bearer token.
+    #[arg(long)]
+    token_file: PathBuf,
+}
+
+async fn deploy<F>(task: TaskContext, project: &str, args: DeployArgs, plan: &F) -> TaskResult
+where
+    F: Fn(ProjectPlanInputs<'_>) -> Result<DeploymentPlan, TaskError> + Sync,
+{
+    if task.cancellation().is_cancelled() {
+        return Err(TaskError::Cancelled);
+    }
+    let key = DeploymentKey::new(project, args.name).map_err(TaskError::operation)?;
+    let root = NativeFs::new(&args.project_root)
+        .map_err(|_| TaskError::operation(std::io::Error::other("open the project root")))?;
+    let registry =
+        FileRegistry::new(task.context(), project, root).map_err(TaskError::operation)?;
+    let record = registry.read(&key).await.map_err(TaskError::operation)?;
+    let plan = plan(ProjectPlanInputs {
+        definition: &record.definition,
+        worker_main: args.project_root.join(args.worker_main),
+        guest_image: args.guest_image,
+    })?;
+    let limits = SandboxLimits::default().for_cloudflare();
+    let maximum_token_bytes = limits.max_error_message;
+    let http = HttpClientBuilder::new()
+        .read_timeout(limits.boot_timeout)
+        .build();
+    let engine = DockerClient::connect_with_defaults().map_err(TaskError::operation)?;
+    let provider = CloudflareRegistryProvider::new(engine, http, limits);
+    let credentials = TaskCredentials {
+        token_file: args.token_file,
+        maximum_token_bytes,
+        references: plan.secrets.clone(),
+    };
+    let record = ProjectDeploymentService::new(&registry, &provider)
+        .deploy(task.context(), &key, record.revision, plan, &credentials)
+        .await
+        .map_err(TaskError::operation)?;
+    let confirmed = record.confirmed.ok_or_else(|| {
+        TaskError::operation(std::io::Error::other(
+            "the provider did not confirm the deployment",
+        ))
+    })?;
+    let resources = confirmed.provider.resources;
+    let message = format!(
+        "Address {}\nWorker {}\nApplication {}\n",
+        confirmed.provider.worker_address, resources.worker_id, resources.container_id,
+    );
+    task.require::<TaskEnv>()?
+        .output
+        .write(OutputStream::Stdout, message.as_bytes())
+        .await
+        .map_err(TaskError::operation)
+}
+
+struct TaskCredentials {
+    token_file: PathBuf,
+    maximum_token_bytes: usize,
+    references: Vec<SecretRef>,
+}
+
+#[async_trait]
+impl DeploymentCredentials<CloudflareRegistryCredentials> for TaskCredentials {
+    async fn for_account(
+        &self,
+        _account_id: &str,
+    ) -> Result<CloudflareRegistryCredentials, ProjectDeploymentError> {
+        let deployment_token = std::env::var("CLOUDFLARE_API_TOKEN")
+            .ok()
+            .filter(|token| !token.is_empty())
+            .map(Secret::new)
+            .ok_or(ProjectDeploymentError::Credentials)?;
+        let control_token = read_private_token(&self.token_file, self.maximum_token_bytes).await?;
+        let mut secrets = BTreeMap::new();
+        for reference in &self.references {
+            if reference.source != SecretSource::WorkerSecret {
+                return Err(ProjectDeploymentError::Credentials);
+            }
+            let value = if reference.name == "SANDBOX_TOKEN" {
+                control_token.clone()
+            } else {
+                std::env::var(&reference.name)
+                    .ok()
+                    .filter(|value| !value.is_empty())
+                    .map(Secret::new)
+                    .ok_or(ProjectDeploymentError::Credentials)?
+            };
+            secrets.insert(reference.name.clone(), value);
+        }
+        Ok(CloudflareRegistryCredentials {
+            deployment_token,
+            control_token,
+            worker_secrets: Arc::new(ProjectSecrets(secrets)),
+        })
+    }
+}
+
+async fn read_private_token(file: &Path, maximum: usize) -> Result<Secret, ProjectDeploymentError> {
+    let parent = file
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let leaf = file
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or(ProjectDeploymentError::Credentials)?;
+    let root = NativeFs::new(parent).map_err(|_| ProjectDeploymentError::Credentials)?;
+    let file = root
+        .open_async(format!("/{leaf}"), OpenMode::Read)
+        .await
+        .map_err(|_| ProjectDeploymentError::Credentials)?;
+    let meta = file
+        .metadata_async()
+        .await
+        .map_err(|_| ProjectDeploymentError::Credentials)?;
+    if meta.file_type != VfsFileType::Regular {
+        return Err(ProjectDeploymentError::Credentials);
+    }
+    #[cfg(unix)]
+    if meta.permissions & 0o077 != 0 {
+        return Err(ProjectDeploymentError::Credentials);
+    }
+    let size = usize::try_from(meta.size).map_err(|_| ProjectDeploymentError::Credentials)?;
+    if size > maximum {
+        return Err(ProjectDeploymentError::Credentials);
+    }
+    let bytes = file
+        .read_at_async(size, 0)
+        .await
+        .map_err(|_| ProjectDeploymentError::Credentials)?;
+    let token = std::str::from_utf8(&bytes)
+        .map_err(|_| ProjectDeploymentError::Credentials)?
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim();
+    if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return Err(ProjectDeploymentError::Credentials);
+    }
+    Ok(Secret::new(token))
+}
+
+struct ProjectSecrets(BTreeMap<String, Secret>);
+
+impl SecretStore for ProjectSecrets {
+    fn get(
+        &self,
+        name: &str,
+        source: &SecretSource,
+    ) -> DeployFuture<'_, Result<Secret, DeployError>> {
+        let value = self
+            .0
+            .get(name)
+            .filter(|_| *source == SecretSource::WorkerSecret)
+            .cloned();
+        Box::pin(async move {
+            value.ok_or_else(|| DeployError::InvalidPlan {
+                field: "secrets".into(),
+                reason: "unknown project secret reference".into(),
+            })
+        })
+    }
+}

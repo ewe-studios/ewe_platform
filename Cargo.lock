@@ -7103,6 +7103,7 @@ dependencies = [
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
+ "foundation_db",
  "foundation_deployment",
  "foundation_deployment_cloudflare",
  "foundation_deployment_docker",
@@ -7122,6 +7123,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tar",
+ "toml 0.9.6",
  "tracing",
  "worker",
 ]

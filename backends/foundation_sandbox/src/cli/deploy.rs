@@ -1,5 +1,9 @@
 //! The command adapter for deploying a sandbox control plane.
 
+#[cfg(feature = "deployment-project-task")]
+#[path = "deploy_project.rs"]
+mod project;
+
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
@@ -18,6 +22,13 @@ pub struct DeployArgs {
 
 #[derive(Debug, Subcommand)]
 enum DeployTarget {
+    /// Set up and inspect named project deployments.
+    #[cfg(feature = "deployment-project-task")]
+    Project {
+        #[command(subcommand)]
+        command: project::ProjectCommand,
+    },
+
     /// Publish a Worker and a container from prepared artifacts.
     Cloudflare {
         /// Worker and container application name.
@@ -54,12 +65,16 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
     }
-    let DeployTarget::Cloudflare {
-        name,
-        worker_main,
-        guest_image,
-        token_file,
-    } = args.target;
+    let (name, worker_main, guest_image, token_file) = match args.target {
+        DeployTarget::Cloudflare {
+            name,
+            worker_main,
+            guest_image,
+            token_file,
+        } => (name, worker_main, guest_image, token_file),
+        #[cfg(feature = "deployment-project-task")]
+        DeployTarget::Project { command } => return project::run(task, command).await,
+    };
     let account = CloudflareAccount {
         id: required_env("CLOUDFLARE_ACCOUNT_ID")?,
         token: Secret::new(required_env("CLOUDFLARE_API_TOKEN")?),
