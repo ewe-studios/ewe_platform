@@ -1,6 +1,6 @@
 [package]
 name = "foundation_vfs"
-version = "0.0.2"
+version = "0.0.3"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -11,7 +11,7 @@ keywords = ["vfs", "filesystem", "async"]
 
 [dependencies]
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 foundation_arrow = { path = "../foundation_arrow", version = "0.0.6", optional = true }
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6](https://github.com/ewe-studios/ewe_platform/compare/foundation_codegen-v0.2.5...foundation_codegen-v0.2.6) - 2026-12-08
+
+### Other
+
+- updated the following local packages: foundation_macros
+
 ## [0.2.5](https://github.com/ewe-studios/ewe_platform/compare/foundation_codegen-v0.2.4...foundation_codegen-v0.2.5) - 2026-12-02
 
 ### Other

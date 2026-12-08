@@ -10,7 +10,7 @@ repository.workspace = true
 keywords = ["tests", "callfunction"]
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_wasm = { path = "../../../../backends/foundation_wasm", version = "0.0.12", features = ["web"] }
+foundation_wasm = { path = "../../../../backends/foundation_wasm", version = "0.0.13", features = ["web"] }
 foundation_wasm_ui = { path = "../../../../backends/foundation_wasm_ui" }
 
 [lib]

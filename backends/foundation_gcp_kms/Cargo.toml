@@ -33,8 +33,8 @@ buffa-build = { workspace = true }
 [dev-dependencies]
 # A host context and an environment for the envelope sealer, and the test
 # executor.
-foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["test-clock"] }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # The GCP KMS test-resource deployment (spec 92 feature 13).
 foundation_deployment_gcp = { workspace = true }
 tempfile = { workspace = true }

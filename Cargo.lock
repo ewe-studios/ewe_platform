@@ -5916,7 +5916,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_types"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base85rs",
  "foundation_macros",
@@ -5969,7 +5969,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_codegen"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "custom_debug",
@@ -6112,7 +6112,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_connectrpc_codegen"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "buffa-build",
  "prost 0.14.1",
@@ -6123,7 +6123,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_context"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "derive_more",
  "foundation_compact",
@@ -6132,7 +6132,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -6187,7 +6187,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_db"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "async-lock",
  "async-stream",
@@ -6564,7 +6564,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_http"
-version = "0.0.19"
+version = "0.0.20"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -6641,7 +6641,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_iogate"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "foundation_core",
  "foundation_nativeapis",
@@ -6720,7 +6720,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base85rs",
  "brotli 8.0.4",
@@ -6750,7 +6750,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_nativeapis"
-version = "0.0.18"
+version = "0.0.19"
 dependencies = [
  "async-trait",
  "bincode 2.0.1",
@@ -6803,7 +6803,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_netio"
-version = "0.0.20"
+version = "0.0.21"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -6979,7 +6979,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -7032,7 +7032,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_repl"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "crossterm",
  "foundation_context",
@@ -7077,7 +7077,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_runtimes"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "brotli 8.0.4",
  "flate2",
@@ -7145,7 +7145,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_signals"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -7157,7 +7157,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_sshkit"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.22.1",
  "derive_more",
@@ -7524,7 +7524,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_vfs"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "derive_more",
@@ -7537,7 +7537,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_wasm"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "clap",
  "concurrent-queue",
@@ -7587,7 +7587,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_wasmtime"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "cap-rand",
  "derive_more",

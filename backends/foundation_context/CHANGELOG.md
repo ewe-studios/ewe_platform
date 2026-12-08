@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6](https://github.com/ewe-studios/ewe_platform/compare/foundation_context-v0.0.5...foundation_context-v0.0.6) - 2026-12-08
+
+### Added
+
+- *(foundation_context)* add run-scoped alias values
+
 ## [0.0.3](https://github.com/ewe-studios/ewe_platform/compare/foundation_context-v0.0.2...foundation_context-v0.0.3) - 2026-11-12
 
 ### Other

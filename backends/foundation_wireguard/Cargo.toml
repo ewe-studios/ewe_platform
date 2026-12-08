@@ -14,7 +14,7 @@ crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 # The shared context (Ctx, Clock) on every target.
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # Seed -> key derivation (decision 03: HKDF-BLAKE2s).
 hkdf = "0.13"
 # hkdf 0.13 uses digest 0.11, so the direct BLAKE2s uses blake2 0.11.
@@ -49,17 +49,17 @@ smoltcp = { version = "0.12", default-features = false, features = ["alloc", "me
 # Enable the multi-threaded executor so EventReadinessPtr + Send+S Sync is
 # available to foundation_netio's ExchangeContinuation (which requires Send on
 # non-wasm targets). On wasm, multi is off so the single-threaded path compiles.
-foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
+foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["multi"] }
 # UNIX timestamp conversions for the injected wall clock. `native::node` uses
 # `foundation_compact::time::unix_seconds`; no crate repeats the epoch math.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # Data plane primitives: the native driver needs poll/fd plus the netstack.
-foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.18", default-features = false, features = ["netstack", "poll", "fd", "tun"] }
+foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.19", default-features = false, features = ["netstack", "poll", "fd", "tun"] }
 # HTTP/netio types (Connection::Overlay, OverlayReadWrite) for F11 overlay transport.
 # The `multi` feature gates the `Connector` impl (`overlay_connector`), which only
 # makes sense when the HTTP client stack (HttpConnectionPool, NativeHttpClient) is
 # compiled in. The native code is the only user.
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false }
 # Pure-Rust Noise Protocol implementation for the seed-authenticated bootstrap channel
 # (and the optional identity-pinned mTLS channel). `default-resolver` selects the
 # RustCrypto backends (x25519-dalek / ChaCha20-Poly1305 / BLAKE2s) — no C crypto, so
@@ -75,7 +75,7 @@ snow = { version = "0.10", default-features = false, features = ["default-resolv
 # `#[valtron_bindgen]` expands to `foundation_core::valtron` calls, and the
 # browser tests use `foundation_core::valtron` directly. The native section
 # turns on `multi`; wasm keeps the single-threaded executor.
-foundation_core = { path = "../foundation_core", version = "0.0.27" }
+foundation_core = { path = "../foundation_core", version = "0.0.28" }
 wasm-bindgen.workspace = true
 js-sys.workspace = true
 # wasm32 needs the JS backend for getrandom (browser crypto.getRandomValues).

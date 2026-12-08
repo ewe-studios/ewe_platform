@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.21](https://github.com/ewe-studios/ewe_platform/compare/foundation_netio-v0.0.20...foundation_netio-v0.0.21) - 2026-12-08
+
+### Other
+
+- specs
+
 ## [0.0.20](https://github.com/ewe-studios/ewe_platform/compare/foundation_netio-v0.0.19...foundation_netio-v0.0.20) - 2026-12-02
 
 ### Added

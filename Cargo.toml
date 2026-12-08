@@ -73,12 +73,12 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 [workspace.dependencies]
 image = { version = "0.25.10", default-features = false }
 foundation_cloudflare_storage = { path = "backends/cloudflare/storage", version = "0.1.4" }
-foundation_netio = { path = "backends/foundation_netio", version = "0.0.20", default-features = false }
-foundation_core = { path = "backends/foundation_core", version = "0.0.27" }
+foundation_netio = { path = "backends/foundation_netio", version = "0.0.21", default-features = false }
+foundation_core = { path = "backends/foundation_core", version = "0.0.28" }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.20", default-features = false }
-foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.7" }
-foundation_context = { path = "backends/foundation_context", version = "0.0.5" }
+foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.8" }
+foundation_context = { path = "backends/foundation_context", version = "0.0.6" }
 # Pure core infrastructure primitives shared by more than one crate (spec 92
 # feature 13). The SigV4 signer lives here.
 foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.1" }
@@ -97,7 +97,7 @@ foundation_ui_project = { path = "backends/foundation_ui_project", version = "0.
 quick-xml = "0.42.0"
 tar = "0.4.46"
 flate2 = "1.1.11"
-foundation_db = { path = "backends/foundation_db", version = "0.0.14", default-features = false }
+foundation_db = { path = "backends/foundation_db", version = "0.0.15", default-features = false }
 # Keep the dependency name distinct from the replica feature in foundation_db.
 libsql_backend = { package = "libsql", version = "=0.10.0", default-features = false }
 swc_bundler = { version = "59", default-features = false }
@@ -144,7 +144,7 @@ blocking = "1.6"
 base64 = "0.22"
 uniffi = { version = "=0.32.2", default-features = false }
 async-trait = "0.1"
-foundation_macros = { path = "backends/foundation_macros", version = "0.0.27" }
+foundation_macros = { path = "backends/foundation_macros", version = "0.0.28" }
 foundation_browser = { path = "backends/foundation_browser", version = "0.0.10" }
 # Path-only so Cargo removes test-only publication edges.
 foundation_testbed = { path = "backends/foundation_testbed", default-features = false }
@@ -186,13 +186,13 @@ time = "0.3"
 # re-exports them and adds the implementations. The split keeps `foundation_db`
 # free of a package cycle: `foundation_nativeapis` has optional Cloudflare
 # delta stores that depend on `foundation_db`.
-foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.2" }
+foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.3" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.2.1", default-features = false }
 foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.6", default-features = false }
 
 # Virtual file system (VFS) implementations. The `vfs` feature builds on wasm
 # too; only `NativeFs` is native. `foundation_db` tests use `MemoryFs`.
-foundation_nativeapis = { path = "backends/foundation_nativeapis", version = "0.0.18", default-features = false, features = ["vfs"] }
+foundation_nativeapis = { path = "backends/foundation_nativeapis", version = "0.0.19", default-features = false, features = ["vfs"] }
 
 # core library dependencies
 serde = { version = "1.0.197", features = ["derive"] }

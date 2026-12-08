@@ -18,11 +18,11 @@ version = "0.2.7"
 
 [dependencies.foundation_core]
 path = "../foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 
 [dependencies.foundation_context]
 path = "../foundation_context"
-version = "0.0.5"
+version = "0.0.6"
 
 [dependencies.foundation_db]
 workspace = true
@@ -41,7 +41,7 @@ features = [
     "multi",
 ]
 path = "../foundation_netio"
-version = "0.0.20"
+version = "0.0.21"
 
 [dependencies.serde]
 workspace = true
@@ -61,7 +61,7 @@ path = "../foundation_testing"
 # `SimulatedClock` for the clock-injection test (spec 70 feature 134).
 [dev-dependencies.foundation_core]
 path = "../foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 features = ["test-clock"]
 
 [features]

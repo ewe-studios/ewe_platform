@@ -11,13 +11,13 @@ keywords.workspace = true
 
 [dependencies]
 hex = { workspace = true, optional = true }
-foundation_core = { path = "../foundation_core", version = "0.0.27" }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_core = { path = "../foundation_core", version = "0.0.28" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # The shared Signature Version 4 (SigV4) signer of the AWS KMS backend.
 foundation_infracore = { workspace = true }
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false }
 foundation_db = { workspace = true }
-foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.20", optional = true }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", optional = true }
 # `crypto-chacha` gives the key store its sealed-blob cipher.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["crypto-chacha"] }
@@ -113,7 +113,7 @@ web-sys = { workspace = true, features = [
 # The defaults are off so a consumer that must not link a C TLS library can
 # leave them off. The `netio-ssl` feature restores them and is in the default
 # set, so every existing consumer keeps today's set.
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["std", "wire-native", "standard", "compression"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["std", "wire-native", "standard", "compression"] }
 # RSA-PSS signed-secret keys (feature `secret-rsa`). The `ring` crate seals
 # its random source to the operating system, so it cannot take the entropy of
 # `Ctx`. `rsa` takes a caller-supplied random source instead, and
@@ -141,7 +141,7 @@ time = { workspace = true }
 # re-enable foundation_netio's `default` feature (→ `ssl` + `multi` + `wire-native`,
 # all native-only) on wasm and break the build. Only `wasm-fetch` belongs on wasm.
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["wasm-fetch"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["wasm-fetch"] }
 
 [dev-dependencies]
 # The browser test target of spec 92 feature 00 T6.
@@ -153,7 +153,7 @@ wasm-bindgen-test = { workspace = true }
 tempfile = "3"
 # `test-clock` provides `SimulatedClock`, so a test can prove that the auth
 # code reads the injected clock instead of the real wall clock.
-foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
 foundation_testing = { path = "../foundation_testing" }
 # The KMS test-resource deployments (spec 92 feature 13).
 foundation_deployment_aws = { workspace = true }

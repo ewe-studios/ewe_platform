@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.28](https://github.com/ewe-studios/ewe_platform/compare/foundation_macros-v0.0.27...foundation_macros-v0.0.28) - 2026-12-08
+
+### Other
+
+- Select sandbox host and guest roles through one command
+- *(valtron)* let #[task] transitions borrow ctx
+
 ## [0.0.27](https://github.com/ewe-studios/ewe_platform/compare/foundation_macros-v0.0.26...foundation_macros-v0.0.27) - 2026-12-02
 
 ### Other

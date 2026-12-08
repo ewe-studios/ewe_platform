@@ -1,6 +1,6 @@
 [package]
 name = "foundation_reactor"
-version = "0.0.7"
+version = "0.0.8"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -20,8 +20,8 @@ name = "config"
 path = "tests/config/mod.rs"
 
 [dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.27" }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_core = { path = "../foundation_core", version = "0.0.28" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 tracing = { workspace = true }
 
 # Unix-only: libc for epoll/kqueue/eventfd syscalls.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.15](https://github.com/ewe-studios/ewe_platform/compare/foundation_db-v0.0.14...foundation_db-v0.0.15) - 2026-12-08
+
+### Fixed
+
+- *(foundation_db)* silence unused_async when no backend waits
+
 ## [0.0.14](https://github.com/ewe-studios/ewe_platform/compare/foundation_db-v0.0.13...foundation_db-v0.0.14) - 2026-12-02
 
 ### Other

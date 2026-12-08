@@ -20,7 +20,7 @@ repository.workspace = true
 # fails when the durable core reaches for a valtron type, trait or executor.
 foundation_core = { path = "../../backends/foundation_core", default-features = false, features = ["std", "alloc"] }
 # `Ctx` holds the injected clock that `DurableStream` reads.
-foundation_context = { path = "../../backends/foundation_context", version = "0.0.5" }
+foundation_context = { path = "../../backends/foundation_context", version = "0.0.6" }
 # A small async executor for the test. It is not valtron.
 futures-lite = { workspace = true }
 
