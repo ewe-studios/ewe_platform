@@ -3,11 +3,13 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use foundation_context::env::EntropySourceExt;
 use foundation_sandbox::shared::cloudflare::{
-    CloudflareConfig, CloudflareHost, DoControlPlane, SandboxIndex,
+    CloudflareConfig, CloudflareHost, DoControlPlane, GuestServiceLaunch, SandboxIndex,
 };
 use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
 use foundation_sandbox::shared::ids::SandboxId;
+use foundation_sandbox::shared::Secret;
 use futures::lock::Mutex;
 
 use crate::index_do::WorkerSandboxIndex;
@@ -127,6 +129,7 @@ impl SandboxDo {
                 })?;
             config = config.with_stream_max_duration(std::time::Duration::from_secs(seconds));
         }
+        config.guest_service = self.guest_service().await?;
         let host = CloudflareHost::from_state(&self.state, index, config)?;
         let opened = DoControlPlane::open(ctx(), host, id, limits()).await?;
         let Some(control) = opened else {
@@ -135,6 +138,55 @@ impl SandboxDo {
         let control = Arc::new(control);
         *cell = Some(Arc::clone(&control));
         Ok(Some(control))
+    }
+
+    async fn guest_service(&self) -> SandboxResult<Option<GuestServiceLaunch>> {
+        let Ok(path) = self.env.var("SANDBOX_GUEST_SERVICE_MANIFEST") else {
+            return Ok(None);
+        };
+        let required = |name| {
+            self.env
+                .var(name)
+                .map(|value| value.to_string())
+                .map_err(|error| SandboxError::Io {
+                    op: name.into(),
+                    message: error.to_string(),
+                })
+        };
+        let label = required("SANDBOX_GUEST_SERVICE_LABEL")?;
+        let value = required("SANDBOX_GUEST_SERVICE_VALUE")?;
+        let manifest = path.to_string();
+        let storage = self.state.storage();
+        let storage_error = |error: worker::Error| SandboxError::Io {
+            op: "store the guest service credential".into(),
+            message: error.to_string(),
+        };
+        let key = "guest_service_credential";
+        let token = match storage.get::<String>(key).await.map_err(storage_error)? {
+            Some(token) => token,
+            None => {
+                let context = ctx();
+                let env = context
+                    .require_env()
+                    .map_err(|_| SandboxError::HostNotConfigured)?;
+                let bytes = env
+                    .entropy()
+                    .fill_new::<32>()
+                    .map_err(|error| SandboxError::Io {
+                        op: "generate the guest service credential".into(),
+                        message: error.to_string(),
+                    })?;
+                let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+                storage.put(key, &token).await.map_err(storage_error)?;
+                token
+            }
+        };
+        Ok(Some(GuestServiceLaunch {
+            label,
+            value,
+            manifest,
+            credential: Secret::new(token),
+        }))
     }
 }
 

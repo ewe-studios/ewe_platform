@@ -23,6 +23,7 @@ pub mod platform;
 pub mod rpc;
 pub mod sequence;
 pub mod serde_helpers;
+pub mod services;
 pub mod spec;
 pub mod unpack;
 pub mod user;
