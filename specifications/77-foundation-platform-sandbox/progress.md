@@ -1202,3 +1202,15 @@ The local macOS crate check passes.
 Direct Arm64 Firecracker boot still needs a Linux host with access to the Kernel-based Virtual Machine (KVM).
 The libkrun driver tests use the portable outputs separately.
 [Arm64 Firecracker runtime blocker](https://github.com/ewe-studios/ewe_platform/issues/1636)
+
+## December 8, 2026. Portable guest filesystem
+
+A Sandboxfile build exports the disk, its architecture record, and its checksum to `builds/`.
+The same output directory keeps both kernel target folders.
+The repeat build uses the same image key and skips the generated output during ADD.
+The public export test rejects corrupt cached bytes and keeps the prior disk.
+The hosted Linux run verifies the exact 48 MiB file size and every checksum.
+Docker copies the disk and AMD64 kernel from a separate context.
+The extracted files match the originals.
+Firecracker boots the relative paths, reports AMD64, and reads the file from the Sandboxfile.
+[Hosted guest build, copy, and boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47986126485)

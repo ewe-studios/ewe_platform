@@ -2408,3 +2408,16 @@ Both Firecracker profiles use the 8250 serial console for the current guest boot
 The libkrun profiles require the built-in shared filesystem driver.
 One lock keeps the checked source and the target-specific configuration checksums.
 The builder stages both targets before it replaces any lock, tag, or export.
+
+## December 8, 2026. Portable guest disk publication
+
+The image store already records the guest architecture, disk length, and checksum.
+The export stages the files beside their destinations and verifies the disk before publication.
+A second build must exclude its generated output from an ancestor ADD.
+An explicit ADD within the output directory remains available.
+The formatter test uses the native process host to exercise a real ext4 image.
+The source-built verification command uses a separately built static guest executable.
+The Firecracker process starts in its run directory.
+The driver resolves relative boot files on the host before it starts that process.
+[Repeated build bug](https://github.com/ewe-studios/ewe_platform/issues/1639)
+[Relative boot path bug](https://github.com/ewe-studios/ewe_platform/issues/1642)
