@@ -80,6 +80,10 @@ The full CI run exposed a pre-existing feature-gate bug in
 drivers without the `native-drivers` gate.
 The test now gates on that feature. Issue 1668.
 
+The full CI run also enabled the `do-driver` feature in the feature powerset.
+That test needs `wrangler` and `worker-build`, which the package job lacks.
+The package entry now excludes `do-driver` from the powerset. Issue 1672.
+
 ## Environment note
 
 Run `ewe_ui browser-prepare` before a `ui_todo` build.

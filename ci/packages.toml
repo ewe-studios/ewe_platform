@@ -239,6 +239,9 @@ runs = [""]
 # modules on `cfg(unix)`). macOS is Unix and runs them.
 [packages.durable_transport_matrix]
 runs = [""]
+# The Durable Object test needs `wrangler` and `worker-build`, which the
+# package job does not install. Keep it out of the feature powerset.
+powerset-exclusive = ["do-driver"]
 windows-tests = "none"
 windows-reason = "The native HTTP server and the WebSocket client are Unix only: foundation_http gates its native server modules on cfg(unix)."
 
