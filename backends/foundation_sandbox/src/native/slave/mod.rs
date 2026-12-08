@@ -990,8 +990,41 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         }
     }
 
-    start_pool(&ctx);
+    let env = match ctx.require_env() {
+        Ok(env) => (*env).clone(),
+        Err(error) => {
+            write_error(&format!(
+                "agent_sandbox slave: the environment is unavailable: {error}"
+            ));
+            if pid1 {
+                pid1::finish_and_power_off(&host);
+            }
+            return 70;
+        }
+    };
+    let seed = {
+        let rng = ctx.rng();
+        let Ok(mut rng) = rng.lock() else {
+            write_error("agent_sandbox slave: the random source is unavailable");
+            if pid1 {
+                pid1::finish_and_power_off(&host);
+            }
+            return 70;
+        };
+        rng.next_u64()
+    };
+    run_slave_runtime(ctx, env, seed, args, host, pid1)
+}
 
+#[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env, seed = seed, threads = DEFAULT_POOL_THREADS)]
+async fn run_slave_runtime(
+    ctx: Ctx,
+    env: foundation_core::env::Env,
+    seed: u64,
+    args: SlaveArgs,
+    host: Arc<SlaveHost>,
+    pid1: bool,
+) -> i32 {
     let shutdown = match slave_shutdown(&ctx, &args.listen) {
         Ok(shutdown) => shutdown,
         Err(error) => {
@@ -1019,7 +1052,7 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
 
     if args.control {
         #[cfg(all(feature = "control", feature = "firecracker"))]
-        match control::build(&ctx) {
+        match control::build(&ctx).await {
             Ok(role) => slave.set_control(role.provider, role.can_control),
             // A failure to build the inner control plane leaves the slave
             // unable to control; the control paths answer `DriverUnavailable`.
@@ -1049,23 +1082,34 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         debug_assert!(slave.is_pid1());
     }
 
+    let server_ctx = ctx.clone();
+    let server_slave = Arc::clone(&slave);
+    let (complete, served) = futures::channel::oneshot::channel();
+    let submitted = foundation_core::valtron::run_background_job(move || {
+        serve::serve(&bound, server_ctx, &server_slave);
+        let _ = complete.send(());
+    })
+    .map_err(|error| error.to_string());
+    let exit_code = if let Err(error) = submitted {
+        write_error(&format!(
+            "agent_sandbox slave: the server could not start: {error}"
+        ));
+        69
+    } else if served.await.is_err() {
+        write_error("agent_sandbox slave: the server exited without a result");
+        69
+    } else {
+        0
+    };
+
     #[cfg(feature = "guest-services")]
-    let shutdown_ctx = ctx.clone();
-    serve::serve(&bound, ctx, &slave);
-    #[cfg(feature = "guest-services")]
-    if let Some(services) = shutdown_ctx.get::<services::GuestServices>() {
-        foundation_core::valtron::block_on_future(async move {
-            services.stop(&shutdown_ctx).await;
-        });
+    if let Some(services) = ctx.get::<services::GuestServices>() {
+        services.stop(&ctx).await;
     }
-    // The listener loop ended. The children stop first, then the sessions and
-    // the uploads of the slave: nothing stays behind.
+    // Stop the children, sessions, and uploads after the listener stops.
     #[cfg(feature = "control")]
     if let Some(control) = slave.control() {
-        let control = Arc::clone(&control);
-        foundation_core::valtron::block_on_future(async move {
-            stop_inner_sandboxes(&control).await;
-        });
+        stop_inner_sandboxes(&control).await;
     }
     slave.end_everything();
     // A writable image must be unmounted before the machine stops, so a later
@@ -1075,7 +1119,7 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
     if pid1 {
         pid1::finish_and_power_off(&host);
     }
-    0
+    exit_code
 }
 
 fn initialize_process_signals() -> bool {
@@ -1146,26 +1190,6 @@ fn watch_named_slave_signals(ctx: &Ctx, shutdown: Arc<ShutdownSignal>) -> Sandbo
     }))
     .map_err(|error| io_error(&error))?;
     Ok(())
-}
-
-/// Starts the valtron pool, unless the caller started one.
-fn start_pool(ctx: &Ctx) {
-    if foundation_core::valtron::multi::is_pool_initialized() {
-        return;
-    }
-    let seed = {
-        let rng = ctx.rng();
-        let mut rng = rng.lock().expect("the Ctx RNG lock is not poisoned");
-        rng.next_u64()
-    };
-    let guard = foundation_core::valtron::initialize_pool_with_ctx(
-        seed,
-        Some(DEFAULT_POOL_THREADS),
-        ctx.clone(),
-    );
-    // The pool lives for the whole process; the server blocks until the slave
-    // stops, so the guard is not dropped before then.
-    std::mem::forget(guard);
 }
 
 /// Writes one line to the console.

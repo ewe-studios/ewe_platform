@@ -1,5 +1,6 @@
 //! Named slave routing with real Linux command processes.
 
+use std::io::Write as _;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -127,6 +128,27 @@ fn parent_pid(socket: &Path, name: &str) -> u32 {
     .expect("slave process identifier")
 }
 
+fn assert_streamed_input(socket: &Path) {
+    let mut exec = cli()
+        .env("EWE_SANDBOX_CONNECT", format!("unix:{}", socket.display()))
+        .args(["exec", "--name", "builder", "--", "/usr/bin/wc", "-c"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("start the piped command");
+    let input = vec![b'X'; 160 * 1024];
+    exec.stdin
+        .take()
+        .expect("a writable input pipe")
+        .write_all(&input)
+        .expect("write several chunks and close the pipe");
+    let output = text(
+        exec.wait_with_output()
+            .expect("wait for input EOF and exit"),
+    );
+    assert_eq!(output.parse::<usize>().expect("byte count"), input.len());
+}
+
 /// WHY: Registration and managed creation share one exact name namespace.
 /// WHAT: Route to two named external processes, reject impersonation, and clean owned state.
 #[test]
@@ -171,6 +193,7 @@ fn named_linux_slaves_use_exact_routes_and_ownership() {
     );
     assert_eq!(parent_pid(&c_socket, "builder"), a.0.id());
     assert_eq!(parent_pid(&c_socket, "runner"), b.0.id());
+    assert_streamed_input(&c_socket);
     let discover = text(call(&c_socket, &["list"]));
     assert!(discover.lines().any(|row| row.ends_with("name=builder")));
     assert!(discover.lines().any(|row| row.ends_with("name=runner")));

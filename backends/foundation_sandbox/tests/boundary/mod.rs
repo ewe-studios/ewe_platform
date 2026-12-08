@@ -51,27 +51,20 @@ fn blocking_only_at_boundaries() {
     let mut offenders = Vec::new();
     for file in &files {
         let text = std::fs::read_to_string(file).expect("the source file");
-        if !text.contains("block_on_future(") {
+        let path = relative(file);
+        // The synchronous Provider adapter and simulation fixtures use their own boundaries.
+        if path.starts_with("providers/") || path == "shared/cloudflare/testing.rs" {
             continue;
         }
-        let path = relative(file);
-        // The `Provider` methods and the two programs block. The CLI module is
-        // the body of the `agent_sandbox` main function, so it is a boundary
-        // too; section 4.2 I12 names "main functions", and `cli::sandbox::run`
-        // is that function. The slave's `run` and its control role are the body
-        // of the `agent_sandbox slave` main function (feature 11).
-        let is_entry_boundary = path.starts_with("providers/")
-            || path.starts_with("bin/")
-            || path.starts_with("cli/")
-            || path.ends_with("native/slave/mod.rs")
-            || path.ends_with("native/slave/control.rs");
-        if !is_entry_boundary {
-            offenders.push(path);
+        for call in ["block_on_future(", "block_on_future_scoped(", "block_on("] {
+            if text.contains(call) {
+                offenders.push(format!("{path}: {call}"));
+            }
         }
     }
     assert!(
         offenders.is_empty(),
-        "block_on_future appears outside the boundaries: {offenders:?}"
+        "a blocking future drive appears in the sandbox source: {offenders:?}"
     );
 }
 

@@ -1399,3 +1399,81 @@ The Rust project task deployed separate greeting and report previews with separa
 Each sandbox reached SlaveReady, listed only under its own address, and printed its expected result.
 Both addresses rejected the other token. The cleanup verified both Workers, applications, and registry tags were absent.
 [Hosted workload build](https://github.com/ewe-studios/ewe_platform/actions/runs/48069536365)
+
+## Build an Alpine image with the released package
+
+The v0.0.8 check started with an empty directory and verified the release archive checksum.
+Docker exported an AMD64 Alpine file tree. Image Create formatted the tree as ext4.
+A Sandboxfile selected that image and Firecracker ran its shell.
+The check verified the BusyBox file mode, the shell link, and the guest output.
+[Hosted release proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48100640669)
+
+The matching preview builds from pinned Alpine, Docker Alpine, and the public Alpine registry.
+Each exported disk passes its checksum and contains the expected BusyBox mode and shell link.
+Firecracker runs the shell from each disk with x86-64 output.
+The malformed upload returns the unpack child's checksum error.
+Eight archive tests and seven registry authentication tests pass.
+[Live Firecracker check](https://github.com/ewe-studios/ewe_platform/actions/runs/48102036968) · [Focused Rust checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48106806150)
+
+The standalone AMD64 slave runs the guest protocol on a private socket.
+The command rejects host commands and extracts the packaged test program.
+The common operator feature profile compiles on Apple Silicon.
+The release matrix must verify all four archives and run the packaged ADD example.
+The stable v0.0.8 release still has the ADD limitation in issue #1666.
+
+The sandbox release workflow accepts tags in the installer namespace.
+The package check builds the Firecracker example kernel with the packaged operator.
+It selects the exported kernel and Sandboxfile image for the boot check.
+The test requires the expected kernel release and program output.
+The attachment task checks both standalone guest binaries and their checksums.
+
+The sandbox tag workflow stages the public installer with a checksum.
+Publication checks the tag's master ancestry and all seven file pairs.
+The release becomes public after the uploaded digests match.
+
+Dark Tower runs Linux AMD64 with read and write access to the KVM device.
+The Firecracker test selection at `fffde84f5` reports 58 passed and zero failures.
+The run uses required mode and includes real guest networking and shutdown.
+The generated schema test also passes separately with Firecracker v1.15.0 on the path.
+The host records are in `/tmp/ewe-fc-proof.ztq875/firecracker-tests.log` and
+`/tmp/ewe-fc-source.JHMhym/real-schema.log`.
+The checks use the native AMD64 architecture.
+
+The Linux AMD64 and Arm64 packages pass the standalone slave service test.
+The packaged AMD64 operator applies the Sandboxfile and runs the installed program.
+The Apple Silicon operator archive also passes its packaging checks.
+[Operator package test](https://github.com/ewe-studios/ewe_platform/actions/runs/48096537076)
+
+The Dark Tower examples use the verified source archive for `fffde84f5`.
+The native Python example boots two guests from its built Linux 6.1.155 kernel.
+Both validate external domain resolution and HTTPS.
+Both published ports answer, and the second service survives the first guest shutdown.
+The example confirms that both ports and run directories disappear.
+The Python log is `/tmp/ewe-fc-source.JHMhym/python-runtime.log`.
+
+The project Linux container runs two Firecracker guests with the kernel and tunnel devices.
+Both report Linux 6.1.155-ewe-agent-firecracker and preserve independent writes.
+The first and second agent instances stream replies from the local model fixture.
+The second instance accepts another turn after the first guest stops.
+The test verifies both run directory removals and the original image digest.
+The container agent log is `/tmp/ewe-fc-source.JHMhym/agent-runtime.log`.
+
+All four operator packages pass on Linux AMD64, Linux Arm64, Apple Silicon, and Windows.
+The stable attachment fixture passes on Dark Tower Linux at `c9cc77c6a`.
+It verifies failed uploads, draft retry, and public digest checks with a test release service.
+
+The packaged AMD64 operator builds Linux 6.1.155-ewe-agent-firecracker.
+The guest reports that kernel release and runs the installed Sandboxfile program.
+[Packaged Firecracker kernel and program check](https://github.com/ewe-studios/ewe_platform/actions/runs/48101191551/job/147612523925)
+
+Dark Tower also runs the Python HTTP example inside the project Linux Docker container.
+This is separate from the native run and the two-agent service example.
+The container uses the verified `fffde84f5` build and gives Firecracker access to KVM and TUN.
+The guest services run Python only.
+Requests inside the container reach guest ports through Firecracker publishing.
+Requests from Dark Tower reach Docker host ports `18181` and `18182`.
+They return `firecracker-first` and `firecracker-second` respectively.
+After the first guest stops, the second port still returns `firecracker-second`.
+Both guests validate external domain lookup and HTTPS.
+Both run directories disappear, the container exits, and both host ports close.
+The logs are `/tmp/ewe-fc-docker-http.NW0uhQ/host.log` and `/tmp/ewe-fc-docker-http.NW0uhQ/container.log`.

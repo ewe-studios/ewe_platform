@@ -20,6 +20,24 @@ jobs:
         with:
           key: named-host-slaves
           cache-on-failure: true
-      - run: cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave,provider --test mod named_linux_slaves_use_exact_routes_and_ownership -- --nocapture
-      - run: cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave,provider --test mod contract
-      - run: cargo +nightly-2026-09-20 clippy --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave,provider --all-targets --no-deps -- -D warnings
+      - name: Check the command and helper source
+        shell: bash
+        run: |
+          if git grep -n -E 'block_on_future(_scoped)?|block_on[(]' -- \
+            backends/foundation_sandbox/src/cli \
+            backends/foundation_sandbox/src/bin \
+            backends/foundation_sandbox/src/native/slave \
+            backends/foundation_sandbox/src/native/libkrun \
+            backends/foundation_sandbox/src/native/firecracker_network.rs; then
+            exit 1
+          fi
+      - name: Verify Linux CLI lifecycle, streaming, and cancellation
+        shell: bash
+        run: |
+          features=operator-cli,slave-cli,provider,testing
+          for filter in named_linux_slaves_use_exact_routes_and_ownership cli:: control::drop:: control::exec:: contract boundary:: packaged_slave_runs_commands_and_declared_services; do
+            cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox \
+              --no-default-features --features "$features" --test mod "$filter" -- --nocapture
+          done
+      - name: Check strict Linux Clippy
+        run: cargo +nightly-2026-09-20 clippy --locked --profile uat -p foundation_sandbox --no-default-features --features cli,control,slave,provider --all-targets --no-deps -- -D warnings

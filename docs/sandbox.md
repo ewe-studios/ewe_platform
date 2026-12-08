@@ -602,6 +602,51 @@ and [#1528](https://github.com/ewe-studios/ewe_platform/issues/1528). Stop test 
 disposable deployments, container applications, and registry images after
 testing.
 
+## Prepare an Alpine root for Firecracker
+
+Use an x86-64 Linux Firecracker host with Docker Engine and the installed sandbox guest.
+This procedure works with the Agent Sandbox v0.0.8 release.
+Start in an empty directory. Export a Linux AMD64 Alpine container without starting it.
+
+```bash
+mkdir rootfs context
+container=$(docker create --platform linux/amd64 alpine:3.22)
+docker export "$container" | tar -xf - -C rootfs
+docker rm "$container"
+agent_sandbox image create --from-dir rootfs --size-mib 512 --tag guide-base
+cat > context/Sandboxfile <<'SANDBOXFILE'
+FROM image:guide-base
+CMD ["/bin/sh"]
+SANDBOXFILE
+agent_sandbox image build --tag guide-alpine context
+agent_sandbox run --driver firecracker --image guide-alpine -- /bin/sh -c 'uname -m'
+```
+
+The guest prints `x86_64`. The base contains mode-0755 BusyBox and a `/bin/sh` symbolic link.
+Use matching source host and guest programs for the custom `ADD` example below.
+[Released guest upload limitation](https://github.com/ewe-studios/ewe_platform/issues/1666)
+
+### Use a direct Alpine base with matching preview binaries
+
+Use the source version that includes the direct image import fixes.
+The Alpine source uses the checksum-pinned archive in the artifact manifest.
+Start in an empty directory on an x86-64 Linux Firecracker host.
+
+```bash
+cat > Sandboxfile <<'SANDBOXFILE'
+FROM alpine:3.22
+KERNEL firecracker-kernel-x86_64
+CMD ["/bin/sh"]
+SANDBOXFILE
+agent_sandbox image build --tag guide-alpine .
+(cd builds && sha256sum -c guest.sha256)
+agent_sandbox run --driver firecracker --image guide-alpine -- /bin/sh -c 'uname -m'
+```
+
+The matching preview also accepts `FROM docker:alpine:3.22` after `docker pull alpine:3.22`.
+Use `FROM oci:docker.io/library/alpine:3.22` for a direct public registry pull.
+The prepared directory recipe above is the verified v0.0.8 path.
+
 ## Build and transfer the two-service Firecracker example
 
 The [kernel and image guide](https://ewe-studios.github.io/agent-sandbox/build.html)

@@ -2546,3 +2546,43 @@ The native builder exports an ext4 disk and its checksum. The Docker build needs
 The generic example verifies the checksum, then reads one regular executable with read-only debugfs.
 The inode report contains variable spacing before the mode. The example accepts that spacing and checks mode 0755.
 A shared Dockerfile adds the extracted program to its own Linux base with the sandbox slave.
+
+## Investigate direct guest bases
+
+The v0.0.8 Docker import reached the missing guest upload method after a successful image pull.
+The supported fallback exports the Docker container on the host and formats the local tree.
+The preview Docker import had a separate broken-pipe failure. The child stopped at the first zero tar block.
+The anonymous Open Container Initiative pull received a complete challenge on the wire.
+The HTTP reader split its parameters. The registry client read only the first value.
+The token response was successful, and the next manifest request returned unauthorized.
+[Docker import issue](https://github.com/ewe-studios/ewe_platform/issues/1679) · [Registry challenge issue](https://github.com/ewe-studios/ewe_platform/issues/1677)
+
+The tar reader drains bounded trailing data before the child returns success.
+The tail does not create entries or add to file byte counts.
+The HTTP reader preserves each authentication field, including quoted commas.
+The registry client reads all authentication fields and retains the existing Bearer preference.
+
+The operator package uses one build profile across its hosts.
+The Linux guest executable uses a separate profile with declared services.
+The AMD64 static executable is 4.2 MiB and serves Info, Prepare, and Exec in Linux.
+The unpack child preserves an executable file and its content from an archive.
+The release test uses the guest embedded in the extracted host package.
+
+The release attachment task previously accepted only compressed archives.
+The sandbox release requires a separate executable for each Linux guest architecture.
+Validate the two exact guest asset names and their checksums before upload.
+[Release attachment defect](https://github.com/ewe-studios/ewe_platform/issues/1678)
+
+The sandbox installer uses the `agent_sandbox-v` tag namespace.
+The release workflow must listen to that namespace.
+A partial upload leaves a draft. A retry keeps each asset with a matching digest.
+A retry verifies an existing public release without replacing its assets.
+
+The generated Firecracker schema test finds its binary on the executable path.
+The other required Firecracker tests read the selected binary from the environment.
+Run both checks with the same pinned release.
+
+Docker publishes the container relay ports on Dark Tower loopback.
+Each relay forwards to one Firecracker port on container loopback.
+The host checks both replies and the surviving reply before the example proceeds.
+A wait in the test harness controls when the checks finish. It preserves the HTTP response.

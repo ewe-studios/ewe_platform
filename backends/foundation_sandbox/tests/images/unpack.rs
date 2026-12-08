@@ -245,6 +245,39 @@ fn tar_root_directory_entry_keeps_destination_mode() {
 }
 
 #[test]
+fn tar_end_drains_bounded_trailing_bytes() {
+    let dir = support::TempDir::new("tar-trailing");
+    let mut archive = TestTar::new();
+    archive.file("program", b"print a result", 0o755);
+    let mut bytes = archive.finish();
+    bytes.extend([0; BLOCK * 8]);
+    // Bytes after the end marker do not describe another archive entry.
+    bytes.extend([42; BLOCK]);
+    let mut stream = std::io::Cursor::new(bytes.as_slice());
+    let mut limits = limits();
+    limits.max_bytes = bytes.len() as u64;
+    let stats = unpack(&mut stream, dir.path(), &UnpackOptions::default(), &limits)
+        .expect("unpack drains the end padding");
+    assert_eq!(stream.position(), bytes.len() as u64);
+    assert_eq!(stats.entries, 1);
+    assert_eq!(stats.bytes, 14);
+    assert_eq!(
+        std::fs::read(dir.path().join("program")).unwrap(),
+        b"print a result"
+    );
+
+    limits.max_bytes = BLOCK as u64;
+    let error = unpack(
+        bytes.as_slice(),
+        dir.path(),
+        &UnpackOptions::default(),
+        &limits,
+    )
+    .expect_err("the reader bounds trailing data");
+    assert!(matches!(error, UnpackError::Limit { .. }));
+}
+
+#[test]
 fn unpack_path_rules() {
     let dir = support::TempDir::new("paths");
     let mut tar = TestTar::new();

@@ -19,7 +19,6 @@
 use std::sync::Arc;
 
 use foundation_context::Ctx;
-use foundation_core::valtron::block_on_future;
 
 use crate::native::firecracker::driver::FirecrackerDriver;
 use crate::native::host::NativeConnector;
@@ -46,7 +45,7 @@ pub struct ControlRole {
 /// # Errors
 /// [`crate::shared::error::SandboxError::HostNotConfigured`] when the context
 /// has no environment, or the error of the program path.
-pub fn build(ctx: &Ctx) -> SandboxResult<ControlRole> {
+pub async fn build(ctx: &Ctx) -> SandboxResult<ControlRole> {
     let executable =
         std::env::current_exe().map_err(|error| crate::shared::error::SandboxError::Io {
             op: "control".to_string(),
@@ -65,7 +64,7 @@ pub fn build(ctx: &Ctx) -> SandboxResult<ControlRole> {
     ctx.store(SandboxHost::native(config));
 
     let driver: Arc<dyn SandboxDriver> = Arc::new(FirecrackerDriver::new());
-    let report = block_on_future(driver.probe(ctx.clone()));
+    let report = driver.probe(ctx.clone()).await;
     let manager = SandboxManager::new(
         ctx.clone(),
         vec![driver],

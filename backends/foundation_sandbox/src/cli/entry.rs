@@ -20,16 +20,18 @@ enum Role {
     Host(Box<SandboxCommand>),
     /// Serve commands and files inside a sandbox.
     #[cfg(all(feature = "slave", target_os = "linux"))]
+    #[command(hide = true)]
     Slave(SlaveCli),
     /// Run or check the libkrun process.
     #[cfg(all(
         feature = "libkrun-runner",
         any(target_os = "linux", target_os = "macos")
     ))]
+    #[command(hide = true)]
     Krun(KrunArgs),
     /// Run or check a Firecracker network helper.
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
-    #[command(name = "fc_net")]
+    #[command(name = "fc_net", hide = true)]
     FcNet(foundation_sandbox::native::firecracker_network::HelperCli),
 }
 
@@ -143,53 +145,57 @@ fn host_command(command: HostCommand) -> i32 {
 
 #[cfg(feature = "control")]
 #[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env)]
-fn run_host(
+async fn run_host(
     ctx: foundation_context::Ctx,
     env: foundation_core::env::Env,
     command: HostCommand,
 ) -> i32 {
     match command {
         HostCommand::Sandbox(command) => {
-            foundation_sandbox::cli::sandbox::run(ctx, SandboxCli { command })
+            foundation_sandbox::cli::sandbox::run(ctx, SandboxCli { command }).await
         }
         #[cfg(feature = "installer")]
-        HostCommand::Install(args) => run_install(ctx, args),
+        HostCommand::Install(args) => run_install(ctx, args).await,
         #[cfg(feature = "deploy-cloudflare-cli")]
-        HostCommand::Deploy(args) => run_task(
-            ctx,
-            "deploy",
-            foundation_sandbox::cli::deploy::task_set,
-            args,
-        ),
+        HostCommand::Deploy(args) => {
+            run_task(
+                ctx,
+                "deploy",
+                foundation_sandbox::cli::deploy::task_set,
+                args,
+            )
+            .await
+        }
     }
 }
 
 #[cfg(feature = "installer")]
-fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i32 {
+async fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i32 {
     run_task(
         ctx,
         "install",
         foundation_sandbox::cli::install::task_set,
         args,
     )
+    .await
 }
 
 #[cfg(any(feature = "installer", feature = "deploy-cloudflare-cli"))]
-fn run_task(
+async fn run_task(
     ctx: foundation_context::Ctx,
     name: &'static str,
     register: fn() -> Result<foundation_tasks::TaskSet, foundation_tasks::TaskError>,
     args: clap::ArgMatches,
 ) -> i32 {
-    use foundation_core::valtron::block_on_future;
     use foundation_tasks::TaskRunner;
 
-    let result = block_on_future(async move {
+    let result = async {
         let mut runner =
             TaskRunner::new(ctx, vec![]).with_name("agent_sandbox", "Manage sandboxes");
         runner.register(register()?)?;
         runner.run_direct_matches(&[name], args).await
-    });
+    }
+    .await;
     match result {
         Ok(()) => 0,
         Err(error) => {
