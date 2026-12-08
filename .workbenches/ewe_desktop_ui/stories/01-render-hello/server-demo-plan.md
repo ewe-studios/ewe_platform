@@ -1,5 +1,7 @@
 # Local and server rendering for Hello
 
+The owner approves implementation of the local and remote demonstrations and the second desktop protocol driver.
+
 ## Goal
 
 Try different greetings on web, desktop, iOS, and Android with the same installed clients.
@@ -28,7 +30,7 @@ Observe the new text through each real host driver. Keep the client process and 
 Check the server receipt for the action so the test also proves that the request reached its destination.
 Run the local example with the demo server stopped and verify the local greeting.
 
-## Implementation scope for review
+## Approved implementation scope
 
 Reuse Foundation action registration, frame handling, and the mobile remote host pattern used by Todo.
 Select the local or remote entry at launch so the existing local greeting stays available.
