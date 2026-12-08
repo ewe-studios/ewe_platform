@@ -382,6 +382,9 @@ reason = "67 pedantic warnings; clear them and delete this override (#441)"
 # `sse_provider_tests` needs no local backend, so both runs execute the
 # provider and catalog SSE turn suite.
 runs = ["testing", "--no-default-features --features testing"]
+# The powerset enables the CUDA features, which need `nvcc`; the image has
+# no CUDA toolkit. The runs above cover the supported trees.
+powerset = false
 timeout-minutes = 90
 # Wasm gate (spec 83 00-foundation): the agentic layer + cloud providers must
 # compile to wasm32 with no local (llamacpp/candle) backends.

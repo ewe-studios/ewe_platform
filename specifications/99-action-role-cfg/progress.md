@@ -88,6 +88,9 @@ feature sets explicitly. Issue 1672.
 The standalone wasm examples do not inherit the root `uat` profile.
 The `examples` package now sets `CARGO_PROFILE_UAT_INHERITS=dev`. Issue 1673.
 
+The `foundation_ai` powerset enabled the CUDA features, which need `nvcc`.
+The package now disables the powerset. Issue 1674.
+
 ## Environment note
 
 Run `ewe_ui browser-prepare` before a `ui_todo` build.
