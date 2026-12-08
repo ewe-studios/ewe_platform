@@ -73,6 +73,12 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
+      - name: Install the Protocol Buffers compiler
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes protobuf-compiler
+
       - name: Run the test
         run: |
           py=$(command -v python3 || command -v python)
@@ -98,3 +104,16 @@ jobs:
                   sys.exit(1)
           print(f"all {repeat} attempts passed")
           PY
+      - name: Check the public operator command inventory
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import subprocess
+
+          package = Path("ci/package_sandbox.sh").read_text()
+          expected = next(line.split("'", 2)[1] for line in package.splitlines() if line.startswith("expected="))
+          page = subprocess.check_output(["target/debug/agent_sandbox", "--help"], text=True)
+          commands = page.split("Commands:" + chr(10), 1)[1].split("Options:", 1)[0].splitlines()
+          names = sorted(line.split()[0] for line in commands if line.strip())
+          assert names == expected.split(), names
+          PYCODE

@@ -547,6 +547,10 @@ impl ImageBuilder {
         options: &BuildOptions,
     ) -> SandboxResult<(PathBuf, ImageManifest, bool)> {
         match base {
+            BaseRef::Worker(_) => Err(SandboxError::UnsupportedCapability {
+                capability: "building a Worker recipe as a guest image".to_string(),
+            }
+            .into()),
             BaseRef::Image(reference) => {
                 let (path, manifest) = self.store.resolve(reference).await?;
                 Ok((path, manifest, true))
@@ -930,6 +934,7 @@ fn metadata_from_manifest(manifest: &ImageManifest) -> BuildMetadata {
         user: manifest.user.clone(),
         cmd: manifest.cmd.clone(),
         kernel: manifest.kernel.clone(),
+        ports: manifest.ports.clone(),
     }
 }
 
@@ -947,6 +952,11 @@ fn apply_metadata(metadata: &mut BuildMetadata, kind: &StepKind) -> SandboxResul
         StepKind::User(user) => metadata.user = Some(user.clone()),
         StepKind::Cmd(argv) => metadata.cmd = Some(argv.clone()),
         StepKind::Kernel(name) => metadata.kernel = Some(name.clone()),
+        StepKind::Expose(port) => {
+            if !metadata.ports.contains(port) {
+                metadata.ports.push(*port);
+            }
+        }
         _ => {
             return Err(SandboxError::InvalidSpec {
                 field: "sandboxfile".to_string(),
@@ -970,6 +980,7 @@ fn final_manifest(key: &str, metadata: &BuildMetadata, file: &Sandboxfile) -> Im
         workdir: metadata.workdir.clone(),
         user: metadata.user.clone(),
         kernel: metadata.kernel.clone(),
+        ports: metadata.ports.clone(),
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: format!("sandboxfile:{key}"),
