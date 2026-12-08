@@ -282,6 +282,16 @@ jobs:
           test -z "$(find "$proof/sample-tmp" -mindepth 1 -print -quit)"
           test -z "$(find "$proof/state" -maxdepth 1 -name 'doctor-*' -print -quit)"
 
+      - name: Upload the stable sandbox scripts
+        if: inputs.sandbox_only && matrix.runner == 'ubuntu-latest'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-release-scripts
+          path: |
+            scripts/sandbox/install-release.sh
+            scripts/sandbox/run-firecracker-sample.sh
+          if-no-files-found: error
+
       - name: Upload the sandbox package
         uses: actions/upload-artifact@v7
         with:

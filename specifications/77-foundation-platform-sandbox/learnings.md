@@ -2293,3 +2293,8 @@ The Linux network helper records when the namespace and TAP steps complete.
 A restricted tunnel device can prevent TAP after namespace creation succeeds.
 The `unshare` utility is separate from the kernel operation used by the helper.
 The sample runs the installed command and keeps its state in a temporary directory.
+
+The release job builds an archive before it starts the Firecracker sample.
+An isolated Apple Silicon install verifies the shared installer against the current stable release.
+The master build restores the Firecracker parser lint fix from issue #1625.
+The Linux build removes the unused network error helper from issue #1663.

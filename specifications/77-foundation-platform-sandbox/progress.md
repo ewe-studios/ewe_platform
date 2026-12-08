@@ -1068,3 +1068,8 @@ An operator can check both drivers with `doctor --driver=all`.
 The existing `--driver-order` option remains available.
 The packaged sample runs a guest command with the default verified artifacts.
 The published guide waits for a stable sandbox release with this command.
+A signed Apple Silicon build reports libkrun usable and Firecracker unavailable.
+Both focused command tests pass. The Linux release feature set compiles.
+The shared installer selects the current stable release in an isolated home.
+It verifies the archive, starts the runtime installer, and updates the shell path.
+[Package and guest check](https://github.com/ewe-studios/ewe_platform/actions/runs/48039884956)

@@ -170,7 +170,7 @@ async fn probe_in_directory(
     .await
     {
         Either::Left((exit, _)) => exit?,
-        Either::Right((_, pending)) => {
+        Either::Right(((), pending)) => {
             drop(pending);
             child.signal(libc::SIGKILL)?;
             child.wait().await?;

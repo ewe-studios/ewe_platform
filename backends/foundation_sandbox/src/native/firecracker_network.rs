@@ -867,7 +867,7 @@ impl UdpRelay {
                         );
                     }
                     Err(error) => {
-                        tracing::debug!(%error, target = %self.target, "the UDP relay connect failed")
+                        tracing::debug!(%error, target = %self.target, "the UDP relay connect failed");
                     }
                 }
             }
@@ -1266,7 +1266,7 @@ pub fn run_cli(cli: HelperCli) -> i32 {
             "the helper needs network settings and a program",
         )));
     };
-    helper_result(helper_main(HelperArgs {
+    helper_result(helper_main(&HelperArgs {
         tap,
         mtu,
         poll_ms,
@@ -1326,7 +1326,7 @@ fn step_context(step: &str, error: &std::io::Error) -> std::io::Error {
 }
 
 /// The body of the helper.
-fn helper_main(parsed: HelperArgs) -> std::io::Result<i32> {
+fn helper_main(parsed: &HelperArgs) -> std::io::Result<i32> {
     // Set the parent-death signal for this process, so a control plane that
     // dies ends the VM. An exec of a binary without file capabilities keeps
     // the signal that the spawner set; this call also keeps the guarantee if a
@@ -1859,10 +1859,5 @@ fn write_control(path: &std::ffi::CStr, data: &[u8]) -> std::io::Result<()> {
 
 /// An invalid-argument error.
 fn invalid(message: &'static str) -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::InvalidInput, message)
-}
-
-/// An invalid-argument error with generated text.
-fn invalid_owned(message: String) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidInput, message)
 }
