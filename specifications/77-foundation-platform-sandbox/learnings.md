@@ -2467,3 +2467,53 @@ The provider probes the selected Worker with its sandbox token before confirming
 It can report provider identifiers when verification fails.
 The registry keeps the prior confirmation after a provider failure.
 A retry applies the same registered resource names.
+
+### 2026-12-08 — External kernels for libkrun and Firecracker
+
+The installed Arm64 libkrun 1.19.8 library exports `krun_set_kernel`. The
+tagged loader accepts raw Linux Image on Arm64 and Executable and Linkable
+Format (ELF) on AMD64. Firecracker uses its Portable Executable (PE) loader
+on Arm64. That Linux Image needs the Extensible Firmware Interface (EFI)
+stub. See [#1633](https://github.com/ewe-studios/ewe_platform/issues/1633).
+
+Libkrun's external-kernel call accepts an absent command line. The tagged
+implementation then retains `/init.krun` and the executable configuration.
+The running guest must report the selected release to prove this path.
+A build on the Mac bind mount produced missing Arm64 syscall definitions.
+The retry extracts and compiles on the Linux container file system.
+
+The signed Mac host command booted the checked Arm64 Image from hosted
+[artifact 16132001984](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776/artifacts/16132001984).
+The guest ran the test command and reported Linux 6.12.62. Omitting the
+kernel booted Linux 6.12.115. A Mach-O input failed before launch.
+These checks prove external selection and the existing default.
+
+A 143 mebibyte Ubuntu export and a 16 mebibyte test archive both failed
+during a writable guest import. Read progress stopped near seven or eight
+mebibytes. [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637)
+tracks the remote procedure call deadline during this transfer.
+The example prepares a file tree and exports the Sandboxfile result instead.
+
+The populated image formatter used the download idle deadline as its total
+run time. The normal CLI stopped at 60 seconds. The same formatter, tree,
+and 256 mebibyte image completed in 128.64 seconds on Apple Silicon.
+[#1640](https://github.com/ewe-studios/ewe_platform/issues/1640) tracks the
+separate image format limit.
+
+The direct CLI format check created the 384 mebibyte Ubuntu disk after the
+previous deadline. The same call then built and exported the Sandboxfile disk.
+The demo now starts the control command directly and waits for its process.
+The native run returns zero with this change. See
+[#1645](https://github.com/ewe-studios/ewe_platform/issues/1645).
+
+The Linux demo staged its host command under a different file name.
+Host discovery uses the name `agent_sandbox` to locate the built-in
+Firecracker network role. The demo now stages `host/agent_sandbox`.
+[#1648](https://github.com/ewe-studios/ewe_platform/issues/1648) tracks the
+failure.
+
+The corrected Linux job installs Firecracker 1.15.0 and Fedora libkrun 1.19.8.
+Each driver boots its explicit kernel and reads the marker from the same disk.
+Independent guest writes and the unchanged export digest confirm disk isolation.
+The [hosted job logs](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
+record both boot checks, the streamed replies, and cleanup.

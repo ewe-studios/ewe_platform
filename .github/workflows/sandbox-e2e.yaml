@@ -56,6 +56,10 @@ on:
     - cron: '23 2 * * *'  # 2:23 UTC nightly
   workflow_dispatch:
     inputs:
+      agent_demo_only:
+        description: Run the two-agent demonstration on Linux KVM
+        type: boolean
+        default: false
       stream_cap_only:
         description: Run only the Cloudflare stream cap against a real Linux slave
         type: boolean
@@ -83,7 +87,7 @@ concurrency:
 
 jobs:
   sandbox-e2e:
-    if: ${{ !inputs.demo_only && !inputs.stream_cap_only }}
+    if: ${{ !inputs.agent_demo_only && !inputs.demo_only && !inputs.stream_cap_only }}
     runs-on: ubuntu-latest
     # The job builds the static slave, builds the nested host image and runs
     # the real microVM tests. It reached 90 minutes and was cancelled, not
@@ -362,7 +366,7 @@ jobs:
   # The Cloudflare path (spec 77 feature 08). `wrangler dev` runs the Worker,
   # its Durable Objects and the Docker container on the runner.
   sandbox-cloudflare:
-    if: ${{ !inputs.demo_only && !inputs.krun_only }}
+    if: ${{ !inputs.agent_demo_only && !inputs.demo_only && !inputs.krun_only }}
     runs-on: ubuntu-latest
     # The local runtime serves one container Durable Object per isolate
     # (issue #1409). The harness reruns a failed test on a fresh Worker, and a
@@ -391,13 +395,13 @@ jobs:
           key: cloudflare-${{ github.sha }}
 
       - name: Install Node
-        if: ${{ !inputs.stream_cap_only }}
+        if: ${{ !inputs.agent_demo_only && !inputs.stream_cap_only }}
         uses: actions/setup-node@v7
         with:
           node-version: '22'
 
       - name: Install the pinned wrangler and worker-build
-        if: ${{ !inputs.stream_cap_only }}
+        if: ${{ !inputs.agent_demo_only && !inputs.stream_cap_only }}
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['wrangler_version'])")
           npm install -g "wrangler@${version}"
@@ -416,7 +420,7 @@ jobs:
           install: false
 
       - name: Build the image context
-        if: ${{ !inputs.stream_cap_only }}
+        if: ${{ !inputs.agent_demo_only && !inputs.stream_cap_only }}
         run: |
           mise trust --yes mise.toml
           mise run sandbox:worker-image
@@ -432,7 +436,7 @@ jobs:
             cloudflare::stream_cost_linux::stream_cap_kills_program -- --exact --nocapture
 
       - name: Run the Cloudflare end-to-end tests
-        if: ${{ !inputs.stream_cap_only }}
+        if: ${{ !inputs.agent_demo_only && !inputs.stream_cap_only }}
         env:
           EWE_SANDBOX_E2E_REQUIRED: "1"
         run: infrastructure/sandbox_worker/test/run.sh
@@ -441,13 +445,13 @@ jobs:
       # builds the donor image and the product image, then runs the product
       # tests and the no-slave fault test against two local Workers.
       - name: Run the Cloudflare Sandbox product end-to-end tests
-        if: ${{ !inputs.stream_cap_only }}
+        if: ${{ !inputs.agent_demo_only && !inputs.stream_cap_only }}
         env:
           EWE_SANDBOX_E2E_REQUIRED: "1"
         run: infrastructure/sandbox_worker/test/product.sh
 
   firecracker-demo-build:
-    if: ${{ !inputs.stream_cap_only && !inputs.krun_only }}
+    if: ${{ !inputs.agent_demo_only && !inputs.stream_cap_only && !inputs.krun_only }}
     name: Build the Firecracker demo artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -543,7 +547,7 @@ jobs:
         run: printf 'Firecracker demo artifact %s\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
 
   firecracker-demo-kvm:
-    if: ${{ !inputs.demo_build_only && !inputs.krun_only }}
+    if: ${{ !inputs.agent_demo_only && !inputs.demo_build_only && !inputs.krun_only }}
     name: Run the Firecracker demo from downloaded artifacts
     needs: firecracker-demo-build
     runs-on: ubuntu-latest
@@ -584,3 +588,84 @@ jobs:
         run: |
           printf 'Using build artifact %s\n' "$ARTIFACT_URL"
           examples/firecracker-sandbox-demo/run.sh "$RUNNER_TEMP/firecracker-demo-downloaded"
+
+  sandbox-agent-demo:
+    if: ${{ inputs.agent_demo_only }}
+    name: Two agents on Linux AMD64
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+
+      - name: Enable Linux guest devices
+        run: |
+          sudo chmod a+rw /dev/kvm
+          test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
+          if [[ ! -e /dev/net/tun ]]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod a+rw /dev/net/tun
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare -Urn true
+
+      - name: Build the guest programs and both explicit kernels
+        run: |
+          bundle="$RUNNER_TEMP/agent-demo"
+          mkdir -p "$bundle"/{firecracker,libkrun}
+          examples/sandbox-agent-demo/build-base.sh x86_64 "$bundle/firecracker"
+          docker run --rm -i \
+            --mount "type=bind,source=$PWD,target=/repo,readonly" \
+            --mount "type=bind,source=$bundle,target=/bundle" \
+            --workdir /repo ewestudios/ewe-platform-ci:latest bash -s <<'BUILD'
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends bc bison cpio flex libelf-dev libssl-dev lld
+          config="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          mkdir -p "$(dirname "$config")"
+          printf '\n[build]\ntarget-dir = "/tmp/ewe-target"\n' >> "$config"
+          examples/sandbox-agent-demo/build-programs.sh x86_64 /bundle/firecracker
+          for file in base.tar ai_agentrpc agent_demo_client agent_sandbox-x86_64; do
+            ln "/bundle/firecracker/$file" "/bundle/libkrun/$file"
+          done
+          examples/sandbox-agent-demo/build-kernel.sh firecracker x86_64 /bundle/firecracker
+          examples/sandbox-agent-demo/build-kernel.sh libkrun x86_64 /bundle/libkrun
+          BUILD
+          sudo chown -R "$(id -u):$(id -g)" "$bundle"
+
+      - name: Export the Sandboxfile image
+        id: guest-image
+        run: |
+          bundle="$RUNNER_TEMP/agent-demo/firecracker"
+          export AGENT_SANDBOX="$bundle/host/agent_sandbox"
+          export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/agent-demo-cache"
+          export EWE_SANDBOX_SLAVE="$bundle/agent_sandbox-x86_64"
+          "$AGENT_SANDBOX" install --driver firecracker
+          examples/sandbox-agent-demo/build-image.sh firecracker "$bundle"
+          for file in guest.ext4 guest.json guest.sha256; do
+            ln "$bundle/$file" "$RUNNER_TEMP/agent-demo/libkrun/$file"
+          done
+
+      - name: Boot and check two Firecracker agent services
+        run: |
+          bundle="$RUNNER_TEMP/agent-demo/firecracker"
+          export AGENT_SANDBOX="$bundle/host/agent_sandbox"
+          export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/agent-demo-cache"
+          examples/sandbox-agent-demo/run.sh firecracker "$bundle"
+
+      - name: Boot and check two libkrun agent services
+        if: ${{ !cancelled() && steps.guest-image.outcome == 'success' }}
+        run: |
+          bundle="$RUNNER_TEMP/agent-demo/libkrun"
+          docker run --rm -i --device /dev/kvm \
+            --mount "type=bind,source=$bundle,target=/bundle,readonly" \
+            --mount "type=bind,source=$PWD/examples/sandbox-agent-demo,target=/demo,readonly" \
+            --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
+            --env AGENT_SANDBOX=/bundle/host/agent_sandbox \
+            registry.fedoraproject.org/fedora:44 bash -s <<'RUN'
+          set -euo pipefail
+          dnf -y install libkrun e2fsprogs perl-Digest-SHA python3
+          /demo/run.sh libkrun /bundle
+          RUN
