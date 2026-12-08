@@ -50,7 +50,7 @@ The Linux container builds the files. The native driver runs the two agent servi
 
 Status: owner approved this revision on 2026-12-09.
 
-The reader starts in `examples/sandbox-agent-demo` on Linux with Firecracker.
+The reader starts in `examples/sandbox-agent-demo` on native AMD64 Linux with Firecracker.
 The directory has one Kernelfile, one Sandboxfile, one Dockerfile, and one build script.
 The Dockerfile builds the Ubuntu base and installs Python and certificate authorities.
 It compiles the agent service and client when matching release assets are unavailable.
