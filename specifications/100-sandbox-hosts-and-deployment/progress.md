@@ -39,3 +39,12 @@ The two image choices keep the agent bindings and migration order.
 The sandbox-only plan names two classes and builds with the `entry` feature.
 The local runtime returns the expected JavaScript response and the WebAssembly result `42`.
 The live deployment and container isolation checks remain pending.
+
+## Cloudflare Worker crate boundaries
+
+The Worker keeps its existing export names while the sandbox and agent crates supply the class behavior.
+The combined Worker builds for WebAssembly.
+The sandbox-only release builds with locked dependencies and excludes the agent crate.
+The local runtime verifies index insertion, listing, and deletion.
+The legacy migration fixture verifies that a saved session can stream a reply after migration.
+The authenticated Worker entry rejects an invalid token and streams the authorized model reply.

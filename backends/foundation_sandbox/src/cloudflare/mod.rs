@@ -5,6 +5,10 @@
 //! traits inside [`foundation_compact::SendWrapper`]. The assertion is sound on
 //! single-threaded wasm.
 
+mod http;
+mod index_do;
+mod sandbox_do;
+
 use std::sync::Arc;
 
 use foundation_compact::SendWrapper;
@@ -20,6 +24,21 @@ use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::{BoxByteStream, BoxFuture};
+
+pub use http::{connect_error_response, read_bounded_body, worker_error_from_sandbox};
+pub use index_do::{SandboxIndexObject, WorkerSandboxIndex};
+pub use sandbox_do::SandboxObject;
+
+/// The binding of the sandbox Durable Object.
+pub const SANDBOX_BINDING: &str = "SANDBOX";
+/// The binding of the index Durable Object.
+pub const INDEX_BINDING: &str = "SANDBOX_INDEX";
+/// The header that the entry sends with the sandbox identifier.
+pub const SANDBOX_ID_HEADER: &str = "x-ewe-sandbox-id";
+/// The internal path prefix of the index entries.
+pub const INDEX_PREFIX: &str = "/index/";
+/// The `List` path that the index Durable Object answers.
+pub const LIST_PATH: &str = "/ewe.sandbox.control.v1.SandboxService/List";
 
 /// Look up a named sandbox object with the deployment's optional placement hint.
 ///

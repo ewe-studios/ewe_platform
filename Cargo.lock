@@ -7129,6 +7129,7 @@ dependencies = [
  "libloading 0.9.1",
  "proptest",
  "serde",
+ "serde-wasm-bindgen",
  "serde_json",
  "sha2 0.10.9",
  "tar",

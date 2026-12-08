@@ -106,6 +106,7 @@ foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-f
 # Issue #880 tracks the workspace entry; this crate names the version alone
 # until then.
 worker = { version = "0.8.7", optional = true }
+serde-wasm-bindgen = { version = "0.6", optional = true }
 
 # The generator that keeps `src/native/firecracker/generated/` honest against
 # the vendored API file (feature 04). Optional: only the `firecracker` feature
@@ -173,7 +174,7 @@ cli = [
 operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
 # and the `NetClient` seam of the shared container transport.
-cloudflare = ["control", "dep:foundation_netio", "dep:worker"]
+cloudflare = ["control", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
 # `SandboxManager` (feature 02).
 control = []
 default = ["control", "firecracker", "artifacts", "artifacts-remote"]
