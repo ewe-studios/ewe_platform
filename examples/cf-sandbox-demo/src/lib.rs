@@ -6,31 +6,52 @@
 //! server path of the sandbox container. The page and the live test call one
 //! small control API under `/api/`.
 
+#[cfg(not(target_family = "wasm"))]
+pub mod tasks;
+
+#[cfg(target_family = "wasm")]
 mod agent;
+#[cfg(target_family = "wasm")]
 mod api;
+#[cfg(target_family = "wasm")]
 mod config;
+#[cfg(target_family = "wasm")]
 mod container_agent;
+#[cfg(target_family = "wasm")]
 mod do_agent;
+#[cfg(target_family = "wasm")]
 mod page;
+#[cfg(target_family = "wasm")]
 mod sandbox;
+#[cfg(target_family = "wasm")]
 mod worker_local;
 
+#[cfg(target_family = "wasm")]
 use std::sync::OnceLock;
 
+#[cfg(target_family = "wasm")]
 use foundation_context::env::{Timer, TimerFuture};
+#[cfg(target_family = "wasm")]
 use foundation_context::Ctx;
+#[cfg(target_family = "wasm")]
 use foundation_core::valtron::{initialize_pool, PoolGuard};
+#[cfg(target_family = "wasm")]
 use worker::wasm_bindgen::JsCast;
+#[cfg(target_family = "wasm")]
 use worker::{Env, Request, Response};
 
+#[cfg(target_family = "wasm")]
 use crate::config::DemoConfig;
 
 // The Durable Object classes of the reused sandbox Worker. They are exported
 // from this dependency, and `wrangler.toml` names them. This `pub use` keeps
 // the dependency linked in a way the linker cannot drop.
+#[cfg(target_family = "wasm")]
 pub use sandbox_worker::{AgentDo, SandboxDo, SandboxIndexDo};
 
+#[cfg(target_family = "wasm")]
 static CTX: OnceLock<Ctx> = OnceLock::new();
+#[cfg(target_family = "wasm")]
 static POOL: OnceLock<PoolGuard> = OnceLock::new();
 
 /// The `Ctx` of this isolate.
@@ -41,6 +62,7 @@ static POOL: OnceLock<PoolGuard> = OnceLock::new();
 /// # Panics
 /// When the effect environment of the Worker does not build. A Worker cannot
 /// work without it, so the entry stops on the first request.
+#[cfg(target_family = "wasm")]
 pub(crate) fn ctx() -> Ctx {
     CTX.get_or_init(|| {
         POOL.get_or_init(|| initialize_pool(42, None));
@@ -55,8 +77,10 @@ pub(crate) fn ctx() -> Ctx {
 }
 
 /// The timer of the Worker: one JavaScript `setTimeout`.
+#[cfg(target_family = "wasm")]
 struct JsTimer;
 
+#[cfg(target_family = "wasm")]
 impl Timer for JsTimer {
     fn sleep_until(&self, ctx: Ctx, deadline: foundation_compact::Instant) -> TimerFuture {
         let wait = deadline.saturating_duration_since(ctx.clock().now());
@@ -91,6 +115,7 @@ impl Timer for JsTimer {
 ///
 /// # Errors
 /// A `worker` error when the platform cannot build a response.
+#[cfg(target_family = "wasm")]
 #[worker::event(fetch)]
 pub async fn fetch(
     request: Request,

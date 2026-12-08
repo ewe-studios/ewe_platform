@@ -1,0 +1,39 @@
+name: Cloudflare project task exact preview build
+on: [push]
+concurrency:
+  group: sandbox-demo-project-task-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: brew install protobuf
+      - run: |
+          cargo fmt -p foundation_deployment_cloudflare -p foundation_sandbox -p foundation_ai_agentrpc --check
+          cargo fmt --manifest-path examples/cf-sandbox-demo/Cargo.toml --check
+          cargo check --locked -p foundation_sandbox --all-targets --no-default-features --features deploy-cloudflare-cli
+          cargo test --locked -p foundation_deployment_cloudflare --no-default-features --features cloudflare --test container_api
+      - working-directory: examples/cf-sandbox-demo
+        run: |
+          cargo check --locked --all-targets
+          cargo test --locked --test deploy
+          cargo run --locked -- tasks deploy --help
+          test "$(cargo tree --locked --target wasm32-unknown-unknown -e normal | grep -cE 'foundation_(tasks|deployment_cloudflare|deployment_docker)')" -eq 0
+          mkdir -p "$RUNNER_TEMP/demo-task"
+          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
+          tar -C "$target/debug" -cf "$RUNNER_TEMP/demo-task/native.tar" cf-sandbox-demo
+      - run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install --locked worker-build --version 0.8.7
+      - working-directory: examples/cf-sandbox-demo
+        run: |
+          worker-build --release
+          tar -C build -cf "$RUNNER_TEMP/demo-task/worker.tar" index.js index_bg.wasm
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sandbox-demo-task-preview
+          path: ${{ runner.temp }}/demo-task/*.tar

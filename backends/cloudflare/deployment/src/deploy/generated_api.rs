@@ -35,7 +35,7 @@ use crate::generated::workers::{
     WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
     WorkerScriptUploadWorkerModuleArgs, WorkerSubdomainGetSubdomainArgs,
     WorkerVersionsUploadVersionArgs, WorkersDeploymentRequest, WorkersDeploymentVersion,
-    WorkersRouteRequest,
+    WorkersLimits, WorkersRouteRequest,
 };
 
 /// The generated calls of the Cloudflare API.
@@ -80,7 +80,15 @@ impl GeneratedCloudflareApi {
     /// # Errors
     /// Returns an error if the account is inaccessible or has no configured subdomain.
     pub async fn check_account(&self) -> Result<(), DeployError> {
-        self.workers_dev_url(&self.worker_name).await.map(|_| ())
+        self.account_worker_url().await.map(|_| ())
+    }
+
+    /// Read the configured account address for this Worker.
+    ///
+    /// # Errors
+    /// Returns an error if the account is inaccessible or has no configured subdomain.
+    pub async fn account_worker_url(&self) -> Result<String, DeployError> {
+        self.workers_dev_url(&self.worker_name).await
     }
 
     /// Report whether the named application has a healthy container placement.
@@ -186,6 +194,11 @@ impl GeneratedCloudflareApi {
             "compatibility_date": worker.compatibility_date,
             "bindings": bindings.iter().map(binding_json).collect::<Vec<_>>(),
         });
+        if let Some(cpu_ms) = worker.cpu_ms {
+            metadata["limits"] = json!(WorkersLimits {
+                cpu_ms: Some(i64::from(cpu_ms)),
+            });
+        }
         if let Some(last) = migrations.last() {
             metadata["migrations"] = json!({
                 "new_tag": last.tag,

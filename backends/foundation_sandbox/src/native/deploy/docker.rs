@@ -65,6 +65,87 @@ pub async fn cloudflare_with_docker(
     request: CloudflareDeployment,
     limits: SandboxLimits,
 ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
+    let ContainerImage::LocalImage(image) = &request.image else {
+        return Err(CloudflareDeploymentError::Input(
+            "select a local Docker guest image",
+        ));
+    };
+    let host = SandboxHost::from_ctx(ctx)
+        .map_err(|_| CloudflareDeploymentError::Input("the native sandbox host is missing"))?;
+    if !host.fs.exists(&request.worker_main) {
+        return Err(CloudflareDeploymentError::Input(
+            "the Worker entry module is absent",
+        ));
+    }
+    let prepared =
+        cloudflare_project_host(engine, http.clone(), account, &request.name, image).await?;
+    let name = request.name.clone();
+    let outcome = cloudflare(
+        ctx,
+        prepared.deployment.clone(),
+        http,
+        request,
+        limits.clone(),
+    )
+    .await?;
+    prepared
+        .wait_for_placement(ctx, &name, outcome, &limits)
+        .await
+}
+
+/// Provider services and placement checks for a project deployment.
+pub struct CloudflareProjectHost {
+    /// Services to pass to the Rust Cloudflare deployer.
+    pub deployment: CloudflareDeployHost,
+    /// Public Worker address in the selected account.
+    pub worker_url: String,
+    api: Arc<GeneratedCloudflareApi>,
+}
+
+impl CloudflareProjectHost {
+    /// Wait for Cloudflare to make a placement ready for guest creation.
+    ///
+    /// # Errors
+    /// Returns the deployment identity when no healthy placement can be verified.
+    pub async fn wait_for_placement(
+        &self,
+        ctx: &Ctx,
+        name: &str,
+        outcome: DeploymentOutcome,
+        limits: &SandboxLimits,
+    ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
+        let deadline = ctx.clock().now() + limits.boot_timeout;
+        loop {
+            match self.api.container_ready(name).await {
+                Ok(true) => return Ok(outcome),
+                Ok(false) if ctx.clock().now() < deadline => {
+                    foundation_context::timer::sleep_for(limits.start_retry_backoff, ctx).await;
+                }
+                result => {
+                    return Err(CloudflareDeploymentError::ContainerNotReady {
+                        outcome,
+                        source: result.err(),
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// Build the authenticated provider host for a project-owned Worker plan.
+///
+/// The project supplies its secret store and applies its own typed plan.
+/// The image must already exist in Docker Engine and target Linux AMD64.
+///
+/// # Errors
+/// Returns an invalid input, a Docker Engine error, or a Cloudflare access error.
+pub async fn cloudflare_project_host(
+    engine: DockerClient,
+    http: DynNetClient,
+    account: CloudflareAccount,
+    worker_name: &str,
+    image: &str,
+) -> Result<CloudflareProjectHost, CloudflareDeploymentError> {
     if account.id.len() != 32 || !account.id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(CloudflareDeploymentError::Input(
             "invalid CLOUDFLARE_ACCOUNT_ID",
@@ -75,21 +156,9 @@ pub async fn cloudflare_with_docker(
             "CLOUDFLARE_API_TOKEN must contain visible ASCII characters",
         ));
     }
-    let ContainerImage::LocalImage(image) = &request.image else {
-        return Err(CloudflareDeploymentError::Input(
-            "select a local Docker guest image",
-        ));
-    };
     if image.trim().is_empty() {
         return Err(CloudflareDeploymentError::Input(
             "the Docker guest image is empty",
-        ));
-    }
-    let host = SandboxHost::from_ctx(ctx)
-        .map_err(|_| CloudflareDeploymentError::Input("the native sandbox host is missing"))?;
-    if !host.fs.exists(&request.worker_main) {
-        return Err(CloudflareDeploymentError::Input(
-            "the Worker entry module is absent",
         ));
     }
     let config = engine.image_inspect(image).await.map_err(|_| {
@@ -112,16 +181,17 @@ pub async fn cloudflare_with_docker(
     let api = Arc::new(GeneratedCloudflareApi::new(
         http.clone(),
         account.id.clone(),
-        request.name.clone(),
+        worker_name.to_string(),
         API,
         account.token.clone(),
     ));
-    api.check_account()
-        .await
-        .map_err(|source| CloudflareDeploymentError::Deploy {
-            worker: request.name.clone(),
-            source,
-        })?;
+    let worker_url =
+        api.account_worker_url()
+            .await
+            .map_err(|source| CloudflareDeploymentError::Deploy {
+                worker: worker_name.to_string(),
+                source,
+            })?;
     let builder = Arc::new(DockerImagePublisher {
         engine,
         http: http.clone(),
@@ -131,25 +201,11 @@ pub async fn cloudflare_with_docker(
     let host = CloudflareDeployHost::new()
         .with_api(api.clone())
         .with_images(builder);
-    let name = request.name.clone();
-    let deadline = limits.boot_timeout;
-    let backoff = limits.start_retry_backoff;
-    let outcome = cloudflare(ctx, host, http, request, limits).await?;
-    let deadline = ctx.clock().now() + deadline;
-    loop {
-        match api.container_ready(&name).await {
-            Ok(true) => return Ok(outcome),
-            Ok(false) if ctx.clock().now() < deadline => {
-                foundation_context::timer::sleep_for(backoff, ctx).await;
-            }
-            result => {
-                return Err(CloudflareDeploymentError::ContainerNotReady {
-                    outcome,
-                    source: result.err(),
-                });
-            }
-        }
-    }
+    Ok(CloudflareProjectHost {
+        deployment: host,
+        worker_url,
+        api,
+    })
 }
 
 struct DockerImagePublisher {
