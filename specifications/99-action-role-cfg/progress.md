@@ -59,6 +59,7 @@ All listed verification commands pass.
 - `examples/ui_todo/src/shared/pending/host.rs`
 - `ci/packages.toml`
 - The nested lockfiles under `backends/foundation_ui_runtime/tests/fixtures`, `backends/foundation_wasm_ui`, and `examples/platform_*`.
+- `integration/durable_transport_matrix/tests/transport_matrix.rs`
 
 ## Verification
 
@@ -71,6 +72,13 @@ All listed verification commands pass.
 - `cargo check -p ui_todo --features browser-tests --lib`: pass.
 - `cargo check -p ui_todo --features mobile --lib`: pass.
 - `cargo check -p ui_todo --lib`: pass.
+
+## CI blocker
+
+The full CI run exposed a pre-existing feature-gate bug in
+`integration/durable_transport_matrix`. Its test imports the native
+drivers without the `native-drivers` gate.
+The test now gates on that feature. Issue 1668.
 
 ## Environment note
 
