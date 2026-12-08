@@ -14,5 +14,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
       - run: cargo fmt --check -p foundation_sandbox
       - run: cargo check --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --all-targets
-      - run: cargo test --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --test mod boundary::
-      - run: cargo test --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --test mod deploy::
+      - run: |
+          cargo test --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --test mod boundary::
+      - run: |
+          cargo test --locked -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --test mod deploy::
