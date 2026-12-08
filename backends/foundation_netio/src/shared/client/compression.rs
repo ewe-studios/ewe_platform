@@ -466,6 +466,19 @@ impl<R: Read> DecompressingReader<R> {
             inner: decompressor,
         })
     }
+
+    /// Access the framed source after the decoder reaches its end.
+    pub(crate) fn source_mut(&mut self) -> &mut R {
+        match &mut self.inner {
+            DecompressorKind::Identity(source) => source,
+            #[cfg(feature = "gzip")]
+            DecompressorKind::Gzip(decoder) => decoder.get_mut(),
+            #[cfg(any(feature = "gzip", feature = "deflate"))]
+            DecompressorKind::Deflate(decoder) => decoder.get_mut(),
+            #[cfg(feature = "brotli")]
+            DecompressorKind::Brotli(decoder) => decoder.get_mut(),
+        }
+    }
 }
 
 impl<R: Read> Read for DecompressingReader<R> {
