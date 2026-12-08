@@ -1053,3 +1053,33 @@ The old test stopped an in-process listener before it opened the same data direc
 On macOS, the second service could not open the trusted client database because the file lock was still held.
 Waiting for the first service process to exit removes this test lifecycle overlap.
 The [hosted macOS run](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) verified the operator's process restart path.
+
+## 2026-12-08 Container model routing
+
+The demo's existing command console runs commands with the container's permissions.
+The model tab exposes chat only. This leaves the service credential and process under the sandbox controller.
+The loopback service accepts the model calls listed in its manifest.
+The preview checks the sandbox identifier on each reply and rejects public maintenance calls.
+The first Linux image loads the native program. Its top-level help exits with status 2.
+Use a real model turn as the image check. [Command help issue](https://github.com/ewe-studios/ewe_platform/issues/1643).
+Cloudflare expects startup environment variables in a JavaScript record.
+The Worker wrapper supplies a map. Its entries are absent when a record reader enumerates properties.
+Pass plain startup options through the typed container binding. [Container startup API](https://developers.cloudflare.com/containers/api/durable-object-container/).
+The nested global task stalls on a Worker request. Use the current request to forward the streamed call.
+The Cloudflare Lite container reports one processor. Valtron panics before the agent starts its listener.
+The default pool can share that processor between its task and shutdown threads.
+Use the provider memory and processor limits when checking the Linux container locally.
+[Worker request issue](https://github.com/ewe-studios/ewe_platform/issues/1646) · [Processor issue](https://github.com/ewe-studios/ewe_platform/issues/1650).
+
+A five-second wait for response headers is too short for the first model turn on a fractional processor.
+The same package streams text with one full processor.
+Raising the memory limit leaves the fractional-processor failure unchanged.
+The relay passes through the transport error and waits for the manifest's configured time.
+The first successful constrained turn takes about 29 seconds.
+[Processor comparison](https://github.com/ewe-studios/ewe_platform/actions/runs/48005295922) · [Response header issue](https://github.com/ewe-studios/ewe_platform/issues/1653).
+
+Cloudflare can reject a container allocation after it deploys the image.
+A bounded retry acquires a container from the same image.
+Check the reply sandbox identifier and text chunks after allocation.
+Verify preview Worker removal and container application removal separately.
+The shared demo check stops only the sandbox that the check creates.

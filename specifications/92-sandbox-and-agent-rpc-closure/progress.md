@@ -1705,3 +1705,50 @@ The installed binary reports the released command help.
 The [four-host run](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) passes every installer check.
 Its Linux job boots a guest and prints `Hello from a Firecracker guest.`.
 The site lists the developer preview commands separately.
+
+## 2026-12-08 Container model preview preparation
+
+The demo Worker builds for WebAssembly (wasm).
+The guest service checks compile for the Linux AMD64 static slave.
+The Docker build checks the pinned model bytes with Secure Hash Algorithm 256 (SHA-256).
+Two manifest tests pass on macOS and Linux.
+The first Linux run builds the two guest programs and the image.
+Its help check exits with status 2.
+[First Linux package run](https://github.com/ewe-studios/ewe_platform/actions/runs/47990311627).
+
+The Linux guest streams a real model reply in a container with a 256 MiB memory limit.
+The guest rejects a wrong credential and a call outside the manifest.
+[Linux guest runtime run](https://github.com/ewe-studios/ewe_platform/actions/runs/47992915759/job/147229210854).
+
+The first Cloudflare preview serves the page. Its first model container exits during startup.
+The test removes that Worker and its container application.
+The next preview uses a plain record for the startup environment.
+Two containers start. The global Worker task stalls before it calls the selected container.
+The request-scoped call reaches the guest, which returns Hypertext Transfer Protocol (HTTP) 503.
+A protected diagnostic confirms that the agent exits when the container reports one processor.
+The diagnostic stops its sandbox and removes the preview Worker and container application.
+[Startup issue](https://github.com/ewe-studios/ewe_platform/issues/1644) · [Worker request issue](https://github.com/ewe-studios/ewe_platform/issues/1646) · [Processor issue](https://github.com/ewe-studios/ewe_platform/issues/1650) · [Linux package check](https://github.com/ewe-studios/ewe_platform/actions/runs/48003136481).
+
+The default executor starts with one available processor.
+The initial fractional-processor Linux run loads the model but loses the first chat response.
+The diagnostic shows that the agent stays active. The kernel records no memory-limit failures.
+The revised relay waits for the response headers according to the guest manifest.
+The Linux test streams the expected answer at one sixteenth of a processor and 256 MiB.
+It also checks the private credential, the allowed routes, and stream completion.
+The integrated Worker builds.
+[Constrained Linux proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48005845973) · [Worker build](https://github.com/ewe-studios/ewe_platform/actions/runs/48005943257).
+
+Cloudflare preview Worker version `b60c696f-474f-4003-8b54-24f84b3dce71` passes the full container model check.
+Sandbox `bdfed5577707` streams "The capital city of France is Paris." across eight text events.
+The named tab selects sandbox `be8f5dac2c5b` and returns a streamed reply from that sandbox.
+The model routes reject public command and file requests.
+The stopped sandbox returns HTTP 404. The other sandbox still streams a reply.
+The test removes the preview Worker and its container application. The preview URL returns HTTP 404.
+The deployed image has SHA-256 `4e152b1c3df5632645e0d1954c994dcbbf1973f53b3df546ef1856373f97f0ee`.
+The verified product is commit `a22bab6ff60f9e71c5d3d8540b97d39e2d3a4305`.
+
+The shared demo runs Worker version `4901d682-185e-45a4-babf-1a4236a29b4a` with the same image digest.
+Sandbox `0fd8ce196e3c` streams the Paris reply in eight events through the shared demo.
+The check stops that sandbox and confirms its identifier is absent from the shared list.
+The existing OpenRouter secret remains present. The shared Worker remains deployed.
+[Shared demo](https://ewe-sandbox-demo.trinoxf.workers.dev) · [Integration pull request](https://github.com/ewe-studios/ewe_platform/pull/1617).
