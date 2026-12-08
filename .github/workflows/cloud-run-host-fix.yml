@@ -1,0 +1,43 @@
+name: Build the verified Cloud Run agent artifact
+on: [push]
+permissions:
+  contents: read
+concurrency:
+  group: cloud-run-proof-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prepare the Rust build host
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang cmake lld musl-tools pkg-config protobuf-compiler
+          rustup target add x86_64-unknown-linux-musl
+      - name: Verify the native host and two-service example
+        run: |
+          cargo fmt -p foundation_ai_agentrpc --check
+          cargo check --locked -p foundation_ai_agentrpc --all-targets --no-default-features --features multi
+          cargo test --locked -p foundation_ai_agentrpc --no-default-features --features multi --test serve_manifest_tests
+          cargo test --locked -p foundation_netio --test foundation_netio_tests event_source::reconnecting_integration_tests
+          mkdir "$RUNNER_TEMP/musl-extra"
+          cp /usr/lib/x86_64-linux-musl/libdl.a "$RUNNER_TEMP/musl-extra/"
+          RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes -C target-feature=+crt-static" \
+            CC_x86_64_unknown_linux_musl=musl-gcc \
+            cargo rustc --locked --profile agent --target x86_64-unknown-linux-musl \
+            -p foundation_ai_agentrpc --no-default-features --features multi --bin ai_agentrpc \
+            -- -L "native=$RUNNER_TEMP/musl-extra"
+          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
+          mkdir "$RUNNER_TEMP/cloud-run-agent"
+          install -m 0755 "$target/x86_64-unknown-linux-musl/agent/ai_agentrpc" "$RUNNER_TEMP/cloud-run-agent/ai_agentrpc"
+          cd "$RUNNER_TEMP/cloud-run-agent"
+          file ai_agentrpc
+          sha256sum ai_agentrpc > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cloud-run-agent
+          path: ${{ runner.temp }}/cloud-run-agent/
+      - name: Exercise the exact two-service container deployment locally
+        run: examples/cloud-run-agent/test/local.sh "$RUNNER_TEMP/cloud-run-agent/ai_agentrpc"
