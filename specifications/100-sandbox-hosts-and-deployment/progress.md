@@ -43,7 +43,8 @@ Hosted package checks pass on all four targets. Named host driver selection awai
   The registry checks duplicate names and the route lookup checks the selected identity.
   The operator uses these records for named create, execute, and stop requests.
   The host resolves the selected driver's default root before it starts the sandbox.
-  Exact native and hosted checks are pending.
+  The native control tests pass. The named operator and hosted checks are in progress.
+  The Unix listener tests preserve an existing file and a file that replaces its socket.
   [Unix socket issue](https://github.com/ewe-studios/ewe_platform/issues/1692)
   The first Linux diagnostic stops before tests because the Protocol Buffers compiler is absent.
   The second diagnostic finds two candidate type errors. The local changes correct both errors.
