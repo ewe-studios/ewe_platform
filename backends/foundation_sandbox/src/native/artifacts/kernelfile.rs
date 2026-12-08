@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::native::publication::FilePublication;
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{EntryKind, HostFs, ProcessSpec, SandboxHost};
+use crate::shared::host::{HostFs, ProcessSpec, SandboxHost};
 use crate::shared::spec::GuestArch;
 
 use super::{fetch, invalid, ArtifactStore};
@@ -848,7 +849,7 @@ impl ArtifactStore {
                 fs.lock_exclusive(&guard)
             })
             .transpose()?;
-        let mut publication = KernelPublication::new(self);
+        let mut publication = FilePublication::new(fs, |path| self.temp_beside(path));
         let mut result = Vec::new();
         for (entry, record) in entries {
             let artifact = record.profile.artifact();
@@ -893,90 +894,5 @@ impl ArtifactStore {
         publication.commit()?;
         drop(export_guard);
         Ok(result)
-    }
-}
-
-struct Replacement {
-    path: PathBuf,
-    temporary: PathBuf,
-    backup: Option<PathBuf>,
-}
-
-struct KernelPublication<'a> {
-    store: &'a ArtifactStore,
-    files: Vec<Replacement>,
-}
-
-impl<'a> KernelPublication<'a> {
-    fn new(store: &'a ArtifactStore) -> Self {
-        Self {
-            store,
-            files: Vec::new(),
-        }
-    }
-
-    fn prepare(
-        &mut self,
-        path: PathBuf,
-        stage: impl FnOnce(&Path) -> SandboxResult<()>,
-    ) -> SandboxResult<()> {
-        let fs = self.store.fs.as_ref();
-        let temporary = self.store.temp_beside(&path)?;
-        let backup = if fs.exists(&path) {
-            if fs.entry_meta(&path)?.kind != EntryKind::File {
-                return Err(invalid(
-                    "kernel output",
-                    &format!("{} must be a regular file", path.display()),
-                ));
-            }
-            Some(self.store.temp_beside(&path)?)
-        } else {
-            None
-        };
-        let copy = backup
-            .as_ref()
-            .map(|backup| fs.clone_file(&path, backup))
-            .transpose();
-        self.files.push(Replacement {
-            path,
-            temporary: temporary.clone(),
-            backup,
-        });
-        copy?;
-        stage(&temporary)
-    }
-
-    fn commit(mut self) -> SandboxResult<()> {
-        let fs = self.store.fs.as_ref();
-        for index in 0..self.files.len() {
-            let file = &self.files[index];
-            if let Err(error) = fs.rename(&file.temporary, &file.path) {
-                for previous in self.files[..index].iter_mut().rev() {
-                    let restore = match &previous.backup {
-                        Some(backup) => fs.rename(backup, &previous.path),
-                        None => fs.remove_file(&previous.path),
-                    };
-                    if let Err(restore) = restore {
-                        tracing::error!(%restore, path = %previous.path.display(), backup = ?previous.backup, "cannot restore the previous kernel output");
-                        previous.backup = None;
-                    }
-                }
-                return Err(error);
-            }
-        }
-        Ok(())
-    }
-}
-
-impl Drop for KernelPublication<'_> {
-    fn drop(&mut self) {
-        let fs = self.store.fs.as_ref();
-        for file in &self.files {
-            for path in std::iter::once(&file.temporary).chain(file.backup.as_ref()) {
-                if let Err(error) = fs.remove_file(path) {
-                    tracing::warn!(%error, path = %path.display(), "cannot remove temporary kernel output");
-                }
-            }
-        }
     }
 }

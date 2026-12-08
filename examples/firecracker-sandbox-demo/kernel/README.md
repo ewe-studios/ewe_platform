@@ -159,3 +159,22 @@ The files in `builds/amd64` and `builds/arm64` contain the kernel, the resolved 
 `SHA256SUMS` covers all three files.
 Copy the files to a compatible execution host or into a container image.
 Use a guest filesystem that matches the kernel architecture.
+
+## Export a guest disk
+
+Run `agent_sandbox image build` from the directory for one guest architecture.
+Use a Sandboxfile whose base programs match that architecture.
+The image build keeps each kernel target directory in `builds/`.
+It writes `guest.ext4`, `guest.json`, and `guest.sha256` beside them.
+The manifest records the architecture, exact length, and checksum.
+An ancestor `ADD` skips `builds/`. Name a source within that directory to copy it explicitly.
+
+```sh
+agent_sandbox image build
+(cd builds && sha256sum -c guest.sha256)
+agent_sandbox run --driver firecracker --kernel ./builds/amd64/vmlinux \
+  --rootfs ./builds/guest.ext4 -- /bin/uname -m
+```
+
+Use separate guest build directories for AMD64 and Arm64.
+A Dockerfile can copy `builds/guest.ext4` and the kernel for that disk.
