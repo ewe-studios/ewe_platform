@@ -1,2 +1,0 @@
-FROM image:agent-demo-base
-ADD payload /opt/agent-demo

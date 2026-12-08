@@ -1,3 +1,0 @@
-FROM "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.62.tar.xz" WITH_SHA 13e2c685ac8fab5dd992dd105732554dae514aef350c2a8c7418e7b74eb62c13
-PROFILE libkrun
-CONFIG demo.config

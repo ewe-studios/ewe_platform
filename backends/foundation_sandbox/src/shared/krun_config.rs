@@ -55,9 +55,6 @@ pub struct KrunDisk {
 pub struct KrunRunnerConfig {
     /// The library path, or `None` for the loader search.
     pub libkrun_path: Option<PathBuf>,
-    /// An explicit external kernel image, or the bundled kernel when omitted.
-    #[serde(default)]
-    pub kernel: Option<PathBuf>,
     /// The number of virtual CPUs.
     pub vcpus: u8,
     /// The memory in mebibytes.

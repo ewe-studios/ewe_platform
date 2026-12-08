@@ -33,7 +33,6 @@ pub const KRUN_FEATURE_BLK: u32 = 1;
 
 type SetLogLevel = unsafe extern "C" fn(u32) -> i32;
 type CreateCtx = unsafe extern "C" fn() -> i32;
-type SetKernel = unsafe extern "C" fn(u32, *const c_char, u32, *const c_char, *const c_char) -> i32;
 type SetVmConfig = unsafe extern "C" fn(u32, u8, u32) -> i32;
 type AddVirtiofs3 = unsafe extern "C" fn(u32, *const c_char, *const c_char, u64, bool) -> i32;
 type AddDisk2 = unsafe extern "C" fn(u32, *const c_char, *const c_char, u32, bool) -> i32;
@@ -301,30 +300,6 @@ impl KrunLibrary {
                 "krun_set_vm_config",
                 (symbols.set_vm_config)(ctx, config.vcpus, config.memory_mib),
             )?;
-
-            if let Some(path) = &config.kernel {
-                let set_kernel: SetKernel =
-                    symbol(&self.library, "krun_set_kernel").map_err(|error| RunError::Io {
-                        op: "load the external kernel interface",
-                        message: error.to_string(),
-                    })?;
-                let path = cstring_path(path)?;
-                let format = if cfg!(target_arch = "x86_64") {
-                    1 // KRUN_KERNEL_FORMAT_ELF
-                } else {
-                    0 // KRUN_KERNEL_FORMAT_RAW
-                };
-                check(
-                    "krun_set_kernel",
-                    set_kernel(
-                        ctx,
-                        path.as_ptr(),
-                        format,
-                        std::ptr::null(),
-                        std::ptr::null(),
-                    ),
-                )?;
-            }
 
             let boot_root = cstring_path(&config.boot_root)?;
             check(

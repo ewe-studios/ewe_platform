@@ -19,7 +19,7 @@ use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
 use foundation_sandbox::shared::host::{ProcessSpawner, ProcessSpec, SlaveConnector};
 use foundation_sandbox::shared::krun_config::{KrunMount, KrunRunnerConfig, KRUN_LOG_LEVEL_WARN};
 use foundation_sandbox::shared::limits::SandboxLimits;
-use foundation_sandbox::shared::spec::{KernelSource, RootMode, RootSource};
+use foundation_sandbox::shared::spec::{RootMode, RootSource};
 
 use super::support::{
     boot_root, host_config, install_host, install_host_with, progress_of, result_of, run_dir,
@@ -48,7 +48,6 @@ impl SlaveConnector for FailingConnector {
 fn krun_config_roundtrip() {
     let config = KrunRunnerConfig {
         libkrun_path: Some(PathBuf::from("/opt/homebrew/lib/libkrun.1.dylib")),
-        kernel: Some(PathBuf::from("/kernel/Image")),
         vcpus: 2,
         memory_mib: 1024,
         boot_root: PathBuf::from("/state/000000000001/root"),
@@ -170,43 +169,6 @@ fn launch_ok() {
         };
         assert!(fs.has_dir(&path), "the boot root has {}", path.display());
     }
-}
-
-#[test]
-fn launch_with_explicit_kernel_checks_format_and_preserves_path() {
-    let _guard = serial();
-    let (ctx, _clock) = sim_ctx(12, Duration::from_millis(1));
-    let fs = seeded_fs();
-    let spawner = FakeProcessSpawner::new();
-    install_host(&ctx, &fs, &spawner, Arc::new(FailingConnector));
-
-    let path = PathBuf::from("/kernel");
-    fs.insert_file(&path, b"wrong format");
-    let mut spec = sim_spec();
-    spec.kernel = Some(KernelSource::Path(path.clone()));
-    let driver = LibkrunDriver::new();
-    let deadline = ctx.clock().now() + Duration::from_secs(10);
-    let error = result_of(run_launch(&driver, &ctx, spec.clone(), deadline))
-        .err()
-        .expect("a format error");
-    assert!(error.to_string().contains("libkrun kernel"));
-    assert!(spawner.specs().is_empty());
-
-    let mut header = [0u8; 64];
-    if cfg!(target_arch = "aarch64") {
-        header[56..60].copy_from_slice(b"ARM\x64");
-    } else {
-        header[..6].copy_from_slice(b"\x7fELF\x02\x01");
-        header[18..20].copy_from_slice(&[62, 0]);
-    }
-    fs.insert_file(&path, &header);
-    let result = run_launch(&driver, &ctx, spec, deadline);
-    assert!(result_of(result).is_ok());
-    let json = fs
-        .file(&run_dir().join("krun.json"))
-        .expect("runner config");
-    let config: KrunRunnerConfig = serde_json::from_slice(&json).expect("valid config");
-    assert_eq!(config.kernel, Some(path));
 }
 
 #[test]
