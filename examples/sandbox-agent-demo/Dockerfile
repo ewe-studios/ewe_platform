@@ -21,7 +21,7 @@ COPY --from=sandbox-build /guest /agent_sandbox-guest
 
 FROM ubuntu:24.04 AS base
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3 ca-certificates && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 COPY --from=agent-build /src/target/uat/ai_agentrpc /opt/agent-demo/ai_agentrpc
 COPY --from=agent-build /src/target/uat/examples/agent_demo_client /opt/agent-demo/client
