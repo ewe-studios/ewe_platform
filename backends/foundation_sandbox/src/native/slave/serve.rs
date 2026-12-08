@@ -111,6 +111,14 @@ pub fn bind_with_mode(
 /// Serves the slave service until the shutdown signal turns on.
 pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
     let mut router = Router::new();
+    if let Some(identity) = ctx.get::<super::SlaveIdentity>() {
+        let auth = crate::native::rpc_auth::BearerAuth::new(
+            identity.token.clone(),
+            SandboxLimits::default().max_error_message,
+        )
+        .with_slave_name(identity.name.clone());
+        router = router.with_global_interceptors(vec![Arc::new(auth)]);
+    }
     register_slave_service(&mut router, Arc::clone(slave));
     // A slave with the control role serves `SandboxService` on the same
     // listener (feature 11, invariant I4). Without `--control` the control

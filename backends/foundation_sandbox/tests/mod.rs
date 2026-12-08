@@ -136,3 +136,12 @@ mod nested;
 /// The execution host installer.
 #[cfg(all(not(target_family = "wasm"), feature = "installer"))]
 mod install;
+
+/// Real Linux commands for the named host slave workflows (feature 24).
+#[cfg(all(
+    target_os = "linux",
+    feature = "cli",
+    feature = "control",
+    feature = "slave"
+))]
+mod named_slaves;

@@ -304,6 +304,7 @@ fn connect_response(body: &[u8]) -> Vec<u8> {
 
 fn info_body() -> Vec<u8> {
     serde_json::to_vec(&SlaveInfo {
+        name: None,
         slave_version: "test".to_string(),
         arch: "x86_64".to_string(),
         kernel: "test".to_string(),
