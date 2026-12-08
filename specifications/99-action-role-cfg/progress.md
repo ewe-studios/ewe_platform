@@ -37,6 +37,9 @@ All listed verification commands pass.
    The `browser-tests` run keeps the `actions` test covered.
 10. Keep the behavior and the wire format.
    Add no Cargo feature.
+11. Refresh the nested lockfiles.
+   A new build-dependency changes every nested lockfile that depends on the runtime.
+   Run `cargo metadata --offline` in each nested package.
 
 ## Files changed
 
@@ -55,6 +58,7 @@ All listed verification commands pass.
 - `examples/ui_todo/src/shared/pending/mod.rs`
 - `examples/ui_todo/src/shared/pending/host.rs`
 - `ci/packages.toml`
+- The nested lockfiles under `backends/foundation_ui_runtime/tests/fixtures`, `backends/foundation_wasm_ui`, and `examples/platform_*`.
 
 ## Verification
 

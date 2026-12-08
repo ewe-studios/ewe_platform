@@ -22,6 +22,10 @@ Run `cargo metadata --offline` before the next `--locked` command.
 A test with `required-features` does not run under the default `runs` entry.
 Add the required feature to `runs` and `clippy-runs` to keep CI coverage.
 
+A new build-dependency changes every nested lockfile that depends on the crate.
+Run `cargo metadata --offline` in each nested package.
+The `check-lockfiles` CI step lists each stale lockfile.
+
 `#[action(host, mobile)]` selects the mobile gate, not the host gate.
 So `pending::restore` stays behind `ewe_action_mobile`.
 
