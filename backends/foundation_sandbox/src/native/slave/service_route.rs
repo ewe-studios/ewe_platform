@@ -29,9 +29,13 @@ pub(super) struct ServiceRoute {
 
 impl ServiceRoute {
     pub(super) fn new(services: Arc<GuestServices>, limits: SandboxLimits) -> Self {
+        let client = HttpClientBuilder::new()
+            .ttfb_timeout(services.response_head_timeout())
+            .max_redirects(0)
+            .build();
         Self {
             services,
-            client: HttpClientBuilder::new().build(),
+            client,
             limits,
         }
     }
@@ -103,9 +107,10 @@ impl ServiceRoute {
         let exchange = execute(task, None).map_err(|error| self.connect_error(io_error(error)))?;
         let mut events: Pin<Box<dyn Stream<Item = HttpExchange> + Send + 'static>> =
             Box::pin(exchange.into_next_stream());
-        let first = events.next().await;
-        let Some(HttpExchange::Head { status, headers }) = first else {
-            return Err(self.connect_error(io_error("the local service did not answer")));
+        let (status, headers) = match events.next().await {
+            Some(HttpExchange::Head { status, headers }) => (status, headers),
+            Some(HttpExchange::Failed(error)) => return Err(self.connect_error(io_error(error))),
+            _ => return Err(self.connect_error(io_error("the local service did not answer"))),
         };
         let status = u16::try_from(status.into_usize()).unwrap_or(502);
         if !(200..300).contains(&status) {

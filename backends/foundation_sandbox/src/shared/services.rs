@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::net::SocketAddr;
+use std::time::Duration;
 
 use serde::Deserialize;
 
@@ -11,6 +12,8 @@ use crate::shared::error::{SandboxError, SandboxResult};
 #[derive(Clone, Debug, Deserialize)]
 pub struct GuestServiceManifest {
     manifest_version: u32,
+    #[serde(default = "default_response_head_timeout_ms")]
+    response_head_timeout_ms: u64,
     entries: Vec<ServiceEntry>,
 }
 
@@ -72,9 +75,20 @@ impl GuestServiceManifest {
         self.entries.iter().flat_map(|entry| &entry.services)
     }
 
+    /// Time to wait for response headers from a declared service.
+    ///
+    /// The default is 60 seconds, as in the nginx reverse proxy read timeout.
+    #[must_use]
+    pub fn response_head_timeout(&self) -> Duration {
+        Duration::from_millis(self.response_head_timeout_ms)
+    }
+
     fn validate(&self) -> SandboxResult<()> {
         if self.manifest_version != 2 {
             return Err(invalid("guest services require manifest version 2"));
+        }
+        if self.response_head_timeout().is_zero() {
+            return Err(invalid("the response header timeout must be positive"));
         }
         let mut names = HashSet::new();
         let mut routes = HashSet::new();
@@ -171,6 +185,10 @@ impl GuestService {
     pub fn restart(&self) -> RestartPolicy {
         self.restart
     }
+}
+
+fn default_response_head_timeout_ms() -> u64 {
+    60_000
 }
 
 fn valid_name(text: &str) -> bool {

@@ -128,3 +128,5 @@ The check includes a restored in-flight batch and a stopped producer.
 The baseline retained one extra outcome after detach.
 The fix keeps outcomes for live callers. The Cargo regression check passes on Linux.
 [Linux regression and baseline](https://github.com/ewe-studios/ewe_platform/actions/runs/47840213202)
+
+The owner approves spec 77 feature 23. The project template and injectable deployment registry follow the feature 22 deployment task.

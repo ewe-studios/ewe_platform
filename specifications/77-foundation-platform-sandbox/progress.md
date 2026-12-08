@@ -1214,3 +1214,24 @@ Docker copies the disk and AMD64 kernel from a separate context.
 The extracted files match the originals.
 Firecracker boots the relative paths, reports AMD64, and reads the file from the Sandboxfile.
 [Hosted guest build, copy, and boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47986126485)
+
+
+## December 8, 2026. Native library and Cloudflare response framing
+
+The deployment deadline and HTTP transport setup live in the native library.
+The installer takes a typed request. A native consumer can enable `installer-runtime` without command parsing.
+The native manager takes the injected host and driver order.
+The source scan, direct API tests, and affected all-target checks pass.
+[Deployment boundary](https://github.com/ewe-studios/ewe_platform/actions/runs/47984530301) · [Installer and framing](https://github.com/ewe-studios/ewe_platform/actions/runs/47987291242) · [Native manager](https://github.com/ewe-studios/ewe_platform/actions/runs/47987553338)
+
+The decompression path now waits for the HTTP framing to finish before it can return a connection to the pool.
+Tests cover a delayed final chunk and a compressed response with a fixed length.
+The checksum-verified Apple Silicon binary from the hosted build passes the live Cloudflare preview.
+Create, both exec calls, the authenticated capability request, stop, and repeat deployment pass.
+The Worker, application, and registry image are absent after cleanup.
+[Native binary build](https://github.com/ewe-studios/ewe_platform/actions/runs/47987149535) · [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634)
+
+The owner approves the project-owned deployment task in [Feature 22](features/22-deploy-cloudflare/feature.md#approved-project-deployment-task).
+The native example task, independent plans, and isolated demo deployment require their own proof.
+
+Feature 23 has owner approval. The deployment worker takes it after feature 22 verification.

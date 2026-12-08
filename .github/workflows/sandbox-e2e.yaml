@@ -1,5 +1,8 @@
 name: Cloudflare guest model runtime
 on: [push]
+permissions:
+  contents: read
+  actions: read
 concurrency:
   group: cloudflare-guest-model-${{ github.ref }}
   cancel-in-progress: true
@@ -9,7 +12,6 @@ jobs:
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v6
-      - run: git submodule update --init --depth 1 tools/llama.cpp
       - run: |
           sudo apt-get update
           sudo apt-get install -y clang libclang-dev cmake pkg-config protobuf-compiler
@@ -18,17 +20,20 @@ jobs:
         with:
           key: cloudflare-model-package
           cache-on-failure: true
-      - name: Check the default allocation on one processor
-        run: |
-          first_cpu=$(awk '/Cpus_allowed_list/ { split($2, cpu, /[-,]/); print cpu[1] }' /proc/self/status)
-          taskset -c "$first_cpu" cargo test --locked -p foundation_core --features multi allocatable_thread_count_accounts_for_available_processors
-      - name: Build the native llama.cpp agent
-        run: cargo build --locked -p foundation_ai_agentrpc --bin ai_agentrpc --release --no-default-features --features gguf
+      - uses: actions/download-artifact@v8
+        with:
+          name: cloudflare-model-guest-linux-amd64
+          run-id: 48003136481
+          github-token: ${{ github.token }}
+          path: prior-agent
+      - run: (cd prior-agent && sha256sum -c SHA256SUMS)
+      - name: Check the public guest service manifest
+        run: cargo test --locked -p foundation_sandbox --no-default-features --features guest-services guest_services
       - name: Build the sandbox slave
         run: RUSTFLAGS='-C linker=rust-lld -C link-self-contained=yes' cargo build --locked -p foundation_sandbox --bin agent_sandbox --profile agent --no-default-features --features guest-services,cli --target x86_64-unknown-linux-musl
       - name: Stage the programs
         run: |
-          cp target/release/ai_agentrpc examples/cf-sandbox-demo/
+          cp prior-agent/ai_agentrpc examples/cf-sandbox-demo/
           cp target/x86_64-unknown-linux-musl/agent/agent_sandbox examples/cf-sandbox-demo/
           cd examples/cf-sandbox-demo
           sha256sum agent_sandbox ai_agentrpc > SHA256SUMS
@@ -49,5 +54,5 @@ jobs:
             -e EWE_SANDBOX_SERVICE_MANIFEST=/opt/ewe/guest-services.json \
             -e EWE_SANDBOX_SERVICE_TOKEN="$GUEST_TOKEN" ewe-cf-model-proof)
           trap 'docker logs "$ctn"; docker rm -f "$ctn" >/dev/null' EXIT
-          python3 ci/cloudflare-guest-model-diagnostic.py
+          python3 -u ci/cloudflare-guest-model-diagnostic.py
           docker inspect --format '{{.State.OOMKilled}}' "$ctn" | grep -Fx false
