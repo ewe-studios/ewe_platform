@@ -47,7 +47,7 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 
 ## Current focus
 
-[Research rendering and input](tasks/02-research-rendering-and-input/task.md).
+[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner reviews the test plan before implementation.
 
 ## Notes
 

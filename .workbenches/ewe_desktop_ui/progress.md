@@ -4,7 +4,7 @@ Updated 2026-12-08.
 
 ## Active unit
 
-[Research rendering and input](tasks/02-research-rendering-and-input/task.md).
+[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner reviews the test plan before implementation.
 
 ## Done
 
