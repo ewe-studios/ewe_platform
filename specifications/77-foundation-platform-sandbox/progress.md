@@ -1235,3 +1235,28 @@ The owner approves the project-owned deployment task in [Feature 22](features/22
 The native example task, independent plans, and isolated demo deployment require their own proof.
 
 Feature 23 has owner approval. The deployment worker takes it after feature 22 verification.
+
+## Feature 22 project deployment proof
+
+The demo registers `tasks deploy` through `foundation_tasks`.
+Its public plan includes the project bindings, container, CPU limit, and Durable Object migrations.
+The native task uses the Rust Cloudflare provider and the Docker Engine image publisher.
+It reads credentials at execution and sends the model credential as a Worker secret.
+
+The standalone sandbox command keeps its own authenticated control-plane plan.
+The two public plan tests verify their separate names, configuration, and secrets.
+The WebAssembly build excludes the native task, Docker client, and deployment provider.
+
+[Exact product build](https://github.com/ewe-studios/ewe_platform/actions/runs/48003390568)
+checked revision `384191d5fc3590f86ac124d1c29757dfce3be93e`.
+The macOS job checked formatting, native targets, and task help.
+All 12 provider tests and both demo tests passed.
+The Linux job checked the agent deployment feature and built the Worker for WebAssembly.
+
+The preview used the hosted artifacts after SHA-256 checks.
+It served its interactive page and created one selected container.
+A guest command returned `project-task-guest-ok` and exit code 0.
+The test stopped the guest and checked for an empty sandbox list.
+The Worker, container application, and registry image were absent after cleanup.
+The test used a temporary model secret.
+The local model proof remains in [specification 92](../92-sandbox-and-agent-rpc-closure/progress.md).
