@@ -8,7 +8,9 @@ use sha2::{Digest, Sha256};
 
 use crate::native::publication::FilePublication;
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{HostFs, ProcessSpec, SandboxHost};
+#[cfg(unix)]
+use crate::shared::host::ProcessSpec;
+use crate::shared::host::{HostFs, SandboxHost};
 use crate::shared::spec::GuestArch;
 
 use super::{fetch, invalid, ArtifactStore};
@@ -382,6 +384,7 @@ struct BuildRequest<'a> {
     targets: KernelTargets,
     output_dir: Option<&'a Path>,
     tag: Option<&'a str>,
+    #[cfg(unix)]
     path: &'a str,
     jobs: usize,
 }
@@ -507,6 +510,7 @@ impl ArtifactStore {
                     targets: KernelTargets::Recipe,
                     output_dir: None,
                     tag: Some(&options.tag),
+                    #[cfg(unix)]
                     path: &options.path,
                     jobs: options.jobs,
                 },
@@ -533,6 +537,7 @@ impl ArtifactStore {
                 targets: options.targets,
                 output_dir: Some(&options.output_dir),
                 tag: options.tag.as_deref(),
+                #[cfg(unix)]
                 path: &options.path,
                 jobs: options.jobs,
             },
@@ -555,11 +560,11 @@ impl ArtifactStore {
         }) {
             return Err(invalid("kernel tag", "choose a new tag for a local kernel"));
         }
-        if !cfg!(target_os = "linux") || options.jobs == 0 {
-            return Err(invalid(
-                "kernel build",
-                "use a Linux build host and at least one job",
-            ));
+        crate::native::operator::require_local_operation(
+            crate::native::operator::LocalOperation::Kernel,
+        )?;
+        if options.jobs == 0 {
+            return Err(invalid("kernel build", "use at least one job"));
         }
         let cache = self.root.join("kernel-build");
         let stage = self.temp_beside(&cache.join("build"))?;
@@ -727,6 +732,7 @@ impl ArtifactStore {
         }
     }
 
+    #[cfg(unix)]
     async fn run_kernel_build(
         &self,
         options: &BuildRequest<'_>,
@@ -776,6 +782,22 @@ impl ArtifactStore {
             ));
         }
         Ok(())
+    }
+
+    #[cfg(not(unix))]
+    async fn run_kernel_build(
+        &self,
+        _options: &BuildRequest<'_>,
+        _host: &SandboxHost,
+        _stage: &Path,
+        _expected_version: &str,
+        _profile: KernelProfile,
+        _args: &[String],
+    ) -> SandboxResult<()> {
+        std::future::ready(crate::native::operator::require_local_operation(
+            crate::native::operator::LocalOperation::Kernel,
+        ))
+        .await
     }
 
     async fn download_kernel_input(

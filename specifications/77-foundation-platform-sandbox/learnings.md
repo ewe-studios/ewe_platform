@@ -2561,3 +2561,23 @@ The tar reader drains bounded trailing data before the child returns success.
 The tail does not create entries or add to file byte counts.
 The HTTP reader preserves each authentication field, including quoted commas.
 The registry client reads all authentication fields and retains the existing Bearer preference.
+
+The operator package uses one build profile across its hosts.
+The Linux guest executable uses a separate profile with declared services.
+The AMD64 static executable is 4.2 MiB and serves Info, Prepare, and Exec in Linux.
+The unpack child preserves an executable file and its content from an archive.
+The release test uses the guest embedded in the extracted host package.
+
+The release attachment task previously accepted only compressed archives.
+The sandbox release requires a separate executable for each Linux guest architecture.
+Validate the two exact guest asset names and their checksums before upload.
+[Release attachment defect](https://github.com/ewe-studios/ewe_platform/issues/1678)
+
+The sandbox installer uses the `agent_sandbox-v` tag namespace.
+The release workflow must listen to that namespace.
+A partial upload leaves a draft. A retry keeps each asset with a matching digest.
+A retry verifies an existing public release without replacing its assets.
+
+The generated Firecracker schema test finds its binary on the executable path.
+The other required Firecracker tests read the selected binary from the environment.
+Run both checks with the same pinned release.
