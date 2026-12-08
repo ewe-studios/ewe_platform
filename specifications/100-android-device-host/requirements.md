@@ -3,7 +3,7 @@
 A Rust application or test selects one Android device and uses it throughout a session.
 Our Android library supplies one host-side Kotlin implementation of device operations, based on dadb.
 Rust chooses how to run that implementation when it opens the session.
-This workbench records the agreed design before feature planning.
+This specification records the agreed design before feature planning.
 
 ## Terms
 
