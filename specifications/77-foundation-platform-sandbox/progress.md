@@ -1506,3 +1506,15 @@ Both run directories disappear, and the guest disk checksum stays the same.
 The log is `/tmp/ewe-simple-agent-demo.ZkVA54/build-and-runtime.log`.
 The runner keeps the libkrun acceptance separate from the reader guide.
 [Hosted Firecracker and libkrun acceptance](https://github.com/ewe-studios/ewe_platform/actions/runs/48126279843)
+
+Dark Tower runs the relocated acceptance again in Fedora 44 with libkrun 1.19.8.
+It reuses the new guest disk and the checked portable AMD64 libkrun kernel.
+Both guests report Linux 6.12.62 and pass the same agent and teardown checks.
+This run reuses a kernel rather than making a new libkrun build.
+The log is `/tmp/ewe-simple-agent-demo.ZkVA54/libkrun-reused-kernel.log`.
+[Reused portable libkrun kernel](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776/artifacts/16132001984)
+
+The first hosted demo loses access to the KVM device after the Docker build.
+The corrected job installs the same persistent device rule as the other sandbox jobs.
+[Hosted KVM access issue](https://github.com/ewe-studios/ewe_platform/issues/1686)
+[Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/48131499144)
