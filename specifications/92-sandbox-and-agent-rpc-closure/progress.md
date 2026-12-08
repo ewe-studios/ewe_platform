@@ -1762,3 +1762,9 @@ It stops services in reverse order and reaps their children.
 The original Linux package check passes all ten supervisor tests.
 It includes a real child that ignores the initial stop signal.
 [Original registrar proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47835684906/job/146693932352).
+
+The combined branch passes the Linux registrar and installer suites with and without Docker support.
+It also passes the shared manifest tests, formatting, and Clippy with warnings treated as errors.
+The supervisor tests cover startup, readiness, liveness restart, and reverse-order shutdown.
+The Linux host test checks the bounded log and reaps a real process that ignores termination.
+[Integration package proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48018919266/job/147314807793).
