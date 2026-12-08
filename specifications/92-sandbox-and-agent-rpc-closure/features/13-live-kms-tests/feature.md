@@ -1,6 +1,6 @@
 ---
 feature: "Live AWS and GCP KMS tests"
-status: "pending"
+status: "emulator and live test paths implemented; latest nightly skipped live execution"
 priority: "medium"
 model: "sonnet"
 phase: "2"
@@ -74,3 +74,10 @@ cargo test -p foundation_gcp_kms --profile uat
 - The emulator tests run on every pull request that touches the backends.
 - The live tests run nightly with credentials and skip without them.
 - #984 closes with the red/green evidence.
+
+## Verification status
+
+The integration branch contains emulator tests, live tests, and a nightly workflow that checks for credentials.
+The latest audited nightly run passed its credential check and skipped the live test step.
+This run confirms the skip behavior. A real-account result requires a run that executes the live tests and checks cleanup.
+[Audited nightly run](https://github.com/ewe-studios/ewe_platform/actions/runs/48083478172)

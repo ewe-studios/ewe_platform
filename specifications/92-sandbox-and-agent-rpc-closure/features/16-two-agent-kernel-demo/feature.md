@@ -1,6 +1,6 @@
 ---
 feature: "Two agents with portable kernels and guest disks"
-status: "pre-approved for implementation"
+status: "three driver and architecture combinations verified; Arm64 Firecracker boot pending"
 ---
 
 # Two agents with portable kernels and guest disks
@@ -30,3 +30,15 @@ When the operator stops the first guest
 Then the second guest streams another reply
 And cleanup removes both guest instances
 ```
+
+
+## Verification
+
+On Linux AMD64, Firecracker and libkrun each booted two agents from the same exported disk.
+Each pair returned distinct fixture replies. The second agent answered again after the first stopped.
+The test checked both guest directories after shutdown and verified the original disk digest.
+[Linux runtime results](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
+
+The Apple Silicon check exercised the same sequence with libkrun and an Arm64 guest kernel.
+Arm64 Firecracker still requires a Linux host with access to the virtualization device.
+[Native results](https://github.com/ewe-studios/ewe_platform/commit/74c179f1a) · [Remaining Arm64 check](https://github.com/ewe-studios/ewe_platform/issues/1636)
