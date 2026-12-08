@@ -44,10 +44,13 @@ jobs:
           cli=$(command -v agent_sandbox)
 
           cd "$build"
-          docker pull alpine:3.22
-          mkdir context
+          mkdir rootfs context
+          container=$(docker create --platform linux/amd64 alpine:3.22)
+          docker export "$container" | tar -xf - -C rootfs
+          docker rm "$container"
+          agent_sandbox image create --from-dir rootfs --size-mib 512 --tag guide-base
           cat >context/Sandboxfile <<'SANDBOXFILE'
-          FROM docker:alpine:3.22
+          FROM image:guide-base
           CMD ["/bin/sh"]
           SANDBOXFILE
           agent_sandbox image build --tag guide-oci-base context
