@@ -2546,3 +2546,13 @@ The native builder exports an ext4 disk and its checksum. The Docker build needs
 The generic example verifies the checksum, then reads one regular executable with read-only debugfs.
 The inode report contains variable spacing before the mode. The example accepts that spacing and checks mode 0755.
 A shared Dockerfile adds the extracted program to its own Linux base with the sandbox slave.
+
+## Investigate direct guest bases
+
+The v0.0.8 Docker import reached the missing guest upload method after a successful image pull.
+The supported fallback exports the Docker container on the host and formats the local tree.
+The preview Docker import had a separate broken-pipe failure. The child stopped at the first zero tar block.
+The anonymous Open Container Initiative pull received a complete challenge on the wire.
+The HTTP reader split its parameters. The registry client read only the first value.
+The token response was successful, and the next manifest request returned unauthorized.
+[Docker import issue](https://github.com/ewe-studios/ewe_platform/issues/1679) · [Registry challenge issue](https://github.com/ewe-studios/ewe_platform/issues/1677)

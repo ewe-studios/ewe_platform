@@ -1399,3 +1399,11 @@ The Rust project task deployed separate greeting and report previews with separa
 Each sandbox reached SlaveReady, listed only under its own address, and printed its expected result.
 Both addresses rejected the other token. The cleanup verified both Workers, applications, and registry tags were absent.
 [Hosted workload build](https://github.com/ewe-studios/ewe_platform/actions/runs/48069536365)
+
+## Build an Alpine image with the released package
+
+The v0.0.8 check started with an empty directory and verified the release archive checksum.
+Docker exported an AMD64 Alpine file tree. Image Create formatted the tree as ext4.
+A Sandboxfile selected that image and Firecracker ran its shell.
+The check verified the BusyBox file mode, the shell link, and the guest output.
+[Hosted release proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48100640669)
