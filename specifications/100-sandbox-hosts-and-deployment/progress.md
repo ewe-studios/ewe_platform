@@ -55,7 +55,10 @@ Hosted package checks pass on all four targets. Named host driver selection awai
   The next retry mixes two versions of the host session type. The complete session snapshot passes.
   [Named host and operator checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48178246833)
 - The Sandboxfile parser recognizes both pinned Worker build selectors.
-  The image manifest preserves the service ports that the recipe declares.
+  The image manifest preserves the nonzero Transmission Control Protocol (TCP) ports that the recipe declares.
+  The hosted Linux recipe tests pass with the full operator feature set.
+  The same build lists every public command in the release package contract.
+  [Recipe and command verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48186231535)
   The guest compatibility test checks the architecture, driver, and disk support before transfer.
   Project planning, the single guest upload, and guest runtime acceptance are pending.
 - The portable reporter validates the manifest and checks the last acknowledged address.

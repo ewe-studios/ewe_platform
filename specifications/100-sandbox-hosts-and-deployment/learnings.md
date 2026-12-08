@@ -16,6 +16,9 @@ The macOS check compares the executable bytes and verifies the signature on the 
 
 ## Worker builds and host identity
 
+The image manifest keeps the service ports from the recipe. Old manifests omit the list and still load.
+Check the packaged command list with the full operator feature set. A smaller local profile omits image commands.
+
 Wrangler's binary module name can start with `./`. Preserve that name in the upload.
 The local Worker runtime executes both a JavaScript handler and a handler that imports WebAssembly.
 An authenticated probe can return the stable host identity while its network address changes.

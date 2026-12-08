@@ -47,6 +47,9 @@ pub struct ImageManifest {
     pub user: Option<String>,
     /// The manifest name of a feature 03 kernel, for Firecracker.
     pub kernel: Option<String>,
+    /// The TCP service ports declared by the build recipe.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<std::num::NonZeroU16>,
     /// The SHA-256 of `rootfs.ext4`, as 64 lower-case hexadecimal characters.
     pub rootfs_sha256: String,
     /// The size of `rootfs.ext4` in bytes.
@@ -71,6 +74,7 @@ impl ImageManifest {
             workdir: None,
             user: None,
             kernel: None,
+            ports: Vec::new(),
             rootfs_sha256,
             rootfs_size,
             source: String::new(),
