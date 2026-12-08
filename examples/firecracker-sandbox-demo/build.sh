@@ -93,18 +93,12 @@ build_guest_artifacts() {
 
     if [[ ${EWE_DEMO_NAMED_KERNEL:-0} == 1 ]]; then
         bash "$demo_dir/kernel/build-named.sh" "$out/agent_sandbox" "$out/cache" "$work/kernel-recipe"
-        printf 'FROM image:%s\nKERNEL packet-capture\n' "$image_key" > "$work/Sandboxfile"
-        named_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$cache" "$out/agent_sandbox" image build \
-            --file "$work/Sandboxfile" --size-mib "$DEMO_IMAGE_SIZE_MIB" "$work")
-        [[ "$named_key" =~ ^[a-f0-9]{32}$ ]]
-        mkdir -p -- "$out/cache/images/store/$named_key"
-        named_store="$out/cache/images/store/$named_key"
-        sudo cp --sparse=always -- "$cache/images/store/$named_key/rootfs.ext4" "$named_store/rootfs.ext4"
-        sudo cp -- "$cache/images/store/$named_key/manifest.json" "$named_store/manifest.json"
-        sudo chown "$(id -u):$(id -g)" "$named_store/"*
-        jq -e '.kernel == "packet-capture"' "$named_store/manifest.json"
-        printf '%s\n' "$named_key" > "$out/named-image-key"
-        rm -- "$out/rootfs.ext4"
+        base_store="$out/cache/images/store/$image_key"
+        mkdir -p -- "$base_store"
+        mv -- "$out/rootfs.ext4" "$base_store/rootfs.ext4"
+        sudo cp -- "$cache/images/store/$image_key/manifest.json" "$base_store/manifest.json"
+        sudo chown "$(id -u):$(id -g)" "$base_store/manifest.json"
+        printf '%s\n' "$image_key" > "$out/named-base-key"
     else
         "$demo_dir/kernel/build.sh" "$out"
     fi
@@ -113,9 +107,9 @@ build_guest_artifacts() {
 if [[ -n "${EWE_DEMO_REUSE_GUESTS:-}" ]]; then
     prior=$(cd -- "$EWE_DEMO_REUSE_GUESTS" && pwd)
     (cd -- "$prior" && sha256sum --strict --check SHA256SUMS)
-    if [[ -f "$prior/named-image-key" ]]; then
+    if [[ -f "$prior/named-base-key" ]]; then
         cp -R --sparse=always -- "$prior/cache" "$out/cache"
-        cp -- "$prior/named-image-key" "$out/named-image-key"
+        cp -- "$prior/named-base-key" "$out/named-base-key"
     else
         for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do
             cp --sparse=always -- "$prior/$file" "$out/$file"
@@ -128,8 +122,8 @@ fi
 
 (
     cd -- "$out"
-    if [[ -f named-image-key ]]; then
-        sha256sum "${programs[@]}" named-image-key > SHA256SUMS
+    if [[ -f named-base-key ]]; then
+        sha256sum "${programs[@]}" named-base-key > SHA256SUMS
         find cache -type f -print0 | sort -z | xargs -0 sha256sum >> SHA256SUMS
     else
         sha256sum "${programs[@]}" rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS

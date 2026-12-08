@@ -111,9 +111,9 @@ trap 'exit 143' TERM
 root_args=(--rootfs "$out/rootfs.ext4" --kernel "$out/vmlinux")
 kernel_release_file="$out/kernel-release"
 kernel_checksum=
-if [[ -f "$out/named-image-key" ]]; then
-    read -r named_image < "$out/named-image-key"
-    [[ "$named_image" =~ ^[a-f0-9]{32}$ ]]
+if [[ -f "$out/named-base-key" ]]; then
+    read -r named_base < "$out/named-base-key"
+    [[ "$named_base" =~ ^[a-f0-9]{32}$ ]]
     cp -R --sparse=always -- "$out/cache" "$EWE_SANDBOX_CACHE_DIR"
     name_dir="$EWE_SANDBOX_CACHE_DIR/kernel-build"
     kernel_key=$(cat "$name_dir/tags/packet-capture")
@@ -122,7 +122,6 @@ if [[ -f "$out/named-image-key" ]]; then
     kernel_checksum=$(sha256sum "$kernel_entry/vmlinux" | cut -d ' ' -f 1)
     kernel_release_file="$kernel_entry/kernel-release"
     jq -e --arg sha "$kernel_checksum" '.kernel_sha256 == $sha' "$kernel_entry/build.json"
-    root_args=(--image-key "$named_image")
 fi
 
 sandbox install --driver firecracker
@@ -131,6 +130,14 @@ if [[ -z ${EWE_SANDBOX_SLAVE:-} ]]; then
         echo 'The host package must contain the embedded x86-64 Linux guest.' >&2
         exit 1
     }
+fi
+
+if [[ -n "$kernel_checksum" ]]; then
+    printf 'FROM image:%s\nKERNEL packet-capture\n' "$named_base" > "$work/Sandboxfile"
+    named_image=$(sandbox image build --file "$work/Sandboxfile" --size-mib "$DEMO_IMAGE_SIZE_MIB" "$work")
+    [[ "$named_image" =~ ^[a-f0-9]{32}$ ]]
+    jq -e '.kernel == "packet-capture"' "$EWE_SANDBOX_CACHE_DIR/images/store/$named_image/manifest.json"
+    root_args=(--image-key "$named_image")
 fi
 
 trace "$cli" serve --listen "$address" --driver-order firecracker
