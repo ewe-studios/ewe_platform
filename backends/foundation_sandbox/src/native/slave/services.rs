@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_core::valtron::{self, from_future, timer::sleep_for};
@@ -62,6 +63,10 @@ impl GuestServices {
 
     pub(crate) fn declarations(&self) -> impl Iterator<Item = &GuestService> {
         self.manifest.services()
+    }
+
+    pub(super) fn response_head_timeout(&self) -> Duration {
+        self.manifest.response_head_timeout()
     }
 
     pub(crate) fn credential(&self) -> &Secret {
