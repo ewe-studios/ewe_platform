@@ -601,8 +601,13 @@ jobs:
 
       - name: Enable Linux guest devices
         run: |
-          sudo chmod a+rw /dev/kvm /dev/net/tun
+          sudo chmod a+rw /dev/kvm
           test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
+          if [[ ! -e /dev/net/tun ]]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod a+rw /dev/net/tun
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           unshare -Urn true
 
@@ -630,18 +635,28 @@ jobs:
           BUILD
           sudo chown -R "$(id -u):$(id -g)" "$bundle"
 
-      - name: Boot and check two Firecracker agent services
-        id: firecracker-demo
+      - name: Export the Sandboxfile image
+        id: guest-image
         run: |
           bundle="$RUNNER_TEMP/agent-demo/firecracker"
           export AGENT_SANDBOX="$bundle/agent_sandbox-linux"
           export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/agent-demo-cache"
           export EWE_SANDBOX_SLAVE="$bundle/agent_sandbox-x86_64"
           "$AGENT_SANDBOX" install --driver firecracker
+          examples/sandbox-agent-demo/build-image.sh firecracker "$bundle"
+          for file in guest.ext4 guest.json guest.sha256; do
+            ln "$bundle/$file" "$RUNNER_TEMP/agent-demo/libkrun/$file"
+          done
+
+      - name: Boot and check two Firecracker agent services
+        run: |
+          bundle="$RUNNER_TEMP/agent-demo/firecracker"
+          export AGENT_SANDBOX="$bundle/agent_sandbox-linux"
+          export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/agent-demo-cache"
           examples/sandbox-agent-demo/run.sh firecracker "$bundle"
 
       - name: Boot and check two libkrun agent services
-        if: ${{ !cancelled() && (steps.firecracker-demo.outcome == 'success' || steps.firecracker-demo.outcome == 'failure') }}
+        if: ${{ !cancelled() && steps.guest-image.outcome == 'success' }}
         run: |
           bundle="$RUNNER_TEMP/agent-demo/libkrun"
           docker run --rm -i --device /dev/kvm \
@@ -651,6 +666,6 @@ jobs:
             --env AGENT_SANDBOX=/bundle/agent_sandbox-linux \
             registry.fedoraproject.org/fedora:44 bash -s <<'RUN'
           set -euo pipefail
-          dnf -y install libkrun e2fsprogs perl-Digest-SHA
+          dnf -y install libkrun e2fsprogs perl-Digest-SHA python3
           /demo/run.sh libkrun /bundle
           RUN

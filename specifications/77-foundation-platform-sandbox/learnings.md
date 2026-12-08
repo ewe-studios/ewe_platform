@@ -2396,3 +2396,15 @@ implementation then retains `/init.krun` and the executable configuration.
 The running guest must report the selected release to prove this path.
 A build on the Mac bind mount produced missing Arm64 syscall definitions.
 The retry extracts and compiles on the Linux container file system.
+
+The signed Mac host command booted the checked Arm64 Image from hosted
+[artifact 16132001984](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776/artifacts/16132001984).
+The guest ran the test command and reported Linux 6.12.62. Omitting the
+kernel booted Linux 6.12.115. A Mach-O input failed before launch.
+These checks prove external selection and the existing default.
+
+A 143 mebibyte Ubuntu export and a 16 mebibyte test archive both failed
+during a writable guest import. Read progress stopped near seven or eight
+mebibytes. [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637)
+tracks the remote procedure call deadline during this transfer.
+The example prepares a file tree and exports the Sandboxfile result instead.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assemble a guest image, boot it twice, and check both agent services.
+# Boot the exported guest image twice and check both agent services.
 set -euo pipefail
 
 if [[ $# != 2 ]]; then
@@ -8,15 +8,16 @@ if [[ $# != 2 ]]; then
 fi
 driver=$1
 bundle=$(cd -- "$2" && pwd)
-demo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cli=${AGENT_SANDBOX:-agent_sandbox}
 case "$(uname -s):$(uname -m):$driver" in
     Darwin:arm64:libkrun | Linux:aarch64:libkrun | Linux:aarch64:firecracker)
         arch=aarch64
+        kernel_dir="$bundle/arm64"
         kernel=Image
         ;;
     Linux:x86_64:libkrun | Linux:x86_64:firecracker)
         arch=x86_64
+        kernel_dir="$bundle/amd64"
         kernel=vmlinux
         ;;
     *) echo "This host cannot run the requested driver and architecture." >&2; exit 2 ;;
@@ -26,22 +27,45 @@ if [[ $driver == firecracker && ( ! -r /dev/kvm || ! -w /dev/kvm ) ]]; then
     exit 1
 fi
 (
-    cd "$bundle"
-    for file in "$kernel" kernel-release kernel-build.json base.tar \
-        "agent_sandbox-$arch" ai_agentrpc agent_demo_client; do
-        grep -Fq "  $file" SHA256SUMS || {
-            printf 'SHA256SUMS omits %s.\n' "$file" >&2
-            exit 1
-        }
-    done
+    cd "$kernel_dir"
     shasum -a 256 -c SHA256SUMS
 )
-read -r release < "$bundle/kernel-release"
-if [[ $release != *"-ewe-agent-$driver" ]]; then
-    echo "The kernel release $release does not match the $driver demo profile." >&2
-    exit 1
+(
+    cd "$bundle"
+    shasum -a 256 -c guest.sha256
+)
+image_file="$bundle/guest.ext4"
+image_digest=$(shasum -a 256 "$image_file")
+release=$(python3 - "$kernel_dir/build.json" "$bundle/guest.json" "$arch" "${image_digest%% *}" "$image_file" "$driver" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+with open(sys.argv[1]) as file:
+    kernel = json.load(file)
+with open(sys.argv[2]) as file:
+    image = json.load(file)
+if kernel["arch"] != sys.argv[3] or image["arch"] != sys.argv[3]:
+    raise SystemExit("The kernel and exported image must match the guest architecture.")
+if image["rootfs_sha256"] != sys.argv[4]:
+    raise SystemExit("The guest image digest differs from its manifest.")
+if image["rootfs_size"] != Path(sys.argv[5]).stat().st_size:
+    raise SystemExit("The guest image size differs from its manifest.")
+profile = {
+    ("firecracker", "x86_64"): "FirecrackerX86_64",
+    ("firecracker", "aarch64"): "FirecrackerAarch64",
+    ("libkrun", "x86_64"): "LibkrunX86_64",
+    ("libkrun", "aarch64"): "LibkrunAarch64",
+}
+if kernel["profile"] != profile[(sys.argv[6], sys.argv[3])]:
+    raise SystemExit("The kernel profile does not match the selected driver.")
+print(kernel["release"])
+PYTHON
+)
+test -n "$release"
+if [[ -f "$bundle/agent_sandbox-$arch" ]]; then
+    export EWE_SANDBOX_SLAVE="$bundle/agent_sandbox-$arch"
 fi
-export EWE_SANDBOX_SLAVE="$bundle/agent_sandbox-$arch"
 export EWE_SANDBOX_DRIVERS="$driver"
 unset EWE_SANDBOX_TOKEN EWE_SANDBOX_CONNECT
 
@@ -110,17 +134,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-mkdir -m 0755 "$work/payload"
-install -m 0644 "$demo/Sandboxfile" "$work/Sandboxfile"
-install -m 0644 "$demo"/{image-marker,model_fixture.py,openrouter.json,service.json} "$work/payload"
-install -m 0755 "$demo/start-service.sh" "$bundle/ai_agentrpc" "$work/payload"
-install -m 0755 "$bundle/agent_demo_client" "$work/payload/client"
-sandbox image import "tar:$bundle/base.tar" --tag agent-demo-base --size-mib 256
-image=$(sandbox image build --file "$work/Sandboxfile" --size-mib 256 "$work")
-[[ $image =~ ^[a-f0-9]{32}$ ]]
-image_file="$EWE_SANDBOX_CACHE_DIR/images/store/$image/rootfs.ext4"
-image_digest=$(shasum -a 256 "$image_file")
-printf 'Built Sandboxfile image %s: %s\n' "$image" "$image_digest"
+printf 'Verified exported guest disk: %s\n' "$image_digest"
 sandbox serve --listen "$address" --driver-order "$driver" >"$work/control.log" 2>&1 &
 server_pid=$!
 for _ in {1..100}; do
@@ -132,7 +146,7 @@ test -S "$work/control.sock"
 
 create() {
     sandbox create --connect "$address" --driver "$driver" \
-        --image-key "$image" --kernel "$bundle/$kernel" --memory-mib 512
+        --rootfs "$image_file" --kernel "$kernel_dir/$kernel" --memory-mib 512 --vcpus 2
 }
 
 exec_guest() {
@@ -165,6 +179,13 @@ second=$(create)
 [[ $first =~ ^[a-f0-9]{12}$ && $second =~ ^[a-f0-9]{12}$ && $first != "$second" ]]
 verify_guest "$first"
 verify_guest "$second"
+for guest in "$first" "$second"; do
+    exec_guest "$guest" /bin/sh -ec 'umask 077; printf "%s\n" "$1" > /opt/agent-demo/runtime-id' sh "$guest"
+done
+for guest in "$first" "$second"; do
+    [[ $(exec_guest "$guest" /bin/cat /opt/agent-demo/runtime-id) == "$guest" ]]
+done
+echo 'The two guests retained different values at the same writable path.'
 exec_guest "$first" /opt/agent-demo/start-service.sh first >"$work/first.log" 2>&1 &
 first_service=$!
 exec_guest "$second" /opt/agent-demo/start-service.sh second >"$work/second.log" 2>&1 &
@@ -182,6 +203,7 @@ if exec_guest "$first" /opt/agent-demo/client ready >"$work/stopped.log" 2>&1; t
     exit 1
 fi
 first=
+[[ $(exec_guest "$second" /bin/cat /opt/agent-demo/runtime-id) == "$second" ]]
 exec_guest "$second" /opt/agent-demo/client turn second-agent 'second ready'
 sandbox stop --require-clean --connect "$address" "$second"
 test ! -e "$EWE_SANDBOX_STATE_DIR/$second"

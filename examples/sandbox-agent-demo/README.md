@@ -40,7 +40,7 @@ inside the container. Choose `x86_64` for AMD64 Linux guests.
 ```bash
 export DOCKER_CONTEXT=kiri
 arch=aarch64
-bundle="$cargo_target/sandbox-agent-demo/$arch"
+bundle="$cargo_target/sandbox-agent-demo/libkrun-$arch/builds"
 mkdir -p "$bundle"
 examples/sandbox-agent-demo/build-base.sh "$arch" "$bundle"
 docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" \
@@ -61,9 +61,21 @@ certificate authorities. It removes the temporary Docker container.
 
 The `build-kernel.sh` command copies the libkrun Kernelfile. It invokes
 `agent_sandbox kernel build --arm64` inside the Linux container, then checks
-the export and records the bundle checksums. For Firecracker, pass
+the export checksums. The Arm64 kernel is in `builds/arm64/Image`. For Firecracker, pass
 `firecracker` to this script. On AMD64, pass `x86_64` to get the
 `kernel build --amd64` export.
+
+Build the image on the native sandbox host. The command stages the Linux
+programs in the base tree, then uses the Sandboxfile to add the service
+manifests, the fixture, and the image marker.
+
+```bash
+examples/sandbox-agent-demo/build-image.sh libkrun "$bundle"
+(cd "$bundle" && shasum -a 256 -c guest.sha256)
+```
+
+The image build exports `builds/guest.ext4`, its manifest `builds/guest.json`,
+and its checksum file `builds/guest.sha256`.
 
 ## Boot and check both guests
 
@@ -73,11 +85,11 @@ examples/sandbox-agent-demo/run.sh libkrun "$bundle"
 # examples/sandbox-agent-demo/run.sh firecracker "$bundle"
 ```
 
-The entry point checks the checksums, imports the base, and runs
-`agent_sandbox image build --file Sandboxfile`. It starts a private control
-socket and makes two `agent_sandbox create` calls with the built image key and
-an explicit `--kernel` path. Each guest reports `uname -m`, `uname -r`, and
-the marker installed by the Sandboxfile.
+The entry point verifies the exported disk and kernel. It starts a private
+control socket and makes two `agent_sandbox create` calls with
+`--rootfs builds/guest.ext4` and an explicit `--kernel` path. Each guest reports
+`uname -m`, `uname -r`, and the marker installed by the Sandboxfile.
+The guests write different values at the same path in their writable overlays.
 
 The two agent services stay in foreground guest command streams. The host
 runs the generated Connect client inside each guest through

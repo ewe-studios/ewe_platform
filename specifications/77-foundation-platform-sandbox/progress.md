@@ -1192,3 +1192,9 @@ instance through the OpenAI fixture and returns two text events and a final
 result. This diagnostic runs without a virtual machine.
 The native libkrun runtime and the Linux Kernel-based Virtual Machine (KVM)
 checks remain in progress. [#1636](https://github.com/ewe-studios/ewe_platform/issues/1636) tracks the missing Linux Arm64 KVM host.
+
+Native Apple Silicon libkrun boots the checked Linux 6.12.62 Image from
+[artifact 16132001984](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776/artifacts/16132001984).
+The demo now uses the exported `builds/guest.ext4` and its checksum.
+The two-guest test checks different writable values at the same guest path.
+The portable image export and two live guest services remain in progress.

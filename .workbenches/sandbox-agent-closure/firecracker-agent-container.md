@@ -40,7 +40,7 @@ The Linux container builds the files. The native driver runs the two agent servi
 3. Use a Kernelfile to pin source, configuration, architecture, format, and a unique kernel release suffix.
 4. Build the Arm64 Linux `Image` and x86-64 Linux `vmlinux` for each driver.
 5. Use a Sandboxfile to install the architecture-specific guest program, agent service, Connect client, and certificates.
-6. Publish kernel and image digests with the build output. Verify both before boot.
+6. Export the Sandboxfile image to `./builds/guest.ext4`. Verify its digest and the matching kernel before boot.
 7. Launch through `agent_sandbox` and the public sandbox library. Select the built kernel and image explicitly.
 8. Give each guest its own agent manifest, writable store, and fixture reply.
 9. Run the Connect client through `agent_sandbox exec` against each guest's loopback service.
@@ -92,9 +92,11 @@ When the entry point starts both guests
 And each guest reports the expected architecture, exact kernel release suffix, and built image marker
 And the client creates an instance in each guest
 Then the instance identifiers differ
+And the guests retain different values at the same writable file path
 And each instance receives its own expected text events and a final result
 When the entry point stops the first guest
 Then the first agent service cannot answer
+And the second guest retains its written value
 And a new turn on the second instance still returns its expected text events
 When the entry point stops the second guest
 Then both guests exit and their processes and run directories are removed.

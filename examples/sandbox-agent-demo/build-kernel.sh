@@ -25,10 +25,19 @@ cargo build --locked --profile uat -p foundation_sandbox --no-default-features \
 target=$(cargo metadata --locked --no-deps --format-version 1 |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 install -m 0755 "$target/uat/agent_sandbox" "$out/agent_sandbox-linux"
-mkdir -p "$out/kernel"
-cp "$demo/kernels/$driver/"{Kernelfile,demo.config} "$out/kernel/"
+if [[ -e "$out/$output" ]]; then
+    echo "The export directory already exists: $out/$output" >&2
+    exit 1
+fi
+recipe=$(mktemp -d "$out/kernel-build.XXXXXX")
+trap 'rm -rf -- "$recipe"' EXIT
+cp "$demo/kernels/$driver/"{Kernelfile,demo.config} "$recipe/"
 (
-    cd "$out/kernel"
+    cd "$recipe"
     "$out/agent_sandbox-linux" kernel build "--$output"
 )
-"$demo/pack-kernel.sh" "$arch" "$out/kernel/builds/$output" "$out"
+(
+    cd "$recipe/builds/$output"
+    shasum -a 256 -c SHA256SUMS
+)
+mv -- "$recipe/builds/$output" "$out/$output"
