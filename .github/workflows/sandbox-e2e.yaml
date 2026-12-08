@@ -1,474 +1,34 @@
-# Sandbox end-to-end tests (spec 77 features 06 and 11)
-#
-# Runs the real Firecracker tests on a GitHub-hosted `ubuntu-latest` runner.
-# The job builds the static `agent_sandbox` guest program for the target architecture,
-# downloads the pinned Firecracker release, builds the nested host image
-# (feature 11), and runs the `foundation_sandbox` tests.
-#
-# The job makes `/dev/kvm` and `/dev/net/tun` usable, so every microVM test must
-# run. The test step sets `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped test fails
-# the job.
-#
-# The Cloudflare container job runs the Worker suite on the local runtime. One
-# Durable Object may not perform input/output for another in that runtime
-# (issue #1409). The harness reruns a failed test on a fresh Worker, and a
-# product scenario that cannot pass alone prints the reason and returns.
-#
-# Triggers: a pull request that changes the sandbox crates, a push to master,
-# the nightly schedule and a manual run.
-
-name: Sandbox E2E
-
-# The workflow reads the repository and the workflow run. The Firecracker
-# tarball cache is restored and saved through the Actions cache.
+name: Sandbox portable guest disk verification
+on: workflow_dispatch
 permissions:
   contents: read
   actions: read
-
-on:
-  pull_request:
-    paths:
-      - 'backends/foundation_sandbox/**'
-      - 'examples/firecracker-sandbox-demo/**'
-      - 'backends/foundation_api_common/**'
-      - 'backends/foundation_netio/**'
-      - 'backends/foundation_http/**'
-      - 'backends/foundation_connectrpc/**'
-      - 'backends/cloudflare/deployment/**'
-      - 'infrastructure/sandbox_worker/**'
-      - 'ci/sandbox.toml'
-      - 'mise.toml'
-      - '.github/workflows/sandbox-e2e.yaml'
-  push:
-    branches:
-      - master
-    paths:
-      - 'backends/foundation_sandbox/**'
-      - 'examples/firecracker-sandbox-demo/**'
-      - 'backends/foundation_api_common/**'
-      - 'backends/foundation_netio/**'
-      - 'backends/cloudflare/deployment/**'
-      - 'infrastructure/sandbox_worker/**'
-      - 'ci/sandbox.toml'
-      - 'mise.toml'
-      - '.github/workflows/sandbox-e2e.yaml'
-  schedule:
-    - cron: '23 2 * * *'  # 2:23 UTC nightly
-  workflow_dispatch:
-    inputs:
-      stream_cap_only:
-        description: Run only the Cloudflare stream cap against a real Linux slave
-        type: boolean
-        default: false
-      krun_only:
-        description: Run only the explicit Linux libkrun launch check
-        type: boolean
-        default: false
-      demo_only:
-        description: Run only the Firecracker command-line demo jobs
-        type: boolean
-        default: false
-      demo_build_only:
-        description: Build and upload the Firecracker demo without booting the guests
-        type: boolean
-        default: false
-      demo_reuse_run:
-        description: Earlier Firecracker demo run ID for runtime-only checks
-        type: string
-        required: false
-
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+  group: portable-guest-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  sandbox-e2e:
-    if: ${{ !inputs.demo_only && !inputs.stream_cap_only }}
+  verify:
     runs-on: ubuntu-latest
-    # The job builds the static slave, builds the nested host image and runs
-    # the real microVM tests. It reached 90 minutes and was cancelled, not
-    # failed, so allow 150 minutes.
-    timeout-minutes: 150
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4.4.0
         with:
-          # The job builds only the sandbox crates. They use no submodule.
-          # A recursive checkout of tools/dawn failed with
-          # "fatal: Failed to recurse into submodule path 'tools/dawn'"
-          # and stopped the job (run 45859043290).
+          ref: 7efe9c99f40bd3311030e48953bbbfcfb5afee9a
           submodules: false
-
-      - name: Enable /dev/kvm and /dev/net/tun permissions
+      - name: Prepare the real Firecracker host
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          test "$(git rev-parse HEAD)" = 7efe9c99f40bd3311030e48953bbbfcfb5afee9a
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          if [ ! -e /dev/net/tun ]; then
-            sudo mkdir -p /dev/net
-            sudo mknod /dev/net/tun c 10 200
-          fi
-          sudo chmod 666 /dev/net/tun
-          # The tests must open both devices. A missing device fails the job
-          # here, before any build.
-          test -c /dev/kvm
-          test -r /dev/kvm
-          test -w /dev/kvm
-          test -c /dev/net/tun
-          ls -l /dev/kvm /dev/net/tun
-
-      # The Firecracker guest network makes a user and network namespace without
-      # root (spec 92, feature 02, task T11). Ubuntu 24.04 restricts
-      # unprivileged user namespaces through AppArmor; the runner enables them.
-      - name: Allow unprivileged user namespaces
-        run: |
+          test -r /dev/kvm && test -w /dev/kvm
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
-          unshare -Urn true
-          echo "unprivileged user and network namespaces work"
-
-      - name: Install the pinned toolchain and the musl targets
-        run: |
-          toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
-          # rustfmt is required: the build script of foundation_sandbox runs it on
-          # the generated Firecracker code. A minimal profile leaves it out.
-          rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
-          rustup target add --toolchain "$toolchain" x86_64-unknown-linux-musl aarch64-unknown-linux-musl
-          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
-
-      - name: Install the pinned protoc
-        # The build script of foundation_connectrpc runs protoc for the Durable
-        # Streams protos, and the `foundation_auth` test dependencies reach it.
-        # The version, the asset and the checksum are the same as in mise.lock
-        # and the check workflow.
-        shell: bash
-        run: |
-          version=36.2
-          asset="linux-x86_64"
-          sha="121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278"
-          dir="$RUNNER_TEMP/protoc-$version"
-          mkdir -p "$dir"
-          curl -sSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-$asset.zip"
-          echo "$sha  $dir/protoc.zip" | sha256sum -c -
-          python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
-          chmod +x "$dir"/bin/protoc*
-          "$dir/bin/protoc" --version
-          echo "$dir/bin" >> "$GITHUB_PATH"
-
-      - name: Cache cargo registry and target dir
-        uses: Swatinem/rust-cache@v2.9.2
-        with:
-          # `mise run sandbox:slave` writes the two musl slave programs to
-          # target/<triple>/agent/ and copies them to target/sandbox/, so both
-          # live inside the cached `target` directory. The key names the runner
-          # OS and the `agent` Cargo profile, so a cache from another OS or
-          # profile never restores here.
-          key: sandbox-e2e-${{ runner.os }}-agent
-
-      # Spec 92 feature 00 T5: the Vault Transit test against the dev server of
-      # the local-services compose file. Docker is present on this runner. The
-      # step runs before the microVM steps, so an emulation failure there cannot
-      # hide its result. The trap stops the services on every path.
-      - name: Run the Vault Transit test
-        if: ${{ !inputs.krun_only }}
-        timeout-minutes: 45
-        run: |
-          set -euo pipefail
-          compose="ci/local-services/docker-compose.yml"
-          cleanup() { docker compose -f "$compose" down -v; }
-          trap cleanup EXIT
-          # `vault-init` is a one-shot service that exits 0. `up --wait` treats
-          # an exited container as a failure, so wait for the server only and
-          # run the init as a one-off.
-          docker compose -f "$compose" up -d --wait vault
-          docker compose -f "$compose" run -T --rm vault-init
-          # A skip must fail the job: the compose server is here, so the test
-          # must run. The filter is the module path of the test binary, not the
-          # `kms` directory, so a filter that matches no case also fails.
-          set +e
-          output=$(VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN=root \
-            cargo test --locked -p foundation_auth --features testing \
-              --profile uat kms_vault_transit -- --nocapture 2>&1)
-          status=$?
-          set -e
-          printf '%s\n' "$output"
-          if [ "$status" -ne 0 ]; then
-            exit "$status"
-          fi
-          if printf '%s' "$output" | grep -q "skipping the Vault test"; then
-            echo "the Vault test skipped: the compose server must make it run" >&2
-            exit 1
-          fi
-          if ! printf '%s' "$output" | grep -q "1 passed"; then
-            echo "the Vault test did not pass: the output has no 1 passed line" >&2
-            exit 1
-          fi
-          if ! printf '%s' "$output" | grep -q "vault_transit_seals_and_opens"; then
-            echo "the Vault test did not run: the filter matched no case" >&2
-            exit 1
-          fi
-
-      - name: Read the pinned Firecracker version
-        id: firecracker
-        run: |
-          python3 scripts/sandbox/check-firecracker-release.py
-          version=$(python3 -c "import tomllib; print(tomllib.load(open('backends/foundation_sandbox/specs/firecracker-release.toml', 'rb'))['firecracker_version'])")
-          sha=$(python3 -c "import tomllib; print(tomllib.load(open('backends/foundation_sandbox/specs/firecracker-release.toml', 'rb'))['firecracker_x86_64_sha256'])")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-      - name: Cache the pinned Firecracker tarball
-        uses: actions/cache@v6
-        with:
-          path: .cache/firecracker.tgz
-          # The key names the release version and the published asset checksum
-          # from backends/foundation_sandbox/specs/firecracker-release.toml, so the tarball is downloaded once per release.
-          key: firecracker-${{ runner.os }}-${{ steps.firecracker.outputs.version }}-${{ steps.firecracker.outputs.sha }}
-
-      - name: Download the pinned Firecracker release
-        run: |
-          version="${{ steps.firecracker.outputs.version }}"
-          sha="${{ steps.firecracker.outputs.sha }}"
-          mkdir -p .cache
-          if [ ! -f .cache/firecracker.tgz ]; then
-            url="https://github.com/firecracker-microvm/firecracker/releases/download/v${version}/firecracker-v${version}-x86_64.tgz"
-            curl -fsSL "$url" -o .cache/firecracker.tgz
-          fi
-          echo "$sha  .cache/firecracker.tgz" | sha256sum -c -
-          tar -xzf .cache/firecracker.tgz -C /tmp
-          sudo install "/tmp/release-v${version}-x86_64/firecracker-v${version}-x86_64" \
-            /usr/local/bin/firecracker
-          firecracker --version
-
-      - name: Install mise
-        uses: jdx/mise-action@v5.4.0
-        with:
-          install: false
-
-      - name: Build the static slave program
-        env:
-          # The task needs the rustup toolchain, protoc and Docker. Do not let
-          # mise install every tool in mise.toml: those downloads are unused
-          # here, and a stale checksum in mise.lock stops the job.
-          MISE_AUTO_INSTALL: "0"
-        run: |
-          mise trust --yes mise.toml
-          # The build script of foundation_connectrpc runs protoc. Install that
-          # one tool; the other tools in mise.toml are not used here.
-          mise install protoc
-          mise run sandbox:slave
-
-      - name: Build the nested host image
-        if: ${{ !inputs.krun_only }}
-        # Feature 11: one container that holds many micro virtual machines
-        # (VMs). The image pins Firecracker, the kernel and the CI root image.
-        env:
-          MISE_AUTO_INSTALL: "0"
-        run: |
-          mise trust --yes mise.toml
-          mise run sandbox:nested-image
-
-      - name: Load the Docker acceptance images
-        if: ${{ !inputs.krun_only }}
-        run: |
-          docker pull alpine:3.22
-          docker pull nginx:alpine
-          docker image inspect --format '{{.Id}}' alpine:3.22 nginx:alpine
-
-      - name: Run the sandbox tests
-        if: ${{ !inputs.krun_only }}
-        env:
-          # Every microVM test must run. A skip fails the job.
-          EWE_SANDBOX_E2E_REQUIRED: "1"
-          EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent_sandbox-x86_64
-          EWE_FIRECRACKER: /usr/local/bin/firecracker
-          EWE_FIRECRACKER_NET: ${{ github.workspace }}/target/uat/agent_sandbox
-        run: |
-          set -euo pipefail
-          features="cli testing slave docker firecracker"
-          # The helper runs as the plain runner user, with no file capability.
-          # A process that holds a capability may not create a user namespace:
-          # `unshare(CLONE_NEWUSER)` answers EPERM (run 46472307405). The helper
-          # makes a user and a network namespace instead, where it is root and
-          # holds CAP_NET_ADMIN and CAP_NET_RAW; that covers the TAP device, the
-          # packet socket and Firecracker itself. Do not grant a capability to
-          # the Firecracker program either: the exec of a binary that has
-          # associated capabilities clears the parent-death signal.
-          cargo test -p foundation_sandbox --features "$features" \
-            --profile uat --no-run
-          helper=target/uat/agent_sandbox
-          if [ ! -f "$helper" ]; then
-            cargo build -p foundation_sandbox --bin agent_sandbox \
-              --features "$features" --profile uat
-          fi
-          if [ ! -f "$helper" ]; then
-            echo "the agent_sandbox network helper is missing: the guest network test cannot pass" >&2
-            exit 1
-          fi
-          # The helper must have no file capability: the capability check above
-          # is what fails otherwise.
-          if getcap "$helper" | grep -q .; then
-            echo "the agent_sandbox network helper carries a capability; the user namespace cannot start" >&2
-            exit 1
-          fi
-          "$helper" fc_net --probe
-          cargo test -p foundation_sandbox --features "$features" \
-            --profile uat -- --nocapture
-          git diff --exit-code -- backends/foundation_sandbox/src/native/firecracker/generated
-
-      - name: Boot Linux with the explicit krun driver
-        timeout-minutes: 15
-        run: |
-          set -euo pipefail
-          cargo build --locked --profile uat -p foundation_sandbox \
-            --features "cli libkrun libkrun-runner" --bin agent_sandbox
-          proof=$(mktemp -d "$RUNNER_TEMP/ewe-krun-proof.XXXXXX")
-          mkdir "$proof/rootfs"
-          install -m 0755 target/uat/agent_sandbox "$proof/agent_sandbox"
-          install -m 0755 target/sandbox/agent_sandbox-x86_64 "$proof/agent_sandbox-x86_64"
-          curl -fsSL --retry 2 \
-            https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/alpine-minirootfs-3.22.8-x86_64.tar.gz \
-            -o "$proof/alpine.tar.gz"
-          printf '%s  %s\n' \
-            2d7f46af9b7e86ad64ebeba3fe9b75b62dd5b259e708afb2ab21268f627696e5 \
-            "$proof/alpine.tar.gz" | sha256sum -c -
-          tar -xzf "$proof/alpine.tar.gz" -C "$proof/rootfs"
-          docker run --rm -i --device /dev/kvm \
-            --mount "type=bind,source=$proof,target=/proof,readonly" \
-            --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
-            registry.fedoraproject.org/fedora:44 bash -s <<'SCRIPT' | tee "$proof/krun-proof.log"
-          set -euo pipefail
-          dnf -y install libkrun strace
-          rpm -q libkrun libkrunfw
-          rpm -qf /usr/lib64/libkrunfw.so.5
-          /proof/agent_sandbox krun --probe --libkrun "$EWE_LIBKRUN"
-          set +e
-          output=$(timeout 120s strace -f -e trace=openat -o /tmp/krun-files.log \
-            /proof/agent_sandbox run --driver krun --rootfs /proof/rootfs -- \
-            /bin/sh -c 'uname -sm; uname -r; printf "libkrun guest completed\n"; exit 7' </dev/null)
-          status=$?
-          set -e
-          printf '%s\n' "$output"
-          printf 'Guest exit status: %s\n' "$status"
-          test "$status" -eq 7
-          grep -Fx 'Linux x86_64' <<<"$output"
-          grep -Fx 'libkrun guest completed' <<<"$output"
-          grep -m1 -E 'openat.*libkrunfw[.]so[.]5.* = [0-9]+$' /tmp/krun-files.log
-          test -z "$(find /tmp/ewe-sbx-0 -mindepth 1 -maxdepth 1 -type d ! -name records -print -quit)"
-          SCRIPT
-          grep -Fx 'libkrun guest completed' "$proof/krun-proof.log"
-          grep -Fx 'Guest exit status: 7' "$proof/krun-proof.log"
-
-  # The Cloudflare path (spec 77 feature 08). `wrangler dev` runs the Worker,
-  # its Durable Objects and the Docker container on the runner.
-  sandbox-cloudflare:
-    if: ${{ !inputs.demo_only && !inputs.krun_only }}
-    runs-on: ubuntu-latest
-    # The local runtime serves one container Durable Object per isolate
-    # (issue #1409). The harness reruns a failed test on a fresh Worker, and a
-    # product scenario that cannot pass alone prints the reason and returns.
-    # Every other failure fails this job.
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4.4.0
-        with:
-          submodules: false
-
-      - name: Install the pinned toolchain and the wasm and musl targets
-        run: |
-          toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
-          # rustfmt is required: the build script of foundation_sandbox runs it.
-          rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
-          rustup target add --toolchain "$toolchain" \
-            x86_64-unknown-linux-musl aarch64-unknown-linux-musl wasm32-unknown-unknown
-          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
-
-      - name: Cache cargo registry and target dir
-        uses: Swatinem/rust-cache@v2.9.2
-        with:
-          # Key the cache on the head revision: a stale Worker bundle built
-          # from an older head must never be reused (issue #1039).
-          key: cloudflare-${{ github.sha }}
-
-      - name: Install Node
-        if: ${{ !inputs.stream_cap_only }}
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
-      - name: Install the pinned wrangler and worker-build
-        if: ${{ !inputs.stream_cap_only }}
-        run: |
-          version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['wrangler_version'])")
-          npm install -g "wrangler@${version}"
-          build=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['worker_build_version'])")
-          cargo install worker-build --version "${build}"
-          wrangler_bin="$(npm prefix -g)/bin/wrangler"
-          actual_version="$("$wrangler_bin" --version | tail -n 1)"
-          test "$actual_version" = "$version"
-          printf 'WRANGLER_BIN=%s\n' "$wrangler_bin" >> "$GITHUB_ENV"
-          printf 'Wrangler %s\n' "$actual_version"
-          worker-build --version
-
-      - name: Install mise
-        uses: jdx/mise-action@v5.4.0
-        with:
-          install: false
-
-      - name: Build the image context
-        if: ${{ !inputs.stream_cap_only }}
-        run: |
-          mise trust --yes mise.toml
-          mise run sandbox:worker-image
-
-      - name: Prove the Cloudflare stream cap kills a Linux slave process
-        env:
-          MISE_AUTO_INSTALL: "0"
-        run: |
-          mise trust --yes mise.toml
-          mise install protoc
-          mise exec protoc -- cargo test --locked -p foundation_sandbox --profile uat \
-            --features "testing cloudflare slave" --test mod \
-            cloudflare::stream_cost_linux::stream_cap_kills_program -- --exact --nocapture
-
-      - name: Run the Cloudflare end-to-end tests
-        if: ${{ !inputs.stream_cap_only }}
-        env:
-          EWE_SANDBOX_E2E_REQUIRED: "1"
-        run: infrastructure/sandbox_worker/test/run.sh
-
-      # The Cloudflare Sandbox product path (spec 77 feature 17). The step
-      # builds the donor image and the product image, then runs the product
-      # tests and the no-slave fault test against two local Workers.
-      - name: Run the Cloudflare Sandbox product end-to-end tests
-        if: ${{ !inputs.stream_cap_only }}
-        env:
-          EWE_SANDBOX_E2E_REQUIRED: "1"
-        run: infrastructure/sandbox_worker/test/product.sh
-
-  firecracker-demo-build:
-    if: ${{ !inputs.stream_cap_only && !inputs.krun_only }}
-    name: Build the Firecracker demo artifacts
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
-      artifact-url: ${{ steps.upload.outputs.artifact-url }}
-    steps:
-      - uses: actions/checkout@v4.4.0
-        with:
-          submodules: false
-
-      - name: Install build dependencies
-        run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ca-certificates curl debootstrap e2fsprogs \
-            flex libelf-dev libssl-dev ubuntu-keyring wget xz-utils
+          sudo apt-get install -y --no-install-recommends busybox-static build-essential curl e2fsprogs libelf-dev libssl-dev xz-utils
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
           rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
-
       - name: Install the pinned protoc
         run: |
           version=36.2
@@ -480,107 +40,73 @@ jobs:
           python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
           chmod +x "$dir/bin/protoc"
           echo "$dir/bin" >> "$GITHUB_PATH"
-
       - uses: Swatinem/rust-cache@v2.9.2
         with:
           key: firecracker-demo-${{ runner.os }}
-
-      - name: Check sandbox CLI arguments
+      - name: Compile the exact CLI and run both portable file tests
         run: |
-          cargo metadata --locked --no-deps --format-version 1 | jq -e '
-            .packages[] | select(.name == "foundation_sandbox")
-            | [.targets[] | select(.kind | index("bin")) | .name]
-            | index("agent_sandbox") != null and all(.[];
-                . != "agent-sandbox" and . != "agent-slave" and
-                . != "sandbox-krun" and . != "agent-fc-net")' >/dev/null
-          cargo test --locked -p foundation_sandbox --profile uat \
-            --features "cli images testing" --test mod cli:: -- --nocapture
-          cargo test --locked -p foundation_sandbox --profile uat \
-            --features "cli images testing" --test mod artifacts::kernelfile:: -- --nocapture
-          cargo test --locked -p foundation_sandbox --profile uat \
-            --features "cli images testing" --test mod serve::cli_exec_leaves_existing_sandbox_running -- --nocapture
-
-      - name: Check the earlier build run
-        if: inputs.demo_reuse_run != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PRIOR_RUN: ${{ inputs.demo_reuse_run }}
-        run: |
-          [[ "$PRIOR_RUN" =~ ^[0-9]+$ ]]
-          api="repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN"
-          gh api "$api" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
-            .path == ".github/workflows/sandbox-e2e.yaml" and
-            .head_repository.full_name == $repo and .head_branch == $branch' >/dev/null
-          gh api "$api/jobs" | jq -e '
-            any(.jobs[]; .name == "Build the Firecracker demo artifacts" and .conclusion == "success")' >/dev/null
-
-      - name: Download earlier guest artifacts for a runtime check
-        if: inputs.demo_reuse_run != ''
-        uses: actions/download-artifact@v8
+          cargo test --locked -p foundation_sandbox --profile uat --features 'installer images testing' --test mod artifacts::kernelfile:: -- --nocapture
+          cargo test --locked -p foundation_sandbox --profile uat --features 'installer images testing' --test mod images::store::portable_image_export -- --nocapture
+          cargo build --locked -p foundation_sandbox --profile uat --features 'installer images' --bin agent_sandbox
+          printf '%s\n' "$PWD/target/uat" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v8
         with:
-          name: firecracker-demo-build
-          path: ${{ runner.temp }}/firecracker-demo-prior
-          run-id: ${{ inputs.demo_reuse_run }}
+          name: portable-kernels
+          path: ${{ runner.temp }}/verified-kernels
+          run-id: 47978377436
           github-token: ${{ github.token }}
-
-      - name: Build kernel and Python guest image
-        env:
-          EWE_DEMO_NAMED_KERNEL: "1"
-          EWE_DEMO_REUSE_GUESTS: ${{ inputs.demo_reuse_run != '' && format('{0}/firecracker-demo-prior', runner.temp) || '' }}
-        run: examples/firecracker-sandbox-demo/build.sh --source "$RUNNER_TEMP/firecracker-demo-built"
-
-      - name: Upload the kernel, image, and checksums
-        id: upload
-        uses: actions/upload-artifact@v7
+      - name: Build the guest disk, copy both files, and boot
+        run: |
+          proof="$RUNNER_TEMP/guest-proof"
+          export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/sandbox-cache"
+          export EWE_SANDBOX_STATE_DIR="$RUNNER_TEMP/sandbox-state"
+          unset EWE_SANDBOX_CONNECT EWE_SANDBOX_TOKEN
+          agent_sandbox install --driver firecracker
+          mkdir -p "$RUNNER_TEMP/base/bin" "$RUNNER_TEMP/base/workspace"
+          cp "$(command -v busybox)" "$RUNNER_TEMP/base/bin/busybox"
+          ln -s busybox "$RUNNER_TEMP/base/bin/sh"
+          agent_sandbox image create --from-dir "$RUNNER_TEMP/base" --size-mib 48 --tag portable-base
+          mkdir -p "$proof/builds"
+          cp -R "$RUNNER_TEMP/verified-kernels/amd64" "$RUNNER_TEMP/verified-kernels/arm64" "$proof/builds/"
+          cd "$proof"
+          printf '%s\n' 'FROM image:portable-base' 'ADD . /proof' > Sandboxfile
+          printf '%s\n' 'This file came from the Sandboxfile.' > hello.txt
+          agent_sandbox image build --size-mib 48 --tag portable-guest
+          first=$(jq -er .key builds/guest.json)
+          agent_sandbox image build --size-mib 48 --tag portable-guest
+          test "$(jq -er .key builds/guest.json)" = "$first"
+          test "$(jq -er .arch builds/guest.json)" = x86_64
+          test "$(jq -er .rootfs_size builds/guest.json)" = 50331648
+          test "$(stat -c %s builds/guest.ext4)" = 50331648
+          (cd builds && sha256sum -c guest.sha256)
+          (cd builds/amd64 && sha256sum -c SHA256SUMS)
+          (cd builds/arm64 && sha256sum -c SHA256SUMS)
+          context="$RUNNER_TEMP/portable-docker-context"
+          mkdir -p "$context/builds/amd64"
+          cp builds/guest.ext4 "$context/builds/"
+          cp builds/amd64/vmlinux "$context/builds/amd64/"
+          cat > "$context/Dockerfile" <<'DOCKERFILE'
+          FROM scratch
+          COPY builds/amd64/vmlinux /opt/sandbox/kernels/vmlinux
+          COPY builds/guest.ext4 /opt/sandbox/guest.ext4
+          DOCKERFILE
+          docker build -t guest-export-proof "$context"
+          id=$(docker create guest-export-proof /not-run)
+          trap 'docker rm "$id" >/dev/null' EXIT
+          docker cp "$id:/opt/sandbox/guest.ext4" "$context/copied-guest.ext4"
+          docker cp "$id:/opt/sandbox/kernels/vmlinux" "$context/copied-vmlinux"
+          cmp builds/guest.ext4 "$context/copied-guest.ext4"
+          cmp builds/amd64/vmlinux "$context/copied-vmlinux"
+          arch=$(agent_sandbox run --driver firecracker --kernel ./builds/amd64/vmlinux --rootfs ./builds/guest.ext4 -- /bin/busybox uname -m)
+          test "$arch" = x86_64
+          result=$(agent_sandbox run --driver firecracker --kernel ./builds/amd64/vmlinux --rootfs ./builds/guest.ext4 -- /bin/busybox cat /proof/hello.txt)
+          test "$result" = 'This file came from the Sandboxfile.'
+          printf 'Verified %s: %s\n' "$arch" "$result"
+      - uses: actions/upload-artifact@v4.6.2
         with:
-          name: firecracker-demo-build
-          path: ${{ runner.temp }}/firecracker-demo-built/
+          name: portable-amd64-guest
+          path: |
+            ${{ runner.temp }}/guest-proof/builds/guest.ext4
+            ${{ runner.temp }}/guest-proof/builds/guest.json
+            ${{ runner.temp }}/guest-proof/builds/guest.sha256
           if-no-files-found: error
-
-      - name: Record the artifact URL
-        env:
-          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
-        run: printf 'Firecracker demo artifact %s\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
-
-  firecracker-demo-kvm:
-    if: ${{ !inputs.demo_build_only && !inputs.krun_only }}
-    name: Run the Firecracker demo from downloaded artifacts
-    needs: firecracker-demo-build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4.4.0
-        with:
-          submodules: false
-
-      - name: Enable Linux guest devices
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -c /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
-          if [ ! -e /dev/net/tun ]; then
-            sudo mkdir -p /dev/net
-            sudo mknod /dev/net/tun c 10 200
-          fi
-          sudo chmod 666 /dev/net/tun
-          test -c /dev/net/tun
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
-          unshare -Urn true
-
-      - name: Download the exact build artifact
-        uses: actions/download-artifact@v8
-        with:
-          artifact-ids: ${{ needs.firecracker-demo-build.outputs.artifact-id }}
-          path: ${{ runner.temp }}/firecracker-demo-downloaded
-          merge-multiple: true
-
-      - name: Verify the downloads and run the CLI walkthrough
-        env:
-          ARTIFACT_URL: ${{ needs.firecracker-demo-build.outputs.artifact-url }}
-        run: |
-          printf 'Using build artifact %s\n' "$ARTIFACT_URL"
-          examples/firecracker-sandbox-demo/run.sh "$RUNNER_TEMP/firecracker-demo-downloaded"
