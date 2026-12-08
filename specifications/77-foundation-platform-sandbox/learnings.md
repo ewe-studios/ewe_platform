@@ -2539,3 +2539,10 @@ A script that runs through a pipe starts in Bash regardless of the operator's sh
 The installer reads the operator's shell and writes its startup configuration once.
 The runtime setup uses the exact installed path and propagates its failure status.
 A fresh shell reads the new path. An existing shell can run the installed command by its absolute path.
+
+## Extract one Sandboxfile program for a container
+
+The native builder exports an ext4 disk and its checksum. The Docker build needs a separate container context.
+The generic example verifies the checksum, then reads one regular executable with read-only debugfs.
+The inode report contains variable spacing before the mode. The example accepts that spacing and checks mode 0755.
+A shared Dockerfile adds the extracted program to its own Linux base with the sandbox slave.

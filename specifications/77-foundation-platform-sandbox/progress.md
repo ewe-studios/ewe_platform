@@ -1390,3 +1390,12 @@ The exact custom-program example passes with the matching source host and Linux 
 The build formats the ext4 base, applies the Sandboxfile, and prints `Hello from the custom guest.`
 The test removes its temporary build tree.
 [Hosted custom-program proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48043753266)
+
+## Generic Cloudflare project example
+
+The Ubuntu Firecracker check built both Sandboxfiles and verified both exported ext4 disks.
+Each extracted program matched its workload source. Both Linux AMD64 images used the static sandbox slave.
+The Rust project task deployed separate greeting and report previews with separate tokens.
+Each sandbox reached SlaveReady, listed only under its own address, and printed its expected result.
+Both addresses rejected the other token. The cleanup verified both Workers, applications, and registry tags were absent.
+[Hosted workload build](https://github.com/ewe-studios/ewe_platform/actions/runs/48069536365)
