@@ -1752,3 +1752,13 @@ Sandbox `0fd8ce196e3c` streams the Paris reply in eight events through the share
 The check stops that sandbox and confirms its identifier is absent from the shared list.
 The existing OpenRouter secret remains present. The shared Worker remains deployed.
 [Shared demo](https://ewe-sandbox-demo.trinoxf.workers.dev) · [Integration pull request](https://github.com/ewe-studios/ewe_platform/pull/1617).
+
+## Feature 09 registrar supervision
+
+The installer and registrar read manifest version 2 in JavaScript Object Notation (JSON) and Tom's Obvious Minimal Language (TOML).
+Both preserve version 1 JSON support.
+The registrar starts and checks declared services and restarts them when liveness fails.
+It stops services in reverse order and reaps their children.
+The original Linux package check passes all ten supervisor tests.
+It includes a real child that ignores the initial stop signal.
+[Original registrar proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47835684906/job/146693932352).

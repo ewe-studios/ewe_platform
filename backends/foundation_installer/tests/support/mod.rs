@@ -66,6 +66,7 @@ pub fn entry(name: &str, version: &str, source: SourceSpec, deploy: DeploySpec) 
         deploy,
         proxy: None,
         probes: None,
+        services: Vec::new(),
     }
 }
 

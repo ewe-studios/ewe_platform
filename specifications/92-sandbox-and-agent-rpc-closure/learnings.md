@@ -1083,3 +1083,12 @@ A bounded retry acquires a container from the same image.
 Check the reply sandbox identifier and text chunks after allocation.
 Verify preview Worker removal and container application removal separately.
 The shared demo check stops only the sandbox that the check creates.
+
+## Feature 09 service supervision
+
+The installer and registrar share a manifest parser.
+Each keeps its own checks for deployment fields.
+The registrar checks local processes on a separate schedule from its reports to the registration authority.
+The host starts each service in a process group so shutdown reaches its child processes.
+The Linux compiler requires explicit raw pointers for the account lookup output.
+[Unix account lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1593).

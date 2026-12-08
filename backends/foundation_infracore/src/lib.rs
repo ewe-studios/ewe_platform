@@ -6,8 +6,14 @@
 //! WHAT: The `signer` module signs an Amazon Web Services (AWS) request with
 //! Signature Version 4 (`SigV4`).
 //!
-//! HOW: The crate is pure. It does no I/O, reads no clock and touches no
-//! global. The caller passes the request and the timestamp, and receives the
+//! The caller passes a request and timestamp to the signer. It receives the
 //! `Authorization` header and the signed date.
+//!
+//! The optional manifest module validates service declarations. Its file
+//! reader loads the manifest from a path that its caller supplies.
 
 pub mod signer;
+
+/// Shared manifest parsing and service declarations.
+#[cfg(feature = "manifest")]
+pub mod manifest;

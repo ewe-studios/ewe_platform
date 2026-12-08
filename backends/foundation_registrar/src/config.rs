@@ -46,7 +46,7 @@ pub struct RegistrarConfig {
     pub mode: RegistrarMode,
     /// The stable name of this machine or pod. Example: `host-17`.
     pub host_id: String,
-    /// The manifest file. Default `/etc/ewe/manifest.json`.
+    /// The manifest file. Default `/etc/ewe/manifest.toml`.
     pub manifest_path: PathBuf,
     /// The registration authority: `https://10.0.0.2:9443`, or
     /// `unix:///run/ewe/registration.sock`.
@@ -93,7 +93,7 @@ impl Default for RegistrarConfig {
         Self {
             mode: RegistrarMode::Host,
             host_id: String::new(),
-            manifest_path: PathBuf::from("/etc/ewe/manifest.json"),
+            manifest_path: PathBuf::from("/etc/ewe/manifest.toml"),
             proxy: String::new(),
             enrollment_url: None,
             proxy_fingerprint_sha256: None,
@@ -266,7 +266,8 @@ fn validate_entry_name(name: &str) -> Result<(), RegistrarError> {
 #[derive(Debug, Parser)]
 #[command(
     name = "ewe-registrar",
-    about = "Watch the apps of a manifest and report them to the proxy registration authority"
+    about = "Watch the apps of a manifest and report them to the proxy registration authority",
+    after_help = "Run ewe-registrar supervise --help to manage services on a Unix host."
 )]
 struct Cli {
     /// How the sidecar runs: host or container.
@@ -279,7 +280,7 @@ struct Cli {
     #[arg(
         long,
         env = "EWE_REGISTRAR_MANIFEST_PATH",
-        default_value = "/etc/ewe/manifest.json"
+        default_value = "/etc/ewe/manifest.toml"
     )]
     manifest_path: PathBuf,
     /// The registration authority URL.
