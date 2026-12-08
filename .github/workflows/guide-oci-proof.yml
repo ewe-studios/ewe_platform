@@ -1,4 +1,4 @@
-name: Verify a Sandboxfile Docker base
+name: Verify a released Sandboxfile Docker base
 on: [push]
 permissions:
   contents: read
@@ -25,18 +25,16 @@ jobs:
           sudo sysctl -w kernel.unprivileged_userns_clone=1
       - name: Build and run the guide guest
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          rustup target add x86_64-unknown-linux-musl
-          cargo build --locked -p foundation_sandbox --profile uat --features cli,images,installer --bin agent_sandbox
-          RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" cargo build --locked -p foundation_sandbox \
-            --target x86_64-unknown-linux-musl --profile agent --no-default-features --features cli,slave --bin agent_sandbox
-          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
-          root="$RUNNER_TEMP/guide-home"
-          mkdir -p "$root/.local/bin"
-          export HOME="$root" SHELL=/bin/bash
-          export PATH="$HOME/.local/bin:$PATH"
-          install -m 0755 "$target/uat/agent_sandbox" "$HOME/.local/bin/agent_sandbox"
-          export EWE_SANDBOX_SLAVE="$target/x86_64-unknown-linux-musl/agent/agent_sandbox"
+          package=agent_sandbox-agent_sandbox-v0.0.8-x86_64-unknown-linux-gnu.tar.gz
+          gh release download agent_sandbox-v0.0.8 --pattern "$package" --pattern "$package.sha256"
+          sha256sum -c "$package.sha256"
+          mkdir "$RUNNER_TEMP/release"
+          tar -xzf "$package" -C "$RUNNER_TEMP/release"
+          cli=$(find "$RUNNER_TEMP/release" -name agent_sandbox -type f -print -quit)
+          export PATH="$(dirname "$cli"):$PATH"
           build=$(mktemp -d /tmp/ewe-image-guide.XXXXXX)
           trap 'sudo rm -rf -- "$build"' EXIT
           export EWE_SANDBOX_CACHE_DIR="$build/cache"
@@ -50,13 +48,13 @@ jobs:
           mkdir context
           cat >context/Sandboxfile <<'SANDBOXFILE'
           FROM docker:alpine:3.22
-          KERNEL firecracker-kernel-x86_64
           CMD ["/bin/sh"]
           SANDBOXFILE
           agent_sandbox image build --tag guide-oci-base context
-          (cd builds && sha256sum -c guest.sha256)
-          debugfs -R 'stat /bin/busybox' builds/guest.ext4 | grep -E 'Type: +regular +Mode: +0755'
-          debugfs -R 'stat /bin/sh' builds/guest.ext4 | grep -E 'Type: +symlink'
+          key=$(cat "$EWE_SANDBOX_CACHE_DIR/images/tags/guide-oci-base")
+          disk="$EWE_SANDBOX_CACHE_DIR/images/store/$key/rootfs.ext4"
+          debugfs -R 'stat /bin/busybox' "$disk" | grep -E 'Type: +regular +Mode: +0755'
+          debugfs -R 'stat /bin/sh' "$disk" | grep -E 'Type: +symlink'
           answer="$(agent_sandbox run --driver firecracker --image guide-oci-base -- /bin/sh -c 'uname -m; printf "%s\n" oci-base-ready')"
           test "$answer" = "$(printf '%s\n' x86_64 oci-base-ready)"
           printf '%s\n' "$answer"
