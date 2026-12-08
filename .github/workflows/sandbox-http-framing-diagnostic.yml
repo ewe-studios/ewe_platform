@@ -9,4 +9,4 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - run: cargo test --locked -p foundation_netio --test foundation_netio_tests exchange_waits_for_the_delayed_gzip_chunk_terminator
+      - run: cargo test --locked -p foundation_netio --test foundation_netio_tests http_exchange_task_tests
