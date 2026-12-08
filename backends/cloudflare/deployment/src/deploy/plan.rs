@@ -42,6 +42,8 @@ pub struct WorkerDeployment {
     pub main: PathBuf,
     /// The compatibility date.
     pub compatibility_date: String,
+    /// Optional processor time limit in milliseconds.
+    pub cpu_ms: Option<u32>,
 }
 
 /// One binding of the Worker.
@@ -277,6 +279,7 @@ impl DeploymentPlan {
                 name: "ewe-sandbox".to_string(),
                 main: PathBuf::from("build/index.js"),
                 compatibility_date: "2026-05-12".to_string(),
+                cpu_ms: None,
             },
             bindings: vec![
                 Binding::DurableObject {

@@ -291,6 +291,10 @@ pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
         let _ = writeln!(toml, "routes = [{}]", routes.join(", "));
     }
 
+    if let Some(cpu_ms) = plan.worker.cpu_ms {
+        let _ = writeln!(toml, "\n[limits]\ncpu_ms = {cpu_ms}");
+    }
+
     let mut vars: Vec<(String, String)> = Vec::new();
     for binding in &plan.bindings {
         match binding {

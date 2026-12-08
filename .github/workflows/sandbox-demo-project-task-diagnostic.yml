@@ -1,0 +1,29 @@
+name: Cloudflare project deployment task verification
+on: [push]
+concurrency:
+  group: sandbox-demo-project-task-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - working-directory: examples/cf-sandbox-demo
+        run: cargo check --all-targets
+      - uses: actions/upload-artifact@v6
+        with:
+          name: example-lockfile
+          path: examples/cf-sandbox-demo/Cargo.lock
+      - working-directory: examples/cf-sandbox-demo
+        run: cargo test --locked --test deploy
+      - working-directory: examples/cf-sandbox-demo
+        run: cargo run --locked -- tasks deploy --help
+      - run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install --locked worker-build --version 0.8.7
+      - working-directory: examples/cf-sandbox-demo
+        run: worker-build --release

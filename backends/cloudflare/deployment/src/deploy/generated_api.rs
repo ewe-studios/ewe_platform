@@ -186,6 +186,9 @@ impl GeneratedCloudflareApi {
             "compatibility_date": worker.compatibility_date,
             "bindings": bindings.iter().map(binding_json).collect::<Vec<_>>(),
         });
+        if let Some(cpu_ms) = worker.cpu_ms {
+            metadata["limits"] = json!({ "cpu_ms": cpu_ms });
+        }
         if let Some(last) = migrations.last() {
             metadata["migrations"] = json!({
                 "new_tag": last.tag,
