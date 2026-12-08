@@ -425,9 +425,49 @@ For rotation, stop the native listener, replace its token file, distribute the
 new token through a protected channel, and restart. End the SSH tunnel and
 remove the client token copy when you finish a disposable test.
 
+## Deploy a Cloudflare control plane
+
+Use a Linux or macOS `agent_sandbox` package with the `deploy-cloudflare-cli` build feature.
+Check that `agent_sandbox deploy cloudflare --help` works.
+To build this command from source, first install the Protocol Buffers compiler described in [host installation](#install-the-host-command).
+
+```bash
+cargo install --locked --path backends/foundation_sandbox --no-default-features \
+  --features deploy-cloudflare-cli --bin agent_sandbox
+```
+
+Enable Workers and Containers in the account and configure its `workers.dev` subdomain.
+Set `CLOUDFLARE_ACCOUNT_ID` and supply `CLOUDFLARE_API_TOKEN` through your secret manager.
+Give the credential Workers Scripts edit access and Containers write access for that account.
+Keep the deployment credential on the deployment host.
+
+The command takes a prebuilt Worker entry with its adjacent import files.
+It also takes a local Linux AMD64 guest image from Docker Engine. Use a trusted Engine because it receives temporary registry access.
+Build these inputs from the same revision as the host command.
+Use the [sandbox Worker build instructions](../infrastructure/sandbox_worker/README.md).
+The host release archive contains the command. Provide the Worker bundle and Docker image separately.
+
+Generate a caller secret on the deployment host.
+
+```bash
+umask 077
+mkdir -p "$HOME/.ewe-sandbox-client"
+token="$HOME/.ewe-sandbox-client/worker-token"
+openssl rand -hex 32 > "$token"
+agent_sandbox deploy cloudflare --name ewe-sandbox \
+  --worker-main infrastructure/sandbox_worker/build/index.js \
+  --guest-image ewe-sandbox-worker:local --token-file "$token"
+```
+
+Keep the token file private and share it only with authorized callers.
+The command publishes it as `SANDBOX_TOKEN` and verifies an authenticated list.
+Use the reported address and create command. The Worker selects its deployed guest image with `--image sandbox`.
+Repeat the command with the same name to update the service.
+If deployment creates resources but the service check fails, inspect the reported deployment identifier and address.
+
 ## Connect to Cloudflare
 
-Deploy with the [Worker guide](../infrastructure/sandbox_worker/README.md).
+Deploy with the steps above or the [Wrangler path](../infrastructure/sandbox_worker/README.md#deploy).
 The deploy operator uses `CLOUDFLARE_ACCOUNT_ID` and an appropriately scoped
 `CLOUDFLARE_API_TOKEN`, or an authenticated Wrangler session. Store the
 sandbox service bearer token as the Worker secret `SANDBOX_TOKEN`. A Cloudflare
@@ -436,7 +476,7 @@ deployment credential is separate from this caller credential.
 The native command accepts it through `--token-file` or `EWE_SANDBOX_TOKEN`.
 The optional OpenRouter demo uses its own secret, `OPENROUTER_API_KEY`.
 
-After deploying the configured Worker, set its caller secret. Use the
+For a Wrangler deployment, set its caller secret. Use the
 Wrangler version pinned in [ci/sandbox.toml](../ci/sandbox.toml). Run from the
 repository root with the same Wrangler configuration that deployed the Worker.
 Generate the token once, then share the file with authorized callers only.
@@ -456,7 +496,7 @@ its deployment, so a request cannot use a path from your client machine.
 
 ```bash
 worker_url=https://your-sandbox.example.workers.dev
-worker_image=your-configured-image-name
+worker_image=sandbox
 token="$HOME/.ewe-sandbox-client/worker-token"
 id=$(agent_sandbox create cloudflare container --connect "$worker_url" \
   --token-file "$token" --image "$worker_image")

@@ -1,6 +1,6 @@
 ---
 feature: "22. Deploy the sandbox control plane to Cloudflare"
-status: "approved, queued"
+status: "implementation in progress"
 crates: ["foundation_sandbox", "foundation_deployment_cloudflare", "foundation_deployment_docker"]
 ---
 
@@ -28,8 +28,12 @@ This example uses the existing Cloudflare account and credential environment var
 The operator supplies the sandbox token in a protected file.
 
 ```sh
-agent_sandbox deploy cloudflare --token-file "$HOME/.ewe-sandbox-client/worker-token"
+agent_sandbox deploy cloudflare --worker-main build/index.js \
+  --guest-image ewe-sandbox-worker:local --token-file "$HOME/.ewe-sandbox-client/worker-token"
 ```
+
+Build the Worker bundle and prepare the Linux AMD64 guest image from the selected revision.
+The command reads the image from Docker Engine and publishes it with a tag derived from its identifier.
 
 Read the account from `CLOUDFLARE_ACCOUNT_ID` and the deployment credential from `CLOUDFLARE_API_TOKEN`.
 Use the protected file for the Worker secret `SANDBOX_TOKEN` and the authenticated service check.
@@ -96,3 +100,20 @@ Scenario: Reject an invalid deployment credential
 Run deterministic adapter tests and a real deployment using an isolated preview name.
 Record the revision and redacted results for deploy, list, create, exec, and stop.
 Remove preview resources and verify their absence before marking the feature complete.
+
+
+## Persistent demo and deployment acceptance
+
+[The interactive Cloudflare demo](../../../../examples/cf-sandbox-demo/README.md) stays available for operators.
+The page creates additional sandbox instances.
+The primary model path uses a selected Durable Object, a container, its slave, and an agent service backed by local `llama.cpp` inference.
+[Issue #1276](https://github.com/ewe-studios/ewe_platform/issues/1276) tracks that model path.
+
+[The Rust acceptance test](../../../../examples/cf-sandbox-demo/test/rust-deploy.sh) deploys a separate, randomly named service.
+It checks both credentials, creates a container via the sandbox command, runs a command, and stops the sandbox.
+It checks the repeat deployment and deletes its own resources.
+Set `EWE_DEMO_PROBE_KVM=1` to record the device and the slave's `can_control` value before stop.
+
+Keep the KVM observation in the test diagnostics.
+Use the separate Linux Docker example for the nested Firecracker proof.
+[Feature 11, Cloudflare](../11-nested-sandboxes/feature.md#66-cloudflare)

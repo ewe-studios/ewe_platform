@@ -15,9 +15,7 @@ mod sandbox_do;
 
 use std::sync::OnceLock;
 
-#[cfg(feature = "entry")]
 use foundation_ai_agentrpc::core::paths::is_agent_path;
-#[cfg(feature = "entry")]
 use foundation_ai_agentrpc::host::worker::do_client::FORWARDED_PRINCIPAL_HEADER;
 use foundation_connectrpc::ErrorWriter;
 use foundation_context::env::{Timer, TimerFuture};
@@ -29,25 +27,17 @@ use foundation_netio::shared::http::{
     SimpleOutgoingResponse,
 };
 use foundation_sandbox::shared::cloudflare::HttpResponseParts;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::cloudflare::{route, RouteTarget};
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::control::authorize;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::driver::{Capabilities, HostCheck, HostReport};
 use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::SandboxLimits;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::rpc::messages::ProbeResponse;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::spec::RootMode;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::Secret;
 use futures::StreamExt;
 use worker::wasm_bindgen::{JsCast, JsValue};
-#[cfg(feature = "entry")]
 use worker::Env;
 use worker::{Request, Response};
 
@@ -140,18 +130,24 @@ pub(crate) fn worker_error_from_sandbox(error: impl std::fmt::Display) -> worker
 }
 
 #[cfg(feature = "entry")]
-/// The entry of the Worker.
-///
-/// Steps 1 to 5 of feature 08, section 6.2.
+/// Handle requests to the standalone Worker.
 ///
 /// # Errors
-/// A `worker` error when the platform cannot build a response.
+/// Returns an error if the Worker cannot write a response.
 #[worker::event(fetch)]
 pub async fn fetch(
-    mut request: Request,
+    request: Request,
     env: Env,
     _context: worker::Context,
 ) -> worker::Result<Response> {
+    handle_authenticated(request, env).await
+}
+
+/// Handle a request with the Worker sandbox token.
+///
+/// # Errors
+/// Returns an error if the Worker cannot write a response.
+pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Result<Response> {
     console_error_panic_hook::set_once();
     let _ = ctx();
 
@@ -249,7 +245,6 @@ pub async fn fetch(
     }
 }
 
-#[cfg(feature = "entry")]
 /// Removes one index entry and logs a failure. A failure does not fail the call.
 async fn remove_index_entry(env: &Env, id: &SandboxId) {
     let index = WorkerSandboxIndex::new(env.clone());
@@ -365,7 +360,6 @@ fn outgoing_to_worker(response: SimpleOutgoingResponse) -> worker::Result<Respon
     Ok(response.with_status(status).with_headers(headers))
 }
 
-#[cfg(feature = "entry")]
 /// The probe answer of the Worker entry.
 fn probe_response() -> worker::Result<Response> {
     let capabilities = Capabilities {
@@ -399,7 +393,6 @@ fn probe_response() -> worker::Result<Response> {
     })
 }
 
-#[cfg(feature = "entry")]
 /// Forwards one request to a Durable Object and returns its response.
 async fn forward(
     env: &Env,

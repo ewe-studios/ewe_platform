@@ -9474,10 +9474,9 @@ where
     let mut builder = PreparedRequestBuilder::post(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -14460,10 +14459,9 @@ where
     let mut builder = PreparedRequestBuilder::post(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -16063,10 +16061,9 @@ where
     let mut builder = PreparedRequestBuilder::put(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);
@@ -17032,10 +17029,9 @@ where
     let mut builder = PreparedRequestBuilder::put(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);

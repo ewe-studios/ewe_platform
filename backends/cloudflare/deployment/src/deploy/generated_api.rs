@@ -14,20 +14,28 @@ use foundation_netio::DynNetClient;
 use foundation_netio::PreparedRequestBuilder;
 use serde_json::{json, Value};
 
-use crate::deploy::host::{DeployFuture, DeploymentApi, Promotion};
-use crate::deploy::plan::{Binding, ContainerDeployment, DoMigration, Route, WorkerDeployment};
+use crate::deploy::host::{DeployFuture, DeploymentApi, Promotion, StagedWorker};
+use crate::deploy::plan::{
+    Binding, ContainerDeployment, DeploymentPlan, DoMigration, Route, WorkerDeployment,
+};
 use crate::deploy::{DeployError, DeploymentId, DeploymentStatus};
 use crate::generated::workers::{
     public_create_application_request, public_list_applications_request,
     public_update_application_request, worker_deployments_create_deployment_request,
     worker_deployments_delete_deployment_request, worker_deployments_get_deployment_request,
     worker_put_script_secret_request, worker_routes_create_route_request,
-    worker_subdomain_get_subdomain_request, worker_versions_upload_version_request,
-    CcCreateApplicationRequest, CcUpdateApplicationRequest, PublicCreateApplicationArgs,
+    worker_script_list_workers_request, worker_script_post_subdomain_request,
+    worker_script_upload_worker_module_request, worker_subdomain_get_subdomain_request,
+    worker_versions_upload_version_request, CcCreateApplicationRequest,
+    CcDurableObjectsConfigurationScriptAndClass, CcPublicApplication,
+    CcSandboxApplicationConfiguration, CcUpdateApplicationRequest, PublicCreateApplicationArgs,
     PublicListApplicationsArgs, PublicUpdateApplicationArgs, WorkerDeploymentsCreateDeploymentArgs,
     WorkerDeploymentsDeleteDeploymentArgs, WorkerDeploymentsGetDeploymentArgs,
-    WorkerPutScriptSecretArgs, WorkerRoutesCreateRouteArgs, WorkerSubdomainGetSubdomainArgs,
-    WorkerVersionsUploadVersionArgs, WorkersDeploymentRequest, WorkersRouteRequest,
+    WorkerPutScriptSecretArgs, WorkerRoutesCreateRouteArgs, WorkerScriptListWorkersArgs,
+    WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
+    WorkerScriptUploadWorkerModuleArgs, WorkerSubdomainGetSubdomainArgs,
+    WorkerVersionsUploadVersionArgs, WorkersDeploymentRequest, WorkersDeploymentVersion,
+    WorkersRouteRequest,
 };
 
 /// The generated calls of the Cloudflare API.
@@ -67,69 +75,167 @@ impl GeneratedCloudflareApi {
         }
     }
 
+    /// Check access to the account and its public Worker address before deployment.
+    ///
+    /// # Errors
+    /// Returns an error if the account is inaccessible or has no configured subdomain.
+    pub async fn check_account(&self) -> Result<(), DeployError> {
+        self.workers_dev_url(&self.worker_name).await.map(|_| ())
+    }
+
+    /// Report whether the named application has a healthy container placement.
+    ///
+    /// # Errors
+    /// Returns an error if Cloudflare refuses the application lookup.
+    pub async fn container_ready(&self, name: &str) -> Result<bool, DeployError> {
+        Ok(self.application(name).await?.is_some_and(|application| {
+            application
+                .health
+                .and_then(|health| health.instances)
+                .and_then(|instances| instances.healthy)
+                .is_some_and(|healthy| healthy > 0)
+        }))
+    }
+
+    async fn application(&self, name: &str) -> Result<Option<CcPublicApplication>, DeployError> {
+        let list = public_list_applications_request(
+            self.http.clone(),
+            &PublicListApplicationsArgs {
+                account_id: self.account_id.clone(),
+                name: Some(name.to_string()),
+                image: None,
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| operation_error("list container applications", error))?;
+        Ok(list
+            .body
+            .result
+            .into_iter()
+            .find(|application| application.name == name))
+    }
+
+    async fn workers_dev_url(&self, worker_name: &str) -> Result<String, DeployError> {
+        let result = worker_subdomain_get_subdomain_request(
+            self.http.clone(),
+            &WorkerSubdomainGetSubdomainArgs {
+                account_id: self.account_id.clone(),
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| stage_error("read the account Worker subdomain", error))?;
+        let subdomain = result.body.result.subdomain;
+        if subdomain.is_empty() {
+            return Err(DeployError::Api {
+                status: 0,
+                message: "the Cloudflare account has no workers.dev subdomain".to_string(),
+            });
+        }
+        Ok(format!("https://{worker_name}.{subdomain}.workers.dev"))
+    }
+
+    async fn list_scripts(
+        &self,
+    ) -> Result<Vec<crate::generated::workers::WorkersScriptResponse>, DeployError> {
+        let response = worker_script_list_workers_request(
+            self.http.clone(),
+            &WorkerScriptListWorkersArgs {
+                account_id: self.account_id.clone(),
+                tags: None,
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| stage_error("read Worker state", error))?;
+        Ok(response.body.result)
+    }
+
+    fn staged_metadata(plan: &DeploymentPlan, secrets: &[(String, Secret)], first: bool) -> Value {
+        let migrations = if first {
+            plan.migrations.as_slice()
+        } else {
+            &[]
+        };
+        let mut metadata = Self::version_metadata(&plan.worker, &plan.bindings, migrations);
+        if let Some(bindings) = metadata["bindings"].as_array_mut() {
+            bindings.extend(secrets.iter().map(|(name, value)| {
+                json!({"type": "secret_text", "name": name, "text": value.expose()})
+            }));
+        }
+        if !plan.containers.is_empty() {
+            metadata["containers"] = Value::Array(plan.containers.iter().map(|container|
+                json!({"name": container.name, "class_name": container.class_name})
+            ).collect());
+        }
+        metadata
+    }
+
     /// The JSON metadata of one Worker version upload.
     fn version_metadata(
         worker: &WorkerDeployment,
         bindings: &[Binding],
         migrations: &[DoMigration],
     ) -> Value {
-        json!({
+        let mut metadata = json!({
             "main_module": main_name(&worker.main),
             "compatibility_date": worker.compatibility_date,
             "bindings": bindings.iter().map(binding_json).collect::<Vec<_>>(),
-            "migrations": migrations.iter().map(migration_json).collect::<Vec<_>>(),
-        })
+        });
+        if let Some(last) = migrations.last() {
+            metadata["migrations"] = json!({
+                "new_tag": last.tag,
+                "steps": migrations.iter().map(migration_json).collect::<Vec<_>>(),
+            });
+        }
+        metadata
     }
 }
 
 impl DeploymentApi for GeneratedCloudflareApi {
     fn ensure_container(
         &self,
-        _worker_name: &str,
+        worker_name: &str,
         container: &ContainerDeployment,
         tag: &str,
     ) -> DeployFuture<'_, Result<(), DeployError>> {
         let container = container.clone();
+        let worker_name = worker_name.to_string();
         let tag = tag.to_string();
         Box::pin(async move {
-            let list = public_list_applications_request(
-                self.http.clone(),
-                &PublicListApplicationsArgs {
-                    account_id: self.account_id.clone(),
-                    name: Some(container.name.clone()),
-                    image: None,
-                },
-                &self.base_url,
-                Some(self.auth()),
-            )
-            .await
-            .map_err(api_error)?;
-            let existing = list
-                .body
-                .result
-                .into_iter()
-                .find(|application| application.name == container.name);
-            let image = tag;
-            let instance_type = Some(container.instance_type.clone());
+            let existing = self.application(&container.name).await?;
+            let configuration = CcSandboxApplicationConfiguration {
+                image: tag,
+                instance_type: Some(container.instance_type.clone()),
+            };
             let max_instances = Some(i64::from(container.max_instances));
             if let Some(application) = existing {
+                if application.configuration.is_some_and(|existing| {
+                    existing.image == configuration.image
+                        && existing.instance_type == configuration.instance_type
+                }) && application.max_instances == max_instances
+                {
+                    return Ok(());
+                }
                 public_update_application_request(
                     self.http.clone(),
                     &PublicUpdateApplicationArgs {
                         account_id: self.account_id.clone(),
                         application_id: application.id,
                         body: CcUpdateApplicationRequest {
-                            image: Some(image),
-                            instance_type,
+                            configuration: Some(configuration),
                             max_instances,
-                            ..CcUpdateApplicationRequest::default()
                         },
                     },
                     &self.base_url,
                     Some(self.auth()),
                 )
                 .await
-                .map_err(api_error)?;
+                .map_err(|error| operation_error("update the container application", error))?;
             } else {
                 public_create_application_request(
                     self.http.clone(),
@@ -137,19 +243,139 @@ impl DeploymentApi for GeneratedCloudflareApi {
                         account_id: self.account_id.clone(),
                         body: CcCreateApplicationRequest {
                             name: container.name.clone(),
-                            image,
-                            instance_type,
+                            configuration,
+                            durable_objects: CcDurableObjectsConfigurationScriptAndClass {
+                                class_name: container.class_name.clone(),
+                                script_name: worker_name,
+                            },
+                            instances: Some(0),
+                            scheduling_policy: "default".to_string(),
                             max_instances,
-                            ..CcCreateApplicationRequest::default()
                         },
                     },
                     &self.base_url,
                     Some(self.auth()),
                 )
                 .await
-                .map_err(api_error)?;
+                .map_err(|error| operation_error("create the container application", error))?;
             }
             Ok(())
+        })
+    }
+
+    fn stage_worker(
+        &self,
+        plan: &DeploymentPlan,
+        secrets: &[(String, Secret)],
+    ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
+        let plan = plan.clone();
+        let secrets = secrets.to_vec();
+        Box::pin(async move {
+            let script_name = plan.worker.name.clone();
+            let scripts = self.list_scripts().await?;
+            let previous = scripts
+                .iter()
+                .find(|script| script.id.as_deref() == Some(script_name.as_str()));
+            let metadata = Self::staged_metadata(&plan, &secrets, previous.is_none());
+            if let Some(previous) = previous {
+                let desired_tag = plan.migrations.last().map(|step| step.tag.as_str());
+                if previous.migration_tag.as_deref() != desired_tag {
+                    return Err(DeployError::Conflict {
+                        message: "the live Worker has a different Durable Object migration tag"
+                            .to_string(),
+                    });
+                }
+                let body = worker_parts(&plan.worker, &metadata)?;
+                let response = worker_versions_upload_version_request(
+                    self.http.clone(),
+                    &WorkerVersionsUploadVersionArgs {
+                        account_id: self.account_id.clone(),
+                        script_name,
+                        bindings_inherit: None,
+                    },
+                    &self.base_url,
+                    &body,
+                    Some(self.auth()),
+                )
+                .await
+                .map_err(|error| stage_error("upload Worker version", error))?;
+                let version = response.body.result.id.ok_or_else(|| DeployError::Api {
+                    status: 0,
+                    message: "the Worker upload returned no version identifier".to_string(),
+                })?;
+                return Ok(StagedWorker::ExistingDeployment(version));
+            }
+
+            let body = worker_parts(&plan.worker, &metadata)?;
+            let response = worker_script_upload_worker_module_request(
+                self.http.clone(),
+                &WorkerScriptUploadWorkerModuleArgs {
+                    account_id: self.account_id.clone(),
+                    script_name,
+                    bindings_inherit: None,
+                },
+                &self.base_url,
+                &body,
+                Some(self.auth()),
+            )
+            .await
+            .map_err(|error| stage_error("create Worker script", error))?;
+            if let Some(id) = response.body.result.deployment_id {
+                return Ok(StagedWorker::FirstDeployment(DeploymentId::new(id)));
+            }
+            let scripts = self.list_scripts().await?;
+            let id = scripts
+                .into_iter()
+                .find(|script| script.id.as_deref() == Some(plan.worker.name.as_str()))
+                .and_then(|script| script.deployment_id)
+                .ok_or_else(|| DeployError::Api {
+                    status: 0,
+                    message: "the new Worker has no deployment identifier".to_string(),
+                })?;
+            Ok(StagedWorker::FirstDeployment(DeploymentId::new(id)))
+        })
+    }
+
+    fn activate_worker(
+        &self,
+        worker_name: &str,
+        worker: StagedWorker,
+        route: Option<&Route>,
+    ) -> DeployFuture<'_, Result<Promotion, DeployError>> {
+        let worker_name = worker_name.to_string();
+        let route = route.cloned();
+        Box::pin(async move {
+            let deployment_id = match worker {
+                StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => {
+                    return self.promote(&worker_name, &version, route.as_ref()).await;
+                }
+                StagedWorker::FirstDeployment(id) => id,
+            };
+            let worker_url = if let Some(route) = route {
+                route_url(&route.pattern)
+            } else {
+                let worker_url = self.workers_dev_url(&worker_name).await?;
+                worker_script_post_subdomain_request(
+                    self.http.clone(),
+                    &WorkerScriptPostSubdomainArgs {
+                        account_id: self.account_id.clone(),
+                        script_name: worker_name,
+                        body: WorkerScriptPostSubdomainRequest {
+                            enabled: true,
+                            previews_enabled: Some(false),
+                        },
+                    },
+                    &self.base_url,
+                    Some(self.auth()),
+                )
+                .await
+                .map_err(|error| stage_error("enable the Worker address", error))?;
+                worker_url
+            };
+            Ok(Promotion {
+                worker_url,
+                deployment_id,
+            })
         })
     }
 
@@ -163,27 +389,8 @@ impl DeploymentApi for GeneratedCloudflareApi {
         let bindings = bindings.to_vec();
         let migrations = migrations.to_vec();
         Box::pin(async move {
-            let module = std::fs::read(&worker.main).map_err(|error| DeployError::Io {
-                op: "read the Worker module".to_string(),
-                message: error.to_string(),
-            })?;
-            let name = main_name(&worker.main);
             let metadata = Self::version_metadata(&worker, &bindings, &migrations);
-            let metadata_bytes =
-                serde_json::to_vec(&metadata).map_err(|error| DeployError::Io {
-                    op: "encode the version metadata".to_string(),
-                    message: error.to_string(),
-                })?;
-            let body = MultipartBody::new()
-                .with_part(
-                    MultipartPart::new("metadata", metadata_bytes)
-                        .with_content_type("application/json"),
-                )
-                .with_part(
-                    MultipartPart::new("files", module)
-                        .with_filename(name)
-                        .with_content_type("application/javascript+module"),
-                );
+            let body = worker_parts(&worker, &metadata)?;
             let response = worker_versions_upload_version_request(
                 self.http.clone(),
                 &WorkerVersionsUploadVersionArgs {
@@ -282,10 +489,10 @@ impl DeploymentApi for GeneratedCloudflareApi {
                     force: None,
                     body: WorkersDeploymentRequest {
                         strategy: "percentage".to_string(),
-                        versions: vec![std::collections::HashMap::from([
-                            ("version_id".to_string(), Value::String(version)),
-                            ("percentage".to_string(), json!(100)),
-                        ])],
+                        versions: vec![WorkersDeploymentVersion {
+                            version_id: version,
+                            percentage: 100.0,
+                        }],
                     },
                 },
                 &self.base_url,
@@ -376,7 +583,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
 
 /// One Durable Object migration in the version metadata.
 fn migration_json(migration: &DoMigration) -> Value {
-    let mut value = json!({"tag": migration.tag});
+    let mut value = json!({});
     if !migration.new_sqlite_classes.is_empty() {
         value["new_sqlite_classes"] = json!(migration.new_sqlite_classes);
     }
@@ -446,6 +653,85 @@ fn binding_json(binding: &Binding) -> Value {
             "name": name,
             "text": value,
         }),
+    }
+}
+
+/// Build the module bundle, including the WebAssembly imports of worker-build.
+fn worker_parts(worker: &WorkerDeployment, metadata: &Value) -> Result<MultipartBody, DeployError> {
+    let file_error = |error: std::io::Error| DeployError::Io {
+        op: "read the Worker module bundle".to_string(),
+        message: error.to_string(),
+    };
+    let mut body = MultipartBody::new().with_part(
+        MultipartPart::new("metadata", metadata.to_string().into_bytes())
+            .with_content_type("application/json"),
+    );
+    let root = worker.main.parent().unwrap_or_else(|| Path::new("."));
+    let mut directories = vec![root.to_path_buf()];
+    while let Some(directory) = directories.pop() {
+        for entry in std::fs::read_dir(directory).map_err(file_error)? {
+            let entry = entry.map_err(file_error)?;
+            let kind = entry.file_type().map_err(file_error)?;
+            if kind.is_dir() {
+                directories.push(entry.path());
+                continue;
+            }
+            if !kind.is_file() {
+                continue;
+            }
+            let path = entry.path();
+            let content_type = match path.extension().and_then(std::ffi::OsStr::to_str) {
+                Some("js" | "mjs") => "application/javascript+module",
+                Some("wasm") => "application/wasm",
+                _ => continue,
+            };
+            let name = path
+                .strip_prefix(root)
+                .map_err(|error| DeployError::Io {
+                    op: "name a Worker module".to_string(),
+                    message: error.to_string(),
+                })?
+                .to_string_lossy()
+                .replace('\\', "/");
+            if !name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"._-/".contains(&byte))
+            {
+                return Err(DeployError::InvalidPlan {
+                    field: "worker.main".to_string(),
+                    reason: "a Worker module has an invalid file name".to_string(),
+                });
+            }
+            body = body.with_part(
+                MultipartPart::file(&name, path)
+                    .with_filename(name.clone())
+                    .with_content_type(content_type),
+            );
+        }
+    }
+    Ok(body)
+}
+
+// Cloudflare may echo a rejected field. The payload can contain a secret.
+fn stage_error(stage: &str, error: ApiError) -> DeployError {
+    let status = match error {
+        ApiError::HttpStatus { code, .. } => code,
+        _ => 0,
+    };
+    DeployError::Api {
+        status,
+        message: stage.to_string(),
+    }
+}
+
+/// Add an operation name where the response can have public configuration details.
+fn operation_error(operation: &str, error: ApiError) -> DeployError {
+    match api_error(error) {
+        DeployError::Api { status, message } => DeployError::Api {
+            status,
+            message: format!("{operation}: {message}"),
+        },
+        error => error,
     }
 }
 

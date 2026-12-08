@@ -153,6 +153,8 @@ pub struct ContainerDeployment {
 pub enum ContainerImage {
     /// Build and push the image from this `Dockerfile`.
     Dockerfile(PathBuf),
+    /// Tag and push an existing image from the local Docker Engine.
+    LocalImage(String),
     /// A registry image that a continuous integration (CI) job built.
     Registry {
         /// The image tag.

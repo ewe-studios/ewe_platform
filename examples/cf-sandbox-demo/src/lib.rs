@@ -99,6 +99,10 @@ pub async fn fetch(
     console_error_panic_hook::set_once();
     let ctx = ctx();
     let target = request.path();
+    // A control-plane deployment exposes only the protected sandbox service.
+    if env.var("SANDBOX_CONTROL_ONLY").is_ok() {
+        return sandbox_worker::handle_authenticated(request, env).await;
+    }
     if request.method() == worker::Method::Get && (target == "/" || target == "/index.html") {
         return page::serve(request, env, ctx).await;
     }
