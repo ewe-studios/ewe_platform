@@ -9,7 +9,7 @@ depends_on: "Feature 22 project deployment task"
 ## Goal and glossary
 
 A project owner can register, review, deploy, and update several named Cloudflare sandbox control planes.
-An application can perform the same operations through the public Rust library.
+An application can perform the same operations through the public Rust library in `foundation_sandbox`.
 
 - A control plane is the Worker that accepts sandbox commands for one deployment.
 - A deployment registry stores project deployment definitions and their last confirmed provider state.
@@ -27,6 +27,11 @@ Keep Worker bindings, migrations, container choices, and workload settings in th
 Use the Cloudflare provider from feature 22 to apply that plan.
 
 ## Public library boundary
+
+The `foundation_sandbox` crate owns the public deployment service, registry interface, and deployment record types.
+Expose these operations to native applications and Cloudflare Workers.
+Keep the filesystem adapter in the native part of `foundation_sandbox`.
+Keep provider-specific resource operations in `foundation_deployment_cloudflare`.
 
 The caller supplies a registry, a deployment provider, its project plan, and its credential source.
 Expose asynchronous operations to register, read, list, and deploy project deployments.
