@@ -62,6 +62,82 @@ use crate::shared::spec::GuestArch;
 #[cfg(unix)]
 use crate::shared::BoxFuture;
 
+/// Build a control plane from the configured native host and driver order.
+///
+/// # Errors
+/// Returns a missing host or record store error.
+#[cfg(feature = "control")]
+pub fn local_manager(
+    ctx: &Ctx,
+    order: Option<Vec<DriverId>>,
+) -> SandboxResult<Arc<crate::shared::control::SandboxManager>> {
+    #[cfg(feature = "images")]
+    use crate::native::images::ImageStore;
+    use crate::native::record::FileRecordStore;
+    use crate::shared::control::SandboxManager;
+    use crate::shared::driver::SandboxDriver;
+
+    let host = SandboxHost::from_ctx(ctx)?;
+    let order = order.unwrap_or_else(|| host.config.driver_order.clone());
+    #[allow(
+        unused_mut,
+        reason = "a build with no compiled driver leaves the list untouched"
+    )]
+    let mut drivers: Vec<Arc<dyn SandboxDriver>> = Vec::new();
+    for id in order {
+        match id {
+            DriverId::Firecracker => {
+                #[cfg(all(feature = "firecracker", target_os = "linux"))]
+                {
+                    use crate::native::firecracker::{
+                        driver::FirecrackerDriver, GuestNetworkConfig,
+                    };
+
+                    let mut driver = FirecrackerDriver::new();
+                    if host.config.firecracker_net_path.is_some() {
+                        driver = driver.with_network(
+                            GuestNetworkConfig::default().with_public_tcp_egress(true),
+                        );
+                    }
+                    drivers.push(Arc::new(driver));
+                }
+            }
+            DriverId::Libkrun => {
+                #[cfg(all(feature = "libkrun", any(target_os = "linux", target_os = "macos")))]
+                drivers.push(Arc::new(
+                    crate::native::libkrun::driver::LibkrunDriver::new(),
+                ));
+            }
+            DriverId::Docker => {
+                #[cfg(feature = "docker")]
+                drivers.push(Arc::new(crate::native::docker::driver::DockerDriver::new()));
+            }
+            // A nested child and the Cloudflare drivers are not part of a
+            // native local host.
+            DriverId::None
+            | DriverId::Nested
+            | DriverId::CloudflareContainer
+            | DriverId::CloudflareDo => {}
+        }
+    }
+    let store = FileRecordStore::new(Arc::clone(&host.fs), host.config.state_dir.clone())?;
+    // The nested driver serves a child sandbox in a parent container
+    // (feature 11). It is in every local control plane; the automatic driver
+    // choice never picks it, because a child names it.
+    let manager = SandboxManager::with_nested_driver(
+        ctx.clone(),
+        drivers,
+        host.connector.clone(),
+        Arc::new(store),
+        crate::shared::control::ManagerConfig::default(),
+    );
+    // A local `run --image` needs the image store to resolve the reference
+    // (feature 13, section 6.5).
+    #[cfg(feature = "images")]
+    let manager = manager.with_image_resolver(Arc::new(ImageStore::new(ctx.clone(), host.clone())));
+    Ok(Arc::new(manager))
+}
+
 /// The host file system behind [`HostFs`].
 ///
 /// The value holds no state, so a clone is free.

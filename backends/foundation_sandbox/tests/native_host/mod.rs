@@ -568,3 +568,18 @@ fn discover_finds_installed_guest_and_firecracker() {
 }
 
 mod record;
+
+#[cfg(feature = "control")]
+#[test]
+fn local_manager_requires_the_injected_host() {
+    use foundation_sandbox::native::host::local_manager;
+    use foundation_sandbox::shared::error::SandboxError;
+
+    let error = local_manager(&Ctx::host(), None)
+        .err()
+        .expect("a host is required before opening the record store");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::HostNotConfigured
+    ));
+}
