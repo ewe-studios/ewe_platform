@@ -233,6 +233,19 @@ The installer uses Homebrew for missing libkrun on macOS. Use
 When you build the host yourself, sign it as shown in the
 [`sandbox:krun` task](../mise.toml). Keep the static guest a Linux executable.
 
+## Run a trusted Linux slave directly
+
+The host can call a standalone slave through a private Unix domain socket.
+The slave provides the guest remote procedure call service.
+The management service started by `agent_sandbox serve` has no standalone attach option.
+The example starts the slave, prepares its work directory, runs a program, and stops the process.
+[Same-host slave example](https://ewe-studios.github.io/agent-sandbox/local.html#same-host)
+
+A plain root uses the host file system. It does not isolate programs from the host.
+Unix socket access permits commands with the slave user's privileges.
+Keep the socket in a private directory and run the slave as an unprivileged user.
+The standalone slave does not enforce the management bearer token.
+
 ## Use Docker
 
 For a native Linux control plane, start the Docker Engine and check that the
@@ -267,6 +280,8 @@ That stack reads its token from the Compose secret `sandbox_token`. It publishes
 only on host loopback. Its Docker socket access grants full control of the
 Engine and can grant host access. Keep the control plane trusted and use a
 dedicated Engine for workloads that need stronger isolation.
+
+The [Docker control example](https://ewe-studios.github.io/agent-sandbox/local.html#docker) starts a private control plane, runs a guest command, and cleans up.
 
 ## Serve a control plane and keep a sandbox
 
@@ -428,6 +443,12 @@ remove the client token copy when you finish a disposable test.
 
 ## Deploy a Cloudflare control plane
 
+Use the [Cloudflare model guide](https://ewe-studios.github.io/agent-sandbox/cloudflare.html)
+to deploy the private interactive demo and send a turn to a selected llama.cpp container.
+Its caller uses Cloudflare Access. The standalone command service below uses `SANDBOX_TOKEN`.
+The selected Durable Object generates its own guest service credential.
+The deployment credential stays in the deployment shell.
+
 Use a Linux or macOS `agent_sandbox` package with the `deploy-cloudflare-cli` build feature.
 Check that `agent_sandbox deploy cloudflare --help` works.
 To build this command from source, first install the Protocol Buffers compiler described in [host installation](#install-the-host-command).
@@ -573,6 +594,14 @@ disposable deployments, container applications, and registry images after
 testing.
 
 ## Build and transfer the two-service Firecracker example
+
+The [kernel and image guide](https://ewe-studios.github.io/agent-sandbox/build.html)
+shows the two portable Kernelfile builds and a custom program in an ext4 guest.
+It marks the kernel commands that require the source preview.
+Use matching preview host and guest binaries for the Sandboxfile ADD example.
+The v0.0.8 package creates the ext4 base. Its guest rejects that ADD request.
+[Released ADD limitation](https://github.com/ewe-studios/ewe_platform/issues/1666)
+
 
 Use the [complete x86-64 walkthrough](../examples/firecracker-sandbox-demo/README.md)
 for the Linux build, the two guest services, and cleanup. It builds a kernel

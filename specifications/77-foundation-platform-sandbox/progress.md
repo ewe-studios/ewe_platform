@@ -1370,3 +1370,18 @@ It checks libkrun with the prepared library. A new Zsh shell finds the command.
 Fixtures check repeat setup for Bash, Zsh, and Fish, custom paths, and failure status.
 The driver-specific doctor and Firecracker sample guide require a compatible stable release.
 [Pages deployment](https://github.com/ewe-studios/agent-sandbox/actions/runs/48037991885)
+
+## Public operator walkthroughs
+
+The site publishes the local control, portable kernel and image, and Cloudflare walkthroughs.
+The checked v0.0.8 Arm64 Linux package runs the standalone slave on Unix and loopback TCP.
+The private host control plane starts a real Docker slave, runs a command, and stops its container.
+The checked v0.0.8 AMD64 Linux package creates the ext4 base.
+The published ADD example requires matching source programs because the release guest rejects its unpack request.
+[Released ADD limitation](https://github.com/ewe-studios/ewe_platform/issues/1666)
+[Prior source guest build and boot proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47986126485)
+
+The worked Cloudflare client replays the recorded live local-model stream.
+The test checks the sandbox selection, model headers, and cleanup.
+This guide change creates no Cloudflare resources.
+[Exact Pages deployment and delivered examples](https://github.com/ewe-studios/agent-sandbox/actions/runs/48044321030)
