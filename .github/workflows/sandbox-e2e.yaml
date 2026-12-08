@@ -36,12 +36,13 @@ jobs:
         run: |
           export GUEST_TOKEN=$(openssl rand -hex 32)
           echo "::add-mask::$GUEST_TOKEN"
-          for memory in 256m 512m; do
-            ctn=$(docker run -d --cpus=0.0625 --memory="$memory" -p 127.0.0.1:11024:1024 \
+          for cpu in 0.0625 1 2; do
+            ctn=$(docker run -d --cpus="$cpu" --memory=256m -p 127.0.0.1:11024:1024 \
               -e EWE_SANDBOX_SERVICE_MANIFEST=/opt/ewe/guest-services.json \
               -e EWE_SANDBOX_SERVICE_TOKEN="$GUEST_TOKEN" ewe-cf-model-proof)
             trap 'docker rm -f "$ctn" >/dev/null' EXIT
-            echo "Memory limit $memory"
+            echo "Processor limit $cpu"
+            export MODEL_DIAGNOSTIC_CONTAINER="$ctn"
             python3 ci/cloudflare-guest-model-diagnostic.py || echo "MODEL_PROOF_FAILED"
             docker exec "$ctn" cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.events /sys/fs/cgroup/memory.peak /tmp/model-service.log
             docker rm -f "$ctn" >/dev/null

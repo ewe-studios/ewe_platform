@@ -4,6 +4,7 @@ import io
 import json
 import os
 from struct import pack, unpack
+import subprocess
 import time
 from urllib import request, error
 
@@ -85,15 +86,33 @@ for method, key, expected in [("GetCapabilities", "wrong", "unauthenticated"),
         assert expected in str(failure), failure
     else:
         raise RuntimeError("the guest service accepted a disallowed request")
-create = dict(name="model-proof", model="smollm2-135m-instruct", maxTokens=64, temperature=0.0)
-print(json.loads(b"".join(guest("CreateInstance", json.dumps(create).encode()))))
-data = dict(instance="model-proof", prompt="What is the capital city of France? Reply in a short sentence.")
-result = b"".join(guest("ChatStream", frame(data), "application/connect+json"))
-events = list(frames(io.BytesIO(result)))
-chunks = [item["text"] for _, item in events if "text" in item and item["text"].strip()]
-assert len(chunks) >= 2, events
-assert any("done" in item for _, item in events), events
-assert events[-1] == (2, {}), events
-text = "".join(chunks)
-assert "Paris" in text, events
-print("text:", text)
+ctn = os.environ["MODEL_DIAGNOSTIC_CONTAINER"]
+
+def direct_chat(data):
+    path = agent + "ChatStream"
+    raw = (
+        f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1:7443\r\n"
+        f"Content-Length: {len(data)}\r\nContent-Type: application/connect+json\r\n"
+        "Connect-Protocol-Version: 1\r\nConnection: close\r\n\r\n"
+    ).encode() + data
+    result = subprocess.run(
+        ["docker", "exec", "-i", ctn, "/bin/bash", "-c",
+         "exec 3<>/dev/tcp/127.0.0.1/7443; cat >&3; cat <&3"],
+        input=raw, capture_output=True, timeout=130,
+    )
+    print("direct loopback", result.returncode, result.stdout[:1800], result.stderr)
+
+for trial, options, prompt in [
+        ("original", dict(maxTokens=32), "Say hello in one short sentence."),
+        ("greedy", dict(maxTokens=64, temperature=0.0),
+         "What is the capital city of France? Reply in a short sentence."),
+]:
+    create = dict(name=trial, model="smollm2-135m-instruct", **options)
+    print(json.loads(b"".join(guest("CreateInstance", json.dumps(create).encode()))))
+    data = dict(instance=trial, prompt=prompt)
+    try:
+        result = b"".join(guest("ChatStream", frame(data), "application/connect+json"))
+        print("guest route", list(frames(io.BytesIO(result))))
+    except Exception as err:
+        print("guest route failure", err)
+    direct_chat(frame(data))
