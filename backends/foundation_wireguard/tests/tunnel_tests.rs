@@ -82,7 +82,7 @@ fn authenticated_handshake_moves_the_udp_endpoint() {
     current
         .send_to(b"invalid datagram", host_address)
         .expect("send an invalid datagram");
-    assert!(driver.drive_once(Instant::now()).0);
+    pump_datagram(&mut driver);
     assert_eq!(driver.peer_endpoint(peer_ip), Some(stale_address));
 
     let mut client = WgTunnel::new(peer.secret().clone(), host.public(), None, None, 2);
@@ -92,7 +92,7 @@ fn authenticated_handshake_moves_the_udp_endpoint() {
     current
         .send_to(&handshake, host_address)
         .expect("send the handshake");
-    assert!(driver.drive_once(Instant::now()).0);
+    pump_datagram(&mut driver);
     let mut bytes = [0; 512];
     let (length, sender) = current
         .recv_from(&mut bytes)
@@ -110,14 +110,25 @@ fn authenticated_handshake_moves_the_udp_endpoint() {
     stale
         .send_to(&forged, host_address)
         .expect("send a packet with a damaged authentication tag");
-    assert!(driver.drive_once(Instant::now()).0);
+    pump_datagram(&mut driver);
     assert_eq!(driver.peer_endpoint(peer_ip), Some(current_address));
 
     stale
         .send_to(&keepalive, host_address)
         .expect("send the authenticated keepalive");
-    assert!(driver.drive_once(Instant::now()).0);
+    pump_datagram(&mut driver);
     assert_eq!(driver.peer_endpoint(peer_ip), Some(stale_address));
+}
+
+fn pump_datagram(driver: &mut TunnelDriver) {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !driver.drive_once(Instant::now()).0 {
+        assert!(
+            Instant::now() < deadline,
+            "the driver did not read the datagram"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
 }
 
 /// Drive both nodes one pump each, giving the loopback kernel a moment to deliver.
