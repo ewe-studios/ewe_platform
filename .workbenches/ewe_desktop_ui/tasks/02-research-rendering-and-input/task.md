@@ -17,6 +17,7 @@ The owner can use that evidence to choose the acceptance test boundary.
 
 This task gathers evidence for the three approved stories. It covers shared view rendering, input delivery, and visible results.
 Record commands and observations in [raw observations](observations.md). Discuss the evidence with the owner before recording findings.
+The [proposed executable specification plan](executable-specification.md) is pending owner review.
 
 ## Dependencies
 
