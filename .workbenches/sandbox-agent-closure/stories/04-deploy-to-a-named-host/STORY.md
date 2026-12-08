@@ -27,6 +27,11 @@ Generate Wrangler configuration when required. Preserve the project bindings and
 The Rust crate supplies the service executable in the versioned `agent_rpc` preset.
 The preset uses the ordinary deployment command.
 
+The sandbox crate owns the reusable Cloudflare container and index objects.
+The agent crate owns the Worker agent object and its state.
+The sandbox Worker assembles the objects and keeps the deployed class names and migration history.
+Verify the sandbox-only Python service and the separate agent-enabled Worker stream.
+
 ## Activities
 
 Install the operator, register a control plane, select a driver, deploy an artifact, and reach the service.

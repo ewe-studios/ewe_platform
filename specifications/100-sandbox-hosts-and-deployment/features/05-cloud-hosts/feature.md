@@ -36,6 +36,24 @@ Define a prepared-module input for the Rust deployer before using this path to p
 Preserve module names, types, bytes, and allowed bindings. Publish to the named workload.
 Verify one JavaScript Worker and one JavaScript Worker importing WebAssembly through the same deployment command.
 
+### Cloudflare Worker crates
+
+A Durable Object (DO) keeps state for one class instance.
+Move the reusable sandbox container and index classes to `foundation_sandbox::cloudflare`.
+Use its existing Cloudflare feature.
+Keep the agent Durable Object and its state in the `foundation_ai_agentrpc` Worker host.
+The deployable `infrastructure/sandbox_worker` crate owns fetch routing, exports, bindings, and deployment files.
+Preserve existing deployed class names, stored data, and migration history.
+
+```mermaid
+flowchart LR
+    F[Sandbox Worker fetch and class exports]
+    F --> S[Sandbox library container and index objects]
+    F --> A[Agent crate Worker object and state]
+```
+
+The deployable Worker links the reusable classes that its configuration enables.
+
 ## Acceptance
 
 ```gherkin
@@ -50,6 +68,12 @@ Scenario: Select either image in the project deployment plan
   When the project generates Wrangler configuration for each image
   Then each output selects its requested container image
   And both outputs retain the plan bindings and Durable Object migrations
+
+Scenario: Run the sandbox-only Worker
+  Given a Worker build with the sandbox classes and no agent crate dependency
+  When the developer deploys a Python service to its registered container host
+  Then the reported endpoint returns the expected Python response
+  And the Worker serves the sandbox index
 
 Scenario: Reject a native workload on a Worker-only host
   Given the registered host supports only Worker workloads
