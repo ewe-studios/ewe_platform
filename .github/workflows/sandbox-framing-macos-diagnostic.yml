@@ -1,0 +1,25 @@
+name: Build native Cloudflare framing proof binary
+on: [push]
+concurrency:
+  group: sandbox-framing-binary-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: brew install protobuf
+      - run: cargo build --locked --profile uat -p foundation_sandbox --no-default-features --features deploy-cloudflare-cli --bin agent_sandbox
+      - run: |
+          target=$(cargo metadata --locked --no-deps --format-version 1 | jq -r .target_directory)
+          mkdir evidence
+          cp "$target/uat/agent_sandbox" evidence/agent_sandbox
+          evidence/agent_sandbox deploy cloudflare --help
+          (cd evidence && shasum -a 256 agent_sandbox > SHA256SUMS)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sandbox-framing-native
+          path: evidence/
