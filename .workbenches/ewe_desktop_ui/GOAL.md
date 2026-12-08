@@ -1,19 +1,12 @@
-# Desktop user interface experiences
+# Share user interfaces across platforms
 
 ## North star
 
-Applications use `ewe_ui` and `foundation_ui_native` for desktop user interface (UI) experiences.
-Desktop applications use Zed’s Rust user interface framework (GPUI) directly.
-Applications share rendering across desktop, web, and mobile.
-They can select platform-specific experiences where needed.
+Application authors use `ewe_ui` and `foundation_ui_native` to share views across desktop, web, and mobile.
+Desktop users see and use these views in a native window.
 
-## Status
+## What we want
 
-The owner and coordinator will agree on the remaining stories and their outcomes after they discuss the desktop platform and feature matrix.
-
-## Confirmed first story outcome
-
-The first story opens the shared Todo view on desktop.
-The application author can select a desktop-specific presentation for that view.
-The application author chooses the layout.
-The `ui_todo` example validates the shared view on web, iOS, Android, and desktop.
+1. [Render hello](stories/01-render-hello/STORY.md). Open the same view in a desktop window, on the web, and on iOS.
+2. [Submit a greeting](stories/02-submit-greeting/STORY.md). Validate keyboard input and show a greeting in a modal on each target.
+3. [Browse an image gallery](stories/03-browse-image-gallery/STORY.md). Move between images or select a thumbnail on each target.
