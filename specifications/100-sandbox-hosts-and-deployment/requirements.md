@@ -41,6 +41,9 @@ A virtual private server can run its own control plane. A cloud service can also
 4. [Deploy a project or built artifact](features/04-project-deployment/feature.md)
 5. [Register cloud deployments](features/05-cloud-hosts/feature.md)
 6. [Deploy a versioned preset](features/06-presets/feature.md)
+7. [Report a changing public address](features/07-address-reporter/feature.md)
+
+[Example Sandboxfiles and host planning](deployment-examples.md)
 
 ## Library contract
 
