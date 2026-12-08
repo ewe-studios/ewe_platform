@@ -334,6 +334,18 @@ fn test_connection_close_is_not_pooled() {
 #[cfg(feature = "gzip")]
 #[test]
 fn exchange_waits_for_the_delayed_gzip_chunk_terminator() {
+    repeat_gzip_exchange(true);
+}
+
+/// Framing uses the wire length even when decompression removes the public header.
+#[cfg(feature = "gzip")]
+#[test]
+fn exchange_reuses_a_connection_after_fixed_length_gzip() {
+    repeat_gzip_exchange(false);
+}
+
+#[cfg(feature = "gzip")]
+fn repeat_gzip_exchange(chunked: bool) {
     use std::io::{BufRead, BufReader};
 
     fn read_head(reader: &mut impl BufRead) {
@@ -362,16 +374,26 @@ fn exchange_waits_for_the_delayed_gzip_chunk_terminator() {
         encoder.write_all(b"first").expect("encode text");
         let payload = encoder.finish().expect("finish gzip member");
         let socket = reader.get_mut();
-        write!(
-            socket,
-            "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n{:x}\r\n",
-            payload.len()
-        )
-        .expect("response head");
-        socket.write_all(&payload).expect("compressed payload");
-        socket.write_all(b"\r\n").expect("chunk separator");
-        let _ = finish_signal.recv_timeout(Duration::from_millis(500));
-        socket.write_all(b"0\r\n\r\n").expect("chunk terminator");
+        if chunked {
+            write!(
+                socket,
+                "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n{:x}\r\n",
+                payload.len()
+            )
+            .expect("response head");
+            socket.write_all(&payload).expect("compressed payload");
+            socket.write_all(b"\r\n").expect("chunk separator");
+            let _ = finish_signal.recv_timeout(Duration::from_millis(500));
+            socket.write_all(b"0\r\n\r\n").expect("chunk terminator");
+        } else {
+            write!(
+                socket,
+                "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\n\r\n",
+                payload.len()
+            )
+            .expect("response head");
+            socket.write_all(&payload).expect("compressed payload");
+        }
 
         read_head(&mut reader);
         reader

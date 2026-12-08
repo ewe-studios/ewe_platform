@@ -4,12 +4,10 @@ use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
 use foundation_deployment_cloudflare::deploy::ContainerImage;
-use foundation_deployment_docker::client::DockerClient;
-use foundation_netio::HttpClientBuilder;
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult, TaskSet};
 
-use crate::native::deploy::{cloudflare_with_docker, CloudflareAccount, CloudflareDeployment};
-use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret, CLOUDFLARE_SANDBOX_IMAGE};
+use crate::native::deploy::{cloudflare_on_native_host, CloudflareAccount, CloudflareDeployment};
+use crate::shared::{host::SandboxHost, Secret, CLOUDFLARE_SANDBOX_IMAGE};
 
 /// Select a hosting platform for the sandbox control plane.
 #[derive(Debug, Args)]
@@ -92,17 +90,9 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
     let worker_main = worker_main
         .canonicalize()
         .map_err(|_| input("cannot open the Worker entry module"))?;
-    let limits = SandboxLimits::default().for_cloudflare();
-    let http = HttpClientBuilder::new()
-        .read_timeout(limits.boot_timeout)
-        .build();
-    let engine = DockerClient::connect_with_defaults()
-        .map_err(|_| input("cannot connect to Docker Engine"))?;
     let env = task.require::<TaskEnv>()?;
-    let result = cloudflare_with_docker(
+    let result = cloudflare_on_native_host(
         task.context(),
-        engine,
-        http,
         account,
         CloudflareDeployment {
             name,
@@ -110,7 +100,6 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
             image: ContainerImage::LocalImage(guest_image),
             sandbox_token: Secret::new(sandbox_token),
         },
-        limits,
     )
     .await
     .map_err(TaskError::operation)?;

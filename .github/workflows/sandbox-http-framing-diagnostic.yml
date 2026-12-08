@@ -9,4 +9,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
+      - run: cargo fmt --check -p foundation_netio
+      - run: cargo check --locked -p foundation_netio --all-targets
       - run: cargo test --locked -p foundation_netio --test foundation_netio_tests http_exchange_task_tests
+      - run: cargo test --locked -p foundation_netio --test foundation_netio_tests compression
