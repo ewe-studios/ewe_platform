@@ -260,6 +260,7 @@ fn test_reconnecting_task_replays_headers_and_body_on_reconnect() {
         .unwrap()
         .with_body(SendSafeBody::Text(r#"{"model":"qwen2.5"}"#.into()))
         .with_header(SimpleHeader::AUTHORIZATION, "Bearer test-key-123")
+        .with_header(SimpleHeader::HOST, "model.example")
         .with_max_retries(3);
 
     let mut events = Vec::new();
@@ -290,14 +291,7 @@ fn test_reconnecting_task_replays_headers_and_body_on_reconnect() {
     // First connection: POST + body + auth
     let (method, body, auth, host, accept) = &requests[0];
     assert_eq!(method, "POST", "First connection should use POST");
-    // RFC 7230 §5.4 makes Host mandatory on HTTP/1.1; a server MUST answer a
-    // request without it with 400. Omitting it made every SSE request to a
-    // spec-compliant vendor fail as an opaque "BadRequest" that the reconnect
-    // logic retried to exhaustion.
-    assert!(
-        !host.is_empty(),
-        "HTTP/1.1 requires a Host header — without it the server returns 400"
-    );
+    assert_eq!(host, "model.example", "send exactly one Host value");
     // `add_header_raw` appends, so defaulting Accept when the caller already set
     // one produced `text/event-stream, text/event-stream`.
     assert_eq!(
@@ -321,10 +315,7 @@ fn test_reconnecting_task_replays_headers_and_body_on_reconnect() {
         method, "POST",
         "Reconnection should use POST, got: {method}"
     );
-    assert!(
-        !host.is_empty(),
-        "the reconnect must also carry Host, or it is rejected with 400"
-    );
+    assert_eq!(host, "model.example", "replay the same single Host value");
     assert!(
         body.contains(r#""model":"qwen2.5""#),
         "Reconnection must replay the JSON body — a bodyless POST is rejected \

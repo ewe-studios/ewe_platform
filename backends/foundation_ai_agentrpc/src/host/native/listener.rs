@@ -15,9 +15,11 @@ use std::net::{SocketAddr, TcpListener};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
+use foundation_auth::client_auth::{ClientAuth, InsecureNoAuth};
 use foundation_auth::mtls::{
     server_config_mutual, server_config_optional_mutual, server_config_server_auth,
 };
+use foundation_auth::StaticToken;
 use foundation_compact::Duration;
 use foundation_connectrpc::{ConnectRpcServe, ConnectRpcServeH2, Interceptor, Router};
 use foundation_connectrpc_auth::ClientAuthInterceptor;
@@ -58,6 +60,8 @@ const AGENT_PROCEDURES: [&str; 7] = [
 pub(crate) enum HostKeys {
     /// No TLS and no auth.
     Insecure,
+    /// A bearer token behind an ingress that terminates TLS.
+    IngressBearer(foundation_auth::Secret),
     /// Mutual TLS (mTLS), with enrollment.
     Mtls {
         /// The bootstrap signing key and previous verification keys. Boxed: the variant is larger than
@@ -96,6 +100,7 @@ pub(crate) fn serve(
 
     let security = match keys {
         HostKeys::Insecure => NativeSecurityParts::Insecure,
+        HostKeys::IngressBearer(token) => NativeSecurityParts::IngressBearer(token),
         HostKeys::Mtls {
             signing,
             ca,
@@ -121,14 +126,17 @@ pub(crate) fn serve(
         .collect();
 
     match security {
-        NativeSecurityParts::Insecure => {
+        NativeSecurityParts::Insecure | NativeSecurityParts::IngressBearer(_) => {
+            let auth: Arc<dyn ClientAuth> = match security {
+                NativeSecurityParts::IngressBearer(token) => Arc::new(StaticToken::new(token)),
+                _ => Arc::new(InsecureNoAuth::new()),
+            };
             let thread = spawn_plain(
                 config,
                 &service,
                 agent_listener,
                 agent_addr,
-                &(Arc::new(foundation_auth::client_auth::InsecureNoAuth::new())
-                    as Arc<dyn foundation_auth::client_auth::ClientAuth>),
+                &auth,
                 &shutdown,
             )?;
             tracing::info!(addr = %agent_addr, "agent-rpc listening (plaintext)");
@@ -452,13 +460,21 @@ fn spawn_plain(
     auth: &Arc<dyn foundation_auth::client_auth::ClientAuth>,
     shutdown: &Arc<ShutdownSignal>,
 ) -> AgentRpcResult<JoinHandle<()>> {
-    let app = routed_app(&AGENT_PROCEDURES, move || {
+    let router = || {
         let interceptor: Arc<dyn Interceptor> =
             Arc::new(ClientAuthInterceptor::new(Arc::clone(auth)));
         let mut router = Router::new().with_global_interceptors(vec![interceptor]);
         register_agent_service(&mut router, Arc::clone(service));
         router
-    });
+    };
+    let app = if matches!(
+        config.security,
+        crate::host::native::config::NativeSecurity::IngressBearer { .. }
+    ) {
+        ServerApp::http2(routed_h2(&AGENT_PROCEDURES, router))
+    } else {
+        routed_app(&AGENT_PROCEDURES, router)
+    };
     let server = HttpServer::from_app_with_config(app, &addr.to_string(), config.http.clone());
     let signal = Arc::clone(shutdown);
     spawn(addr, move || server.serve_with_listener(&listener, &signal))
@@ -492,12 +508,18 @@ fn spawn(addr: SocketAddr, run: impl FnOnce() + Send + 'static) -> AgentRpcResul
 /// each app getting its own router from `router`.
 fn routed_app(paths: &[&str], router: impl Fn() -> Router) -> ServerApp {
     let h1: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router().into_handler()));
-    let h2: Arc<dyn H2Serve> = Arc::new(ConnectRpcServeH2::new(router().into_handler()));
     let mut http1 = HttpApp::new_serve();
-    let mut http2 = HttpApp::new_h2_serve();
     for path in paths {
         http1.router.add_route_any(path, &h1);
-        http2.route_any_h2(path, Arc::clone(&h2));
     }
-    ServerApp::both(http1, http2)
+    ServerApp::both(http1, routed_h2(paths, router))
+}
+
+fn routed_h2(paths: &[&str], router: impl Fn() -> Router) -> HttpApp<Arc<dyn H2Serve>> {
+    let h2: Arc<dyn H2Serve> = Arc::new(ConnectRpcServeH2::new(router().into_handler()));
+    let mut app = HttpApp::new_h2_serve();
+    for path in paths {
+        app.route_any_h2(path, Arc::clone(&h2));
+    }
+    app
 }

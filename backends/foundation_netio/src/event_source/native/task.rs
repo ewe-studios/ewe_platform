@@ -519,13 +519,13 @@ where
 
                 builder = builder.with_method(config.method);
 
-                // `Host` is mandatory on HTTP/1.1. RFC 7230 §5.4: a server MUST
-                // answer a request that lacks it with 400. Omitting it made every
-                // SSE request to a spec-compliant vendor fail as a bare
-                // "BadRequest", which the reconnect logic then treated as a
-                // transient connection error and retried identically to
-                // exhaustion.
-                if let Some(host) = url.host_str() {
+                // Prepared requests already supply the authority. Add the
+                // mandatory HTTP/1.1 Host field only when the caller omits it.
+                let caller_set_host = config
+                    .headers
+                    .iter()
+                    .any(|(name, _)| *name == SimpleHeader::HOST);
+                if let Some(host) = url.host_str().filter(|_| !caller_set_host) {
                     let authority = match url.port() {
                         Some(port) => format!("{host}:{port}"),
                         None => host,
