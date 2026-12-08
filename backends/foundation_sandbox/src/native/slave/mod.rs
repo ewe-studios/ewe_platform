@@ -90,6 +90,30 @@ pub struct SlaveArgs {
     pub socket_mode: u32,
 }
 
+/// A host slave's name and private bearer credential.
+pub struct SlaveIdentity {
+    /// The name the slave returns on an authenticated Info call.
+    pub name: crate::shared::ids::SlaveName,
+    /// The credential required on every call to this slave.
+    pub token: crate::shared::Secret,
+}
+
+impl SlaveIdentity {
+    /// Read the credential for an authenticated named slave.
+    ///
+    /// # Errors
+    /// Returns an error if the file does not contain a valid credential.
+    pub fn from_file(
+        fs: &dyn crate::shared::host::HostFs,
+        name: crate::shared::ids::SlaveName,
+        token_file: &std::path::Path,
+        limits: &SandboxLimits,
+    ) -> SandboxResult<Self> {
+        let token = super::rpc_auth::read_slave_token(fs, token_file, limits.max_message_bytes)?;
+        Ok(Self { name, token })
+    }
+}
+
 /// The slave service.
 pub struct Slave {
     ctx: Ctx,
@@ -549,6 +573,10 @@ impl SlaveService for Slave {
             sys::uname().unwrap_or_else(|_| ("unknown".to_string(), "unknown".to_string()));
         let state = self.lock_state().clone();
         Ok(Response::new(SlaveInfo {
+            name: self
+                .ctx
+                .get::<SlaveIdentity>()
+                .map(|identity| identity.name.clone()),
             slave_version: env!("CARGO_PKG_VERSION").to_string(),
             arch,
             kernel,
@@ -939,6 +967,14 @@ pub fn block_sigchld() -> std::io::Result<()> {
 /// Runs the slave. It returns the exit code when the slave is not process
 /// identifier 1, and never returns when it is.
 pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
+    if ctx.get::<SlaveIdentity>().is_some()
+        && !matches!(&args.listen, ListenAddr::Unix { .. })
+        && !matches!(&args.listen, ListenAddr::Tcp { addr } if addr.ip().is_loopback())
+    {
+        write_error("agent_sandbox slave: a named slave needs a Unix socket or loopback listener");
+        return 64;
+    }
+
     if let Err(error) = block_sigchld() {
         write_error(&format!(
             "agent_sandbox slave: the signal mask failed: {error}"
