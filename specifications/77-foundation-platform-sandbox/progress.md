@@ -1411,3 +1411,20 @@ The package check builds the Firecracker example kernel with the packaged operat
 It selects the exported kernel and Sandboxfile image for the boot check.
 The test requires the expected kernel release and program output.
 The attachment task checks both standalone guest binaries and their checksums.
+
+The sandbox tag workflow stages the public installer with a checksum.
+Publication checks the tag's master ancestry and all seven file pairs.
+The release becomes public after the uploaded digests match.
+
+Dark Tower runs Linux AMD64 with read and write access to the KVM device.
+The Firecracker test selection at `fffde84f5` reports 58 passed and zero failures.
+The run uses required mode and includes real guest networking and shutdown.
+The generated schema test also passes separately with Firecracker v1.15.0 on the path.
+The host records are in `/tmp/ewe-fc-proof.ztq875/firecracker-tests.log` and
+`/tmp/ewe-fc-source.JHMhym/real-schema.log`.
+The checks use the native AMD64 architecture.
+
+The Linux AMD64 and Arm64 packages pass the standalone slave service test.
+The packaged AMD64 operator applies the Sandboxfile and runs the installed program.
+The Apple Silicon operator archive also passes its packaging checks.
+[Operator package test](https://github.com/ewe-studios/ewe_platform/actions/runs/48096537076)

@@ -57,9 +57,21 @@ curl = ["curl", "--fail", "--silent", "--show-error", "--location",
         "--proto", "=https", "--proto-redir", "=https", "--retry", "2"]
 
 def api_get(url):
-    return json.loads(subprocess.check_output(
-        [*curl, "--header", "Accept: application/vnd.github+json", url]
-    ))
+    api_prefix = f"https://api.github.com/repos/{repo}/"
+    if not url.startswith(api_prefix):
+        raise ValueError("Unexpected GitHub API URL")
+    command = [*curl, "--header", "Accept: application/vnd.github+json"]
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    config = None
+    if token:
+        if not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
+            raise ValueError("Invalid GitHub API token format")
+        # Keep the credential off the command line and do not follow redirects.
+        command.remove("--location")
+        command.extend(("--config", "-"))
+        header = json.dumps("Authorization: Bearer " + token)
+        config = f"header = {header}\n".encode()
+    return json.loads(subprocess.check_output([*command, url], input=config))
 
 def package(release):
     if release.get("draft"):

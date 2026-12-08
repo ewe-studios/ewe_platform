@@ -18,6 +18,9 @@ struct Attach {
     repo: Option<String>,
     #[arg(long, default_value = "dist")]
     dir: PathBuf,
+    /// Publish a stable sandbox release after verifying every uploaded asset.
+    #[arg(long)]
+    publish_sandbox: bool,
 }
 
 pub(super) fn register(set: &mut TaskSet) -> TaskResult {
@@ -29,9 +32,17 @@ pub(super) fn register(set: &mut TaskSet) -> TaskResult {
     set.expose("attach-binaries", &["attach-binaries"])
 }
 
-fn release_files(dir: &Path, tag: &str) -> Result<Vec<PathBuf>, TaskError> {
+fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<PathBuf>, TaskError> {
+    let sandbox = stable_sandbox_tag(tag);
     let slave_names = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
         .map(|target| format!("agent-sandbox-slave-{tag}-{target}"));
+    let hosts = [
+        "aarch64-apple-darwin",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc",
+        "x86_64-unknown-linux-gnu",
+    ]
+    .map(|target| format!("agent_sandbox-{tag}-{target}.tar.gz"));
     let mut archives = BTreeMap::<String, (Option<PathBuf>, Option<PathBuf>)>::new();
     for item in fs::read_dir(dir).map_err(TaskError::operation)? {
         let item = item.map_err(TaskError::operation)?;
@@ -50,7 +61,15 @@ fn release_files(dir: &Path, tag: &str) -> Result<Vec<PathBuf>, TaskError> {
         }
         let asset = name.strip_suffix(".sha256");
         let binary = asset.unwrap_or(&name);
-        if !binary.ends_with(".tar.gz") && !slave_names.iter().any(|slave| slave == binary) {
+        let matches_slave = sandbox && slave_names.iter().any(|slave| slave == binary);
+        let allowed = if publish_sandbox {
+            matches_slave
+                || hosts.iter().any(|host| host == binary)
+                || binary == "install-release.sh"
+        } else {
+            matches_slave || binary.ends_with(".tar.gz")
+        };
+        if !allowed {
             return Err(TaskError::operation(format!(
                 "Unexpected release asset {name}"
             )));
@@ -62,11 +81,24 @@ fn release_files(dir: &Path, tag: &str) -> Result<Vec<PathBuf>, TaskError> {
             entry.0 = Some(item.path());
         }
     }
-    if tag.starts_with("agent_sandbox-v") {
+    if sandbox {
         for slave in slave_names {
             if !archives.contains_key(&slave) {
                 return Err(TaskError::operation(format!(
                     "Missing release asset {slave}"
+                )));
+            }
+        }
+    }
+    if publish_sandbox {
+        for name in hosts
+            .iter()
+            .map(String::as_str)
+            .chain(["install-release.sh"])
+        {
+            if !archives.contains_key(name) {
+                return Err(TaskError::operation(format!(
+                    "Missing release asset {name}"
                 )));
             }
         }
@@ -155,7 +187,12 @@ async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
         .repo
         .or_else(|| host.text("GITHUB_REPOSITORY"))
         .ok_or_else(|| TaskError::operation("Missing release repository"))?;
-    let files = release_files(&host.root.join(args.dir), &args.tag)?;
+    if args.publish_sandbox && !stable_sandbox_tag(&args.tag) {
+        return Err(TaskError::operation(
+            "Expected a stable sandbox release tag",
+        ));
+    }
+    let files = release_files(&host.root.join(args.dir), &args.tag, args.publish_sandbox)?;
     if !present(&ctx, &repo, &args.tag).await? {
         let create = ProcessCommand::new("gh").args([
             "release",
@@ -177,18 +214,133 @@ async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
             }
         }
     }
-    ctx.exec(
-        ProcessCommand::new("gh")
-            .args([
-                "release",
-                "upload",
-                "--repo",
-                &repo,
-                "--clobber",
-                "--",
-                &args.tag,
-            ])
-            .args(files),
-    )
-    .await
+    if args.publish_sandbox {
+        return publish_sandbox(&ctx, &repo, &args.tag, &files).await;
+    }
+    ctx.exec(upload_command(&repo, &args.tag).args(files)).await
+}
+
+fn upload_command(repo: &str, tag: &str) -> ProcessCommand {
+    ProcessCommand::new("gh").args(["release", "upload", "--repo", repo, "--clobber", "--", tag])
+}
+
+fn stable_sandbox_tag(tag: &str) -> bool {
+    tag.strip_prefix("agent_sandbox-v").is_some_and(|version| {
+        let mut parts = version.split('.');
+        parts
+            .by_ref()
+            .take(3)
+            .filter(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+            .count()
+            == 3
+            && parts.next().is_none()
+    })
+}
+
+#[derive(Deserialize)]
+struct UploadedRelease {
+    #[serde(rename = "isDraft")]
+    draft: bool,
+    #[serde(rename = "isPrerelease")]
+    prerelease: bool,
+    assets: Vec<UploadedAsset>,
+}
+
+#[derive(Deserialize)]
+struct UploadedAsset {
+    name: String,
+    digest: Option<String>,
+    state: String,
+}
+
+async fn uploaded_release(
+    ctx: &TaskContext,
+    repo: &str,
+    tag: &str,
+) -> Result<UploadedRelease, TaskError> {
+    let command = ProcessCommand::new("gh").args([
+        "release",
+        "view",
+        "--repo",
+        repo,
+        "--json",
+        "isDraft,isPrerelease,assets",
+        "--",
+        tag,
+    ]);
+    serde_json::from_reader(BufReader::new(capture(ctx, command).await?))
+        .map_err(TaskError::operation)
+}
+
+impl UploadedRelease {
+    fn matches(&self, name: &str, digest: &str) -> bool {
+        self.assets.iter().any(|asset| {
+            asset.name == name
+                && asset.state == "uploaded"
+                && asset.digest.as_deref() == Some(digest)
+        })
+    }
+}
+
+async fn publish_sandbox(
+    ctx: &TaskContext,
+    repo: &str,
+    tag: &str,
+    files: &[PathBuf],
+) -> TaskResult {
+    let release = uploaded_release(ctx, repo, tag).await?;
+    let mut local = Vec::with_capacity(files.len());
+    let mut pending = Vec::new();
+    for file in files {
+        let name = file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| TaskError::operation("Invalid release filename"))?;
+        let digest = format!(
+            "sha256:{}",
+            crate::staging::sha256(file).map_err(TaskError::operation)?
+        );
+        if !release.matches(name, &digest) {
+            pending.push(file);
+        }
+        local.push((name, digest));
+    }
+    if release.draft {
+        if !pending.is_empty() {
+            ctx.exec(upload_command(repo, tag).args(pending)).await?;
+        }
+        let staged = uploaded_release(ctx, repo, tag).await?;
+        verify_uploads(&staged, &local)?;
+        ctx.exec(ProcessCommand::new("gh").args([
+            "release",
+            "edit",
+            "--repo",
+            repo,
+            "--draft=false",
+            "--prerelease=false",
+            "--latest=false",
+            "--",
+            tag,
+        ]))
+        .await?;
+    }
+    let public = uploaded_release(ctx, repo, tag).await?;
+    verify_uploads(&public, &local)?;
+    if public.draft || public.prerelease {
+        return Err(TaskError::operation(
+            "The sandbox release is not public and stable",
+        ));
+    }
+    Ok(())
+}
+
+fn verify_uploads(release: &UploadedRelease, local: &[(&str, String)]) -> TaskResult {
+    for (name, digest) in local {
+        if !release.matches(name, digest) {
+            return Err(TaskError::operation(format!(
+                "Published digest missing or different for {name}"
+            )));
+        }
+    }
+    Ok(())
 }

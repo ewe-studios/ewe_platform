@@ -224,6 +224,12 @@ The slave uses the shared startup parser, signal setup, and unpack child.
 It supports image build file operations and declared guest services.
 It exposes no host install, deployment, image, or kernel command.
 
+A stable sandbox tag points to a commit on master.
+Its draft release contains the four operator archives, two guest executables, and installer.
+Each file has a SHA-256 checksum.
+The release becomes public after GitHub reports the expected digest for every file.
+A retry keeps matching uploads and completes the missing files.
+
 ```gherkin
 Scenario: Inspect the operator package
   Given a released host archive on Linux, macOS, or Windows
@@ -237,4 +243,18 @@ Scenario: Use the standalone Linux slave
   Then the slave serves the guest protocol and runs a command
   And the slave exposes no host operator commands
   And the guest libraries support image ADD and declared services
+
+Scenario: Run a program with the packaged Firecracker operator
+  Given the released Linux operator and an empty project directory
+  When the operator builds the Kernelfile and Sandboxfile
+  And the operator starts Firecracker with those files
+  Then the guest reports the kernel release from the Kernelfile
+  And the program prints its expected output
+
+Scenario: Resume a sandbox release
+  Given the stable tag and release build files
+  When an asset upload fails
+  Then the release stays a draft
+  When a retry verifies all asset digests
+  Then the release becomes public
 ```
