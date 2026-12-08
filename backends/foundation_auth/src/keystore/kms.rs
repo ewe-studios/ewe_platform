@@ -413,7 +413,7 @@ async fn request_json(
         HttpVerb::Post => foundation_netio::PreparedRequestBuilder::post(url),
         HttpVerb::Put => foundation_netio::PreparedRequestBuilder::put(url),
     }
-    .map_err(|e| KeyStoreError::Storage(format!("KMS request URL: {e}")))?;
+    .map_err(|_| KeyStoreError::Storage("the KMS request URL is invalid".to_string()))?;
     let mut builder = builder;
     // AWS KMS signs the exact `Content-Type` value and needs
     // `application/x-amz-json-1.1`. Adding the default a second time sends two
@@ -437,22 +437,16 @@ async fn request_json(
     let response = http
         .send_async(builder.build())
         .await
-        .map_err(|e| KeyStoreError::Storage(format!("KMS request: {e}")))?;
+        .map_err(|_| KeyStoreError::Storage("the KMS request failed".to_string()))?;
     let status: usize = response.get_status().into();
-    if (200..=299).contains(&status) {
-        crate::shared::body::read_body_text(response.take_async_body())
-            .await
-            .map_err(KeyStoreError::Storage)
-    } else {
-        let text = crate::shared::body::read_error_text(
-            response.take_async_body(),
-            crate::shared::body::DEFAULT_MAX_ERROR_BODY,
-        )
-        .await;
-        Err(KeyStoreError::Storage(format!(
-            "the KMS answered HTTP {status}: {text}"
-        )))
+    if !(200..=299).contains(&status) {
+        return Err(KeyStoreError::Storage(format!(
+            "the KMS answered HTTP {status}"
+        )));
     }
+    crate::shared::body::read_body_text(response.take_async_body())
+        .await
+        .map_err(|_| KeyStoreError::Storage("cannot read the KMS response".to_string()))
 }
 
 /// `HashiCorp` Vault Transit.

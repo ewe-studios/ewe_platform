@@ -1,25 +1,18 @@
 ---
 feature: "Key Protection at Rest"
 description: "Deferred from feature 07 for the proof of concept: a KeyStore over foundation_db backends, keys that hosts make and store, private keys always encrypted at rest (KEK sources per platform, WebCrypto, envelope encryption with a remote KMS), passphrase-protected key files, and rotation by kid."
-status: "todo"
+status: "verified"
 priority: "low"
 depends_on: ["04-native-host-and-dst", "completed/81-foundation-auth/features/00-foundation-auth"]
 estimated_effort: "large"
 created: 2026-10-27
 last_updated: 2026-11-14
 author: "Main Agent"
-tasks:
-  completed: 0
-  uncompleted: 6
-  total: 6
-  completion_percentage: 0
 ---
 
 # Key Protection at Rest
 
-_Status: **todo**, the last feature of spec 83 (owner direction, 2026-10-27). Start it only after
-the agent-rpc proof of concept works end to end. Written in ASD-STE100
-Simplified Technical English (STE). Code and identifiers stay as they are._
+_Status: **verified**. The checks in section 7 cover the five acceptance items._
 
 **Abbreviations in this file.** key encryption key (KEK); key management service (KMS);
 Certificate Authority (CA); proof of concept (POC); identifier (ID); AeroSpace and Defence
@@ -36,8 +29,7 @@ So spec 81 feature 00 now loads keys in the simplest way: the operator makes eac
 `openssl`, and the host loads it from a file, an environment variable or a Worker secret
 ([auth.md](../../../completed/81-foundation-auth/features/00-foundation-auth/auth.md) section 4, decision 11 in
 [agent-rpc-architecture.md](../../agent-rpc-architecture.md)). Everything else about keys moved here.
-The design is complete. It waits until the POC works end to end. It was spec 80 feature 00; the owner
-moved it to the end of the list when feature 07 was split into separate features.
+This design follows the POC. The owner moved it from spec 80 feature 00 when feature 07 split.
 
 ## 2. Where to read
 
@@ -98,3 +90,14 @@ Docker is absent.
 - `ai_agentrpc keys migrate` and `ai_agentrpc keys rotate` work against a legacy state directory.
 - The Vault Transit test passes when Docker is present.
 - The `Debug` output and the error text of every key type hold no key bytes.
+
+
+## 7. Verification evidence
+
+| Acceptance item | Evidence |
+|---|---|
+| Sealer contract | The native contract suite passed for the key encryption key, passphrase, and envelope sealers. The envelope tests use a fake service. The browser test verifies sealing, opening, and refusal to export the key. [Browser test result](../../../92-sandbox-and-agent-rpc-closure/progress.md#feature-00-tasks-t5-and-t6-vault-transit-and-webcrypto-2026-11-28) |
+| Sealed records | The Linux store contract passed and refuses clear-text records. The native migration test verifies that a legacy client still connects with the migrated key. [Linux migration run](https://github.com/ewe-studios/ewe_platform/actions/runs/47844456122/job/146720745440) |
+| Migration and rotation commands | The process test rotates a key after migration and restarts the host. It checks the active and previous credentials and expiry. [Linux rotation run](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) |
+| Vault Transit in Docker | The sandbox job starts Vault in Docker and checks the named test result. The test passed with no skip. [Vault Transit job](https://github.com/ewe-studios/ewe_platform/actions/runs/48046258650/job/147408105545#step:8:1) |
+| Key debug and error output | The Linux tests verify key, signer, and sealer output. Two regressions fail before the fix and pass after it. [Redaction and contract job](https://github.com/ewe-studios/ewe_platform/actions/runs/48108496341/job/147626698718) [Issue 1681](https://github.com/ewe-studios/ewe_platform/issues/1681) [Issue 1680](https://github.com/ewe-studios/ewe_platform/issues/1680) |

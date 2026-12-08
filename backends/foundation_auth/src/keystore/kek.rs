@@ -63,11 +63,21 @@ pub trait KekSource: Send + Sync + 'static {
 
 /// A fixed 32-byte KEK for a test or a deterministic simulation run.
 #[cfg(feature = "testing")]
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct FixedKek {
     /// The KEK ID.
     pub kek_id: String,
     key: [u8; 32],
+}
+
+#[cfg(feature = "testing")]
+impl std::fmt::Debug for FixedKek {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FixedKek")
+            .field("kek_id", &self.kek_id)
+            .finish_non_exhaustive()
+    }
 }
 
 #[cfg(feature = "testing")]
