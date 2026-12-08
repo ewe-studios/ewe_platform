@@ -1532,6 +1532,10 @@ The first macOS job is cancelled before it starts. The retry checks the signed p
 
 The Linux slave fixture now supplies the native environment and lets the slave start one executor pool.
 The hosted Cloudflare stream cap test passes against a real Linux slave.
-The complete sandbox suite must still pass on the integration pull request.
+The Linux sandbox and Cloudflare suites pass on the integration pull request.
 [Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
 [Hosted stream cap test](https://github.com/ewe-studios/ewe_platform/actions/runs/48158592357/job/147804657723)
+[Linux sandbox suite](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147817359315)
+[Cloudflare suite](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147817358587)
+The direct Firecracker demo boots from the downloaded integration artifacts.
+[Downloaded artifact boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147837016146)

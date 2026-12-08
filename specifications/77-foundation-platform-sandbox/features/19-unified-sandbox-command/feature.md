@@ -18,11 +18,11 @@ The new operator name and named host workflows go through draft pull request #16
 
 | Requirement | State |
 | --- | --- |
-| One host dispatcher and guest startup | The hosted Linux slave starts and passes the stream cap test. The full sandbox suite remains open. |
+| One host dispatcher and guest startup | The hosted Linux sandbox and Cloudflare suites pass with the repaired slave fixture. |
 | Public typed operations | The inventory below identifies the remaining operation gaps. |
 | Platform packages | All four host packages pass the integrated check. |
 | Stable installer and shell setup | Release v0.0.8 passes the recorded installer checks. |
-| Direct Firecracker command | The project site shows the command from release v0.0.8. Repeat the command against the next release. |
+| Direct Firecracker command | The site shows the v0.0.8 command. The current integration artifacts also boot with the direct command. |
 | Driver diagnostics | Keep the guide compatible with the current release. Verify the new selectors before publication. |
 
 ## Glossary
