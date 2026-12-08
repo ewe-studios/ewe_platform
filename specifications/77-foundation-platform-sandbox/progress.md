@@ -1065,6 +1065,28 @@ The separate deployed check proves the stream deadline and guest process removal
 
 The owner approves [feature 20](features/20-kernelfile-builder/feature.md). Implementation and the two-guest boot check remain open.
 
+## December 8, 2026. Cloudflare control plane deployment
+
+[Feature 22](features/22-deploy-cloudflare/feature.md) connects the native command to the typed Rust deployment and Docker Engine client.
+The Linux AMD64 guest image builds from the demo Dockerfile.
+The configured account permits reads of the Worker subdomain and issues temporary registry credentials.
+The first authorized preview pushed the guest image and uploaded the Worker.
+The Containers application response used nested health counts, which the old type rejected.
+The cleanup check confirms that the preview Worker, application, and image are absent.
+A later preview lists with the correct token and rejects a different token.
+The first create exits while the application has five placements in scheduling.
+After a healthy placement appears, create reaches slave readiness, exec returns the expected text, and stop succeeds.
+The second deployment reaches the traffic switch, where the older response type requires an absent timestamp.
+Candidate `fdef8f13d8d0169fa696bd4d134563960de51e71` passes the live Rust deployment and repeat deployment.
+The test checks one Worker and one application, then confirms removal of the Worker, application, and registry image.
+The optional diagnostic reports a `/dev/kvm` character device and `can_control=false`.
+The test leaves the persistent interactive demo in place.
+The [hosted Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47974556376) passes the provider and command tests.
+The local macOS all-targets check and three focused tests pass.
+The Linux slave feature graph excludes the deployment provider.
+[Issue #1634](https://github.com/ewe-studios/ewe_platform/issues/1634) tracks the intermittent response framing failure in other live runs.
+[Provider repair issue](https://github.com/ewe-studios/ewe_platform/issues/1630)
+
 ## Feature 21 create execution targets
 
 The create command accepts Firecracker, libkrun, Docker, nested, and Cloudflare container targets.

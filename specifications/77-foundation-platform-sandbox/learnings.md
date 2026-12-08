@@ -2289,6 +2289,28 @@ Its runner reports the local container routing and state retention limits separa
 
 The Sandboxfile kernel instruction selects a kernel by name. The Firecracker example separately verifies and compiles the Linux source.
 
+## December 8, 2026. Cloudflare control plane deployment
+
+The public Containers application list succeeds on `/containers/applications`.
+The vendored `/containers` path returns HTTP 404.
+Its current wire format nests the image under `configuration`.
+The registry credential request also needs the account identifier in the path.
+A first Worker upload creates the Durable Object namespace before the application can bind to it.
+Version metadata carries secret bindings so a script-wide secret write does not modify the active Worker.
+The live application reports its counts in `health.instances`.
+The generated response now models that structure.
+Cloudflare can list a new application while its placements still schedule.
+An immediate create can exit before the slave starts.
+The command waits for a healthy placement before it prints the create command.
+The traffic-switch response can omit fields present in deployment details.
+The generated create response requires the deployment identifier.
+The stream transport uses chunked transfer. The API fixtures decode the chunks before they check the multipart fields.
+The live isolated container has a `/dev/kvm` node. The slave reports `can_control=false`.
+The Worker starts the released slave without the nested control flag.
+The device check confirms its node type. It does not establish that a guest can open or use the device.
+The [framing failure](https://github.com/ewe-studios/ewe_platform/issues/1634) also occurs on a second exec after a successful first exec.
+[Provider repair issue](https://github.com/ewe-studios/ewe_platform/issues/1630)
+
 ## December 8, 2026. Named kernel build and selection
 
 The image manifest already carries a kernel name and preserves an explicit kernel path.
