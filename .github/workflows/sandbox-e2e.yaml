@@ -639,7 +639,7 @@ jobs:
         id: guest-image
         run: |
           bundle="$RUNNER_TEMP/agent-demo/firecracker"
-          export AGENT_SANDBOX="$bundle/agent_sandbox-linux"
+          export AGENT_SANDBOX="$bundle/host/agent_sandbox"
           export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/agent-demo-cache"
           export EWE_SANDBOX_SLAVE="$bundle/agent_sandbox-x86_64"
           "$AGENT_SANDBOX" install --driver firecracker
@@ -651,7 +651,7 @@ jobs:
       - name: Boot and check two Firecracker agent services
         run: |
           bundle="$RUNNER_TEMP/agent-demo/firecracker"
-          export AGENT_SANDBOX="$bundle/agent_sandbox-linux"
+          export AGENT_SANDBOX="$bundle/host/agent_sandbox"
           export EWE_SANDBOX_CACHE_DIR="$RUNNER_TEMP/agent-demo-cache"
           examples/sandbox-agent-demo/run.sh firecracker "$bundle"
 
@@ -663,7 +663,7 @@ jobs:
             --mount "type=bind,source=$bundle,target=/bundle,readonly" \
             --mount "type=bind,source=$PWD/examples/sandbox-agent-demo,target=/demo,readonly" \
             --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
-            --env AGENT_SANDBOX=/bundle/agent_sandbox-linux \
+            --env AGENT_SANDBOX=/bundle/host/agent_sandbox \
             registry.fedoraproject.org/fedora:44 bash -s <<'RUN'
           set -euo pipefail
           dnf -y install libkrun e2fsprogs perl-Digest-SHA python3

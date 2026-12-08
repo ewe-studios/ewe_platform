@@ -24,7 +24,8 @@ cargo build --locked --profile uat -p foundation_sandbox --no-default-features \
     --features installer,images,firecracker --bin agent_sandbox
 target=$(cargo metadata --locked --no-deps --format-version 1 |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-install -m 0755 "$target/uat/agent_sandbox" "$out/agent_sandbox-linux"
+mkdir -p "$out/host"
+install -m 0755 "$target/uat/agent_sandbox" "$out/host/agent_sandbox"
 if [[ -e "$out/$output" ]]; then
     echo "The export directory already exists: $out/$output" >&2
     exit 1
@@ -34,7 +35,7 @@ trap 'rm -rf -- "$recipe"' EXIT
 cp "$demo/kernels/$driver/"{Kernelfile,demo.config} "$recipe/"
 (
     cd "$recipe"
-    "$out/agent_sandbox-linux" kernel build "--$output"
+    "$out/host/agent_sandbox" kernel build "--$output"
 )
 (
     cd "$recipe/builds/$output"
