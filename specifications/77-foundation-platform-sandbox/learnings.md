@@ -2333,3 +2333,10 @@ The signed libkrun runner can start an ext4 guest with host networking.
 The full image builder checks the host again before it starts its fill sandbox.
 On this Mac, that check can exceed the shared deadline while the direct library probe succeeds.
 [Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624)
+
+### 2026-12-08 · Package audit
+
+The Cloudflare examples are standalone workspaces. Their feature checks use the same profile as their main build.
+The Firecracker network role needs its private helpers only when the command-line interface is enabled.
+The deployment platform build compiles the sandbox command and detects its declaration errors.
+The proxy health test keeps the router alive while it reads the backend state.

@@ -1074,3 +1074,15 @@ The Apple Silicon ext4 guest also receives an HTTP 200 response from the host lo
 The full image build still has no passing result. Its latest runs time out during the host probe.
 The Linux image job remains queued. The native child checks above pass.
 [Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)
+
+### 2026-12-08 · Operator guide package audit
+
+The guide branch restores the complete create argument declaration.
+It also corrects the example build profile, the proxy test borrow, and sandbox feature checks.
+The exact guide revision passes the local formatting check. Its hosted package audit is pending.
+[Initial audit](https://github.com/ewe-studios/ewe_platform/actions/runs/47905352403) · [Follow-up audit](https://github.com/ewe-studios/ewe_platform/actions/runs/47965106635)
+
+The resumed Apple Silicon builder passes its first two libkrun probes and commits the Alpine base image.
+The test stops during a four-gibibyte working disk copy so package verification can use the disk.
+The production probe deadline stays the same. The temporary working copy is removed.
+[Apple Silicon issue](https://github.com/ewe-studios/ewe_platform/issues/1624)
