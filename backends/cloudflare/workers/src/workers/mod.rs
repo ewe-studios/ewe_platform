@@ -649,6 +649,13 @@ pub struct CcAccountRegistryToken {
     pub username: String,
 }
 
+/// `CcApplicationHealth` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcApplicationHealth {
+    /// `instances` property.
+    pub instances: Option<CcApplicationHealthInstances>,
+}
+
 /// `CcApplicationHealthInstances` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CcApplicationHealthInstances {
@@ -656,6 +663,16 @@ pub struct CcApplicationHealthInstances {
     pub active: i64,
     /// `assigned` property.
     pub assigned: i64,
+    /// `failed` property.
+    pub failed: Option<i64>,
+    /// `healthy` property.
+    pub healthy: Option<i64>,
+    /// `scheduling` property.
+    pub scheduling: Option<i64>,
+    /// `starting` property.
+    pub starting: Option<i64>,
+    /// `stopped` property.
+    pub stopped: Option<i64>,
 }
 
 /// `CcApplicationID` type.
@@ -756,7 +773,7 @@ pub struct CcPublicApplication {
     /// `durable_objects` property.
     pub durable_objects: Option<CcDurableObjectsConfigurationNamespaceId>,
     /// `health` property.
-    pub health: Option<CcApplicationHealthInstances>,
+    pub health: Option<CcApplicationHealth>,
     /// `id` property.
     pub id: String,
     /// `max_instances` property.

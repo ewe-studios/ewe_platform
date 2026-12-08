@@ -201,6 +201,9 @@
             },
             "durable_objects": {
               "$ref": "#/components/schemas/cc_DurableObjectsConfigurationNamespaceId"
+            },
+            "health": {
+              "$ref": "#/components/schemas/cc_ApplicationHealth"
             }
           },
           "required": [
@@ -209,6 +212,37 @@
             "created_at",
             "updated_at",
             "version"
+          ]
+        },
+        "cc_ApplicationHealth": {
+          "type": "object",
+          "properties": {
+            "instances": {
+              "$ref": "#/components/schemas/cc_ApplicationHealthInstances"
+            }
+          }
+        },
+        "cc_ApplicationHealthInstances": {
+          "properties": {
+            "healthy": {
+              "type": "integer"
+            },
+            "stopped": {
+              "type": "integer"
+            },
+            "failed": {
+              "type": "integer"
+            },
+            "starting": {
+              "type": "integer"
+            },
+            "scheduling": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "active",
+            "assigned"
           ]
         }
       }

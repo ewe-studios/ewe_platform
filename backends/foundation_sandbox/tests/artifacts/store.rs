@@ -179,3 +179,27 @@ fn guest_arch_has_a_manifest_everywhere() {
         assert_eq!(kernel.kind, ArtifactKind::File);
     }
 }
+
+#[test]
+fn default_kernel_name_uses_the_pinned_cache_entry() {
+    use foundation_sandbox::native::artifacts::{firecracker_kernel, FILE_PAYLOAD, READY_MARKER};
+
+    let arch = GuestArch::host();
+    let pinned = firecracker_kernel(arch);
+    let (store, _directory) = default_store("default-kernel-alias");
+    let entry = store
+        .cache_dir()
+        .join(pinned.kind.dir_name())
+        .join(&pinned.sha256[..16]);
+    std::fs::create_dir_all(&entry).expect("pinned cache directory");
+    let kernel = entry.join(FILE_PAYLOAD);
+    std::fs::write(&kernel, "fixture payload").expect("pinned payload fixture");
+    std::fs::write(entry.join(READY_MARKER), b"").expect("ready marker");
+
+    let selected = support::block_on(store.firecracker_kernel_named("default", arch))
+        .expect("default selects the pinned kernel");
+    assert_eq!(selected, kernel);
+    let named = support::block_on(store.firecracker_kernel_named(pinned.name, arch))
+        .expect("explicit pin selects the same kernel");
+    assert_eq!(named, selected);
+}

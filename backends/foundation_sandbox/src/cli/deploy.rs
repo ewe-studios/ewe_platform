@@ -92,9 +92,9 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
     let worker_main = worker_main
         .canonicalize()
         .map_err(|_| input("cannot open the Worker entry module"))?;
-    let limits = SandboxLimits::default();
+    let limits = SandboxLimits::default().for_cloudflare();
     let http = HttpClientBuilder::new()
-        .read_timeout(limits.rpc_timeout)
+        .read_timeout(limits.boot_timeout)
         .build();
     let engine = DockerClient::connect_with_defaults()
         .map_err(|_| input("cannot connect to Docker Engine"))?;

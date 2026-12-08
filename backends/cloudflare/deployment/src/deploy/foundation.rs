@@ -42,9 +42,17 @@ impl FoundationCloudflareDeployer {
         let secrets = require(host.secrets.clone(), "secrets")?;
 
         // Step 2: build the Worker, or use the wasm module that the plan names.
-        if !plan.worker.main.is_file() {
-            let commands = require(host.commands.clone(), "commands")?;
-            build_worker(&*commands, &plan.worker).await?;
+        if let Some(commands) = &host.commands {
+            build_worker(&**commands, &plan.worker).await?;
+        } else if !plan.worker.main.is_file() {
+            return Err(DeployError::Build {
+                step: "worker module".to_string(),
+                code: None,
+                message: format!(
+                    "the Worker entry module {} is absent",
+                    plan.worker.main.display()
+                ),
+            });
         }
 
         // Step 3: build and push each container image.

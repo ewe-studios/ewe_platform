@@ -91,15 +91,30 @@ build_guest_artifacts() {
     debugfs -R 'cat /opt/firecracker-demo/server.py' "$out/rootfs.ext4" | cmp - "$demo_dir/server.py"
     printf 'The ext4 image contains the Python binary, certificate bundle, and service source.\n'
 
-    "$demo_dir/kernel/build.sh" "$out"
+    if [[ ${EWE_DEMO_NAMED_KERNEL:-0} == 1 ]]; then
+        bash "$demo_dir/kernel/build-named.sh" "$out/agent_sandbox" "$out/cache" "$work/kernel-recipe"
+        base_store="$out/cache/images/store/$image_key"
+        mkdir -p -- "$base_store"
+        mv -- "$out/rootfs.ext4" "$base_store/rootfs.ext4"
+        sudo cp -- "$cache/images/store/$image_key/manifest.json" "$base_store/manifest.json"
+        sudo chown "$(id -u):$(id -g)" "$base_store/manifest.json"
+        printf '%s\n' "$image_key" > "$out/named-base-key"
+    else
+        "$demo_dir/kernel/build.sh" "$out"
+    fi
 }
 
 if [[ -n "${EWE_DEMO_REUSE_GUESTS:-}" ]]; then
     prior=$(cd -- "$EWE_DEMO_REUSE_GUESTS" && pwd)
     (cd -- "$prior" && sha256sum --strict --check SHA256SUMS)
-    for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do
-        cp --sparse=always -- "$prior/$file" "$out/$file"
-    done
+    if [[ -f "$prior/named-base-key" ]]; then
+        cp -R --sparse=always -- "$prior/cache" "$out/cache"
+        cp -- "$prior/named-base-key" "$out/named-base-key"
+    else
+        for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do
+            cp --sparse=always -- "$prior/$file" "$out/$file"
+        done
+    fi
     printf 'Reused the verified guest image and kernel. The current host command will use those files.\n'
 else
     build_guest_artifacts
@@ -107,6 +122,11 @@ fi
 
 (
     cd -- "$out"
-    sha256sum "${programs[@]}" rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
+    if [[ -f named-base-key ]]; then
+        sha256sum "${programs[@]}" named-base-key > SHA256SUMS
+        find cache -type f -print0 | sort -z | xargs -0 sha256sum >> SHA256SUMS
+    else
+        sha256sum "${programs[@]}" rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
+    fi
     sha256sum --strict --check SHA256SUMS
 )

@@ -253,13 +253,18 @@ impl Download {
     /// # Errors
     /// [`SandboxError::ArtifactHashMismatch`] when the hash differs, and
     /// [`SandboxError::Io`] when the writer cannot flush.
-    pub fn finish(mut self) -> SandboxResult<()> {
+    pub fn finish(self) -> SandboxResult<()> {
+        self.finish_digest().map(|_| ())
+    }
+
+    /// Checks a known digest or returns the digest for a first-use input.
+    pub(super) fn finish_digest(mut self) -> SandboxResult<String> {
         self.writer.flush().map_err(|error| SandboxError::Io {
             op: "download".to_string(),
             message: error.to_string(),
         })?;
         let actual = hex(&self.hasher.clone().finalize());
-        if actual != self.expected {
+        if !self.expected.is_empty() && actual != self.expected {
             return Err(SandboxError::ArtifactHashMismatch {
                 expected: self.expected.clone(),
                 actual,
@@ -267,7 +272,7 @@ impl Download {
             .into());
         }
         // The drop of `self` closes the writer.
-        Ok(())
+        Ok(actual)
     }
 }
 

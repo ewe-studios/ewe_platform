@@ -183,7 +183,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
                 Some(self.auth()),
             )
             .await
-            .map_err(api_error)?;
+            .map_err(|error| operation_error("list container applications", error))?;
             let existing = list
                 .body
                 .result
@@ -216,7 +216,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
                     Some(self.auth()),
                 )
                 .await
-                .map_err(api_error)?;
+                .map_err(|error| operation_error("update the container application", error))?;
             } else {
                 public_create_application_request(
                     self.http.clone(),
@@ -238,7 +238,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
                     Some(self.auth()),
                 )
                 .await
-                .map_err(api_error)?;
+                .map_err(|error| operation_error("create the container application", error))?;
             }
             Ok(())
         })
@@ -702,6 +702,17 @@ fn stage_error(stage: &str, error: ApiError) -> DeployError {
     DeployError::Api {
         status,
         message: stage.to_string(),
+    }
+}
+
+/// Add an operation name where the response can have public configuration details.
+fn operation_error(operation: &str, error: ApiError) -> DeployError {
+    match api_error(error) {
+        DeployError::Api { status, message } => DeployError::Api {
+            status,
+            message: format!("{operation}: {message}"),
+        },
+        error => error,
     }
 }
 

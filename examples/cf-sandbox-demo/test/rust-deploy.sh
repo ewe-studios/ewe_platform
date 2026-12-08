@@ -58,6 +58,7 @@ deploy() {
         --guest-image "$EWE_DEMO_GUEST_IMAGE" --token-file "$scratch/token"
 }
 
+started=1
 bad_credential="sandbox-test-invalid-deployment-credential"
 if CLOUDFLARE_API_TOKEN="$bad_credential" deploy >"$scratch/bad-deploy.out" 2>&1; then
     echo "Cloudflare accepted an incorrect deployment credential." >&2
@@ -69,7 +70,6 @@ if grep -Fq "$bad_credential" "$scratch/bad-deploy.out"; then
     exit 1
 fi
 
-started=1
 deploy | tee "$scratch/deploy.out"
 url="$(awk '/^Address / { print $2 }' "$scratch/deploy.out")"
 [[ "$url" = https://"$name".*.workers.dev ]]
@@ -90,9 +90,9 @@ actual="$("$sandbox" exec "$id" "${connect[@]}" -- printf '%s' cloudflare-guest-
 if [[ "${EWE_DEMO_PROBE_KVM:-0}" = 1 ]]; then
 kvm="$("$sandbox" exec "$id" "${connect[@]}" -- /bin/sh -c '
     if [ -c /dev/kvm ]; then
-        printf "%s" "/dev/kvm is present"
+        printf "%s" "/dev/kvm character device is present"
     else
-        printf "%s" "/dev/kvm is absent"
+        printf "%s" "/dev/kvm character device is absent"
     fi
 ')"
 python3 - "$url" "$id" "$scratch/token" "$kvm" <<'PYPROBE'
@@ -119,7 +119,7 @@ if info.get("id") != sandbox or not isinstance(info.get("slave"), dict):
 can_control = info["slave"].get("can_control")
 if not isinstance(can_control, bool):
     raise SystemExit("The slave response omitted can_control.")
-if kvm == "/dev/kvm is absent" and can_control:
+if kvm == "/dev/kvm character device is absent" and can_control:
     raise SystemExit("The slave reported control capability without /dev/kvm.")
 print(f"Preview sandbox {sandbox}. {kvm}. The slave reports can_control={str(can_control).lower()}.")
 PYPROBE

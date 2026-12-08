@@ -1,7 +1,7 @@
 //! The generated container application create and update calls (#911), and the
 //! generated Worker version upload through `GeneratedCloudflareApi`.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Write;
 use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 
@@ -13,66 +13,9 @@ use foundation_deployment_cloudflare::{
 };
 use foundation_netio::HttpClientBuilder;
 
-/// Reads the request head and decodes the complete HTTP body.
-fn read_request(stream: &mut std::net::TcpStream) -> Vec<u8> {
-    let mut reader = BufReader::new(stream);
-    let mut head = Vec::new();
-    let mut line = String::new();
-    let mut length = 0;
-    let mut chunked = false;
-    loop {
-        line.clear();
-        assert_ne!(
-            reader.read_line(&mut line).expect("the request head reads"),
-            0
-        );
-        head.extend_from_slice(line.as_bytes());
-        if line == "\r\n" {
-            break;
-        }
-        let lower = line.to_ascii_lowercase();
-        if let Some(value) = lower.strip_prefix("content-length:") {
-            length = value.trim().parse().expect("the content length");
-        }
-        if let Some(value) = lower.strip_prefix("transfer-encoding:") {
-            chunked = value.trim() == "chunked";
-        }
-    }
-    if chunked {
-        loop {
-            line.clear();
-            assert_ne!(
-                reader.read_line(&mut line).expect("the chunk size reads"),
-                0
-            );
-            let size = usize::from_str_radix(line.trim(), 16).expect("the chunk size");
-            if size == 0 {
-                assert_eq!(
-                    reader
-                        .read_line(&mut String::new())
-                        .expect("the trailer ends"),
-                    2
-                );
-                break;
-            }
-            read_body(&mut reader, &mut head, size);
-            let mut separator = [0; 2];
-            reader.read_exact(&mut separator).expect("the chunk ends");
-            assert_eq!(&separator, b"\r\n");
-        }
-    } else {
-        read_body(&mut reader, &mut head, length);
-    }
-    head
-}
+mod http_fixture;
 
-fn read_body(reader: &mut impl Read, data: &mut Vec<u8>, size: usize) {
-    let start = data.len();
-    data.resize(start + size, 0);
-    reader
-        .read_exact(&mut data[start..])
-        .expect("the request body reads");
-}
+use http_fixture::read_request;
 
 /// A server that answers `responses` in order and returns every request.
 fn mock_server(
@@ -108,7 +51,7 @@ fn envelope(result: &str) -> String {
 /// The full JSON of one container application.
 fn application(name: &str, image: &str) -> String {
     format!(
-        r#"{{"created_at":"2026-01-01T00:00:00Z","health":{{"active":0,"assigned":0}},"id":"app-1","configuration":{{"image":"{image}","instance_type":"lite"}},"durable_objects":{{"namespace_id":"namespace-1"}},"max_instances":10,"name":"{name}","updated_at":"2026-01-01T00:00:00Z","version":1}}"#
+        r#"{{"created_at":"2026-01-01T00:00:00Z","health":{{"errors":[],"instances":{{"active":0,"assigned":0,"healthy":0,"stopped":0,"failed":0,"starting":0,"scheduling":0}}}},"id":"app-1","configuration":{{"image":"{image}","instance_type":"lite"}},"durable_objects":{{"namespace_id":"namespace-1"}},"max_instances":10,"name":"{name}","updated_at":"2026-01-01T00:00:00Z","version":1}}"#
     )
 }
 

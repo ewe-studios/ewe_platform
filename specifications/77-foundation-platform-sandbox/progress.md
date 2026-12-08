@@ -1153,3 +1153,13 @@ It includes Linux x86-64, Linux arm64, macOS arm64, and Windows x86-64 packages.
 Each archive passes the host package check and the separate checksum and executable architecture checks.
 The [public installer check](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) passes on all four hosts.
 The [Linux sample](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943/job/147141495207) boots a guest with the released command and prints `Hello from a Firecracker guest.`
+
+## December 8, 2026. Named kernel guest boot
+
+The hosted Linux job builds the checked Linux 6.1.155 kernel.
+The job verifies the packet socket and packet diagnostic configuration.
+It rejects a wrong source checksum, a conflicting lock, and a missing required kernel setting.
+Two Firecracker guests select the same checked image kernel by name.
+Both guests report Linux 6.1.155 and return distinct replies.
+The second service responds after the first guest stops.
+[Hosted build and boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)

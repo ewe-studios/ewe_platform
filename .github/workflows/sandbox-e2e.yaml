@@ -496,6 +496,8 @@ jobs:
           cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod cli:: -- --nocapture
           cargo test --locked -p foundation_sandbox --profile uat \
+            --features "cli images testing" --test mod artifacts::kernelfile:: -- --nocapture
+          cargo test --locked -p foundation_sandbox --profile uat \
             --features "cli images testing" --test mod serve::cli_exec_leaves_existing_sandbox_running -- --nocapture
 
       - name: Check the earlier build run
@@ -523,6 +525,7 @@ jobs:
 
       - name: Build kernel and Python guest image
         env:
+          EWE_DEMO_NAMED_KERNEL: "1"
           EWE_DEMO_REUSE_GUESTS: ${{ inputs.demo_reuse_run != '' && format('{0}/firecracker-demo-prior', runner.temp) || '' }}
         run: examples/firecracker-sandbox-demo/build.sh --source "$RUNNER_TEMP/firecracker-demo-built"
 
