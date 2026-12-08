@@ -56,7 +56,7 @@ fn configure_firecracker_release() {
     let minimum = firecracker_pin("min_firecracker_version");
     println!("cargo:rustc-env=FOUNDATION_SANDBOX_MIN_FIRECRACKER_VERSION={minimum}");
 
-    #[cfg(feature = "installer")]
+    #[cfg(feature = "installer-runtime")]
     for key in [
         "firecracker_version",
         "firecracker_x86_64_sha256",
