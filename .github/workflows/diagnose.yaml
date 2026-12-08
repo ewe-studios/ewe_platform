@@ -130,6 +130,13 @@ jobs:
           export EWE_SANDBOX_CACHE_DIR="$proof/cache"
           export EWE_SANDBOX_STATE_DIR="$proof/state"
           operator="$PWD/target/debug/agent_sandbox"
+          guest_target=x86_64-unknown-linux-musl
+          rustup target add --toolchain "$RUSTUP_TOOLCHAIN" "$guest_target"
+          RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+            cargo build --locked -p foundation_sandbox --profile agent \
+              --target "$guest_target" --no-default-features --features 'cli guest-services' --bin agent_sandbox
+          export EWE_SANDBOX_SLAVE="$PWD/target/$guest_target/agent/agent_sandbox"
+          python3 ci/verify_sandbox_guest.py x86_64 "$EWE_SANDBOX_SLAVE"
           timeout 120 "$operator" install --driver firecracker
           reply=$(timeout 120 "$operator" run --driver firecracker -- /bin/echo 'Hello from a Firecracker guest.' </dev/null)
           test "$reply" = 'Hello from a Firecracker guest.'
