@@ -156,7 +156,10 @@ impl Demo {
         let destroyed = client
             .destroy_instance(
                 rpc(),
-                Request::new(DestroyInstanceRequest { name: instance }),
+                Request::new(DestroyInstanceRequest {
+                    name: instance,
+                    ..Default::default()
+                }),
             )
             .await;
         match (answer, destroyed) {
