@@ -1329,3 +1329,34 @@ Each driver boots two guests with independent writes. Both agents stream two
 text events and a final result. The surviving agent repeats its reply after
 the other guest stops. Both run directories are removed and the disk digest
 stays unchanged. The model replies come from the local test fixture.
+
+## Durable Object placement, native boundaries, and installer build tools
+
+- Feature 23 accepts the optional `durable_object_location_hint` in a deployment definition.
+  File and database registry tests cover an explicit hint and its absence.
+  The location parser accepts the documented values and rejects unknown values.
+  Linux and macOS pass these tests. The Worker builds for WebAssembly.
+  [Exact placement checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48019978125)
+- A generated deployment task changes a hint from `apac-ne` to `apac-se`.
+  Cloudflare Worker settings confirm the new text binding before guest creation.
+  A hinted guest and an unhinted guest both reach slave readiness.
+  Redeploying the hinted Worker preserves the other Worker record and guest execution.
+  The command rejects an unknown hint and clears the saved hint on request.
+  Both Workers, container applications, and registry images are absent after cleanup.
+- The generated project task uses the shared native task entry.
+  The guest entry reads the bounded manifest and passes its bytes for parsing.
+  Both blocking boundary scans, three guest service tests, and generated task help pass.
+  [Issue #1657](https://github.com/ewe-studios/ewe_platform/issues/1657)
+  [Exact boundary checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48020602108)
+- Feature 19 renames the installer setting to `--build-tools`.
+  The compiled command describes AMD64 Ubuntu Firecracker build tools.
+  It rejects the former flag and the libkrun driver combination.
+  Nine installer tests and the command help test pass on Linux.
+  [Exact installer checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48021352298)
+- The interactive demo also applies the `apac-se` binding.
+  Its live preview creates a guest, runs a command, and stops the guest.
+  Cleanup confirms its Worker, container application, and registry image are absent.
+- Integrated source `e25e51eb2d950af743e60cf1ae61c57291677434` passes the placement, boundary, and installer checks.
+  Its native task also creates a hinted guest and runs a command in a live preview.
+  Cleanup confirms the preview resources are absent.
+  [Exact integration checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48022428485)

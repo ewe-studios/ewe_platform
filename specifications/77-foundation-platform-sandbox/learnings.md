@@ -2517,3 +2517,18 @@ Each driver boots its explicit kernel and reads the marker from the same disk.
 Independent guest writes and the unchanged export digest confirm disk isolation.
 The [hosted job logs](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
 record both boot checks, the streamed replies, and cleanup.
+
+## Durable Object placement and native entry points
+
+- Cloudflare considers a placement hint when the sandbox object name first resolves.
+  Later requests use the same name and reach the same object.
+  Cloudflare selects container placement separately. This test measures no physical location.
+  [Cloudflare placement behavior](https://developers.cloudflare.com/durable-objects/reference/data-location/)
+- The task library already drives native asynchronous tasks and flushes output.
+  The generated project launcher calls that entry point directly.
+  The guest service parser receives bytes from the bounded read at guest startup.
+- The disposable preview credential expired between guest stop and provider cleanup.
+  A refreshed credential removed the two named deployments.
+  Cleanup confirmed each Worker, container application, and registry image was absent.
+- The macOS installer feature combination reports an unused host import.
+  [Issue #1660](https://github.com/ewe-studios/ewe_platform/issues/1660)

@@ -129,7 +129,7 @@ Scenario: Two callers update the same revision
 
 ## Deployment setting for sandbox Durable Object placement
 
-Status: owner-approved for implementation.
+Status: owner-approved and verified on Linux, macOS, and Cloudflare.
 
 A project can request a region for each new sandbox Durable Object.
 Cloudflare considers the hint on the first lookup. Cloudflare selects the container location separately.
