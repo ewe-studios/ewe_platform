@@ -10,7 +10,7 @@ checks: [01-feature-map]
 
 ## Outcome
 
-The coordinator can compare which desktop platforms and features each rendering path supports.
+The coordinator can see which desktop platforms and features direct use of Zed’s Rust user interface framework (GPUI) supports.
 The evidence identifies the prerequisites for a shared rendering path and optional platform-specific rendering.
 
 ## Purpose of the task
@@ -26,9 +26,9 @@ The matrix supports the coordinator's discussion with the owner about desktop us
 
 1. Read the `ewe_ui` and `foundation_ui_native` manifests. Map the desktop entry points in the assigned checkout.
 2. Map Cargo features, target conditions, and existing desktop test commands for each relevant crate.
-3. Compare macOS, Linux, and Windows coverage for Tauri and direct use of Zed’s Rust user interface framework (GPUI).
+3. Map direct GPUI coverage for macOS, Linux, and Windows.
 4. Identify which direct Zed integration paths depend on fixes from `gpui-pre`.
-5. Trace shared and platform-specific rendering paths. Identify where the `RenderPlatform` proposal would apply.
+5. Trace rendering shared with web and mobile. Identify where the `RenderPlatform` proposal would apply to platform-specific experiences.
 6. Run applicable checks for valid feature combinations on available platforms. Report the command and result for each run.
 7. Share the evidence with the coordinator for discussion with the owner.
 

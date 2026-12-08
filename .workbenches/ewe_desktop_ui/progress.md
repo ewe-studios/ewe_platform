@@ -10,12 +10,13 @@ task-01
 
 - Set up the workbench and its check templates.
 - Started [the desktop platform and feature matrix task](tasks/01-map-the-feature-matrix/task.md).
-- Located the command and native UI crates and began reviewing their manifests.
+- Located the command and native user interface (UI) crates and began reviewing their manifests.
+- The owner selected Zed’s Rust user interface framework (GPUI) for desktop and deferred Tauri.
 
 ## Next
 
 - Continue reviewing target conditions and trace the desktop entry points.
-- Compare Tauri desktop coverage with direct use of Zed’s Rust user interface framework (GPUI).
+- Map direct GPUI coverage on macOS, Linux, and Windows.
 
 ## Blockers
 

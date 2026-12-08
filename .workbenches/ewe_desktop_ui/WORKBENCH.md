@@ -10,7 +10,7 @@ stack: [rust]
 ## Purpose
 
 Build desktop user interface (UI) experiences with `ewe_ui` and `foundation_ui_native`.
-Keep shared rendering for common experiences and let applications select platform-specific experiences where needed.
+Keep shared rendering across desktop, web, and mobile. Let applications select platform-specific experiences where needed.
 
 ## Order
 
@@ -47,6 +47,6 @@ task-01
 
 ## Notes
 
-- Direct use of Zed’s Rust user interface framework (GPUI) is the owner's preference, subject to the `gpui-pre` fixes.
-- The task examines desktop coverage for Tauri.
+- The desktop scope uses Zed’s Rust user interface framework (GPUI) directly, subject to the `gpui-pre` fixes.
+- Tauri desktop work is deferred.
 - `RenderPlatform` is a proposed application programming interface (API).

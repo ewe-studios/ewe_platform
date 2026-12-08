@@ -3,7 +3,9 @@
 ## North star
 
 Applications use `ewe_ui` and `foundation_ui_native` for desktop user interface (UI) experiences.
-They share rendering for common experiences and can select platform-specific experiences where needed.
+Desktop applications use Zed’s Rust user interface framework (GPUI) directly.
+Applications share rendering across desktop, web, and mobile.
+They can select platform-specific experiences where needed.
 
 ## Status
 
