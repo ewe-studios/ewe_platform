@@ -68,14 +68,22 @@ cat >"$scratch/Caddyfile" <<'CADDY'
 https://localhost:8443 {
     tls /etc/caddy/cert.pem /etc/caddy/key.pem
     @allowed header X-Serverless-Authorization "Bearer {$EWE_ID_TOKEN_A}"
-    reverse_proxy @allowed h2c://amber:8080
-    respond 401
+    handle @allowed {
+        reverse_proxy h2c://amber:8080
+    }
+    handle {
+        respond 401
+    }
 }
 https://localhost:8444 {
     tls /etc/caddy/cert.pem /etc/caddy/key.pem
     @allowed header X-Serverless-Authorization "Bearer {$EWE_ID_TOKEN_B}"
-    reverse_proxy @allowed h2c://indigo:8080
-    respond 401
+    handle @allowed {
+        reverse_proxy h2c://indigo:8080
+    }
+    handle {
+        respond 401
+    }
 }
 CADDY
 ingress="$prefix-ingress"
