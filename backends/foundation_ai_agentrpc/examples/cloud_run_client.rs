@@ -8,7 +8,7 @@ use foundation_ai_agentrpc::proto::v1::{
 };
 use foundation_connectrpc::{ClientOptions, Code, H1Transport, Request, RpcCtx};
 use foundation_context::Ctx;
-use foundation_core::valtron::{block_on_future, valtron};
+use foundation_core::valtron::valtron;
 use foundation_netio::{netcap::ssl::SSLConnector, shared::http::SimpleHeader, HttpClientBuilder};
 use sha2::{Digest, Sha256};
 use url::Url;
@@ -16,8 +16,8 @@ use url::Url;
 type DemoResult<T> = Result<T, Box<dyn Error + Send + Sync>>;
 
 #[valtron]
-fn main() {
-    if let Err(error) = block_on_future(run()) {
+async fn main() {
+    if let Err(error) = run().await {
         eprintln!("cloud-run-client: {error}");
         std::process::exit(1);
     }
