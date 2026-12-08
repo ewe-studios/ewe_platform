@@ -10,7 +10,9 @@
 
 #[cfg(target_os = "linux")]
 fn main() {
-    use foundation_sandbox::native::slave::{block_sigchld, run, ListenAddr, SlaveArgs};
+    use foundation_sandbox::native::slave::{
+        block_sigchld, run, ListenAddr, SlaveArgs, SlaveRuntimeConfig,
+    };
 
     block_sigchld().expect("the slave blocks SIGCHLD");
     let ctx = foundation_context::Ctx::host();
@@ -26,7 +28,7 @@ fn main() {
         .ok()
         .and_then(|value| u32::from_str_radix(value.trim_start_matches("0o"), 8).ok())
         .unwrap_or(0o600);
-    std::mem::forget(foundation_core::valtron::initialize_pool(1, Some(threads)));
+    ctx.store(SlaveRuntimeConfig::default().with_pool_threads(threads));
     let control = std::env::var("EWE_SLAVE_CONTROL").is_ok_and(|value| value == "1");
     let args = SlaveArgs {
         listen: ListenAddr::Unix {

@@ -65,10 +65,32 @@ use self::reaper::ChildTable;
 use self::state::{Phase, PrepareRecord, State};
 use self::unpack::{ChildOptions, UnpackSessions};
 
-/// The number of threads of the valtron pool that the slave starts when its
-/// caller did not start one. Four workers keep both output pumps of one session
-/// and a file call in flight without a wait.
+/// The default number of threads in the slave pool.
 pub const DEFAULT_POOL_THREADS: usize = 4;
+
+/// Configure the thread pool that the slave starts.
+#[derive(Clone, Copy, Debug)]
+pub struct SlaveRuntimeConfig {
+    pool_threads: usize,
+}
+
+impl Default for SlaveRuntimeConfig {
+    fn default() -> Self {
+        Self {
+            pool_threads: DEFAULT_POOL_THREADS,
+        }
+    }
+}
+
+impl SlaveRuntimeConfig {
+    /// Request a thread count for the Valtron pool.
+    /// Valtron uses at least three threads.
+    #[must_use]
+    pub fn with_pool_threads(mut self, pool_threads: usize) -> Self {
+        self.pool_threads = pool_threads;
+        self
+    }
+}
 
 /// How the slave listens and what it controls.
 pub struct SlaveArgs {
@@ -1013,10 +1035,15 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         };
         rng.next_u64()
     };
-    run_slave_runtime(ctx, env, seed, args, host, pid1)
+    let runtime = ctx
+        .get::<SlaveRuntimeConfig>()
+        .as_deref()
+        .copied()
+        .unwrap_or_default();
+    run_slave_runtime(ctx, env, seed, args, host, pid1, runtime.pool_threads)
 }
 
-#[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env, seed = seed, threads = DEFAULT_POOL_THREADS)]
+#[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env, seed = seed, threads = pool_threads)]
 async fn run_slave_runtime(
     ctx: Ctx,
     env: foundation_core::env::Env,
@@ -1024,6 +1051,7 @@ async fn run_slave_runtime(
     args: SlaveArgs,
     host: Arc<SlaveHost>,
     pid1: bool,
+    pool_threads: usize,
 ) -> i32 {
     let shutdown = match slave_shutdown(&ctx, &args.listen) {
         Ok(shutdown) => shutdown,
