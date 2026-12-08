@@ -53,12 +53,12 @@ Verify the public surface from an external crate test. Keep command tests for ar
 
 ### Command inventory
 
-| Command or role | Public operation | Work needed |
+| Command or role | Public operation | State or next check |
 | --- | --- | --- |
-| `install` | The registered installation task calls `native::install::run` with `TaskContext`. | Move request types out of the parser and report checks through the existing task service. |
-| `doctor` | `SandboxProvider::probe` returns driver reports. | Expose how the native control plane is assembled from a host context. |
-| `serve` | `native::serve::bind_control` and `serve_bound` use typed settings. | Reuse the native control plane factory. Keep signal and terminal setup in the adapter. |
-| `create` | `SandboxSpec::select_creation_target` and `SandboxProvider::create_with_progress` preserve explicit selection. | Use the typed request in the command adapter. |
+| `install` | `native::install::run` takes an `InstallRequest` and a `TaskContext`. | Return structured driver checks through the task service. |
+| `doctor` | `native::host::local_manager` builds the control plane. `SandboxProvider::probe` returns driver reports. | The driver selector proposal awaits owner approval. |
+| `serve` | The command uses the control plane factory and the typed `bind_control` and `serve_bound` operations. | The adapter supplies signals and terminal output. |
+| `create` | The command calls `SandboxSpec::select_creation_target` and `SandboxProvider::create_with_progress`. | The command preserves explicit driver selection. |
 | `run` | The provider creates a sandbox. Its handle executes and stops it. | Expose the one-command lifecycle with cleanup and a typed command stream. |
 | `exec`, `list`, `stop`, and `kill` | `SandboxHandle::exec` and the provider's lifecycle methods. | Keep printing and exit conversion at the command boundary. |
 | File calls | `SandboxHandle::read_file`, `write_file`, and `unpack`; the service also supports streamed upload calls. | Use the public calls for file operations. There is no top-level file command. |
@@ -69,7 +69,7 @@ Verify the public surface from an external crate test. Keep command tests for ar
 | `krun` | `KrunLibrary::load`, `probe`, and `run` already return typed results. | Keep configuration file decoding and result printing in the adapter. |
 | `fc_net` | `probe_helper` checks the guest network. `run_helper` starts Firecracker and relays its frames. | The packaged boot and the typed input check pass on Linux. |
 | `kernel build` | Feature 20 exposes `ArtifactStore::build_kernel` with typed options. | Verify the typed operation and command adapter with the Feature 20 proof. |
-| `deploy cloudflare` | The Rust deployer accepts a typed plan and host context. | Feature 22 must expose the account deployment and service verification operation. |
+| `deploy cloudflare` | `cloudflare_on_native_host` accepts a `CloudflareAccount` and a `CloudflareDeployment`. | See the provider verification in feature 22. |
 
 ## User story
 
