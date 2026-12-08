@@ -32,6 +32,14 @@ The agent crate owns the Worker agent object and its state.
 The sandbox Worker assembles the objects and keeps the deployed class names and migration history.
 Verify the sandbox-only Python service and the separate agent-enabled Worker stream.
 
+## Verified Worker configurations
+
+The sandbox-only build links no agent crate.
+The local Worker starts the Linux AMD64 Python container and lists it.
+The Python service answers inside the container. The command streams that answer through the Worker.
+The separate agent-enabled Worker streams an authenticated reply from the test model.
+The migration fixture reads the saved state and streams a reply after migration.
+
 ## Activities
 
 Install the operator, register a control plane, select a driver, deploy an artifact, and reach the service.

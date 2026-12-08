@@ -46,7 +46,8 @@ Hosted package checks pass on all four targets. Named host driver selection awai
   Exact native and hosted checks are pending.
   [Unix socket issue](https://github.com/ewe-studios/ewe_platform/issues/1692)
   The first Linux diagnostic stops before tests because the Protocol Buffers compiler is absent.
-  [Retry with the compiler](https://github.com/ewe-studios/ewe_platform/actions/runs/48169148968)
+  The second diagnostic finds two candidate type errors. The local changes correct both errors.
+  [Retry with the corrected types](https://github.com/ewe-studios/ewe_platform/actions/runs/48172945168)
 - The Sandboxfile parser recognizes both pinned Worker build selectors.
   The image manifest preserves the service ports that the recipe declares.
   Project planning, the single guest upload, and guest runtime acceptance are pending.
@@ -78,3 +79,5 @@ The separate sandbox-only Worker starts a Linux AMD64 Python container in Wrangl
 It lists the container, receives the expected HTTP reply inside it, and streams the result through Exec.
 The Stop request ends that container.
 The local Worker rejects a duplicate sandbox name and keeps the first container.
+The index now checks and claims the name during one guarded local storage operation.
+The simultaneous-create test is pending.

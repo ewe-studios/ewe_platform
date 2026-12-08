@@ -22,6 +22,8 @@ An authenticated probe can return the stable host identity while its network add
 The registry stores references to credentials in a separate private store.
 Store the identity and routes in the user's configuration directory.
 The local socket can stay in the temporary run directory.
+Provide the registry directory through the operator context. This keeps the public host configuration compatible.
+The typed name conflict maps to the Connect `already_exists` error.
 The operator can send a default root request to the selected driver.
 The driver resolves the root on the host that runs the sandbox.
 
@@ -34,10 +36,12 @@ Use the verified packet to update that peer's stored address.
 The old listener tries to delete its path after any failed connection.
 Only a socket with a refused connection can be a stale listener.
 An occupied path that holds a regular file remains in place.
+Check the original socket identity before cleanup. A replacement file can occupy the same path.
 [Listener issue](https://github.com/ewe-studios/ewe_platform/issues/1692)
 
 Wrangler 4.168.0 supplies the module names, formats, bytes, bindings, and processor time limit.
 The dry-run output omits Durable Object migrations.
+With container rollout disabled, the dry run includes the container name and class.
 Keep the migrations, routes, and secret references in the deployment plan.
 The prepared runtime bundle excludes source map files.
 

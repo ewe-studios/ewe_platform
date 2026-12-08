@@ -32,6 +32,9 @@ Use the native Worker build and direct publication path for a supported Rust Wor
 The Wrangler selector is `FROM Cloudflare/wrangler:<wrangler-version>`. ADD stages the declared project files.
 Wrangler reads the staged project configuration to find the entry module, compatibility date, and module rules.
 Use Wrangler bundling through its dry-run output. Keep the target endpoint and deployment credentials outside the build.
+Run `wrangler deploy --dry-run --containers-rollout none --outfile <file>` in the staged project.
+Wrangler writes the container names and class names. The deployment plan selects each image.
+The Rust deployer prepares and rolls out the selected image.
 Define a prepared-module input for the Rust deployer before using this path to publish a bundle.
 Preserve module names, types, bytes, and allowed bindings. Publish to the named workload.
 Verify one JavaScript Worker and one JavaScript Worker importing WebAssembly through the same deployment command.
