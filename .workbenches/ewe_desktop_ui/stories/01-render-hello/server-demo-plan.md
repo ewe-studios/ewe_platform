@@ -11,7 +11,7 @@ Use the approved [Hello presentation](design/desktop-plan.md) for both paths.
 ## Demo
 
 1. Open the local demo on a host. Its local action displays `hello`.
-2. Open the server demo on that host. Its initial frame shows the greeting from one shared server.
+2. Open the combined demo. Rendering instructions place the local greeting above a separate named server view.
 3. Change the greeting on the server while the client stays open.
 4. Activate “Refresh greeting” in the client. Its registered server action reads the current greeting and returns a new frame.
 5. Read the new greeting in the same window or screen.
@@ -33,7 +33,7 @@ Run the local example with the demo server stopped and verify the local greeting
 ## Approved implementation scope
 
 Reuse Foundation action registration, frame handling, and the mobile remote host pattern used by Todo.
-Select the local or remote entry at launch so the existing local greeting stays available.
+The combined demo keeps the local and server views visible together. The local regression also runs without a server.
 Connect desktop updates to the open window. The current desktop frame entry opens a window from one frame.
 Keep the protocol details inside each host driver. Express the shared observations in the scenario language.
 
@@ -49,3 +49,23 @@ The client declares the server action and supplies the transport to `NativeCore:
 The existing action router sends the interaction to the server.
 The desktop renderer consumes the returned Foundation frame through its usual rendering path.
 The driver observes the window after the first reply and after a second reply updates the same window.
+
+## Approved desktop startup and multiple views
+
+Open the desktop window with its bundled splash before application content arrives.
+A full replacement with one view replaces the splash or previous content.
+Application instructions can also place multiple named views in the same window.
+Use the placement and target in each instruction to determine which content changes.
+The Hello action supplies the local view above the server view.
+A targeted reply updates the server view while the local view keeps its content.
+Verify the splash with the first reply held back. Release the reply and observe both views.
+Refresh the server greeting and verify both greetings and the original window identity.
+
+### Application launch assets
+
+The application supplies its splash image in `public/splash.png`.
+Its `public/launch-theme.toml` supplies the light and dark background colors.
+The project template supplies editable defaults. The application build bundles those files.
+The desktop host loads the bundled application assets before the first view arrives.
+Verify the override with a distinct application image while the first reply waits.
+Then release the reply and verify that the application views replace the splash.
