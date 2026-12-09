@@ -276,10 +276,11 @@ impl ContainerApi for WorkerContainer {
     }
 
     fn start(&self, options: ContainerStart) -> SandboxResult<()> {
+        use worker::js_sys::{Array, Map, Object, Reflect};
+
         let Some(container) = self.container() else {
             return Err(SandboxError::HostNotConfigured.into());
         };
-        use worker::js_sys::{Array, Map, Object, Reflect};
 
         let startup = Object::new();
         let env = Map::new();
@@ -504,7 +505,7 @@ impl WorkerAlarm {
 impl DoAlarm for WorkerAlarm {
     fn set(&self, at_unix_ms: u64) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(SendWrapper::new(async move {
-            let date = worker::js_sys::Date::new(&JsValue::from_f64(at_unix_ms as f64));
+            let date = worker::Date::new(worker::DateInit::Millis(at_unix_ms)).into();
             let promise = self
                 .0
                 .set_alarm(date, worker::js_sys::Object::new())

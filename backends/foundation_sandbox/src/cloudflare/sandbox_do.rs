@@ -218,6 +218,7 @@ impl SandboxObject {
     }
 
     async fn guest_service(&self) -> SandboxResult<Option<GuestServiceLaunch>> {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
         let Ok(path) = self.env.var("SANDBOX_GUEST_SERVICE_MANIFEST") else {
             return Ok(None);
         };
@@ -239,24 +240,27 @@ impl SandboxObject {
             message: error.to_string(),
         };
         let key = "guest_service_credential";
-        let token = match storage.get::<String>(key).await.map_err(storage_error)? {
-            Some(token) => token,
-            None => {
-                let env = self
-                    .ctx
-                    .require_env()
-                    .map_err(|_| SandboxError::HostNotConfigured)?;
-                let bytes = env
-                    .entropy()
-                    .fill_new::<32>()
-                    .map_err(|error| SandboxError::Io {
-                        op: "generate the guest service credential".into(),
-                        message: error.to_string(),
-                    })?;
-                let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-                storage.put(key, &token).await.map_err(storage_error)?;
-                token
+        let token = if let Some(token) = storage.get::<String>(key).await.map_err(storage_error)? {
+            token
+        } else {
+            let env = self
+                .ctx
+                .require_env()
+                .map_err(|_| SandboxError::HostNotConfigured)?;
+            let bytes = env
+                .entropy()
+                .fill_new::<32>()
+                .map_err(|error| SandboxError::Io {
+                    op: "generate the guest service credential".into(),
+                    message: error.to_string(),
+                })?;
+            let mut token = String::with_capacity(bytes.len() * 2);
+            for byte in bytes {
+                token.push(char::from(HEX[usize::from(byte >> 4)]));
+                token.push(char::from(HEX[usize::from(byte & 0x0f)]));
             }
+            storage.put(key, &token).await.map_err(storage_error)?;
+            token
         };
         Ok(Some(GuestServiceLaunch {
             label,

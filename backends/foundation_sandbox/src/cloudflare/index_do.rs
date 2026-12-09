@@ -22,7 +22,7 @@ use super::{connect_error_response, read_bounded_body, INDEX_BINDING, INDEX_PREF
 const RECORD_PREFIX: &str = "sbx:";
 
 /// One worker error of the index call as a sandbox error.
-fn index_error(error: worker::Error) -> foundation_errstacks::ErrorTrace<SandboxError> {
+fn index_error(error: &worker::Error) -> foundation_errstacks::ErrorTrace<SandboxError> {
     SandboxError::Io {
         op: "index".to_string(),
         message: error.to_string(),
@@ -144,7 +144,7 @@ impl SandboxIndexObject {
                 let rows = storage
                     .list_with_options(worker::ListOptions::new().prefix(RECORD_PREFIX))
                     .await?;
-                for existing in records(rows)? {
+                for existing in records(&rows)? {
                     let existing_name =
                         existing.name().map_err(super::worker_error_from_sandbox)?;
                     if existing.id != info.id && existing_name.as_ref() == Some(&name) {
@@ -172,12 +172,12 @@ impl SandboxIndexObject {
             .list_with_options(worker::ListOptions::new().prefix(RECORD_PREFIX))
             .await?;
         Ok(ListResponse {
-            sandboxes: records(map)?,
+            sandboxes: records(&map)?,
         })
     }
 }
 
-fn records(map: worker::js_sys::Map) -> worker::Result<Vec<SandboxInfo>> {
+fn records(map: &worker::js_sys::Map) -> worker::Result<Vec<SandboxInfo>> {
     // Read the Map values. Object values cannot read a Map (issue #1125).
     let values = map.values();
     let mut records = Vec::new();
@@ -216,8 +216,13 @@ impl WorkerSandboxIndex {
         name: Option<SlaveName>,
     ) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(SendWrapper::new(async move {
-            let namespace = self.0.durable_object(INDEX_BINDING).map_err(index_error)?;
-            let stub = namespace.get_by_name("index").map_err(index_error)?;
+            let namespace = self
+                .0
+                .durable_object(INDEX_BINDING)
+                .map_err(|error| index_error(&error))?;
+            let stub = namespace
+                .get_by_name("index")
+                .map_err(|error| index_error(&error))?;
             let init = worker::RequestInit::new();
             let mut init = init;
             init.with_method(method);
@@ -226,11 +231,12 @@ impl WorkerSandboxIndex {
                 init.with_body(Some(worker::wasm_bindgen::JsValue::from(array)));
             }
             let url = format!("https://index.rpc{path}");
-            let request = worker::Request::new_with_init(&url, &init).map_err(index_error)?;
+            let request =
+                worker::Request::new_with_init(&url, &init).map_err(|error| index_error(&error))?;
             let response = stub
                 .fetch_with_request(request)
                 .await
-                .map_err(index_error)?;
+                .map_err(|error| index_error(&error))?;
             let status = response.status_code();
             if (200..300).contains(&status) {
                 Ok(())

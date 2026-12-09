@@ -1698,7 +1698,7 @@ pub(crate) async fn create_on_host(
         let id = prepared.id.clone();
         let _cancel = CancelOnDrop(Arc::clone(&guard));
         let task = CreateTask::prepared(Arc::clone(&inner), prepared, guard, None);
-        let mut result = drive_create_in_request(task, progress).await;
+        let mut result = Box::pin(drive_create_in_request(task, progress)).await;
         if let Some(writer) = inner.record_writer() {
             if let Err(error) = writer.flush().await {
                 discard_created(&inner, &id).await;

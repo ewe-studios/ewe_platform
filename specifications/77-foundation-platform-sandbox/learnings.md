@@ -2690,3 +2690,10 @@ The GitHub runner token can contain characters outside the base64url alphabet.
 Accept the bearer token grammar before passing the credential through curl configuration input.
 Keep authentication on GitHub metadata requests and disable redirects for those requests.
 [Installer token defect](https://github.com/ewe-studios/ewe_platform/issues/1676)
+
+### WebAssembly Create lint
+
+Pin the Create driver future once at the request boundary.
+The outer control futures remain small and keep the same Durable Object request ownership.
+The Worker software development kit converts alarm timestamps without a separate conversion in the sandbox.
+[WebAssembly lint issue](https://github.com/ewe-studios/ewe_platform/issues/1744)

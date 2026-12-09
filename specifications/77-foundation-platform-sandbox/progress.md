@@ -1581,3 +1581,9 @@ The sample removes its temporary state.
 The public installer accepts the hosted runner bearer token format.
 The released installer boots a Firecracker guest and prints both guide messages.
 [Public quickstart check](https://github.com/ewe-studios/agent-sandbox/actions/runs/48098353773)
+
+### Strict WebAssembly sandbox checks
+
+The sandbox `control,cloudflare` WebAssembly profile passes strict Clippy with no lint allowances.
+The standalone Worker also passes strict Clippy. The Linux suite passes 91 Cloudflare tests.
+[WebAssembly lint issue](https://github.com/ewe-studios/ewe_platform/issues/1744)
