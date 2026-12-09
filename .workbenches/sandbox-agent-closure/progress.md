@@ -130,3 +130,35 @@ The fix keeps outcomes for live callers. The Cargo regression check passes on Li
 [Linux regression and baseline](https://github.com/ewe-studios/ewe_platform/actions/runs/47840213202)
 
 The owner approves spec 77 feature 23. The project template and injectable deployment registry follow the feature 22 deployment task.
+
+## Live Google Cloud key cleanup
+
+The provider records only versions of keys it creates in the live test.
+The provider rejects existing key names and checks both versions during cleanup.
+A failed cleanup keeps its local record for a retry.
+The live test waits for the ownership checks before it creates resources.
+[Issue 1566](https://github.com/ewe-studios/ewe_platform/issues/1566)
+
+The pending provider revision must use generated key and version payloads.
+The hosted package check also requires a shorter deployment function.
+[Hosted package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47808946439/job/146596733380)
+
+The simulated requests found a missing `cryptoKeys` path segment in the create call.
+[Issue 1582](https://github.com/ewe-studios/ewe_platform/issues/1582)
+The repair adds that segment and reuses generated Cloud KMS message types for the REST body and version state.
+The provider extracts emulator startup to keep live ownership checks separate from local process management.
+
+The package audit detects a cycle through the emulator and deployment test dependencies.
+Move the vendored protocol generator into a crate that has no backend or deployment dependencies.
+Keep the existing generated module path as a public re-export. Run the unchanged package check.
+[Issue 1586](https://github.com/ewe-studios/ewe_platform/issues/1586)
+
+The generated types no longer introduce a package publishing cycle. The hosted publish dry run passes.
+Windows converts the vendored source line endings during checkout and fails the exact-byte manifest check.
+The Git attribute preserves the original protocol bytes on each host.
+[Publish dry run](https://github.com/ewe-studios/ewe_platform/actions/runs/47826900947/job/146665708786)
+[Issue 1592](https://github.com/ewe-studios/ewe_platform/issues/1592)
+
+The consolidated candidate passes four local checks for Google Cloud Key Management Service (KMS).
+These checks cover name collisions, partial creation, cleanup retries, and the emulator deployment.
+Live Google Cloud verification of this candidate remains pending.
