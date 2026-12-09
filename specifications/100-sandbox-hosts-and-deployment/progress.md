@@ -66,7 +66,20 @@ Hosted package checks pass on all four targets. Named host driver selection awai
   The secure gateway fixture checks a fragmented response and failure status.
   The Cloudflare suite passes all 18 tests. It includes the portable reporter and the generated Domain Name System (DNS) types.
   The destination rejects ambiguous records and verifies the address and proxy mode in the response.
-  The generated output check passes. The standalone service and outside-network checks remain pending.
+  The generated output check passes.
+  The standalone service passes all 21 address reporter tests on macOS.
+  It reads the manifest and uses a locked state file. The default replaces the manifest extension with `.state.toml`.
+  Run `sandbox-address-reporter --manifest <path>` with the following gateway fields in the manifest.
+
+  ```toml
+  [discovery]
+  source = "gateway-https"
+  family = "ipv4"
+  url = "https://gateway.example.net/address"
+  ```
+
+  The gateway returns one public address as plain text over Hypertext Transfer Protocol Secure (HTTPS).
+  The approved `router-wan` source and outside-network check remain pending.
   [Cloudflare record issue](https://github.com/ewe-studios/ewe_platform/issues/1689)
 
 ## Cloudflare Worker publication

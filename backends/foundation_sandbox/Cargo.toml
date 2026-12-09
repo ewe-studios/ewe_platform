@@ -150,6 +150,7 @@ libc = { version = "0.2", optional = true }
 [features]
 address-reporter = ["dep:toml", "dep:url"]
 address-reporter-cloudflare = ["address-reporter", "dep:foundation_cloudflare_zones"]
+address-reporter-service = ["address-reporter-cloudflare", "deployment-registry-files", "dep:clap"]
 # The guest-artifact store (feature 03) and its manifest. It has no TLS: the
 # store itself reads the cache and unpacks archives. A caller that downloads
 # over HTTPS also enables `artifacts-remote`.
@@ -335,6 +336,11 @@ required-features = ["cli"]
 name = "ewe_sandbox"
 path = "src/bin/ewe_sandbox.rs"
 required-features = ["installer"]
+
+[[bin]]
+name = "sandbox-address-reporter"
+path = "src/bin/sandbox_address_reporter.rs"
+required-features = ["address-reporter-service"]
 
 [[bin]]
 name = "agent-sandbox-slave"

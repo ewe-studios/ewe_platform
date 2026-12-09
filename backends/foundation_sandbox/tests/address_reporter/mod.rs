@@ -4,6 +4,8 @@ mod cloudflare_dns;
 mod gateway_https;
 #[cfg(not(target_family = "wasm"))]
 mod http_fixture;
+#[cfg(all(not(target_family = "wasm"), feature = "address-reporter-service"))]
+mod native_service;
 #[cfg(all(not(target_family = "wasm"), feature = "address-reporter-cloudflare"))]
 mod zone_types;
 

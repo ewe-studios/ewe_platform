@@ -77,7 +77,14 @@ Read the destination before each update. A lost acknowledgement can leave the re
 After restart, the reporter repairs the saved state from the destination. It does not repeat a completed update.
 The gateway source reads one address from a configured Hypertext Transfer Protocol Secure (HTTPS) endpoint.
 The local fixture proves that the reporter reads the response in fragments and handles the status before the body.
-The router protocol and the outside-network handshake remain unverified.
+The standalone service claims the state file lock before discovery starts.
+The HTTPS destination reads the current address with GET. A 404 response means the address is absent.
+The destination uses PUT for an update. The reply must contain the same address before the reporter saves it.
+The local tests use a fixture for both request methods and verify the bearer credential.
+Strict Clippy reports `format_push_string` in the existing project template.
+The combined test target also reports existing fixture style violations.
+The service requires the explicit `gateway-https` source. The planned `router-wan` source still needs a confirmed router protocol.
+The outside-network handshake remains unverified.
 
 ## Cloudflare address records
 

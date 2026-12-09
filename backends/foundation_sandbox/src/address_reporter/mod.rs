@@ -13,6 +13,10 @@ mod cloudflare_dns;
 #[cfg(not(target_family = "wasm"))]
 mod gateway_https;
 
+/// Native service setup and authenticated endpoint support.
+#[cfg(all(not(target_family = "wasm"), feature = "address-reporter-service"))]
+pub mod service;
+
 use std::net::IpAddr;
 use std::sync::Arc;
 
