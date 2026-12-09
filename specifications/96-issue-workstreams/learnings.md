@@ -267,3 +267,9 @@ Check the engine operating system before the test tries to start the Linux emula
 
 Cargo checks example targets even when their optional APIs are off.
 Declare the required features for each example that uses those APIs.
+
+## Runner replacement during tests
+
+Cargo can replace the CI runner executable when the runner starts its own package tests.
+The documentation check needs the original runner path after Cargo finishes its build.
+Keep the runner that starts these tests outside the build directory.

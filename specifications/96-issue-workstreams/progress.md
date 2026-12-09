@@ -64,3 +64,10 @@ The ConnectRPC codecs, boxed Repl, and WireGuard mesh examples declare their req
 Linux checks all three example sets with default features off.
 Linux also checks each affected example with its required features on.
 [Example feature issue](https://github.com/ewe-studios/ewe_platform/issues/1724)
+
+## Stable runner for its own tests
+
+Both Linux audit paths install the runner outside Cargo's build directory for its own test package.
+Workflow lint passes. The Linux profile with no default features passes 56 tests and starts its documentation check.
+The full hosted audit remains open.
+[Stable runner issue](https://github.com/ewe-studios/ewe_platform/issues/1725)
