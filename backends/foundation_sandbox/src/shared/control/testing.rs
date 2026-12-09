@@ -2717,8 +2717,11 @@ struct SpawnerState {
     fs: Option<FakeHostFs>,
     exit_next_with: Option<NextExit>,
     program_outputs: HashMap<String, (String, FakeHostFs)>,
-    native_probe_outputs: HashMap<String, (String, std::path::PathBuf)>,
+    native_probe_outputs: HashMap<String, ProbeOutput>,
 }
+
+#[cfg(unix)]
+type ProbeOutput = Box<dyn Fn(&std::path::Path) -> SandboxResult<()> + Send + Sync>;
 
 #[cfg(unix)]
 impl SpawnerState {
@@ -2735,18 +2738,14 @@ impl SpawnerState {
         let is_runner = spec.args.first().is_some_and(|arg| arg == "krun");
         let is_probe = spec.args.get(1).is_some_and(|arg| arg == "--probe");
         let probe_key = if version { "--version" } else { program };
-        let Some((text, root)) = self
+        let Some(output) = self
             .native_probe_outputs
             .get(probe_key)
             .filter(|_| version || is_probe || !is_runner)
         else {
             return Ok(false);
         };
-        let relative = spec.stdout.strip_prefix("/").unwrap_or(&spec.stdout);
-        std::fs::write(root.join(relative), text).map_err(|error| SandboxError::Io {
-            op: "write the probe fixture".to_string(),
-            message: error.to_string(),
-        })?;
+        output(&spec.stdout)?;
         Ok(true)
     }
 }
@@ -2799,13 +2798,17 @@ impl FakeProcessSpawner {
             .insert(program.to_string(), (text.to_string(), fs));
     }
 
-    /// Writes a probe response in the real rooted filesystem used by the driver.
-    pub fn with_native_probe_output(&self, root: &std::path::Path, program: &str, text: &str) {
+    /// Sets the fixture writer for a probe response.
+    pub fn with_native_probe_output(
+        &self,
+        program: &str,
+        output: impl Fn(&std::path::Path) -> SandboxResult<()> + Send + Sync + 'static,
+    ) {
         self.state
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .native_probe_outputs
-            .insert(program.to_string(), (text.to_string(), root.to_owned()));
+            .insert(program.to_string(), Box::new(output));
     }
 
     /// Makes the next non-`--version` child exit at once with `code`.

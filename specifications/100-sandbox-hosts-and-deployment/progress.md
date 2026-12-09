@@ -721,3 +721,9 @@ A partial transfer leaves both roots clear. A failed launch removes its native f
 The virtual file system now provides path inspection, listing, modification time, bounded tail reads, and private path locks.
 Linux passes 38 native filesystem tests and strict lint.
 Artifact, install, and image callers still need to adopt these operations.
+
+### #1758 Native probe fixture boundary
+
+The fake process spawner accepts output writers from its integration fixtures.
+Linux passes the two source checks, 11 libkrun tests, and 29 Firecracker tests on the selected source.
+The hosted Windows rerun remains pending.

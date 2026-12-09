@@ -3,7 +3,7 @@
 //! The driver runs against a fake API, a fake process spawner and an in-memory
 //! host file system. No virtual machine starts, and no test waits on real time.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -666,7 +666,7 @@ fn probe_no_kvm() {
     let (ctx, _clock, _timer) = sim_ctx(20, Duration::from_millis(1));
     let fs = seeded_fs();
     let spawner = FakeProcessSpawner::new();
-    spawner.with_native_probe_output(fs.root(), "--version", "Firecracker v1.15.0\n");
+    script_native_probe(&spawner, fs.root(), "--version", "Firecracker v1.15.0\n");
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
     let driver = FirecrackerDriver::new();
     let report: HostReport = crate::pool::block_on(driver.probe(ctx.clone()));
@@ -1073,4 +1073,23 @@ fn firecracker_preflight_rejects_a_missing_named_kernel() {
     assert!(
         matches!(error.current_context(), SandboxError::BinaryNotFound { name } if name == "missing-build-kernel")
     );
+}
+
+fn script_native_probe(
+    spawner: &FakeProcessSpawner,
+    root: &Path,
+    program: &str,
+    text: &'static str,
+) {
+    let root = root.to_path_buf();
+    spawner.with_native_probe_output(program, move |path| {
+        let relative = path.strip_prefix("/").unwrap_or(path);
+        std::fs::write(root.join(relative), text).map_err(|error| {
+            foundation_sandbox::shared::error::SandboxError::Io {
+                op: "write the probe fixture".to_string(),
+                message: error.to_string(),
+            }
+            .into()
+        })
+    });
 }

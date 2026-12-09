@@ -581,15 +581,21 @@ fn no_krun_symbols_outside_runner() {
 fn script_probe(spawner: &FakeProcessSpawner, fs: &DriverFiles) {
     #[cfg(target_os = "linux")]
     fs.insert_file("/dev/kvm", b"");
-    spawner.with_native_probe_output(
+    script_native_probe(
+        spawner,
         fs.root(),
         "agent_sandbox",
         "{\"library\":\"/fake/libkrun.dylib\",\"max_vcpus\":8}\n",
     );
     #[cfg(target_os = "macos")]
     {
-        spawner.with_native_probe_output(fs.root(), "sysctl", "1\n");
-        spawner.with_native_probe_output(fs.root(), "codesign", "com.apple.security.hypervisor\n");
+        script_native_probe(spawner, fs.root(), "sysctl", "1\n");
+        script_native_probe(
+            spawner,
+            fs.root(),
+            "codesign",
+            "com.apple.security.hypervisor\n",
+        );
     }
 }
 
@@ -607,4 +613,23 @@ fn source_files(root: &Path) -> Vec<PathBuf> {
         }
     }
     files
+}
+
+fn script_native_probe(
+    spawner: &FakeProcessSpawner,
+    root: &Path,
+    program: &str,
+    text: &'static str,
+) {
+    let root = root.to_path_buf();
+    spawner.with_native_probe_output(program, move |path| {
+        let relative = path.strip_prefix("/").unwrap_or(path);
+        std::fs::write(root.join(relative), text).map_err(|error| {
+            foundation_sandbox::shared::error::SandboxError::Io {
+                op: "write the probe fixture".to_string(),
+                message: error.to_string(),
+            }
+            .into()
+        })
+    });
 }

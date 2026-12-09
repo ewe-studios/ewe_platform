@@ -553,3 +553,9 @@ Dropping the activation response cancels further copying and leaves cleanup with
 Directory listing preserves native file names and returns paths in the caller's namespace.
 Metadata inspection can keep the final link while modification time follows it within the filesystem scope.
 A failed publication rollback can retain its guarded stage so the prior file remains available for recovery.
+
+### Native probe fixture writers
+
+The Windows audit found a direct filesystem write in the shared fake process spawner.
+The integration fixture can own the native write and pass its output callback to the spawner.
+The existing source check still covers shared modules.
