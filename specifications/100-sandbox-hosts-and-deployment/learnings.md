@@ -172,3 +172,8 @@ A specific advertised endpoint lets a managed wildcard listener bind while prese
 The boundary check rejects duration construction in the command adapter.
 Keep seconds in the command arguments. Convert them in native enrollment.
 The existing duration-based enrollment method serves both paths.
+
+## Vault Transit workflow output
+
+A short-reading pipeline can close before the shell writes all captured output.
+The workflow now checks the captured string directly.

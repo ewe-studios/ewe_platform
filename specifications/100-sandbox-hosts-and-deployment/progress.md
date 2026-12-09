@@ -241,3 +241,9 @@ The separate Linux WireGuard route test times out on its named lookup after the 
 Issue [#1765](https://github.com/ewe-studios/ewe_platform/issues/1765) tracks the failed command boundary check.
 Native enrollment now converts the invitation lifetime from seconds.
 Both existing source boundary checks pass. The full operator-feature test is queued.
+
+## Vault Transit workflow check
+
+Issue [#1773](https://github.com/ewe-studios/ewe_platform/issues/1773) tracks a false failure after the Vault Transit test passes.
+The workflow accepts the successful test and rejects a failure, a skip, or a missing case.
+The shell regression passes. The hosted job still has to run with this change.
