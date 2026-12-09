@@ -561,6 +561,46 @@ fn published_tcp_bind_reports_in_use_and_releases_on_stop() {
 }
 
 #[test]
+fn network_shutdown_flushes_diagnostics_and_returns_write_errors() {
+    use std::os::unix::net::UnixDatagram;
+
+    use foundation_sandbox::native::firecracker_network::NetworkRuntime;
+
+    let _serial = serial();
+    crate::pool::pool();
+    let directory = DriverFiles::new();
+    let context = Ctx::host();
+    context.store(
+        foundation_sandbox::native::host::native_host_file_system().expect("the test filesystem"),
+    );
+    let config = GuestNetworkConfig::default();
+    let log = directory.root().join("network.log");
+    let (control, _guest) = UnixDatagram::pair().expect("frame channel");
+    let runtime = NetworkRuntime::start(&config, control, &context, Some(log.clone()))
+        .expect("start the guest link");
+    crate::pool::block_on(runtime.shutdown()).expect("flush the network log");
+    assert_eq!(
+        std::fs::read_to_string(&log).expect("the final log exists"),
+        "frames_in=0 frames_out=0 accepted=0\n",
+    );
+
+    let linked = directory.root().join("linked.log");
+    std::os::unix::fs::symlink(&log, &linked).expect("link to the valid log");
+    let (control, _guest) = UnixDatagram::pair().expect("frame channel");
+    let runtime = NetworkRuntime::start(&config, control, &context, Some(linked))
+        .expect("diagnostics do not block link startup");
+    let error = crate::pool::block_on(runtime.shutdown()).expect_err("reject the final link");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::Io { op, .. } if op == "write the Firecracker network log",
+    ));
+    assert_eq!(
+        std::fs::read_to_string(log).expect("the original log is unchanged"),
+        "frames_in=0 frames_out=0 accepted=0\n",
+    );
+}
+
+#[test]
 fn network_configuration_is_opt_in() {
     use std::net::SocketAddr;
 

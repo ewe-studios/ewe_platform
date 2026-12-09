@@ -38,7 +38,9 @@ use crate::native::firecracker::generated::drives::Drive;
 use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
 use crate::native::firecracker::generated::vsock::Vsock;
-use crate::native::firecracker_network::{GuestNetworkConfig, NetworkRuntime, FRAME_DESCRIPTOR};
+use crate::native::firecracker_network::{
+    GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime, FRAME_DESCRIPTOR,
+};
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
@@ -952,7 +954,7 @@ async fn spawn(
             }
         }
     };
-    guard.arm_vmm(Arc::clone(&vmm));
+    guard.arm_vmm(Arc::clone(&vmm), network.as_ref());
     if let Err(error) =
         write_run_file(&files, &plan.pid_file(), vmm.pid().to_string().into_bytes()).await
     {
@@ -1235,11 +1237,7 @@ async fn fail(
 ) -> (FcState, Status) {
     let _ = ctx;
     if let Some(parts) = guard.take() {
-        if let Some(vmm) = parts.vmm {
-            let _ = vmm.signal(libc::SIGKILL);
-            let _ = vmm.wait().await;
-        }
-        remove_run_dir_logged(&parts.fs, parts.run_dir).await;
+        parts.cleanup().await;
     }
     (
         FcState {
@@ -1668,6 +1666,22 @@ struct GuardParts {
     fs: Arc<NativeFs>,
     vmm: Option<Arc<dyn ChildProcess>>,
     run_dir: PathBuf,
+    network_diagnostics: Option<NetworkLogShutdown>,
+}
+
+impl GuardParts {
+    async fn cleanup(self) {
+        if let Some(vmm) = self.vmm {
+            let _ = vmm.signal(libc::SIGKILL);
+            let _ = vmm.wait().await;
+        }
+        if let Some(done) = self.network_diagnostics {
+            if let Err(error) = done.finish().await {
+                tracing::debug!(%error, "the Firecracker diagnostic writer did not finish cleanly");
+            }
+        }
+        remove_run_dir_logged(&self.fs, self.run_dir).await;
+    }
 }
 
 impl LaunchGuard {
@@ -1685,14 +1699,16 @@ impl LaunchGuard {
             fs,
             vmm: None,
             run_dir,
+            network_diagnostics: None,
         });
     }
 
     /// Records the started process.
-    fn arm_vmm(&self, vmm: Arc<dyn ChildProcess>) {
+    fn arm_vmm(&self, vmm: Arc<dyn ChildProcess>, network: Option<&NetworkRuntime>) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(parts) = inner.as_mut() {
             parts.vmm = Some(vmm);
+            parts.network_diagnostics = network.and_then(NetworkRuntime::diagnostics);
         }
     }
 
@@ -1722,14 +1738,7 @@ impl Drop for LaunchGuard {
         let Some(parts) = parts else {
             return;
         };
-        let GuardParts { fs, vmm, run_dir } = parts;
-        if let Err(error) = send(from_future(async move {
-            if let Some(vmm) = vmm {
-                let _ = vmm.signal(libc::SIGKILL);
-                let _ = vmm.wait().await;
-            }
-            remove_run_dir_logged(&fs, run_dir).await;
-        })) {
+        if let Err(error) = send(from_future(parts.cleanup())) {
             tracing::warn!(error = %error, "could not start the launch clean-up task");
         }
     }
@@ -1745,6 +1754,7 @@ pub struct FcHandle {
     lock: std::sync::Mutex<Option<Arc<NativeFile>>>,
     /// The guest link. It stops when this handle stops it or drops.
     network: Mutex<Option<NetworkRuntime>>,
+    network_diagnostics: Option<NetworkLogShutdown>,
 }
 
 impl FcHandle {
@@ -1765,17 +1775,25 @@ impl FcHandle {
             run_dir,
             forced: AtomicBool::new(false),
             lock: std::sync::Mutex::new(lock),
+            network_diagnostics: network.as_ref().and_then(NetworkRuntime::diagnostics),
             network: Mutex::new(network),
         }
     }
 
     /// Stop the guest link, if it is still running.
-    fn stop_network(&self) {
-        let _ = self
+    async fn stop_network(&self) {
+        let network = self
             .network
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
+        drop(network);
+        // Concurrent exit and cleanup wait for the same diagnostic writer.
+        if let Some(done) = &self.network_diagnostics {
+            if let Err(error) = done.finish().await {
+                tracing::debug!(%error, "the Firecracker diagnostic writer did not finish cleanly");
+            }
+        }
     }
 
     fn exit(&self, exit: crate::shared::host::ProcessExit) -> SubstrateExit {
@@ -1816,7 +1834,7 @@ impl SubstrateHandle for FcHandle {
                 },
             };
             // The guest is gone, so its link has no peer.
-            self.stop_network();
+            self.stop_network().await;
             result
         })
     }
@@ -1827,36 +1845,40 @@ impl SubstrateHandle for FcHandle {
             // the helper, and the helper then ends the VM. The link stops when the
             // VM exits, because the helper exits with it.
             if let Some(exit) = self.vmm.try_wait()? {
-                self.stop_network();
+                self.stop_network().await;
                 return Ok(self.exit(exit));
             }
             if let Some(exit) = self.wait_with_timeout(grace).await {
-                self.stop_network();
+                self.stop_network().await;
                 return Ok(self.exit(exit));
             }
             self.forced.store(true, Ordering::SeqCst);
             self.vmm.signal(libc::SIGTERM)?;
             if let Some(exit) = self.wait_with_timeout(Duration::from_secs(1)).await {
-                self.stop_network();
+                self.stop_network().await;
                 return Ok(self.exit(exit));
             }
             self.vmm.signal(libc::SIGKILL)?;
             let exit = self.vmm.wait().await?;
-            self.stop_network();
+            self.stop_network().await;
             Ok(self.exit(exit))
         })
     }
 
     fn kill(&self) -> BoxFuture<'_, SandboxResult<SubstrateExit>> {
         Box::pin(async move {
-            self.stop_network();
-            if let Some(exit) = self.vmm.try_wait()? {
-                return Ok(self.exit(exit));
+            let result = async {
+                if let Some(exit) = self.vmm.try_wait()? {
+                    return Ok(self.exit(exit));
+                }
+                self.forced.store(true, Ordering::SeqCst);
+                self.vmm.signal(libc::SIGKILL)?;
+                let exit = self.vmm.wait().await?;
+                Ok(self.exit(exit))
             }
-            self.forced.store(true, Ordering::SeqCst);
-            self.vmm.signal(libc::SIGKILL)?;
-            let exit = self.vmm.wait().await?;
-            Ok(self.exit(exit))
+            .await;
+            self.stop_network().await;
+            result
         })
     }
 
@@ -1866,10 +1888,10 @@ impl SubstrateHandle for FcHandle {
 
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(async move {
-            self.stop_network();
             if self.vmm.try_wait()?.is_none() {
                 let _ = self.kill().await;
             }
+            self.stop_network().await;
             // Release the writable image lock before the run directory goes,
             // so a later writable sandbox on the same file can start.
             let _lock = self

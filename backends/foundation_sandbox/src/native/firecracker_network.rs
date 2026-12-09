@@ -34,18 +34,25 @@ use std::os::fd::FromRawFd as _;
 use std::os::unix::net::UnixDatagram;
 #[cfg(feature = "cli")]
 use std::os::unix::process::CommandExt as _;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use foundation_context::Ctx;
+use foundation_core::valtron::{from_future, send};
 use foundation_nativeapis::dataplane::netstack::{
     ethernet_tcp_destination, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
     ETHERNET_HEADER_LEN,
 };
 use foundation_nativeapis::dataplane::tap::{FrameIo, TapDataPlane, DEFAULT_TAP_MTU};
 use foundation_nativeapis::dataplane::{DataPlane, NetStack, WakeFn};
+use foundation_nativeapis::native::vfs::NativeFs;
+use futures::channel::{mpsc, oneshot};
+use futures::future::{BoxFuture, FutureExt as _, Shared};
+use futures::StreamExt as _;
 
+use crate::native::driver_files::{file_error, files};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::spec::PublishedTcpPort;
 
@@ -530,11 +537,89 @@ fn ipv4_text(bytes: &[u8]) -> String {
     format!("{}.{}.{}.{}", bytes[0], bytes[1], bytes[2], bytes[3])
 }
 
+type NetworkLogCompletion = Shared<BoxFuture<'static, Result<(), SandboxError>>>;
+
+#[derive(Clone)]
+pub(crate) struct NetworkLogShutdown {
+    stop: Arc<AtomicBool>,
+    completion: NetworkLogCompletion,
+}
+
+impl NetworkLogShutdown {
+    pub(crate) async fn finish(&self) -> Result<(), SandboxError> {
+        self.stop.store(true, Ordering::SeqCst);
+        self.completion.clone().await
+    }
+}
+
+struct NetworkLog {
+    updates: mpsc::Sender<Vec<u8>>,
+    final_snapshot: oneshot::Sender<Vec<u8>>,
+}
+
+impl NetworkLog {
+    fn start(
+        ctx: &Ctx,
+        path: Option<PathBuf>,
+    ) -> SandboxResult<Option<(Self, NetworkLogCompletion)>> {
+        let Some(path) = path else {
+            return Ok(None);
+        };
+        let files = files(ctx)?;
+        let (updates, mut receiver) = mpsc::channel(0);
+        let (final_snapshot, final_value) = oneshot::channel();
+        let (done, completion) = oneshot::channel();
+        send(from_future(async move {
+            // The frame loop can leave only one pending periodic snapshot.
+            while let Some(snapshot) = receiver.next().await {
+                let _ = write_network_log(&files, &path, snapshot).await;
+            }
+            let result = match final_value.await {
+                Ok(snapshot) => write_network_log(&files, &path, snapshot).await,
+                Err(_) => Ok(()),
+            };
+            let _ = done.send(result);
+        }))
+        .map_err(|error| file_error("schedule the Firecracker network log writer", error))?;
+        let completion = async move {
+            completion
+                .await
+                .map_err(|error| file_error("finish the Firecracker network log writer", error))?
+        }
+        .boxed()
+        .shared();
+        Ok(Some((
+            Self {
+                updates,
+                final_snapshot,
+            },
+            completion,
+        )))
+    }
+}
+
+async fn write_network_log(
+    files: &NativeFs,
+    path: &Path,
+    snapshot: Vec<u8>,
+) -> Result<(), SandboxError> {
+    let result = async {
+        let file = files.replace_path_async(path.to_owned(), 0o600).await?;
+        file.write_all_at_async(snapshot, 0).await
+    }
+    .await;
+    result.map_err(|error| {
+        tracing::warn!(%error, path = %path.display(), "cannot write the Firecracker network log");
+        file_error("write the Firecracker network log", error)
+    })
+}
+
 /// One running guest link: the stack, the relays and their thread.
 pub struct NetworkRuntime {
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
     dns_proxy: Option<IpAddr>,
+    diagnostics: Option<NetworkLogCompletion>,
 }
 
 impl std::fmt::Debug for NetworkRuntime {
@@ -555,11 +640,12 @@ impl NetworkRuntime {
     /// # Errors
     /// [`SandboxError::Io`] when a listener cannot bind on the stack address or the
     /// channel cannot become non-blocking.
+    /// Diagnostics also require the injected filesystem and a running task pool.
     pub fn start(
         config: &GuestNetworkConfig,
         frames: UnixDatagram,
         ctx: &Ctx,
-        stats: Option<std::path::PathBuf>,
+        stats: Option<PathBuf>,
     ) -> SandboxResult<Self> {
         frames
             .set_nonblocking(true)
@@ -638,6 +724,8 @@ impl NetworkRuntime {
             datagrams.push(UdpRelay::bind(&mut stack, config, guest_port, host)?);
         }
 
+        let (stats, diagnostics) = NetworkLog::start(ctx, stats)?.unzip();
+
         let stop = Arc::new(AtomicBool::new(false));
         let live = Arc::new(AtomicUsize::new(0));
         let thread_stop = Arc::clone(&stop);
@@ -667,7 +755,30 @@ impl NetworkRuntime {
             stop,
             thread: Some(thread),
             dns_proxy,
+            diagnostics,
         })
+    }
+
+    /// Stop the guest link and wait for its last diagnostic write.
+    ///
+    /// # Errors
+    /// Returns an error if the final diagnostic write fails.
+    pub async fn shutdown(self) -> SandboxResult<()> {
+        let diagnostics = self.diagnostics();
+        drop(self);
+        if let Some(done) = diagnostics {
+            done.finish().await?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn diagnostics(&self) -> Option<NetworkLogShutdown> {
+        self.diagnostics
+            .clone()
+            .map(|completion| NetworkLogShutdown {
+                stop: Arc::clone(&self.stop),
+                completion,
+            })
     }
 
     pub(crate) fn dns_proxy(&self) -> Option<IpAddr> {
@@ -925,7 +1036,7 @@ fn connect_udp(target: SocketAddr) -> std::io::Result<UdpSocket> {
 #[allow(
     clippy::needless_pass_by_value,
     clippy::too_many_arguments,
-    reason = "the network thread owns the poll handles, the config, the counters and the stats path; a borrow cannot cross into it"
+    reason = "the thread owns the poll handles, config, counters and diagnostic sender"
 )]
 fn service_loop(
     mut plane: TapDataPlane<SocketFrames>,
@@ -937,7 +1048,7 @@ fn service_loop(
     stop: Arc<AtomicBool>,
     live: Arc<AtomicUsize>,
     counters: Arc<NetworkCounters>,
-    stats: Option<std::path::PathBuf>,
+    mut stats: Option<NetworkLog>,
 ) {
     let channel_fd = plane.io().socket.as_raw_fd();
     let mut buffer = vec![0u8; config.relay_buffer_bytes];
@@ -980,25 +1091,15 @@ fn service_loop(
             break;
         }
 
-        // A failed link shows its stage in the run directory: no frame from the
-        // guest, no frame to it, or frames with no accepted connection. The
-        // first frames carry their MAC addresses and their ARP fields.
-        let snapshot = counters.snapshot();
-        if snapshot != reported {
-            reported = snapshot;
-            if let Some(path) = &stats {
-                let (first_in, first_out) = counters.first_frames();
-                let mut text = format!(
-                    "frames_in={} frames_out={} accepted={}\n",
-                    snapshot.0, snapshot.1, snapshot.2
-                );
-                for (index, frame) in first_in.iter().enumerate() {
-                    let _ = writeln!(text, "in[{index}]={frame}");
-                }
-                for (index, frame) in first_out.iter().enumerate() {
-                    let _ = writeln!(text, "out[{index}]={frame}");
-                }
-                let _ = std::fs::write(path, text);
+        if let Some(log) = &mut stats {
+            let snapshot = counters.snapshot();
+            if snapshot != reported
+                && log
+                    .updates
+                    .try_send(network_snapshot(&counters, snapshot))
+                    .is_ok()
+            {
+                reported = snapshot;
             }
         }
 
@@ -1011,6 +1112,26 @@ fn service_loop(
         // SAFETY: one valid descriptor and a bounded timeout.
         let _ = unsafe { libc::poll(std::ptr::addr_of_mut!(descriptor), 1, poll_ms) };
     }
+    if let Some(log) = stats {
+        let _ = log
+            .final_snapshot
+            .send(network_snapshot(&counters, counters.snapshot()));
+    }
+}
+
+fn network_snapshot(counters: &NetworkCounters, snapshot: (u64, u64, u64)) -> Vec<u8> {
+    let (first_in, first_out) = counters.first_frames();
+    let mut text = format!(
+        "frames_in={} frames_out={} accepted={}\n",
+        snapshot.0, snapshot.1, snapshot.2
+    );
+    for (index, frame) in first_in.iter().enumerate() {
+        let _ = writeln!(text, "in[{index}]={frame}");
+    }
+    for (index, frame) in first_out.iter().enumerate() {
+        let _ = writeln!(text, "out[{index}]={frame}");
+    }
+    text.into_bytes()
 }
 
 fn accept_egress(

@@ -844,3 +844,9 @@ All 40 native filesystem tests and 14 transport tests passed on Linux.
 The physical Docker image import uses a private image store (#1762).
 It completed in 89.83 seconds. Python printed 1 in the Firecracker guest and returned status 0.
 Two unpack tests and strict sandbox lint passed. The guest and private store were removed.
+
+### Firecracker network diagnostics
+
+Firecracker writes network diagnostics through the injected Virtual File System (VFS) (#1777).
+Strict sandbox lint, 30 driver checks, and five boundary tests passed.
+A real guest reached a local service through the Firecracker network on Tower.

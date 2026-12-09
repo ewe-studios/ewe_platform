@@ -647,3 +647,9 @@ Checked timestamp conversion prevents truncation. The message keeps its existing
 The previous import sent each Docker read as a separate remote procedure call. The old proof still transferred data at 250 seconds.
 The sender now fills one configured chunk, preserves offsets, and flushes the last partial chunk.
 The proof watchdog stopped the old test. The worker removed the confirmed test container and its private work image.
+
+### Keep diagnostic writes out of the frame loop
+
+The frame loop hands off at most one pending snapshot and continues forwarding frames.
+Exit, forced stop, and failed launch wait for the final diagnostic write before directory removal.
+Tests verified the final snapshot, rejected a link at the log path, and preserved its target.

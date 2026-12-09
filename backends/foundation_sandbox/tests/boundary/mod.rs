@@ -125,6 +125,7 @@ fn managed_storage_uses_native_vfs() {
         "native/libkrun/",
         "host_client/",
         "native/artifacts/",
+        "native/firecracker_network.rs",
         "native/images/",
         "native/install",
         "native/publication.rs",
