@@ -40,14 +40,16 @@ use crate::native::images::import::{
 use crate::native::images::registry::{OciReference, RegistryAuth, RegistryOptions};
 #[cfg(all(unix, feature = "images"))]
 use crate::native::images::ImageStore;
-use crate::native::serve::{bind_control, serve_bound, ServeConfig, ServeError};
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+use crate::native::serve::{bind_control_tls, TlsControl};
+use crate::native::serve::{bind_control, start_bound, ServeConfig, ServeError};
 use crate::shared::command::{Command, ExecEvent, ExitStatus, StdinMode};
 use crate::shared::control::run::{RunEnd, SandboxRun};
 use crate::shared::control::{ExitReport, SandboxHandle, SandboxProvider, SandboxRpcClient};
 use crate::shared::driver::CreateProgress;
 use crate::shared::error::SandboxError;
 use crate::shared::handles::{ExecEvents, ExecHandle};
-#[cfg(feature = "artifacts")]
+#[cfg(any(feature = "artifacts-remote", all(unix, feature = "images")))]
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::is_image_key;
@@ -367,6 +369,14 @@ pub struct ServeArgs {
     /// The file whose first line is the token of a TCP listener.
     #[arg(long = "token-file")]
     pub token_file: Option<PathBuf>,
+    /// The certificate chain of the HTTPS listener.
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    #[arg(long, requires_all = ["tls_key", "token_file", "listen"])]
+    pub tls_cert: Option<PathBuf>,
+    /// The private key of the HTTPS listener.
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    #[arg(long, requires = "tls_cert")]
+    pub tls_key: Option<PathBuf>,
     /// The driver order, as a comma list.
     #[arg(long = "driver-order")]
     pub driver_order: Option<String>,
@@ -768,38 +778,32 @@ fn parse_slave_registration(
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     #[cfg(feature = "deploy-cloudflare-cli")]
     let publish_identity = args.listen.is_none() || ctx.get::<NamedRoutes>().is_some();
-    let listen = match args.listen {
-        Some(raw) => match parse_listen(&raw) {
-            Ok(listen) => listen,
-            Err(error) => return usage(&error),
-        },
-        #[cfg(all(unix, feature = "deploy-cloudflare-cli"))]
-        None => match crate::cli::hosts::local_socket(&ctx) {
-            Ok(path) => ListenAddress::Unix { path },
-            Err(error) => return named_failure(&error),
-        },
-        #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
-        None => return usage("serve needs --listen"),
-    };
-    if matches!(listen, ListenAddress::Vsock { .. }) {
-        return usage("serve accepts a unix: or tcp: address");
-    }
-    let auth = match serve_auth(&listen, args.token_file.as_deref()) {
-        Ok(auth) => auth,
+    let listen = match resolve_serve_listen(&ctx, args.listen.as_deref()) {
+        Ok(listen) => listen,
         Err(code) => return code,
     };
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let tls = match prepare_tls(&ctx, &args, &listen, &limits).await {
+        Ok(tls) => tls,
+        Err(code) => return code,
+    };
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let uses_tls = tls.is_some();
+    #[cfg(not(all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
+    let uses_tls = false;
+    let auth = if uses_tls {
+        None
+    } else {
+        match serve_auth(&listen, args.token_file.as_deref()) {
+            Ok(auth) => auth,
+            Err(code) => return code,
+        }
+    };
     #[cfg(feature = "deploy-cloudflare-cli")]
-    if publish_identity {
-        let files = match crate::cli::hosts::host_files(&ctx) {
-            Ok(files) => files,
-            Err(error) => return named_failure(&error),
-        };
-        let identity = crate::host_client::FileHostRegistry::new(&ctx, files)
-            .local_identity(&ctx)
-            .await;
-        match identity {
+    if publish_identity && !uses_tls {
+        match load_serve_identity(&ctx).await {
             Ok(identity) => ctx.store(identity),
-            Err(error) => return named_failure(&error),
+            Err(code) => return code,
         }
     }
     let order = match args.driver_order.as_deref().map(parse_driver_order) {
@@ -831,41 +835,43 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
         }
     }
     let shutdown = Arc::new(ShutdownSignal::new());
-    let bound = match bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default()) {
+    let config = ServeConfig::default();
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let bound = match tls {
+        Some((addr, config)) => bind_control_tls(addr, Arc::clone(&shutdown), config),
+        None => bind_control(&listen, Arc::clone(&shutdown), &config),
+    };
+    #[cfg(not(all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
+    let bound = bind_control(&listen, Arc::clone(&shutdown), &config);
+    let bound = match bound {
         Ok(bound) => bound,
-        Err(ServeError::SocketPathTooLong { .. } | ServeError::Unsupported(_)) => {
-            eprintln!(
-                "agent_sandbox: {}",
-                serve_error_text(&listen, &listen.to_string())
-            );
-            return EXIT_USAGE;
-        }
-        Err(error) => {
-            eprintln!("agent_sandbox: {error}");
-            return if matches!(error, ServeError::AddressInUse) {
-                EXIT_UNAVAILABLE
-            } else {
-                EXIT_FAILURE
-            };
-        }
+        Err(error) => return report_bind_error(&listen, &error),
     };
     match bound.local_addr() {
+        Some(addr) if uses_tls => eprintln!("agent_sandbox: listening on https://{addr}"),
         Some(addr) => eprintln!("agent_sandbox: listening on tcp:{addr}"),
         None => eprintln!("agent_sandbox: listening on {listen}"),
     }
     let signals = start_signal_task(&ctx);
     let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
-    let (complete, serve_done) = futures::channel::oneshot::channel();
-    if let Err(error) = foundation_core::valtron::run_background_job(move || {
-        serve_bound(ctx, control, &bound, auth, &limits);
-        let _ = complete.send(());
-    }) {
-        eprintln!("agent_sandbox: cannot start the control server: {error}");
-        return EXIT_FAILURE;
-    }
+    let serve_done = match start_bound(ctx, control, bound, auth, limits) {
+        Ok(done) => done,
+        Err(error) => {
+            eprintln!("agent_sandbox: {error}");
+            return EXIT_FAILURE;
+        }
+    };
     let served = wait_for_server(serve_done, signals, &shutdown).await;
 
-    // Stop every sandbox that is still live after the listener stops.
+    stop_live_sandboxes(manager.as_ref()).await;
+    if served.is_err() {
+        eprintln!("agent_sandbox: the control server exited without a result");
+        return EXIT_FAILURE;
+    }
+    0
+}
+
+async fn stop_live_sandboxes(manager: &dyn SandboxProvider) {
     if let Ok(sandboxes) = manager.list().await {
         for info in sandboxes {
             if let Ok(id) = info.id.parse() {
@@ -873,11 +879,127 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
             }
         }
     }
-    if served.is_err() {
-        eprintln!("agent_sandbox: the control server exited without a result");
-        return EXIT_FAILURE;
+}
+
+fn resolve_serve_listen(ctx: &Ctx, raw: Option<&str>) -> Result<ListenAddress, i32> {
+    #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
+    let _ = ctx;
+    let listen = match raw {
+        Some(raw) => parse_listen(raw).map_err(|error| usage(&error))?,
+        #[cfg(all(unix, feature = "deploy-cloudflare-cli"))]
+        None => ListenAddress::Unix {
+            path: crate::cli::hosts::local_socket(ctx).map_err(|error| named_failure(&error))?,
+        },
+        #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
+        None => return Err(usage("serve needs --listen")),
+    };
+    if matches!(listen, ListenAddress::Vsock { .. }) {
+        return Err(usage("serve accepts a unix: or tcp: address"));
     }
-    0
+    Ok(listen)
+}
+
+fn report_bind_error(listen: &ListenAddress, error: &ServeError) -> i32 {
+    match error {
+        ServeError::SocketPathTooLong { .. } | ServeError::Unsupported(_) => {
+            eprintln!(
+                "agent_sandbox: {}",
+                serve_error_text(listen, &listen.to_string())
+            );
+            EXIT_USAGE
+        }
+        ServeError::AddressInUse => {
+            eprintln!("agent_sandbox: {error}");
+            EXIT_UNAVAILABLE
+        }
+        _ => {
+            eprintln!("agent_sandbox: {error}");
+            EXIT_FAILURE
+        }
+    }
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn load_serve_identity(ctx: &Ctx) -> Result<crate::host_client::HostIdentity, i32> {
+    let files = crate::cli::hosts::host_files(ctx).map_err(|error| named_failure(&error))?;
+    crate::host_client::FileHostRegistry::new(ctx, files)
+        .local_identity(ctx)
+        .await
+        .map_err(|error| named_failure(&error))
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+async fn prepare_tls(
+    ctx: &Ctx,
+    args: &ServeArgs,
+    listen: &ListenAddress,
+    limits: &SandboxLimits,
+) -> Result<Option<(std::net::SocketAddr, TlsControl)>, i32> {
+    let (cert, key) = match (args.tls_cert.as_deref(), args.tls_key.as_deref()) {
+        (None, None) => return Ok(None),
+        (Some(cert), Some(key)) => (cert, key),
+        _ => return Err(usage("TLS needs both --tls-cert and --tls-key")),
+    };
+    let ListenAddress::Tcp { addr } = listen else {
+        return Err(usage("TLS needs an explicit tcp: listen address"));
+    };
+    if addr.ip().is_unspecified() {
+        return Err(usage("TLS needs a specific listen address"));
+    }
+    let token = args
+        .token_file
+        .as_deref()
+        .ok_or_else(|| usage("TLS needs --token-file"))?;
+    let maximum = limits.max_error_message;
+    let token = crate::project_deploy::tasks::read_private_token(token, maximum)
+        .await
+        .map_err(|_| usage("the TLS token file must be private and contain a token"))?;
+    let certificates = read_pem_file(cert, maximum, false).await?;
+    let private_key = zeroize::Zeroizing::new(read_pem_file(key, maximum, true).await?);
+    let identity = load_serve_identity(ctx).await?;
+    let config = TlsControl::from_pem(certificates, private_key, token, identity)
+        .map_err(|error| usage(&error.to_string()))?;
+    Ok(Some((*addr, config)))
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+async fn read_pem_file(path: &Path, maximum: usize, private: bool) -> Result<Vec<u8>, i32> {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_nativeapis::shared::vfs::{
+        AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType,
+    };
+
+    let invalid = || usage(&format!("cannot read the TLS file {}", path.display()));
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let leaf = path
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or_else(invalid)?;
+    let root = NativeFs::new(parent).map_err(|_| invalid())?;
+    let file = root
+        .open_async(format!("/{leaf}"), OpenMode::Read)
+        .await
+        .map_err(|_| invalid())?;
+    let metadata = file.metadata_async().await.map_err(|_| invalid())?;
+    if metadata.file_type != VfsFileType::Regular
+        || cfg!(unix) && private && metadata.permissions & 0o077 != 0
+    {
+        return Err(usage(&format!(
+            "TLS file {} needs the required permissions",
+            path.display()
+        )));
+    }
+    let size = usize::try_from(metadata.size).map_err(|_| invalid())?;
+    if size > maximum {
+        return Err(usage(&format!(
+            "TLS file {} exceeds the size limit",
+            path.display()
+        )));
+    }
+    file.read_at_async(size, 0).await.map_err(|_| invalid())
 }
 
 async fn wait_for_server(

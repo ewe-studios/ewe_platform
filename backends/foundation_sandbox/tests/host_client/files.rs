@@ -65,6 +65,42 @@ fn a_new_file_registry_reopens_the_saved_route() {
     });
 }
 
+#[cfg(feature = "native-lan")]
+#[test]
+fn invalid_https_trust_records_no_host_or_credential() {
+    use foundation_sandbox::host_client::{
+        register_native_https_host, NamedHostError, NativeHttpsRegistration,
+    };
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open the test registry directory");
+        for ca_pem in [
+            "",
+            "-----BEGIN PRIVATE KEY-----\nAA==\n-----END PRIVATE KEY-----",
+        ] {
+            let request = NativeHttpsRegistration {
+                name: "dark-tower".parse().expect("valid host"),
+                endpoint: "https://127.0.0.1:1".to_string(),
+                ca_pem: ca_pem.to_string(),
+                token: Secret::new("fixture-token"),
+            };
+            let error = register_native_https_host(
+                ctx.clone(),
+                files.clone(),
+                request,
+                SandboxLimits::default(),
+            )
+            .await
+            .expect_err("refuse invalid trust information");
+            assert!(matches!(error, NamedHostError::TransportFailure { .. }));
+        }
+        assert!(!directory.0.join("sandbox-hosts/registry.toml").exists());
+        assert!(!directory.0.join("sandbox-host-credentials").exists());
+    });
+}
+
 // WHY: A local service keeps its identity across process restarts.
 // WHAT: A separate context reads the fingerprint stored by the first process.
 #[test]

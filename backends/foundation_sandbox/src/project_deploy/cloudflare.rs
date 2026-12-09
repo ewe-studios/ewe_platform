@@ -3,9 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use foundation_connectrpc::H1Transport;
 use foundation_context::Ctx;
-use foundation_core::url::Uri;
 use foundation_deployment_cloudflare::deploy::{
     Binding, CloudflareDeployer, ContainerImage, DeployError, DeploymentPlan,
     FoundationCloudflareDeployer, PreparedWorkerBundle, SecretStore,
@@ -22,7 +20,7 @@ use crate::native::deploy::{
     cloudflare_project_host, valid_token, verify_control_plane_address, worker_host_identity,
     CloudflareAccount, CloudflareProjectHost,
 };
-use crate::shared::{control::SandboxRpcClient, limits::SandboxLimits, Secret};
+use crate::shared::{limits::SandboxLimits, Secret};
 
 /// Probe and authenticate an existing Cloudflare sandbox control plane.
 ///
@@ -35,36 +33,7 @@ pub async fn connect_cloudflare_host(
     token: Secret,
     limits: SandboxLimits,
 ) -> Result<HostSession, NamedHostError> {
-    let invalid_endpoint = || NamedHostError::TransportFailure {
-        reason: "the control plane needs an HTTPS address without embedded credentials".to_string(),
-    };
-    let uri = Uri::parse(endpoint).map_err(|_| invalid_endpoint())?;
-    if uri.scheme().as_str() != "https"
-        || !uri
-            .authority
-            .as_ref()
-            .is_some_and(|authority| authority.userinfo().is_none())
-        || uri.query().is_some()
-        || uri.fragment.is_some()
-    {
-        return Err(invalid_endpoint());
-    }
-    if !valid_token(&token) {
-        return Err(NamedHostError::CredentialFailure);
-    }
-    let client =
-        SandboxRpcClient::with_authority(ctx, Arc::new(H1Transport::new(http)), limits, endpoint)
-            .with_token(token);
-    let probe = client.probe_info().await?;
-    let identity = probe
-        .host_identity
-        .clone()
-        .ok_or(NamedHostError::HostIdentityMissing)?;
-    Ok(HostSession {
-        identity,
-        probe,
-        provider: Arc::new(client),
-    })
+    crate::host_client::https::connect_https_host(ctx, http, endpoint, token, limits).await
 }
 
 /// Credentials that the project supplies for the provider and its control plane.

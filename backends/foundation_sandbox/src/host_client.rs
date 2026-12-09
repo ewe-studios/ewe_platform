@@ -47,6 +47,15 @@ pub use operations::{
     NamedHostClient, NamedHostServices, RegisteredHost,
 };
 
+#[cfg(all(
+    not(target_family = "wasm"),
+    any(feature = "native-lan", feature = "deploy-cloudflare")
+))]
+pub(crate) mod https;
+
+#[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+pub use https::{connect_native_https_host, register_native_https_host, NativeHttpsRegistration};
+
 /// A name for one host registration.
 #[derive(Clone, Debug, Display, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[display("{_0}")]

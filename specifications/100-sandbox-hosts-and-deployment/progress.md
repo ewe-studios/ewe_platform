@@ -124,3 +124,38 @@ The Stop request ends that container.
 The index checks and claims a name during one guarded local storage operation.
 Two simultaneous requests produce one sandbox and one `already_exists` response.
 The index lists the original identifier. Its Python service answers before the test stops the container.
+
+## Authenticated local network connection
+
+The Dark Tower user service is `ewe-sandbox-control.service`.
+It runs the native control plane on `https://192.168.128.24:7070`.
+Its private credential and host identity remain available after restart.
+The service uses a certificate for the local area network (LAN) address.
+The test does not change firewall rules or the user service login policy.
+
+The Mac reaches the control plane directly over Hypertext Transfer Protocol Secure (HTTPS).
+The Mac refuses an unrelated certificate authority before it sends the request.
+The trusted connection returns status 401 for a missing or incorrect credential.
+The correct credential returns status 200 and the host reports Docker ready.
+
+The operator accepts `hosts add https`. It saves the certificate authority with the host address.
+It stores the token in a private file and records only the credential reference.
+The Linux candidate builds and the invalid trust test saves no host or credential.
+The Linux operator creates sandbox `0d45efbb2151` by name.
+A new client process verifies `dark-tower-native-lan` from the guest.
+The clean stop removes the container. The unauthenticated registry test leaves no host record.
+
+The first Linux build omits the sandbox guest-network connector.
+The corrected build includes that connector. The service upgrade preserves the host identity.
+The native Mac operator rejects an unrelated certificate authority and an incorrect token.
+Each attempt leaves no registered host and no credential file.
+The valid registration saves `dark-tower` in the Mac host registry.
+The Mac creates the named Docker sandbox `lan-proof-03426fd6` with identifier `dcd9d90ea3d1`.
+A separate Mac process uses the saved host trust and credential.
+The guest prints `dark-tower-native-lan` followed by one line feed.
+The clean stop succeeds. The control plane list excludes the stopped sandbox.
+Docker reports no container with the sandbox identifier.
+The Dark Tower service stays enabled, active, and available over the local network.
+
+Strict Clippy still reports existing operator profile warnings.
+[Operator profile lints](https://github.com/ewe-studios/ewe_platform/issues/1703)

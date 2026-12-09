@@ -7142,6 +7142,7 @@ dependencies = [
  "tracing",
  "url",
  "worker",
+ "zeroize",
 ]
 
 [[package]]

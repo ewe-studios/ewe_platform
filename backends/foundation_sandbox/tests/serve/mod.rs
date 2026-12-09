@@ -493,3 +493,67 @@ fn cli_exec_leaves_existing_sandbox_running() {
         }
     });
 }
+
+#[cfg(feature = "native-lan")]
+#[test]
+fn https_authenticates_and_returns_identity() {
+    use foundation_sandbox::host_client::{connect_native_https_host, HostIdentity};
+    use foundation_sandbox::native::serve::{bind_control_tls, start_bound, TlsControl};
+    use zeroize::Zeroizing;
+
+    let _serial = crate::control::support::serial();
+    with_watchdog(|| {
+        let ctx = ctx(82);
+        let manager = manager(
+            &ctx,
+            SimDriver::new(DriverId::Firecracker),
+            Arc::new(ScriptedSlave::new()),
+        );
+        let identity = HostIdentity::new([7; 32]);
+        let token = Secret::new("test-lan-token");
+        let ca = include_str!("../../../foundation_netio/tests/fixtures/quic_ca.pem");
+        let tls = TlsControl::from_pem(
+            include_bytes!("../../../foundation_netio/tests/fixtures/quic_cert.pem").to_vec(),
+            Zeroizing::new(
+                include_bytes!("../../../foundation_netio/tests/fixtures/quic_key.pem").to_vec(),
+            ),
+            token.clone(),
+            identity.clone(),
+        )
+        .expect("the listener accepts the certificate and key");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let bound = bind_control_tls(
+            std::net::SocketAddr::from(([127, 0, 0, 1], 0)),
+            Arc::clone(&shutdown),
+            tls,
+        )
+        .expect("the HTTPS listener binds");
+        let endpoint = format!("https://{}", bound.local_addr().expect("a TCP address"));
+        let limits = client_limits();
+        let done = start_bound(ctx.clone(), manager, bound, None, limits.clone())
+            .expect("the HTTPS listener starts");
+
+        let correct = crate::pool::block_on(connect_native_https_host(
+            ctx.clone(),
+            &endpoint,
+            ca,
+            token,
+            limits.clone(),
+        ));
+        let wrong = crate::pool::block_on(connect_native_https_host(
+            ctx,
+            &endpoint,
+            ca,
+            Secret::new("incorrect-token"),
+            limits,
+        ));
+
+        shutdown.turn_on();
+        crate::pool::block_on(done).expect("the HTTPS listener stops");
+        assert_eq!(
+            correct.expect("the authenticated probe succeeds").identity,
+            identity
+        );
+        assert!(wrong.is_err(), "the listener rejects the wrong token");
+    });
+}

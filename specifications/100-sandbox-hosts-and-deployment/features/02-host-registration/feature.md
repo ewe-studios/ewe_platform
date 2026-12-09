@@ -2,6 +2,8 @@
 
 **Status:** Approved for implementation. Acceptance is pending.
 
+The [direct LAN plan](direct-lan.md) covers native HTTPS registration on the local network.
+
 ## Contract
 
 Proposed commands are `ewe_sandbox hosts invite` and `ewe_sandbox hosts add wireguard darktower --addr tower.example.net --port 51820 --invitation-stdin < invitation.txt`.

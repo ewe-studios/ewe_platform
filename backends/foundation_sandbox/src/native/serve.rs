@@ -81,6 +81,11 @@ pub enum ServeError {
     Unsupported(&'static str),
     /// The bind or socket-file call failed.
     Bind(io::Error),
+    /// The TLS credentials are invalid.
+    #[cfg(feature = "native-lan")]
+    Tls(String),
+    /// The runtime cannot start the background server.
+    Start(String),
 }
 
 impl std::fmt::Display for ServeError {
@@ -95,6 +100,9 @@ impl std::fmt::Display for ServeError {
             Self::AddressInUse => formatter.write_str("address in use"),
             Self::Unsupported(what) => write!(formatter, "{what} is not supported on this host"),
             Self::Bind(error) => write!(formatter, "the bind failed: {error}"),
+            #[cfg(feature = "native-lan")]
+            Self::Tls(error) => write!(formatter, "the TLS setup failed: {error}"),
+            Self::Start(error) => write!(formatter, "cannot start the control server: {error}"),
         }
     }
 }
@@ -108,6 +116,8 @@ pub struct Bound {
     #[cfg(unix)]
     socket_path: Option<(PathBuf, std::fs::Metadata)>,
     local: Option<SocketAddr>,
+    #[cfg(feature = "native-lan")]
+    tls: Option<(TlsControl, Arc<std::net::TcpListener>)>,
 }
 
 impl Bound {
@@ -149,12 +159,102 @@ pub fn bind_control(
                 #[cfg(unix)]
                 socket_path: None,
                 local,
+                #[cfg(feature = "native-lan")]
+                tls: None,
             })
         }
         ListenAddress::Vsock { .. } => {
             Err(ServeError::Unsupported("a vsock control-plane listener"))
         }
     }
+}
+
+/// The credentials and persistent identity of a native HTTPS listener.
+#[cfg(feature = "native-lan")]
+pub struct TlsControl {
+    acceptor: Arc<foundation_netio::native::ssl::SSLAcceptor>,
+    token: Secret,
+    identity: crate::host_client::HostIdentity,
+}
+
+#[cfg(feature = "native-lan")]
+impl TlsControl {
+    /// Parse the certificate chain and private key in Privacy-Enhanced Mail (PEM) format.
+    ///
+    /// # Errors
+    /// Returns an error for invalid credentials or an invalid certificate and key.
+    pub fn from_pem(
+        certificates: Vec<u8>,
+        private_key: zeroize::Zeroizing<Vec<u8>>,
+        token: Secret,
+        identity: crate::host_client::HostIdentity,
+    ) -> Result<Self, ServeError> {
+        if token.is_empty()
+            || token
+                .expose()
+                .bytes()
+                .any(|byte| !(0x21..=0x7e).contains(&byte))
+        {
+            return Err(ServeError::Tls(
+                "the token needs visible ASCII characters".into(),
+            ));
+        }
+        let acceptor =
+            foundation_netio::native::ssl::SSLAcceptor::from_pem(certificates, private_key)
+                .map_err(|error| ServeError::Tls(error.to_string()))?;
+        Ok(Self {
+            acceptor: Arc::new(acceptor),
+            token,
+            identity,
+        })
+    }
+}
+
+/// Bind the control plane to a specific native address with TLS and bearer authentication.
+///
+/// # Errors
+/// Returns an error for an unspecified address or if the listener cannot bind.
+#[cfg(feature = "native-lan")]
+pub fn bind_control_tls(
+    addr: SocketAddr,
+    shutdown: Arc<ShutdownSignal>,
+    tls: TlsControl,
+) -> Result<Bound, ServeError> {
+    if addr.ip().is_unspecified() {
+        return Err(ServeError::Tls("select a specific listen address".into()));
+    }
+    let listener = std::net::TcpListener::bind(addr).map_err(ServeError::Bind)?;
+    let local = listener.local_addr().map_err(ServeError::Bind)?;
+    let listener = Arc::new(listener);
+    let _ = shutdown.register_wake();
+    Ok(Bound {
+        acceptor: listener.clone(),
+        shutdown,
+        #[cfg(unix)]
+        socket_path: None,
+        local: Some(local),
+        tls: Some((tls, listener)),
+    })
+}
+
+/// Start the control server on the runtime. Await the receiver for completion.
+///
+/// # Errors
+/// Returns an error if the runtime cannot start the server.
+pub fn start_bound(
+    ctx: Ctx,
+    control: Arc<dyn SandboxProvider>,
+    bound: Bound,
+    auth: Option<Secret>,
+    limits: SandboxLimits,
+) -> Result<futures::channel::oneshot::Receiver<()>, ServeError> {
+    let (complete, done) = futures::channel::oneshot::channel();
+    foundation_core::valtron::run_background_job(move || {
+        serve_bound(ctx, control, &bound, auth, &limits);
+        let _ = complete.send(());
+    })
+    .map_err(|error| ServeError::Start(error.to_string()))?;
+    Ok(done)
 }
 
 /// Binds a Unix domain socket, removes a stale file and sets mode `0600`.
@@ -200,6 +300,8 @@ fn bind_unix(
         shutdown,
         socket_path: Some((path.to_path_buf(), metadata)),
         local: None,
+        #[cfg(feature = "native-lan")]
+        tls: None,
     })
 }
 
@@ -243,9 +345,46 @@ pub fn serve_bound(
     auth: Option<Secret>,
     limits: &SandboxLimits,
 ) {
+    #[cfg(feature = "native-lan")]
+    if let Some((tls, listener)) = &bound.tls {
+        let app = control_app(
+            ctx,
+            control,
+            Some(tls.token.clone()),
+            Some(tls.identity.clone()),
+            limits,
+        );
+        let mut config = ServerConfig::defaults().with_tls(Arc::clone(&tls.acceptor));
+        config.max_body_bytes = limits.max_message_bytes;
+        let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
+        server.serve_tls_with_listener(listener, &bound.shutdown);
+        return;
+    }
+
     let host_identity = ctx
         .get::<crate::host_client::HostIdentity>()
         .map(|identity| identity.as_ref().clone());
+    let app = control_app(ctx, control, auth, host_identity, limits);
+    let mut config = ServerConfig::defaults();
+    config.max_body_bytes = limits.max_message_bytes;
+    let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
+    server.serve_with_acceptor(&*bound.acceptor, &bound.shutdown);
+
+    #[cfg(unix)]
+    if let Some((path, original)) = &bound.socket_path {
+        if let Err(error) = remove_original_socket(path, original) {
+            tracing::warn!(%error, path = %path.display(), "cannot remove the control socket");
+        }
+    }
+}
+
+fn control_app(
+    ctx: Ctx,
+    control: Arc<dyn SandboxProvider>,
+    auth: Option<Secret>,
+    host_identity: Option<crate::host_client::HostIdentity>,
+    limits: &SandboxLimits,
+) -> HttpApp<Arc<dyn Serve>> {
     let service = Arc::new(
         ControlService::new(control, limits.clone())
             .with_host_identity(host_identity)
@@ -285,17 +424,7 @@ pub fn serve_bound(
         app.router.add_route_any(path, &serve);
     }
 
-    let mut config = ServerConfig::defaults();
-    config.max_body_bytes = limits.max_message_bytes;
-    let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
-    server.serve_with_acceptor(&*bound.acceptor, &bound.shutdown);
-
-    #[cfg(unix)]
-    if let Some((path, original)) = &bound.socket_path {
-        if let Err(error) = remove_original_socket(path, original) {
-            tracing::warn!(%error, path = %path.display(), "cannot remove the control socket");
-        }
-    }
+    app
 }
 
 /// Binds and serves `SandboxService` with the default configuration.

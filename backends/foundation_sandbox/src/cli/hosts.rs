@@ -1,5 +1,7 @@
 //! Register a control plane from the operator command.
 
+#[cfg(feature = "native-lan")]
+use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -7,8 +9,14 @@ use async_trait::async_trait;
 use clap::{Args, Subcommand};
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
+#[cfg(feature = "native-lan")]
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType};
 use foundation_netio::HttpClientBuilder;
 
+#[cfg(feature = "native-lan")]
+use crate::host_client::{
+    connect_native_https_host, register_native_https_host, NativeHttpsRegistration,
+};
 use crate::host_client::{
     FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistration, HostRegistry,
     HostSession, HostTransport, NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
@@ -52,6 +60,21 @@ enum HostsCommand {
 
 #[derive(Debug, Subcommand)]
 enum AddHost {
+    /// Register a native control plane that serves HTTPS.
+    #[cfg(feature = "native-lan")]
+    Https {
+        /// The name for this host.
+        name: HostName,
+        /// The HTTPS address of the control plane.
+        #[arg(long)]
+        endpoint: String,
+        /// A private file with the control plane token.
+        #[arg(long)]
+        token_file: PathBuf,
+        /// The certificate authority that the client trusts for this host.
+        #[arg(long)]
+        ca_file: PathBuf,
+    },
     /// Register an existing Cloudflare deployment.
     Cloudflare {
         /// The local registration name for this host.
@@ -74,14 +97,41 @@ pub async fn register(
     args: HostsArgs,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
-    let HostsCommand::Add {
-        host:
-            AddHost::Cloudflare {
+    let HostsCommand::Add { host } = args.command;
+    match host {
+        AddHost::Cloudflare {
+            name,
+            endpoint,
+            token_file,
+        } => register_cloudflare(ctx, name, endpoint, token_file, limits).await,
+        #[cfg(feature = "native-lan")]
+        AddHost::Https {
+            name,
+            endpoint,
+            token_file,
+            ca_file,
+        } => {
+            let token = load_token(&token_file, &limits).await?;
+            let ca_pem = read_ca_file(&ca_file, limits.max_error_message).await?;
+            let files = host_files(&ctx)?;
+            let request = NativeHttpsRegistration {
                 name,
                 endpoint,
-                token_file,
-            },
-    } = args.command;
+                ca_pem,
+                token,
+            };
+            register_native_https_host(ctx, files, request, limits).await
+        }
+    }
+}
+
+async fn register_cloudflare(
+    ctx: Ctx,
+    name: HostName,
+    endpoint: String,
+    token_file: PathBuf,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError> {
     if name.is_local() {
         return Err(NamedHostError::ReservedName);
     }
@@ -93,9 +143,7 @@ pub async fn register(
         Err(error) => return Err(error),
     }
 
-    let token = read_private_token(&token_file, limits.max_error_message)
-        .await
-        .map_err(|_| NamedHostError::CredentialFailure)?;
+    let token = load_token(&token_file, &limits).await?;
     let http = HttpClientBuilder::new()
         .expect_continue(false)
         .max_redirects(0)
@@ -119,6 +167,45 @@ pub async fn register(
         return Err(error);
     }
     Ok(record)
+}
+
+async fn load_token(
+    path: &std::path::Path,
+    limits: &SandboxLimits,
+) -> Result<crate::shared::Secret, NamedHostError> {
+    read_private_token(path, limits.max_error_message)
+        .await
+        .map_err(|_| NamedHostError::CredentialFailure)
+}
+
+#[cfg(feature = "native-lan")]
+async fn read_ca_file(path: &Path, maximum_bytes: usize) -> Result<String, NamedHostError> {
+    let invalid = || NamedHostError::TransportFailure {
+        reason: "the host certificate authority file cannot be read".to_string(),
+    };
+    let directory = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let name = path
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or_else(invalid)?;
+    let filesystem = NativeFs::new(directory).map_err(|_| invalid())?;
+    let file = filesystem
+        .open_async(format!("/{name}"), OpenMode::Read)
+        .await
+        .map_err(|_| invalid())?;
+    let metadata = file.metadata_async().await.map_err(|_| invalid())?;
+    let size = usize::try_from(metadata.size).map_err(|_| invalid())?;
+    if metadata.file_type != VfsFileType::Regular || size == 0 || size > maximum_bytes {
+        return Err(invalid());
+    }
+    let bytes = file.read_at_async(size, 0).await.map_err(|_| invalid())?;
+    if bytes.len() != size {
+        return Err(invalid());
+    }
+    String::from_utf8(bytes).map_err(|_| invalid())
 }
 
 pub(super) fn host_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
@@ -194,16 +281,36 @@ impl HostTransport for NativeHostTransport {
         endpoint: &HostEndpoint,
         credential: crate::shared::Secret,
     ) -> Result<HostSession, NamedHostError> {
-        let HostEndpoint::Cloudflare { url } = endpoint else {
-            return Err(NamedHostError::TransportFailure {
-                reason: "this command has no WireGuard connector".to_string(),
-            });
-        };
-        let http = HttpClientBuilder::new()
-            .expect_continue(false)
-            .max_redirects(0)
-            .read_timeout(self.limits.rpc_timeout)
-            .build();
-        connect_cloudflare_host(self.ctx.clone(), http, url, credential, self.limits.clone()).await
+        match endpoint {
+            HostEndpoint::Cloudflare { url } => {
+                let http = HttpClientBuilder::new()
+                    .expect_continue(false)
+                    .max_redirects(0)
+                    .read_timeout(self.limits.rpc_timeout)
+                    .build();
+                connect_cloudflare_host(
+                    self.ctx.clone(),
+                    http,
+                    url,
+                    credential,
+                    self.limits.clone(),
+                )
+                .await
+            }
+            #[cfg(feature = "native-lan")]
+            HostEndpoint::Https { url, ca_pem } => {
+                connect_native_https_host(
+                    self.ctx.clone(),
+                    url,
+                    ca_pem,
+                    credential,
+                    self.limits.clone(),
+                )
+                .await
+            }
+            _ => Err(NamedHostError::TransportFailure {
+                reason: "this command cannot connect to this host type".to_string(),
+            }),
+        }
     }
 }

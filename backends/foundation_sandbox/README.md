@@ -46,6 +46,9 @@ installation, local and remote use, and security boundaries. Follow the
 to build a guest kernel and image, transfer verified artifacts, and run two
 Python services.
 
+Use the [native HTTPS guide](../../docs/sandbox.md#register-a-native-https-host-on-the-local-network)
+to register and use a named host on the local network.
+
 ## Build an image from a Sandboxfile
 
 A `Sandboxfile` is a small build file. Each step that changes the image runs in

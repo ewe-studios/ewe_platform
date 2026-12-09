@@ -100,3 +100,16 @@ Read by exact record name and address family. Refuse an update when more than on
 The generated file check reserves the zones crate for generator output. Keep handwritten tests in the sandbox crate.
 The batch API still emits an empty patch item. Track its correction separately.
 [Batch record issue](https://github.com/ewe-studios/ewe_platform/issues/1695)
+
+## Direct control plane on the local network
+
+The TCP listener requires a bearer credential. TLS encrypts the request and verifies the host certificate.
+The host service uses a certificate authority created for this connection.
+The certificate identifies the Dark Tower local area network (LAN) address.
+The operator transfers trust data and the host credential through the administration connection.
+
+The host registry stores only certificate blocks as trust data.
+It refuses certificate files that include other private data.
+The client uses the selected certificate authority without the default root set.
+It disables redirects so the credential stays with the selected endpoint.
+The service keeps its identity in a stable file outside the build and runtime directories.

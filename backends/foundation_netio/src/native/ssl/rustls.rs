@@ -729,6 +729,30 @@ impl RustlsConnector {
         Self(config)
     }
 
+    /// Trust only the Certificate Authorities in the supplied PEM data.
+    ///
+    /// # Errors
+    /// Returns an error if the data contains no usable CA certificates
+    /// or the TLS provider cannot build a client configuration.
+    pub fn from_ca_pem(pem: &[u8]) -> Result<Self, Box<dyn Error + Send + Sync>> {
+        use rustls::pki_types::pem::PemObject;
+        use rustls::pki_types::CertificateDer;
+
+        let mut roots = RootCertStore::empty();
+        for certificate in CertificateDer::pem_slice_iter(pem) {
+            roots.add(certificate?)?;
+        }
+        if roots.is_empty() {
+            return Err("the CA file contains no certificates".into());
+        }
+        let provider = Arc::new(initialize_tls_provider().ok_or("no rustls crypto provider")?);
+        let config = ClientConfig::builder_with_provider(provider)
+            .with_protocol_versions(ALL_VERSIONS)?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        Ok(Self::with_config(Arc::new(config)))
+    }
+
     /// Build a **mutual-TLS** client connector from PEM material — the client
     /// presents `cert_pem`/`key_pem` and (when `verify`) checks the server
     /// against `ca_pem` (or the Mozilla roots if `ca_pem` is `None`).

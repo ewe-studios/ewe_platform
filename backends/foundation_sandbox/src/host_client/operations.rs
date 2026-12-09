@@ -25,11 +25,18 @@ pub enum HostEndpoint {
         /// The web address of the deployed control plane.
         url: String,
     },
-    /// A control plane reachable through a paired WireGuard device.
+    /// A native control plane that uses a private certificate authority.
+    Https {
+        /// The verified service address.
+        url: String,
+        /// The trusted certificate authority in PEM format.
+        ca_pem: String,
+    },
+    /// A control plane reachable through a paired `WireGuard` device.
     WireGuard {
         /// The host name or address to resolve on each connection.
         address: String,
-        /// The port for the WireGuard handshake.
+        /// The port for the `WireGuard` handshake.
         port: u16,
     },
 }

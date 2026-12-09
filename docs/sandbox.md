@@ -368,6 +368,52 @@ user if the service must run after logout.
 
 ## Connect from another machine
 
+### Register a native HTTPS host on the local network
+
+Use an operator build that includes native local area network (LAN) support.
+The host listens on its LAN address. Transport Layer Security (TLS) verifies
+the host certificate and protects the bearer credential.
+
+On the execution host, keep the token and private key in private files.
+Use a server certificate whose subject alternative name matches the IP address
+or Domain Name System (DNS) name that the client uses. The example uses a
+private certificate authority (CA). Substitute your host address and files.
+
+```bash
+control="$HOME/.config/ewe-sandbox-control"
+ewe_sandbox serve --listen tcp:192.168.50.24:7070 --driver-order docker \
+  --token-file "$control/token" \
+  --tls-cert "$control/server.pem" --tls-key "$control/server-key.pem"
+```
+
+To run in the background, use this command in the [Linux user service](#keep-a-linux-service-running).
+Keep its state and host registry in stable user-owned directories across restarts.
+Inspect the host firewall. If it blocks the connection, allow only the client
+address and the selected port.
+
+Transfer the CA certificate and token to the client over an existing
+authenticated administration connection. Use a certificate-only PEM file for
+the CA. Keep the token file private. The server private key stays on the host.
+
+```bash
+trust="$HOME/.config/ewe-sandbox-trust"
+ewe_sandbox hosts add https linux-host --endpoint https://192.168.50.24:7070 \
+  --ca-file "$trust/ca.pem" --token-file "$trust/token"
+
+ewe_sandbox create --host linux-host --name lan-demo \
+  --driver docker --image alpine:3.22
+ewe_sandbox exec --host linux-host --name lan-demo -- \
+  /bin/sh -c "printf '%s\n' 'Hello from the execution host.'"
+ewe_sandbox stop --host linux-host --name lan-demo --require-clean
+```
+
+The registry saves the host address, verified identity, and CA certificate.
+It stores the token separately in a private file. Later commands use the saved
+name and verify the same host identity. Registration leaves no host entry if
+the certificate or token fails verification.
+
+### Forward a loopback TCP listener over SSH
+
 A native TCP listener requires one shared bearer token. It reads the first
 line of `--token-file`, or uses `EWE_SANDBOX_TOKEN` when no file is supplied.
 The client uses the same options. The token grants control of all sandboxes
@@ -377,7 +423,7 @@ therefore refer to that host. Use `.ext4` or `.squashfs` image paths for a
 remote request. The command checks directory paths on the client when it
 parses a request. Use a dedicated execution account and limit its files.
 
-The native TCP listener sends plain traffic. Bind it to loopback and carry
+A native TCP listener without TLS sends plain traffic. Bind it to loopback and carry
 traffic through an authenticated Secure Shell (SSH) tunnel. Never configure
 a public listener for this recipe.
 
