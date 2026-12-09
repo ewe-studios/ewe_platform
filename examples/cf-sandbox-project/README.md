@@ -59,7 +59,7 @@ Keep the generated JavaScript module beside its Wasm file.
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo install --locked worker-build
-(cd infrastructure/sandbox_worker && worker-build --release)
+(cd infrastructure/sandbox_worker && worker-build --release . -- --locked --no-default-features --features entry)
 bundle="$PWD/infrastructure/sandbox_worker/build/index.js"
 ```
 
@@ -69,6 +69,21 @@ Use the account identifier and a deployment application programming interface (A
 The token needs access to publish Workers, manage Containers, and obtain access to the container registry.
 Set `CLOUDFLARE_ACCOUNT_ID` and load `CLOUDFLARE_API_TOKEN` from your credential store.
 Each deployment gets a separate, temporary sandbox token in `SANDBOX_TOKEN`. The guest does not receive the deployment token.
+
+## Use Wrangler build output
+
+Run the pinned Wrangler release in the project directory. Keep the build output in the private work directory.
+
+```bash
+wrangler deploy --dry-run --containers-rollout none \
+  --outdir "$work/wrangler" --outfile "$work/worker.multipart"
+cargo run -- tasks deploy preview --wrangler-output "$work/worker.multipart" \
+  --guest-image ewe-sandbox-guest:local --token-file /path/to/preview.token
+```
+
+Set `--worker-main` to the entry module name when the bundle uses a name other than `index.js`.
+The Rust task checks the bundle against the project plan and publishes the verified modules.
+The project plan supplies the container image, routes, migrations, and secret references.
 
 ## Run the disposable preview check
 

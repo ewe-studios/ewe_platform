@@ -56,6 +56,7 @@ Hosted package checks pass on all four targets. Named host driver selection awai
   [Named host and operator checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48178246833)
 - The Sandboxfile parser recognizes both pinned Worker build selectors.
   The image manifest preserves the nonzero Transmission Control Protocol (TCP) ports that the recipe declares.
+  All 24 macOS recipe tests pass.
   The hosted Linux recipe tests pass with the full operator feature set.
   The same build lists every public command in the release package contract.
   [Recipe and command verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48186231535)
@@ -98,7 +99,8 @@ The shared encoder and the direct Cloudflare upload checks pass on Linux.
 The Rust adapter streams the Wrangler artifact and keeps each module name, format, and byte.
 Six local tests check the artifact reader, its limits, and the top-level route table.
 Strict Rust lint passes for these tests and the adapter.
-The generated sandbox-only project accepts the genuine Wrangler artifact and reaches credential validation.
+The generated sandbox-only project accepts the genuine artifact through `tasks deploy --wrangler-output`.
+The task finishes artifact validation before it looks up the deployment credential.
 The malformed artifact fails at the multipart boundary check. Both runs remove their staging directories.
 [Wrangler route issue](https://github.com/ewe-studios/ewe_platform/issues/1691)
 [Wrangler update strategy issue](https://github.com/ewe-studios/ewe_platform/issues/1697)

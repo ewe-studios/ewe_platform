@@ -7,6 +7,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use clap::Args;
+use foundation_deployment_cloudflare::deploy::wrangler::{
+    prepare_wrangler_output, WranglerOutputLimits,
+};
 use foundation_deployment_cloudflare::deploy::{
     DeployError, DeployFuture, SecretRef, SecretSource, SecretStore,
 };
@@ -26,6 +29,7 @@ use super::{
     DeploymentDefinition, DeploymentKey, DeploymentRegistry, DeploymentUpdate,
     DurableObjectLocationHint, FileRegistry, ProjectDeploymentError, ProjectDeploymentService,
 };
+use crate::shared::ids::SandboxId;
 use crate::shared::{limits::SandboxLimits, Secret};
 
 /// Inputs that the project's plan function uses to select its own settings.
@@ -77,9 +81,12 @@ struct DeployArgs {
     /// Directory that contains the project deployment registry.
     #[arg(long, default_value = ".")]
     project_root: PathBuf,
-    /// JavaScript entry of the prepared Worker bundle.
-    #[arg(long, default_value = "build/index.js")]
-    worker_main: PathBuf,
+    /// JavaScript source path, or module name in the Wrangler output.
+    #[arg(long)]
+    worker_main: Option<PathBuf>,
+    /// Multipart artifact written by Wrangler dry-run.
+    #[arg(long)]
+    wrangler_output: Option<PathBuf>,
     /// Tag of the prepared Linux AMD64 image in Docker Engine.
     #[arg(long)]
     guest_image: String,
@@ -101,6 +108,7 @@ where
     let key = DeploymentKey::new(project, args.name).map_err(TaskError::operation)?;
     let root = NativeFs::new(&args.project_root)
         .map_err(|_| TaskError::operation(std::io::Error::other("open the project root")))?;
+    let project_root = root.root().to_path_buf();
     let registry =
         FileRegistry::new(task.context(), project, root).map_err(TaskError::operation)?;
     let mut record = registry.read(&key).await.map_err(TaskError::operation)?;
@@ -118,18 +126,44 @@ where
                 .map_err(TaskError::operation)?;
         }
     }
+    let worker_main = match (&args.wrangler_output, args.worker_main) {
+        (Some(_), Some(name)) => name,
+        (Some(_), None) => PathBuf::from("index.js"),
+        (None, entry) => {
+            project_root.join(entry.unwrap_or_else(|| PathBuf::from("build/index.js")))
+        }
+    };
     let plan = plan(ProjectPlanInputs {
         definition: &record.definition,
-        worker_main: args.project_root.join(args.worker_main),
+        worker_main,
         guest_image: args.guest_image,
     })?;
+    let mut staged = None;
+    let prepared = if let Some(path) = args.wrangler_output {
+        let directory = WorkerStage::new(&project_root, task.context())?;
+        let bundle = prepare_wrangler_output(
+            &project_root.join(path),
+            &directory.0,
+            &plan,
+            WranglerOutputLimits::default(),
+        )
+        .await
+        .map_err(TaskError::operation)?;
+        staged = Some(directory);
+        Some(bundle)
+    } else {
+        None
+    };
     let limits = SandboxLimits::default().for_cloudflare();
     let maximum_token_bytes = limits.max_error_message;
     let http = HttpClientBuilder::new()
         .read_timeout(limits.boot_timeout)
         .build();
     let engine = DockerClient::connect_with_defaults().map_err(TaskError::operation)?;
-    let provider = CloudflareRegistryProvider::new(engine, http, limits);
+    let mut provider = CloudflareRegistryProvider::new(engine, http, limits);
+    if let Some(bundle) = prepared {
+        provider = provider.with_prepared_worker(bundle);
+    }
     let credentials = TaskCredentials {
         token_file: args.token_file,
         maximum_token_bytes,
@@ -139,6 +173,7 @@ where
         .deploy(task.context(), &key, record.revision, plan, &credentials)
         .await
         .map_err(TaskError::operation)?;
+    drop(staged);
     let confirmed = record.confirmed.ok_or_else(|| {
         TaskError::operation(std::io::Error::other(
             "the provider did not confirm the deployment",
@@ -154,6 +189,30 @@ where
         .write(OutputStream::Stdout, message.as_bytes())
         .await
         .map_err(TaskError::operation)
+}
+
+struct WorkerStage(PathBuf);
+
+impl WorkerStage {
+    fn new(project_root: &Path, ctx: &foundation_context::Ctx) -> Result<Self, TaskError> {
+        let stage = project_root.join(format!(".worker-upload-{}", SandboxId::generate(ctx)));
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt as _;
+            builder.mode(0o700);
+        }
+        builder.create(&stage).map_err(TaskError::operation)?;
+        Ok(Self(stage))
+    }
+}
+
+impl Drop for WorkerStage {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+            tracing::warn!(%error, path = %self.0.display(), "cannot remove the Worker upload directory");
+        }
+    }
 }
 
 struct TaskCredentials {
