@@ -327,3 +327,58 @@ fn create_nested_requires_a_parent() {
         "{error}"
     );
 }
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn serve_network_flags_refuse_ambiguous_arguments_and_token_only_mode() {
+    let help = invoke(UNIFIED, &["serve", "--help"]);
+    assert!(help.status.success(), "{help:?}");
+    let help = String::from_utf8(help.stdout).expect("help is text");
+    for flag in [
+        "--listen",
+        "--address",
+        "--port",
+        "--endpoint",
+        "--driver",
+        "--driver-order",
+    ] {
+        assert!(help.contains(flag), "{flag}");
+    }
+
+    for args in [
+        &["serve", "--address", "0.0.0.0"][..],
+        &[
+            "serve",
+            "--address",
+            "0.0.0.0",
+            "--port",
+            "7070",
+            "--listen",
+            "unix:/tmp/old.sock",
+        ],
+        &[
+            "serve",
+            "--driver",
+            "docker",
+            "--driver-order",
+            "firecracker,docker",
+        ],
+    ] {
+        let output = invoke(UNIFIED, args);
+        assert!(!output.status.success(), "{output:?}");
+    }
+    let output = invoke(
+        UNIFIED,
+        &[
+            "serve",
+            "--address",
+            "0.0.0.0",
+            "--port",
+            "7070",
+            "--token-file",
+            "absent",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(64), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("need managed TLS"));
+}

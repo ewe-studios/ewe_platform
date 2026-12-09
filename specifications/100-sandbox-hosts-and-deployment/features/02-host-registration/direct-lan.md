@@ -90,3 +90,25 @@ The server applies the same access checks on either route.
 Given the Mac has enrolled with Dark Tower over a direct connection,
 when the Mac reaches the same service through a configured WireGuard tunnel,
 then a new client process can run a named sandbox command with the saved identity.
+
+## Start a host with an address, port, and driver
+
+Use `ewe_sandbox serve --address 0.0.0.0 --port 7070 --driver docker` for a network listener.
+Use `--driver firecracker` on a host that supports Firecracker.
+The address selects the local interfaces. The port selects the listening port.
+A wildcard listener accepts connections on all matching local interfaces.
+An invitation names a reachable host address that matches the server certificate.
+The operator can specify the advertised endpoint on a host with several routes.
+The operator can keep the existing socket and driver preference options.
+
+Given a host with one usable network address,
+when the operator starts a managed wildcard listener,
+then a second machine can enroll and execute a command through its reachable address.
+
+Given a host with several possible addresses,
+when the service cannot determine the advertised endpoint,
+then it explains how to supply that endpoint explicitly.
+
+Given a network listener with a single selected driver,
+when the client creates a sandbox without a driver argument,
+then the service uses the selected driver.

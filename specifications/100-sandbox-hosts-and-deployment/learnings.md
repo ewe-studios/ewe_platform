@@ -161,3 +161,8 @@ The real Linux Docker check confirms that a long home path no longer prevents th
 
 The official v0.0.8 installer and the repository installer use different command options and executable names.
 Keep release instructions pinned to the installer that provides those options.
+
+## Listener address and advertised endpoint
+
+A wildcard bind selects interfaces. The advertised endpoint names the server for certificate verification.
+A specific advertised endpoint lets a managed wildcard listener bind while preserving its certificate identity.

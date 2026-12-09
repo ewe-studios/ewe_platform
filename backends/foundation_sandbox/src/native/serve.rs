@@ -28,6 +28,53 @@ use crate::shared::listen::ListenAddress;
 use crate::shared::rpc::sandbox::{procedure, register_sandbox_service};
 use crate::shared::Secret;
 
+/// Read the addresses assigned to active native interfaces.
+#[cfg(all(unix, feature = "native-lan"))]
+pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
+    struct Interfaces(*mut libc::ifaddrs);
+
+    impl Drop for Interfaces {
+        fn drop(&mut self) {
+            // SAFETY: this is the list allocated by a successful getifaddrs call.
+            unsafe { libc::freeifaddrs(self.0) };
+        }
+    }
+
+    let mut list = std::ptr::null_mut();
+    // SAFETY: the system writes the allocated list pointer into list.
+    if unsafe { libc::getifaddrs(&mut list) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let list = Interfaces(list);
+    let mut interface = list.0;
+    let mut addresses = Vec::new();
+    while !interface.is_null() {
+        // SAFETY: each item and socket address remain valid until list drops.
+        let entry = unsafe { &*interface };
+        interface = entry.ifa_next;
+        if entry.ifa_addr.is_null() || entry.ifa_flags & libc::IFF_UP.cast_unsigned() == 0 {
+            continue;
+        }
+        // SAFETY: getifaddrs supplies a sockaddr of the family stored in sa_family.
+        unsafe {
+            match i32::from((*entry.ifa_addr).sa_family) {
+                libc::AF_INET => {
+                    let socket = &*entry.ifa_addr.cast::<libc::sockaddr_in>();
+                    addresses.push(
+                        std::net::Ipv4Addr::from(socket.sin_addr.s_addr.to_ne_bytes()).into(),
+                    );
+                }
+                libc::AF_INET6 => {
+                    let socket = &*entry.ifa_addr.cast::<libc::sockaddr_in6>();
+                    addresses.push(std::net::Ipv6Addr::from(socket.sin6_addr.s6_addr).into());
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(addresses)
+}
+
 /// The configuration of a served listener.
 #[derive(Clone, Debug)]
 pub struct ServeConfig {
@@ -234,19 +281,16 @@ impl TlsControl {
     }
 }
 
-/// Bind the control plane to a specific native address with TLS and bearer authentication.
+/// Bind the control plane to a local network address with TLS.
 ///
 /// # Errors
-/// Returns an error for an unspecified address or if the listener cannot bind.
+/// Returns an error if the listener cannot bind.
 #[cfg(feature = "native-lan")]
 pub fn bind_control_tls(
     addr: SocketAddr,
     shutdown: Arc<ShutdownSignal>,
     tls: TlsControl,
 ) -> Result<Bound, ServeError> {
-    if addr.ip().is_unspecified() {
-        return Err(ServeError::Tls("select a specific listen address".into()));
-    }
     let listener = std::net::TcpListener::bind(addr).map_err(ServeError::Bind)?;
     bind_control_tls_with_acceptor(Arc::new(listener), shutdown, tls)
 }
@@ -256,7 +300,7 @@ pub fn bind_control_tls(
 /// The caller supplies the route. This listener applies the same TLS and access checks.
 ///
 /// # Errors
-/// Returns an error when the acceptor cannot report a specific address.
+/// Returns an error when the acceptor cannot report its local address.
 #[cfg(feature = "native-lan")]
 pub fn bind_control_tls_with_acceptor(
     acceptor: Arc<dyn Acceptor>,
@@ -264,9 +308,6 @@ pub fn bind_control_tls_with_acceptor(
     tls: TlsControl,
 ) -> Result<Bound, ServeError> {
     let local = acceptor.local_addr().map_err(ServeError::Bind)?;
-    if local.ip().is_unspecified() {
-        return Err(ServeError::Tls("select a specific listen address".into()));
-    }
     let _ = shutdown.register_wake();
     Ok(Bound {
         acceptor,

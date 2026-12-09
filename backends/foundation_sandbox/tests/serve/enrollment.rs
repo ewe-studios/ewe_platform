@@ -12,7 +12,8 @@ use foundation_context::Ctx;
 use foundation_http::ShutdownSignal;
 use foundation_netio::{netcap::ssl::SSLConnector, HttpClientBuilder};
 use foundation_sandbox::native::enrollment::{
-    EnrollRequest, EnrollmentConfig, EnrollmentInvite, EnrollmentServer, SandboxEnrollmentClient,
+    advertised_https_origin, EnrollRequest, EnrollmentConfig, EnrollmentInvite, EnrollmentServer,
+    SandboxEnrollmentClient,
 };
 use foundation_sandbox::native::serve::{bind_control_tls, start_bound, TlsControl};
 use foundation_sandbox::shared::command::Command;
@@ -78,12 +79,14 @@ fn managed_enrollment_issues_and_checks_client_certificates() {
             assert_eq!(server.identity(), &invite.identity);
             let shutdown = Arc::new(ShutdownSignal::new());
             let bound = bind_control_tls(
-                std::net::SocketAddr::from(([127, 0, 0, 1], 0)),
+                std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
                 Arc::clone(&shutdown),
                 TlsControl::managed(Arc::clone(&server)).expect("the certificate loads"),
             )
             .expect("the managed socket binds");
-            let endpoint = format!("https://{}", bound.local_addr().expect("the bound address"));
+            let bound_addr = bound.local_addr().expect("the bound address");
+            assert!(bound_addr.ip().is_unspecified());
+            let endpoint = format!("https://127.0.0.1:{}", bound_addr.port());
             let driver = SimDriver::new(DriverId::Firecracker);
             let slave = Arc::new(ScriptedSlave::new());
             slave.with_shutdown_exit(driver.substrate());
@@ -239,4 +242,31 @@ fn managed_invitation_rejects_expired_and_modified_values() {
     let changed =
         URL_SAFE_NO_PAD.encode(serde_json::to_vec(&wire).expect("encode a changed subject"));
     assert!(EnrollmentInvite::verify(&changed, &ctx).is_err());
+}
+
+#[test]
+fn wildcard_enrollment_uses_a_single_reachable_address_or_explicit_endpoint() {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+
+    let bind = SocketAddr::from(([0, 0, 0, 0], 7070));
+    let lan = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 24));
+    let private = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 24));
+    let loopback = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    assert_eq!(
+        advertised_https_origin(
+            bind,
+            None,
+            [loopback, IpAddr::V6(Ipv6Addr::LOCALHOST), lan, lan]
+        )
+        .expect("one advertised address"),
+        "https://192.168.1.24:7070"
+    );
+    assert!(advertised_https_origin(bind, None, [loopback]).is_err());
+    assert!(advertised_https_origin(bind, None, [lan, private]).is_err());
+    assert!(advertised_https_origin(bind, Some("https://0.0.0.0:7070"), []).is_err());
+    assert_eq!(
+        advertised_https_origin(bind, Some("https://sandbox.example:7443"), [lan, private])
+            .expect("an explicit address disambiguates the certificate identity"),
+        "https://sandbox.example:7443"
+    );
 }

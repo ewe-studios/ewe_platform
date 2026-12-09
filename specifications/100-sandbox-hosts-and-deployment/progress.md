@@ -215,3 +215,13 @@ The Mac upgrade check remains pending.
 
 The repository download script retrieves the published v0.0.8 package and sets the Bash path for both shell modes.
 The official v0.0.8 script installs `agent_sandbox` and leaves the shell profile unchanged.
+
+## Native listener arguments
+
+The Linux listener checks pass 14 tests for native connections.
+The command test accepts the new address, port, and driver flags and rejects conflicting arguments.
+A wildcard listener with a verified advertised endpoint accepts managed enrollment and protected requests.
+A host with several available addresses requires an explicit advertised endpoint.
+
+The separate Linux WireGuard route test times out on its named lookup after the direct path closes.
+[WireGuard named lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1708)

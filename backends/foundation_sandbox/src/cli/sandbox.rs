@@ -40,16 +40,20 @@ use crate::native::images::import::{
 use crate::native::images::registry::{OciReference, RegistryAuth, RegistryOptions};
 #[cfg(all(unix, feature = "images"))]
 use crate::native::images::ImageStore;
+use crate::native::serve::{bind_control, start_bound, ServeConfig, ServeError};
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 use crate::native::serve::{bind_control_tls, TlsControl};
-use crate::native::serve::{bind_control, start_bound, ServeConfig, ServeError};
 use crate::shared::command::{Command, ExecEvent, ExitStatus, StdinMode};
 use crate::shared::control::run::{RunEnd, SandboxRun};
 use crate::shared::control::{ExitReport, SandboxHandle, SandboxProvider, SandboxRpcClient};
 use crate::shared::driver::CreateProgress;
 use crate::shared::error::SandboxError;
 use crate::shared::handles::{ExecEvents, ExecHandle};
-#[cfg(any(feature = "artifacts-remote", all(unix, feature = "images"), all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
+#[cfg(any(
+    feature = "artifacts-remote",
+    all(unix, feature = "images"),
+    all(feature = "native-lan", feature = "deploy-cloudflare-cli")
+))]
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::is_image_key;
@@ -369,24 +373,35 @@ pub struct ServeArgs {
     /// The listen address. The operator defaults to its local socket.
     #[arg(long)]
     pub listen: Option<String>,
+    /// The local network address for a TLS listener.
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    #[arg(long, requires = "port", conflicts_with = "listen")]
+    pub address: Option<std::net::IpAddr>,
+    /// The local port of the TLS listener.
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    #[arg(long, requires = "address", value_parser = clap::value_parser!(u16).range(1..))]
+    pub port: Option<u16>,
     /// The file whose first line is the token of a TCP listener.
     #[arg(long = "token-file")]
     pub token_file: Option<PathBuf>,
     /// The certificate chain of the HTTPS listener.
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-    #[arg(long, requires_all = ["tls_key", "token_file", "listen"])]
+    #[arg(long, requires_all = ["tls_key", "token_file"])]
     pub tls_cert: Option<PathBuf>,
     /// The private key of the HTTPS listener.
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     #[arg(long, requires = "tls_cert")]
     pub tls_key: Option<PathBuf>,
-    /// The HTTPS origin of the managed listener. The default uses the listen address.
+    /// The HTTPS origin to advertise for the managed listener.
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-    #[arg(long, requires = "listen", conflicts_with_all = ["tls_cert", "tls_key", "token_file"])]
+    #[arg(long, conflicts_with_all = ["tls_cert", "tls_key", "token_file"])]
     pub endpoint: Option<String>,
     /// The driver order, as a comma list.
     #[arg(long = "driver-order")]
     pub driver_order: Option<String>,
+    /// Use one native sandbox driver.
+    #[arg(long, conflicts_with = "driver_order", value_parser = ["docker", "firecracker", "libkrun", "krun"])]
+    pub driver: Option<String>,
     /// Register an existing slave. Repeat for multiple slaves.
     #[arg(long = "slave", value_name = "address=ADDRESS,token-file=PATH", value_parser = parse_slave_registration)]
     pub slaves: Vec<crate::native::connect::SlaveRegistration>,
@@ -799,7 +814,7 @@ fn parse_slave_registration(
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     #[cfg(feature = "deploy-cloudflare-cli")]
     let publish_identity = args.listen.is_none() || ctx.get::<NamedRoutes>().is_some();
-    let listen = match resolve_serve_listen(&ctx, args.listen.as_deref()) {
+    let listen = match resolve_serve_listen(&ctx, &args) {
         Ok(listen) => listen,
         Err(code) => return code,
     };
@@ -827,7 +842,12 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
             Err(code) => return code,
         }
     }
-    let order = match args.driver_order.as_deref().map(parse_driver_order) {
+    let order = match args
+        .driver
+        .as_deref()
+        .or(args.driver_order.as_deref())
+        .map(parse_driver_order)
+    {
         Some(Err(error)) => return usage(&error),
         Some(Ok(order)) => Some(order),
         None => None,
@@ -902,10 +922,16 @@ async fn stop_live_sandboxes(manager: &dyn SandboxProvider) {
     }
 }
 
-fn resolve_serve_listen(ctx: &Ctx, raw: Option<&str>) -> Result<ListenAddress, i32> {
+fn resolve_serve_listen(ctx: &Ctx, args: &ServeArgs) -> Result<ListenAddress, i32> {
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    if let (Some(ip), Some(port)) = (args.address, args.port) {
+        return Ok(ListenAddress::Tcp {
+            addr: std::net::SocketAddr::new(ip, port),
+        });
+    }
     #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
     let _ = ctx;
-    let listen = match raw {
+    let listen = match args.listen.as_deref() {
         Some(raw) => parse_listen(raw).map_err(|error| usage(&error))?,
         #[cfg(all(unix, feature = "deploy-cloudflare-cli"))]
         None => ListenAddress::Unix {
@@ -957,6 +983,11 @@ async fn prepare_tls(
     limits: &SandboxLimits,
 ) -> Result<Option<(std::net::SocketAddr, TlsControl)>, i32> {
     if args.tls_cert.is_none() && args.tls_key.is_none() {
+        if args.address.is_some() && args.token_file.is_some() {
+            return Err(usage(
+                "--address and --port need managed TLS or both --tls-cert and --tls-key",
+            ));
+        }
         return match listen {
             ListenAddress::Tcp { addr } if args.token_file.is_none() => {
                 prepare_managed_tls(ctx, *addr, args.endpoint.as_deref(), limits)
@@ -973,9 +1004,6 @@ async fn prepare_tls(
     let ListenAddress::Tcp { addr } = listen else {
         return Err(usage("TLS needs an explicit tcp: listen address"));
     };
-    if addr.ip().is_unspecified() {
-        return Err(usage("TLS needs a specific listen address"));
-    }
     let token = args
         .token_file
         .as_deref()
@@ -999,13 +1027,31 @@ async fn prepare_managed_tls(
     endpoint: Option<&str>,
     limits: &SandboxLimits,
 ) -> Result<(std::net::SocketAddr, TlsControl), i32> {
-    if addr.ip().is_unspecified() || addr.port() == 0 {
-        return Err(usage(
-            "managed TLS needs a specific listen address and port",
-        ));
-    }
-    let default_endpoint = format!("https://{addr}");
-    let server = enrollment_server(ctx, endpoint.unwrap_or(&default_endpoint), limits).await?;
+    use crate::native::enrollment::advertised_https_origin;
+
+    let addresses: Vec<std::net::IpAddr> = if endpoint.is_none() && addr.ip().is_unspecified() {
+        #[cfg(unix)]
+        {
+            crate::native::serve::native_interface_addresses().map_err(|error| {
+                usage(&format!(
+                    "cannot read network addresses: {error}. Supply --endpoint https://HOST:PORT"
+                ))
+            })?
+        }
+        #[cfg(not(unix))]
+        Vec::new()
+    } else {
+        Vec::new()
+    };
+    let endpoint = advertised_https_origin(addr, endpoint, addresses).map_err(|error| {
+        if addr.ip().is_unspecified() && endpoint.is_none() && addr.port() != 0 {
+            usage("cannot select one address for enrollment. Supply --endpoint https://HOST:PORT")
+        } else {
+            usage(&error.to_string())
+        }
+    })?;
+    let server = enrollment_server(ctx, &endpoint, limits).await?;
+    eprintln!("ewe_sandbox: enrollment endpoint {endpoint}");
     let tls = TlsControl::managed(Arc::new(server)).map_err(|error| usage(&error.to_string()))?;
     Ok((addr, tls))
 }

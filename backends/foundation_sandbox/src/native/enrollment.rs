@@ -144,10 +144,50 @@ fn invite_policy(endpoint: String, lifetime: Duration) -> VerifyPolicy {
     policy
 }
 
+/// Select the HTTPS origin advertised by a managed TCP listener.
+pub fn advertised_https_origin(
+    bind: std::net::SocketAddr,
+    advertised: Option<&str>,
+    addresses: impl IntoIterator<Item = std::net::IpAddr>,
+) -> Result<String, EnrollmentError> {
+    if bind.port() == 0 {
+        return Err(EnrollmentError::Endpoint);
+    }
+    if let Some(endpoint) = advertised {
+        return Ok(https_origin(endpoint)?.origin().ascii_serialization());
+    }
+    let ip = if bind.ip().is_unspecified() {
+        let mut addresses = addresses.into_iter().filter(|ip| {
+            ip.is_ipv4() == bind.ip().is_ipv4()
+                && !ip.is_unspecified()
+                && !ip.is_loopback()
+                && !ip.is_multicast()
+                && match ip {
+                    std::net::IpAddr::V4(ip) => !ip.is_link_local() && !ip.is_broadcast(),
+                    std::net::IpAddr::V6(ip) => !ip.is_unicast_link_local(),
+                }
+        });
+        let ip = addresses.next().ok_or(EnrollmentError::Endpoint)?;
+        if addresses.any(|other| other != ip) {
+            return Err(EnrollmentError::Endpoint);
+        }
+        ip
+    } else {
+        bind.ip()
+    };
+    Ok(format!(
+        "https://{}",
+        std::net::SocketAddr::new(ip, bind.port())
+    ))
+}
+
 fn https_origin(endpoint: &str) -> Result<url::Url, EnrollmentError> {
     let url = url::Url::parse(endpoint).map_err(|_| EnrollmentError::Endpoint)?;
     if url.scheme() != "https"
         || !url.has_host()
+        || url.port() == Some(0)
+        || matches!(url.host(), Some(url::Host::Ipv4(ip)) if ip.is_unspecified())
+        || matches!(url.host(), Some(url::Host::Ipv6(ip)) if ip.is_unspecified())
         || url.path() != "/"
         || !url.username().is_empty()
         || url.password().is_some()
