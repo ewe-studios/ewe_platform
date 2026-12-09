@@ -2711,3 +2711,18 @@ The local harness now checks the record and runs a guest command. [Issue #1528](
 The direct Cloudflare stream parser discarded the terminal error code and structured detail.
 The parser now reads the standard Connect terminal response.
 A missing file produces a typed guest error with a NotFound status. [Issue #1770](https://github.com/ewe-studios/ewe_platform/issues/1770)
+
+### Closing HTTP connections after a response
+
+Connect Remote Procedure Call (RPC) can reject a request before it reads all body data.
+The server closes that socket. It now sends the close option in the response.
+The same client opens another connection and gets the authentication error. [Issue #1741](https://github.com/ewe-studios/ewe_platform/issues/1741)
+
+A Hypertext Transfer Protocol (HTTP) 1.0 response requires a keep-alive option for socket reuse.
+The HTTP client reads comma-separated options and gives the close option priority. [Issue #1743](https://github.com/ewe-studios/ewe_platform/issues/1743) [HTTP persistence](https://www.rfc-editor.org/rfc/rfc9112.html#section-9.3)
+
+A separate hosted fixture reproduced a rejection from the Cloudflare container exit wait.
+The provider reported that it could not provide an instance and asked to try again later.
+The current adapter reports the rejection as a process exit without an exit code.
+One startup recovered inside the retry budget. Two exhausted it.
+A single-guest run passed after a pause. The exact placement limit is unknown. [Issue #1774](https://github.com/ewe-studios/ewe_platform/issues/1774)

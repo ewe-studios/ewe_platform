@@ -1605,3 +1605,13 @@ The standalone Worker also passes strict Clippy. The Linux suite passes 91 Cloud
 - Both hosted guest versions matched the Worker version. Both guests stopped.
 - The updated hosted Worker returned a typed NotFound error for a missing guest file.
   The full native Cloudflare test set passed 92 tests.
+
+### Native remote call and connection reuse checks
+
+- The same bearer client receives Unauthorized before and after rejected upload and stage calls.
+- A loopback HTTP/1.0 fixture receives two requests on separate sockets and returns both bodies.
+- The native HTTP exchange tests and the Connect remote procedure call connection-pool test pass.
+- A temporary hosted Worker reproduced the Cloudflare provider's instance availability error.
+  The known provider error remains visible in the investigation record.
+- One broader native test fails on both the unchanged and repaired source.
+  The advancing Create fixture stalls after the last reported byte. [Issue #1776](https://github.com/ewe-studios/ewe_platform/issues/1776)

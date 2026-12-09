@@ -315,21 +315,28 @@ fn tcp_needs_token() {
                 error.current_context(),
                 SandboxError::Unauthorized
             ));
-            let upload = connect().with_token(Secret::new("wrong-token"));
             let error =
-                crate::pool::block_on(upload.workload_upload(Box::pin(futures::stream::empty())))
+                crate::pool::block_on(wrong.workload_upload(Box::pin(futures::stream::empty())))
                     .expect_err("upload requires control-plane authentication");
-            assert!(matches!(
-                error.current_context(),
-                SandboxError::Unauthorized
-            ));
-            let stage = connect().with_token(Secret::new("wrong-token"));
-            let error = crate::pool::block_on(stage.workload_stage(
-                Box::pin(futures::stream::empty()),
-                None,
-            )).expect_err("staging requires control-plane authentication");
             assert!(matches!(error.current_context(), SandboxError::Unauthorized));
+            let error = crate::pool::block_on(wrong.list())
+                .expect_err("List still requires authentication after a rejected upload");
+            assert!(
+                matches!(error.current_context(), SandboxError::Unauthorized),
+                "the reused client must preserve the authentication error: {error:?}"
+            );
 
+            let error = crate::pool::block_on(
+                wrong.workload_stage(Box::pin(futures::stream::empty()), None),
+            )
+            .expect_err("staging requires control-plane authentication");
+            assert!(matches!(error.current_context(), SandboxError::Unauthorized));
+            let error = crate::pool::block_on(wrong.list())
+                .expect_err("List still requires authentication after a rejected stage");
+            assert!(
+                matches!(error.current_context(), SandboxError::Unauthorized),
+                "the reused client must preserve the authentication error: {error:?}"
+            );
         }
 
         // Close the keep-alive connection before the drain, so the shutdown

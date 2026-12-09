@@ -38,7 +38,7 @@ use crate::native::readiness::IoInterest;
 use crate::shared::client::body_reader::{SendSafeBodyBytesItem, SendSafeBodyBytesIterator};
 use crate::shared::client::request_task::{HttpExchange, HttpExchangePending};
 use crate::shared::client::{ClientConfig, DnsResolver, PreparedRequest, SystemDnsResolver};
-use crate::shared::http::{HttpClientError, IncomingResponseParts, SimpleHeader};
+use crate::shared::http::{HttpClientError, IncomingResponseParts, Proto, SimpleHeader};
 
 type ChildReceiver<R> = foundation_core::valtron::DrivenRecvIterator<SendRequestTask<R>>;
 
@@ -190,13 +190,21 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
         } else {
             Box::new(stream)
         };
-        let keep_alive = !headers
+        let connection_tokens = headers
             .get(&SimpleHeader::CONNECTION)
-            .is_some_and(|values| {
-                values
-                    .iter()
-                    .any(|value| value.eq_ignore_ascii_case("close"))
-            });
+            .into_iter()
+            .flatten()
+            .flat_map(|value| value.split(',').map(str::trim));
+        let mut keep_alive = intro.1 == Proto::HTTP11;
+        for token in connection_tokens {
+            if token.eq_ignore_ascii_case("close") {
+                keep_alive = false;
+                break;
+            }
+            if token.eq_ignore_ascii_case("keep-alive") && intro.1 == Proto::HTTP10 {
+                keep_alive = true;
+            }
+        }
         self.state = State::StreamingBody(Box::new(BodyStream {
             conn: Some(conn),
             body_reader,
