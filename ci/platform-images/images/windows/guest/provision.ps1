@@ -146,8 +146,10 @@ New-Item -ItemType Directory -Force -Path (Split-Path $versions) | Out-Null
 $lines = @()
 foreach ($cmd in @('git --version', 'pwsh --version', 'clang --version', 'nu --version', 'node --version', 'python --version', 'cmake --version', 'rustup --version')) {
     $parts = $cmd -split ' '
-    $out = & $parts[0] $parts[1..($parts.Length - 1)] 2>&1 | Select-Object -First 1
-    if ($LASTEXITCODE -ne 0) { throw ("{0} failed after provisioning" -f $cmd) }
+    $out = & $parts[0] $parts[1..($parts.Length - 1)] 2>&1 | Select-Object -First 1 -Wait
+    if ($LASTEXITCODE -ne 0) {
+        throw ("{0} failed after provisioning with exit code {1}: {2}" -f $cmd, $LASTEXITCODE, $out)
+    }
     $lines += ("{0}: {1}" -f $parts[0], $out)
 }
 $lines | Set-Content -Path $versions
