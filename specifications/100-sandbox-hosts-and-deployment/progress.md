@@ -801,3 +801,16 @@ Linux Arm64, Linux AMD64, macOS Arm64, and Windows AMD64 packages passed.
 Catalog assembly and the hosted installed-artifact boot passed.
 The Firecracker boot reported kernel 6.1.155 and ran the program built from the released Alpine image.
 The release attachment job skipped.
+
+### #1739 Complete remaining managed file inputs
+
+The address reporter reads its manifest and state through the injected virtual file system.
+Project setup and deployment use the same filesystem for the selected roots, credentials, and Worker upload stage.
+The guest runner uses this filesystem to read its configuration and executable input.
+Linux passes strict lint, the reporter and deployment tests, the runner argument check, and the expanded source boundary.
+A real libkrun guest runs with kernel 6.12.62 and Alpine 3.22.8.
+
+### #1761 Reporter fixture lint
+
+The reporter fixtures borrow the response JSON and show collection values when assertions fail.
+The narrow reporter profile passes strict lint.

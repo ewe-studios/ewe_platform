@@ -611,3 +611,10 @@ Private short socket folders retain the existing owner and mode checks.
 A configured symbolic link to the host registry still opens the selected registry.
 An invalid invitation still fails before the registry is created.
 The libkrun fixture verifies the short socket, simulated exit, and run directory cleanup.
+
+### Native runner file preparation
+
+The runner reads its input before it calls the native library on the original process thread.
+The library holds one contiguous guest executable buffer until the guest exits.
+The runner still accepts the same positional configuration path.
+The test reports a malformed configuration through the established usage exit code.

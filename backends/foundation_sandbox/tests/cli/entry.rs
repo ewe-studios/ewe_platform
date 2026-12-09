@@ -926,3 +926,21 @@ fn deploy_selects_client_files_without_shadowing_legacy_subcommands() {
         assert!(SandboxCli::try_parse_from(&args).is_err(), "{args:?}");
     }
 }
+
+#[cfg(all(
+    feature = "libkrun-runner",
+    any(target_os = "linux", target_os = "macos")
+))]
+#[test]
+fn krun_rejects_a_malformed_configuration() {
+    let path = std::env::temp_dir().join(format!("ewe-krun-bad-{}.json", std::process::id()));
+    std::fs::write(&path, b"{invalid").expect("create the invalid configuration");
+    let output = Command::new(UNIFIED)
+        .arg("krun")
+        .arg(&path)
+        .output()
+        .expect("run the standalone guest runner");
+    std::fs::remove_file(path).expect("remove the configuration fixture");
+    assert_eq!(output.status.code(), Some(64), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("bad JSON"));
+}

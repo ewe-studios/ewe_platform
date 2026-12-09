@@ -91,13 +91,61 @@ pub fn run() -> i32 {
             feature = "libkrun-runner",
             any(target_os = "linux", target_os = "macos")
         ))]
-        Role::Krun(args) => foundation_sandbox::native::libkrun::runner::run(
-            args.config.as_deref(),
-            args.libkrun.as_deref(),
-        ),
+        Role::Krun(args) => run_krun(args.config, args.libkrun.as_deref()),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
         Role::FcNet(args) => foundation_sandbox::native::firecracker_network::run_cli(args),
     }
+}
+
+#[cfg(all(
+    feature = "libkrun-runner",
+    any(target_os = "linux", target_os = "macos")
+))]
+fn run_krun(config: Option<std::path::PathBuf>, library: Option<&std::path::Path>) -> i32 {
+    use foundation_sandbox::native::{host::native_host_file_system, libkrun::runner};
+
+    let Some(config) = config else {
+        return runner::probe_library(library);
+    };
+    let ctx = foundation_context::Ctx::host();
+    let files = match native_host_file_system() {
+        Ok(files) => files,
+        Err(error) => {
+            eprintln!("agent_sandbox krun: {error}");
+            return 64;
+        }
+    };
+    let env = match foundation_core::env::system(&ctx) {
+        Ok(env) => env,
+        Err(error) => {
+            eprintln!("agent_sandbox krun: {error}");
+            return 70;
+        }
+    };
+    ctx.store(files);
+    match prepare_krun(ctx, env, config) {
+        Ok(guest) => guest.run(),
+        Err((code, error)) => {
+            eprintln!("agent_sandbox krun: {error}");
+            code
+        }
+    }
+}
+
+#[cfg(all(
+    feature = "libkrun-runner",
+    any(target_os = "linux", target_os = "macos")
+))]
+#[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env)]
+async fn prepare_krun(
+    ctx: foundation_context::Ctx,
+    env: foundation_core::env::Env,
+    config: std::path::PathBuf,
+) -> Result<foundation_sandbox::native::libkrun::runner::PreparedGuest, (i32, String)> {
+    let files = ctx
+        .get::<foundation_nativeapis::native::vfs::NativeFs>()
+        .ok_or_else(|| (70, "the host file system is unavailable".into()))?;
+    foundation_sandbox::native::libkrun::runner::prepare(&files, &config).await
 }
 
 #[cfg(feature = "control")]

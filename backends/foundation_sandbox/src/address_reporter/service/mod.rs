@@ -14,7 +14,9 @@ use foundation_cloudflare_zones::shared::ApiClient;
 use foundation_context::Ctx;
 use foundation_core::env::Env;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode};
+use foundation_nativeapis::shared::vfs::{
+    AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsError, VfsFileType,
+};
 use foundation_netio::HttpClientBuilder;
 use serde::{Deserialize, Serialize};
 
@@ -63,26 +65,44 @@ pub struct ServiceFiles {
 
 impl ServiceFiles {
     /// Open the file roots and check that the manifest and state paths differ.
-    /// Call from the host before it starts the asynchronous reporter.
     ///
     /// # Errors
     /// Return a [`ServiceError`] if either path is invalid or both identify the same file.
-    pub fn open(manifest_path: &Path, state_path: &Path) -> Result<Self, ServiceError> {
-        let manifest = ScopedFile::new(manifest_path).ok_or(ServiceError::ManifestFile)?;
-        let state = ScopedFile::new(state_path).ok_or(ServiceError::StateFile)?;
-        if !manifest
-            .native_path()
-            .metadata()
-            .is_ok_and(|meta| meta.is_file())
+    pub async fn open(
+        files: &NativeFs,
+        manifest_path: &Path,
+        state_path: &Path,
+    ) -> Result<Self, ServiceError> {
+        let manifest = ScopedFile::open(files, manifest_path)
+            .await
+            .ok_or(ServiceError::ManifestFile)?;
+        let state = ScopedFile::open(files, state_path)
+            .await
+            .ok_or(ServiceError::StateFile)?;
+        let manifest_entry = manifest.native_path();
+        let state_entry = state.native_path();
+        if !files
+            .stat_path_async(manifest_entry.clone())
+            .await
+            .is_ok_and(|metadata| metadata.file_type == VfsFileType::Regular)
         {
             return Err(ServiceError::ManifestFile);
         }
-        if manifest.same_as(&state) {
+        if manifest_entry == state_entry
+            || files
+                .canonicalize_path_async(state_entry.clone())
+                .await
+                .ok()
+                .zip(files.canonicalize_path_async(manifest_entry).await.ok())
+                .is_some_and(|(state, manifest)| state == manifest)
+        {
             return Err(ServiceError::StateFile);
         }
-        match state.native_path().metadata() {
-            Ok(metadata) if metadata.is_file() => {}
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
+        match files.stat_path_async(state_entry).await {
+            Ok(metadata) if metadata.file_type == VfsFileType::Regular => {}
+            Err(error)
+                if matches!(error.current_context(), VfsError::Io { source }
+                if source.kind() == ErrorKind::NotFound) => {}
             _ => return Err(ServiceError::StateFile),
         }
         Ok(Self { manifest, state })
@@ -146,31 +166,23 @@ struct ScopedFile {
 }
 
 impl ScopedFile {
-    fn new(path: &Path) -> Option<Self> {
+    async fn open(files: &NativeFs, path: &Path) -> Option<Self> {
         let name = path.file_name()?.to_str()?.to_owned();
         let directory = path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
         Some(Self {
-            root: NativeFs::new(directory).ok()?,
+            root: files
+                .scope_directory_async(directory.to_path_buf())
+                .await
+                .ok()?,
             name,
         })
     }
 
     fn native_path(&self) -> PathBuf {
         self.root.root().join(&self.name)
-    }
-
-    fn same_as(&self, other: &Self) -> bool {
-        let manifest = self.native_path();
-        let state = other.native_path();
-        manifest == state
-            || state
-                .canonicalize()
-                .ok()
-                .zip(manifest.canonicalize().ok())
-                .is_some_and(|(state, manifest)| state == manifest)
     }
 
     async fn read_manifest(&self, maximum: u64) -> Result<Manifest, ServiceError> {

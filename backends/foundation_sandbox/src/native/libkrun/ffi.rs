@@ -282,7 +282,7 @@ impl KrunLibrary {
         clippy::too_many_lines,
         reason = "the call sequence of section 3.3 is one ordered list; a split would hide the order"
     )]
-    pub fn run(&self, config: &KrunRunnerConfig) -> Result<i32, RunError> {
+    pub fn run(&self, config: &KrunRunnerConfig, slave_data: Vec<u8>) -> Result<i32, RunError> {
         let symbols = &self.symbols;
         // SAFETY: each call uses the signature of `include/libkrun.h` on
         // `stable-1.19.x`. Every pointer argument points to a value that lives
@@ -335,10 +335,6 @@ impl KrunLibrary {
                 ),
             )?;
 
-            let slave_data = std::fs::read(&config.slave_path).map_err(|error| RunError::Io {
-                op: "read the slave program",
-                message: format!("{}: {error}", config.slave_path.display()),
-            })?;
             let slave_len = slave_data.len();
             // libkrun does not copy the data; it needs it until the guest
             // stops, so the runner leaks the one buffer for its life.

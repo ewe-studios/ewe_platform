@@ -119,6 +119,10 @@ fn managed_storage_uses_native_vfs() {
     let mut files = Vec::new();
     rust_files(&source_root(), &mut files);
     let managed = [
+        "address_reporter/service/",
+        "cli/deploy_project.rs",
+        "project_deploy/",
+        "native/libkrun/",
         "host_client/",
         "native/artifacts/",
         "native/images/",
@@ -146,7 +150,7 @@ fn managed_storage_uses_native_vfs() {
                 "std::fs::canonicalize",
                 "std::fs::rename",
                 "std::fs::copy",
-                "File::open(",
+                "std::fs::File::open(",
                 "OpenOptions::new(",
             ]
             .iter()

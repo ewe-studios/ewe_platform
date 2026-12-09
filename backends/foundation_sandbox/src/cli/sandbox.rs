@@ -1281,7 +1281,10 @@ async fn prepare_tls(
         .as_deref()
         .ok_or_else(|| usage("TLS needs --token-file"))?;
     let maximum = limits.max_error_message;
-    let token = crate::project_deploy::tasks::read_private_token(token, maximum)
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| failure(&SandboxError::HostNotConfigured.into()))?;
+    let token = crate::project_deploy::tasks::read_private_token(&files, token, maximum)
         .await
         .map_err(|_| usage("the TLS token file must be private and contain a token"))?;
     let certificates = read_pem_file(ctx, cert, maximum, false).await?;

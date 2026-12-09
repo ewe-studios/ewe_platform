@@ -259,8 +259,8 @@ pub async fn register(
                 }
                 crate::host_client::https::verify_https_endpoint(&endpoint)?;
                 let files = host_files(&ctx).await?;
-                let token = load_token(&token_file, &limits).await?;
-                let ca_pem = read_ca_file(&ca_file, limits.max_error_message).await?;
+                let token = load_token(&ctx, &token_file, &limits).await?;
+                let ca_pem = read_ca_file(&ctx, &ca_file, limits.max_error_message).await?;
                 let request = NativeHttpsRegistration {
                     name,
                     endpoint,
@@ -351,7 +351,7 @@ async fn register_cloudflare(
         Err(error) => return Err(error),
     }
 
-    let token = load_token(&token_file, &limits).await?;
+    let token = load_token(&ctx, &token_file, &limits).await?;
     let http = HttpClientBuilder::new()
         .expect_continue(false)
         .max_redirects(0)
@@ -378,16 +378,24 @@ async fn register_cloudflare(
 }
 
 async fn load_token(
+    ctx: &Ctx,
     path: &std::path::Path,
     limits: &SandboxLimits,
 ) -> Result<crate::shared::Secret, NamedHostError> {
-    read_private_token(path, limits.max_error_message)
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    read_private_token(&files, path, limits.max_error_message)
         .await
         .map_err(|_| NamedHostError::CredentialFailure)
 }
 
 #[cfg(feature = "native-lan")]
-async fn read_ca_file(path: &Path, maximum_bytes: usize) -> Result<String, NamedHostError> {
+async fn read_ca_file(
+    ctx: &Ctx,
+    path: &Path,
+    maximum_bytes: usize,
+) -> Result<String, NamedHostError> {
     let invalid = || NamedHostError::TransportFailure {
         reason: "the host certificate authority file cannot be read".to_string(),
     };
@@ -399,7 +407,13 @@ async fn read_ca_file(path: &Path, maximum_bytes: usize) -> Result<String, Named
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
         .ok_or_else(invalid)?;
-    let filesystem = NativeFs::new(directory).map_err(|_| invalid())?;
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    let filesystem = files
+        .scope_directory_async(directory.to_path_buf())
+        .await
+        .map_err(|_| invalid())?;
     let file = filesystem
         .open_async(format!("/{name}"), OpenMode::Read)
         .await

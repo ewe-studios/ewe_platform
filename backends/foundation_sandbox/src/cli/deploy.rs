@@ -263,7 +263,8 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
             ));
         }
     };
-    let (workload, source) = client_source(workload).await?;
+    let files = task.require::<NativeFs>()?;
+    let (workload, source) = client_source(&files, workload).await?;
     let request = DeployRequest {
         host: args.host,
         name: args.name.ok_or_else(|| input("supply a sandbox name"))?,
@@ -383,12 +384,18 @@ impl ClientPaths {
     }
 }
 
-async fn client_source(input: DeployInput) -> Result<(DeployInput, NativeFs), TaskError> {
+async fn client_source(
+    files: &NativeFs,
+    input: DeployInput,
+) -> Result<(DeployInput, NativeFs), TaskError> {
     let first = match &input {
         DeployInput::ProjectOrArchive(path) | DeployInput::Guest { disk: path, .. } => path,
     };
     let paths = ClientPaths::open(first)?;
-    let filesystem = NativeFs::new(&paths.root).map_err(TaskError::operation)?;
+    let filesystem = files
+        .scope_directory_async(paths.root.clone())
+        .await
+        .map_err(TaskError::operation)?;
     let input = match input {
         DeployInput::ProjectOrArchive(path) => {
             let path = paths.translate(&path)?;
@@ -405,7 +412,10 @@ async fn client_source(input: DeployInput) -> Result<(DeployInput, NativeFs), Ta
                     .file_type
                     == VfsFileType::Directory
             {
-                let project = NativeFs::new(paths.root.join(path)).map_err(TaskError::operation)?;
+                let project = files
+                    .scope_directory_async(paths.root.join(path))
+                    .await
+                    .map_err(TaskError::operation)?;
                 return Ok((DeployInput::ProjectOrArchive(PathBuf::new()), project));
             }
             DeployInput::ProjectOrArchive(path)

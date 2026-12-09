@@ -27,23 +27,38 @@ fn main() -> ExitCode {
     let state = args
         .state
         .unwrap_or_else(|| args.manifest.with_extension("state.toml"));
-    let files = match ServiceFiles::open(&args.manifest, &state) {
+    let ctx = Ctx::host();
+    let Ok(env) = env::system(&ctx) else {
+        eprintln!("sandbox-address-reporter: the reporter effects are not available");
+        return ExitCode::FAILURE;
+    };
+    let Ok(directory) = std::env::current_dir() else {
+        eprintln!("sandbox-address-reporter: cannot locate the current directory");
+        return ExitCode::FAILURE;
+    };
+    let Ok(files) = foundation_nativeapis::native::vfs::NativeFs::for_host(directory) else {
+        eprintln!("sandbox-address-reporter: cannot open the host file system");
+        return ExitCode::FAILURE;
+    };
+    ctx.store(files);
+    report(ctx, env, args.manifest, state)
+}
+
+#[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env, tracing = "warn")]
+async fn report(ctx: Ctx, env: Env, manifest: PathBuf, state: PathBuf) -> ExitCode {
+    use foundation_nativeapis::native::vfs::NativeFs;
+
+    let Some(files) = ctx.get::<NativeFs>() else {
+        eprintln!("sandbox-address-reporter: cannot open the host file system");
+        return ExitCode::FAILURE;
+    };
+    let files = match ServiceFiles::open(&files, &manifest, &state).await {
         Ok(files) => files,
         Err(error) => {
             eprintln!("sandbox-address-reporter: {error}");
             return ExitCode::FAILURE;
         }
     };
-    let ctx = Ctx::host();
-    let Ok(env) = env::system(&ctx) else {
-        eprintln!("sandbox-address-reporter: the reporter effects are not available");
-        return ExitCode::FAILURE;
-    };
-    report(ctx, env, files)
-}
-
-#[foundation_core::valtron::valtron(ctx = ctx.clone(), env = env, tracing = "warn")]
-async fn report(ctx: Ctx, env: Env, files: ServiceFiles) -> ExitCode {
     match run_service(&ctx, files).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
