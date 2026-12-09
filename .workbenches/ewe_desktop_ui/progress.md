@@ -34,6 +34,7 @@ Updated 2026-12-09.
 - The browser runtime bundle check passed. The negotiated index still needs a full host acceptance run.
 - The Android user interface module compiles with capability headers on dedicated HTTP streams.
 - The Swift user interface module builds with dedicated stream headers. Three connection manager tests pass on macOS.
+- The iPhone 17e simulator paints both Hello cards in full. The lower greeting updates in the same remote app.
 
 ## Next
 

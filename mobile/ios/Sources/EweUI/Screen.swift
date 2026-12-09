@@ -188,13 +188,22 @@ import SwiftUI
     if limitHeight, let height {
       view = AnyView(view.frame(minHeight: 0, idealHeight: height, maxHeight: height))
     }
+    // A full-size child fills the space its parent proposes.
     if case .length(let value, "%") = node.props[.width] {
-      view = AnyView(
-        view.containerRelativeFrame(.horizontal) { size, _ in max(0, size * CGFloat(value) / 100) })
+      if value == 100 {
+        view = AnyView(view.frame(maxWidth: .infinity))
+      } else {
+        view = AnyView(
+          view.containerRelativeFrame(.horizontal) { size, _ in max(0, size * CGFloat(value) / 100) })
+      }
     }
     if case .length(let value, "%") = node.props[.height] {
-      view = AnyView(
-        view.containerRelativeFrame(.vertical) { size, _ in max(0, size * CGFloat(value) / 100) })
+      if value == 100 {
+        view = AnyView(view.frame(maxHeight: .infinity))
+      } else {
+        view = AnyView(
+          view.containerRelativeFrame(.vertical) { size, _ in max(0, size * CGFloat(value) / 100) })
+      }
     }
     return view
   }

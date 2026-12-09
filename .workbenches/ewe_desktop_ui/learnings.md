@@ -16,6 +16,7 @@
 | 10 | Browser view requests need explicit media types | Story 01 | 2026-12-09 |
 | 11 | Android dedicated streams need capability headers | Story 01 | 2026-12-09 |
 | 12 | Swift dedicated streams need capability headers | Story 01 | 2026-12-09 |
+| 13 | Full-size Swift views must use their parent size | Story 01 | 2026-12-09 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -128,3 +129,15 @@ Run `gradle --offline -p mobile/android :ui:compileDebugKotlin` to check the And
 Swift now sets the media type and capability header on shared and dedicated HTTP stream requests.
 The factory keeps a capability header supplied by the caller.
 Run `swift test --filter ConnectionManagerTests` to build the package and check connection handling.
+
+## 13. Full-size Swift views must use their parent size
+
+The upper Hello greeting was partly covered in both the on-device view and the service view.
+Accessibility exposed both labels even when some pixels were covered.
+The nested full-height view took the screen container height. Its parent assigned a smaller height.
+
+The Swift renderer now lets a full-size child fill the space its parent supplies.
+The container test checks the painted pixels inside two finite parent regions.
+The iPhone 17e simulator shows both full cards before and after a service update.
+The local observation records both element bounds in one window.
+[Renderer issue](https://github.com/ewe-studios/ewe_platform/issues/1748)
