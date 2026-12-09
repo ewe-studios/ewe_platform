@@ -243,3 +243,5 @@ Run the same index request with absent, browser, frame, weighted, wildcard, excl
 Verify the response content and media type. Verify default and overridden platform presentations independently.
 Use the normal Hello application and generated starters. Verify embedded and remote startup through the existing host drivers.
 Run the relevant Rust, browser, and mobile checks. Publish the skill's implementation status after verification.
+
+The owner approves this index route plan with “Good plan, approved”.

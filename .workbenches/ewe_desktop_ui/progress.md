@@ -77,3 +77,9 @@ The remote Android application receives a greeting update through its open strea
 The Swift compiler accepts the iOS launcher and generated bindings. The simulator acceptance run remains pending.
 The native HTTP suite passes 256 tests. It skips one documentation test.
 The embedded browser case passes. The remote browser case fails when the test client sends a custom method.
+
+### Shared index route
+
+The owner approves one index action for the browser and native hosts.
+Implementation starts in the runtime, the rendered route, and the application starters.
+Verification must use the same route for a browser document and a native frame.
