@@ -1,6 +1,6 @@
 ---
 description: "Run a vendored Firecracker host from the sandbox executable on Linux."
-status: under-review
+status: approved
 created: 2026-12-07
 has_features: false
 has_fundamentals: false
@@ -37,8 +37,8 @@ The guest uses `agent_sandbox slave` from a lean build. [Scheduled issue](https:
 
 The installer runtime, vendored source, and generated driver API must come from one stable Firecracker revision.
 
-This specification is under review.
-The current installer, release files, and external Firecracker path remain the delivery path during review.
+The owner approves implementation on 2026-12-10.
+The existing installer supplies the external runtime during implementation.
 
 ## Evidence and design limits
 
