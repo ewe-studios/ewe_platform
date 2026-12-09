@@ -102,6 +102,10 @@ Strict Rust lint passes for these tests and the adapter.
 The generated sandbox-only project accepts the genuine artifact through `tasks deploy --wrangler-output`.
 The task finishes artifact validation before it looks up the deployment credential.
 The malformed artifact fails at the multipart boundary check. Both runs remove their staging directories.
+The `wrangler-config` task renders the same project plan for the built Worker module.
+Wrangler 4.168.0 reads the generated file. The deploy task accepts its artifact and reaches credential validation.
+Three product tests check the two image choices, migrations, and the configuration for a built module.
+All six existing image reference tests pass through the original library import path.
 [Wrangler route issue](https://github.com/ewe-studios/ewe_platform/issues/1691)
 [Wrangler update strategy issue](https://github.com/ewe-studios/ewe_platform/issues/1697)
 The live deployment and container isolation checks remain pending.

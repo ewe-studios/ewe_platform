@@ -8,10 +8,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use clap::Args;
 use foundation_deployment_cloudflare::deploy::wrangler::{
-    prepare_wrangler_output, WranglerOutputLimits,
+    prepare_wrangler_output, wrangler_toml_for_built_module, WranglerOutputLimits,
 };
 use foundation_deployment_cloudflare::deploy::{
-    DeployError, DeployFuture, SecretRef, SecretSource, SecretStore,
+    validate, DeployError, DeployFuture, SecretRef, SecretSource, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
@@ -30,6 +30,7 @@ use super::{
     DurableObjectLocationHint, FileRegistry, ProjectDeploymentError, ProjectDeploymentService,
 };
 use crate::shared::ids::SandboxId;
+use crate::shared::image_reference::{OciReference, DOCKER_HUB_REGISTRY};
 use crate::shared::{limits::SandboxLimits, Secret};
 
 /// Inputs that the project's plan function uses to select its own settings.
@@ -42,7 +43,7 @@ pub struct ProjectPlanInputs<'a> {
     pub guest_image: String,
 }
 
-/// Register a project-owned plan at `tasks deploy <name>`.
+/// Register deploy and Wrangler configuration tasks for one project-owned plan.
 ///
 /// # Errors
 /// Returns a task registration error for invalid names.
@@ -52,15 +53,25 @@ where
 {
     let mut tasks = TaskSet::new(project).with_namespace("project");
     let plan = Arc::new(plan);
+    let deploy_plan = Arc::clone(&plan);
     tasks.add(
         "deploy",
         "Deploy one registered Cloudflare control plane",
         move |task, args| {
-            let plan = plan.clone();
+            let plan = Arc::clone(&deploy_plan);
             async move { deploy(task, project, args, &*plan).await }
         },
     )?;
     tasks.expose("deploy", &["tasks", "deploy"])?;
+    tasks.add(
+        "wrangler-config",
+        "Write Wrangler configuration for a built Worker module",
+        move |task, args| {
+            let plan = Arc::clone(&plan);
+            async move { wrangler_config(task, project, args, &*plan).await }
+        },
+    )?;
+    tasks.expose("wrangler-config", &["tasks", "wrangler-config"])?;
     Ok(tasks)
 }
 
@@ -72,6 +83,72 @@ pub fn run_native_tasks(tasks: Result<TaskSet, TaskError>) -> ExitCode {
             runner.run().await
         })
     })
+}
+
+#[derive(Debug, Args)]
+struct WranglerConfigArgs {
+    /// Name of a registered deployment in this project.
+    name: String,
+    /// Directory that contains the project deployment registry.
+    #[arg(long, default_value = ".")]
+    project_root: PathBuf,
+    /// Path to the built Worker entry module.
+    #[arg(long)]
+    worker_main: PathBuf,
+    /// Tag of the prepared Linux AMD64 image in Docker Engine.
+    #[arg(long)]
+    guest_image: String,
+}
+
+async fn wrangler_config<F>(
+    task: TaskContext,
+    project: &str,
+    args: WranglerConfigArgs,
+    plan: &F,
+) -> TaskResult
+where
+    F: Fn(ProjectPlanInputs<'_>) -> Result<DeploymentPlan, TaskError> + Sync,
+{
+    if task.cancellation().is_cancelled() {
+        return Err(TaskError::Cancelled);
+    }
+    let key = DeploymentKey::new(project, args.name).map_err(TaskError::operation)?;
+    let (root, registry) = open_registry(&task, project, &args.project_root)?;
+    let record = registry.read(&key).await.map_err(TaskError::operation)?;
+    let mut plan = plan(ProjectPlanInputs {
+        definition: &record.definition,
+        worker_main: root.join(args.worker_main),
+        guest_image: args.guest_image,
+    })?;
+    validate(&plan).map_err(TaskError::operation)?;
+    for container in &mut plan.containers {
+        if let ContainerImage::LocalImage(tag) = &mut container.image {
+            let mut reference = OciReference::parse(tag).map_err(TaskError::operation)?;
+            if reference.registry == DOCKER_HUB_REGISTRY {
+                "docker.io".clone_into(&mut reference.registry);
+            }
+            *tag = reference.to_string();
+        }
+    }
+    let config = wrangler_toml_for_built_module(&plan);
+    task.require::<TaskEnv>()?
+        .output
+        .write(OutputStream::Stdout, config.as_bytes())
+        .await
+        .map_err(TaskError::operation)
+}
+
+fn open_registry(
+    task: &TaskContext,
+    project: &str,
+    path: &Path,
+) -> Result<(PathBuf, FileRegistry<NativeFs>), TaskError> {
+    let root = NativeFs::new(path)
+        .map_err(|_| TaskError::operation(std::io::Error::other("open the project root")))?;
+    let path = root.root().to_path_buf();
+    let registry =
+        FileRegistry::new(task.context(), project, root).map_err(TaskError::operation)?;
+    Ok((path, registry))
 }
 
 #[derive(Debug, Args)]
@@ -106,11 +183,7 @@ where
         return Err(TaskError::Cancelled);
     }
     let key = DeploymentKey::new(project, args.name).map_err(TaskError::operation)?;
-    let root = NativeFs::new(&args.project_root)
-        .map_err(|_| TaskError::operation(std::io::Error::other("open the project root")))?;
-    let project_root = root.root().to_path_buf();
-    let registry =
-        FileRegistry::new(task.context(), project, root).map_err(TaskError::operation)?;
+    let (project_root, registry) = open_registry(&task, project, &args.project_root)?;
     let mut record = registry.read(&key).await.map_err(TaskError::operation)?;
     if let Some(hint) = args.durable_object_location_hint {
         if record.definition.durable_object_location_hint != Some(hint) {

@@ -72,18 +72,23 @@ Each deployment gets a separate, temporary sandbox token in `SANDBOX_TOKEN`. The
 
 ## Use Wrangler build output
 
-Run the pinned Wrangler release in the project directory. Keep the build output in the private work directory.
+Register `preview` in the generated project first. Run these commands from that project directory.
+The project plan generates Wrangler configuration for the built Worker module.
+The generated configuration uses a qualified registry reference for the local Docker tag.
 
 ```bash
-wrangler deploy --dry-run --containers-rollout none \
+cargo run -- tasks wrangler-config preview --worker-main "$bundle" \
+  --guest-image ewe-sandbox-guest:local > "$work/wrangler.toml"
+npx --yes wrangler@4.168.0 deploy --config "$work/wrangler.toml" \
+  --dry-run --containers-rollout none \
   --outdir "$work/wrangler" --outfile "$work/worker.multipart"
 cargo run -- tasks deploy preview --wrangler-output "$work/worker.multipart" \
   --guest-image ewe-sandbox-guest:local --token-file /path/to/preview.token
 ```
 
-Set `--worker-main` to the entry module name when the bundle uses a name other than `index.js`.
-The Rust task checks the bundle against the project plan and publishes the verified modules.
-The project plan supplies the container image, routes, migrations, and secret references.
+Set `--worker-main` on the deploy command when the archive entry uses a name other than `index.js`.
+The Rust task checks the bundle against the same plan and publishes the verified modules.
+The plan supplies the container image, routes, migrations, and secret references.
 
 ## Run the disposable preview check
 

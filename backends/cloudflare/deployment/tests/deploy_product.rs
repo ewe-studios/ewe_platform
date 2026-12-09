@@ -14,7 +14,9 @@ use std::time::Duration;
 use foundation_auth::server_credential::Secret;
 use foundation_context::Ctx;
 use foundation_core::valtron::{block_on_future, SimulatedClock};
-use foundation_deployment_cloudflare::deploy::wrangler::{wrangler_toml, wrangler_toml_with_build};
+use foundation_deployment_cloudflare::deploy::wrangler::{
+    wrangler_toml, wrangler_toml_for_built_module, wrangler_toml_with_build,
+};
 use foundation_deployment_cloudflare::deploy::{
     DeployFuture, SandboxWorkerBuild, SandboxWorkerImage,
 };
@@ -370,6 +372,13 @@ fn project_sandbox_only_build_renders_an_independent_worker_with_two_classes() {
     assert!(!toml.contains("AGENT_RUNTIME"));
     assert!(!toml.contains("ModelSlaveDo"));
     assert!(!toml.contains("[ai]"));
+
+    plan.worker.main = PathBuf::from("built/index.js");
+    let prepared_js = wrangler_toml_for_built_module(&plan);
+    assert!(prepared_js.contains(r#"main = "built/index.js""#));
+    assert!(prepared_js
+        .contains("tag = \"v1\"\nnew_sqlite_classes = [\"SandboxDo\", \"SandboxIndexDo\"]"));
+    assert!(!prepared_js.contains("[build]"));
 
     plan.worker.main = PathBuf::from("built.wasm");
     let prepared_toml = wrangler_toml_with_build(&plan, build.wrangler_build_command());

@@ -17,6 +17,8 @@ pub mod guest_deploy;
 pub mod handles;
 pub mod host;
 pub mod ids;
+/// Container image references with Docker registry defaults.
+pub mod image_reference;
 pub mod images;
 pub mod krun_config;
 pub mod limits;

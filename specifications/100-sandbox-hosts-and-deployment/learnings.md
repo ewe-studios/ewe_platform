@@ -53,6 +53,10 @@ The prepared runtime bundle excludes source map files.
 Stage module data in local files with names that are independent of the logical module names.
 Let the multipart reader process each chunk before it receives more data.
 The project task creates a private stage for the verified modules. Release that stage when the task returns.
+Wrangler requires a qualified registry reference in its container configuration.
+Reuse the image reference parser to qualify a local Docker tag for the configuration.
+Keep the original local tag when the Rust task deploys the image.
+[Wrangler image reference issue](https://github.com/ewe-studios/ewe_platform/issues/1698)
 
 Wrangler can include the provider's default Durable Object code update strategy in the artifact.
 Cloudflare defers this update for up to 300 seconds by default.

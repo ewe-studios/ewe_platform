@@ -266,11 +266,22 @@ pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
 
 /// Render the plan with a project-supplied command for building the Worker.
 #[must_use]
+pub fn wrangler_toml_with_build(plan: &DeploymentPlan, build_command: &str) -> String {
+    let build_command = (!is_wasm_module(&plan.worker.main)).then_some(build_command);
+    render_wrangler_toml(plan, build_command)
+}
+
+/// Render the plan for Wrangler to bundle an existing Worker module.
+#[must_use]
+pub fn wrangler_toml_for_built_module(plan: &DeploymentPlan) -> String {
+    render_wrangler_toml(plan, None)
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "one text builder for the whole plan is clearer than six helpers"
 )]
-pub fn wrangler_toml_with_build(plan: &DeploymentPlan, build_command: &str) -> String {
+fn render_wrangler_toml(plan: &DeploymentPlan, build_command: Option<&str>) -> String {
     let mut toml = String::new();
     let _ = writeln!(toml, "name = {}", toml_string(&plan.worker.name));
     let _ = writeln!(
@@ -299,7 +310,7 @@ pub fn wrangler_toml_with_build(plan: &DeploymentPlan, build_command: &str) -> S
         let _ = writeln!(toml, "routes = [{}]", routes.join(", "));
     }
 
-    if !is_wasm_module(&plan.worker.main) {
+    if let Some(build_command) = build_command {
         let _ = writeln!(toml, "\n[build]\ncommand = {}", toml_string(build_command));
     }
 
