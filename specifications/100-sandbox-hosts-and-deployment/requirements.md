@@ -19,7 +19,7 @@
 
 ```mermaid
 flowchart LR
-    C[Mac client] --> L[foundation_sandbox]
+    C[Sandbox client] --> L[foundation_sandbox]
     W[Central Cloudflare Worker] --> L
     L --> R[Injected host registry and credential store]
     L --> T[Control plane client]
@@ -30,7 +30,7 @@ flowchart LR
 ```
 
 A client selects a host. The host selects a compatible driver and manages each sandbox.
-A Mac needs a local control plane only when it manages local sandboxes.
+A client needs a local control plane only when it manages local sandboxes.
 A virtual private server can run its own control plane. A cloud service can also call another control plane.
 
 ## Features
@@ -57,7 +57,11 @@ Reuse the existing deployment provider and project plans for infrastructure chan
 
 ## Example session
 
-These proposed commands run on the Mac after release installation and host enrollment.
+Any supported client can run these proposed commands after installation and enrollment.
+The workload form of `deploy` reads project and artifact paths on the client.
+It streams the workload to the registered control plane through the public library.
+The client and host can have separate filesystems and different processor architectures.
+The selected driver determines which guest artifacts the host can boot.
 
 ```bash
 ewe_sandbox install
@@ -72,7 +76,7 @@ ewe_sandbox deploy --host edge --name assistant --preset agent_rpc
 ## Delivery order
 
 First expose host registration and named routing through the library and operator.
-Next verify project and artifact deployment on Dark Tower, including the outside-network test.
+Follow the [remote workload delivery plan](features/04-project-deployment/plan.md). Use Dark Tower for the first remote guest test.
 Then verify the same library contract against Cloudflare and the versioned preset.
 Keep driver-specific checks for Docker, Firecracker, libkrun, and the supported cloud workload types.
 

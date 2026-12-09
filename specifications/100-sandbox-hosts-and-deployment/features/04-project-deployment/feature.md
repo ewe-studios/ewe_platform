@@ -2,7 +2,21 @@
 
 **Status:** Approved for implementation. Acceptance is pending.
 
-## Contract
+## Command contract
+
+| Proposed command | Input and action |
+|---|---|
+| `ewe_sandbox deploy --host tower --name web .` | The client reads the local Sandboxfile and sends the workload. The host creates or updates the named sandbox. |
+| `ewe_sandbox deploy --name web ./builds/web.tar.gz` | The client resolves the sandbox name and sends the local program archive. The running slave starts the verified program. |
+| `ewe_sandbox deploy --host tower --name web --rootfs ./builds/guest.ext4 --kernel ./builds/amd64/vmlinux` | The client reads both local files and sends one guest bundle. The host driver boots the verified pair. |
+
+These forms apply to every supported client and public library caller.
+The caller supplies local files or readable streams. The host needs no access to the client's filesystem.
+With remote `create --kernel PATH`, the execution host reads `PATH`. That command performs no file transfer.
+The existing `deploy project` and `deploy cloudflare` subcommands serve separate deployment operations.
+The general workload forms above still require implementation and remote acceptance.
+
+## Artifact requirements
 
 Every workload deployment has a `Sandboxfile`. A directory with a `Sandboxfile` defines the build context and program startup command.
 A `Kernelfile` defines an optional custom guest kernel. A Dockerfile can supply the base filesystem.
@@ -44,7 +58,7 @@ Scenario: Deploy a local Python program
   Given a project contains server.py and a Sandboxfile declaring Python, startup, and a service port
   When the developer runs ewe_sandbox deploy --host darktower --name web .
   Then the host creates web if needed and starts the declared service
-  And the Mac receives the expected response at the reported address
+  And the requesting client receives the expected response at the reported address
   When the developer repeats the deployment
   Then it targets the same named sandbox
 
@@ -54,9 +68,10 @@ Scenario: Send a built program
   Then the slave starts the verified program in that sandbox
 
 Scenario: Boot a built guest
-  Given builds/guest.ext4 and builds/amd64/vmlinux match the target driver
+  Given the disk and kernel exist only on the client and match the target driver
   When the developer deploys the disk and explicit kernel to a new named sandbox
-  Then the guest reports the selected kernel version and serves the expected response
+  Then the host boots the transferred disk and kernel without a shared filesystem
+  And the client verifies the selected kernel release and the service response
 
 Scenario: Send a custom guest as one deployment bundle
   Given a project contains both a Sandboxfile and a Kernelfile
@@ -80,4 +95,4 @@ Scenario: Interrupt an upload
   Then the host never starts the incomplete workload
 ```
 
-[Specification](../../requirements.md)
+[Delivery plan](plan.md) · [Specification](../../requirements.md)
