@@ -278,3 +278,9 @@ Keep the runner that starts these tests outside the build directory.
 
 Cargo Hack requires at least two alternatives for a group condition.
 A requirement with one feature uses the same selection option as a normal Cargo build.
+
+### Distinguish a Cargo workspace query from a build
+
+- The workspace embed macro calls `cargo locate-project` under the documentation compiler.
+- A process name alone cannot distinguish that query from a build. Check the first command argument.
+- Preserve the build guard when process arguments are unavailable.

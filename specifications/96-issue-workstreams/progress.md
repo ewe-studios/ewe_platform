@@ -78,3 +78,9 @@ The audit supplies a single required feature through the feature selection optio
 The package run test checks both single features and groups with several alternatives.
 A Linux Cargo Hack run accepts the corrected option and checks the core package with std.
 [Required feature issue](https://github.com/ewe-studios/ewe_platform/issues/1727)
+
+### Workspace queries during documentation tests
+
+- Allow the Cargo workspace location query during a documentation test.
+- Linux passed 11 lock tests and strict Clippy. The broad native application interface documentation test command passed.
+- A nested Cargo build still returns the lock conflict before it can wait on its parent.
