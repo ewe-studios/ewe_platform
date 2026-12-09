@@ -115,13 +115,25 @@ write_archive() {
         printf '%s  %s\n' "$(checksum "$archive")" "$archive" > "$archive.sha256"
     )
 }
+printf 'Create sandbox archive %s\n' "$archive"
 write_archive
+printf 'Check archived operator for %s\n' "$target"
 mkdir "$stage/check"
 tar -xzf "dist/$archive" -C "$stage/check"
 binary="$stage/check/$name/agent_sandbox$ext"
-test "$(find "$stage/check/$name" -type f -print)" = "$binary"
-"$binary" --help > "$stage/operator-help.log"
-cat "$stage/operator-help.log"
+members=$(cd "$stage/check/$name" && find . -type f -print | tr -d '\r')
+if [[ ! -f "$binary" || "$members" != "./agent_sandbox$ext" ]]; then
+    printf 'The archive must contain only agent_sandbox%s.\nExtracted files\n%s\n' "$ext" "$members" >&2
+    exit 1
+fi
+if "$binary" --help > "$stage/operator-help.log" 2>&1; then
+    cat "$stage/operator-help.log"
+else
+    status=$?
+    cat "$stage/operator-help.log" >&2
+    printf 'The archived operator --help command exited with status %s.\n' "$status" >&2
+    exit "$status"
+fi
 expected='create deploy doctor exec help hosts image install invite kernel kill list run serve stop'
 commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
     LC_ALL=C sort | paste -sd ' ' -)

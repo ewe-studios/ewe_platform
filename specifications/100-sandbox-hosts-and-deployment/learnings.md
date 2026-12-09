@@ -243,3 +243,8 @@ The strict operator profile checks deployment, enrollment, image, and private ro
 The public deployment error still contains the outcome and the provider error.
 The affected public functions document their large error value.
 Image tests use the test context to make unique work directories.
+
+### Windows archive paths
+
+Shell tools on Windows can print different forms of the same absolute path.
+Compare paths inside the extracted package and report errors from operator help.
