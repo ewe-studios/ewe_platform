@@ -1126,7 +1126,10 @@ impl SandboxPaths {
         #[cfg(not(windows))]
         let home = path("HOME");
         let home = home.unwrap_or_default();
-        let root = home.join("config/ewe_sandbox");
+        let explicit_root = path("EWE_SANDBOX_CONFIG_DIR");
+        let root = explicit_root
+            .clone()
+            .unwrap_or_else(|| home.join("config/ewe_sandbox"));
         let legacy_state = path("XDG_RUNTIME_DIR").map_or_else(
             || PathBuf::from(format!("/tmp/ewe-sbx-{}", user_id(&env))),
             |dir| dir.join("ewe-sbx"),
@@ -1138,21 +1141,28 @@ impl SandboxPaths {
             .or_else(|| path("LOCALAPPDATA"))
             .unwrap_or_else(|| home.join(".config"))
             .join("ewe-sandbox");
-        let state = path("EWE_SANDBOX_STATE_DIR").unwrap_or_else(|| {
-            installed_path(root.join("state"), legacy_state, |dir| {
-                dir.join("records").is_dir() || dir.join("sandbox-enrollment").is_dir()
-            })
-        });
-        let cache = path("EWE_SANDBOX_CACHE_DIR").unwrap_or_else(|| {
-            installed_path(root.join("cache"), legacy_cache, |dir| {
-                std::fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
-            })
-        });
-        let registry = path("EWE_SANDBOX_REGISTRY_DIR").unwrap_or_else(|| {
-            installed_path(root.join("registry"), legacy_registry, |dir| {
-                dir.join("sandbox-hosts").is_dir() || dir.join("sandbox-host-credentials").is_dir()
-            })
-        });
+        let state = path("EWE_SANDBOX_STATE_DIR")
+            .or_else(|| explicit_root.as_ref().map(|dir| dir.join("state")))
+            .unwrap_or_else(|| {
+                installed_path(root.join("state"), legacy_state, |dir| {
+                    dir.join("records").is_dir() || dir.join("sandbox-enrollment").is_dir()
+                })
+            });
+        let cache = path("EWE_SANDBOX_CACHE_DIR")
+            .or_else(|| explicit_root.as_ref().map(|dir| dir.join("cache")))
+            .unwrap_or_else(|| {
+                installed_path(root.join("cache"), legacy_cache, |dir| {
+                    std::fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
+                })
+            });
+        let registry = path("EWE_SANDBOX_REGISTRY_DIR")
+            .or_else(|| explicit_root.as_ref().map(|dir| dir.join("registry")))
+            .unwrap_or_else(|| {
+                installed_path(root.join("registry"), legacy_registry, |dir| {
+                    dir.join("sandbox-hosts").is_dir()
+                        || dir.join("sandbox-host-credentials").is_dir()
+                })
+            });
         Self {
             root,
             state,

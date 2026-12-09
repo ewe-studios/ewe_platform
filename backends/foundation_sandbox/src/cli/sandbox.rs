@@ -70,7 +70,7 @@ const EXIT_USAGE: i32 = 64;
 /// A listener that another server holds (sysexits.h `EX_UNAVAILABLE`).
 const EXIT_UNAVAILABLE: i32 = 69;
 /// The sandbox or the control plane failed.
-const EXIT_FAILURE: i32 = 125;
+pub(super) const EXIT_FAILURE: i32 = 125;
 
 /// The environment variable that names the control plane.
 const CONNECT_ENV: &str = "EWE_SANDBOX_CONNECT";
@@ -258,6 +258,15 @@ pub struct CreateArgs {
     /// The identifier of the existing nested host.
     #[arg(long, value_name = "SANDBOX_ID")]
     pub parent: Option<SandboxId>,
+    /// Seconds without advancing create work before reporting a stall.
+    #[arg(long, global = true, value_name = "SECONDS")]
+    pub create_idle_timeout: Option<u64>,
+    /// Seconds allowed for one create stage without byte measurements.
+    #[arg(long, global = true, value_name = "SECONDS")]
+    pub create_opaque_timeout: Option<u64>,
+    /// Total seconds allowed for the create operation.
+    #[arg(long, global = true, value_name = "SECONDS")]
+    pub create_timeout: Option<u64>,
     /// The execution target on the selected control plane.
     #[command(subcommand)]
     pub target: Option<Box<CreateTarget>>,
@@ -371,6 +380,12 @@ pub struct StopArgs {
 /// `serve`.
 #[derive(Debug, Args)]
 pub struct ServeArgs {
+    /// The control plane diagnostic level.
+    #[arg(long, default_value = "debug")]
+    pub log_level: tracing::level_filters::LevelFilter,
+    /// The diagnostic level of slaves launched by this control plane.
+    #[arg(long, default_value = "debug")]
+    pub slave_log_level: tracing::level_filters::LevelFilter,
     /// The listen address. The operator defaults to its local socket.
     #[arg(long)]
     pub listen: Option<String>,
@@ -684,16 +699,7 @@ pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
             }
         }
         #[cfg(feature = "deploy-cloudflare-cli")]
-        SandboxCommand::Hosts(args) => match crate::cli::hosts::register(ctx, args, limits).await {
-            Ok(host) => {
-                println!("{} {}", host.registration.name, host.identity);
-                0
-            }
-            Err(error) => {
-                eprintln!("sandbox hosts: {error}");
-                EXIT_FAILURE
-            }
-        },
+        SandboxCommand::Hosts(args) => crate::cli::hosts::run(ctx, args, limits).await,
         SandboxCommand::Run(args) => run_command(ctx, args, limits).await,
         SandboxCommand::Serve(args) => serve_command(ctx, args, limits).await,
         #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -827,16 +833,191 @@ fn parse_slave_registration(
 }
 
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
-    #[cfg(feature = "deploy-cloudflare-cli")]
-    let publish_identity = args.listen.is_none() || ctx.get::<NamedRoutes>().is_some();
+    use crate::native::diagnostics::{ServerLog, ServerLogConfig};
+    let root = crate::native::host::SandboxPaths::discover(|key| std::env::var(key).ok()).root;
+    let log = match ServerLog::open(
+        &root,
+        ServerLogConfig {
+            level: args.log_level,
+            ..Default::default()
+        },
+    ) {
+        Ok(log) => log,
+        Err(error) => {
+            eprintln!(
+                "ewe_sandbox: cannot open {}: {error}",
+                ServerLog::path(&root).display()
+            );
+            return EXIT_FAILURE;
+        }
+    };
+    log.event(tracing::Level::INFO, "startup", "begin");
+    ctx.store(log.clone());
+    if args.slave_log_level != tracing::level_filters::LevelFilter::DEBUG {
+        ctx.store(crate::native::SlaveLogLevel(args.slave_log_level));
+    }
+    let code = serve_with_log(ctx, args, limits, &log).await;
+    if code == 0 {
+        log.event(tracing::Level::INFO, "shutdown", "complete");
+    } else {
+        log.event(tracing::Level::ERROR, "serve", code);
+    }
+    code
+}
+
+async fn serve_with_log(
+    ctx: Ctx,
+    args: ServeArgs,
+    limits: SandboxLimits,
+    log: &crate::native::diagnostics::ServerLog,
+) -> i32 {
     let listen = match resolve_serve_listen(&ctx, &args) {
         Ok(listen) => listen,
+        Err(code) => {
+            log.event(
+                tracing::Level::ERROR,
+                "configuration",
+                "invalid listen address",
+            );
+            return code;
+        }
+    };
+    let security = match serve_security(&ctx, &args, &listen, &limits, log).await {
+        Ok(security) => security,
         Err(code) => return code,
     };
-    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-    let tls = match prepare_tls(&ctx, &args, &listen, &limits).await {
-        Ok(tls) => tls,
+    let uses_tls = security.uses_tls;
+    #[cfg(all(target_os = "linux", feature = "slave"))]
+    if let Err(code) = configure_host_slave(&ctx) {
+        return code;
+    }
+    let manager = match serve_manager(&ctx, &args) {
+        Ok(manager) => manager,
         Err(code) => return code,
+    };
+    if let Err(error) = manager.restore().await {
+        log.event(
+            tracing::Level::ERROR,
+            "restore",
+            error.current_context().variant_name(),
+        );
+        eprintln!("agent_sandbox: the restore failed: {error}");
+    }
+    for registration in args.slaves {
+        if let Err(error) = registration
+            .register(ctx.clone(), &manager, limits.clone())
+            .await
+        {
+            log.event(
+                tracing::Level::ERROR,
+                "slave_registration",
+                "registration failed",
+            );
+            return failure(&error);
+        }
+    }
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let config = ServeConfig::default();
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let bound = match security.tls {
+        Some((addr, config)) => bind_control_tls(addr, Arc::clone(&shutdown), config),
+        None => bind_control(&listen, Arc::clone(&shutdown), &config),
+    };
+    #[cfg(not(all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
+    let bound = bind_control(&listen, Arc::clone(&shutdown), &config);
+    let bound = match bound {
+        Ok(bound) => bound,
+        Err(error) => {
+            log.event(tracing::Level::ERROR, "bind", "listener bind failed");
+            return report_bind_error(&listen, &error);
+        }
+    };
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let publication = match publish_local_listener(&ctx, &bound, args.address.is_some()).await {
+        Ok(publication) => publication,
+        Err(code) => return code,
+    };
+    log.event(tracing::Level::INFO, "listener", &listen);
+    match bound.local_addr() {
+        Some(addr) if uses_tls => eprintln!("agent_sandbox: listening on https://{addr}"),
+        Some(addr) => eprintln!("agent_sandbox: listening on tcp:{addr}"),
+        None => eprintln!("agent_sandbox: listening on {listen}"),
+    }
+    let signals = start_signal_task(&ctx);
+    let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+    let served = match start_bound(ctx, control, bound, security.auth, limits) {
+        Ok(done) => Some(wait_for_server(done, signals, &shutdown).await),
+        Err(error) => {
+            log.event(tracing::Level::ERROR, "start", "control server failed");
+            eprintln!("agent_sandbox: {error}");
+            None
+        }
+    };
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    if let Some(publication) = publication {
+        if let Err(error) = publication.clear().await {
+            eprintln!("ewe_sandbox: cannot remove local listener discovery: {error}");
+        }
+    }
+
+    let Some(served) = served else {
+        return EXIT_FAILURE;
+    };
+    log.event(tracing::Level::TRACE, "cleanup", "stop live sandboxes");
+    stop_live_sandboxes(manager.as_ref()).await;
+    if served.is_err() {
+        eprintln!("agent_sandbox: the control server exited without a result");
+        return EXIT_FAILURE;
+    }
+    0
+}
+
+#[cfg(all(target_os = "linux", feature = "slave"))]
+fn configure_host_slave(ctx: &Ctx) -> Result<(), i32> {
+    let path = std::env::current_exe().map_err(|error| {
+        eprintln!("agent_sandbox: cannot locate the native slave program: {error}");
+        EXIT_FAILURE
+    })?;
+    ctx.store(crate::native::host_slave::HostSlaveDriver::new(path));
+    Ok(())
+}
+
+struct ServeSecurity {
+    auth: Option<Secret>,
+    uses_tls: bool,
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    tls: Option<(std::net::SocketAddr, TlsControl)>,
+}
+
+#[cfg_attr(
+    not(feature = "deploy-cloudflare-cli"),
+    allow(
+        clippy::unused_async,
+        reason = "the managed deployment path prepares credentials asynchronously"
+    )
+)]
+async fn serve_security(
+    ctx: &Ctx,
+    args: &ServeArgs,
+    listen: &ListenAddress,
+    limits: &SandboxLimits,
+    log: &crate::native::diagnostics::ServerLog,
+) -> Result<ServeSecurity, i32> {
+    #[cfg(not(all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
+    let _ = (ctx, limits);
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    let publish_identity = args.listen.is_none() || ctx.get::<NamedRoutes>().is_some();
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let tls = match prepare_tls(ctx, args, listen, limits).await {
+        Ok(tls) => tls,
+        Err(code) => {
+            log.event(
+                tracing::Level::ERROR,
+                "tls",
+                "listener credentials or endpoint unavailable",
+            );
+            return Err(code);
+        }
     };
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     let uses_tls = tls.is_some();
@@ -845,76 +1026,52 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
     let auth = if uses_tls {
         None
     } else {
-        match serve_auth(&listen, args.token_file.as_deref()) {
+        match serve_auth(listen, args.token_file.as_deref()) {
             Ok(auth) => auth,
-            Err(code) => return code,
+            Err(code) => {
+                log.event(
+                    tracing::Level::ERROR,
+                    "authentication",
+                    "cannot load listener credential",
+                );
+                return Err(code);
+            }
         }
     };
     #[cfg(feature = "deploy-cloudflare-cli")]
     if publish_identity && !uses_tls {
-        match load_serve_identity(&ctx).await {
+        match load_serve_identity(ctx).await {
             Ok(identity) => ctx.store(identity),
-            Err(code) => return code,
+            Err(code) => return Err(code),
         }
     }
-    #[cfg(all(target_os = "linux", feature = "slave"))]
-    match std::env::current_exe() {
-        Ok(path) => ctx.store(crate::native::host_slave::HostSlaveDriver::new(path)),
-        Err(error) => {
-            eprintln!("agent_sandbox: cannot locate the native slave program: {error}");
-            return EXIT_FAILURE;
-        }
-    }
-    let manager = match serve_manager(&ctx, &args) {
-        Ok(manager) => manager,
-        Err(code) => return code,
-    };
-    if let Err(error) = manager.restore().await {
-        eprintln!("agent_sandbox: the restore failed: {error}");
-    }
-    for registration in args.slaves {
-        if let Err(error) = registration
-            .register(ctx.clone(), &manager, limits.clone())
-            .await
-        {
-            return failure(&error);
-        }
-    }
-    let shutdown = Arc::new(ShutdownSignal::new());
-    let config = ServeConfig::default();
-    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-    let bound = match tls {
-        Some((addr, config)) => bind_control_tls(addr, Arc::clone(&shutdown), config),
-        None => bind_control(&listen, Arc::clone(&shutdown), &config),
-    };
-    #[cfg(not(all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
-    let bound = bind_control(&listen, Arc::clone(&shutdown), &config);
-    let bound = match bound {
-        Ok(bound) => bound,
-        Err(error) => return report_bind_error(&listen, &error),
-    };
-    match bound.local_addr() {
-        Some(addr) if uses_tls => eprintln!("agent_sandbox: listening on https://{addr}"),
-        Some(addr) => eprintln!("agent_sandbox: listening on tcp:{addr}"),
-        None => eprintln!("agent_sandbox: listening on {listen}"),
-    }
-    let signals = start_signal_task(&ctx);
-    let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
-    let serve_done = match start_bound(ctx, control, bound, auth, limits) {
-        Ok(done) => done,
-        Err(error) => {
-            eprintln!("agent_sandbox: {error}");
-            return EXIT_FAILURE;
-        }
-    };
-    let served = wait_for_server(serve_done, signals, &shutdown).await;
+    Ok(ServeSecurity {
+        auth,
+        uses_tls,
+        #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+        tls,
+    })
+}
 
-    stop_live_sandboxes(manager.as_ref()).await;
-    if served.is_err() {
-        eprintln!("agent_sandbox: the control server exited without a result");
-        return EXIT_FAILURE;
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+async fn publish_local_listener(
+    ctx: &Ctx,
+    bound: &crate::native::serve::Bound,
+    enabled: bool,
+) -> Result<Option<crate::native::local_tls::LocalPublication>, i32> {
+    let Some(server) = bound.managed_enrollment().filter(|_| enabled) else {
+        return Ok(None);
+    };
+    let publication = crate::native::local_tls::LocalPublication::prepare(ctx)
+        .await
+        .map_err(|error| named_failure(&error))?;
+    if let Some(publisher) = &publication {
+        publisher
+            .publish(ctx, server)
+            .await
+            .map_err(|error| named_failure(&error))?;
     }
-    0
+    Ok(publication)
 }
 
 fn serve_manager(
@@ -1059,11 +1216,13 @@ async fn prepare_managed_tls(
     let addresses: Vec<std::net::IpAddr> = if endpoint.is_none() && addr.ip().is_unspecified() {
         #[cfg(unix)]
         {
-            crate::native::serve::native_interface_addresses().map_err(|error| {
-                usage(&format!(
+            crate::native::serve::preferred_interface_addresses(addr.is_ipv4()).map_err(
+                |error| {
+                    usage(&format!(
                     "cannot read network addresses: {error}. Supply --endpoint https://HOST:PORT"
                 ))
-            })?
+                },
+            )?
         }
         #[cfg(not(unix))]
         Vec::new()
@@ -1248,21 +1407,42 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
     if let Err(error) = spec.select_creation_target(target) {
         return usage(&error.to_string());
     }
-    let limits = limits.for_remote_create(spec.driver);
+    let limits = limits
+        .for_remote_create(spec.driver)
+        .with_create_timeout_seconds(
+            args.create_idle_timeout,
+            args.create_opaque_timeout,
+            args.create_timeout,
+        );
     #[cfg(feature = "deploy-cloudflare-cli")]
     if let Some(name) = &request.name {
         if request.connect.uses_named_route(&ctx) {
             let host = request.connect.host.unwrap_or_else(HostName::local);
+            let local = host.is_local();
             let client = match crate::cli::hosts::client(&ctx, &limits) {
                 Ok(client) => client,
                 Err(error) => return named_failure(&error),
             };
-            return match client.create(host, name.clone(), spec).await {
+            return match client
+                .create_with_progress(host, name.clone(), spec, print_create_progress)
+                .await
+            {
                 Ok(sandbox) => {
                     println!("{}", sandbox.id());
                     0
                 }
-                Err(error) => named_failure(&error),
+                Err(error) => {
+                    if local {
+                        let paths = crate::native::host::SandboxPaths::discover(|key| {
+                            std::env::var(key).ok()
+                        });
+                        let path = crate::native::diagnostics::ServerLog::path(&paths.root);
+                        if path.is_file() {
+                            eprintln!("agent_sandbox: local control log {}", path.display());
+                        }
+                    }
+                    named_failure(&error)
+                }
             };
         }
     }
@@ -2410,7 +2590,26 @@ async fn wait_create(
 }
 
 fn print_create_progress(progress: CreateProgress) {
-    eprintln!("agent_sandbox: {progress:?}");
+    match progress {
+        CreateProgress::Heartbeat { .. } => {}
+        CreateProgress::Artifact {
+            artifact,
+            stage,
+            done,
+            total: Some(total),
+        } => {
+            eprintln!("agent_sandbox: {artifact:?} {stage:?} {done}/{total} bytes");
+        }
+        CreateProgress::Artifact {
+            artifact,
+            stage,
+            done,
+            total: None,
+        } => {
+            eprintln!("agent_sandbox: {artifact:?} {stage:?} {done} bytes");
+        }
+        stage => eprintln!("agent_sandbox: {stage:?}"),
+    }
 }
 
 enum CommandScope {

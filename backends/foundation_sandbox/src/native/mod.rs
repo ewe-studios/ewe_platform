@@ -80,9 +80,17 @@ pub mod connect;
 #[cfg(feature = "control")]
 pub mod serve;
 
+/// Private control plane diagnostics.
+#[cfg(feature = "control")]
+pub mod diagnostics;
+
 /// Managed identity and client enrollment for native HTTPS.
 #[cfg(feature = "native-lan")]
 pub mod enrollment;
+
+/// Same-account discovery and credentials for managed network listeners.
+#[cfg(feature = "native-lan")]
+pub mod local_tls;
 
 /// The slave: the engine that serves `SlaveService` in the guest. It is a Linux
 /// program: process control, signals and the PID 1 duties have no meaning on
@@ -96,3 +104,24 @@ mod rpc_auth;
 /// The named Linux host slave driver.
 #[cfg(all(target_os = "linux", feature = "control"))]
 pub mod host_slave;
+
+/// An optional guest setting which older slave executables can ignore.
+pub const SLAVE_LOG_LEVEL_ENV: &str = "EWE_SANDBOX_SLAVE_LOG_LEVEL";
+
+/// The log level passed to a newly launched slave.
+#[derive(Clone, Copy, Debug)]
+pub struct SlaveLogLevel(pub tracing::level_filters::LevelFilter);
+
+impl Default for SlaveLogLevel {
+    fn default() -> Self {
+        Self(tracing::level_filters::LevelFilter::DEBUG)
+    }
+}
+
+impl SlaveLogLevel {
+    /// Read the requested launch setting from the host context.
+    #[must_use]
+    pub fn from_ctx(ctx: &foundation_context::Ctx) -> Self {
+        ctx.get::<Self>().map_or_else(Self::default, |level| *level)
+    }
+}

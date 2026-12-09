@@ -16,6 +16,11 @@ use crate::shared::Secret;
 
 use super::{resolve_sandbox_route, HostIdentity, HostName, NamedHostError, SandboxRoute};
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(crate) fn probe_timeout(seconds: u64) -> std::time::Duration {
+    std::time::Duration::from_secs(seconds)
+}
+
 /// The endpoint to use when a client opens a host session.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -84,6 +89,12 @@ pub trait HostRegistry: Send + Sync {
     /// # Errors
     /// Returns a registry failure or an error when the host is unknown.
     async fn host(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError>;
+
+    /// Read all saved host registrations.
+    ///
+    /// # Errors
+    /// Returns a registry failure.
+    async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError>;
 
     /// Read the sandboxes with this name across the known hosts.
     ///
@@ -155,6 +166,7 @@ pub struct NamedHostServices {
 }
 
 /// Resolve names and send sandbox requests to verified control planes.
+#[derive(Clone)]
 pub struct NamedHostClient(Arc<NamedHostServices>);
 
 impl NamedHostClient {
@@ -207,6 +219,36 @@ impl NamedHostClient {
             .provider
             .create(spec.with_name(name.clone()))
             .await?;
+        self.save_created(host, name, session, sandbox).await
+    }
+
+    /// Create a named sandbox and display each advancing preparation stage.
+    ///
+    /// # Errors
+    /// Returns a connection, create, or registry error.
+    pub async fn create_with_progress(
+        &self,
+        host: HostName,
+        name: SlaveName,
+        spec: SandboxSpec,
+        on_progress: impl Fn(crate::shared::driver::CreateProgress) + Send + 'static,
+    ) -> Result<SandboxHandle, NamedHostError> {
+        let session = self.connect(&host).await?;
+        let sandbox = session
+            .provider
+            .create_with_progress(spec.with_name(name.clone()))
+            .finish(on_progress)
+            .await?;
+        self.save_created(host, name, session, sandbox).await
+    }
+
+    async fn save_created(
+        &self,
+        host: HostName,
+        name: SlaveName,
+        session: HostSession,
+        sandbox: SandboxHandle,
+    ) -> Result<SandboxHandle, NamedHostError> {
         let route = SandboxRoute {
             host,
             identity: session.identity,
@@ -259,6 +301,14 @@ impl NamedHostClient {
     /// Returns a connection or sandbox error.
     pub async fn list(&self, host: &HostName) -> Result<Vec<SandboxInfo>, NamedHostError> {
         Ok(self.connect(host).await?.provider.list().await?)
+    }
+
+    /// Read all registered hosts without opening a connection.
+    ///
+    /// # Errors
+    /// Returns a registry failure.
+    pub async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        self.0.registry.hosts().await
     }
 
     /// Read the capabilities of a verified host before deployment.

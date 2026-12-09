@@ -83,6 +83,39 @@ fn store_is_atomic() {
 }
 
 #[test]
+fn canceled_stream_removes_only_its_staging_entry() {
+    use foundation_sandbox::native::artifacts::{ArtifactProgress, ArtifactUpdate};
+    use futures::StreamExt;
+
+    let actual = vec![7; 4096];
+    let hash = sha256_hex(&actual);
+    let server = TestServer::start(move |_| Reply::ok(actual.clone()));
+    let (store, directory) = default_store("cancel");
+    let ready = file_spec(server.url("/ready"), &hash);
+    let retained = support::block_on(store.ensure(&ready)).expect("build retained artifact");
+    let another = vec![8; 4096];
+    let canceled = file_spec(server.url("/cancel"), &sha256_hex(&another));
+    let mut download = store.ensure_with_progress(canceled);
+    let first = support::block_on(download.next())
+        .expect("first progress")
+        .expect("open download");
+    assert!(matches!(
+        first,
+        ArtifactUpdate::Progress(ArtifactProgress::Downloading { .. })
+    ));
+    let cache = directory.path().join("cache");
+    let before = support::entries(&cache);
+    assert!(before.iter().any(|path| path.contains(".tmp-")));
+    drop(download);
+    let after = support::entries(&cache);
+    assert!(
+        after.iter().all(|path| !path.contains(".tmp-")),
+        "{after:?}"
+    );
+    assert!(retained.is_file(), "the verified artifact remains");
+}
+
+#[test]
 fn store_concurrent_ensure() {
     let body = vec![8u8; 1024 * 1024];
     let payload = body.clone();

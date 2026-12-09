@@ -261,3 +261,41 @@ The Windows operator connects to a separate execution host.
 The local catalog installer is available on Unix hosts with image support.
 The packaging check must use the install options supported by its target platform.
 [Failed Windows package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48294412094/job/148278921372)
+
+### Local control plane discovery and diagnostics
+
+A network listener and the default Unix socket use separate bind paths.
+A durable record lets the next command authenticate with a different local private key.
+A stopped owner leaves a distinguishable stale record. A malformed record stops local resolution.
+Existing enrollment state keeps its identity, trust, and certificate.
+On Linux the preferred default route excludes unrelated bridges without relying on interface names.
+Error variants give useful pre-guest diagnostics without copying remote error text or guest payloads.
+
+An earlier guest rejects a new command option before it starts.
+The launch uses an optional diagnostic environment field or kernel setting that the earlier guest can ignore.
+The default launch keeps the existing guest settings.
+
+### Cloudflare Create progress
+
+The existing WebAssembly Create path collects stage events before it opens the response stream.
+The Durable Object response already owns its transport work.
+Drive container start in that request so that each progress event reaches the client when it occurs.
+A shared executor can poll another request's input or output and violate Cloudflare's ownership rule.
+[Durable Object request ownership issue](https://github.com/ewe-studios/ewe_platform/issues/1515)
+A local TCP proxy confirmed that the client and upstream sockets close.
+The local Durable Object did not report an abort with the experimental forwarded signal.
+[Cloudflare disconnect cleanup issue](https://github.com/ewe-studios/ewe_platform/issues/1733)
+
+### Native create progress and deadlines
+
+The native control client used the unary reply limit while the host fetched two artifacts before sending headers.
+On a cold cache it disconnected after five seconds, before the host made a guest record.
+A heartbeat shows that the connection is live. It gives no proof that work advances.
+The client tracks silence, advancing work, and the caller deadline separately.
+The artifact driver sends the first bytes immediately. It limits later byte updates to four per second by default.
+A cancelled download removes its own staging directory. A completed cache entry remains available.
+[Cold Firecracker create](https://github.com/ewe-studios/ewe_platform/issues/1730)
+
+## Remote workload transfer
+
+Remote create sends a kernel path that the execution host resolves. Remote workload deploy must transfer client-owned bytes before guest boot.

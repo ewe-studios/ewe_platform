@@ -248,6 +248,7 @@ rand_chacha = { version = "0.10", default-features = false }
 tracing = { version = "0.1" }
 tracing-core = { version = "0.1" }
 tracing-test = { version = "0.2",  features = ["no-env-filter"] }
+foundation_logging = { path = "backends/foundation_logging", features = ["tracing"] }
 tracing-subscriber = { version = "0.3", features = ["json"] }
 
 # specific for testing serially

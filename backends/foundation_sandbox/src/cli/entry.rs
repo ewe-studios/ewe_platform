@@ -132,6 +132,12 @@ fn host_command(command: HostCommand) -> i32 {
     };
     let config = HostConfig::discover(|name| std::env::var(name).ok(), directory);
     ctx.store(SandboxHost::native(config));
+    #[cfg(feature = "native-lan")]
+    ctx.store(
+        foundation_sandbox::native::local_tls::LocalTlsRoot::discover(|name| {
+            std::env::var(name).ok()
+        }),
+    );
     #[cfg(feature = "deploy-cloudflare-cli")]
     ctx.store(foundation_sandbox::cli::hosts::HostRegistryRoot::discover(
         |name| std::env::var(name).ok(),

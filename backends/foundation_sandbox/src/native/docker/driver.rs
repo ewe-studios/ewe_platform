@@ -947,7 +947,17 @@ async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (Docke
         )
         .await;
     }
-    let body = sandbox_body(&plan);
+    let mut body = sandbox_body(&plan);
+    if let Some(level) = ctx.get::<crate::native::SlaveLogLevel>() {
+        let variable = crate::native::SLAVE_LOG_LEVEL_ENV;
+        let environment = body.config.env.get_or_insert_with(Vec::new);
+        environment.retain(|entry| {
+            entry
+                .split_once('=')
+                .is_none_or(|(name, _)| name != variable)
+        });
+        environment.push(format!("{variable}={}", level.0));
+    }
     let created: ContainerCreateResponse = match call_with_timeout(
         ctx,
         timeout,

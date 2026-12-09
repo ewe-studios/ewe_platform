@@ -35,7 +35,7 @@ use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::rpc::messages::{ContainerGetRequest, ContainerGetResponse};
-use foundation_sandbox::shared::rpc::ContainerServiceClient;
+use foundation_sandbox::shared::rpc::{ContainerServiceClient, SandboxServiceClient};
 use foundation_sandbox::shared::spec::{NetworkMode, RootFs, SandboxSpec};
 use foundation_sandbox::shared::Secret;
 use futures::StreamExt;
@@ -509,6 +509,105 @@ fn e2e_cloudflare_acceptance() {
             .expect("the command");
         assert_eq!(uname.stdout, b"Linux\n");
         sandbox.stop().await.expect("the stop");
+    });
+}
+
+fn create_rpc(token: &str) -> SandboxServiceClient {
+    let url = worker_url().expect("the test requires a Worker URL");
+    let transport = std::sync::Arc::new(H1Transport::new(HttpClientBuilder::new().build()));
+    SandboxServiceClient::new(
+        transport,
+        &url,
+        ClientOptions::new()
+            .with_codec("json")
+            .with_header("AUTHORIZATION".to_string(), format!("Bearer {token}")),
+    )
+    .expect("create client")
+}
+
+// WHY: A client needs updates while its Cloudflare container starts.
+// WHAT: The typed client observes separate live events across a configured settle wait.
+#[test]
+fn e2e_cloudflare_create_streams_before_ready() {
+    use foundation_sandbox::shared::driver::{CreatePhase, CreateProgress};
+    use foundation_sandbox::shared::rpc::messages::{CreateEvent, CreateRequest};
+
+    if skip("e2e_cloudflare_create_streams_before_ready") {
+        return;
+    }
+    run(async {
+        let token = token();
+        let rpc = create_rpc(&token);
+        let ctx = Ctx::host();
+        let mut spec = container_spec();
+        let settle = SandboxLimits::default().create_heartbeat_interval + Duration::from_secs(3);
+        let boot_timeout = spec.limits.boot_timeout + settle;
+        spec.limits = spec
+            .limits
+            .with_start_settle(settle)
+            .with_boot_timeout(boot_timeout);
+        let mut stream = rpc
+            .create(
+                RpcCtx::client(ctx.clone()).with_deadline(CloudflareConfig::default().boot_timeout),
+                Request::new(CreateRequest { spec }),
+            )
+            .await
+            .expect("open the live Create stream");
+        let accepted = matches!(
+            stream.receive().await,
+            Ok(Some(CreateEvent::Progress(CreateProgress::Accepted)))
+        );
+        let mut preparation_heartbeat = false;
+        let mut prepared = None;
+        let mut started = None;
+        let mut result = Vec::new();
+        while let Some(event) = stream
+            .receive()
+            .await
+            .expect("the live Create stream completes")
+        {
+            let observed = ctx.clock().now();
+            match event {
+                CreateEvent::Progress(CreateProgress::Preparing) => {
+                    prepared.get_or_insert(observed);
+                }
+                CreateEvent::Progress(CreateProgress::SubstrateStarted) => {
+                    started.get_or_insert(observed);
+                }
+                CreateEvent::Progress(CreateProgress::Heartbeat {
+                    phase: CreatePhase::Preparing,
+                    elapsed_ms,
+                }) if started.is_none() && elapsed_ms > 0 => preparation_heartbeat = true,
+                CreateEvent::Created(info) => result.push(info),
+                CreateEvent::Progress(_) => {}
+            }
+        }
+
+        let control = client(Some(&token));
+        for info in &result {
+            let id = info
+                .id
+                .parse()
+                .expect("the Created event contains an identifier");
+            SandboxProvider::stop(&control, id)
+                .await
+                .expect("stop the test sandbox");
+        }
+        assert!(accepted, "the stream reports acceptance first");
+        assert!(
+            preparation_heartbeat,
+            "the client receives a heartbeat during container start"
+        );
+        assert_eq!(result.len(), 1, "exactly one terminal Create event");
+        assert_eq!(result[0].state, SandboxState::Ready);
+        let delay = started
+            .expect("container start progress")
+            .saturating_duration_since(prepared.expect("preparation progress"));
+        assert!(
+            delay >= settle - Duration::from_secs(1),
+            "the client received both stages {delay:?} apart during a {settle:?} settle wait"
+        );
+        println!("Cloudflare preparation arrived {delay:?} before the started event.");
     });
 }
 

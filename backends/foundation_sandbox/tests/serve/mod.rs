@@ -558,8 +558,47 @@ fn https_authenticates_and_returns_identity() {
     });
 }
 
+mod create_progress;
+
 #[cfg(feature = "native-lan")]
 mod enrollment;
 
 #[cfg(feature = "native-lan")]
 mod wireguard;
+
+#[test]
+fn log_records_a_rejected_create_without_request_payload() {
+    use foundation_sandbox::native::diagnostics::{ServerLog, ServerLogConfig};
+
+    let _serial = crate::control::support::serial();
+    let ctx = ctx(81);
+    let root = SocketPath::new("log");
+    std::fs::create_dir(&root.0).expect("create the fixture root");
+    ctx.store(ServerLog::open(&root.0, ServerLogConfig::default()).expect("open diagnostic log"));
+    let socket = SocketPath::new("log-listen");
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let listen = ListenAddress::Unix {
+        path: socket.0.clone(),
+    };
+    let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
+        .expect("bind a test listener");
+    let control = Arc::new(foundation_sandbox::shared::control::DisabledControl);
+    let server = serve(ctx.clone(), control, bound, None);
+    let client =
+        SandboxRpcClient::connect(ctx, ConnectAddr::Unix(socket.0.clone()), client_limits())
+            .expect("connect a separate client");
+    let mut request = spec().with_name("diagnostic-fixture".parse().expect("valid name"));
+    request
+        .env
+        .push(("PRIVATE_TEST_VALUE".into(), "redacted-input".into()));
+    let result = crate::pool::block_on(client.create(request));
+    shutdown.turn_on();
+    server.join().expect("stop the test listener");
+    let log = std::fs::read_to_string(ServerLog::path(&root.0)).expect("read the file directly");
+    std::fs::remove_dir_all(&root.0).expect("remove the log fixture");
+    assert!(result.is_err());
+    assert!(log.contains("accepted"), "{log}");
+    assert!(log.contains("NotFound"), "{log}");
+    assert!(log.contains("diagnostic-fixture"), "{log}");
+    assert!(!log.contains("redacted-input"), "{log}");
+}

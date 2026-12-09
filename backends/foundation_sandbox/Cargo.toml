@@ -52,6 +52,8 @@ clap = { workspace = true, optional = true }
 # The wasm build must not enable it: it would turn on `multi` for the wasm
 # netio, whose single-threaded code has no `Send` bound.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_logging = { workspace = true }
+tracing-subscriber = { workspace = true }
 foundation_tasks = { workspace = true, optional = true }
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", default-features = false, features = ["cloudflare"], optional = true }
 foundation_cloudflare_zones = { workspace = true, optional = true }

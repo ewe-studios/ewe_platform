@@ -955,7 +955,20 @@ impl SandboxProvider for SandboxManager {
         spec: SandboxSpec,
     ) -> BoxFuture<'_, SandboxResult<crate::shared::control::create::HostCreate>> {
         let inner = Arc::clone(&self.inner);
-        send_box(async move { crate::shared::control::create::create_on_host(inner, spec).await })
+        send_box(
+            async move { crate::shared::control::create::create_on_host(inner, spec, None).await },
+        )
+    }
+
+    fn create_on_host_with_progress(
+        &self,
+        spec: SandboxSpec,
+        mut progress: futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::control::create::HostCreate>> {
+        let inner = Arc::clone(&self.inner);
+        send_box(async move {
+            crate::shared::control::create::create_on_host(inner, spec, Some(&mut progress)).await
+        })
     }
 
     fn get(
@@ -1028,13 +1041,16 @@ pub async fn choose_driver(
     inner: &Inner,
     spec: &SandboxSpec,
 ) -> SandboxResult<(Arc<dyn SandboxDriver>, HostReport)> {
-    let (driver, report, _) = choose_launch_driver(inner, spec.clone()).await?;
+    let (driver, report, _) = choose_launch_driver(inner, spec.clone(), None).await?;
     Ok((driver, report))
 }
 
 pub(crate) async fn choose_launch_driver(
     inner: &Inner,
     spec: SandboxSpec,
+    mut progress: Option<
+        &mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>,
+    >,
 ) -> SandboxResult<(Arc<dyn SandboxDriver>, HostReport, SandboxSpec)> {
     inner.check_requested_driver(spec.driver)?;
     if let Some(id) = spec.driver.or(inner.config.only_driver) {
@@ -1050,7 +1066,7 @@ pub(crate) async fn choose_launch_driver(
             }
             .into());
         }
-        let spec = launch_spec(&inner.ctx, driver.as_ref(), &report, spec).await?;
+        let spec = launch_spec(&inner.ctx, driver.as_ref(), &report, spec, progress).await?;
         return Ok((driver, report, spec));
     }
 
@@ -1070,7 +1086,15 @@ pub(crate) async fn choose_launch_driver(
         if !report.usable {
             continue;
         }
-        match launch_spec(&inner.ctx, driver.as_ref(), report, spec.clone()).await {
+        match launch_spec(
+            &inner.ctx,
+            driver.as_ref(),
+            report,
+            spec.clone(),
+            progress.as_deref_mut(),
+        )
+        .await
+        {
             Ok(spec) => {
                 chosen = Some((Arc::clone(driver), report.clone(), spec));
                 break;
@@ -1096,9 +1120,17 @@ async fn launch_spec(
     driver: &dyn SandboxDriver,
     report: &HostReport,
     mut spec: SandboxSpec,
+    progress: Option<&mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,
 ) -> SandboxResult<SandboxSpec> {
     if spec.rootfs == RootFs::HostDefault {
-        spec.rootfs = driver.default_root(ctx.clone()).await?;
+        spec.rootfs = match progress {
+            Some(progress) => {
+                driver
+                    .default_root_with_progress(ctx.clone(), progress)
+                    .await?
+            }
+            None => driver.default_root(ctx.clone()).await?,
+        };
     }
     spec.validate(&report.capabilities)?;
     driver

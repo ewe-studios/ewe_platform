@@ -397,6 +397,16 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
     roundtrip(&CreateRequest {
         spec: SandboxSpec::new(RootFs::Directory(PathBuf::from(text))),
     });
+    roundtrip(&CreateEvent::Progress(CreateProgress::Heartbeat {
+        phase: foundation_sandbox::shared::driver::CreatePhase::SelectingDriver,
+        elapsed_ms: 123,
+    }));
+    roundtrip(&CreateEvent::Progress(CreateProgress::Artifact {
+        artifact: foundation_sandbox::shared::driver::CreateArtifact::RootFileSystem,
+        stage: foundation_sandbox::shared::driver::CreateArtifactStage::Downloading,
+        done: 42,
+        total: Some(123),
+    }));
     roundtrip(&CreateEvent::Progress(CreateProgress::Preparing));
     roundtrip(&CreateEvent::Progress(CreateProgress::SlaveReady));
     roundtrip(&CreateEvent::Created(info.clone()));

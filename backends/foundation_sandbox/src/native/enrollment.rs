@@ -324,6 +324,48 @@ impl EnrollmentServer {
         })
     }
 
+    pub(crate) fn endpoint(&self) -> &str {
+        &self.endpoint
+    }
+
+    pub(crate) fn local_certificate_is_current(
+        &self,
+        certificate: Option<&super::local_tls::LocalCertificate>,
+    ) -> bool {
+        certificate.is_some_and(|certificate| {
+            certificate.expires_at > now(&self.ctx) && certificate.ca_pem == self.ca.ca_cert_pem()
+        })
+    }
+
+    pub(crate) async fn issue_local_certificate(
+        &self,
+        csr: &str,
+    ) -> Result<super::local_tls::LocalCertificate, EnrollmentError> {
+        let client_name = "local-operator";
+        let cert = self
+            .ca
+            .sign_client_csr(csr, client_name, self.config.client_cert_lifetime)
+            .map_err(storage)?;
+        let record = TrustedClient {
+            client_id: None,
+            client_name: client_name.to_owned(),
+            fingerprint_sha256: cert.fingerprint_sha256,
+            enrolled_at: now(&self.ctx),
+            expires_at: cert.not_after,
+            last_seen_at: None,
+            revoked_at: None,
+        };
+        self.trust
+            .record_enrollment(record, &cert.cert_pem)
+            .await
+            .map_err(storage)?;
+        Ok(super::local_tls::LocalCertificate {
+            client_pem: cert.cert_pem,
+            ca_pem: self.ca.ca_cert_pem().into(),
+            expires_at: cert.not_after,
+        })
+    }
+
     /// The persistent identity returned in authenticated control plane probes.
     #[must_use]
     pub fn identity(&self) -> &HostIdentity {
@@ -513,9 +555,21 @@ impl ManagedIdentity {
             .local_identity(ctx)
             .await
             .map_err(storage)?;
+        let new_root = ctx.get::<super::local_tls::LocalTlsRoot>().filter(|root| {
+            root.root().join("state") == state_dir && !filesystem.exists(&trust_dir.join(RECORD))
+        });
+        let (files, identity_directory) = if let Some(root) = new_root {
+            let scoped = root
+                .filesystem(ctx, true)
+                .map_err(storage)?
+                .ok_or(EnrollmentError::Endpoint)?;
+            (scoped, super::local_tls::DIRECTORY)
+        } else {
+            (files, DIRECTORY)
+        };
         let mut records = RegistryFiles::new(ctx, files);
         records.max_record_bytes = config.limits.max_error_message as u64;
-        let (record, ca) = open_identity(ctx, &records, host, config).await?;
+        let (record, ca) = open_identity(ctx, &records, identity_directory, host, config).await?;
         let server_key = CaKey::from_pem(record.server_key.expose()).map_err(storage)?;
         let server = ServerIdentity::from_pem(&record.server_cert, &server_key).map_err(storage)?;
         let key = SigningKey::from_pkcs8_pem(record.signing_key.expose(), None).map_err(storage)?;
@@ -533,22 +587,23 @@ impl ManagedIdentity {
 async fn open_identity(
     ctx: &Ctx,
     records: &RegistryFiles<NativeFs>,
+    directory: &str,
     host: String,
     config: &EnrollmentConfig,
 ) -> Result<(IdentityRecord, CertificateAuthority), EnrollmentError> {
     let _guard = records
-        .lock(DIRECTORY, "identity.lock")
+        .lock(directory, "identity.lock")
         .await
         .map_err(storage)?;
     let saved: Option<IdentityRecord> = records
-        .read_private_file(format!("{DIRECTORY}/{RECORD}"))
+        .read_private_file(format!("{directory}/{RECORD}"))
         .await
         .map_err(storage)?;
     let Some(mut record) = saved else {
         let record = IdentityRecord::new(ctx, host, config)?;
         let ca = record.authority(ctx)?;
         records
-            .write_private_file(DIRECTORY, RECORD, &record)
+            .write_private_file(directory, RECORD, &record)
             .await
             .map_err(storage)?;
         return Ok((record, ca));
@@ -570,7 +625,7 @@ async fn open_identity(
         record.server_cert = certificate.cert_pem().into();
         record.server_expires_at = now.saturating_add(config.server_cert_lifetime.as_secs());
         records
-            .write_private_file(DIRECTORY, RECORD, &record)
+            .write_private_file(directory, RECORD, &record)
             .await
             .map_err(storage)?;
     }

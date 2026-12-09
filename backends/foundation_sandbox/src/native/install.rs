@@ -86,7 +86,14 @@ pub async fn run(task: &TaskContext, request: InstallRequest) -> InstallResult {
         InstallRequest::Local(args) => {
             #[cfg(any(target_os = "linux", target_os = "macos"))]
             {
-                local(task, &args).await
+                local(task, &args).await?;
+                #[cfg(feature = "native-lan")]
+                if !args.check {
+                    super::local_tls::provision(task.context())
+                        .await
+                        .map_err(|error| failure(error.to_string()))?;
+                }
+                Ok(())
             }
             #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             {

@@ -163,3 +163,106 @@ Scenario: Prevent duplicate execution
   When the router considers another connection
   Then it cannot submit a duplicate create without a verified replay guarantee
 ```
+
+## Local access to the managed network listener
+
+A bare `ewe_sandbox serve` keeps the private Unix socket as its default listener.
+The `--address` and `--port` form selects an encrypted network listener.
+Resolve the sandbox configuration directory through the shared configuration mechanism.
+Store local certificates in `ssl/default` under that directory.
+Keep the existing runtime and asset directory defaults. Respect explicit configuration overrides.
+
+Provision the local trust material during installation. On first network startup, create any missing material for the selected endpoint.
+Reuse valid keys and the established host identity on restart.
+The local client uses a distinct client key. Protect the signing key and both private keys.
+Publish the verified local endpoint only after binding succeeds.
+Never save a wildcard address as a client destination.
+An unqualified local command can reach the active managed listener with its local credentials.
+Preserve saved local sandbox routes. Retain invitation enrollment for remote clients.
+
+Given the user starts the network listener from a clean installation,
+when a second local shell runs list, create, execute, and stop,
+then each command authenticates without a manual certificate, invitation, or endpoint argument.
+Verify both specific and wildcard binds. Preserve a working local socket when present.
+
+### Discover the running local server
+
+Use the same resolved configuration directory in the server and the client.
+After a successful bind, atomically write the reachable local endpoint to `.server` in that directory.
+The private discovery file contains connection information only. Keep private keys and bearer tokens out of it.
+A local client reads this file first. If it is absent, use the configured Unix socket.
+An explicit connection argument takes precedence over discovery.
+If the file exists but the connection or authentication fails, report the endpoint and the cause.
+On shutdown, remove the record only if it still belongs to that server instance.
+
+Given a temporary custom configuration directory,
+when the server starts and a second local client runs list,
+then the client finds the server through the custom directory's `.server` file.
+When the record is absent, the client tries the configured Unix socket.
+
+## Diagnose a failed local request
+
+Write a private control plane log at `logs/server.log` under the resolved sandbox configuration directory.
+Every native `serve` invocation opens this file by default, including foreground and background services.
+Open the log before listener setup. Record startup failures as well as request failures.
+Append across restarts. Keep file logging active when a service manager also captures console output.
+If the server cannot open the log, report the attempted path and operating system error on standard error.
+Verify an induced failure from a separate client by reading the file without consulting the service journal.
+Record listener startup, accepted operations, sandbox names and identifiers, driver stages, timeouts, and cleanup outcomes.
+Exclude credentials, invitation contents, private keys, command arguments, and guest output from the control plane log.
+Apply a configurable size and retention limit.
+For a failed local request, show the selected endpoint and the applicable diagnostic location.
+Distinguish connection failures from driver startup failures when the evidence permits.
+
+Given a custom sandbox directory and a running local listener,
+when a named guest fails during startup,
+then the user can identify the failing stage and request in that directory's log.
+
+## List registered sandbox hosts
+
+Run `ewe_sandbox hosts` to list all registered hosts.
+On native systems, also list the running local control plane under the reserved name `local`.
+The public library reads the injected host registry and local discovery service.
+The command displays the host name, endpoint, and known transport details.
+Show the Unix socket path or network address, including the port.
+Distinguish the network carrier, application protocol, and security mode when known.
+A saved endpoint does not prove a negotiated protocol or a live connection.
+Show registered remote hosts even when they are unreachable. Keep credentials private.
+Send the existing read-only authenticated Probe to registered hosts when listing them.
+Use the saved route and verify the registered host identity before reporting it as reachable.
+Probe hosts concurrently with a configurable concurrency limit and a common command deadline.
+Start with a configurable two-second total probe budget.
+Show `registered (ping failed)` when an attempted probe fails or times out.
+Keep the detailed failure reason in diagnostics.
+Mark unattempted hosts as unchecked if the deadline expires. Keep every registration in the output.
+A failed probe cannot change registrations or block successful rows.
+Test a responding host, a silent host, and a host that rejects the saved credential in one listing.
+Assert the exact status `registered (ping failed)` for both unsuccessful probes.
+
+Use the same local resolution order as list and create.
+Probe the local endpoint before reporting it as running.
+A stale record cannot hide other registered hosts.
+A running local host appears even when the registry has no remote entries.
+
+Given the user has two registered remote hosts and a running local socket,
+when the user runs `ewe_sandbox hosts`,
+then the command displays both saved hosts and the local socket path.
+
+Given the local control plane listens on an encrypted network endpoint,
+when the user runs `ewe_sandbox hosts`,
+then the local row identifies its reachable endpoint and verified transport details.
+
+### Control plane and slave log levels
+
+The control plane and slave each default to DEBUG.
+Use `ewe_sandbox serve --log-level trace` to enable TRACE for the control plane.
+Use `ewe_sandbox serve --slave-log-level trace` for slaves started by this control plane.
+Use `ewe_sandbox slave --log-level trace` for a separately started slave.
+Accept upper and lower case level names.
+Expose both settings through the public library. Use the shared logging implementation.
+TRACE records operation stages, elapsed times, deadlines, and cleanup.
+Exclude secrets and workload payloads at every level. Keep diagnostic output separate from guest command output.
+
+Given default settings, the log contains DEBUG events and excludes TRACE events.
+When the operator enables TRACE for only one role, the other role retains its configured level.
+Verify TRACE on both sides of a failed create and inspect the resulting log files.

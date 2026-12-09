@@ -351,7 +351,11 @@ async fn resolve_image(
 /// The order of the progress values of one create.
 fn progress_rank(progress: CreateProgress) -> u8 {
     match progress {
-        CreateProgress::Preparing => 0,
+        CreateProgress::Heartbeat { .. }
+        | CreateProgress::Accepted
+        | CreateProgress::SelectingDriver
+        | CreateProgress::Artifact { .. }
+        | CreateProgress::Preparing => 0,
         CreateProgress::SubstrateStarted => 1,
         CreateProgress::SubstrateConfigured => 2,
         CreateProgress::Booting => 3,
@@ -593,10 +597,18 @@ pub async fn create_sandbox(
 pub(crate) async fn prepare_create(
     inner: &Inner,
     spec: SandboxSpec,
+    mut progress: Option<&mut futures::channel::mpsc::Sender<CreateProgress>>,
 ) -> SandboxResult<PreparedCreate> {
+    if let Some(progress) = progress.as_deref_mut() {
+        use futures::SinkExt;
+        progress
+            .send(CreateProgress::SelectingDriver)
+            .await
+            .map_err(|_| SandboxError::StreamLost)?;
+    }
     let (resolved, manifest) = resolve_image(inner, &spec).await?;
     let spec = apply_default_limits(&resolved, &inner.config.limits);
-    let (driver, _report, spec) = choose_launch_driver(inner, spec).await?;
+    let (driver, _report, spec) = choose_launch_driver(inner, spec, progress).await?;
     if inner.live_count() >= inner.config.max_sandboxes {
         return Err(SandboxError::TooManySessions.into());
     }
@@ -692,7 +704,7 @@ async fn choose(ctx: Ctx, mut task: CreateTask) -> (CreateTask, Status) {
         Err(error) => return fail(task, error.current_context().clone()).await,
     };
     let spec = apply_default_limits(&resolved, &task.inner.config.limits);
-    let (driver, _report, spec) = match choose_launch_driver(&task.inner, spec).await {
+    let (driver, _report, spec) = match choose_launch_driver(&task.inner, spec, None).await {
         Ok(chosen) => chosen,
         Err(error) => return fail(task, error.current_context().clone()).await,
     };
@@ -1463,7 +1475,7 @@ pub(crate) async fn create_ready(
     if spec.substrate == crate::shared::spec::SubstrateKind::None {
         return create_none(&inner, spec).await;
     }
-    let prepared = prepare_create(&inner, spec).await?;
+    let prepared = prepare_create(&inner, spec, None).await?;
     let id = prepared.id.clone();
     let guard = CreateGuard::new(Arc::clone(&inner));
     let _cancel = CancelOnDrop(Arc::clone(&guard));
@@ -1644,76 +1656,55 @@ pub(crate) async fn create_none(
 
 /// Creates one sandbox with its record work on the host coroutine.
 ///
-/// The record write runs here, where a DO storage promise settles. The create
-/// task then runs only the substrate lifecycle: it defers every later record
-/// write to the host [`RecordWriter`], and the host flushes it.
-///
-/// The create is driven to its one result in this request. The create task
-/// runs on the isolate-wide valtron pool, so driving it here keeps its
-/// container reads and its record writes in the Durable Object request that
-/// owns them (issue #1515). The returned [`HostCreate::stream`] replays the
-/// buffered progress points and the result; the probe is already served.
-///
-/// [`RecordWriter`]: crate::shared::control::RecordWriter
+/// On a Durable Object, the host drives the transitions directly on the response
+/// request and sends progress as each transition completes. It flushes the record
+/// before yielding the terminal result. A native host returns its existing driven
+/// task stream.
 ///
 /// # Errors
 /// The error of [`prepare_create`]. A failure writes no record.
 pub(crate) async fn create_on_host(
     inner: Arc<Inner>,
     spec: SandboxSpec,
+    progress: Option<&mut futures::channel::mpsc::Sender<CreateProgress>>,
 ) -> SandboxResult<HostCreate> {
     if spec.substrate == crate::shared::spec::SubstrateKind::None {
         // The record is written here, on the host coroutine, where the DO
         // storage promise settles. The stream carries the ready handle.
         let handle = create_none(&inner, spec).await?;
-        let item: Stream<SandboxResult<SandboxHandle>, CreateProgress> = Stream::Next(Ok(handle));
-        let stream = CreateStream::new(
-            Box::new(crate::shared::handles::NoWake::new(std::iter::once(item))),
-            None,
-        );
-        return Ok(HostCreate {
-            stream,
-            probe: None,
-        });
+        return Ok(finished_create(Ok(handle)));
     }
-    let probe = inner.slave_probe();
-    if let Some(probe) = &probe {
-        // One create starts with an empty cell. A cancelled create can leave an
-        // answer that no task reads.
-        probe.reset();
-    }
-    let prepared = prepare_create(&inner, spec).await?;
-    #[cfg(target_family = "wasm")]
-    let id = prepared.id.clone();
-    let guard = CreateGuard::new(Arc::clone(&inner));
-    let task = CreateTask::prepared(
-        Arc::clone(&inner),
-        prepared,
-        Arc::clone(&guard),
-        probe.clone(),
-    );
 
-    // On wasm the create task runs on the isolate-wide valtron pool, and the
-    // response body drain drives its record writes under another request. The
-    // local runtime refuses that as cross-Durable-Object input/output (issue
-    // #1515). Drive the create to its result in this request and flush the
-    // deferred record writes here. On native the body drain drives the create
-    // as before, and the host flushes the writes there.
+    #[cfg(not(target_family = "wasm"))]
+    let probe = {
+        let probe = inner.slave_probe();
+        if let Some(probe) = &probe {
+            // A canceled create can leave an answer that no task reads.
+            probe.reset();
+        }
+        probe
+    };
+    #[cfg(not(target_family = "wasm"))]
+    let prepared = prepare_create(&inner, spec, progress).await?;
+
+    #[cfg(target_family = "wasm")]
+    let mut progress = progress;
+    #[cfg(target_family = "wasm")]
+    let prepared = prepare_create(&inner, spec, progress.as_deref_mut()).await?;
+    let guard = CreateGuard::new(Arc::clone(&inner));
+
     #[cfg(target_family = "wasm")]
     {
-        let mut stream = start_stream(task, guard);
-        let (progress, result) =
-            drive_create_to_completion(&mut stream, probe.as_deref(), &inner.ctx).await;
-        let mut result = result;
+        let id = prepared.id.clone();
+        let _cancel = CancelOnDrop(Arc::clone(&guard));
+        let task = CreateTask::prepared(Arc::clone(&inner), prepared, guard, None);
+        let mut result = drive_create_in_request(task, progress).await;
         if let Some(writer) = inner.record_writer() {
             if let Err(error) = writer.flush().await {
                 discard_created(&inner, &id).await;
-                if matches!(result, Some(Ok(_))) {
-                    result = Some(Err(error));
+                if result.is_ok() {
+                    result = Err(error);
                 } else {
-                    // The create already failed or was dropped. Keep its error
-                    // as the returned one and log the secondary flush failure
-                    // with bounded text so it stays visible.
                     let bound = inner.config.limits.max_error_message;
                     tracing::warn!(
                         error = %crate::shared::error::cut(&error.to_string(), bound),
@@ -1723,25 +1714,12 @@ pub(crate) async fn create_on_host(
                 }
             }
         }
-        let mut items = Vec::with_capacity(progress.len() + 1);
-        for item in progress {
-            items.push(Stream::Pending(item));
-        }
-        if let Some(result) = result {
-            items.push(Stream::Next(result));
-        }
-        let stream = CreateStream::new(
-            Box::new(crate::shared::handles::NoWake::new(items.into_iter())),
-            None,
-        );
-        Ok(HostCreate {
-            stream,
-            probe: None,
-        })
+        Ok(finished_create(result))
     }
 
     #[cfg(not(target_family = "wasm"))]
     {
+        let task = CreateTask::prepared(inner, prepared, Arc::clone(&guard), probe.clone());
         Ok(HostCreate {
             stream: start_stream(task, guard),
             probe,
@@ -1749,52 +1727,46 @@ pub(crate) async fn create_on_host(
     }
 }
 
-/// Drives one create stream to its one result in the owning request.
-///
-/// The create task runs on the isolate-wide valtron pool. Its container reads
-/// and its record writes must happen in the Durable Object request that owns
-/// them; the local runtime refuses such input/output from another request
-/// context (issue #1515). This helper drives the stream here, in the owning
-/// request, runs the slave probe requests here, and returns the progress points
-/// and the one result. The caller replays them as the response body.
+fn finished_create(result: SandboxResult<SandboxHandle>) -> HostCreate {
+    let stream = CreateStream::new(
+        Box::new(crate::shared::handles::NoWake::new(std::iter::once(
+            Stream::Next(result),
+        ))),
+        None,
+    );
+    HostCreate {
+        stream,
+        probe: None,
+    }
+}
+
+/// Drives the create without moving Durable Object promises to the isolate pool.
 #[cfg(target_family = "wasm")]
-async fn drive_create_to_completion(
-    stream: &mut CreateStream,
-    probe: Option<&dyn SlaveProbe>,
-    ctx: &Ctx,
-) -> (Vec<CreateProgress>, Option<SandboxResult<SandboxHandle>>) {
-    let mut progress = Vec::new();
-    let mut result = None;
-    loop {
-        if let Some(probe) = probe {
-            if let Some(request) = probe.take() {
-                probe.complete(probe.run(request).await);
-                continue;
-            }
-        }
-        match stream.next() {
-            None => break,
-            Some(Stream::Next(value)) => {
-                result = Some(value);
-                break;
-            }
-            Some(Stream::Pending(value)) => progress.push(value),
-            Some(Stream::Delayed(delay)) => {
-                let deadline = ctx.clock().now() + delay;
-                if wait_until(deadline, ctx).await.is_err() {
-                    break;
+async fn drive_create_in_request(
+    mut task: CreateTask,
+    mut progress: Option<&mut futures::channel::mpsc::Sender<CreateProgress>>,
+) -> SandboxResult<SandboxHandle> {
+    use futures::SinkExt;
+
+    let ctx = task.inner.ctx.clone();
+    while let Some((next, status)) = create_sandbox(ctx.clone(), task).await {
+        task = next;
+        match status {
+            TaskStatus::Ready(result) => return result,
+            TaskStatus::Pending(event) => {
+                if let Some(sender) = progress.as_deref_mut() {
+                    sender
+                        .send(event)
+                        .await
+                        .map_err(|_| SandboxError::SandboxStopped)?;
                 }
             }
-            Some(Stream::Wait) => {
-                let Some(probe) = probe else {
-                    break;
-                };
-                probe.requested().await;
-            }
-            Some(Stream::Ignore | Stream::Init | Stream::Spread(_)) => {}
+            TaskStatus::Delayed(delay) => wait_until(ctx.clock().now() + delay, &ctx).await?,
+            TaskStatus::Init | TaskStatus::Ignore => {}
+            _ => break,
         }
     }
-    (progress, result)
+    Err(SandboxError::StreamLost.into())
 }
 
 /// Starts the engine of one create task and boxes it as a create stream.

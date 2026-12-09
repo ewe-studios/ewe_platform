@@ -44,6 +44,9 @@ impl SandboxRpcClient {
     /// [`SandboxError::InvalidSpec`] for an address with no scheme.
     pub fn connect(ctx: Ctx, addr: ConnectAddr, limits: SandboxLimits) -> SandboxResult<Self> {
         let timeout = limits.rpc_timeout;
+        let read_timeout = timeout
+            .max(limits.create_silence_timeout)
+            .max(limits.create_idle_timeout);
         let (client, authority): (foundation_netio::DynNetClient, String) = match addr {
             ConnectAddr::Unix(path) => {
                 check_socket_path(&path)?;
@@ -52,7 +55,8 @@ impl SandboxRpcClient {
                     let client = HttpClientBuilder::new()
                         .unix_socket(path)
                         .unix_read_timeout(timeout)
-                        .read_timeout(timeout)
+                        .read_timeout(read_timeout)
+                        .ttfb_timeout(timeout)
                         .expect_continue(false)
                         .build();
                     (client, "http://localhost".to_string())
@@ -71,14 +75,16 @@ impl SandboxRpcClient {
                 let address = resolve(&host, port)?;
                 let client = HttpClientBuilder::new()
                     .resolve_to(address)
-                    .read_timeout(timeout)
+                    .read_timeout(read_timeout)
+                    .ttfb_timeout(timeout)
                     .expect_continue(false)
                     .build();
                 (client, format!("http://{host}:{port}"))
             }
             ConnectAddr::Url(url) => {
                 let client = HttpClientBuilder::new()
-                    .read_timeout(timeout)
+                    .read_timeout(read_timeout)
+                    .ttfb_timeout(timeout)
                     .expect_continue(false)
                     .build();
                 (client, url)

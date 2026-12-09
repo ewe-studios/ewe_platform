@@ -143,6 +143,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
             .ok_or_else(|| NamedHostError::UnknownHost { name: name.clone() })
     }
 
+    async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        Ok(self.read().await?.hosts)
+    }
+
     async fn routes(&self, name: &SlaveName) -> Result<Vec<SandboxRoute>, NamedHostError> {
         Ok(self
             .read()

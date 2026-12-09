@@ -129,7 +129,13 @@ pub(super) fn native_http(connector: SSLConnector, limits: &SandboxLimits) -> Dy
         .with_tls_connector(connector)
         .expect_continue(false)
         .max_redirects(0)
-        .read_timeout(limits.rpc_timeout)
+        .read_timeout(
+            limits
+                .rpc_timeout
+                .max(limits.create_silence_timeout)
+                .max(limits.create_idle_timeout),
+        )
+        .ttfb_timeout(limits.rpc_timeout)
         .build()
 }
 

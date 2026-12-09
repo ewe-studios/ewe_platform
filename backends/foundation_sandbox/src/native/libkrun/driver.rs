@@ -762,6 +762,9 @@ fn prepare_plan(
             mounts: krun_mounts,
             disks: disks.clone(),
             log_level,
+            slave_log_level: ctx
+                .get::<crate::native::SlaveLogLevel>()
+                .map(|level| level.0.to_string()),
             lifeline_fd: lifeline_fd(),
         };
         let json = serde_json::to_vec_pretty(&config).map_err(|error| SandboxError::Io {

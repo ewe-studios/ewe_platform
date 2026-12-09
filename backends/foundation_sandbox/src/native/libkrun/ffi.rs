@@ -411,9 +411,26 @@ impl KrunLibrary {
                 listen_address.as_ptr(),
                 std::ptr::null::<c_char>(),
             ];
-            // An explicit empty environment. `NULL` would copy the runner
-            // environment into the guest (invariant I4).
-            let envp = [std::ptr::null::<c_char>()];
+            // An explicit environment prevents the runner environment from
+            // reaching the guest. Only the independent slave log level can pass.
+            let level = config
+                .slave_log_level
+                .as_ref()
+                .map(|level| {
+                    CString::new(format!("{}={level}", crate::native::SLAVE_LOG_LEVEL_ENV)).map_err(
+                        |_| RunError::Io {
+                            op: "encode the slave log level",
+                            message: "the level has a zero byte".to_string(),
+                        },
+                    )
+                })
+                .transpose()?;
+            let envp = [
+                level
+                    .as_ref()
+                    .map_or(std::ptr::null(), |value| value.as_ptr()),
+                std::ptr::null(),
+            ];
             check(
                 "krun_set_exec",
                 (symbols.set_exec)(ctx, exec_path.as_ptr(), argv.as_ptr(), envp.as_ptr()),

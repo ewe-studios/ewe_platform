@@ -24,7 +24,9 @@ use foundation_core::valtron::{
 };
 use futures::future::{select, Either};
 
-use crate::native::artifacts::{firecracker_default_root, ArtifactStore};
+use crate::native::artifacts::{
+    firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
+};
 use crate::native::firecracker::client::FirecrackerClient;
 use crate::native::firecracker::generated::boot_source::BootSource;
 use crate::native::firecracker::generated::default::InstanceInfo;
@@ -398,6 +400,18 @@ impl SandboxDriver for FirecrackerDriver {
     fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
         Box::pin(async move {
             firecracker_default_root(&ctx)
+                .await
+                .map(RootFs::SquashfsImage)
+        })
+    }
+
+    fn default_root_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<RootFs>> {
+        Box::pin(async move {
+            firecracker_default_root_with_progress(&ctx, Some(progress))
                 .await
                 .map(RootFs::SquashfsImage)
         })
@@ -1308,7 +1322,11 @@ async fn prepare_plan(
     };
     let base = boot_args_override.map_or_else(|| boot_args(GuestArch::host()), ToString::to_string);
     let net_args = network.as_ref().map(GuestNetworkConfig::boot_args);
-    let boot_line = guest_boot_args(&base, net_args.as_deref());
+    let mut boot_line = guest_boot_args(&base, net_args.as_deref());
+    if let Some(level) = ctx.get::<crate::native::SlaveLogLevel>() {
+        use std::fmt::Write as _;
+        let _ = write!(boot_line, " ewe.log-level={}", level.0);
+    }
     Ok(FcPlan {
         id: id.clone(),
         run_dir,

@@ -358,3 +358,59 @@ The tagged build succeeds. Its final check expects a catalog option that the Win
 The revised packaging script checks the Windows client connection option and keeps the catalog check on Unix hosts.
 The platform fixtures pass. Run the hosted package checks before publication.
 [Windows package issue](https://github.com/ewe-studios/ewe_platform/issues/1729)
+
+### Local control plane discovery and diagnostics
+
+The current implementation uses the resolved configuration directory for local discovery and logging.
+The first network start prepares the local certificate and publishes the endpoint after bind.
+The default socket remains available when no discovery record exists.
+Bare `hosts` reads saved names and also probes the discovered local listener.
+Native `serve` appends startup and safe request stages to `logs/server.log`.
+Independent control plane and slave levels default to DEBUG.
+
+An isolated Linux build on Dark Tower verified the default and custom log paths.
+Separate client processes found the Unix and mutual Transport Layer Security listeners.
+The missing image test records the request name and failure stage without its environment value.
+The log appends on restart and has mode 0600.
+An isolated systemd user service also records startup and the failed create in the private file.
+Named host output preserves a failed registration. A malformed discovery record blocks the local client.
+The standalone slave trace goes to standard error. The managed listener removes its record at shutdown.
+The loopback and wildcard listeners each pass implicit Docker create, execute, stop, and empty list.
+The wildcard listener publishes the reachable address of the Linux default route.
+The Docker guest receives its TRACE setting while the control plane log stays at DEBUG.
+The installed Dark Tower binary and hosted matrix still need verification.
+[Local sandbox operation guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
+
+### Cloudflare Create progress
+
+A typed client reproduced delayed progress against a local Cloudflare Worker with a real Docker container.
+It received preparation and substrate start events about 3 microseconds apart after a four-second settle wait.
+The request-owned candidate passes the WebAssembly build and the live client check.
+The client received acceptance, a preparation heartbeat, and substrate start after 13.03 seconds.
+It received one ready result and stopped the container.
+The same Worker passes the missing token, wrong token, missing sandbox, and malformed identifier checks.
+The deployed Worker check remains open.
+A separate test closed the local client socket during preparation. The container stayed active.
+[Cloudflare disconnect cleanup issue](https://github.com/ewe-studios/ewe_platform/issues/1733)
+[Cloudflare container guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md)
+[Cloudflare Create progress issue](https://github.com/ewe-studios/ewe_platform/issues/1732)
+
+### Native create progress and deadlines
+
+A native client receives acceptance, artifact progress, and guest stages on one response stream.
+The four socket scenarios pass. They cover advancing bytes, repeated updates, silence, and a fixed deadline.
+The artifact cancellation test removes the partial download and keeps a verified file.
+An isolated cold Firecracker create reports its first bytes in one second.
+It verifies the 44,279,576-byte kernel and 107,986,944-byte root file system in the same operation.
+The guest is ready after 96 seconds. It reports Linux 6.1.155+ and Ubuntu 24.04.3 LTS.
+The sandbox identifier is the only standard output from create. Stop leaves an empty list.
+The Docker-hosted native control plane sends acceptance before guest readiness.
+A real Docker guest runs its command and stops through that control plane.
+The exact Linux operator profile passes strict lint and all 585 integration tests.
+The isolated network test verifies the real root file system download.
+The response-head timeout test passes on macOS. All 16 Connect RPC socket tests pass on Linux.
+[Cold Firecracker create](https://github.com/ewe-studios/ewe_platform/issues/1730)
+
+## Remote workload transfer
+
+Feature 04 now specifies client-side paths and one remote guest upload. Implementation and remote boot acceptance remain open.

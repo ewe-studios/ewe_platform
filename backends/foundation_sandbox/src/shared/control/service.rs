@@ -10,8 +10,8 @@ use foundation_connectrpc::{
 };
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    task, SendWakeCallback, Stream, StreamIteratorExt, StreamSpread, TaskStatus, WakeCallback,
-    WakeResult, WakeableStream,
+    task, SendWakeCallback, Stream, StreamSpread, TaskStatus, WakeCallback, WakeResult,
+    WakeableStream,
 };
 use foundation_errstacks::ErrorTrace;
 use futures::future::{select, Either};
@@ -112,11 +112,17 @@ impl crate::shared::control::SandboxProvider for DisabledControl {
 }
 
 /// `SandboxService` on any control plane.
+#[derive(Clone)]
 pub struct ControlService {
     control: Arc<dyn crate::shared::control::SandboxProvider>,
     limits: crate::shared::limits::SandboxLimits,
     host_identity: Option<crate::host_client::HostIdentity>,
     guest_arch: Option<crate::shared::spec::GuestArch>,
+    #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+    log: Option<(
+        crate::native::diagnostics::ServerLog,
+        Arc<dyn foundation_context::Clock>,
+    )>,
 }
 
 impl ControlService {
@@ -131,6 +137,8 @@ impl ControlService {
             limits,
             host_identity: None,
             guest_arch: None,
+            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+            log: None,
         }
     }
 
@@ -148,6 +156,14 @@ impl ControlService {
     #[must_use]
     pub fn with_guest_arch(mut self, arch: crate::shared::spec::GuestArch) -> Self {
         self.guest_arch = Some(arch);
+        self
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+    pub(crate) fn with_log(mut self, ctx: &Ctx) -> Self {
+        self.log = ctx
+            .get::<crate::native::diagnostics::ServerLog>()
+            .map(|log| ((*log).clone(), ctx.clock()));
         self
     }
 
@@ -196,11 +212,31 @@ type CreateStep = ConnectResult<CreateEvent>;
 struct CreateSteps {
     inner: crate::shared::handles::CreateStream,
     max_error_message: usize,
+    #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+    log: Option<CreateLog>,
 }
 
 impl CreateSteps {
     /// Maps one result to its response event.
     fn result_event(&self, result: SandboxResult<SandboxHandle>) -> CreateStep {
+        #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+        if let Some(log) = &self.log {
+            match &result {
+                Ok(handle) => {
+                    let info = handle.info();
+                    log.event(
+                        tracing::Level::DEBUG,
+                        "create",
+                        format_args!("guest {} ready on {}", info.id, info.driver),
+                    );
+                }
+                Err(error) => log.event(
+                    tracing::Level::ERROR,
+                    "create_driver",
+                    error.current_context().variant_name(),
+                ),
+            }
+        }
         match result {
             Ok(handle) => Ok(CreateEvent::Created(handle.info())),
             Err(error) => Err(ErrorTrace::new(
@@ -210,8 +246,40 @@ impl CreateSteps {
     }
 
     /// Maps one progress point to its response event.
-    fn progress_event(progress: crate::shared::driver::CreateProgress) -> CreateEvent {
+    fn progress_event(&self, progress: crate::shared::driver::CreateProgress) -> CreateEvent {
+        #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+        if let Some(log) = &self.log {
+            log.event(
+                tracing::Level::TRACE,
+                "create_driver",
+                format_args!("{progress:?}"),
+            );
+        }
         CreateEvent::Progress(progress)
+    }
+}
+
+#[cfg(all(not(target_family = "wasm"), feature = "control"))]
+struct CreateLog {
+    sink: crate::native::diagnostics::ServerLog,
+    clock: Arc<dyn foundation_context::Clock>,
+    start: foundation_compact::Instant,
+    name: Option<crate::shared::ids::SlaveName>,
+}
+
+#[cfg(all(not(target_family = "wasm"), feature = "control"))]
+impl CreateLog {
+    fn event(&self, level: tracing::Level, stage: &'static str, detail: impl std::fmt::Display) {
+        let elapsed = self.clock.now().duration_since(self.start).as_millis();
+        let name = self
+            .name
+            .as_ref()
+            .map_or("-", crate::shared::ids::SlaveName::as_str);
+        self.sink.event(
+            level,
+            stage,
+            format_args!("name={name} elapsed_ms={elapsed} {detail}"),
+        );
     }
 }
 
@@ -221,7 +289,7 @@ impl Iterator for CreateSteps {
     fn next(&mut self) -> Option<Self::Item> {
         let item = self.inner.next()?;
         Some(match item {
-            Stream::Pending(progress) => Stream::Next(Ok(Self::progress_event(progress))),
+            Stream::Pending(progress) => Stream::Next(Ok(self.progress_event(progress))),
             Stream::Next(result) => Stream::Next(self.result_event(result)),
             Stream::Wait => Stream::Wait,
             Stream::Ignore => Stream::Ignore,
@@ -233,7 +301,7 @@ impl Iterator for CreateSteps {
                     .map(|item| match item {
                         StreamSpread::Done(result) => StreamSpread::Done(self.result_event(result)),
                         StreamSpread::Pending(progress) => {
-                            StreamSpread::Pending(Ok(Self::progress_event(progress)))
+                            StreamSpread::Pending(Ok(self.progress_event(progress)))
                         }
                     })
                     .collect(),
@@ -288,6 +356,137 @@ async fn next_with_probe(
     }
 }
 
+type CreateResponse = Pin<Box<dyn FuturesStream<Item = ConnectResult<CreateEvent>> + Send>>;
+
+#[cfg(feature = "control")]
+fn with_create_heartbeats(
+    ctx: RpcCtx,
+    limits: &crate::shared::limits::SandboxLimits,
+    stream: CreateResponse,
+) -> CreateResponse {
+    use crate::shared::driver::{CreatePhase, CreateProgress};
+    let interval = limits.create_heartbeat_interval;
+    let accepted = futures::stream::iter([Ok(CreateEvent::Progress(CreateProgress::Accepted))]);
+    if interval.is_zero() {
+        return Box::pin(accepted.chain(stream));
+    }
+    let Ok(timer) = ctx.ctx.try_timer() else {
+        let error = SandboxError::HostNotConfigured.to_connect(limits.max_error_message);
+        return Box::pin(accepted.chain(futures::stream::iter([Err(error.into())])));
+    };
+    let started = ctx.clock().now();
+    let body = futures::stream::unfold(
+        (ctx, timer, stream, CreatePhase::Accepted, started),
+        move |(ctx, timer, mut stream, mut phase, mut since)| async move {
+            let clock = ctx.clock();
+            let heartbeat = timer.sleep_until(ctx.ctx.clone(), clock.now() + interval);
+            let wait = select(heartbeat, Box::pin(ctx.cancelled()));
+            let event = match select(Box::pin(stream.next()), wait).await {
+                Either::Left((event, _)) => event?,
+                Either::Right((Either::Left(_), _)) => {
+                    let elapsed_ms = u64::try_from(clock.now().duration_since(since).as_millis())
+                        .unwrap_or(u64::MAX);
+                    Ok(CreateEvent::Progress(CreateProgress::Heartbeat {
+                        phase,
+                        elapsed_ms,
+                    }))
+                }
+                Either::Right((Either::Right(_), _)) => return None,
+            };
+            if let Ok(CreateEvent::Progress(progress)) = &event {
+                if let Some((next, _)) = progress.advancement() {
+                    if next > phase {
+                        phase = next;
+                        since = clock.now();
+                    }
+                }
+            }
+            Some((event, (ctx, timer, stream, phase, since)))
+        },
+    );
+    Box::pin(accepted.chain(body))
+}
+
+impl ControlService {
+    async fn prepare_create(
+        &self,
+        spec: crate::shared::spec::SandboxSpec,
+        progress: Option<futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,
+    ) -> ConnectResult<CreateResponse> {
+        #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+        let log = self.log.as_ref().map(|(sink, clock)| CreateLog {
+            sink: sink.clone(),
+            clock: Arc::clone(clock),
+            start: clock.now(),
+            name: spec.sandbox_name().ok().flatten(),
+        });
+        #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+        if let Some(log) = &log {
+            log.event(tracing::Level::DEBUG, "create", "accepted");
+            let boot_ms = spec.limits.create_deadline().as_millis();
+            let idle_ms = spec.limits.create_idle_timeout.as_millis();
+            log.event(
+                tracing::Level::TRACE,
+                "create",
+                format_args!("boot_budget_ms={boot_ms} idle_budget_ms={idle_ms}"),
+            );
+        }
+        // The response owns the preparation future. On a Durable Object that
+        // future drives container and storage I/O on the request coroutine.
+        #[cfg(feature = "control")]
+        let created = match progress {
+            Some(progress) => {
+                self.control
+                    .create_on_host_with_progress(spec, progress)
+                    .await
+            }
+            None => self.control.create_on_host(spec).await,
+        };
+        #[cfg(not(feature = "control"))]
+        let created = {
+            drop(progress);
+            self.control.create_on_host(spec).await
+        };
+        let created = created.map_err(|error| {
+            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+            if let Some(log) = &log {
+                log.event(
+                    tracing::Level::ERROR,
+                    "create_prepare",
+                    error.current_context().variant_name(),
+                );
+            }
+            self.connect_error(&error)
+        })?;
+        let steps = CreateSteps {
+            inner: created.stream,
+            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+            log,
+            max_error_message: self.limits.max_error_message,
+        };
+        let parked = foundation_core::valtron::StreamParkingFutureStream::new(steps);
+        let probe = created.probe;
+        let stream = futures::stream::unfold((parked, probe), |(mut parked, probe)| async move {
+            loop {
+                // The create task must not await a slave promise. It asks the
+                // probe for each `Info` and `Prepare` call; this host coroutine
+                // runs the call and hands the answer back. After an answer, the
+                // loop drives the create stream again, so the task reads it.
+                let item = match &probe {
+                    Some(probe) => next_with_probe(&mut parked, probe.as_ref()).await,
+                    None => futures::StreamExt::next(&mut parked).await,
+                };
+                match item {
+                    Some(Stream::Next(event)) => return Some((event, (parked, probe))),
+                    Some(_) => {}
+                    None => return None,
+                }
+            }
+        });
+        Ok(Box::pin(stream))
+    }
+}
+
 #[allow(
     clippy::unused_async_trait_impl,
     reason = "the service trait declares async methods; the bodies only await the control plane"
@@ -312,48 +511,31 @@ impl SandboxService for ControlService {
 
     async fn create(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<CreateRequest>,
     ) -> ConnectResult<Pin<Box<dyn FuturesStream<Item = ConnectResult<CreateEvent>> + Send>>> {
-        // The create progress iterator is a driving stream: it runs its
-        // producer inside `next()`. It also carries the wake of its engine.
-        // `CreateSteps` turns both the progress points and the one result into a
-        // single step type, so the parking adapter below keeps every progress
-        // point and parks on `Wait` through the engine wake. No timer and no
-        // interval take part.
-        //
-        // The record work runs here, on the host coroutine, before the stream
-        // starts: a Durable Object storage promise settles only there, never
-        // inside the engine.
-        let created = self
-            .control
-            .create_on_host(request.msg.spec)
-            .await
-            .map_err(|error| self.connect_error(&error))?;
-        let steps = CreateSteps {
-            inner: created.stream,
-            max_error_message: self.limits.max_error_message,
-        };
-        let parked = foundation_core::valtron::StreamParkingFutureStream::new(steps);
-        let probe = created.probe;
-        let stream = futures::stream::unfold((parked, probe), |(mut parked, probe)| async move {
-            loop {
-                // The create task must not await a slave promise. It asks the
-                // probe for each `Info` and `Prepare` call; this host coroutine
-                // runs the call and hands the answer back. After an answer, the
-                // loop drives the create stream again, so the task reads it.
-                let item = match &probe {
-                    Some(probe) => next_with_probe(&mut parked, probe.as_ref()).await,
-                    None => futures::StreamExt::next(&mut parked).await,
-                };
-                match item {
-                    Some(Stream::Next(event)) => return Some((event, (parked, probe))),
-                    Some(_) => {}
-                    None => return None,
-                }
-            }
-        });
-        Ok(Box::pin(stream))
+        #[cfg(feature = "control")]
+        {
+            use futures::TryStreamExt;
+            let service = self.clone();
+            let (progress, events) = futures::channel::mpsc::channel(0);
+            let prepare = futures::stream::once(async move {
+                service
+                    .prepare_create(request.msg.spec, Some(progress))
+                    .await
+            });
+            let events = events.map(|progress| {
+                let event = Ok(CreateEvent::Progress(progress));
+                Ok(Box::pin(futures::stream::iter([event])) as CreateResponse)
+            });
+            let stream = futures::stream::select(events, prepare).try_flatten();
+            Ok(with_create_heartbeats(ctx, &self.limits, Box::pin(stream)))
+        }
+        #[cfg(not(feature = "control"))]
+        {
+            drop(ctx);
+            self.prepare_create(request.msg.spec, None).await
+        }
     }
 
     async fn get(
@@ -726,6 +908,7 @@ impl SandboxRpcClient {
             spec,
             host_spawn: self.host_spawn.clone(),
             state: Some(RemoteCreateState::Open),
+            cancel: foundation_connectrpc::CancelSignal::new(),
         }
     }
 }
@@ -735,7 +918,10 @@ enum RemoteCreateState {
     /// The task opens the `Create` stream.
     Open,
     /// The task reads the stream of the server.
-    Stream(Box<ServerStream<CreateEvent>>),
+    Stream {
+        stream: Box<ServerStream<CreateEvent>>,
+        watch: super::create_watch::CreateWatch,
+    },
     /// The task is done.
     Done,
 }
@@ -750,6 +936,7 @@ pub struct CreateStreamState {
     /// host coroutine (#1404).
     host_spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     state: Option<RemoteCreateState>,
+    cancel: foundation_connectrpc::CancelSignal,
 }
 
 #[task]
@@ -769,15 +956,21 @@ async fn remote_create(
             let request = CreateRequest {
                 spec: task.spec.clone(),
             };
-            // One create runs the driver launch, the readiness wait and
-            // `Prepare`, so its deadline is the create deadline and not the
-            // deadline of one unary call. The server uses the same field.
-            let rpc_ctx = RpcCtx::client(ctx).with_deadline(task.limits.create_deadline());
+            let mut rpc_ctx = RpcCtx::client(ctx).with_cancellation(task.cancel.clone());
+            if let Some(timeout) = task.limits.create_timeout() {
+                rpc_ctx = rpc_ctx.with_deadline(timeout);
+            }
             match task.client.create(rpc_ctx, Request::new(request)).await {
-                Ok(stream) => Some((
-                    task.next(RemoteCreateState::Stream(Box::new(stream))),
-                    TaskStatus::Ignore,
-                )),
+                Ok(stream) => {
+                    let watch = super::create_watch::CreateWatch::new(task.ctx.clock().now());
+                    Some((
+                        task.next(RemoteCreateState::Stream {
+                            stream: Box::new(stream),
+                            watch,
+                        }),
+                        TaskStatus::Ignore,
+                    ))
+                }
                 Err(error) => Some((
                     task.next(RemoteCreateState::Done),
                     TaskStatus::Ready(Err(
@@ -786,35 +979,43 @@ async fn remote_create(
                 )),
             }
         }
-        RemoteCreateState::Stream(mut stream) => match stream.receive().await {
-            Ok(Some(CreateEvent::Progress(progress))) => Some((
-                task.next(RemoteCreateState::Stream(stream)),
-                TaskStatus::Pending(progress),
-            )),
-            Ok(Some(CreateEvent::Created(info))) => {
-                let result = SandboxRpcClient::handle_with(
-                    task.ctx.clone(),
-                    Arc::clone(&task.client),
-                    task.limits.clone(),
-                    info,
-                    task.host_spawn.clone(),
-                );
-                Some((
-                    task.next(RemoteCreateState::Done),
-                    TaskStatus::Ready(result),
-                ))
-            }
-            Ok(None) => Some((
-                task.next(RemoteCreateState::Done),
-                TaskStatus::Ready(Err(SandboxError::StreamLost.into())),
-            )),
-            Err(error) => Some((
-                task.next(RemoteCreateState::Done),
-                TaskStatus::Ready(Err(
-                    SandboxError::from_connect(error.current_context()).into()
+        RemoteCreateState::Stream {
+            mut stream,
+            mut watch,
+        } => {
+            let name = task.spec.sandbox_name().ok().flatten();
+            let name = name.as_ref().map_or("<unnamed>", |name| name.as_str());
+            match watch
+                .receive(&task.ctx, &task.limits, name, &mut stream)
+                .await
+            {
+                Ok(Some(CreateEvent::Progress(progress))) => Some((
+                    task.next(RemoteCreateState::Stream { stream, watch }),
+                    TaskStatus::Pending(progress),
                 )),
-            )),
-        },
+                Ok(Some(CreateEvent::Created(info))) => {
+                    let result = SandboxRpcClient::handle_with(
+                        task.ctx.clone(),
+                        Arc::clone(&task.client),
+                        task.limits.clone(),
+                        info,
+                        task.host_spawn.clone(),
+                    );
+                    Some((
+                        task.next(RemoteCreateState::Done),
+                        TaskStatus::Ready(result),
+                    ))
+                }
+                Ok(None) => Some((
+                    task.next(RemoteCreateState::Done),
+                    TaskStatus::Ready(Err(SandboxError::StreamLost.into())),
+                )),
+                Err(error) => Some((
+                    task.next(RemoteCreateState::Done),
+                    TaskStatus::Ready(Err(error)),
+                )),
+            }
+        }
         RemoteCreateState::Done => None,
     }
 }
@@ -858,27 +1059,8 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
         &self,
         spec: crate::shared::spec::SandboxSpec,
     ) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
-        let task = self.remote_create(spec);
-        let stream = match foundation_core::valtron::execute(remote_create::new(task), None) {
-            Ok(stream) => stream,
-            Err(error) => {
-                let message = error.to_string();
-                return send_box(async move {
-                    Err(SandboxError::Io {
-                        op: "create".to_string(),
-                        message,
-                    }
-                    .into())
-                });
-            }
-        };
-        send_box(async move {
-            let (result, _rest) = stream
-                .into_ready_future()
-                .await
-                .ok_or(SandboxError::SlaveHandshake)?;
-            result
-        })
+        let stream = self.create_with_progress(spec);
+        send_box(stream.finish(|_| {}))
     }
 
     fn create_with_progress(
@@ -886,10 +1068,11 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
         spec: crate::shared::spec::SandboxSpec,
     ) -> crate::shared::handles::CreateStream {
         let task = self.remote_create(spec);
+        let cancel = task.cancel.clone();
         match foundation_core::valtron::execute(remote_create::new(task), None) {
             Ok(iterator) => crate::shared::handles::CreateStream::new(
                 Box::new(foundation_compact::SendWrapper::new(iterator)),
-                None,
+                Some(Box::new(move || cancel.cancel())),
             ),
             Err(error) => {
                 let item: Stream<

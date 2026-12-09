@@ -1685,6 +1685,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_logging"
+version = "0.0.4"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "foundation_macros"
 version = "0.0.27"
 dependencies = [
@@ -1807,6 +1815,7 @@ dependencies = [
  "foundation_core",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_logging",
  "foundation_macros",
  "foundation_netio",
  "foundation_sandbox_release",
@@ -1817,6 +1826,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tracing",
+ "tracing-subscriber",
  "worker",
 ]
 

@@ -68,6 +68,7 @@ fn krun_config_roundtrip() {
         }],
         disks: Vec::new(),
         log_level: KRUN_LOG_LEVEL_WARN,
+        slave_log_level: None,
         lifeline_fd: Some(3),
     };
     let json = serde_json::to_string(&config).expect("the config encodes");

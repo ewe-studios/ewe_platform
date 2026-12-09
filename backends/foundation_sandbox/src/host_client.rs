@@ -42,6 +42,9 @@ mod credentials;
 pub use credentials::FileHostCredentials;
 
 #[cfg(feature = "control")]
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(crate) use operations::probe_timeout;
+
 pub use operations::{
     HostCredentials, HostEndpoint, HostRegistration, HostRegistry, HostSession, HostTransport,
     NamedHostClient, NamedHostServices, RegisteredHost,

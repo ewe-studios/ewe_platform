@@ -34,6 +34,75 @@ use crate::shared::Secret;
 /// Returns a system error when the interface list is unavailable.
 #[cfg(all(unix, feature = "native-lan"))]
 pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
+    interface_addresses(None)
+}
+
+/// Read addresses on the lowest-metric default route for the requested family.
+#[cfg(all(unix, feature = "native-lan"))]
+pub(crate) fn preferred_interface_addresses(ipv4: bool) -> io::Result<Vec<std::net::IpAddr>> {
+    #[cfg(target_os = "linux")]
+    {
+        let routes = std::fs::read_to_string(if ipv4 {
+            "/proc/net/route"
+        } else {
+            "/proc/net/ipv6_route"
+        });
+        if let Ok(routes) = routes {
+            if let Some(interface) = default_route_interface(&routes, ipv4) {
+                return interface_addresses(Some(interface.as_bytes()));
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = ipv4;
+    native_interface_addresses()
+}
+
+#[cfg(all(target_os = "linux", feature = "native-lan"))]
+fn default_route_interface(routes: &str, ipv4: bool) -> Option<&str> {
+    let mut candidates = routes
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<_> = line.split_ascii_whitespace().collect();
+            let (name, metric, flags) = if ipv4 {
+                if fields.get(1)? != &"00000000" || fields.get(7)? != &"00000000" {
+                    return None;
+                }
+                (
+                    *fields.first()?,
+                    fields.get(6)?.parse::<u32>().ok()?,
+                    u32::from_str_radix(fields.get(3)?, 16).ok()?,
+                )
+            } else {
+                if fields.first()? != &"00000000000000000000000000000000"
+                    || fields.get(1)? != &"00"
+                    || fields.get(2)? != &"00000000000000000000000000000000"
+                    || fields.get(3)? != &"00"
+                {
+                    return None;
+                }
+                (
+                    *fields.get(9)?,
+                    u32::from_str_radix(fields.get(5)?, 16).ok()?,
+                    u32::from_str_radix(fields.get(8)?, 16).ok()?,
+                )
+            };
+            (flags & 1 != 0 && flags & 0x200 == 0 && name != "lo").then_some((metric, name))
+        })
+        .collect::<Vec<_>>();
+    candidates.sort_unstable();
+    let (metric, name) = *candidates.first()?;
+    if candidates
+        .iter()
+        .any(|&(other_metric, other_name)| other_metric == metric && other_name != name)
+    {
+        return None;
+    }
+    Some(name)
+}
+
+#[cfg(all(unix, feature = "native-lan"))]
+fn interface_addresses(preferred: Option<&[u8]>) -> io::Result<Vec<std::net::IpAddr>> {
     struct Interfaces(*mut libc::ifaddrs);
 
     impl Drop for Interfaces {
@@ -57,6 +126,14 @@ pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
         interface = entry.ifa_next;
         if entry.ifa_addr.is_null() || entry.ifa_flags & libc::IFF_UP.cast_unsigned() == 0 {
             continue;
+        }
+        if let Some(preferred) = preferred {
+            // SAFETY: getifaddrs supplies a null-terminated name for each entry.
+            if entry.ifa_name.is_null()
+                || unsafe { std::ffi::CStr::from_ptr(entry.ifa_name) }.to_bytes() != preferred
+            {
+                continue;
+            }
         }
         // SAFETY: getifaddrs supplies a sockaddr of the family stored in sa_family.
         unsafe {
@@ -284,6 +361,16 @@ impl TlsControl {
     }
 }
 
+#[cfg(feature = "native-lan")]
+impl Bound {
+    pub(crate) fn managed_enrollment(&self) -> Option<&super::enrollment::EnrollmentServer> {
+        match &self.tls.as_ref()?.access {
+            TlsAccess::Managed(server) => Some(server),
+            TlsAccess::Bearer(_) => None,
+        }
+    }
+}
+
 /// Bind the control plane to a local network address with TLS.
 ///
 /// # Errors
@@ -502,6 +589,7 @@ fn control_app(
 ) -> HttpApp<Arc<dyn Serve>> {
     let service = Arc::new(
         ControlService::new(control, limits.clone())
+            .with_log(&ctx)
             .with_host_identity(host_identity)
             .with_guest_arch(crate::shared::spec::GuestArch::host()),
     );

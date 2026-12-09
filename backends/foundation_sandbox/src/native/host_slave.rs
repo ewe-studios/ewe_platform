@@ -86,6 +86,8 @@ impl HostSlaveDriver {
                     program,
                     args: vec![
                         "slave".to_string(),
+                        "--log-level".to_string(),
+                        super::SlaveLogLevel::from_ctx(ctx).0.to_string(),
                         "--name".to_string(),
                         name.to_string(),
                         "--listen".to_string(),

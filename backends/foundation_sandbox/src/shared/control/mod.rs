@@ -35,6 +35,8 @@ pub trait CallsFactory: Send + Sync + 'static {
 #[cfg(feature = "control")]
 pub mod create;
 #[cfg(feature = "control")]
+mod create_watch;
+#[cfg(feature = "control")]
 pub mod handle;
 #[cfg(feature = "control")]
 pub mod host;
@@ -265,6 +267,16 @@ pub trait SandboxProvider: Send + Sync + 'static {
                 probe: None,
             })
         })
+    }
+
+    /// Creates one sandbox and sends preparation progress on a bounded channel.
+    #[cfg(feature = "control")]
+    fn create_on_host_with_progress(
+        &self,
+        spec: SandboxSpec,
+        _progress: futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>,
+    ) -> BoxFuture<'_, SandboxResult<create::HostCreate>> {
+        self.create_on_host(spec)
     }
 
     /// Finds a live sandbox.

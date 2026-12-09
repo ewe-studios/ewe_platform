@@ -94,6 +94,13 @@ fn every_error(text: &str, number: u64, data: &[u8]) -> Vec<SandboxError> {
         SandboxError::SequenceGap,
         SandboxError::InputQueueFull,
         SandboxError::StreamLost,
+        SandboxError::CreateStalled {
+            name: text.to_string(),
+            stage: text.to_string(),
+            done: number,
+            elapsed_ms: number,
+            silence: false,
+        },
         SandboxError::TooManySessions,
         SandboxError::ArtifactHashMismatch {
             expected: text.to_string(),
@@ -178,6 +185,7 @@ fn error_code_table() {
             | SandboxError::NoContainer => Code::FailedPrecondition,
             SandboxError::ApiTimeout { .. }
             | SandboxError::BootTimeout { .. }
+            | SandboxError::CreateStalled { .. }
             | SandboxError::ExecTimeout => Code::DeadlineExceeded,
             SandboxError::TooManySessions | SandboxError::InputQueueFull => Code::ResourceExhausted,
             SandboxError::SequenceGap => Code::OutOfRange,

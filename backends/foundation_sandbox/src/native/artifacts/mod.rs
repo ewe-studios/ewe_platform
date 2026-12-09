@@ -48,6 +48,16 @@ pub use manifest::{
 
 #[cfg(target_os = "linux")]
 pub(crate) async fn firecracker_default_root(ctx: &Ctx) -> SandboxResult<PathBuf> {
+    firecracker_default_root_with_progress(ctx, None).await
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) async fn firecracker_default_root_with_progress(
+    ctx: &Ctx,
+    progress: Option<&mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,
+) -> SandboxResult<PathBuf> {
+    use crate::shared::driver::CreateArtifact;
+
     let host = SandboxHost::from_ctx(ctx)?;
     let store = ArtifactStore::new(
         ctx.clone(),
@@ -56,8 +66,91 @@ pub(crate) async fn firecracker_default_root(ctx: &Ctx) -> SandboxResult<PathBuf
     )
     .with_limits(host.config.artifact_limits.clone());
     let arch = GuestArch::host();
-    store.firecracker_kernel(arch).await?;
-    store.firecracker_ci_rootfs(arch).await
+    let Some(progress) = progress else {
+        store.firecracker_kernel(arch).await?;
+        return store.firecracker_ci_rootfs(arch).await;
+    };
+    prepare_firecracker_artifact(
+        &store,
+        manifest::firecracker_kernel(arch).spec(),
+        CreateArtifact::Kernel,
+        progress,
+    )
+    .await?;
+    prepare_firecracker_artifact(
+        &store,
+        manifest::firecracker_ci_rootfs(arch).spec(),
+        CreateArtifact::RootFileSystem,
+        progress,
+    )
+    .await
+}
+
+#[cfg(target_os = "linux")]
+async fn prepare_firecracker_artifact(
+    store: &ArtifactStore,
+    spec: ArtifactSpec,
+    artifact: crate::shared::driver::CreateArtifact,
+    progress: &mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>,
+) -> SandboxResult<PathBuf> {
+    use crate::shared::driver::{CreateArtifactStage, CreateProgress};
+    use futures::{SinkExt, StreamExt};
+
+    let mut done = 0;
+    let mut total = None;
+    let clock = store.ctx.clock();
+    let mut published_bytes_at = None;
+    let mut updates = store.ensure_with_progress(spec);
+    progress
+        .send(CreateProgress::Artifact {
+            artifact,
+            stage: CreateArtifactStage::Fetching,
+            done,
+            total,
+        })
+        .await
+        .map_err(|_| SandboxError::StreamLost)?;
+    while let Some(update) = updates.next().await {
+        let (stage, ready) = match update? {
+            ArtifactUpdate::Progress(ArtifactProgress::Downloading {
+                done: bytes,
+                total: size,
+            }) => {
+                done = bytes;
+                total = size;
+                if bytes > 0 {
+                    let now = clock.now();
+                    if published_bytes_at.is_some_and(|last| {
+                        now.duration_since(last) < store.limits.progress_interval
+                    }) {
+                        continue;
+                    }
+                    published_bytes_at = Some(now);
+                }
+                (CreateArtifactStage::Downloading, None)
+            }
+            ArtifactUpdate::Progress(ArtifactProgress::Verifying) => {
+                (CreateArtifactStage::Verifying, None)
+            }
+            ArtifactUpdate::Ready(path) => (CreateArtifactStage::Ready, Some(path)),
+            ArtifactUpdate::Progress(ArtifactProgress::Unpacking | ArtifactProgress::Building) => {
+                continue
+            }
+        };
+        progress
+            .send(CreateProgress::Artifact {
+                artifact,
+                stage,
+                done,
+                total,
+            })
+            .await
+            .map_err(|_| SandboxError::StreamLost)?;
+        if let Some(path) = ready {
+            return Ok(path);
+        }
+    }
+    Err(SandboxError::StreamLost.into())
 }
 
 /// The marker of a complete entry.
@@ -217,6 +310,8 @@ enum Phase {
 
 /// One build of one cache entry.
 struct Job {
+    fs: Arc<dyn HostFs>,
+    owns_tmp: bool,
     spec: ArtifactSpec,
     entry: PathBuf,
     tmp: PathBuf,
@@ -251,6 +346,8 @@ impl Job {
         spec.validate()?;
         let paths = store.paths(&spec)?;
         let mut job = Job {
+            fs: Arc::clone(&store.fs),
+            owns_tmp: false,
             spec,
             entry: paths.entry,
             tmp: paths.tmp,
@@ -260,14 +357,8 @@ impl Job {
         if store.fs.exists(&job.entry.join(READY_MARKER)) {
             return Ok((ArtifactUpdate::Ready(job.payload.clone()), job));
         }
-        let result = job.start_download(store).await;
-        match result {
-            Ok(update) => Ok((update, job)),
-            Err(error) => {
-                job.cleanup(store);
-                Err(error)
-            }
-        }
+        let update = job.start_download(store).await?;
+        Ok((update, job))
     }
 
     /// Makes the temporary directory and opens the download.
@@ -276,6 +367,7 @@ impl Job {
             store.fs.create_dir_all(parent, 0o755)?;
         }
         store.fs.create_dir_all(&self.tmp, 0o755)?;
+        self.owns_tmp = true;
         let download_path = match self.spec.kind {
             ArtifactKind::File => self.tmp.join(FILE_PAYLOAD),
             ArtifactKind::TarGzDir => self.tmp.join(TMP_ARCHIVE),
@@ -368,24 +460,29 @@ impl Job {
         store.fs.write(&self.tmp.join(READY_MARKER), b"")?;
         match store.fs.rename(&self.tmp, &self.entry) {
             Ok(()) => {
+                self.owns_tmp = false;
                 self.phase = Phase::Done;
                 Ok(ArtifactUpdate::Ready(self.payload.clone()))
             }
             // Another builder renamed its entry first. Its entry is complete,
             // because it wrote the marker before the rename.
             Err(_) if store.fs.exists(&self.entry.join(READY_MARKER)) => {
-                let _ = store.fs.remove_dir_all(&self.tmp);
                 self.phase = Phase::Done;
                 Ok(ArtifactUpdate::Ready(self.payload.clone()))
             }
             Err(error) => Err(error),
         }
     }
+}
 
-    /// Removes the temporary entry after a failure (invariant I2).
-    fn cleanup(&self, store: &ArtifactStore) {
-        if store.fs.exists(&self.tmp) {
-            let _ = store.fs.remove_dir_all(&self.tmp);
+impl Drop for Job {
+    fn drop(&mut self) {
+        // Close the download file before removing this build's temporary entry.
+        self.phase = Phase::Done;
+        if self.owns_tmp && self.fs.exists(&self.tmp) {
+            if let Err(error) = self.fs.remove_dir_all(&self.tmp) {
+                tracing::warn!(error = %error, "could not remove an artifact staging directory");
+            }
         }
     }
 }
@@ -475,10 +572,7 @@ impl ArtifactStore {
             }
             match job.step(self).await {
                 Ok(next) => update = next,
-                Err(error) => {
-                    job.cleanup(self);
-                    return Err(error);
-                }
+                Err(error) => return Err(error),
             }
         }
     }
@@ -509,10 +603,7 @@ impl ArtifactStore {
                             };
                             Some((Ok(update), next))
                         }
-                        Err(error) => {
-                            job.cleanup(&store);
-                            Some((Err(error), StreamState::End))
-                        }
+                        Err(error) => Some((Err(error), StreamState::End)),
                     },
                     StreamState::End => None,
                 }

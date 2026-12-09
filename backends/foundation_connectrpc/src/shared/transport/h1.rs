@@ -298,19 +298,24 @@ impl Transport for H1Transport {
     }
 }
 
-/// Map an `HttpExchange::Failed` payload into a [`TransportError`] (F45 Part D).
-///
-/// WHY: a request/response failure carries an arbitrary `dyn Error`; `Connect` is
-/// the only `TransportError` variant that preserves an arbitrary error object, and
-/// it maps to `Code::Unavailable` — the correct code for a transport-level failure.
-/// HOW: shares the `Arc` (no stringification, no detail lost).
-///
-/// # Panics
-/// Never panics.
+/// Preserve a transport deadline and keep the original cause for other failures.
 fn failed_to_transport_error(
     err: &Arc<dyn std::error::Error + Send + Sync + 'static>,
 ) -> TransportError {
+    if err
+        .downcast_ref::<HttpClientError>()
+        .is_some_and(is_timeout)
+    {
+        return TransportError::Timeout;
+    }
     TransportError::Connect(Arc::clone(err))
+}
+
+fn is_timeout(error: &HttpClientError) -> bool {
+    matches!(
+        error,
+        HttpClientError::Timeout | HttpClientError::ConnectionTimeout(_)
+    )
 }
 
 fn request_url_string(req: &RequestDescriptor) -> String {
@@ -334,6 +339,9 @@ fn request_url_string(req: &RequestDescriptor) -> String {
 }
 
 fn http_to_transport_error(e: HttpClientError) -> TransportError {
+    if is_timeout(&e) {
+        return TransportError::Timeout;
+    }
     TransportError::Connect(Arc::new(e))
 }
 

@@ -74,3 +74,50 @@ The command prints the Linux machine name. The host driver runs with the service
 The final command stops the owned process. Press Ctrl-C in the control-plane terminal.
 
 See the [local acceptance record](README.md#local-operations) for verified release and preview paths.
+
+## Find the local control plane
+
+Start the default local socket with `ewe_sandbox serve`. Use another terminal for client commands.
+
+```bash
+ewe_sandbox hosts
+ewe_sandbox list
+```
+
+The `local` row shows the endpoint that replied to the authenticated probe.
+Saved remote hosts also appear. A failed probe appears as `registered (ping failed)`.
+Use `hosts --probe-timeout-seconds 10` to change the total probe time.
+
+Start an encrypted local network listener by supplying its address and port.
+
+```bash
+ewe_sandbox serve --address 127.0.0.1 --port 7072
+```
+
+Another command from the same account uses this listener without an invitation.
+The server publishes `.server` in the sandbox configuration directory after it binds.
+The client reads this record first. If the record is absent, it tries the default local socket.
+An invalid record or failed identity check stops the command.
+Use `--host NAME` or `--connect ADDRESS` to select another endpoint.
+
+The default configuration directory is `$HOME/config/ewe_sandbox`.
+Set `EWE_SANDBOX_CONFIG_DIR` in both processes to use another directory.
+The same directory holds `ssl/default` and `logs/server.log`.
+
+## Diagnose a failed create
+
+On a Linux control plane with Docker enabled, request a missing release image from a separate terminal.
+Then read the private file under the configuration directory.
+
+```bash
+ewe_sandbox create --name log-proof --driver docker --image ewe/alpine:0.0.0
+tail -n 40 "${EWE_SANDBOX_CONFIG_DIR:-$HOME/config/ewe_sandbox}/logs/server.log"
+```
+
+The control plane appends to this file in foreground and background operation.
+The file records startup and failure stages. It excludes credentials and guest output.
+
+The control plane and slave default to DEBUG. To enable more detail for the control plane,
+start it with `ewe_sandbox serve --log-level trace`.
+To enable more detail for slaves that it starts, use `ewe_sandbox serve --slave-log-level trace`.
+For a standalone slave, add `--log-level trace` to the `ewe_sandbox slave` command.

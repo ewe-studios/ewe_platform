@@ -511,3 +511,294 @@ fn hosts_add_rejects_mixed_registration_modes() {
         assert_eq!(output.status.code(), Some(2), "{output:?}");
     }
 }
+
+#[test]
+fn serve_opens_private_logs_for_startup_failures_and_appends_on_restart() {
+    let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!(".cli-serve-log-{}", std::process::id()));
+    std::fs::create_dir_all(&home).expect("create a clean home");
+    let overridden = home.join("override");
+    for (directory, explicit) in [(home.join("config/ewe_sandbox"), false), (overridden, true)] {
+        for level in ["DEBUG", "trace"] {
+            let mut command = Command::new(UNIFIED);
+            command
+                .args(["serve", "--listen", "invalid", "--log-level", level])
+                .env("HOME", &home)
+                .env("USERPROFILE", &home)
+                .env_remove("EWE_SANDBOX_CONFIG_DIR");
+            if explicit {
+                command.env("EWE_SANDBOX_CONFIG_DIR", &directory);
+            }
+            let output = command.output().expect("run native serve");
+            assert!(!output.status.success(), "{output:?}");
+        }
+        let path = directory.join("logs/server.log");
+        let log = std::fs::read_to_string(&path).expect("read the attempted restart log");
+        assert_eq!(log.matches("stage=\"startup\"").count(), 2, "{log}");
+        assert_eq!(log.matches("stage=\"serve\"").count(), 2, "{log}");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            assert_eq!(
+                std::fs::metadata(path).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
+    }
+    std::fs::remove_dir_all(home).expect("remove the test home");
+}
+
+#[cfg(all(unix, feature = "operator-cli"))]
+fn stop_operator_fixture(child: &mut std::process::Child) -> bool {
+    if child
+        .try_wait()
+        .expect("inspect the test listener")
+        .is_some()
+    {
+        return false;
+    }
+    let pid = i32::try_from(child.id()).expect("child process identifier");
+    // SAFETY: Signal only the child which this test started.
+    assert_eq!(unsafe { libc::kill(pid, libc::SIGTERM) }, 0);
+    for _ in 0..100 {
+        if let Some(status) = child.try_wait().expect("poll the test listener") {
+            return status.success();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    child
+        .kill()
+        .expect("stop the test listener after its deadline");
+    child.wait().expect("reap the test listener");
+    false
+}
+
+#[cfg(all(unix, feature = "operator-cli"))]
+#[test]
+fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback() {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    use std::process::Stdio;
+
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!(".local-test-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("create a private external process fixture");
+    let command = || {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"));
+        child
+            .env("EWE_SANDBOX_CONFIG_DIR", &directory)
+            .env_remove("EWE_SANDBOX_STATE_DIR")
+            .env_remove("EWE_SANDBOX_REGISTRY_DIR");
+        child
+    };
+    let mut unix_server = command()
+        .args(["serve", "--driver", "docker"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start the default socket listener");
+    let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let socket = directory.join("state/control.sock");
+        let mut ready = false;
+        for _ in 0..50 {
+            let hosts = command()
+                .args(["hosts", "--probe-timeout-seconds", "1"])
+                .output()
+                .expect("query the registered hosts");
+            let output = String::from_utf8_lossy(&hosts.stdout);
+            if output.contains("local unix:") {
+                assert!(output.contains("control.sock"), "{output}");
+                ready = true;
+                break;
+            }
+            assert!(
+                unix_server.try_wait().unwrap().is_none(),
+                "serve exited before listing"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(
+            ready,
+            "the local socket must appear without saved remote hosts: {socket:?}"
+        );
+        let mut record = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(directory.join(".server"))
+            .expect("write a tampered record");
+        record
+            .write_all(b"not a correct record")
+            .expect("write the hand-edited data");
+        let list = command()
+            .arg("list")
+            .output()
+            .expect("connect an independent command");
+        assert!(!list.status.success(), "{list:?}");
+        let stderr = String::from_utf8_lossy(&list.stderr);
+        assert!(
+            stderr.contains("the local .server record is invalid"),
+            "{stderr}"
+        );
+    }));
+    let stopped = stop_operator_fixture(&mut unix_server);
+    std::fs::remove_dir_all(directory).expect("remove the fixture directory");
+    if let Err(panic) = checked {
+        std::panic::resume_unwind(panic);
+    }
+    assert!(stopped, "the socket listener must stop cleanly");
+}
+
+#[cfg(all(unix, feature = "operator-cli"))]
+#[test]
+fn managed_listener_publishes_and_removes_local_discovery_for_separate_processes() {
+    use std::process::Stdio;
+
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!(".managed-test-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("create the external process fixture");
+    let command = || {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"));
+        child
+            .env("EWE_SANDBOX_CONFIG_DIR", &directory)
+            .env_remove("EWE_SANDBOX_STATE_DIR")
+            .env_remove("EWE_SANDBOX_REGISTRY_DIR");
+        child
+    };
+    let reserved = std::net::TcpListener::bind("127.0.0.1:0").expect("reserve a loopback port");
+    let port = reserved
+        .local_addr()
+        .expect("read the reserved port")
+        .port()
+        .to_string();
+    drop(reserved);
+    let mut server = command()
+        .args([
+            "serve",
+            "--address",
+            "127.0.0.1",
+            "--port",
+            &port,
+            "--driver",
+            "docker",
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .expect("start a private managed listener");
+    let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        for _ in 0..50 {
+            if directory.join(".server").is_file() {
+                break;
+            }
+            assert!(
+                server.try_wait().unwrap().is_none(),
+                "managed listener exited"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let record =
+            std::fs::read_to_string(directory.join(".server")).expect("read local discovery");
+        assert!(
+            record.contains(&format!("https://127.0.0.1:{port}")),
+            "{record}"
+        );
+        assert!(!record.contains("PRIVATE KEY"));
+        let listed = command()
+            .arg("list")
+            .output()
+            .expect("implicit client command");
+        assert!(
+            listed.status.success(),
+            "{}",
+            String::from_utf8_lossy(&listed.stderr)
+        );
+        let hosts = command()
+            .arg("hosts")
+            .output()
+            .expect("probe the managed listener");
+        assert!(hosts.status.success(), "{hosts:?}");
+        let output = String::from_utf8_lossy(&hosts.stdout);
+        assert!(
+            output.contains(&format!(
+                "local https://127.0.0.1:{port} HTTPS mTLS running"
+            )),
+            "{output}"
+        );
+    }));
+    let stopped = stop_operator_fixture(&mut server);
+    let clean = !directory.join(".server").exists();
+    std::fs::remove_dir_all(&directory).expect("remove the fixture directory");
+    if let Err(panic) = checked {
+        std::panic::resume_unwind(panic);
+    }
+    assert!(stopped, "the managed listener must stop cleanly");
+    assert!(
+        clean,
+        "shutdown must remove this listener's discovery record"
+    );
+}
+
+#[cfg(feature = "operator-cli")]
+#[test]
+fn hosts_keeps_failed_registrations_in_the_output() {
+    use foundation_context::Ctx;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::host_client::{
+        FileHostRegistry, HostEndpoint, HostIdentity, HostRegistration, HostRegistry,
+        RegisteredHost,
+    };
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!(".cli-host-probe-{}", std::process::id()));
+    let registry_path = root.join("registry");
+    std::fs::create_dir_all(&registry_path).expect("create test registry");
+    let ctx = Ctx::host();
+    let files = NativeFs::new(&registry_path).expect("open test registry");
+    let registry = FileHostRegistry::new(&ctx, files);
+    let endpoint = "https://127.0.0.1:1";
+    crate::pool::block_on(registry.insert_host(RegisteredHost {
+        registration: HostRegistration {
+            name: "offline-host".parse().expect("valid fixture name"),
+            endpoint: HostEndpoint::Cloudflare {
+                url: endpoint.to_string(),
+            },
+            credential: "private-test-reference".to_string(),
+        },
+        identity: HostIdentity::new([5; 32]),
+    }))
+    .expect("save a registered but offline host");
+    let output = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
+        .args(["hosts", "--probe-timeout-seconds", "1"])
+        .env("EWE_SANDBOX_CONFIG_DIR", &root)
+        .env("EWE_SANDBOX_REGISTRY_DIR", &registry_path)
+        .output()
+        .expect("list the saved host");
+    std::fs::remove_dir_all(&root).expect("remove fixture");
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(
+        stdout.trim(),
+        format!("offline-host {endpoint} HTTPS bearer registered (ping failed)")
+    );
+    assert!(!stdout.contains("private-test-reference"), "{stdout}");
+    assert!(!stderr.contains("private-test-reference"), "{stderr}");
+}
+
+#[cfg(all(target_os = "linux", feature = "slave"))]
+#[test]
+fn standalone_slave_log_level_controls_only_standard_error() {
+    let default = invoke(UNIFIED, &["slave", "--listen", "bad-address"]);
+    let trace = invoke(
+        UNIFIED,
+        &["slave", "--listen", "bad-address", "--log-level", "TRACE"],
+    );
+    assert!(default.stdout.is_empty() && trace.stdout.is_empty());
+    let default = String::from_utf8_lossy(&default.stderr);
+    let trace = String::from_utf8_lossy(&trace.stderr);
+    assert!(default.contains("DEBUG"), "{default}");
+    assert!(!default.contains("resolve listener"), "{default}");
+    assert!(trace.contains("TRACE"), "{trace}");
+    assert!(trace.contains("resolve listener"), "{trace}");
+}
