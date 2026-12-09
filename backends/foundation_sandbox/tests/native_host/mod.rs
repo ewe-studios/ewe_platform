@@ -487,6 +487,10 @@ fn discover_order() {
     assert_eq!(config.krun_runner_path, Some(PathBuf::from("/krun/env")));
     assert_eq!(config.libkrun_path, Some(PathBuf::from("/libkrun/env")));
     assert_eq!(
+        config.libkrun_probe_timeout,
+        std::time::Duration::from_secs(45)
+    );
+    assert_eq!(
         config.driver_order,
         vec![
             foundation_sandbox::shared::ids::DriverId::Docker,

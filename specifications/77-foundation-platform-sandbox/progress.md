@@ -1615,3 +1615,16 @@ The standalone Worker also passes strict Clippy. The Linux suite passes 91 Cloud
   The known provider error remains visible in the investigation record.
 - One broader native test fails on both the unchanged and repaired source.
   The advancing Create fixture stalls after the last reported byte. [Issue #1776](https://github.com/ewe-studios/ewe_platform/issues/1776)
+
+## Cold libkrun host probe
+
+The signed Apple Silicon operator reproduced a library probe timeout and correctly detected the hypervisor and runner entitlement.
+The direct signed runner returned block support and 64 processors.
+Its first probe took 13.194 seconds. Two warm repeats took 0.010 and 0.009 seconds.
+
+Libkrun now uses a configurable host probe deadline. The default is 30 seconds.
+The driver reports unknown block support if the library probe fails.
+An actual child that answers after six seconds passes the configured probe.
+The focused checks also distinguish a timeout from a successful probe with no block support.
+The check uses no virtual machine. The repaired Apple Silicon image build remains under verification.
+[Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)

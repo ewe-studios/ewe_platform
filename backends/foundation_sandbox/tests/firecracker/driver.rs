@@ -122,6 +122,8 @@ fn host_config() -> foundation_sandbox::shared::host::HostConfig {
         firecracker_net_path: None,
         krun_runner_path: None,
         libkrun_path: None,
+        libkrun_probe_timeout: foundation_sandbox::shared::host::HostConfig::default()
+            .libkrun_probe_timeout,
         mkfs_ext4_path: None,
         driver_order: vec![DriverId::Firecracker],
         artifact_limits: ArtifactLimits::default(),

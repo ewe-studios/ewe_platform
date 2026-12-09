@@ -179,6 +179,7 @@ impl Harness {
             firecracker_net_path: None,
             krun_runner_path: None,
             libkrun_path: None,
+            libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
             // The fake spawner answers every program, so the path only has to
             // exist for the store's check. `/bin/sh` exists on every Unix host.
             mkfs_ext4_path: Some(PathBuf::from("/bin/sh")),

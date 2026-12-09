@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use foundation_connectrpc::shared::transport::Transport;
 use foundation_context::Ctx;
@@ -110,6 +111,10 @@ pub struct HostConfig {
     pub krun_runner_path: Option<PathBuf>,
     /// The path of the libkrun library.
     pub libkrun_path: Option<PathBuf>,
+    /// The deadline for all host programs in one libkrun probe.
+    ///
+    /// Default 30 seconds. A cold signed Apple Silicon runner can need 14 seconds to load.
+    pub libkrun_probe_timeout: Duration,
     /// The path of `mkfs.ext4` (feature 12). `None` searches the host.
     pub mkfs_ext4_path: Option<PathBuf>,
     /// The driver order. The default is Firecracker, libkrun and Docker.
@@ -118,6 +123,10 @@ pub struct HostConfig {
     pub artifact_limits: ArtifactLimits,
     /// The limits of the sandbox image store (feature 12).
     pub image_limits: crate::shared::limits::ImageLimits,
+}
+
+pub(crate) fn default_libkrun_probe_timeout() -> Duration {
+    Duration::from_secs(30)
 }
 
 impl Default for HostConfig {
@@ -130,6 +139,7 @@ impl Default for HostConfig {
             firecracker_net_path: None,
             krun_runner_path: None,
             libkrun_path: None,
+            libkrun_probe_timeout: default_libkrun_probe_timeout(),
             mkfs_ext4_path: None,
             driver_order: default_driver_order(),
             artifact_limits: ArtifactLimits::default(),

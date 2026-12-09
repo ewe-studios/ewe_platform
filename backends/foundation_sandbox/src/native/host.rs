@@ -847,6 +847,7 @@ impl HostConfig {
     /// | `firecracker_path` | `EWE_FIRECRACKER`; managed runtime; `firecracker` on `PATH` |
     /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/agent_sandbox` |
     /// | `libkrun_path` | `EWE_LIBKRUN`; none |
+    /// | `libkrun_probe_timeout` | `EWE_SANDBOX_LIBKRUN_PROBE_TIMEOUT_SECONDS`; 30 seconds |
     /// | `driver_order` | `EWE_SANDBOX_DRIVERS` (comma list); platform preference |
     #[must_use]
     pub fn discover(fs: &DynFs, env: impl Fn(&str) -> Option<String>, exe_dir: &Path) -> Self {
@@ -876,6 +877,12 @@ impl HostConfig {
             .map(PathBuf::from)
             .or_else(|| unified_host.filter(|_| cfg!(feature = "libkrun-runner")));
         let libkrun_path = env("EWE_LIBKRUN").map(PathBuf::from);
+        let libkrun_probe_timeout = env("EWE_SANDBOX_LIBKRUN_PROBE_TIMEOUT_SECONDS")
+            .and_then(|value| value.parse::<std::num::NonZeroU32>().ok())
+            .map_or_else(
+                crate::shared::host::default_libkrun_probe_timeout,
+                |seconds| std::time::Duration::from_secs(u64::from(seconds.get())),
+            );
         let mkfs_ext4_path = env("EWE_MKFS_EXT4")
             .map(PathBuf::from)
             .or_else(|| find_on_path(fs, &env, "mkfs.ext4"))
@@ -892,6 +899,7 @@ impl HostConfig {
             firecracker_net_path,
             krun_runner_path,
             libkrun_path,
+            libkrun_probe_timeout,
             mkfs_ext4_path,
             driver_order,
             artifact_limits: crate::shared::limits::ArtifactLimits::default(),

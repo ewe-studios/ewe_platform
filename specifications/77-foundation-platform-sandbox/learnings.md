@@ -2726,3 +2726,13 @@ The provider reported that it could not provide an instance and asked to try aga
 The current adapter reports the rejection as a process exit without an exit code.
 One startup recovered inside the retry budget. Two exhausted it.
 A single-guest run passed after a pause. The exact placement limit is unknown. [Issue #1774](https://github.com/ewe-studios/ewe_platform/issues/1774)
+
+## Distinguish a slow probe from missing block support
+
+The driver used a five-second remote procedure call deadline for every host check.
+A cold signed runner needed 13.194 seconds to load libkrun and answer its direct probe.
+The timer expired before the driver could read the block capability.
+A later direct probe confirmed that the block feature was available.
+The repair gives host startup its own deadline and preserves ordinary request deadlines.
+Only a completed library probe can report that the block feature is absent.
+[Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)

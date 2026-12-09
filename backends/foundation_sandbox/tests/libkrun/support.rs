@@ -90,6 +90,7 @@ pub fn host_config() -> HostConfig {
         firecracker_net_path: None,
         krun_runner_path: Some(PathBuf::from("/bin/agent_sandbox")),
         libkrun_path: None,
+        libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
         mkfs_ext4_path: None,
         driver_order: vec![DriverId::Libkrun],
         artifact_limits: ArtifactLimits::default(),

@@ -32,6 +32,7 @@ fn fake_store(directory: &support::TempDir, executable: Option<&str>) -> ImageSt
         firecracker_net_path: None,
         krun_runner_path: None,
         libkrun_path: None,
+        libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
         mkfs_ext4_path: executable.map(std::path::PathBuf::from),
         driver_order: Vec::new(),
         artifact_limits: ArtifactLimits::default(),

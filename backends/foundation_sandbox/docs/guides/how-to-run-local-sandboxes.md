@@ -18,6 +18,16 @@ Each command prints one report for each selected driver. A driver reports
 reports both drivers. The command returns status 1 if none of its selected
 drivers are usable. The checks require no sandbox cleanup.
 
+The libkrun host checks share a 30-second startup deadline.
+Set a longer deadline for a slow executable volume.
+
+```sh
+EWE_SANDBOX_LIBKRUN_PROBE_TIMEOUT_SECONDS=60 ewe_sandbox doctor --driver=libkrun
+```
+
+A timed-out library check reports block-device support as unknown.
+A completed probe can report if the library lacks block-device support.
+
 ## Docker on Linux
 
 Start Docker Engine and use an account that can reach it.

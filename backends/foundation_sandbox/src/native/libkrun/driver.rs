@@ -406,6 +406,10 @@ impl SandboxDriver for LibkrunDriver {
                     capabilities: capabilities(0, false),
                 };
             };
+            let started = ctx.clock().now();
+            let deadline = started
+                .checked_add(host.config.libkrun_probe_timeout)
+                .unwrap_or(started);
             let mut checks = Vec::new();
 
             let hypervisor = check_hypervisor(&ctx, &host, deadline).await;
@@ -453,11 +457,12 @@ impl SandboxDriver for LibkrunDriver {
             checks.push(HostCheck {
                 name: "blk".to_string(),
                 ok: blk,
-                message: if blk {
-                    "the library has block device support".to_string()
-                } else {
-                    "the library has no block device support: build libkrun with `BLK=1`"
-                        .to_string()
+                message: match &probe {
+                    Ok(found) if found.blk => "the library has block device support".to_string(),
+                    Ok(_) => "the library has no block device support: build libkrun with `BLK=1`"
+                        .to_string(),
+                    Err(_) => "block device support is unknown because the library probe failed"
+                        .to_string(),
                 },
             });
 

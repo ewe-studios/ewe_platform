@@ -465,6 +465,97 @@ fn probe_missing_runner() {
     assert!(!check.ok);
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_slow_probe_completes_within_the_host_startup_budget() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+
+    let _guard = serial();
+    let directory = DriverFiles::new();
+    let runner = directory.root().join("agent_sandbox");
+    std::fs::write(
+        &runner,
+        b"#!/bin/sh\n/bin/sleep 6\nprintf '%s\\n' '{\"library\":\"fake\",\"max_vcpus\":8,\"blk\":true}'\n",
+    )
+    .expect("write the slow probe command");
+    std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o700))
+        .expect("make the runner executable");
+
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::system(&ctx).expect("make the native environment"));
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the native host filesystem"),
+    );
+    ctx.store(SandboxHost::native(HostConfig {
+        state_dir: directory.root().join("state"),
+        krun_runner_path: Some(runner),
+        libkrun_probe_timeout: Duration::from_secs(20),
+        ..HostConfig::default()
+    }));
+
+    let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| check.name == "libkrun" && check.ok));
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| check.name == "blk" && check.ok));
+    assert!(report.capabilities.rootfs_ext4);
+}
+
+#[test]
+fn probe_timeout_leaves_block_capability_unknown() {
+    let _guard = serial();
+    let timeout = Duration::from_secs(2);
+    let (ctx, _clock) = sim_ctx(15, timeout);
+    let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    script_probe(&spawner, &fs);
+    fs.insert_file("/bin/unresponsive-runner", b"runner");
+    let mut config = host_config();
+    config.krun_runner_path = Some(PathBuf::from("/bin/unresponsive-runner"));
+    config.libkrun_probe_timeout = timeout;
+    install_host_with(&ctx, &fs, &spawner, Arc::new(FailingConnector), config);
+
+    let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
+    assert!(!report.usable);
+    assert!(!report.capabilities.rootfs_ext4);
+    assert!(report.checks.iter().any(|check| {
+        check.name == "libkrun" && !check.ok && check.message.contains("probe deadline")
+    }));
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| { check.name == "blk" && !check.ok && check.message.contains("is unknown") }));
+    let child = spawner.last_child().expect("the probe child");
+    assert_eq!(child.signals(), [libc::SIGKILL]);
+    assert!(!child.is_live());
+}
+
+#[test]
+fn completed_probe_can_report_that_block_support_is_absent() {
+    let _guard = serial();
+    let (ctx, _clock) = sim_ctx(16, Duration::from_secs(60));
+    let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    script_probe(&spawner, &fs);
+    install_host(&ctx, &fs, &spawner, Arc::new(FailingConnector));
+
+    let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| check.name == "libkrun" && check.ok));
+    assert!(report.checks.iter().any(|check| {
+        check.name == "blk" && !check.ok && check.message.contains("has no block device support")
+    }));
+}
+
 #[test]
 fn capabilities_are_the_section_4_4_values() {
     let caps: Capabilities = capabilities(8, false);
