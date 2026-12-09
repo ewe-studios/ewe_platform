@@ -10,7 +10,9 @@ pub mod foundation;
 pub mod generated_api;
 pub mod host;
 pub mod plan;
+mod prepared;
 pub mod wrangler;
+mod wrangler_output;
 
 use std::sync::Arc;
 
@@ -24,9 +26,10 @@ pub use host::{
 };
 pub use plan::{
     validate, validate_plans, Binding, ContainerDeployment, ContainerImage, DeploymentId,
-    DeploymentOutcome, DeploymentPlan, DeploymentStatus, DoMigration, Route, SecretRef,
-    SecretSource, WorkerDeployment,
+    DeploymentOutcome, DeploymentPlan, DeploymentStatus, DoMigration, Route, SandboxWorkerBuild,
+    SandboxWorkerImage, SecretRef, SecretSource, WorkerDeployment,
 };
+pub use prepared::{PreparedWorkerBundle, PreparedWorkerModule, WorkerModuleKind};
 pub use wrangler::WranglerCloudflareDeployer;
 
 /// One way to fail a deploy.
@@ -89,6 +92,16 @@ pub enum DeployError {
     RolloutTimeout {
         /// The deployment.
         deployment: String,
+    },
+    /// The Worker is live, but its container update failed.
+    #[display("Worker deployment {deployment} exists but container {container} could not update: {source}")]
+    PostPromotion {
+        /// The live deployment identifier.
+        deployment: DeploymentId,
+        /// The container application name.
+        container: String,
+        /// The failed container update.
+        source: Box<DeployError>,
     },
     /// A file or program call failed.
     #[display("I/O failed in {op}: {message}")]

@@ -25,11 +25,25 @@ pub mod firecracker_network;
 #[cfg(feature = "docker")]
 pub mod docker;
 
+/// Inspect the requirements for native virtualization drivers.
+#[cfg(feature = "control")]
+pub mod doctor;
+
+/// Provision a Cloudflare sandbox control plane.
+#[cfg(feature = "deploy-cloudflare")]
+pub mod deploy;
+
+#[cfg(any(feature = "artifacts", all(unix, feature = "control")))]
+mod publication;
+
 /// The real host file system behind `HostFs`.
 pub mod host;
 
+/// Select the local operator facilities supported by the host.
+pub mod operator;
+
 /// The tools for a local or remote execution host.
-#[cfg(feature = "installer")]
+#[cfg(feature = "installer-runtime")]
 pub mod install;
 
 /// The sandbox image store (feature 12). It starts `mkfs.ext4` and reads and
@@ -66,8 +80,19 @@ pub mod connect;
 #[cfg(feature = "control")]
 pub mod serve;
 
+/// Managed identity and client enrollment for native HTTPS.
+#[cfg(feature = "native-lan")]
+pub mod enrollment;
+
 /// The slave: the engine that serves `SlaveService` in the guest. It is a Linux
 /// program: process control, signals and the PID 1 duties have no meaning on
 /// another target.
 #[cfg(all(target_os = "linux", feature = "slave"))]
 pub mod slave;
+
+#[cfg(any(feature = "control", all(target_os = "linux", feature = "slave")))]
+mod rpc_auth;
+
+/// The named Linux host slave driver.
+#[cfg(all(target_os = "linux", feature = "control"))]
+pub mod host_slave;

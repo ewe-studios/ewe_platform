@@ -840,9 +840,9 @@ dependencies = [
 
 [[package]]
 name = "async-fs"
-version = "2.2.0"
+version = "2.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8034a681df4aed8b8edbd7fbe472401ecf009251c8b40556b304567052e294c5"
+checksum = "2f319ad0f5af5f8636ef319f7402fabb05ebb7aedcefe74dc62364280c24a7a6"
 dependencies = [
  "async-lock",
  "blocking",
@@ -6824,6 +6824,7 @@ dependencies = [
 name = "foundation_deployment_cloudflare"
 version = "0.2.5"
 dependencies = [
+ "async-fs",
  "chrono",
  "derive_more",
  "foundation_auth",
@@ -6879,9 +6880,12 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_netio",
+ "futures-lite",
  "js-sys",
+ "multer",
  "serde",
  "serde_json",
+ "toml 0.9.6",
  "tracing",
  "wasm-bindgen",
  "worker",
@@ -6944,6 +6948,8 @@ dependencies = [
 name = "foundation_deployment_gcp"
 version = "0.0.1"
 dependencies = [
+ "async-trait",
+ "buffa",
  "bytes",
  "flate2",
  "foundation_connectrpc",
@@ -6951,6 +6957,7 @@ dependencies = [
  "foundation_core",
  "foundation_db",
  "foundation_deployment",
+ "foundation_gcp_kms_types",
  "foundation_netio",
  "serde",
  "serde_json",
@@ -7083,16 +7090,25 @@ name = "foundation_gcp_kms"
 version = "0.0.2"
 dependencies = [
  "buffa",
- "buffa-build",
- "buffa-types",
  "foundation_auth",
  "foundation_compact",
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_deployment_gcp",
- "sha2 0.11.1",
+ "foundation_gcp_kms_types",
  "tempfile",
+]
+
+[[package]]
+name = "foundation_gcp_kms_types"
+version = "0.0.1"
+dependencies = [
+ "buffa",
+ "buffa-build",
+ "buffa-types",
+ "serde",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -7161,7 +7177,11 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac 0.13.0",
+ "serde",
+ "serde_json",
  "sha2 0.11.1",
+ "toml 0.9.6",
+ "url",
 ]
 
 [[package]]
@@ -7176,6 +7196,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_deployment_docker",
+ "foundation_infracore",
  "foundation_macros",
  "foundation_netio",
  "foundation_packager",
@@ -7561,6 +7582,7 @@ dependencies = [
  "foundation_deployment_docker",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_infracore",
  "foundation_installer",
  "foundation_nativeapis",
  "foundation_netio",
@@ -7568,6 +7590,8 @@ dependencies = [
  "futures",
  "futures-lite",
  "futures-util",
+ "libc",
+ "proptest",
  "prost 0.14.1",
  "prost-types",
  "rustls 0.23.40",
@@ -7577,6 +7601,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tracing-subscriber",
+ "url",
  "x509-parser 0.18.1",
  "zeroize",
 ]
@@ -7649,12 +7674,16 @@ dependencies = [
  "flate2",
  "foundation_api_common",
  "foundation_auth",
+ "foundation_cloudflare_zones",
  "foundation_codegentools",
  "foundation_compact",
  "foundation_connectrpc",
+ "foundation_connectrpc_auth",
  "foundation_context",
  "foundation_core",
+ "foundation_db",
  "foundation_deployment",
+ "foundation_deployment_cloudflare",
  "foundation_deployment_docker",
  "foundation_deployment_platform",
  "foundation_errstacks",
@@ -7664,16 +7693,21 @@ dependencies = [
  "foundation_netio",
  "foundation_reactor",
  "foundation_tasks",
+ "foundation_wireguard",
  "futures",
  "libc",
  "libloading 0.9.1",
  "proptest",
  "serde",
+ "serde-wasm-bindgen",
  "serde_json",
  "sha2 0.10.9",
  "tar",
+ "toml 0.9.6",
  "tracing",
+ "url",
  "worker",
+ "zeroize",
 ]
 
 [[package]]
@@ -8017,6 +8051,7 @@ dependencies = [
  "async-trait",
  "derive_more",
  "foundation_auth",
+ "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
  "foundation_core",
@@ -12304,6 +12339,23 @@ dependencies = [
  "serde",
  "thiserror 2.0.19",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "multer"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "83e87776546dc87511aa5ee218730c92b666d7264ab6ed41f9d215af9cd5224b"
+dependencies = [
+ "bytes",
+ "encoding_rs",
+ "futures-util",
+ "http 1.5.0",
+ "httparse",
+ "memchr",
+ "mime",
+ "spin",
+ "version_check",
 ]
 
 [[package]]
@@ -19303,6 +19355,7 @@ dependencies = [
  "clap",
  "font8x8",
  "foundation_browser",
+ "foundation_buildtools",
  "foundation_codegen",
  "foundation_compact",
  "foundation_connectrpc",

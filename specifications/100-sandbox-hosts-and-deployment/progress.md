@@ -1,0 +1,237 @@
+# Progress
+
+## Approval and assignment
+
+The owner approves implementation of all seven features on December 9, 2026.
+The assigned worker owns implementation, verification, and delivery on branch
+`spec/100-sandbox-hosts-and-deployment`.
+The draft pull request targets `docs/sandbox-operator-guide` (pull request #1617).
+
+## Delivery
+
+| Feature | State | First required evidence |
+| --- | --- | --- |
+| 01 Operator and target | In progress | Install the release and select the default or explicit driver. |
+| 02 Host registration | In progress | Pair a device and reconnect from a second network. |
+| 03 Named routing | In progress | Resolve a saved name and reject an ambiguous name. |
+| 04 Project deployment | In progress | Start a Python service and verify the selected guest kernel. |
+| 05 Cloud hosts | In progress | Deploy the native and Wrangler Worker examples and verify container isolation. |
+| 06 Presets | In progress | Deploy the agent service and receive a streamed response. |
+| 07 Address reporter | In progress | Report a change, retry a failure, and use both destinations. |
+
+Start with the operator and host registry, then add named routing.
+Continue with host planning, verified artifact transfer, cloud deployment, presets, and address reporting.
+Verify the end-to-end cases on the named hosts before recording runtime acceptance.
+
+## Operator name
+
+The updated installer verifies the published macOS Arm64 v0.0.8 archive and installs both executable names.
+Both commands report their own names in the installer help.
+The download-only option leaves runtime setup to the next command.
+Hosted package checks pass on all four targets. Named host driver selection awaits its runtime check.
+
+## Current implementation
+
+- The same release archive supplies both installed operator names.
+  [Package verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48161162766)
+- The host registry saves a verified identity and a credential reference.
+  The first native command registers an authenticated Cloudflare endpoint.
+  WireGuard enrollment and outside-network acceptance are pending.
+  The Linux and macOS tests move an existing peer to a new User Datagram Protocol (UDP) port.
+  A forged packet leaves the saved address unchanged. An authenticated keepalive can change it.
+  The corrected macOS fixture passes ten consecutive runs.
+  [Linux verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48182214759)
+  [WireGuard endpoint issue](https://github.com/ewe-studios/ewe_platform/issues/115)
+- A saved route holds the host identity and sandbox identifier.
+  The registry checks duplicate names and the route lookup checks the selected identity.
+  The operator uses these records for named create, execute, and stop requests.
+  The host resolves the selected driver's default root before it starts the sandbox.
+  The macOS tests check a registry restart, an ambiguous name, and the selected driver's default root.
+  The complete named command snapshot passes the hosted Linux checks.
+  The Unix listener tests preserve an existing file and a file that replaces its socket.
+  [Unix socket issue](https://github.com/ewe-studios/ewe_platform/issues/1692)
+  The first Linux diagnostic stops before tests because the Protocol Buffers compiler is absent.
+  The second diagnostic finds two candidate type errors. The local changes correct both errors.
+  The next retry mixes two versions of the host session type. The complete session snapshot passes.
+  [Named host and operator checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48178246833)
+- The Sandboxfile parser recognizes both pinned Worker build selectors.
+  The image manifest preserves the nonzero Transmission Control Protocol (TCP) ports that the recipe declares.
+  All 24 macOS recipe tests pass.
+  The hosted Linux recipe tests pass with the full operator feature set.
+  The same build lists every public command in the release package contract.
+  [Recipe and command verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48186231535)
+  The guest compatibility test checks the architecture, driver, and disk support before transfer.
+  Project planning, the single guest upload, and guest runtime acceptance are pending.
+- The portable reporter validates the manifest and checks the last acknowledged address.
+  Twelve local tests pass. They cover retry timing, restart, public addresses, and destination selection.
+  The secure gateway fixture checks a fragmented response and failure status.
+  The Cloudflare suite passes all 18 tests. It includes the portable reporter and the generated Domain Name System (DNS) types.
+  The destination rejects ambiguous records and verifies the address and proxy mode in the response.
+  The generated output check passes.
+  The standalone service passes all 21 address reporter tests on macOS.
+  It reads the manifest and uses a locked state file. The default replaces the manifest extension with `.state.toml`.
+  Run `sandbox-address-reporter --manifest <path>` with the following gateway fields in the manifest.
+
+  ```toml
+  [discovery]
+  source = "gateway-https"
+  family = "ipv4"
+  url = "https://gateway.example.net/address"
+  ```
+
+  The gateway returns one public address as plain text over Hypertext Transfer Protocol Secure (HTTPS).
+  The approved `router-wan` source and outside-network check remain pending.
+  [Cloudflare record issue](https://github.com/ewe-studios/ewe_platform/issues/1689)
+
+## Cloudflare Worker publication
+
+The Rust deployer uploads prepared modules to the selected Worker.
+The local network tests verify the first upload and the next version update.
+They check module names, formats, bytes, and the selected bindings.
+The two image choices keep the agent bindings and migration order.
+The sandbox-only plan names two classes and builds with the `entry` feature.
+The local runtime returns the expected JavaScript response and the WebAssembly result `42`.
+The Cloudflare crate passes all 52 tests.
+Each Worker upload gets a fresh multipart delimiter from the deployment context.
+The shared encoder and the direct Cloudflare upload checks pass on Linux.
+[Cloudflare upload checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48181372791)
+[Shared upload checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48182773697)
+The Rust adapter streams the Wrangler artifact and keeps each module name, format, and byte.
+Six local tests check the artifact reader, its limits, and the top-level route table.
+Strict Rust lint passes for these tests and the adapter.
+The generated sandbox-only project accepts the genuine artifact through `tasks deploy --wrangler-output`.
+The task finishes artifact validation before it looks up the deployment credential.
+The malformed artifact fails at the multipart boundary check. Both runs remove their staging directories.
+The `wrangler-config` task renders the same project plan for the built Worker module.
+Wrangler 4.168.0 reads the generated file. The deploy task accepts its artifact and reaches credential validation.
+Three product tests check the two image choices, migrations, and the configuration for a built module.
+All six existing image reference tests pass through the original library import path.
+[Wrangler route issue](https://github.com/ewe-studios/ewe_platform/issues/1691)
+[Wrangler update strategy issue](https://github.com/ewe-studios/ewe_platform/issues/1697)
+The live deployment and container isolation checks remain pending.
+
+## Cloudflare Worker crate boundaries
+
+The Worker keeps its existing export names while the sandbox and agent crates supply the class behavior.
+The combined Worker builds for WebAssembly.
+The sandbox-only release builds with locked dependencies and excludes the agent crate.
+The local runtime verifies index insertion, listing, and deletion.
+The legacy migration fixture verifies that a saved session can stream a reply after migration.
+The authenticated Worker entry rejects an invalid token and streams the authorized model reply.
+The separate sandbox-only Worker starts a Linux AMD64 Python container in Wrangler.
+It lists the container, receives the expected HTTP reply inside it, and streams the result through Exec.
+The Stop request ends that container.
+The index checks and claims a name during one guarded local storage operation.
+Two simultaneous requests produce one sandbox and one `already_exists` response.
+The index lists the original identifier. Its Python service answers before the test stops the container.
+
+## Native device invitation verification
+
+The local two-peer baseline completes a WireGuard handshake and exchanges data over an overlay socket.
+The two-peer enrollment test now verifies an invitation before it opens the sandbox transport.
+The invitation proof checks the device key, expiry, and the configured source address.
+The host consumes the invitation after its registration callback succeeds.
+The paired transport uses the device keys after enrollment.
+All three invitation tests pass on macOS.
+All four tunnel tests and the existing three-node mesh test pass.
+The reconnect test adds a second peer. It rejects an invalid datagram before it accepts the new port.
+
+The sandbox command still needs the invitation store, enrollment listener, and named WireGuard connector.
+The outside-network proof still needs the production enrollment path and a second client network.
+
+## Direct Dark Tower control-plane check
+
+The Mac uses the existing Secure Shell (SSH) helper and a private Unix socket forward.
+The released macOS operator passes its archive checksum check.
+Dark Tower starts a temporary control plane from the existing Linux executable.
+The control plane uses a separate state directory. Probe and List each return Hypertext Transfer Protocol (HTTP) status 200.
+
+The Mac creates Alpine Docker sandbox `66967d8e6e29`.
+The guest command prints `dark-tower-sandbox-proof` followed by one line feed.
+Stop requires a clean exit and returns success.
+The control plane lists no remaining sandboxes.
+The Docker daemon reports no container with the sandbox's identifier label.
+The server stops and removes its temporary directory.
+This check uses the private socket. Feature 02 still needs WireGuard enrollment and reconnect.
+
+## Authenticated local network connection
+
+The Dark Tower user service is `ewe-sandbox-control.service`.
+It runs the native control plane on `https://192.168.128.24:7070`.
+Its private credential and host identity remain available after restart.
+The service uses a certificate for the local area network (LAN) address.
+The test does not change firewall rules or the user service login policy.
+
+The Mac reaches the control plane directly over Hypertext Transfer Protocol Secure (HTTPS).
+The Mac refuses an unrelated certificate authority before it sends the request.
+The trusted connection returns status 401 for a missing or incorrect credential.
+The correct credential returns status 200 and the host reports Docker ready.
+
+The operator accepts `hosts add https`. It saves the certificate authority with the host address.
+It stores the token in a private file and records only the credential reference.
+The Linux candidate builds and the invalid trust test saves no host or credential.
+The Linux operator creates sandbox `0d45efbb2151` by name.
+A new client process verifies `dark-tower-native-lan` from the guest.
+The clean stop removes the container. The unauthenticated registry test leaves no host record.
+
+The first Linux build omits the sandbox guest-network connector.
+The corrected build includes that connector. The service upgrade preserves the host identity.
+The native Mac operator rejects an unrelated certificate authority and an incorrect token.
+Each attempt leaves no registered host and no credential file.
+The valid registration saves `dark-tower` in the Mac host registry.
+The Mac creates the named Docker sandbox `lan-proof-03426fd6` with identifier `dcd9d90ea3d1`.
+A separate Mac process uses the saved host trust and credential.
+The guest prints `dark-tower-native-lan` followed by one line feed.
+The clean stop succeeds. The control plane list excludes the stopped sandbox.
+Docker reports no container with the sandbox identifier.
+The Dark Tower service stays enabled, active, and available over the local network.
+
+Strict Clippy still reports existing operator profile warnings.
+[Operator profile lints](https://github.com/ewe-studios/ewe_platform/issues/1703)
+
+## Managed enrollment on the native network listener
+
+A Dark Tower candidate issues a signed invitation while it serves traffic.
+A fresh Linux client enrolls and reopens its saved identity through mutual Transport Layer Security (mTLS).
+It creates a Docker sandbox, receives the expected guest output, and confirms removal.
+The existing service still accepts the explicit server certificate and bearer token.
+The Linux managed test verifies the streaming lifecycle in five repeat runs.
+The Linux mutual authentication suite passes all 23 tests.
+A fresh server certificate passes strict OpenSSL verification from the Mac.
+The protected operation returns HTTP 401 without a client certificate.
+The managed service restarts with its earlier valid certificate. Its enrolled client reconnects.
+The Mac enrolls a fresh registry from one signed string.
+It rejects altered, expired, and reused invitations without saving a host or key.
+Separate client processes create, execute in, and stop Docker sandbox `615e4daa82a5`.
+The guest prints `dark-tower-managed-mtls` followed by one line feed.
+The upgraded client also registers with explicit server verification and a bearer token.
+Sandbox `3ab418b2bb2a` prints `dark-tower-explicit-bearer` followed by one line feed.
+Docker removes both containers. The Mac removes both test registries.
+The WireGuard route check remains open.
+
+## Default storage and the Docker runtime
+
+The Linux release-form operator installs its embedded guest below `$HOME/config/ewe_sandbox`.
+The operator starts Docker in clean homes with short and long paths.
+The client verifies `clean-home-docker` followed by one line feed and confirms Docker removes both containers.
+Neither home uses sandbox path overrides. The existing Dark Tower services stay active.
+
+The focused Linux suite passes 52 tests.
+A saved registry reopens its original host, route, and credential without copying data.
+The upgraded Mac command chooses `config/ewe_sandbox` in a clean home.
+In the existing home, it reopens `dark-tower` without a registry override.
+The original registry remains byte-for-byte identical.
+Use Mac build digest `bd9fece70aa2a386b9c5a12c7f8c6a93e114b81236bdbe5b3b0eed7244906e11` to identify these checks.
+
+The repository download script retrieves the published v0.0.8 package and sets the Bash path for both shell modes.
+The official v0.0.8 script installs `agent_sandbox` and leaves the shell profile unchanged.
+
+## Native listener arguments
+
+The Linux listener checks pass 14 tests for native connections.
+The command test accepts the new address, port, and driver flags and rejects conflicting arguments.
+A wildcard listener with a verified advertised endpoint accepts managed enrollment and protected requests.
+A host with several available addresses requires an explicit advertised endpoint.
+
+The separate Linux WireGuard route test times out on its named lookup after the direct path closes.
+[WireGuard named lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1708)

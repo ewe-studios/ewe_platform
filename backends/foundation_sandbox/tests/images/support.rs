@@ -120,6 +120,7 @@ pub fn manifest(arch: GuestArch) -> ImageManifest {
         workdir: Some("/srv".to_string()),
         user: None,
         kernel: None,
+        ports: Vec::new(),
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: "test".to_string(),

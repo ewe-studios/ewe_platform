@@ -66,6 +66,14 @@ impl NativeHost {
             )));
         }
 
+        if let NativeSecurity::IngressBearer { token } = &config.security {
+            if token.is_empty() || !token.expose().bytes().all(|byte| byte.is_ascii_graphic()) {
+                return Err(state_error(
+                    "ingress bearer token must contain visible ASCII",
+                ));
+            }
+        }
+
         let catalog = if let Some(catalog) = config.catalog.clone() {
             catalog
         } else {
@@ -95,12 +103,19 @@ impl NativeHost {
             config.registry.clone(),
             config.turns.clone(),
             vec!["connect".into(), "grpc".into(), "grpc-web".into()],
-            vec!["mtls".into()],
+            vec![match config.security {
+                NativeSecurity::IngressBearer { .. } => "shared-token",
+                _ => "mtls",
+            }
+            .into()],
             "native",
         ));
 
-        let keys = match config.security {
+        let keys = match &config.security {
             NativeSecurity::InsecurePlaintext => listener::HostKeys::Insecure,
+            NativeSecurity::IngressBearer { token } => {
+                listener::HostKeys::IngressBearer(token.clone())
+            }
             NativeSecurity::Mtls { .. } => {
                 let (
                     OperatorKeys {

@@ -1413,3 +1413,12 @@ After a restart, it treated a previous enrollment token as an unknown key.
 The host now also loads the previous public verification keys.
 An explicit operator key still sets the only signing authority.
 The [Linux regression](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) verifies both policies and expired credential rejection.
+
+## Feature 08 key redaction
+
+A remote key service can return raw request values in an error body.
+A size limit on that body does not redact the values.
+The key client keeps the response status and omits the response text.
+The fixed test key formatter prints only the key identifier.
+The hosted checks fail against the old code and pass against the repairs.
+[Key protection job](https://github.com/ewe-studios/ewe_platform/actions/runs/48108496341/job/147626698718)

@@ -111,6 +111,14 @@ pub fn bind_with_mode(
 /// Serves the slave service until the shutdown signal turns on.
 pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
     let mut router = Router::new();
+    if let Some(identity) = ctx.get::<super::SlaveIdentity>() {
+        let auth = crate::native::rpc_auth::BearerAuth::new(
+            identity.token.clone(),
+            SandboxLimits::default().max_error_message,
+        )
+        .with_slave_name(identity.name.clone());
+        router = router.with_global_interceptors(vec![Arc::new(auth)]);
+    }
     register_slave_service(&mut router, Arc::clone(slave));
     // A slave with the control role serves `SandboxService` on the same
     // listener (feature 11, invariant I4). Without `--control` the control
@@ -123,6 +131,18 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
         });
         let service = Arc::new(ControlService::new(provider, SandboxLimits::default()));
         register_sandbox_service(&mut router, service);
+    }
+    #[cfg(feature = "guest-services")]
+    let guest_services = ctx.get::<super::services::GuestServices>();
+    #[cfg(feature = "guest-services")]
+    if let Some(services) = &guest_services {
+        crate::shared::rpc::guest_services::register_guest_service_route(
+            &mut router,
+            Arc::new(super::service_route::ServiceRoute::new(
+                Arc::clone(services),
+                SandboxLimits::default(),
+            )),
+        );
     }
     let serve: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
 
@@ -138,6 +158,10 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
         procedure::FILE_WRITE_COMMIT,
         procedure::FILE_WRITE_ABORT,
         procedure::FILE_READ,
+        procedure::UNPACK_BEGIN,
+        procedure::UNPACK_CHUNK,
+        procedure::UNPACK_COMMIT,
+        procedure::UNPACK_ABORT,
         procedure::SHUTDOWN,
     ] {
         app.router.add_route_any(path, &serve);
@@ -158,8 +182,18 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
         control_procedure::FILE_WRITE_COMMIT,
         control_procedure::FILE_WRITE_ABORT,
         control_procedure::FILE_READ,
+        control_procedure::UNPACK_BEGIN,
+        control_procedure::UNPACK_CHUNK,
+        control_procedure::UNPACK_COMMIT,
+        control_procedure::UNPACK_ABORT,
     ] {
         app.router.add_route_any(path, &serve);
+    }
+
+    #[cfg(feature = "guest-services")]
+    if guest_services.is_some() {
+        app.router
+            .add_route_any(crate::shared::rpc::guest_services::procedure::FETCH, &serve);
     }
 
     let mut config = ServerConfig::defaults();

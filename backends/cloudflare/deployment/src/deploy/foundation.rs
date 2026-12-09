@@ -7,13 +7,16 @@ use std::path::Path;
 
 use foundation_context::Ctx;
 
-use crate::deploy::host::{require, CommandSpec};
+use crate::deploy::host::{require, CommandSpec, StagedWorker};
 use crate::deploy::plan::{
     validate, Binding, ContainerDeployment, ContainerImage, DeploymentId, DeploymentOutcome,
     DeploymentPlan, DeploymentStatus, DoMigration, WorkerDeployment,
 };
 
-use crate::deploy::{deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture};
+use crate::deploy::{
+    deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture,
+    PreparedWorkerBundle,
+};
 
 /// The primary deploy adapter.
 ///
@@ -30,50 +33,107 @@ impl FoundationCloudflareDeployer {
         Self
     }
 
+    /// Publish modules from a completed build with the approved deployment plan.
+    ///
+    /// Set `plan.worker.main` to the entry's upload name. Use verified bindings in `plan`.
+    ///
+    /// # Errors
+    /// Returns the first validation, host, upload, or activation error.
+    pub async fn deploy_prepared(
+        &self,
+        ctx: Ctx,
+        plan: DeploymentPlan,
+        bundle: PreparedWorkerBundle,
+    ) -> Result<DeploymentOutcome, DeployError> {
+        Self::deploy_steps(ctx, plan, Some(bundle)).await
+    }
+
     /// Steps 1 to 9 of feature 08, section 6.8.
     async fn deploy_steps(
         ctx: Ctx,
         plan: DeploymentPlan,
+        bundle: Option<PreparedWorkerBundle>,
     ) -> Result<DeploymentOutcome, DeployError> {
         // Step 1: validate the plan. Nothing reaches Cloudflare on a failure.
         validate(&plan)?;
+        if let Some(bundle) = &bundle {
+            bundle.validate(&plan.worker)?;
+        }
         let host = host_from(&ctx)?;
         let api = require(host.api.clone(), "api")?;
-        let images = require(host.images.clone(), "images")?;
-        let commands = require(host.commands.clone(), "commands")?;
-        let secrets = require(host.secrets.clone(), "secrets")?;
+        let secrets = if bundle.is_some() && plan.secrets.is_empty() {
+            None
+        } else {
+            Some(require(host.secrets.clone(), "secrets")?)
+        };
 
         // Step 2: build the Worker, or use the wasm module that the plan names.
-        build_worker(&*commands, &plan.worker).await?;
+        if bundle.is_none() {
+            if let Some(commands) = &host.commands {
+                build_worker(&**commands, &plan.worker).await?;
+            } else if !plan.worker.main.is_file() {
+                return Err(DeployError::Build {
+                    step: "worker module".to_string(),
+                    code: None,
+                    message: format!(
+                        "the Worker entry module {} is absent",
+                        plan.worker.main.display()
+                    ),
+                });
+            }
+        }
 
         // Step 3: build and push each container image.
         let mut container_tags = Vec::with_capacity(plan.containers.len());
         for container in &plan.containers {
-            let tag = container_tag(&plan.worker.name, container);
-            if let ContainerImage::Dockerfile(path) = &container.image {
-                images.build(path, &tag).await?;
-                images.push(&tag).await?;
-            }
+            let tag = match &container.image {
+                ContainerImage::Dockerfile(path) => {
+                    let images = require(host.images.clone(), "images")?;
+                    let tag = images.reference(&container_tag(&plan.worker.name, container));
+                    images.build(path, &tag).await?;
+                    images.push(&tag).await?;
+                    tag
+                }
+                ContainerImage::LocalImage(name) => {
+                    let images = require(host.images.clone(), "images")?;
+                    let tag = images.reference(&container_tag(&plan.worker.name, container));
+                    images.tag_local(name, &tag).await?;
+                    images.push(&tag).await?;
+                    tag
+                }
+                ContainerImage::Registry { tag, digest } => match digest {
+                    Some(digest) => format!("{tag}@{digest}"),
+                    None => tag.clone(),
+                },
+            };
             container_tags.push(tag);
         }
 
-        // Step 4: create or update the container application and its class.
-        for (container, tag) in plan.containers.iter().zip(&container_tags) {
-            api.ensure_container(&plan.worker.name, container, tag)
-                .await?;
+        // Upload credentials with the version so a script-wide secret write
+        // cannot change the live deployment.
+        let mut values = Vec::with_capacity(plan.secrets.len());
+        if let Some(secrets) = secrets {
+            for secret in &plan.secrets {
+                let value = secrets.get(&secret.name, &secret.source).await?;
+                values.push((secret.name.clone(), value));
+            }
         }
+        let version = match &bundle {
+            Some(bundle) => {
+                api.stage_prepared_worker(&ctx, &plan, bundle, &values)
+                    .await?
+            }
+            None => api.stage_worker_in(&ctx, &plan, &values).await?,
+        };
 
-        // Step 5: upload the new Worker version. It is not live yet.
-        let version = api
-            .upload_version(&plan.worker, &plan.bindings, &plan.migrations)
-            .await?;
-
-        // Step 6: set each secret on the new version. The value is never in the
-        // plan and never in a log.
-        for secret in &plan.secrets {
-            let value = secrets.get(&secret.name, &secret.source).await?;
-            api.put_secret(&plan.worker.name, &version, &secret.name, &value)
-                .await?;
+        // A first upload creates the namespace before the application can bind to it.
+        // On updates, keep the old guest image until the Worker promotion succeeds.
+        let update_after_promotion = matches!(version, StagedWorker::ExistingDeployment(_));
+        if !update_after_promotion {
+            for (container, tag) in plan.containers.iter().zip(&container_tags) {
+                api.ensure_container(&plan.worker.name, container, tag)
+                    .await?;
+            }
         }
 
         // Step 7: set the routes.
@@ -84,8 +144,20 @@ impl FoundationCloudflareDeployer {
         // Step 8: promote the version. This is the traffic switch. The first
         // route of the plan is the public address when the plan names one.
         let promotion = api
-            .promote(&plan.worker.name, &version, plan.routes.first())
+            .activate_worker(&plan.worker.name, version, plan.routes.first())
             .await?;
+
+        if update_after_promotion {
+            for (container, tag) in plan.containers.iter().zip(&container_tags) {
+                api.ensure_container(&plan.worker.name, container, tag)
+                    .await
+                    .map_err(|source| DeployError::PostPromotion {
+                        deployment: promotion.deployment_id.clone(),
+                        container: container.name.clone(),
+                        source: Box::new(source),
+                    })?;
+            }
+        }
 
         // Step 9: the outcome.
         Ok(DeploymentOutcome {
@@ -103,7 +175,7 @@ impl CloudflareDeployer for FoundationCloudflareDeployer {
         ctx: Ctx,
         plan: DeploymentPlan,
     ) -> DeployFuture<'_, Result<DeploymentOutcome, DeployError>> {
-        Box::pin(Self::deploy_steps(ctx, plan))
+        Box::pin(Self::deploy_steps(ctx, plan, None))
     }
 
     fn status(

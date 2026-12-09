@@ -366,6 +366,23 @@ impl SandboxDriver for LibkrunDriver {
         DriverId::Libkrun
     }
 
+    #[cfg(feature = "artifacts")]
+    fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
+        Box::pin(async move {
+            let host = SandboxHost::from_ctx(&ctx)?;
+            let store = crate::native::artifacts::ArtifactStore::new(
+                ctx,
+                Arc::clone(&host.fs),
+                host.config.cache_dir.clone(),
+            )
+            .with_limits(host.config.artifact_limits.clone());
+            store
+                .alpine_rootfs_dir(GuestArch::host())
+                .await
+                .map(RootFs::Directory)
+        })
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         Box::pin(async move {
             // One deadline for every host program: `probe` waits no longer than
@@ -506,7 +523,7 @@ impl SandboxDriver for LibkrunDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.config.state_dir.join(id.as_str());
+            let run_dir = host.run_root()?.join(id.as_str());
             if host.fs.exists(&run_dir) {
                 host.fs.remove_dir_all(&run_dir)?;
             }
@@ -604,10 +621,70 @@ fn resolve_root(
                 lock,
             ))
         }
-        RootFs::SquashfsImage(_) | RootFs::ContainerImage(_) | RootFs::Image(_) => {
-            Err(SandboxError::UnsupportedRootFs.into())
-        }
+        RootFs::HostDefault
+        | RootFs::SquashfsImage(_)
+        | RootFs::ContainerImage(_)
+        | RootFs::Image(_) => Err(SandboxError::UnsupportedRootFs.into()),
     }
+}
+
+fn resolve_kernel(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    source: Option<&crate::shared::spec::KernelSource>,
+) -> SandboxResult<Option<PathBuf>> {
+    use crate::shared::spec::{GuestArch, KernelSource};
+
+    let path = match source {
+        Some(KernelSource::Path(path)) => host.fs.canonicalize(path)?,
+        Some(KernelSource::Named(name)) => named_kernel(ctx, host, name)?,
+        None | Some(KernelSource::Default) => return Ok(None),
+    };
+    let header = host.fs.read(&path, 64)?;
+    let matches_format = match GuestArch::host() {
+        GuestArch::Aarch64 => header.get(56..60) == Some(b"ARM\x64"),
+        GuestArch::X86_64 => {
+            header.starts_with(b"\x7fELF\x02\x01") && header.get(18..20) == Some(&[62, 0])
+        }
+    };
+    if !matches_format {
+        return Err(SandboxError::InvalidSpec {
+            field: "kernel".to_string(),
+            reason: format!(
+                "{} is not a libkrun kernel for {}",
+                path.display(),
+                GuestArch::host().as_str()
+            ),
+        }
+        .into());
+    }
+    Ok(Some(path))
+}
+
+#[cfg(feature = "artifacts")]
+fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+    use crate::native::artifacts::{kernelfile::KernelDriver, ArtifactStore};
+    use crate::shared::spec::GuestArch;
+
+    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    store
+        .named_kernel(name, KernelDriver::Libkrun, GuestArch::host())?
+        .map(|(path, _)| path)
+        .ok_or_else(|| {
+            SandboxError::BinaryNotFound {
+                name: name.to_string(),
+            }
+            .into()
+        })
+}
+
+#[cfg(not(feature = "artifacts"))]
+fn named_kernel(_ctx: &Ctx, _host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+    Err(SandboxError::InvalidSpec {
+        field: "kernel".to_string(),
+        reason: format!("this build cannot resolve the named kernel {name}; give a file path"),
+    }
+    .into())
 }
 
 /// Resolves every file of one virtual machine and makes its run directory.
@@ -618,6 +695,7 @@ fn prepare_plan(
     log_level: u32,
 ) -> SandboxResult<KrunPlan> {
     let host = SandboxHost::from_ctx(ctx)?;
+    let kernel = resolve_kernel(ctx, &host, spec.kernel.as_ref())?;
     let (user_root, disks, root, lock) = resolve_root(&host, spec)?;
     let runner = resolve_program(
         &host,
@@ -629,7 +707,7 @@ fn prepare_plan(
         host.config.slave_path.as_deref(),
         "agent_sandbox guest",
     )?;
-    let run_dir = host.config.state_dir.join(id.as_str());
+    let run_dir = host.run_root()?.join(id.as_str());
     let boot_root = run_dir.join("root");
 
     let prepared = (|| -> SandboxResult<(KrunRunnerConfig, Vec<GuestMount>)> {
@@ -658,6 +736,7 @@ fn prepare_plan(
 
         let config = KrunRunnerConfig {
             libkrun_path: host.config.libkrun_path.clone(),
+            kernel,
             vcpus: spec.vcpus,
             memory_mib: spec.memory_mib,
             boot_root: boot_root.clone(),
@@ -1278,7 +1357,7 @@ fn probe_dir(ctx: &Ctx, host: &SandboxHost) -> Option<PathBuf> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.config.state_dir.join(format!("probe-{suffix}"));
+    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
     host.fs.create_dir_all(&dir, 0o700).ok()?;
     Some(dir)
 }

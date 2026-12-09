@@ -45,6 +45,8 @@ pub mod probe;
 #[cfg(feature = "control")]
 pub mod record;
 #[cfg(feature = "control")]
+pub mod run;
+#[cfg(feature = "control")]
 pub mod service;
 #[cfg(feature = "control")]
 pub mod slave_client;
@@ -190,6 +192,28 @@ pub struct SandboxInfo {
     pub manifest: Option<crate::shared::images::ImageManifest>,
 }
 
+impl SandboxInfo {
+    /// The sandbox name returned by the control plane.
+    ///
+    /// # Errors
+    /// Returns an error when a recorded name is invalid.
+    pub fn name(&self) -> SandboxResult<Option<crate::shared::ids::SlaveName>> {
+        use crate::shared::spec::{HOST_SLAVE_NAME_LABEL, SANDBOX_NAME_LABEL};
+
+        let name = self
+            .labels
+            .get(SANDBOX_NAME_LABEL)
+            .or_else(|| self.labels.get(HOST_SLAVE_NAME_LABEL));
+        match name {
+            Some(name) => name.parse().map(Some).map_err(Into::into),
+            None if self.driver == DriverId::Host => {
+                Ok(self.slave.as_ref().and_then(|slave| slave.name.clone()))
+            }
+            None => Ok(None),
+        }
+    }
+}
+
 /// How a sandbox ended.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExitReport {
@@ -245,6 +269,25 @@ pub trait SandboxProvider: Send + Sync + 'static {
 
     /// Finds a live sandbox.
     fn get(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>>;
+
+    /// Find a sandbox with this exact name on the selected control plane.
+    #[cfg(feature = "control")]
+    fn get_by_name(
+        &self,
+        name: crate::shared::ids::SlaveName,
+    ) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
+        send_box(async move {
+            for info in self.list().await? {
+                if info.name()?.as_ref() == Some(&name) {
+                    return self.get(info.id.parse()?).await;
+                }
+            }
+            Err(crate::shared::error::SandboxError::NotFound {
+                what: format!("sandbox {name}"),
+            }
+            .into())
+        })
+    }
 
     /// Lists every live sandbox.
     fn list(&self) -> BoxFuture<'_, SandboxResult<Vec<SandboxInfo>>>;

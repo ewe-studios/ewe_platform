@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Build the sandbox programs, a new guest image, and the guest kernel.
+# Build a new guest image and kernel using a released or source-built command.
 set -euo pipefail
 
 demo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd -- "$demo_dir/../.." && pwd)
 source "$demo_dir/demo.conf"
+source_build=false
+if [[ ${1:-} == --source ]]; then
+    source_build=true
+    shift
+fi
 if [[ $# -ne 1 || $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
-    echo "Usage on x86-64 Linux: $0 ARTIFACT_DIRECTORY" >&2
+    echo "Usage on x86-64 Linux: $0 [--source] ARTIFACT_DIRECTORY" >&2
     exit 2
 fi
 mkdir -p -- "$1"
@@ -16,7 +21,7 @@ if [[ -n $(find "$out" -mindepth 1 -maxdepth 1 -print -quit) ]]; then
     exit 2
 fi
 
-work=$(mktemp -d /tmp/ewe-fc-build.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/ewe-fc-build.XXXXXX")
 cleanup() {
     local status=$?
     trap - EXIT
@@ -27,21 +32,31 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cd -- "$repo"
-rustup target add x86_64-unknown-linux-musl
-cargo build --locked -p foundation_sandbox --profile uat --features "cli images installer" --bin agent_sandbox
-RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-    cargo build --locked -p foundation_sandbox --profile agent \
-    --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent_sandbox
-cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-install -m 0755 "$cargo_target/uat/agent_sandbox" "$out/agent_sandbox"
-install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent_sandbox" "$out/agent_sandbox-x86_64"
+programs=(agent_sandbox)
+if "$source_build"; then
+    cd -- "$repo"
+    rustup target add x86_64-unknown-linux-musl
+    cargo build --locked -p foundation_sandbox --profile uat --features "cli images installer" --bin agent_sandbox
+    RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+        cargo build --locked -p foundation_sandbox --profile agent \
+        --target x86_64-unknown-linux-musl --no-default-features --features "cli slave" --bin agent_sandbox
+    cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+    install -m 0755 "$cargo_target/uat/agent_sandbox" "$out/agent_sandbox"
+    install -m 0755 "$cargo_target/x86_64-unknown-linux-musl/agent/agent_sandbox" "$out/agent_sandbox-x86_64"
 
-file "$out/agent_sandbox-x86_64"
-program_headers=$(readelf -l "$out/agent_sandbox-x86_64")
-if [[ "$program_headers" == *INTERP* ]]; then
-    printf 'The guest program must be a static Linux executable.\n' >&2
-    exit 1
+    file "$out/agent_sandbox-x86_64"
+    program_headers=$(readelf -l "$out/agent_sandbox-x86_64")
+    if [[ "$program_headers" == *INTERP* ]]; then
+        printf 'The guest program must be a static Linux executable.\n' >&2
+        exit 1
+    fi
+    programs+=(agent_sandbox-x86_64)
+else
+    if ! cli=$(command -v agent_sandbox); then
+        printf 'Install the release first with scripts/sandbox/install-release.sh, then add its bin directory to PATH.\n' >&2
+        exit 1
+    fi
+    install -m 0755 -- "$cli" "$out/agent_sandbox"
 fi
 
 build_guest_artifacts() {
@@ -76,22 +91,42 @@ build_guest_artifacts() {
     debugfs -R 'cat /opt/firecracker-demo/server.py' "$out/rootfs.ext4" | cmp - "$demo_dir/server.py"
     printf 'The ext4 image contains the Python binary, certificate bundle, and service source.\n'
 
-    "$demo_dir/kernel/build.sh" "$out"
+    if [[ ${EWE_DEMO_NAMED_KERNEL:-0} == 1 ]]; then
+        bash "$demo_dir/kernel/build-named.sh" "$out/agent_sandbox" "$out/cache" "$work/kernel-recipe"
+        base_store="$out/cache/images/store/$image_key"
+        mkdir -p -- "$base_store"
+        mv -- "$out/rootfs.ext4" "$base_store/rootfs.ext4"
+        sudo cp -- "$cache/images/store/$image_key/manifest.json" "$base_store/manifest.json"
+        sudo chown "$(id -u):$(id -g)" "$base_store/manifest.json"
+        printf '%s\n' "$image_key" > "$out/named-base-key"
+    else
+        "$demo_dir/kernel/build.sh" "$out"
+    fi
 }
 
 if [[ -n "${EWE_DEMO_REUSE_GUESTS:-}" ]]; then
     prior=$(cd -- "$EWE_DEMO_REUSE_GUESTS" && pwd)
     (cd -- "$prior" && sha256sum --strict --check SHA256SUMS)
-    for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do
-        cp --sparse=always -- "$prior/$file" "$out/$file"
-    done
-    printf 'Reused the verified guest image and kernel. The host and guest programs are new.\n'
+    if [[ -f "$prior/named-base-key" ]]; then
+        cp -R --sparse=always -- "$prior/cache" "$out/cache"
+        cp -- "$prior/named-base-key" "$out/named-base-key"
+    else
+        for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do
+            cp --sparse=always -- "$prior/$file" "$out/$file"
+        done
+    fi
+    printf 'Reused the verified guest image and kernel. The current host command will use those files.\n'
 else
     build_guest_artifacts
 fi
 
 (
     cd -- "$out"
-    sha256sum agent_sandbox agent_sandbox-x86_64 rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
+    if [[ -f named-base-key ]]; then
+        sha256sum "${programs[@]}" named-base-key > SHA256SUMS
+        find cache -type f -print0 | sort -z | xargs -0 sha256sum >> SHA256SUMS
+    else
+        sha256sum "${programs[@]}" rootfs.ext4 vmlinux kernel-release kernel-provenance.txt > SHA256SUMS
+    fi
     sha256sum --strict --check SHA256SUMS
 )

@@ -60,6 +60,8 @@ pub struct ServeManifest {
     pub kek_file: Option<PathBuf>,
     /// The policy that controls access to the service.
     pub token_policy: TokenPolicy,
+    /// Name of the secret for a service behind authenticated ingress.
+    pub ingress_token_secret: Option<String>,
     /// The model to serve.
     pub model: ServeModel,
 }
@@ -74,6 +76,8 @@ pub enum TokenPolicy {
     SignedAccess,
     /// Plain Hypertext Transfer Protocol on a loopback address.
     LoopbackPlaintext,
+    /// A bearer token on HTTP/2 behind an ingress that terminates TLS.
+    IngressBearer,
 }
 
 /// The source of the model.
@@ -152,6 +156,25 @@ impl ServeManifest {
                 accept_access_secrets: true,
             },
             TokenPolicy::LoopbackPlaintext => NativeSecurity::InsecurePlaintext,
+            TokenPolicy::IngressBearer => {
+                let name = self.ingress_token_secret.as_deref().ok_or_else(|| {
+                    crate::error::AgentRpcError::Config(
+                        "ingress_bearer requires ingress_token_secret".into(),
+                    )
+                })?;
+                let value = read_secret(name)
+                    .filter(|value| {
+                        !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_graphic())
+                    })
+                    .ok_or_else(|| {
+                        crate::error::AgentRpcError::Config(
+                            "ingress bearer token must contain visible ASCII".into(),
+                        )
+                    })?;
+                NativeSecurity::IngressBearer {
+                    token: foundation_auth::Secret::new(value),
+                }
+            }
         };
         let mut config = NativeHostConfig {
             bind: self.bind,

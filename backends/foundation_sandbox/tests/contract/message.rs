@@ -160,6 +160,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
     roundtrip(&DriverId::CloudflareContainer);
     roundtrip(&DriverId::CloudflareDo);
     roundtrip(&RootMode::ReadOnly);
+    roundtrip(&RootFs::HostDefault);
     roundtrip(&NetworkMode::Host);
     roundtrip(&FsType::Squashfs);
     roundtrip(&GuestArch::Aarch64);
@@ -231,6 +232,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
 
     // Slave-side messages.
     roundtrip(&SlaveInfo {
+        name: None,
         slave_version: text.to_string(),
         arch: "x86_64".to_string(),
         kernel: text.to_string(),
@@ -365,6 +367,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
         created_unix_ms: number,
         expires_at_unix_ms: Some(number),
         slave: Some(SlaveInfo {
+            name: None,
             slave_version: text.to_string(),
             arch: "x86_64".to_string(),
             kernel: text.to_string(),
@@ -399,6 +402,8 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
     roundtrip(&CreateEvent::Created(info.clone()));
     roundtrip(&ProbeResponse {
         reports: vec![host_report()],
+        host_identity: Some(foundation_sandbox::host_client::HostIdentity::new([42; 32])),
+        guest_arch: Some(GuestArch::Aarch64),
     });
     roundtrip(&ListResponse {
         sandboxes: vec![info],

@@ -24,10 +24,8 @@ use foundation_ui_wire::{ErrorCode, MountSurface};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
-    use foundation_ui_runtime::view::{place, PlacementKind, Target};
-}
+#[cfg(ewe_action_host)]
+use foundation_ui_runtime::view::{place, PlacementKind, Target};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Filter {
@@ -70,56 +68,23 @@ struct CommitServices {
     writer: Option<mutations::Writer>,
 }
 
-struct HostRole<const ENABLED: bool>;
-
-trait HostCache {
-    type State: Clone + Default;
-
-    fn filter(state: &Self::State) -> Filter;
-    fn install(ctx: &Ctx);
+#[derive(Clone, Default)]
+struct ClientState {
+    filter: Filter,
+    #[cfg(ewe_action_host)]
+    query: String,
+    #[cfg(ewe_action_host)]
+    search_rows: Option<Vec<Todo>>,
+    #[cfg(ewe_action_host)]
+    correcting: Option<String>,
+    #[cfg(ewe_action_host)]
+    deferred: std::collections::BTreeMap<u64, RecordChange>,
 }
-
-impl HostCache for HostRole<false> {
-    type State = ();
-
-    fn filter((): &Self::State) -> Filter {
-        Filter::All
-    }
-
-    fn install(_: &Ctx) {}
-}
-
-foundation_ui_runtime::__ewe_action_host! {
-    @items
-    #[derive(Clone, Default)]
-    struct ClientState {
-        filter: Filter,
-        query: String,
-        search_rows: Option<Vec<Todo>>,
-        correcting: Option<String>,
-        deferred: std::collections::BTreeMap<u64, RecordChange>,
-    }
-
-    impl HostCache for HostRole<true> {
-        type State = ClientState;
-
-        fn filter(state: &Self::State) -> Filter {
-            state.filter.clone()
-        }
-
-        fn install(ctx: &Ctx) {
-            pending::install(ctx);
-            countdown::install_host(ctx);
-        }
-    }
-}
-
-type ActiveRole = HostRole<{ foundation_ui_runtime::__ewe_action_host!(@enabled) }>;
 
 #[derive(Clone, Default)]
 struct StoreState {
     items: Vec<Todo>,
-    client: <ActiveRole as HostCache>::State,
+    client: ClientState,
     position: u64,
     pending: std::collections::BTreeMap<String, Pending>,
     add_dialog: bool,
@@ -150,7 +115,7 @@ impl StoreState {
     fn snapshot(&self) -> TodoApp {
         TodoApp {
             items: self.items.clone(),
-            filter: ActiveRole::filter(&self.client),
+            filter: self.client.filter.clone(),
             add_dialog: self.add_dialog,
             delete_target: self.delete_target,
             draft: self.draft.clone(),
@@ -370,19 +335,17 @@ pub(crate) fn page_tree(state: &TodoApp, surface: MountSurface) -> Html {
     </Stack> }
 }
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
-    fn replace(ctx: &Context, name: &str, tree: Html) -> ActionResult {
-        place(
-            ctx,
-            ctx.receiver(),
-            PlacementKind::Swap,
-            Target::from(name),
-            None,
-            Some(tree),
-            None::<&()>,
-        )
-    }
+#[cfg(ewe_action_host)]
+fn replace(ctx: &Context, name: &str, tree: Html) -> ActionResult {
+    place(
+        ctx,
+        ctx.receiver(),
+        PlacementKind::Swap,
+        Target::from(name),
+        None,
+        Some(tree),
+        None::<&()>,
+    )
 }
 
 pub(crate) fn open_count(count: usize) -> Html {
@@ -423,32 +386,30 @@ async fn refresh_count(ctx: &Context, _event: Interaction<()>) -> ActionResult {
     )
 }
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
-    fn dialog(ctx: &Context, state: &TodoApp) -> ActionResult {
-        let cancel = html! {<CancelButton on:tap={close_dialog}>Cancel</CancelButton>};
-        let confirmation = state.delete_target.map(|id| {
-            html! {
-                <ConfirmationDialog>
-                    <SheetTitle>Delete this todo?</SheetTitle>
-                    <DestructiveButton value={id.to_string()} on:tap={submit_delete}>Confirm</DestructiveButton>
-                    {cancel.clone()}
-                </ConfirmationDialog>
-            }
-        });
-        let tree = html! { <Stack id="dialog">
-            <Either condition={state.add_dialog}>
-                <Left>{confirmation}</Left>
-                <Right><Modal a11y_label="New todo"><BottomSheet>
-                    <SheetTitle>New todo</SheetTitle>
-                    <TextInput placeholder="Todo title" a11y_label="Todo title" value={state.draft.as_str()} on:change={edit_draft} on:submit={submit_todo}/>
-                    {cancel.clone()}
-                    <SubmitButton>Add</SubmitButton>
-                </BottomSheet></Modal></Right>
-            </Either>
-        </Stack> };
-        replace(ctx, "#dialog", tree)
-    }
+#[cfg(ewe_action_host)]
+fn dialog(ctx: &Context, state: &TodoApp) -> ActionResult {
+    let cancel = html! {<CancelButton on:tap={close_dialog}>Cancel</CancelButton>};
+    let confirmation = state.delete_target.map(|id| {
+        html! {
+            <ConfirmationDialog>
+                <SheetTitle>Delete this todo?</SheetTitle>
+                <DestructiveButton value={id.to_string()} on:tap={submit_delete}>Confirm</DestructiveButton>
+                {cancel.clone()}
+            </ConfirmationDialog>
+        }
+    });
+    let tree = html! { <Stack id="dialog">
+        <Either condition={state.add_dialog}>
+            <Left>{confirmation}</Left>
+            <Right><Modal a11y_label="New todo"><BottomSheet>
+                <SheetTitle>New todo</SheetTitle>
+                <TextInput placeholder="Todo title" a11y_label="Todo title" value={state.draft.as_str()} on:change={edit_draft} on:submit={submit_todo}/>
+                {cancel.clone()}
+                <SubmitButton>Add</SubmitButton>
+            </BottomSheet></Modal></Right>
+        </Either>
+    </Stack> };
+    replace(ctx, "#dialog", tree)
 }
 
 #[action(host)]
@@ -553,27 +514,25 @@ async fn search_todos(ctx: &Context, event: Interaction<()>) -> ActionResult {
     cache.render_rows(ctx)
 }
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
-    impl StoreState {
-        fn select_search(&mut self) {
-            let query = self.client.query.trim().to_lowercase();
-            self.client.search_rows = (!query.is_empty()).then(|| {
-                self.items
-                    .iter()
-                    .filter(|item| item.text.to_lowercase().contains(&query))
-                    .cloned()
-                    .collect()
-            });
+#[cfg(ewe_action_host)]
+impl StoreState {
+    fn select_search(&mut self) {
+        let query = self.client.query.trim().to_lowercase();
+        self.client.search_rows = (!query.is_empty()).then(|| {
+            self.items
+                .iter()
+                .filter(|item| item.text.to_lowercase().contains(&query))
+                .cloned()
+                .collect()
+        });
+    }
+    fn render_rows(&self, ctx: &Context) -> ActionResult {
+        let mut state = self.snapshot();
+        if let Some(rows) = &self.client.search_rows {
+            state.items.clone_from(rows);
         }
-        fn render_rows(&self, ctx: &Context) -> ActionResult {
-            let mut state = self.snapshot();
-            if let Some(rows) = &self.client.search_rows {
-                state.items.clone_from(rows);
-            }
-            let query = self.client.query.trim().to_lowercase();
-            replace(ctx, "#todo-list", list(&state, &query))
-        }
+        let query = self.client.query.trim().to_lowercase();
+        replace(ctx, "#todo-list", list(&state, &query))
     }
 }
 
@@ -633,42 +592,40 @@ impl StoreState {
     }
 }
 
-foundation_ui_runtime::__ewe_action_host! {
-    @items
-    impl StoreState {
-        fn ingest(&mut self, delivery: TodoDelivery) -> bool {
-            let before = self.position;
-            let snapshot = match delivery {
-                TodoDelivery::Retired { id } => return self.retired_ids.insert(id),
-                TodoDelivery::Snapshot {
-                    position,
-                    items,
-                    retired_ids,
-                } if position >= self.position => {
-                    self.retired_ids.extend(retired_ids);
-                    self.items = items;
-                    self.position = position;
-                    self.client.deferred.retain(|seq, _| *seq > position);
-                    true
-                }
-                TodoDelivery::Committed { position, change } if position > self.position => {
-                    self.client.deferred.entry(position).or_insert(change);
-                    false
-                }
-                _ => return false,
-            };
-            while let Some(next) = self.position.checked_add(1) {
-                let Some(change) = self.client.deferred.remove(&next) else {
-                    break;
-                };
-                if let RecordChange::Remove(id) = &change {
-                    self.removed.insert(*id, next);
-                }
-                self.apply_change(&change);
-                self.position = next;
+#[cfg(ewe_action_host)]
+impl StoreState {
+    fn ingest(&mut self, delivery: TodoDelivery) -> bool {
+        let before = self.position;
+        let snapshot = match delivery {
+            TodoDelivery::Retired { id } => return self.retired_ids.insert(id),
+            TodoDelivery::Snapshot {
+                position,
+                items,
+                retired_ids,
+            } if position >= self.position => {
+                self.retired_ids.extend(retired_ids);
+                self.items = items;
+                self.position = position;
+                self.client.deferred.retain(|seq, _| *seq > position);
+                true
             }
-            snapshot || self.position != before
+            TodoDelivery::Committed { position, change } if position > self.position => {
+                self.client.deferred.entry(position).or_insert(change);
+                false
+            }
+            _ => return false,
+        };
+        while let Some(next) = self.position.checked_add(1) {
+            let Some(change) = self.client.deferred.remove(&next) else {
+                break;
+            };
+            if let RecordChange::Remove(id) = &change {
+                self.removed.insert(*id, next);
+            }
+            self.apply_change(&change);
+            self.position = next;
         }
+        snapshot || self.position != before
     }
 }
 
@@ -773,7 +730,10 @@ async fn initialize_todos(ctx: &Context, _event: Interaction<()>) -> ActionResul
 /// Install the local display cache.
 pub fn install_cache(ctx: &Ctx) {
     ctx.store(TodoStore::default());
-    ActiveRole::install(ctx);
+    #[cfg(ewe_action_host)]
+    pending::install(ctx);
+    #[cfg(ewe_action_host)]
+    countdown::install_host(ctx);
 }
 
 fn action_registry(

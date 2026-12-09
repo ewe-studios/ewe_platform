@@ -45,6 +45,7 @@ pub enum Call {
     Remove(String, bool),
     /// `POST /containers/{id}/wait`.
     Wait(String),
+    WaitRemoved(String),
     /// `GET /containers/{id}/json`.
     Inspect(String),
     /// `PUT /containers/{id}/archive`.
@@ -88,6 +89,7 @@ pub enum Op {
     Logs,
     Kill,
     Wait,
+    WaitRemoved,
     Stop,
     Remove,
     List,
@@ -430,6 +432,22 @@ impl DockerApi for FakeDockerApi {
                     message: format!("no such container: {id}"),
                 }),
             }
+        })
+    }
+
+    fn wait_removed<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<(), DockerError>> {
+        self.record(Call::WaitRemoved(id.to_string()));
+        Box::pin(async move {
+            if let Some(error) = self.failure(Op::WaitRemoved) {
+                return Err(error);
+            }
+            if let Some((name, _)) = self.find(id) {
+                self.with(|state| {
+                    state.names.retain(|_, value| value != &name);
+                    state.containers.remove(&name);
+                });
+            }
+            Ok(())
         })
     }
 

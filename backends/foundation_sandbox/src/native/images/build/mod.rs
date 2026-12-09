@@ -27,6 +27,9 @@ pub struct BuildMetadata {
     pub cmd: Option<Vec<String>>,
     /// The kernel name of feature 03's manifest.
     pub kernel: Option<String>,
+    /// The service ports that the recipe declares.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<std::num::NonZeroU16>,
 }
 
 impl BuildMetadata {

@@ -78,6 +78,7 @@ macro_rules! __ewe_action_server {
 macro_rules! __ewe_action_host {
     (@enabled) => { true };
     (@items $($item:item)*) => { $($item)* };
+    (@not_items $($item:item)*) => {};
 }
 
 #[cfg(not(ewe_action_host))]
@@ -88,6 +89,7 @@ macro_rules! __ewe_action_host {
         false
     };
     (@items $($item:item)*) => {};
+    (@not_items $($item:item)*) => { $($item)* };
 }
 
 #[doc(hidden)]
@@ -95,4 +97,60 @@ macro_rules! __ewe_action_host {
 macro_rules! __ewe_action_all {
     (@enabled) => { true };
     (@items $($item:item)*) => { $($item)* };
+}
+
+/// Keep the items in browser and mobile builds.
+#[macro_export]
+macro_rules! host {
+    ($($item:item)*) => {
+        $crate::__ewe_action_host! { @items $($item)* }
+    };
+}
+
+/// Keep the items in builds that are not hosts.
+#[macro_export]
+macro_rules! not_host {
+    ($($item:item)*) => {
+        $crate::__ewe_action_host! { @not_items $($item)* }
+    };
+}
+
+/// Keep the items in server builds.
+#[macro_export]
+macro_rules! server {
+    ($($item:item)*) => {
+        $crate::__ewe_action_server! { @items $($item)* }
+    };
+}
+
+/// Keep the items in browser builds.
+#[macro_export]
+macro_rules! browser {
+    ($($item:item)*) => {
+        $crate::__ewe_action_browser! { @items $($item)* }
+    };
+}
+
+/// Keep the items in mobile builds.
+#[macro_export]
+macro_rules! mobile {
+    ($($item:item)*) => {
+        $crate::__ewe_action_mobile! { @items $($item)* }
+    };
+}
+
+/// Return `true` on a host build.
+#[macro_export]
+macro_rules! host_enabled {
+    () => {
+        $crate::__ewe_action_host! { @enabled }
+    };
+}
+
+/// Return `true` on a server build.
+#[macro_export]
+macro_rules! server_enabled {
+    () => {
+        $crate::__ewe_action_server! { @enabled }
+    };
 }

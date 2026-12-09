@@ -327,6 +327,7 @@ struct DecodedBodyIterator {
     decoder: Mutex<BoundedDecoder<BodySource>>,
     batch_size: usize,
     finished: bool,
+    decoded_eof: bool,
 }
 
 impl DecodedBodyIterator {
@@ -335,6 +336,7 @@ impl DecodedBodyIterator {
             decoder: Mutex::new(decoder),
             batch_size: batch_size.max(1),
             finished: false,
+            decoded_eof: false,
         }
     }
 }
@@ -363,19 +365,38 @@ impl Iterator for DecodedBodyIterator {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
-        match decoder.read(&mut buf) {
-            Ok(0) => {
-                self.finished = true;
-                None
+        if !self.decoded_eof {
+            match decoder.read(&mut buf) {
+                Ok(0) => self.decoded_eof = true,
+                Ok(n) => {
+                    buf.truncate(n);
+                    return Some(Ok(Data::Bytes(buf)));
+                }
+                Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                    return Some(Ok(Data::Retry));
+                }
+                Err(err) => {
+                    self.finished = true;
+                    return Some(Err(map_read_error(&err)));
+                }
             }
-            Ok(n) => {
-                buf.truncate(n);
-                Some(Ok(Data::Bytes(buf)))
-            }
-            Err(err) if err.kind() == io::ErrorKind::WouldBlock => Some(Ok(Data::Retry)),
-            Err(err) => {
-                self.finished = true;
-                Some(Err(map_read_error(&err)))
+        }
+        // A coding can end before the transfer ends. Consume its final HTTP
+        // chunk and trailers before the exchange can reuse the connection.
+        loop {
+            match decoder.inner.source_mut().read(&mut buf) {
+                Ok(0) => {
+                    self.finished = true;
+                    return None;
+                }
+                Ok(_) => {}
+                Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                    return Some(Ok(Data::Retry));
+                }
+                Err(err) => {
+                    self.finished = true;
+                    return Some(Err(map_read_error(&err)));
+                }
             }
         }
     }

@@ -29,6 +29,21 @@ use crate::shared::unpack::{UnpackOptions, UNPACK_LIMIT_MESSAGE};
 
 use super::{slave_error, sys};
 
+fn parse_child_outcome(output: std::io::Result<Vec<u8>>) -> SandboxResult<ChildOutcome> {
+    let bytes = output.map_err(|error| SandboxError::Io {
+        op: "read the unpack result".to_string(),
+        message: error.to_string(),
+    })?;
+    let text = String::from_utf8_lossy(&bytes);
+    serde_json::from_str(text.trim()).map_err(|error| {
+        SandboxError::Io {
+            op: "parse the unpack result".to_string(),
+            message: format!("{}: {error}", text.trim()),
+        }
+        .into()
+    })
+}
+
 /// The first argument of the unpack child process.
 pub const UNPACK_CHILD_FLAG: &str = "--unpack-child";
 
@@ -160,7 +175,7 @@ impl UnpackSessions {
             stages.insert(upload_id.clone(), stage);
         }
         #[cfg(not(feature = "testing"))]
-        let _ = (upload_id, stage);
+        let _ = (self, upload_id, stage);
     }
 
     /// Forgets the stage of an ended commit.
@@ -174,7 +189,7 @@ impl UnpackSessions {
             stages.remove(upload_id);
         }
         #[cfg(not(feature = "testing"))]
-        let _ = upload_id;
+        let _ = (self, upload_id);
     }
 
     /// The stage of each commit that has not ended: the identifier and the
@@ -380,6 +395,12 @@ impl UnpackSessions {
         };
         let _ = readiness.set_writable(false);
         if let Err(error) = result {
+            if error.kind() == std::io::ErrorKind::BrokenPipe {
+                // An early child failure can close its input before Commit.
+                drop(stdin);
+                drop(readiness);
+                self.commit(upload_id.as_str(), next).await?;
+            }
             if let Some(mut session) = self.lock().remove(&upload_id) {
                 let _ = session.child.kill();
                 let _ = session.child.wait();
@@ -452,27 +473,20 @@ impl UnpackSessions {
             }
         };
         self.stage(&upload_id, 2);
-        let _status = session.child.wait().map_err(|error| SandboxError::Io {
-            op: "wait for the unpack child".to_string(),
-            message: error.to_string(),
-        })?;
-        self.stage(&upload_id, 3);
-        let output = match output {
-            Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),
+        match session.child.wait() {
+            Ok(_) => {}
+            // The slave reaper can collect the child before this wait.
+            Err(error) if error.raw_os_error() == Some(libc::ECHILD) => {}
             Err(error) => {
                 return Err(SandboxError::Io {
-                    op: "read the unpack result".to_string(),
+                    op: "wait for the unpack child".to_string(),
                     message: error.to_string(),
                 }
                 .into());
             }
-        };
-        let outcome = serde_json::from_str::<ChildOutcome>(output.trim()).map_err(|error| {
-            SandboxError::Io {
-                op: "parse the unpack result".to_string(),
-                message: format!("{}: {error}", output.trim()),
-            }
-        })?;
+        }
+        self.stage(&upload_id, 3);
+        let outcome = parse_child_outcome(output)?;
         self.stage_done(&upload_id);
         match outcome {
             ChildOutcome::Ok { entries, bytes } => Ok((entries, bytes)),

@@ -22,18 +22,15 @@ name="agent_sandbox-$tag-$target"
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/$name" dist
-features=installer
 ext=
 case "$target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu)
-        features='installer firecracker slave images libkrun-runner'
         case "$target" in
             x86_64-*) protoc_platform=linux-x64 ;;
             aarch64-*) protoc_platform=linux-arm64 ;;
         esac
         ;;
     aarch64-apple-darwin)
-        features='installer images libkrun-runner'
         protoc_platform=macos-arm64
         ;;
     x86_64-pc-windows-msvc)
@@ -92,7 +89,7 @@ if [[ -z "$ext" ]]; then
     rustup target add --toolchain "$toolchain" "$guest_target"
     RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
         "${cargo[@]}" build --locked -p foundation_sandbox --profile agent \
-        --target "$guest_target" --no-default-features --features 'cli slave' --bin agent_sandbox
+        --target "$guest_target" --no-default-features --features 'cli guest-services' --bin agent_sandbox
     guest="$target_dir/$guest_target/agent/agent_sandbox"
     "$python" ci/verify_sandbox_guest.py "$arch" "$guest"
     export FOUNDATION_SANDBOX_EMBED_GUEST="$guest"
@@ -101,7 +98,7 @@ if [[ -z "$ext" ]]; then
 fi
 
 "${cargo[@]}" build --locked -p foundation_sandbox --profile uat \
-    --no-default-features --features "$features" --bin agent_sandbox
+    --no-default-features --features operator-cli --bin agent_sandbox
 binary="$stage/$name/agent_sandbox$ext"
 cp "$target_dir/uat/agent_sandbox$ext" "$binary"
 if [[ "$target" == aarch64-apple-darwin ]]; then
@@ -118,9 +115,55 @@ mkdir "$stage/check"
 tar -xzf "dist/$archive" -C "$stage/check"
 binary="$stage/check/$name/agent_sandbox$ext"
 test "$(find "$stage/check/$name" -type f -print)" = "$binary"
-"$binary" --help
+"$binary" --help > "$stage/operator-help.log"
+cat "$stage/operator-help.log"
+expected='create deploy doctor exec help hosts image install invite kernel kill list run serve stop'
+commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
+    LC_ALL=C sort | paste -sd ' ' -)
+test "$commands" = "$expected"
 "$binary" install --help
+public_operator="$stage/check/ewe_sandbox$ext"
+cp "$binary" "$public_operator"
+"$public_operator" install --help | grep -E '^Usage: ewe_sandbox([.]exe)? install([[:space:]]|$)'
+doctor_help=$("$binary" doctor --help)
+grep -F -- '--driver <DRIVER>' <<< "$doctor_help"
+grep -F -- '--driver-order' <<< "$doctor_help"
+grep -F 'firecracker, libkrun, all' <<< "$doctor_help"
+"$binary" image --help
+"$binary" kernel build --help
+if [[ "$target" != *-linux-gnu ]]; then
+    if "$binary" kernel build > "$stage/kernel-unavailable.log" 2>&1; then
+        echo "Expected a Linux build host requirement." >&2
+        exit 1
+    fi
+    grep -F 'kernel build requires a Linux build host' "$stage/kernel-unavailable.log"
+fi
 if [[ "$target" == *-linux-gnu ]]; then
+    guest_name="agent-sandbox-slave-$tag-$guest_target"
+    unset FOUNDATION_SANDBOX_EMBED_GUEST FOUNDATION_SANDBOX_GUEST_SHA256
+    RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+        "${cargo[@]}" build --locked -p foundation_sandbox --profile agent \
+        --target "$guest_target" --no-default-features --features slave-cli --bin agent-sandbox-slave
+    install -m 0755 "$target_dir/$guest_target/agent/agent-sandbox-slave" "dist/$guest_name"
+    (
+        cd dist
+        printf '%s  %s\n' "$(checksum "$guest_name")" "$guest_name" > "$guest_name.sha256"
+    )
+    standalone="$PWD/dist/$guest_name"
+    "$python" ci/verify_sandbox_guest.py "$arch" "$standalone"
+    "$standalone" --help | tee "$stage/slave-help.log"
+    grep -F 'Usage: agent-sandbox-slave' "$stage/slave-help.log"
+    grep -F -- '--service-manifest' "$stage/slave-help.log"
+    for command in install image kernel deploy serve; do
+        if "$standalone" "$command" --help; then
+            printf 'The slave accepted a host command: %s\n' "$command" >&2
+            exit 1
+        fi
+    done
+    EWE_STANDALONE_SLAVE="$standalone" "${cargo[@]}" test --locked --profile uat \
+        -p foundation_sandbox --no-default-features --features slave-cli --test mod \
+        slave::release::packaged_slave_runs_commands_and_declared_services -- --exact
+    printf 'guest_name=%s\n' "$guest_name" >> "${GITHUB_OUTPUT:-/dev/stdout}"
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
     firecracker="$EWE_SANDBOX_CACHE_DIR/tools/firecracker"
@@ -168,7 +211,28 @@ elif [[ "$target" == aarch64-apple-darwin ]]; then
             grep -F 'verified Linux' "$stage/install.log"
         fi
     done
+    if "$binary" doctor --driver=firecracker > "$stage/doctor-firecracker.log" 2>&1; then
+        echo "Expected the macOS package to report Firecracker unavailable." >&2
+        exit 1
+    fi
+    grep -F 'Firecracker requires a Linux build' "$stage/doctor-firecracker.log"
+    if ! "$binary" doctor --driver=libkrun > "$stage/doctor-libkrun.log" 2>&1; then
+        grep -F 'sysctl kern.hv_support is not 1' "$stage/doctor-libkrun.log"
+    fi
+    cat "$stage/doctor-libkrun.log"
+    grep -F '  libkrun: ok' "$stage/doctor-libkrun.log"
 elif [[ "$target" == *-windows-msvc ]]; then
+    if "$binary" doctor --driver=all > "$stage/doctor-all.log" 2>&1; then
+        echo "Expected the Windows package to report both native drivers unavailable." >&2
+        exit 1
+    fi
+    grep -Fx 'firecracker: not usable' "$stage/doctor-all.log"
+    grep -Fx 'libkrun: not usable' "$stage/doctor-all.log"
+    if "$binary" image list > "$stage/image-unavailable.log" 2>&1; then
+        echo "Expected a local image host requirement." >&2
+        exit 1
+    fi
+    grep -F 'local image operations require a Linux or macOS host' "$stage/image-unavailable.log"
     if "$binary" install --check > "$stage/install.log" 2>&1; then
         echo "Expected the Windows client to report a missing execution host." >&2
         exit 1

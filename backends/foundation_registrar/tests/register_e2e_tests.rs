@@ -94,6 +94,7 @@ fn installer_entry(name: &str, version: &str, text: &str) -> foundation_installe
         },
         proxy: None,
         probes: None,
+        services: Vec::new(),
     }
 }
 

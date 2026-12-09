@@ -12,9 +12,13 @@ pub mod driver;
 #[cfg(feature = "control")]
 pub mod drivers;
 pub mod error;
+/// Compatibility checks for a custom guest deployment.
+pub mod guest_deploy;
 pub mod handles;
 pub mod host;
 pub mod ids;
+/// Container image references with Docker registry defaults.
+pub mod image_reference;
 pub mod images;
 pub mod krun_config;
 pub mod limits;
@@ -23,6 +27,7 @@ pub mod platform;
 pub mod rpc;
 pub mod sequence;
 pub mod serde_helpers;
+pub mod services;
 pub mod spec;
 pub mod unpack;
 pub mod user;
@@ -30,6 +35,9 @@ pub mod user;
 /// The Cloudflare part of the platform. Feature 07 fills this module.
 #[cfg(feature = "cloudflare")]
 pub mod cloudflare;
+
+/// The root image selector of the default Cloudflare sandbox control plane.
+pub const CLOUDFLARE_SANDBOX_IMAGE: &str = "sandbox";
 
 use std::pin::Pin;
 

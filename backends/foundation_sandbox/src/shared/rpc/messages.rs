@@ -158,6 +158,9 @@ pub struct InfoRequest {}
 /// What the slave reports about itself.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SlaveInfo {
+    /// The authenticated name of a standalone host slave.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<crate::shared::ids::SlaveName>,
     /// The slave version.
     pub slave_version: String,
     /// The architecture: `x86_64` or `aarch64`.
@@ -519,6 +522,12 @@ pub enum CreateEvent {
 pub struct ProbeResponse {
     /// One report for each registered driver.
     pub reports: Vec<HostReport>,
+    /// The identity configured for the authenticated control plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_identity: Option<crate::host_client::HostIdentity>,
+    /// The architecture of a guest on this host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest_arch: Option<crate::shared::spec::GuestArch>,
 }
 
 /// The response of `List`.

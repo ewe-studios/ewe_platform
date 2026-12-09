@@ -2,9 +2,28 @@
 //!
 //! Every test is a module of this binary, registered here.
 
+#[cfg(feature = "address-reporter")]
+mod address_reporter;
+
 mod pool;
 
 mod contract;
+
+mod host_client;
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    any(
+        feature = "deployment-registry-files",
+        feature = "deployment-registry-db-tests"
+    )
+))]
+mod project_deploy;
+
+mod guest_services;
+
+#[cfg(all(feature = "deploy-cloudflare", not(target_family = "wasm")))]
+mod deploy;
 
 /// The guest-artifact tests. They need the native store: the HTTP client, the
 /// gzip decoder and the tar reader have no wasm form.
@@ -122,3 +141,12 @@ mod nested;
 /// The execution host installer.
 #[cfg(all(not(target_family = "wasm"), feature = "installer"))]
 mod install;
+
+/// Real Linux commands for the named host slave workflows (feature 24).
+#[cfg(all(
+    target_os = "linux",
+    feature = "cli",
+    feature = "control",
+    feature = "slave"
+))]
+mod named_slaves;

@@ -32,6 +32,46 @@ pub struct DeploymentPlan {
     pub secrets: Vec<SecretRef>,
 }
 
+/// The container images that the sandbox Worker project can deploy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SandboxWorkerImage {
+    /// The standard Alpine container image.
+    StandardAlpine,
+    /// The Cloudflare Sandbox product image.
+    CloudflareSandboxProduct,
+}
+
+impl SandboxWorkerImage {
+    fn dockerfile(self) -> &'static str {
+        match self {
+            Self::StandardAlpine => "./Dockerfile",
+            Self::CloudflareSandboxProduct => "./Dockerfile.product",
+        }
+    }
+}
+
+/// The class exports of a sandbox Worker build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SandboxWorkerBuild {
+    /// Export the sandbox and index classes and the agent runtime.
+    AgentEnabled,
+    /// Export only the sandbox and index classes for an independent Worker.
+    SandboxOnly,
+}
+
+impl SandboxWorkerBuild {
+    /// The command that builds these exports for Wrangler.
+    #[must_use]
+    pub fn wrangler_build_command(self) -> &'static str {
+        match self {
+            Self::AgentEnabled => "worker-build --release",
+            Self::SandboxOnly => {
+                "worker-build --release . -- --no-default-features --features entry"
+            }
+        }
+    }
+}
+
 /// One Worker.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkerDeployment {
@@ -42,6 +82,8 @@ pub struct WorkerDeployment {
     pub main: PathBuf,
     /// The compatibility date.
     pub compatibility_date: String,
+    /// Optional processor time limit in milliseconds.
+    pub cpu_ms: Option<u32>,
 }
 
 /// One binding of the Worker.
@@ -153,6 +195,8 @@ pub struct ContainerDeployment {
 pub enum ContainerImage {
     /// Build and push the image from this `Dockerfile`.
     Dockerfile(PathBuf),
+    /// Tag and push an existing image from the local Docker Engine.
+    LocalImage(String),
     /// A registry image that a continuous integration (CI) job built.
     Registry {
         /// The image tag.
@@ -169,6 +213,19 @@ pub struct Route {
     pub pattern: String,
     /// The zone, when the route needs one.
     pub zone: Option<String>,
+}
+
+impl Route {
+    /// The public Worker address described by this route pattern.
+    #[must_use]
+    pub fn worker_address(&self) -> String {
+        let address = self.pattern.trim_end_matches('*').trim_end_matches('/');
+        if address.contains("://") {
+            address.to_string()
+        } else {
+            format!("https://{address}")
+        }
+    }
 }
 
 /// One secret of the Worker. It holds a name and a source, never a value.
@@ -270,21 +327,35 @@ impl DeploymentPlan {
     /// when the model backend is `OpenRouter`.
     #[must_use]
     pub fn sandbox_worker() -> Self {
-        Self {
-            worker: WorkerDeployment {
-                name: "ewe-sandbox".to_string(),
-                main: PathBuf::from("build/index.js"),
-                compatibility_date: "2026-05-12".to_string(),
+        Self::sandbox_project_plan("Dockerfile", SandboxWorkerBuild::AgentEnabled)
+    }
+
+    /// Select the image and class exports of the sandbox Worker project.
+    ///
+    /// Use the sandbox-only build for a separate Worker with its own Durable Object state.
+    #[must_use]
+    pub fn sandbox_project(image: SandboxWorkerImage, build: SandboxWorkerBuild) -> Self {
+        Self::sandbox_project_plan(image.dockerfile(), build)
+    }
+
+    fn sandbox_project_plan(dockerfile: &str, build: SandboxWorkerBuild) -> Self {
+        let mut bindings = vec![
+            Binding::DurableObject {
+                name: "SANDBOX".to_string(),
+                class_name: "SandboxDo".to_string(),
             },
-            bindings: vec![
-                Binding::DurableObject {
-                    name: "SANDBOX".to_string(),
-                    class_name: "SandboxDo".to_string(),
-                },
-                Binding::DurableObject {
-                    name: "SANDBOX_INDEX".to_string(),
-                    class_name: "SandboxIndexDo".to_string(),
-                },
+            Binding::DurableObject {
+                name: "SANDBOX_INDEX".to_string(),
+                class_name: "SandboxIndexDo".to_string(),
+            },
+        ];
+        let mut migrations = vec![DoMigration {
+            tag: "v1".to_string(),
+            new_sqlite_classes: vec!["SandboxDo".to_string(), "SandboxIndexDo".to_string()],
+            renamed_classes: Vec::new(),
+        }];
+        let worker_name = if build == SandboxWorkerBuild::AgentEnabled {
+            bindings.extend([
                 Binding::DurableObject {
                     name: "AGENT_RUNTIME".to_string(),
                     class_name: "AgentDo".to_string(),
@@ -292,27 +363,32 @@ impl DeploymentPlan {
                 Binding::Ai {
                     name: "AI".to_string(),
                 },
-            ],
-            migrations: vec![
-                DoMigration {
-                    tag: "v1".to_string(),
-                    new_sqlite_classes: vec![
-                        "SandboxDo".to_string(),
-                        "SandboxIndexDo".to_string(),
-                        "ModelSlaveDo".to_string(),
-                    ],
-                    renamed_classes: Vec::new(),
-                },
-                DoMigration {
-                    tag: "v2".to_string(),
-                    new_sqlite_classes: Vec::new(),
-                    renamed_classes: vec![("ModelSlaveDo".to_string(), "AgentDo".to_string())],
-                },
-            ],
+            ]);
+            migrations[0]
+                .new_sqlite_classes
+                .push("ModelSlaveDo".to_string());
+            migrations.push(DoMigration {
+                tag: "v2".to_string(),
+                new_sqlite_classes: Vec::new(),
+                renamed_classes: vec![("ModelSlaveDo".to_string(), "AgentDo".to_string())],
+            });
+            "ewe-sandbox"
+        } else {
+            "ewe-sandbox-only"
+        };
+        Self {
+            worker: WorkerDeployment {
+                name: worker_name.to_string(),
+                main: PathBuf::from("build/index.js"),
+                compatibility_date: "2026-05-12".to_string(),
+                cpu_ms: None,
+            },
+            bindings,
+            migrations,
             containers: vec![ContainerDeployment {
                 class_name: "SandboxDo".to_string(),
-                name: "ewe-sandbox".to_string(),
-                image: ContainerImage::Dockerfile(PathBuf::from("Dockerfile")),
+                name: worker_name.to_string(),
+                image: ContainerImage::Dockerfile(PathBuf::from(dockerfile)),
                 max_instances: 10,
                 instance_type: "lite".to_string(),
             }],
@@ -332,10 +408,10 @@ impl DeploymentPlan {
     /// its migrations and its secret are the same.
     #[must_use]
     pub fn sandbox_worker_product() -> Self {
-        let mut plan = Self::sandbox_worker();
-        plan.containers[0].image =
-            ContainerImage::Dockerfile(PathBuf::from("./Dockerfile.product"));
-        plan
+        Self::sandbox_project(
+            SandboxWorkerImage::CloudflareSandboxProduct,
+            SandboxWorkerBuild::AgentEnabled,
+        )
     }
 
     /// The same plan with the `MODEL_API_KEY` secret, for the `OpenRouter`

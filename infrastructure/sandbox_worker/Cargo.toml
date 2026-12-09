@@ -19,15 +19,17 @@ crate-type = ["cdylib", "rlib"]
 # crate works as before. A crate that reuses the Durable Object classes but
 # provides its own entry turns it off: one WebAssembly module must hold one
 # `fetch` export.
-default = ["entry"]
+default = ["entry", "agent"]
 entry = []
+# Export the agent runtime and retain its state migration endpoint.
+agent = ["dep:foundation_ai_agentrpc"]
 
 [dependencies]
 worker = "0.8.7"
 # The sandbox control plane and Cloudflare traits.
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["control", "cloudflare"] }
 # The separate agent host supplies the service and its Durable Object stores.
-foundation_ai_agentrpc = { path = "../../backends/foundation_ai_agentrpc", default-features = false, features = ["worker"] }
+foundation_ai_agentrpc = { path = "../../backends/foundation_ai_agentrpc", default-features = false, features = ["worker"], optional = true }
 # The context that every side effect comes from, and `SendWrapper` for the
 # JavaScript values that cross into the `Send + Sync` traits.
 foundation_context = { path = "../../backends/foundation_context" }
@@ -46,8 +48,6 @@ foundation_http = { path = "../../backends/foundation_http", default-features = 
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# The index Durable Object reads the `SandboxInfo` values of its storage map.
-serde-wasm-bindgen = "0.6"
 console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2"
 js-sys = "0.3"

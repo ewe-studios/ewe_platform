@@ -120,6 +120,12 @@ pub enum SandboxError {
         /// Why the field is wrong.
         reason: String,
     },
+    /// The host already has a sandbox with this name.
+    #[display("a sandbox already uses the name {name}")]
+    NameConflict {
+        /// The name that already exists on the host.
+        name: String,
+    },
     /// The host cannot use this root file system kind.
     #[display("the host does not support this root file system")]
     UnsupportedRootFs,
@@ -287,6 +293,7 @@ impl SandboxError {
     #[must_use]
     pub fn code(&self) -> Code {
         match self {
+            Self::NameConflict { .. } => Code::AlreadyExists,
             Self::InvalidSpec { .. }
             | Self::UnsupportedRootFs
             | Self::UnsupportedNetwork
@@ -347,6 +354,7 @@ impl SandboxError {
             Self::LibraryTooOld { .. } => "LibraryTooOld",
             Self::NotSigned => "NotSigned",
             Self::InvalidSpec { .. } => "InvalidSpec",
+            Self::NameConflict { .. } => "NameConflict",
             Self::UnsupportedRootFs => "UnsupportedRootFs",
             Self::UnsupportedNetwork => "UnsupportedNetwork",
             Self::UnsupportedMount => "UnsupportedMount",
@@ -454,6 +462,9 @@ impl SandboxError {
             Self::InvalidSpec { field, reason } => Self::InvalidSpec {
                 field: cut(&field, max),
                 reason: cut(&reason, max),
+            },
+            Self::NameConflict { name } => Self::NameConflict {
+                name: cut(&name, max),
             },
             Self::UnsupportedCapability { capability } => Self::UnsupportedCapability {
                 capability: cut(&capability, max),

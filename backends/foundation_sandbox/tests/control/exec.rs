@@ -193,10 +193,10 @@ fn stdin_bytes_mode() {
     let mut command = Command::new(["cat"]);
     command.stdin = StdinMode::Bytes(b"hello".to_vec());
     let _exec = support::block_on(handle.exec(command)).expect("exec");
-    let mut attempts = 0;
-    while slave.applied_input().len() < 2 && attempts < 10_000 {
-        std::thread::yield_now();
-        attempts += 1;
+    let clock = foundation_context::Ctx::host().clock();
+    let deadline = clock.now() + Duration::from_secs(5);
+    while slave.applied_input().len() < 2 && clock.now() < deadline {
+        std::thread::sleep(Duration::from_millis(1));
     }
     let applied = slave.applied_input();
     assert_eq!(applied.len(), 2);

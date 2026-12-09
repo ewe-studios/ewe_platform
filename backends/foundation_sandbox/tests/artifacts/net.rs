@@ -1,7 +1,7 @@
 //! The network tests of the pinned artifacts.
 //!
-//! Each test returns with a message when the network is not available. They
-//! download the real pinned files and check the real hashes.
+//! The tests download the pinned files and check their hashes.
+//! Optional runs check the network first. Required runs report download errors.
 
 use std::io::Read;
 
@@ -9,17 +9,40 @@ use foundation_sandbox::native::artifacts::manifest::{alpine_minirootfs, firecra
 use foundation_sandbox::native::artifacts::{ArtifactLimits, ArtifactStore};
 use foundation_sandbox::shared::spec::GuestArch;
 
-use super::support;
+use super::support::{self, Reply, TestServer};
 
 /// A store for a real download.
 fn real_store(tag: &str) -> (ArtifactStore, support::TempDir) {
     support::store(tag, ArtifactLimits::default())
 }
 
+/// A required test checks the real download without the optional speed probe.
+fn network_required() -> bool {
+    std::env::var("EWE_SANDBOX_E2E_REQUIRED").as_deref() == Ok("1")
+}
+
+#[test]
+fn speed_probe_checks_the_response_head_before_the_body() {
+    let server = TestServer::start(|path| match path {
+        "/available" => Reply {
+            status: 206,
+            reason: "Partial Content",
+            ..Reply::ok(b"prefix")
+        },
+        _ => Reply {
+            status: 404,
+            reason: "Not Found",
+            ..Reply::ok(b"error message")
+        },
+    });
+    assert!(support::network_fast_enough(&server.url("/available"), 6));
+    assert!(!support::network_fast_enough(&server.url("/missing"), 6));
+}
+
 #[test]
 fn alpine_dir_real() {
     let artifact = alpine_minirootfs(GuestArch::host());
-    if !support::network_fast_enough(artifact.url, 256 * 1024) {
+    if !network_required() && !support::network_fast_enough(artifact.url, 256 * 1024) {
         eprintln!("skipping alpine_dir_real: the network is not available or too slow");
         return;
     }
@@ -36,7 +59,7 @@ fn alpine_dir_real() {
 #[test]
 fn ci_rootfs_real() {
     let artifact = firecracker_ci_rootfs(GuestArch::host());
-    if !support::network_fast_enough(artifact.url, 1024 * 1024) {
+    if !network_required() && !support::network_fast_enough(artifact.url, 1024 * 1024) {
         eprintln!("skipping ci_rootfs_real: the network is not available or too slow");
         return;
     }

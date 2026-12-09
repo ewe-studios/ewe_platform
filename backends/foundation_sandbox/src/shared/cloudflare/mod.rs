@@ -24,7 +24,8 @@ use std::time::Duration;
 
 use crate::shared::control::RecordWriter;
 use crate::shared::error::SandboxResult;
-use crate::shared::BoxFuture;
+use crate::shared::spec::{NetworkMode, SandboxSpec};
+use crate::shared::{BoxFuture, Secret};
 
 pub mod container;
 pub mod container_service;
@@ -146,7 +147,7 @@ pub trait ContainerApi: Send + Sync + 'static {
 /// What the DO asks the platform to start.
 ///
 /// The image and the instance type are in the Worker configuration, not here.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ContainerStart {
     /// The entry point. It replaces the image default.
     pub entrypoint: Vec<String>,
@@ -155,6 +156,41 @@ pub struct ContainerStart {
     /// The container environment.
     pub env: Vec<(String, String)>,
 }
+
+impl std::fmt::Debug for ContainerStart {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ContainerStart")
+            .field("entrypoint", &self.entrypoint)
+            .field("enable_internet", &self.enable_internet)
+            .field("environment_entries", &self.env.len())
+            .finish()
+    }
+}
+
+/// Selects a trusted service manifest for containers with a matching label.
+#[derive(Clone, Debug)]
+pub struct GuestServiceLaunch {
+    /// The label that enables the closed service route.
+    pub label: String,
+    /// The required label value.
+    pub value: String,
+    /// The validated manifest location in the guest image.
+    pub manifest: String,
+    /// The private credential shared by this object and its slave.
+    pub credential: Secret,
+}
+
+impl PartialEq for GuestServiceLaunch {
+    fn eq(&self, other: &Self) -> bool {
+        self.label == other.label
+            && self.value == other.value
+            && self.manifest == other.manifest
+            && self.credential.ct_eq(&other.credential)
+    }
+}
+
+impl Eq for GuestServiceLaunch {}
 
 /// The key-value store of one DO.
 pub trait DoStorage: Send + Sync + 'static {
@@ -260,6 +296,8 @@ pub struct CloudflareConfig {
     ///
     /// Default `/usr/local/bin/agent_sandbox`.
     pub slave_path: String,
+    /// An optional guest service manifest and routing credential.
+    pub guest_service: Option<GuestServiceLaunch>,
     /// The time with no request after which the sandbox stops.
     ///
     /// Default 10 minutes: the default `sleepAfter` of `@cloudflare/containers`.
@@ -303,14 +341,16 @@ pub struct CloudflareConfig {
 
 impl Default for CloudflareConfig {
     fn default() -> Self {
+        let limits = crate::shared::limits::SandboxLimits::default().for_cloudflare();
         Self {
-            image_name: "sandbox".to_string(),
+            image_name: crate::shared::CLOUDFLARE_SANDBOX_IMAGE.to_string(),
             name: "sandbox".to_string(),
             slave_port: 1024,
             slave_path: "/usr/local/bin/agent_sandbox".to_string(),
+            guest_service: None,
             idle_timeout: Duration::from_secs(600),
-            boot_timeout: Duration::from_secs(60),
-            call_timeout: Duration::from_secs(30),
+            boot_timeout: limits.boot_timeout,
+            call_timeout: limits.rpc_timeout,
             wait_timeout: None,
             max_error_message: crate::shared::limits::SandboxLimits::default().max_error_message,
             stream_queue_len: foundation_core::valtron::Pipe::<()>::DEFAULT_DEPTH,
@@ -401,6 +441,41 @@ impl CloudflareConfig {
     pub fn with_stream_max_duration(mut self, value: Duration) -> Self {
         self.stream_max_duration = value;
         self
+    }
+
+    /// The selected service configuration, when the sandbox has its label.
+    #[must_use]
+    pub fn guest_service_for(
+        &self,
+        labels: &std::collections::BTreeMap<String, String>,
+    ) -> Option<&GuestServiceLaunch> {
+        self.guest_service
+            .as_ref()
+            .filter(|service| labels.get(&service.label) == Some(&service.value))
+    }
+
+    /// Builds the startup options for the initial start and each restart.
+    #[must_use]
+    pub fn start_for_spec(&self, spec: &SandboxSpec) -> ContainerStart {
+        let env = self
+            .guest_service_for(&spec.labels)
+            .map_or_else(Vec::new, |service| {
+                vec![
+                    (
+                        "EWE_SANDBOX_SERVICE_MANIFEST".into(),
+                        service.manifest.clone(),
+                    ),
+                    (
+                        "EWE_SANDBOX_SERVICE_TOKEN".into(),
+                        service.credential.expose().into(),
+                    ),
+                ]
+            });
+        ContainerStart {
+            entrypoint: self.slave_entrypoint(),
+            enable_internet: spec.network == NetworkMode::Host,
+            env,
+        }
     }
 
     /// The entry point of the slave in the container.

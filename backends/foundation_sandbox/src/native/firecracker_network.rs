@@ -28,8 +28,11 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
-use std::os::fd::{AsRawFd as _, FromRawFd as _};
+use std::os::fd::AsRawFd as _;
+#[cfg(feature = "cli")]
+use std::os::fd::FromRawFd as _;
 use std::os::unix::net::UnixDatagram;
+#[cfg(feature = "cli")]
 use std::os::unix::process::CommandExt as _;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -75,9 +78,9 @@ pub const DEFAULT_PREFIX_LEN: u8 = 30;
 /// The type of an `ioctl` request number. The C libraries disagree: the GNU C library
 /// takes an unsigned long, and musl takes an int. Only a musl build shows the
 /// difference.
-#[cfg(target_env = "musl")]
+#[cfg(all(feature = "cli", target_env = "musl"))]
 type IoctlRequest = libc::c_int;
-#[cfg(not(target_env = "musl"))]
+#[cfg(all(feature = "cli", not(target_env = "musl")))]
 type IoctlRequest = libc::c_ulong;
 
 /// The descriptor number that carries frames between the helper and this process.
@@ -867,7 +870,7 @@ impl UdpRelay {
                         );
                     }
                     Err(error) => {
-                        tracing::debug!(%error, target = %self.target, "the UDP relay connect failed")
+                        tracing::debug!(%error, target = %self.target, "the UDP relay connect failed");
                     }
                 }
             }
@@ -1210,6 +1213,7 @@ impl Flag {
 // The helper program
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "cli")]
 fn helper_result(result: std::io::Result<i32>) -> i32 {
     match result {
         Ok(code) => code,
@@ -1253,7 +1257,11 @@ pub struct HelperCli {
 #[must_use]
 pub fn run_cli(cli: HelperCli) -> i32 {
     if cli.probe {
-        return helper_result(probe_helper());
+        let config = GuestNetworkConfig::default();
+        return helper_result(probe_network(&config, |step| println!("{step}")).map(|()| {
+            println!("Firecracker network namespace, device and packet socket are available");
+            0
+        }));
     }
     let (Some(tap), Some(mtu), Some(poll_ms), Some(parent), Some((program, args))) = (
         cli.tap,
@@ -1266,27 +1274,48 @@ pub fn run_cli(cli: HelperCli) -> i32 {
             "the helper needs network settings and a program",
         )));
     };
-    helper_result(helper_main(HelperArgs {
+    let launch = HelperLaunch {
         tap,
         mtu,
         poll_ms,
         parent,
         program: program.clone(),
         program_args: args.to_vec(),
-    }))
+    };
+    helper_result(inherited_frames().and_then(|frames| run_helper(&launch, frames)))
 }
 
-fn probe_helper() -> std::io::Result<i32> {
-    let config = GuestNetworkConfig::default();
+/// Check that the helper can create the configured guest network.
+/// Call this from a dedicated process because it changes that process's namespaces.
+/// # Errors
+/// Returns the operating system error and the network step that failed.
+#[cfg(feature = "cli")]
+pub fn probe_helper(config: &GuestNetworkConfig) -> std::io::Result<()> {
+    probe_network(config, |_| {})
+}
+
+#[cfg(feature = "cli")]
+fn probe_network(config: &GuestNetworkConfig, report: impl FnMut(&str)) -> std::io::Result<()> {
     let mtu = u32::try_from(config.mtu).map_err(std::io::Error::other)?;
-    let (_packet, _interface) = open_network(&config.tap, mtu)?;
-    println!("Firecracker network namespace, device and packet socket are available");
-    Ok(0)
+    let (_packet, _interface) = open_network(&config.tap, mtu, report)?;
+    Ok(())
 }
 
-fn open_network(tap: &str, mtu: u32) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
+#[cfg(any(feature = "cli", feature = "control"))]
+pub(crate) const PROBE_NAMESPACE_OK: &str = "private namespaces verified";
+#[cfg(any(feature = "cli", feature = "control"))]
+pub(crate) const PROBE_TAP_OK: &str = "TAP device verified";
+
+#[cfg(feature = "cli")]
+fn open_network(
+    tap: &str,
+    mtu: u32,
+    mut report: impl FnMut(&str),
+) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
     make_namespace().map_err(|error| step_context("make the private namespaces", &error))?;
+    report(PROBE_NAMESPACE_OK);
     create_tap(tap, mtu).map_err(|error| step_context("make the TAP device", &error))?;
+    report(PROBE_TAP_OK);
     let (packet, interface) =
         open_packet_socket(tap).map_err(|error| step_context("open the packet socket", &error))?;
     // SAFETY: the successful open gives this process the descriptor.
@@ -1296,28 +1325,59 @@ fn open_network(tap: &str, mtu: u32) -> std::io::Result<(std::os::fd::OwnedFd, i
     ))
 }
 
-/// The arguments of the helper.
-struct HelperArgs {
-    tap: String,
-    mtu: u32,
+/// The network and process settings for one Firecracker helper.
+#[cfg(feature = "cli")]
+pub struct HelperLaunch {
+    /// The interface name in the guest network namespace.
+    pub tap: String,
+    /// The maximum transmission unit of the guest interface.
+    pub mtu: u32,
     /// The longest wait between two frame checks, in milliseconds.
-    poll_ms: i32,
+    pub poll_ms: i32,
     /// The process that started the helper, for the parent-death signal.
-    parent: libc::pid_t,
-    program: String,
-    program_args: Vec<String>,
+    pub parent: libc::pid_t,
+    /// The Firecracker executable.
+    pub program: String,
+    /// The arguments passed to Firecracker.
+    pub program_args: Vec<String>,
 }
 
 /// Adds the name of the failed step to an operating system error.
 ///
 /// The helper reports one line on standard error. The name of the step says
 /// which call the runner refused; the number alone is ambiguous.
+#[cfg(feature = "cli")]
 fn step_context(step: &str, error: &std::io::Error) -> std::io::Error {
     std::io::Error::new(error.kind(), format!("{step}: {error}"))
 }
 
-/// The body of the helper.
-fn helper_main(parsed: HelperArgs) -> std::io::Result<i32> {
+#[cfg(feature = "cli")]
+fn inherited_frames() -> std::io::Result<UnixDatagram> {
+    // SAFETY: fcntl checks whether descriptor 3 is open.
+    if unsafe { libc::fcntl(FRAME_DESCRIPTOR, libc::F_GETFD) } < 0 {
+        return Err(step_context(
+            "open the inherited frame channel",
+            &std::io::Error::last_os_error(),
+        ));
+    }
+    // SAFETY: this dedicated process owns the open descriptor passed by its parent.
+    let frames = unsafe { UnixDatagram::from_raw_fd(FRAME_DESCRIPTOR) };
+    frames
+        .peer_addr()
+        .map_err(|error| step_context("inspect the inherited frame channel", &error))?;
+    Ok(frames)
+}
+
+/// Start Firecracker and relay frames until it exits.
+/// Call this in the dedicated helper process before starting any other threads.
+/// The helper configures its namespaces and owns the frame channel during the run.
+/// # Errors
+/// Returns the operating system error and the launch or relay step that failed.
+#[cfg(feature = "cli")]
+pub fn run_helper(parsed: &HelperLaunch, frames: UnixDatagram) -> std::io::Result<i32> {
+    if parsed.poll_ms < 0 {
+        return Err(invalid("the frame check interval must be non-negative"));
+    }
     // Set the parent-death signal for this process, so a control plane that
     // dies ends the VM. An exec of a binary without file capabilities keeps
     // the signal that the spawner set; this call also keeps the guarantee if a
@@ -1338,9 +1398,7 @@ fn helper_main(parsed: HelperArgs) -> std::io::Result<i32> {
             "the control plane died before the helper started",
         ));
     }
-    let (packet, interface) = open_network(&parsed.tap, parsed.mtu)?;
-    // SAFETY: descriptor 3 is the frame channel that the control plane passed.
-    let frames = unsafe { UnixDatagram::from_raw_fd(FRAME_DESCRIPTOR) };
+    let (packet, interface) = open_network(&parsed.tap, parsed.mtu, |_| {})?;
     frames
         .set_nonblocking(true)
         .map_err(|error| step_context("make the frame channel non-blocking", &error))?;
@@ -1419,6 +1477,7 @@ pub fn make_namespace_with(
 /// Do not grant a file capability to this program: a process that holds one
 /// may not create a user namespace, and `unshare(CLONE_NEWUSER)` answers
 /// `EPERM`.
+#[cfg(feature = "cli")]
 fn make_namespace() -> std::io::Result<()> {
     // SAFETY: `geteuid` reads the process credential only.
     if unsafe { libc::geteuid() } == 0 {
@@ -1457,6 +1516,7 @@ fn make_namespace() -> std::io::Result<()> {
 /// The device is persistent, because this process closes its descriptor before
 /// Firecracker opens the device. A TAP device has one holder, so the guest frames
 /// reach this helper through an `AF_PACKET` socket, not a second open.
+#[cfg(feature = "cli")]
 fn create_tap(name: &str, mtu: u32) -> std::io::Result<()> {
     /// The `ifreq` flags of a TAP device: Layer 2 frames and no 4-byte prefix.
     const IFF_TAP: libc::c_short = 0x0002;
@@ -1503,6 +1563,7 @@ fn create_tap(name: &str, mtu: u32) -> std::io::Result<()> {
 ///
 /// A TAP descriptor handles only the TUN-specific requests, so the three `ifreq`
 /// requests go to an `AF_INET` socket.
+#[cfg(feature = "cli")]
 fn set_interface_up_and_mtu(name: [libc::c_char; libc::IFNAMSIZ], mtu: u32) -> std::io::Result<()> {
     /// The `ioctl` that reads the interface flags.
     const SIOCGIFFLAGS: IoctlRequest = 0x8913;
@@ -1552,6 +1613,7 @@ fn set_interface_up_and_mtu(name: [libc::c_char; libc::IFNAMSIZ], mtu: u32) -> s
 /// This socket sees every frame that the kernel receives on the TAP device, which is
 /// every frame the guest sends. A frame written to it reaches the TAP holder, which is
 /// Firecracker. It does not hold the TAP device, so Firecracker can open the device.
+#[cfg(feature = "cli")]
 fn open_packet_socket(name: &str) -> std::io::Result<(libc::c_int, i32)> {
     /// The Ethernet protocol number that matches every frame.
     const ETH_P_ALL: u16 = 0x0003;
@@ -1625,6 +1687,7 @@ fn open_packet_socket(name: &str) -> std::io::Result<(libc::c_int, i32)> {
 }
 
 /// Start the program after `--`, with a parent-death signal.
+#[cfg(feature = "cli")]
 fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::process::Child> {
     let mut command = std::process::Command::new(program);
     command.args(arguments).env_clear();
@@ -1650,6 +1713,7 @@ fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::pr
 }
 
 /// Copy frames between the packet socket and the control plane until the program ends.
+#[cfg(feature = "cli")]
 fn pump_frames(
     packet: libc::c_int,
     interface: i32,
@@ -1766,6 +1830,7 @@ fn pump_frames(
 /// The frame carries its own Ethernet header. The address names the frame's
 /// protocol and destination, so the kernel needs no guess: an `ETH_P_ALL`
 /// protocol or an empty destination is not a valid transmit request.
+#[cfg(feature = "cli")]
 fn send_frame(fd: libc::c_int, frame: &[u8], interface: i32) -> std::io::Result<()> {
     if frame.len() < 14 {
         return Err(invalid("a frame is shorter than an Ethernet header"));
@@ -1798,6 +1863,7 @@ fn send_frame(fd: libc::c_int, frame: &[u8], interface: i32) -> std::io::Result<
 }
 
 /// The exit code of a finished child, with `128 + signal` for a signal.
+#[cfg(feature = "cli")]
 fn exit_code(status: std::process::ExitStatus) -> i32 {
     use std::os::unix::process::ExitStatusExt as _;
     status
@@ -1807,6 +1873,7 @@ fn exit_code(status: std::process::ExitStatus) -> i32 {
 }
 
 /// Copy `name` into the kernel field of `ifreq`, rejecting an over-long name.
+#[cfg(feature = "cli")]
 fn kernel_name(name: &str) -> std::io::Result<[libc::c_char; libc::IFNAMSIZ]> {
     let bytes = name.as_bytes();
     if bytes.len() >= libc::IFNAMSIZ {
@@ -1820,6 +1887,7 @@ fn kernel_name(name: &str) -> std::io::Result<[libc::c_char; libc::IFNAMSIZ]> {
 }
 
 /// Write `data` to a `/proc/self` control file.
+#[cfg(feature = "cli")]
 fn write_control(path: &std::ffi::CStr, data: &[u8]) -> std::io::Result<()> {
     // SAFETY: the path is a valid C string and the flags are valid for `open`.
     let fd = unsafe { libc::open(path.as_ptr(), libc::O_WRONLY | libc::O_CLOEXEC) };
@@ -1849,11 +1917,7 @@ fn write_control(path: &std::ffi::CStr, data: &[u8]) -> std::io::Result<()> {
 }
 
 /// An invalid-argument error.
+#[cfg(feature = "cli")]
 fn invalid(message: &'static str) -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::InvalidInput, message)
-}
-
-/// An invalid-argument error with generated text.
-fn invalid_owned(message: String) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidInput, message)
 }

@@ -1,0 +1,168 @@
+# Design evidence
+
+The existing demo exports a guest disk and checksum. [Guest build guide](../../examples/sandbox-agent-demo/README.md)
+
+The separate Python example runs ordinary web services. [Python service](../../examples/firecracker-sandbox-demo/server.py)
+
+The mesh already supplies a private network connector. [WireGuard connector](../../backends/foundation_wireguard/src/native/overlay_connector.rs)
+
+Existing examples prove local components. The remote travel scenario requires a separate Mac-to-host run.
+
+## Operator and package compatibility
+
+The new operator uses the same command parser and installation task as the existing entry point.
+The existing release archives keep their internal file name. The installer exposes both command names.
+The macOS check compares the executable bytes and verifies the signature on the new path.
+
+## Worker builds and host identity
+
+The image manifest keeps the service ports from the recipe. Old manifests omit the list and still load.
+Check the packaged command list with the full operator feature set. A smaller local profile omits image commands.
+
+Wrangler's binary module name can start with `./`. Preserve that name in the upload.
+The local Worker runtime executes both a JavaScript handler and a handler that imports WebAssembly.
+An authenticated probe can return the stable host identity while its network address changes.
+The registry stores references to credentials in a separate private store.
+Store the identity and routes in the user's configuration directory.
+The local socket can stay in the temporary run directory.
+Provide the registry directory through the operator context. This keeps the public host configuration compatible.
+The typed name conflict maps to the Connect `already_exists` error.
+The operator can send a default root request to the selected driver.
+The driver resolves the root on the host that runs the sandbox.
+
+The mesh bootstrap seed authenticates the shared bootstrap channel.
+A device-bound invitation still needs proof of the device key.
+A correct handshake can arrive from a different User Datagram Protocol (UDP) port.
+Use the verified packet to update that peer's stored address.
+A cookie reply does not authenticate its sender. Keep the stored address when the driver sends a cookie.
+The first macOS fixture reads the socket before it receives the datagram.
+The corrected fixture waits for the driver to read the datagram with a two-second limit.
+[WireGuard endpoint issue](https://github.com/ewe-studios/ewe_platform/issues/115)
+
+The old listener tries to delete its path after any failed connection.
+Only a socket with a refused connection can be a stale listener.
+An occupied path that holds a regular file remains in place.
+Check the original socket identity before cleanup. A replacement file can occupy the same path.
+[Listener issue](https://github.com/ewe-studios/ewe_platform/issues/1692)
+
+Wrangler 4.168.0 supplies the module names, formats, bytes, bindings, and processor time limit.
+The dry-run output omits Durable Object migrations.
+With container rollout disabled, the dry run includes the container name and class.
+Keep the migrations, routes, and secret references in the deployment plan.
+The prepared runtime bundle excludes source map files.
+Stage module data in local files with names that are independent of the logical module names.
+Let the multipart reader process each chunk before it receives more data.
+The project task creates a private stage for the verified modules. Release that stage when the task returns.
+Wrangler requires a qualified registry reference in its container configuration.
+Reuse the image reference parser to qualify a local Docker tag for the configuration.
+Keep the original local tag when the Rust task deploys the image.
+[Wrangler image reference issue](https://github.com/ewe-studios/ewe_platform/issues/1698)
+
+Wrangler can include the provider's default Durable Object code update strategy in the artifact.
+Cloudflare defers this update for up to 300 seconds by default.
+The Rust deployer uses the same default. Check the artifact for the default and reject overrides.
+[Cloudflare code update settings](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
+
+A multipart upload sends named parts within one request. A delimiter separates the parts.
+Module data can contain a fixed delimiter value. Generate a fresh value for each upload.
+The direct Cloudflare upload methods use the context that the library caller supplies.
+[Multipart delimiter issue](https://github.com/ewe-studios/ewe_platform/issues/1690)
+
+## Worker class relocation
+
+The Worker export names identify existing Durable Objects.
+Keep the state keys and migration tags when class behavior moves to a library crate.
+The sandbox-only plan uses the Worker build that excludes the agent dependency.
+Stage the container record before the index claims its name.
+The index checks and writes the name together. A failed claim prevents the container launch.
+
+## Portable address reporting
+
+Read the destination before each update. A lost acknowledgement can leave the remote address ahead of the saved state.
+After restart, the reporter repairs the saved state from the destination. It does not repeat a completed update.
+The gateway source reads one address from a configured Hypertext Transfer Protocol Secure (HTTPS) endpoint.
+The local fixture proves that the reporter reads the response in fragments and handles the status before the body.
+The standalone service claims the state file lock before discovery starts.
+The HTTPS destination reads the current address with GET. A 404 response means the address is absent.
+The destination uses PUT for an update. The reply must contain the same address before the reporter saves it.
+The local tests use a fixture for both request methods and verify the bearer credential.
+Strict Clippy reports `format_push_string` in the existing project template.
+The combined test target also reports existing fixture style violations.
+The service requires the explicit `gateway-https` source. The planned `router-wan` source still needs a confirmed router protocol.
+The outside-network handshake remains unverified.
+
+## Cloudflare address records
+
+The nested response schema discards the record address and proxy mode during generation.
+The provider overlay preserves those fields. A typed single-record update changes the address and proxy mode.
+The existing general update still accepts all fields for other record formats.
+Read by exact record name and address family. Refuse an update when more than one record matches.
+The generated file check reserves the zones crate for generator output. Keep handwritten tests in the sandbox crate.
+The batch API still emits an empty patch item. Track its correction separately.
+[Batch record issue](https://github.com/ewe-studios/ewe_platform/issues/1695)
+
+## Native device enrollment and reconnect
+
+The existing mesh bootstrap uses a shared seed for each join, including a join after restart.
+Its seed expiry applies to the mesh. It does not provide per-device invitation admission.
+A paired device proves possession of its private key during the WireGuard handshake.
+The host checks the encrypted confirmation before it records the device.
+The device key and invitation secret serve different purposes.
+
+A host with several peers cannot choose a tunnel by a saved network address after a peer moves.
+The initial handshake contains a peer key. Later packets contain a tunnel receiver index.
+The driver uses this information to select a tunnel. The tunnel authenticates each packet before it updates the endpoint.
+The new regression fails on the prior driver when the authenticated client uses a new port with a second peer registered.
+[Endpoint routing issue](https://github.com/ewe-studios/ewe_platform/issues/115)
+
+## Dark Tower control-plane access
+
+The name `dark-tower-ssh` is a shell function. A bare Secure Shell (SSH) lookup cannot resolve it.
+The helper can forward a private Unix socket from the Mac to a temporary control plane on Dark Tower.
+The first Docker trial creates the sandbox and removes it. Its `/bin/printf` command returns 125.
+The retry uses the Alpine shell's built-in `printf`. It verifies the exact output and a clean stop.
+The Docker daemon provides an independent check for removal of the test container.
+
+## Direct control plane on the local network
+
+The TCP listener requires a bearer credential. TLS encrypts the request and verifies the host certificate.
+The host service uses a certificate authority created for this connection.
+The certificate identifies the Dark Tower local area network (LAN) address.
+The operator transfers trust data and the host credential through the administration connection.
+
+The host registry stores only certificate blocks as trust data.
+It refuses certificate files that include other private data.
+The client uses the selected certificate authority without the default root set.
+It disables redirects so the credential stays with the selected endpoint.
+The service keeps its identity in a stable file outside the build and runtime directories.
+
+## Issue invitations while the control plane runs
+
+The invitation command needs the persisted signing identity.
+Opening the running server's trust database in the issuing process caused an access error.
+The issuer now reads the identity while the server retains its database connection.
+The Linux check issues an invitation while the listener runs and verifies enrollment with a fresh client.
+
+Strict OpenSSL verification rejects the original generated leaf certificate because it lacks the issuer key identifier.
+The same root passes strict self-signature verification.
+The replacement adds the issuer key identifier for new leaf certificates.
+The upgrade keeps an existing valid leaf until it expires. [Certificate issue](https://github.com/ewe-studios/ewe_platform/issues/1705)
+
+An overlong Docker socket path also caused a guest startup timeout.
+The same client and listener complete the Docker lifecycle with a short state path.
+[Docker path issue](https://github.com/ewe-studios/ewe_platform/issues/1706)
+
+## Default storage and Unix socket length
+
+A long state path can exceed the native Unix socket limit even when the state files are valid.
+Keep the durable records under the configured root. Use a private short runtime directory when a socket path needs it.
+The real Linux Docker check confirms that a long home path no longer prevents the guest from starting.
+[Docker socket path issue](https://github.com/ewe-studios/ewe_platform/issues/1706)
+
+The official v0.0.8 installer and the repository installer use different command options and executable names.
+Keep release instructions pinned to the installer that provides those options.
+
+## Listener address and advertised endpoint
+
+A wildcard bind selects interfaces. The advertised endpoint names the server for certificate verification.
+A specific advertised endpoint lets a managed wildcard listener bind while preserving its certificate identity.

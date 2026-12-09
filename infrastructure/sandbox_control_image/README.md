@@ -61,6 +61,7 @@ finds `agent_sandbox-<arch>` beside `agent_sandbox`.
 2. Write the token:
 
    ```bash
+   umask 077
    openssl rand -hex 32 > infrastructure/sandbox_control_image/sandbox_token
    chmod 600 infrastructure/sandbox_control_image/sandbox_token
    ```
@@ -68,7 +69,7 @@ finds `agent_sandbox-<arch>` beside `agent_sandbox`.
 3. Start the stack:
 
    ```bash
-   docker compose up --build
+   docker compose -f infrastructure/sandbox_control_image/compose.yaml up --build -d
    ```
 
 4. Run a command in a sandbox through the published port:
@@ -84,7 +85,11 @@ finds `agent_sandbox-<arch>` beside `agent_sandbox`.
 
    The output is `hello`.
 
-To stop the stack, run `docker compose down`.
+After you stop any live sandboxes, stop the stack from the repository root.
+
+```bash
+docker compose -f infrastructure/sandbox_control_image/compose.yaml down
+```
 
 ## macOS
 

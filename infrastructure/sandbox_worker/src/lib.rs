@@ -8,67 +8,46 @@
 //! The crate holds no sandbox logic: the state checks, the retries and the
 //! container calls are in `foundation_sandbox`.
 
+#[cfg(feature = "agent")]
 mod agent_do;
-mod agent_state;
 mod index_do;
 mod sandbox_do;
 
 use std::sync::OnceLock;
 
-#[cfg(feature = "entry")]
+#[cfg(feature = "agent")]
 use foundation_ai_agentrpc::core::paths::is_agent_path;
-#[cfg(feature = "entry")]
+#[cfg(feature = "agent")]
 use foundation_ai_agentrpc::host::worker::do_client::FORWARDED_PRINCIPAL_HEADER;
-use foundation_connectrpc::ErrorWriter;
 use foundation_context::env::{Timer, TimerFuture};
 use foundation_context::Ctx;
 use foundation_core::valtron::{initialize_pool, PoolGuard};
-use foundation_errstacks::ErrorTrace;
-use foundation_netio::shared::http::{
-    SendSafeBody, SimpleHeader, SimpleHeaders, SimpleIncomingRequest, SimpleMethod,
-    SimpleOutgoingResponse,
-};
-use foundation_sandbox::shared::cloudflare::HttpResponseParts;
-#[cfg(feature = "entry")]
+use foundation_sandbox::cloudflare::read_bounded_body;
 use foundation_sandbox::shared::cloudflare::{route, RouteTarget};
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::control::authorize;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::driver::{Capabilities, HostCheck, HostReport};
-use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
-#[cfg(feature = "entry")]
+use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::SandboxLimits;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::rpc::messages::ProbeResponse;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::spec::RootMode;
-#[cfg(feature = "entry")]
 use foundation_sandbox::shared::Secret;
-use futures::StreamExt;
 use worker::wasm_bindgen::{JsCast, JsValue};
-#[cfg(feature = "entry")]
 use worker::Env;
 use worker::{Request, Response};
 
+#[cfg(feature = "agent")]
 pub use agent_do::AgentDo;
-pub use index_do::{SandboxIndexDo, WorkerSandboxIndex};
+pub use foundation_sandbox::cloudflare::{
+    WorkerSandboxIndex, INDEX_BINDING, INDEX_PREFIX, LIST_PATH, SANDBOX_BINDING, SANDBOX_ID_HEADER,
+};
+pub use index_do::SandboxIndexDo;
 pub use sandbox_do::SandboxDo;
 
-/// The binding of the sandbox Durable Object.
-pub const SANDBOX_BINDING: &str = "SANDBOX";
-/// The binding of the index Durable Object.
-pub const INDEX_BINDING: &str = "SANDBOX_INDEX";
 /// The binding of the agent instance Durable Object.
 pub const AGENT_BINDING: &str = "AGENT_RUNTIME";
 /// The Worker secret that holds the bearer token.
 pub const SANDBOX_TOKEN_SECRET: &str = "SANDBOX_TOKEN";
-/// The header that the entry sends with the sandbox identifier.
-pub const SANDBOX_ID_HEADER: &str = "x-ewe-sandbox-id";
-/// The internal path prefix of the index entries.
-pub const INDEX_PREFIX: &str = "/index/";
-/// The `List` path that the index Durable Object answers.
-pub const LIST_PATH: &str = "/ewe.sandbox.control.v1.SandboxService/List";
 
 static CTX: OnceLock<Ctx> = OnceLock::new();
 static POOL: OnceLock<PoolGuard> = OnceLock::new();
@@ -134,24 +113,25 @@ pub(crate) fn limits() -> SandboxLimits {
     SandboxLimits::default()
 }
 
-/// One worker error as a `worker` error.
-pub(crate) fn worker_error_from_sandbox(error: impl std::fmt::Display) -> worker::Error {
-    worker::Error::RustError(error.to_string())
-}
-
 #[cfg(feature = "entry")]
-/// The entry of the Worker.
-///
-/// Steps 1 to 5 of feature 08, section 6.2.
+/// Handle requests to the standalone Worker.
 ///
 /// # Errors
-/// A `worker` error when the platform cannot build a response.
+/// Returns an error if the Worker cannot write a response.
 #[worker::event(fetch)]
 pub async fn fetch(
-    mut request: Request,
+    request: Request,
     env: Env,
     _context: worker::Context,
 ) -> worker::Result<Response> {
+    handle_authenticated(request, env).await
+}
+
+/// Handle a request with the Worker sandbox token.
+///
+/// # Errors
+/// Returns an error if the Worker cannot write a response.
+pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Result<Response> {
     console_error_panic_hook::set_once();
     let _ = ctx();
 
@@ -172,6 +152,7 @@ pub async fn fetch(
     if let Err(error) = authorize(header.as_deref(), &token) {
         return connect_error_response(&request, &[], error.current_context().clone());
     }
+    #[cfg(feature = "agent")]
     if is_agent_path(&request.path()) {
         let principal = env.var("AGENT_RPC_LOCAL_PRINCIPAL")?.to_string();
         let mut request = request.clone_mut()?;
@@ -207,7 +188,7 @@ pub async fn fetch(
 
     // Step 4: the target.
     match target {
-        RouteTarget::Probe => probe_response(),
+        RouteTarget::Probe => probe_response(&env),
         RouteTarget::List => forward(&env, INDEX_BINDING, "index", &request, &body, None).await,
         RouteTarget::NewSandbox => {
             let id = SandboxId::generate(&ctx());
@@ -249,7 +230,6 @@ pub async fn fetch(
     }
 }
 
-#[cfg(feature = "entry")]
 /// Removes one index entry and logs a failure. A failure does not fail the call.
 async fn remove_index_entry(env: &Env, id: &SandboxId) {
     let index = WorkerSandboxIndex::new(env.clone());
@@ -260,114 +240,21 @@ async fn remove_index_entry(env: &Env, id: &SandboxId) {
     }
 }
 
-/// Reads the request body, at most `max` bytes.
-///
-/// # Errors
-/// [`SandboxError::InvalidSpec`] when the body is larger than `max`, and
-/// [`SandboxError::Io`] when the stream fails.
-pub(crate) async fn read_bounded_body(request: &mut Request, max: usize) -> SandboxResult<Vec<u8>> {
-    let mut stream = request.stream().map_err(|error| SandboxError::Io {
-        op: "request body".to_string(),
-        message: error.to_string(),
-    })?;
-    let mut body = Vec::new();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|error| SandboxError::Io {
-            op: "request body".to_string(),
-            message: error.to_string(),
-        })?;
-        if body.len().saturating_add(chunk.len()) > max {
-            return Err(SandboxError::InvalidSpec {
-                field: "body".to_string(),
-                reason: format!("the body is larger than {max} bytes"),
-            }
-            .into());
-        }
-        body.extend_from_slice(&chunk);
-    }
-    Ok(body)
-}
-
-/// The request as the shared HTTP type.
-pub(crate) fn simple_request(
-    request: &Request,
-    body: &[u8],
-) -> worker::Result<SimpleIncomingRequest> {
-    let mut headers = SimpleHeaders::new();
-    for (name, value) in request.headers().entries() {
-        headers
-            .entry(SimpleHeader::from(name))
-            .or_default()
-            .push(value);
-    }
-    // The router looks up `request_url.url` as a path, not as an absolute URL.
-    // An absolute URL here makes every call miss the route table and answer an
-    // empty 404 (issue #988).
-    SimpleIncomingRequest::builder()
-        .with_plain_url(request.path())
-        .with_method(SimpleMethod::from(request.method().to_string().as_str()))
-        .with_headers(headers)
-        .with_body_bytes(body.to_vec())
-        .build()
-        .map_err(worker_error_from_sandbox)
-}
-
-/// The shared response as a Worker response whose body streams.
-pub(crate) fn worker_response(parts: HttpResponseParts) -> worker::Result<Response> {
-    let body = parts
-        .body
-        .map(|item| item.map_err(|error| worker::Error::RustError(error.to_string())));
-    let headers = worker::Headers::new();
-    for (name, value) in &parts.headers {
-        headers.append(name, value)?;
-    }
-    let response = Response::from_stream(body)?;
-    // Connect already applies the encoding in the response headers.
-    Ok(response
-        .with_status(parts.status)
-        .with_headers(headers)
-        .with_encode_body(worker::EncodeBody::Manual))
-}
-
-/// The shared error as a Connect error response.
-pub(crate) fn connect_error_response(
+fn connect_error_response(
     request: &Request,
     body: &[u8],
     error: SandboxError,
 ) -> worker::Result<Response> {
-    let parts = simple_request(request, body)?;
-    let mut response = SimpleOutgoingResponse::empty();
-    ErrorWriter::new()
-        .write(
-            &mut response,
-            &parts,
-            &ErrorTrace::new(error.to_connect(limits().max_error_message)),
-        )
-        .map_err(worker_error_from_sandbox)?;
-    outgoing_to_worker(response)
+    foundation_sandbox::cloudflare::connect_error_response(
+        request,
+        body,
+        error,
+        limits().max_error_message,
+    )
 }
 
-/// One whole shared response as a Worker response.
-fn outgoing_to_worker(response: SimpleOutgoingResponse) -> worker::Result<Response> {
-    let status = u16::try_from(response.status.clone().into_usize()).unwrap_or(500);
-    let body = match response.body {
-        Some(SendSafeBody::Bytes(bytes)) => bytes,
-        Some(SendSafeBody::Text(text)) => text.into_bytes(),
-        _ => Vec::new(),
-    };
-    let headers = worker::Headers::new();
-    for (name, values) in response.headers {
-        for value in values {
-            headers.append(&name.to_string(), &value)?;
-        }
-    }
-    let response = Response::from_bytes(body)?;
-    Ok(response.with_status(status).with_headers(headers))
-}
-
-#[cfg(feature = "entry")]
 /// The probe answer of the Worker entry.
-fn probe_response() -> worker::Result<Response> {
+fn probe_response(env: &Env) -> worker::Result<Response> {
     let capabilities = Capabilities {
         rootfs_container_image: true,
         root_modes: vec![RootMode::Overlay],
@@ -394,12 +281,19 @@ fn probe_response() -> worker::Result<Response> {
         ],
         capabilities,
     };
+    let host_identity = env
+        .var(foundation_sandbox::host_client::HOST_IDENTITY_BINDING)
+        .ok()
+        .map(|value| value.to_string().parse())
+        .transpose()
+        .map_err(|error: SandboxError| worker::Error::RustError(error.to_string()))?;
     Response::from_json(&ProbeResponse {
         reports: vec![report],
+        host_identity,
+        guest_arch: Some(foundation_sandbox::shared::spec::GuestArch::X86_64),
     })
 }
 
-#[cfg(feature = "entry")]
 /// Forwards one request to a Durable Object and returns its response.
 async fn forward(
     env: &Env,
@@ -409,7 +303,11 @@ async fn forward(
     body: &[u8],
     sandbox_id: Option<&SandboxId>,
 ) -> worker::Result<Response> {
-    let stub = env.durable_object(binding)?.get_by_name(name)?;
+    let stub = if binding == SANDBOX_BINDING {
+        foundation_sandbox::cloudflare::sandbox_object_stub(env, binding, name)?
+    } else {
+        env.durable_object(binding)?.get_by_name(name)?
+    };
     let headers = request.headers().clone();
     if let Some(id) = sandbox_id {
         headers.set(SANDBOX_ID_HEADER, id.as_str())?;

@@ -8,30 +8,72 @@
 
 use std::io;
 use std::net::SocketAddr;
+#[cfg(unix)]
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use foundation_connectrpc::shared::interceptor::{
-    Interceptor, StreamCall, StreamingClientFunc, StreamingHandlerFunc, UnaryCall, UnaryFunc,
-};
-use foundation_connectrpc::{ConnectRpcServe, Router};
+use foundation_connectrpc::{ConnectRpcServe, Interceptor, Router};
 use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use foundation_http::native::serve::Serve;
 use foundation_http::native::server::{HttpServer, ServerConfig};
 use foundation_http::shared::app::HttpApp;
 use foundation_http::ShutdownSignal;
 use foundation_netio::native::connection::{Acceptor, Connection};
-use foundation_netio::shared::http::SimpleHeader;
 
-use crate::shared::control::service::{authorize, ControlService};
+use crate::shared::control::service::ControlService;
 use crate::shared::control::SandboxProvider;
-use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::MAX_SOCKET_PATH_BYTES;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::listen::ListenAddress;
 use crate::shared::rpc::sandbox::{procedure, register_sandbox_service};
 use crate::shared::Secret;
+
+/// Read the addresses assigned to active native interfaces.
+#[cfg(all(unix, feature = "native-lan"))]
+pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
+    struct Interfaces(*mut libc::ifaddrs);
+
+    impl Drop for Interfaces {
+        fn drop(&mut self) {
+            // SAFETY: this is the list allocated by a successful getifaddrs call.
+            unsafe { libc::freeifaddrs(self.0) };
+        }
+    }
+
+    let mut list = std::ptr::null_mut();
+    // SAFETY: the system writes the allocated list pointer into list.
+    if unsafe { libc::getifaddrs(&mut list) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let list = Interfaces(list);
+    let mut interface = list.0;
+    let mut addresses = Vec::new();
+    while !interface.is_null() {
+        // SAFETY: each item and socket address remain valid until list drops.
+        let entry = unsafe { &*interface };
+        interface = entry.ifa_next;
+        if entry.ifa_addr.is_null() || entry.ifa_flags & libc::IFF_UP.cast_unsigned() == 0 {
+            continue;
+        }
+        // SAFETY: getifaddrs supplies a sockaddr of the family stored in sa_family.
+        unsafe {
+            match i32::from((*entry.ifa_addr).sa_family) {
+                libc::AF_INET => {
+                    let socket = &*entry.ifa_addr.cast::<libc::sockaddr_in>();
+                    addresses.push(
+                        std::net::Ipv4Addr::from(socket.sin_addr.s_addr.to_ne_bytes()).into(),
+                    );
+                }
+                libc::AF_INET6 => {
+                    let socket = &*entry.ifa_addr.cast::<libc::sockaddr_in6>();
+                    addresses.push(std::net::Ipv6Addr::from(socket.sin6_addr.s6_addr).into());
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(addresses)
+}
 
 /// The configuration of a served listener.
 #[derive(Clone, Debug)]
@@ -86,6 +128,11 @@ pub enum ServeError {
     Unsupported(&'static str),
     /// The bind or socket-file call failed.
     Bind(io::Error),
+    /// The TLS credentials are invalid.
+    #[cfg(feature = "native-lan")]
+    Tls(String),
+    /// The runtime cannot start the background server.
+    Start(String),
 }
 
 impl std::fmt::Display for ServeError {
@@ -100,6 +147,9 @@ impl std::fmt::Display for ServeError {
             Self::AddressInUse => formatter.write_str("address in use"),
             Self::Unsupported(what) => write!(formatter, "{what} is not supported on this host"),
             Self::Bind(error) => write!(formatter, "the bind failed: {error}"),
+            #[cfg(feature = "native-lan")]
+            Self::Tls(error) => write!(formatter, "the TLS setup failed: {error}"),
+            Self::Start(error) => write!(formatter, "cannot start the control server: {error}"),
         }
     }
 }
@@ -110,8 +160,11 @@ impl std::error::Error for ServeError {}
 pub struct Bound {
     acceptor: Arc<dyn Acceptor>,
     shutdown: Arc<ShutdownSignal>,
-    socket_path: Option<PathBuf>,
+    #[cfg(unix)]
+    socket_path: Option<(PathBuf, std::fs::Metadata)>,
     local: Option<SocketAddr>,
+    #[cfg(feature = "native-lan")]
+    tls: Option<TlsControl>,
 }
 
 impl Bound {
@@ -150,14 +203,140 @@ pub fn bind_control(
             Ok(Bound {
                 acceptor: Arc::new(listener),
                 shutdown,
+                #[cfg(unix)]
                 socket_path: None,
                 local,
+                #[cfg(feature = "native-lan")]
+                tls: None,
             })
         }
         ListenAddress::Vsock { .. } => {
             Err(ServeError::Unsupported("a vsock control-plane listener"))
         }
     }
+}
+
+/// The credentials and persistent identity of a native HTTPS listener.
+#[cfg(feature = "native-lan")]
+pub struct TlsControl {
+    acceptor: Arc<foundation_netio::native::ssl::SSLAcceptor>,
+    access: TlsAccess,
+    identity: crate::host_client::HostIdentity,
+}
+
+#[cfg(feature = "native-lan")]
+enum TlsAccess {
+    Bearer(Secret),
+    Managed(Arc<super::enrollment::EnrollmentServer>),
+}
+
+#[cfg(feature = "native-lan")]
+impl TlsControl {
+    /// Parse the certificate chain and private key in Privacy-Enhanced Mail (PEM) format.
+    ///
+    /// # Errors
+    /// Returns an error for invalid credentials or an invalid certificate and key.
+    pub fn from_pem(
+        certificates: Vec<u8>,
+        private_key: zeroize::Zeroizing<Vec<u8>>,
+        token: Secret,
+        identity: crate::host_client::HostIdentity,
+    ) -> Result<Self, ServeError> {
+        if token.is_empty()
+            || token
+                .expose()
+                .bytes()
+                .any(|byte| !(0x21..=0x7e).contains(&byte))
+        {
+            return Err(ServeError::Tls(
+                "the token needs visible ASCII characters".into(),
+            ));
+        }
+        let acceptor =
+            foundation_netio::native::ssl::SSLAcceptor::from_pem(certificates, private_key)
+                .map_err(|error| ServeError::Tls(error.to_string()))?;
+        Ok(Self {
+            acceptor: Arc::new(acceptor),
+            access: TlsAccess::Bearer(token),
+            identity,
+        })
+    }
+    /// Use a managed server identity and require enrolled clients on control routes.
+    ///
+    /// # Errors
+    /// Returns an error when the saved identity cannot configure TLS.
+    pub fn managed(
+        enrollment: Arc<super::enrollment::EnrollmentServer>,
+    ) -> Result<Self, ServeError> {
+        let config = enrollment
+            .tls_config()
+            .map_err(|error| ServeError::Tls(error.to_string()))?;
+        Ok(Self {
+            acceptor: Arc::new(foundation_netio::native::ssl::SSLAcceptor::with_config(
+                config,
+            )),
+            identity: enrollment.identity().clone(),
+            access: TlsAccess::Managed(enrollment),
+        })
+    }
+}
+
+/// Bind the control plane to a local network address with TLS.
+///
+/// # Errors
+/// Returns an error if the listener cannot bind.
+#[cfg(feature = "native-lan")]
+pub fn bind_control_tls(
+    addr: SocketAddr,
+    shutdown: Arc<ShutdownSignal>,
+    tls: TlsControl,
+) -> Result<Bound, ServeError> {
+    let listener = std::net::TcpListener::bind(addr).map_err(ServeError::Bind)?;
+    bind_control_tls_with_acceptor(Arc::new(listener), shutdown, tls)
+}
+
+/// Prepare an HTTPS control service over an existing transport acceptor.
+///
+/// The caller supplies the route. This listener applies the same TLS and access checks.
+///
+/// # Errors
+/// Returns an error when the acceptor cannot report its local address.
+#[cfg(feature = "native-lan")]
+pub fn bind_control_tls_with_acceptor(
+    acceptor: Arc<dyn Acceptor>,
+    shutdown: Arc<ShutdownSignal>,
+    tls: TlsControl,
+) -> Result<Bound, ServeError> {
+    let local = acceptor.local_addr().map_err(ServeError::Bind)?;
+    let _ = shutdown.register_wake();
+    Ok(Bound {
+        acceptor,
+        shutdown,
+        #[cfg(unix)]
+        socket_path: None,
+        local: Some(local),
+        tls: Some(tls),
+    })
+}
+
+/// Start the control server on the runtime. Await the receiver for completion.
+///
+/// # Errors
+/// Returns an error if the runtime cannot start the server.
+pub fn start_bound(
+    ctx: Ctx,
+    control: Arc<dyn SandboxProvider>,
+    bound: Bound,
+    auth: Option<Secret>,
+    limits: SandboxLimits,
+) -> Result<futures::channel::oneshot::Receiver<()>, ServeError> {
+    let (complete, done) = futures::channel::oneshot::channel();
+    foundation_core::valtron::run_background_job(move || {
+        serve_bound(ctx, control, &bound, auth, &limits);
+        let _ = complete.send(());
+    })
+    .map_err(|error| ServeError::Start(error.to_string()))?;
+    Ok(done)
 }
 
 /// Binds a Unix domain socket, removes a stale file and sets mode `0600`.
@@ -167,7 +346,7 @@ fn bind_unix(
     shutdown: Arc<ShutdownSignal>,
     config: &ServeConfig,
 ) -> Result<Bound, ServeError> {
-    use std::os::unix::fs::PermissionsExt as _;
+    use std::os::unix::fs::{FileTypeExt as _, PermissionsExt as _};
     use std::os::unix::net::{UnixListener, UnixStream};
 
     let length = path.as_os_str().as_encoded_bytes().len();
@@ -177,27 +356,57 @@ fn bind_unix(
             max: config.max_socket_path,
         });
     }
-    if path.exists() {
-        match UnixStream::connect(path) {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_socket() => match UnixStream::connect(path) {
             Ok(_) => return Err(ServeError::AddressInUse),
-            // A socket file with no server behind it is stale.
             Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => {
-                let _ = std::fs::remove_file(path);
+                if !remove_original_socket(path, &metadata).map_err(ServeError::Bind)? {
+                    return Err(ServeError::AddressInUse);
+                }
             }
-            Err(_) => {
-                let _ = std::fs::remove_file(path);
-            }
-        }
+            Err(error) => return Err(ServeError::Bind(error)),
+        },
+        Ok(_) => return Err(ServeError::AddressInUse),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(ServeError::Bind(error)),
     }
     let listener = UnixListener::bind(path).map_err(ServeError::Bind)?;
+    let metadata = std::fs::symlink_metadata(path).map_err(ServeError::Bind)?;
+    if !metadata.file_type().is_socket() {
+        return Err(ServeError::AddressInUse);
+    }
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
         .map_err(ServeError::Bind)?;
     Ok(Bound {
         acceptor: Arc::new(UnixAcceptor { listener }),
         shutdown,
-        socket_path: Some(path.to_path_buf()),
+        socket_path: Some((path.to_path_buf(), metadata)),
         local: None,
+        #[cfg(feature = "native-lan")]
+        tls: None,
     })
+}
+
+#[cfg(unix)]
+fn remove_original_socket(
+    path: &std::path::Path,
+    original: &std::fs::Metadata,
+) -> io::Result<bool> {
+    use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
+
+    match std::fs::symlink_metadata(path) {
+        Ok(current)
+            if current.file_type().is_socket()
+                && current.dev() == original.dev()
+                && current.ino() == original.ino() =>
+        {
+            std::fs::remove_file(path)?;
+            Ok(true)
+        }
+        Ok(_) => Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(true),
+        Err(error) => Err(error),
+    }
 }
 
 /// A Unix domain socket has no listener on a non-Unix host.
@@ -218,13 +427,84 @@ pub fn serve_bound(
     auth: Option<Secret>,
     limits: &SandboxLimits,
 ) {
-    let service = Arc::new(ControlService::new(control, limits.clone()));
+    #[cfg(feature = "native-lan")]
+    if let Some(tls) = &bound.tls {
+        let app = tls_app(ctx, control, tls, limits);
+        let mut config = ServerConfig::defaults().with_tls(Arc::clone(&tls.acceptor));
+        config.max_body_bytes = limits.max_message_bytes;
+        let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
+        server.serve_tls_with_acceptor(&*bound.acceptor, &bound.shutdown);
+        return;
+    }
+
+    let host_identity = ctx
+        .get::<crate::host_client::HostIdentity>()
+        .map(|identity| identity.as_ref().clone());
+    let auth = auth.map(|token| bearer(token, limits));
+    let app = control_app(ctx, control, auth, host_identity, limits);
+    let mut config = ServerConfig::defaults();
+    config.max_body_bytes = limits.max_message_bytes;
+    let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
+    server.serve_with_acceptor(&*bound.acceptor, &bound.shutdown);
+
+    #[cfg(unix)]
+    if let Some((path, original)) = &bound.socket_path {
+        if let Err(error) = remove_original_socket(path, original) {
+            tracing::warn!(%error, path = %path.display(), "cannot remove the control socket");
+        }
+    }
+}
+
+fn bearer(token: Secret, limits: &SandboxLimits) -> Arc<dyn Interceptor> {
+    Arc::new(super::rpc_auth::BearerAuth::new(
+        token,
+        limits.max_error_message,
+    ))
+}
+
+#[cfg(feature = "native-lan")]
+fn tls_app(
+    ctx: Ctx,
+    control: Arc<dyn SandboxProvider>,
+    tls: &TlsControl,
+    limits: &SandboxLimits,
+) -> HttpApp<Arc<dyn Serve>> {
+    use super::enrollment::{procedure as enrollment_procedure, register_sandbox_enrollment};
+    use foundation_auth::client_auth::MtlsAuth;
+    use foundation_connectrpc_auth::ClientAuthInterceptor;
+
+    let auth: Arc<dyn Interceptor> = match &tls.access {
+        TlsAccess::Bearer(token) => bearer(token.clone(), limits),
+        TlsAccess::Managed(server) => Arc::new(ClientAuthInterceptor::new(Arc::new(
+            MtlsAuth::new(Arc::clone(server.trust()), &ctx),
+        ))),
+    };
+    let mut app = control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits);
+    if let TlsAccess::Managed(server) = &tls.access {
+        let mut router = Router::new();
+        register_sandbox_enrollment(&mut router, Arc::clone(server));
+        let enroll: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
+        app.router
+            .add_route_any(enrollment_procedure::ENROLL, &enroll);
+    }
+    app
+}
+
+fn control_app(
+    ctx: Ctx,
+    control: Arc<dyn SandboxProvider>,
+    auth: Option<Arc<dyn Interceptor>>,
+    host_identity: Option<crate::host_client::HostIdentity>,
+    limits: &SandboxLimits,
+) -> HttpApp<Arc<dyn Serve>> {
+    let service = Arc::new(
+        ControlService::new(control, limits.clone())
+            .with_host_identity(host_identity)
+            .with_guest_arch(crate::shared::spec::GuestArch::host()),
+    );
     let mut router = Router::new();
-    if let Some(token) = auth {
-        router = router.with_global_interceptors(vec![Arc::new(BearerAuth {
-            token,
-            max_error_message: limits.max_error_message,
-        })]);
+    if let Some(auth) = auth {
+        router = router.with_global_interceptors(vec![auth]);
     }
     register_sandbox_service(&mut router, service);
     let serve: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
@@ -245,18 +525,15 @@ pub fn serve_bound(
         procedure::FILE_WRITE_COMMIT,
         procedure::FILE_WRITE_ABORT,
         procedure::FILE_READ,
+        procedure::UNPACK_BEGIN,
+        procedure::UNPACK_CHUNK,
+        procedure::UNPACK_COMMIT,
+        procedure::UNPACK_ABORT,
     ] {
         app.router.add_route_any(path, &serve);
     }
 
-    let mut config = ServerConfig::defaults();
-    config.max_body_bytes = limits.max_message_bytes;
-    let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
-    server.serve_with_acceptor(&*bound.acceptor, &bound.shutdown);
-
-    if let Some(path) = &bound.socket_path {
-        let _ = std::fs::remove_file(path);
-    }
+    app
 }
 
 /// Binds and serves `SandboxService` with the default configuration.
@@ -295,63 +572,6 @@ pub fn serve_control_with(
     let bound = bind_control(listen, shutdown, config)?;
     serve_bound(ctx, control, &bound, auth, &config.limits);
     Ok(())
-}
-
-/// Refuses every call that does not carry the served token.
-#[derive(Clone)]
-struct BearerAuth {
-    token: Secret,
-    max_error_message: usize,
-}
-
-impl BearerAuth {
-    /// The `Authorization` header of a call.
-    fn check(&self, ctx: &foundation_connectrpc::RpcCtx) -> SandboxResult<()> {
-        let header = ctx
-            .request
-            .headers
-            .get(&SimpleHeader::AUTHORIZATION)
-            .and_then(|values| values.first())
-            .map(String::as_str);
-        authorize(header, &self.token)
-    }
-
-    /// The error that a refused call returns.
-    fn error(&self) -> ErrorTrace<foundation_connectrpc::ConnectError> {
-        ErrorTrace::new(SandboxError::Unauthorized.to_connect(self.max_error_message))
-    }
-}
-
-impl Interceptor for BearerAuth {
-    fn wrap_unary(&self, next: UnaryFunc) -> UnaryFunc {
-        let this = self.clone();
-        Arc::new(move |ctx: foundation_connectrpc::RpcCtx, call: UnaryCall| {
-            let this = this.clone();
-            let next = next.clone();
-            Box::pin(async move {
-                this.check(&ctx).map_err(|_| this.error())?;
-                next(ctx, call).await
-            })
-        })
-    }
-
-    fn wrap_streaming_client(&self, next: StreamingClientFunc) -> StreamingClientFunc {
-        next
-    }
-
-    fn wrap_streaming_handler(&self, next: StreamingHandlerFunc) -> StreamingHandlerFunc {
-        let this = self.clone();
-        Arc::new(
-            move |ctx: foundation_connectrpc::RpcCtx, call: StreamCall| {
-                let this = this.clone();
-                let next = next.clone();
-                Box::pin(async move {
-                    this.check(&ctx).map_err(|_| this.error())?;
-                    next(ctx, call).await
-                })
-            },
-        )
-    }
 }
 
 /// The acceptor of a Unix domain socket.

@@ -18,6 +18,16 @@
 
 pub mod shared;
 
+/// Reconcile a changing public address with a reporting destination.
+#[cfg(feature = "address-reporter")]
+pub mod address_reporter;
+
+/// The client registry view for named sandbox requests.
+pub mod host_client;
+
+/// Register and deploy named project control planes.
+pub mod project_deploy;
+
 /// The version of this crate.
 ///
 /// The slave and the Cloudflare Worker report this value, so a caller can see
@@ -34,7 +44,10 @@ pub mod native;
 pub mod cloudflare;
 
 /// The command-line structures. Feature 06 fills this module.
-#[cfg(all(not(target_family = "wasm"), feature = "cli"))]
+#[cfg(all(
+    not(target_family = "wasm"),
+    any(feature = "cli", all(feature = "slave-cli", target_os = "linux"))
+))]
 pub mod cli;
 
 /// The `Provider` facades over a control plane (feature 06). The `Provider`

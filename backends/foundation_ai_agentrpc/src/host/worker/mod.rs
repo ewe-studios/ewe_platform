@@ -9,9 +9,13 @@
 //! HOW: every layer is built from the Worker bindings and the `Ctx`. Nothing
 //! here opens a socket; the platform-neutral client sends each call.
 
+/// The agent instance Durable Object behavior.
+pub mod agent_do;
 pub mod config;
 pub mod do_client;
 pub mod entry;
+/// Import and export the legacy agent storage.
+pub mod legacy_state;
 pub mod object;
 pub mod orchestrator;
 pub mod registry;

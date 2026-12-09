@@ -588,12 +588,10 @@ impl HttpServer {
     ))]
     #[tracing::instrument(skip(self, shutdown))]
     pub fn serve_tls(self, shutdown: &Arc<ShutdownSignal>) {
-        let Some(acceptor) = &self.config.tls_acceptor else {
+        if self.config.tls_acceptor.is_none() {
             tracing::error!("TLS acceptor not configured — call ServerConfig::with_tls()");
             return;
-        };
-        let acceptor = acceptor.clone();
-
+        }
         let listener = match std::net::TcpListener::bind(&self.bind_addr) {
             Ok(l) => l,
             Err(e) => {
@@ -602,24 +600,7 @@ impl HttpServer {
             }
         };
 
-        tracing::info!("Listening on {} (TLS)", self.bind_addr);
-        listener
-            .set_nonblocking(true)
-            .expect("Failed to set non-blocking");
-
-        self.init_io();
-        let io_mode = self.config.io_mode;
-        self.serve_loop(&listener, shutdown, move |conn, addr| {
-            let foundation_netio::netcap::Connection::Tcp(tcp) = conn else {
-                return Err("expected TCP connection for TLS".to_string());
-            };
-            let c = build_connection(tcp, addr, io_mode)?;
-            let tls_stream = acceptor
-                .accept(c)
-                .map_err(|e| format!("TLS handshake failed: {e}"))?;
-            RawStream::from_server_tls(tls_stream)
-                .map_err(|e| format!("Failed to create RawStream: {e}"))
-        });
+        self.serve_tls_with_listener(&listener, shutdown);
     }
 
     /// Serve HTTPS over a caller-bound listener (the TLS analogue of
@@ -645,6 +626,29 @@ impl HttpServer {
         listener: &std::net::TcpListener,
         shutdown: &Arc<ShutdownSignal>,
     ) {
+        self.serve_tls_with_acceptor(listener, shutdown);
+    }
+
+    /// Serve HTTPS over a caller-bound transport acceptor.
+    ///
+    /// Use a TCP or overlay acceptor. The TLS session stays between this server and its client.
+    ///
+    /// # Panics
+    /// Panics if the acceptor cannot use non-blocking mode.
+    #[cfg(any(
+        feature = "ssl",
+        feature = "ssl-rustls",
+        feature = "ssl-rustls-ring",
+        feature = "ssl-rustls-awsrc",
+        feature = "ssl-openssl",
+        feature = "ssl-native-tls",
+    ))]
+    #[tracing::instrument(skip(self, listener, shutdown))]
+    pub fn serve_tls_with_acceptor(
+        self,
+        listener: &(impl foundation_netio::native::connection::Acceptor + ?Sized),
+        shutdown: &Arc<ShutdownSignal>,
+    ) {
         let Some(acceptor) = &self.config.tls_acceptor else {
             tracing::error!("TLS acceptor not configured — call ServerConfig::with_tls()");
             return;
@@ -657,15 +661,17 @@ impl HttpServer {
         self.init_io();
         let io_mode = self.config.io_mode;
         self.serve_loop(listener, shutdown, move |conn, addr| {
-            let foundation_netio::netcap::Connection::Tcp(tcp) = conn else {
-                return Err("expected TCP connection for TLS".to_string());
+            let connection = match conn {
+                foundation_netio::netcap::Connection::Tcp(tcp) => {
+                    build_connection(tcp, addr, io_mode)?
+                }
+                other => other,
             };
-            let c = build_connection(tcp, addr, io_mode)?;
             let tls_stream = acceptor
-                .accept(c)
-                .map_err(|e| format!("TLS handshake failed: {e}"))?;
+                .accept(connection)
+                .map_err(|error| format!("TLS handshake failed: {error}"))?;
             RawStream::from_server_tls(tls_stream)
-                .map_err(|e| format!("Failed to create RawStream: {e}"))
+                .map_err(|error| format!("Failed to create RawStream: {error}"))
         });
     }
 

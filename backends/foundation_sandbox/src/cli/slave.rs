@@ -21,6 +21,14 @@ pub struct SlaveCli {
     #[arg(long)]
     pub listen: Option<String>,
 
+    /// Advertise this authenticated host slave name.
+    #[arg(long, requires = "token_file")]
+    pub name: Option<crate::shared::ids::SlaveName>,
+
+    /// A private file whose first line contains the named slave credential.
+    #[arg(long, requires = "name")]
+    pub token_file: Option<std::path::PathBuf>,
+
     /// Also serve `SandboxService` on this listener (feature 11).
     ///
     /// The inner control plane runs Firecracker micro virtual machines (VMs)
@@ -40,6 +48,10 @@ pub struct SlaveCli {
     /// mode keeps other users out.
     #[arg(long, default_value = "600", value_parser = parse_octal_mode)]
     pub socket_mode: u32,
+    /// Start and expose the services declared in this manifest.
+    #[cfg(feature = "guest-services")]
+    #[arg(long)]
+    pub service_manifest: Option<std::path::PathBuf>,
 }
 
 /// Parses an octal file mode, such as `666` or `0600`.
@@ -71,6 +83,30 @@ pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
         return Some(64);
     };
     Some(run_unpack_child(dest, options))
+}
+
+/// Parse and run the standalone Linux guest command.
+#[cfg(feature = "slave-cli")]
+#[must_use]
+pub fn run_standalone() -> i32 {
+    use clap::{CommandFactory as _, FromArgMatches as _};
+
+    let args: Vec<_> = std::env::args_os().take(4).collect();
+    if is_kernel_init(
+        args.first().and_then(|arg| arg.to_str()),
+        crate::native::slave::sys::getpid(),
+    ) {
+        return run_process(SlaveCli::parse_from(["/init"]));
+    }
+    if let Some(code) = unpack_child(&args) {
+        return code;
+    }
+
+    let matches = SlaveCli::command()
+        .name("agent-sandbox-slave")
+        .bin_name("agent-sandbox-slave")
+        .get_matches();
+    run_process(SlaveCli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit()))
 }
 
 /// Block child signals before a thread can start and run the slave.
@@ -129,6 +165,44 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             return 64;
         }
     };
+    if let (Some(name), Some(path)) = (cli.name, cli.token_file) {
+        match crate::native::slave::SlaveIdentity::from_file(
+            &crate::native::host::NativeFs,
+            name,
+            &path,
+            &crate::shared::limits::SandboxLimits::default(),
+        ) {
+            Ok(identity) => {
+                ctx.store(identity);
+            }
+            Err(error) => {
+                eprintln!("agent_sandbox slave: {error}");
+                return 64;
+            }
+        }
+    }
+    #[cfg(feature = "guest-services")]
+    if let Some(path) = cli
+        .service_manifest
+        .or_else(|| std::env::var_os("EWE_SANDBOX_SERVICE_MANIFEST").map(std::path::PathBuf::from))
+    {
+        let credential = match std::env::var("EWE_SANDBOX_SERVICE_TOKEN") {
+            Ok(token) if !token.is_empty() => crate::shared::Secret::new(token),
+            _ => {
+                eprintln!("agent_sandbox slave: the guest service credential is missing");
+                return 64;
+            }
+        };
+        match load_guest_services(&path, credential) {
+            Ok(services) => {
+                ctx.store(services);
+            }
+            Err(error) => {
+                eprintln!("agent_sandbox slave: {error}");
+                return 64;
+            }
+        }
+    }
     run_slave(
         ctx,
         SlaveArgs {
@@ -138,6 +212,28 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             socket_mode: cli.socket_mode,
         },
     )
+}
+
+#[cfg(feature = "guest-services")]
+fn load_guest_services(
+    path: &std::path::Path,
+    credential: crate::shared::Secret,
+) -> crate::shared::error::SandboxResult<crate::native::slave::services::GuestServices> {
+    use crate::shared::error::SandboxError;
+    use crate::shared::host::HostFs;
+
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let fs = crate::native::host::NativeFs;
+    let maximum = limits.max_message_bytes;
+    if fs.file_size(path)? > maximum as u64 {
+        return Err(SandboxError::ArtifactTooLarge {
+            limit: maximum as u64,
+            message: "the guest service manifest exceeds the configured size".into(),
+        }
+        .into());
+    }
+    let bytes = fs.read(path, maximum)?;
+    crate::native::slave::services::GuestServices::from_manifest(&bytes, credential, limits)
 }
 
 /// Mounts the kernel file systems before the kernel command line is read.

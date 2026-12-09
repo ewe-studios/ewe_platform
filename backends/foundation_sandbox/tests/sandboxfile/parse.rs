@@ -1,6 +1,8 @@
 //! The grammar rows of feature 14, section 7: I1, I2 and the syntax table.
 
-use foundation_sandbox::native::images::sandboxfile::{BaseRef, Sandboxfile, Step, StepKind};
+use foundation_sandbox::native::images::sandboxfile::{
+    BaseRef, Sandboxfile, Step, StepKind, WorkerBase,
+};
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::spec::{ImageRef, NetworkMode};
 use proptest::prelude::*;
@@ -17,6 +19,31 @@ fn reason(text: &str) -> String {
             other => panic!("the error is not InvalidSpec: {other:?}"),
         },
     }
+}
+
+// WHY: A Worker recipe selects one exact build tool version.
+// WHAT: Both selectors retain their kind and pin in the canonical recipe.
+#[test]
+fn parses_and_prints_both_worker_build_selectors() {
+    for (selector, expected) in [
+        ("ewe/Cloudflare:0.2.5", WorkerBase::Ewe("0.2.5".to_string())),
+        (
+            "Cloudflare/wrangler:4.170.0",
+            WorkerBase::Wrangler("4.170.0".to_string()),
+        ),
+    ] {
+        let source = format!("FROM {selector}\nADD src ./src\n");
+        let recipe = Sandboxfile::parse(&source).expect("parse the Worker recipe");
+        assert_eq!(
+            recipe.steps[0].kind,
+            StepKind::From(BaseRef::Worker(expected))
+        );
+        assert_eq!(recipe.print(), source);
+    }
+    assert_eq!(
+        reason("FROM Cloudflare/wrangler:latest"),
+        "line 1: the Worker tool needs an exact major.minor.patch version"
+    );
 }
 
 #[test]
@@ -134,6 +161,22 @@ fn parse_table() {
     );
     assert!(reason("FROM alpine:3.22\nRUN --network wan echo\n").contains("none or host"));
     assert!(reason("FROM alpine:3.22\nRUN <<EOF\nx\n").contains("not ended"));
+}
+
+// WHY: The project needs to declare which service port the target can publish.
+// WHAT: The recipe keeps a valid TCP port and rejects invalid values.
+#[test]
+fn parses_the_service_port() {
+    let file =
+        Sandboxfile::parse("FROM alpine:3.22\nEXPOSE 8080/tcp\n").expect("the service port parses");
+    assert_eq!(
+        file.steps[1].kind,
+        StepKind::Expose(std::num::NonZeroU16::new(8080).unwrap())
+    );
+    assert_eq!(file.print(), "FROM alpine:3.22\nEXPOSE 8080\n");
+    for port in ["0", "65536", "8080/udp", "8080 9000"] {
+        assert!(reason(&format!("FROM alpine:3.22\nEXPOSE {port}\n")).contains("one TCP port"));
+    }
 }
 
 #[test]

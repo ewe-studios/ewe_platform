@@ -13,15 +13,16 @@ crate-type = ["cdylib", "rlib"]
 # workspace root and cannot inherit workspace settings.
 [workspace]
 
-[dependencies]
+[target.'cfg(target_family = "wasm")'.dependencies]
 # The Worker of spec 77 with its three Durable Object classes and its container
 # binding. `entry` is off: this crate supplies the one `fetch` export.
-sandbox_worker = { path = "../../infrastructure/sandbox_worker", default-features = false }
+sandbox_worker = { path = "../../infrastructure/sandbox_worker", default-features = false, features = ["agent"] }
 # The control-plane values, the messages, the container port types and the
 # sandbox identifiers.
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["control", "cloudflare"] }
 # The effect bundle and the single-threaded executor of a Worker.
 foundation_context = { path = "../../backends/foundation_context" }
+foundation_connectrpc = { path = "../../backends/foundation_connectrpc", default-features = false, features = ["wasm-fetch"] }
 foundation_core = { path = "../../backends/foundation_core", default-features = false, features = ["std", "js-wasmbindgen"] }
 # The host timer of the Worker and `SendWrapper` for the JavaScript values.
 foundation_compact = { path = "../../backends/foundation_compact", default-features = false }
@@ -51,6 +52,18 @@ getrandom = { version = "0.2", features = ["js"] }
 # `uuid` 1 on `wasm32-unknown-unknown` needs an explicit randomness source.
 # The agent host's records use it.
 uuid = { version = "1", features = ["js"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+clap = { version = "4.6", features = ["derive", "string"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+foundation_context = { path = "../../backends/foundation_context" }
+foundation_core = { path = "../../backends/foundation_core", features = ["multi"] }
+foundation_deployment_cloudflare = { path = "../../backends/cloudflare/deployment", default-features = false, features = ["cloudflare"] }
+foundation_deployment_docker = { path = "../../backends/foundation_deployment_docker", default-features = false, features = ["docker"] }
+foundation_netio = { path = "../../backends/foundation_netio", default-features = false, features = ["multi", "ssl"] }
+foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["deploy-cloudflare"] }
+foundation_tasks = { path = "../../backends/foundation_tasks" }
 
 [profile.release]
 opt-level = "s"

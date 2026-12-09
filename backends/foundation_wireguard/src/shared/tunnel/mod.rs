@@ -48,6 +48,8 @@ impl std::fmt::Debug for WgOutcome {
 pub struct WgTunnel {
     tunn: Tunn,
     peer_public: PublicKey,
+    #[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
+    receiver_index: u32,
     scratch: Vec<u8>,
 }
 
@@ -81,6 +83,8 @@ impl WgTunnel {
         Self {
             tunn,
             peer_public,
+            #[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
+            receiver_index: index << 8,
             scratch: vec![0u8; SCRATCH],
         }
     }
@@ -145,6 +149,12 @@ impl WgTunnel {
     pub fn update_timers(&mut self) -> WgOutcome {
         let result = self.tunn.update_timers(&mut self.scratch);
         map_result(result)
+    }
+
+    /// Check the tunnel index and ignore the low eight session bits.
+    #[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
+    pub(crate) fn matches_receiver(&self, index: u32) -> bool {
+        self.receiver_index == index & !0xff
     }
 
     /// The peer's static public key.

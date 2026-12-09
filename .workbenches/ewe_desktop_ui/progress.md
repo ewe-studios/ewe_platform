@@ -126,3 +126,10 @@ Commit `f6129b737` records selected responses and pending gated requests.
 The earlier private preparation test passes. The history and reset tests wait for the shared build lock.
 The earlier Chromium client opens the prepared index and receives a live update.
 The current request-aware route now passes its separate HTTP integration suite.
+
+### Integrate the main branch
+
+The shared build helper continues to emit the browser, mobile, server, and host roles.
+It also emits the desktop role for enabled hosts on Linux, macOS, and Windows.
+The real runtime build script passes nine role cases. The existing resolver tests pass all six cases.
+The simulator and HTTP results above use the feature build from before this merge.

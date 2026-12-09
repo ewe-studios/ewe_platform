@@ -105,3 +105,78 @@ fn resolve(host: &str, port: u16) -> SandboxResult<std::net::SocketAddr> {
         .into()
     })
 }
+
+/// A reachable named slave endpoint with a credential stored in a local file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlaveRegistration {
+    /// A Unix socket or an HTTPS service address.
+    pub address: ConnectAddr,
+    /// The private credential file to read on this control plane.
+    pub token_file: PathBuf,
+}
+
+impl SlaveRegistration {
+    /// Discover and register a named slave without starting or taking ownership of it.
+    ///
+    /// # Errors
+    /// Rejects unsafe transports, failed authentication, and duplicate names.
+    pub async fn register(
+        &self,
+        ctx: Ctx,
+        manager: &crate::shared::control::SandboxManager,
+        limits: SandboxLimits,
+    ) -> SandboxResult<crate::shared::control::SandboxHandle> {
+        use crate::shared::control::SlaveClient;
+        let builder = HttpClientBuilder::new()
+            .read_timeout(limits.rpc_timeout)
+            .expect_continue(false)
+            .max_redirects(0);
+        let (http, authority) = match &self.address {
+            #[cfg(unix)]
+            ConnectAddr::Unix(path) => {
+                check_socket_path(path)?;
+                (
+                    builder
+                        .unix_socket(path)
+                        .unix_read_timeout(limits.rpc_timeout)
+                        .build(),
+                    "http://localhost",
+                )
+            }
+            ConnectAddr::Url(url) if url.starts_with("https://") => (builder.build(), url.as_str()),
+            _ => {
+                return Err(SandboxError::InvalidSpec {
+                    field: "slave address".to_string(),
+                    reason: "registration requires a private Unix socket or HTTPS".to_string(),
+                }
+                .into())
+            }
+        };
+        let fs = crate::shared::host::SandboxHost::from_ctx(&ctx)?.fs;
+        let token = super::rpc_auth::read_slave_token(
+            fs.as_ref(),
+            &self.token_file,
+            limits.max_message_bytes,
+        )?;
+        let transport: std::sync::Arc<dyn foundation_connectrpc::shared::transport::Transport> =
+            std::sync::Arc::new(H1Transport::new(http));
+        let discovery = SlaveClient::authenticated(
+            ctx.clone(),
+            transport.clone(),
+            authority,
+            limits.clone(),
+            &token,
+            None,
+        )?;
+        let info = discovery.info(limits.rpc_timeout).await?;
+        let name = info.name.ok_or_else(|| SandboxError::InvalidSpec {
+            field: "slave address".to_string(),
+            reason: "the slave did not report an authenticated name".to_string(),
+        })?;
+        let client =
+            SlaveClient::authenticated(ctx, transport, authority, limits, &token, Some(&name))?;
+        manager
+            .register_host_slave(name, std::sync::Arc::new(client))
+            .await
+    }
+}

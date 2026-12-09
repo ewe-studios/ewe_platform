@@ -1,0 +1,4 @@
+FROM image:cloudflare-project-base
+KERNEL firecracker-kernel-x86_64
+ADD --mode 0755 program /usr/local/bin/workload
+CMD ["/usr/local/bin/workload"]

@@ -25,20 +25,45 @@ nobody called it stays until the first call to it. `List` therefore means
 
 ## Deploy
 
-The primary path is the Rust deployer of `foundation_deployment_cloudflare`:
-`CloudflareDeployer::deploy` applies the plan from
-`DeploymentPlan::sandbox_worker()`. The deploy host supplies the Cloudflare
-application programming interface (API) client, the Docker client and the secret
-store. The deployer does not ship that client today; the generated Worker module
-upload is the missing part (GitHub issue). Until it lands, use the fallback.
+The native Rust command uses `FoundationCloudflareDeployer::deploy` with the generated Cloudflare client.
+Its injected image publisher uses [foundation_deployment_docker](../../backends/foundation_deployment_docker).
+It needs a reachable Docker Engine and access to the account's registry.
+See the [operator guide](../../docs/sandbox.md#deploy-a-cloudflare-control-plane) for the credentials and command.
 
-The fallback is the `wrangler` command line interface (CLI). These are the
-manual steps:
+Prepare a Worker bundle and guest image on the build host.
+Build this Worker with the version of `worker-build` in [ci/sandbox.toml](../../ci/sandbox.toml).
+Stage a static Linux AMD64 guest as `agent_sandbox` next to this directory's Dockerfile.
+Use the [guest build instructions](../../docs/sandbox.md#build-or-supply-the-linux-guest-command).
 
-1. Install Node, `wrangler` and `worker-build`.
-2. Build the static slave and copy it here: `mise run sandbox:worker-image`.
-3. Set the token: `npx wrangler secret put SANDBOX_TOKEN`.
-4. Deploy: `npx wrangler deploy`.
+```bash
+cd infrastructure/sandbox_worker
+worker-build --release
+docker build --platform linux/amd64 --tag ewe-sandbox-worker:local .
+```
+
+Keep all files that `build/index.js` imports next to the entry module.
+Provide `build/index.js` and the Engine image tag to the deployment command.
+The command publishes the image and verifies the running control plane.
+This deploy path configures the sandbox service. Configure agent model bindings separately when you use the agent service.
+
+### Deploy with Wrangler
+
+From the repository root, install Node and the Wrangler and Worker build tool
+versions pinned in [ci/sandbox.toml](../../ci/sandbox.toml). Use the installed
+Wrangler executable for the following steps. Set `token_file` to the absolute
+path of the protected bearer token file.
+
+```bash
+mise run sandbox:worker-image
+wrangler deploy --config infrastructure/sandbox_worker/wrangler.toml
+wrangler secret put SANDBOX_TOKEN --config infrastructure/sandbox_worker/wrangler.toml < "$token_file"
+```
+
+The secret file holds the sandbox service bearer token. See the
+[operator guide](../../docs/sandbox.md#connect-to-cloudflare) for the protected
+client file and the create, exec, and stop commands. The
+[deployed deadline proof](../../specifications/77-foundation-platform-sandbox/progress.md)
+uses a temporary Wrangler deployment and verifies resource removal afterward.
 
 `wrangler.toml` is a view of the deployment plan. The plan is the source of
 truth.

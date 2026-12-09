@@ -15,6 +15,8 @@
 
 pub mod cpio;
 pub(crate) mod fetch;
+/// Recipes and the verified cache for locally built virtual machine kernels.
+pub mod kernelfile;
 pub mod manifest;
 mod tarball;
 
@@ -40,6 +42,20 @@ pub use fetch::sha256_hex;
 pub use manifest::{
     alpine_minirootfs, alpine_minirootfs_archive, firecracker_ci_rootfs, firecracker_kernel,
 };
+
+#[cfg(target_os = "linux")]
+pub(crate) async fn firecracker_default_root(ctx: &Ctx) -> SandboxResult<PathBuf> {
+    let host = SandboxHost::from_ctx(ctx)?;
+    let store = ArtifactStore::new(
+        ctx.clone(),
+        Arc::clone(&host.fs),
+        host.config.cache_dir.clone(),
+    )
+    .with_limits(host.config.artifact_limits.clone());
+    let arch = GuestArch::host();
+    store.firecracker_kernel(arch).await?;
+    store.firecracker_ci_rootfs(arch).await
+}
 
 /// The marker of a complete entry.
 pub const READY_MARKER: &str = ".ready";
@@ -537,28 +553,38 @@ impl ArtifactStore {
             .await
     }
 
-    /// The pinned kernel whose manifest name is `name`, for this architecture.
-    ///
-    /// A name that is not a pinned kernel of `arch` fails with
-    /// [`SandboxError::BinaryNotFound`], so a manifest cannot name an artifact
-    /// that this host does not verify.
+    /// The verified local or pinned kernel of this name and architecture.
     ///
     /// # Errors
-    /// [`SandboxError::BinaryNotFound`] for an unknown name, and the errors of
-    /// [`Self::ensure`].
+    /// Reports unknown names, changed cache entries, or missing artifacts.
     pub async fn firecracker_kernel_named(
         &self,
         name: &str,
         arch: GuestArch,
     ) -> SandboxResult<PathBuf> {
+        self.resolve_firecracker_kernel(name, arch)
+            .await
+            .map(|(path, _)| path)
+    }
+
+    pub(crate) async fn resolve_firecracker_kernel(
+        &self,
+        name: &str,
+        arch: GuestArch,
+    ) -> SandboxResult<(PathBuf, Option<String>)> {
         let pinned = manifest::firecracker_kernel(arch);
-        if pinned.name != name {
-            return Err(SandboxError::BinaryNotFound {
-                name: name.to_string(),
-            }
-            .into());
+        if name == "default" || name == pinned.name {
+            return self.firecracker_kernel(arch).await.map(|path| (path, None));
         }
-        self.firecracker_kernel(arch).await
+        if let Some((path, record)) =
+            self.named_kernel(name, kernelfile::KernelDriver::Firecracker, arch)?
+        {
+            return Ok((path, Some(record.kernel_sha256)));
+        }
+        Err(SandboxError::BinaryNotFound {
+            name: name.to_string(),
+        }
+        .into())
     }
 
     /// The slave initramfs: a `newc` archive with the slave as `/init`.

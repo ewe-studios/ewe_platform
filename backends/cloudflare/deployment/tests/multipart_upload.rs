@@ -4,47 +4,20 @@
 //! request from a local listening socket and checks that it carries the module
 //! part and the metadata part.
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::TcpListener;
 
 use foundation_cloudflare_workers::workers::{
     worker_script_upload_worker_module_request, WorkerScriptUploadWorkerModuleArgs,
 };
+use foundation_context::Ctx;
 use foundation_core::valtron::{block_on_future, initialize_pool};
 use foundation_deployment::providers::common::{MultipartBody, MultipartPart};
 use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
 
-/// Reads one HTTP request: its head and the body of its `Content-Length`.
-fn read_request(stream: &mut std::net::TcpStream) -> std::io::Result<Vec<u8>> {
-    let mut data = Vec::new();
-    let mut buffer = [0_u8; 8192];
-    loop {
-        let read = stream.read(&mut buffer)?;
-        if read == 0 {
-            return Ok(data);
-        }
-        data.extend_from_slice(&buffer[..read]);
-        let Some(head_end) = find(&data, b"\r\n\r\n") else {
-            continue;
-        };
-        let head = String::from_utf8_lossy(&data[..head_end + 4]).to_lowercase();
-        let length = head
-            .lines()
-            .find_map(|line| line.strip_prefix("content-length:"))
-            .and_then(|value| value.trim().parse::<usize>().ok())
-            .unwrap_or(0);
-        if data.len() >= head_end + 4 + length {
-            return Ok(data);
-        }
-    }
-}
+mod http_fixture;
 
-/// The first position of `needle` in `haystack`.
-fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
-}
+use http_fixture::read_request;
 
 #[test]
 fn worker_upload_carries_the_module_part() {
@@ -52,7 +25,7 @@ fn worker_upload_carries_the_module_part() {
     let address = listener.local_addr().expect("the test address");
     let server = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("the test connection");
-        let request = read_request(&mut stream).expect("the request reads");
+        let request = read_request(&mut stream);
         stream
             .write_all(
                 b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n{}",
@@ -71,6 +44,8 @@ fn worker_upload_carries_the_module_part() {
         };
         let module = b"export default { async fetch() {} };".to_vec();
         let body = MultipartBody::new()
+            .with_random_boundary(&Ctx::host())
+            .expect("generate the upload boundary")
             .with_part(
                 MultipartPart::new("metadata", br#"{"main_module":"index.js"}"#.to_vec())
                     .with_content_type("application/json"),

@@ -13,6 +13,7 @@
 //! `#` is a comment. A `RUN` line that ends with `<<WORD` takes the lines that
 //! follow, up to a line that is exactly `WORD`, as its script.
 
+use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 
 use foundation_errstacks::ErrorTrace;
@@ -50,6 +51,17 @@ pub enum BaseRef {
     Oci(String),
     /// A tar file of a root file system on the host.
     Tar(PathBuf),
+    /// A Worker build recipe with a pinned tool.
+    Worker(WorkerBase),
+}
+
+/// The build tool selected by a Worker recipe.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorkerBase {
+    /// A version of the Ewe Cloudflare deployment crate.
+    Ewe(String),
+    /// A version of the Wrangler build tool.
+    Wrangler(String),
 }
 
 /// One instruction of a build file.
@@ -100,6 +112,8 @@ pub enum StepKind {
     },
     /// The start command of the final image.
     Cmd(Vec<String>),
+    /// A service port that deployment can publish.
+    Expose(NonZeroU16),
 }
 
 /// The default shell of a `RUN` step.
@@ -143,6 +157,7 @@ impl Sandboxfile {
         let lines = logical_lines(text)?;
         let mut steps = Vec::new();
         let mut seen_from = false;
+        let mut worker_build = false;
         let mut seen_cmd = false;
         let mut seen_kernel = false;
         for line in lines {
@@ -152,9 +167,9 @@ impl Sandboxfile {
                     format!("the build file has more than {} steps", limits.max_steps),
                 ));
             }
-            let step = parse_line(&line)?;
+            let step = parse_line(&line, worker_build)?;
             match &step.kind {
-                StepKind::From(_) => {
+                StepKind::From(base) => {
                     if seen_from {
                         return Err(invalid(
                             line.number,
@@ -165,6 +180,7 @@ impl Sandboxfile {
                         return Err(invalid(line.number, "FROM must be the first instruction"));
                     }
                     seen_from = true;
+                    worker_build = matches!(base, BaseRef::Worker(_));
                 }
                 StepKind::Cmd(_) => {
                     if seen_cmd {
@@ -253,6 +269,7 @@ fn print_step(step: &Step) -> String {
             let json = serde_json::to_string(argv).unwrap_or_else(|_| "[]".to_string());
             format!("CMD {json}\n")
         }
+        StepKind::Expose(port) => format!("EXPOSE {port}\n"),
     }
 }
 
@@ -265,6 +282,8 @@ fn print_base(base: &BaseRef) -> String {
         BaseRef::Docker(name) => format!("docker:{name}"),
         BaseRef::Oci(reference) => format!("oci:{reference}"),
         BaseRef::Tar(path) => format!("tar:{}", path.display()),
+        BaseRef::Worker(WorkerBase::Ewe(version)) => format!("ewe/Cloudflare:{version}"),
+        BaseRef::Worker(WorkerBase::Wrangler(version)) => format!("Cloudflare/wrangler:{version}"),
     }
 }
 
@@ -381,13 +400,13 @@ fn split_heredoc(text: &str) -> (String, Option<String>) {
 }
 
 /// Parses one logical line into a step.
-fn parse_line(line: &LogicalLine) -> SandboxResult<Step> {
+fn parse_line(line: &LogicalLine, worker_build: bool) -> SandboxResult<Step> {
     let text = line.text.as_str();
     let (word, rest) = split_word(text);
     if word.is_empty() {
         return Err(invalid(line.number, "the line has no instruction"));
     }
-    let kind = parse_instruction(word, rest, line)?;
+    let kind = parse_instruction(word, rest, line, worker_build)?;
     Ok(Step {
         line: line.number,
         kind,
@@ -395,7 +414,12 @@ fn parse_line(line: &LogicalLine) -> SandboxResult<Step> {
 }
 
 /// Parses one instruction word and its arguments.
-fn parse_instruction(word: &str, rest: &str, line: &LogicalLine) -> SandboxResult<StepKind> {
+fn parse_instruction(
+    word: &str,
+    rest: &str,
+    line: &LogicalLine,
+    worker_build: bool,
+) -> SandboxResult<StepKind> {
     let upper = word.to_ascii_uppercase();
     match upper.as_str() {
         "FROM" => {
@@ -436,9 +460,23 @@ fn parse_instruction(word: &str, rest: &str, line: &LogicalLine) -> SandboxResul
             }
             Ok(StepKind::User(value.to_string()))
         }
-        "ADD" => parse_add(rest, line.number),
+        "ADD" => parse_add(rest, line.number, worker_build),
         "FETCH" => parse_fetch(rest, line.number),
         "RUN" => parse_run(rest, line, line.number),
+        "EXPOSE" => {
+            if worker_build {
+                return Err(invalid(
+                    line.number,
+                    "a Worker receives requests on its declared route",
+                ));
+            }
+            let value = rest.trim();
+            let value = value.strip_suffix("/tcp").unwrap_or(value);
+            let port = value
+                .parse()
+                .map_err(|_| invalid(line.number, "EXPOSE needs one TCP port from 1 to 65535"))?;
+            Ok(StepKind::Expose(port))
+        }
         "CMD" => {
             let value = rest.trim();
             if value.is_empty() {
@@ -460,6 +498,16 @@ fn parse_instruction(word: &str, rest: &str, line: &LogicalLine) -> SandboxResul
 
 /// Parses a `FROM` base.
 fn parse_base(value: &str, line: u32) -> SandboxResult<BaseRef> {
+    if let Some(version) = value.strip_prefix("ewe/Cloudflare:") {
+        return Ok(BaseRef::Worker(WorkerBase::Ewe(worker_version(
+            version, line,
+        )?)));
+    }
+    if let Some(version) = value.strip_prefix("Cloudflare/wrangler:") {
+        return Ok(BaseRef::Worker(WorkerBase::Wrangler(worker_version(
+            version, line,
+        )?)));
+    }
     if let Some(version) = value.strip_prefix("alpine:") {
         if version.is_empty() {
             return Err(invalid(line, "the Alpine version is empty"));
@@ -499,8 +547,27 @@ fn parse_base(value: &str, line: u32) -> SandboxResult<BaseRef> {
     }
     Err(invalid(
         line,
-        "FROM needs alpine:<version>, image:<tag-or-key>, docker:<name>, tar:<path> or oci:<reference>",
+        "FROM needs an Alpine, image, Docker, tar, registry, or pinned Worker base",
     ))
+}
+
+/// Read a stable tool version in major, minor, and patch form.
+fn worker_version(version: &str, line: u32) -> SandboxResult<String> {
+    let mut parts = version.split('.');
+    let valid = (0..3).all(|_| {
+        parts.next().is_some_and(|part| {
+            (part == "0" || !part.starts_with('0'))
+                && part.parse::<u64>().is_ok()
+                && part.bytes().all(|byte| byte.is_ascii_digit())
+        })
+    });
+    if !valid || parts.next().is_some() {
+        return Err(invalid(
+            line,
+            "the Worker tool needs an exact major.minor.patch version",
+        ));
+    }
+    Ok(version.to_string())
 }
 
 /// Parses an `ENV` instruction.
@@ -522,7 +589,7 @@ fn parse_env(rest: &str, line: u32) -> SandboxResult<StepKind> {
 }
 
 /// Parses an `ADD` instruction.
-fn parse_add(rest: &str, line: u32) -> SandboxResult<StepKind> {
+fn parse_add(rest: &str, line: u32, worker_build: bool) -> SandboxResult<StepKind> {
     let mut words = Words::new(rest);
     let mut mode = None;
     if words.peek() == Some("--mode") {
@@ -547,7 +614,14 @@ fn parse_add(rest: &str, line: u32) -> SandboxResult<StepKind> {
             "the ADD source must be relative to the build context",
         ));
     }
-    if !Path::new(&destination).is_absolute() {
+    if worker_build {
+        if !is_build_path(&source) || !is_build_path(&destination) {
+            return Err(invalid(
+                line,
+                "the Worker ADD paths must stay within the build context",
+            ));
+        }
+    } else if !Path::new(&destination).is_absolute() {
         return Err(invalid(line, "the ADD destination is not absolute"));
     }
     Ok(StepKind::Add {
@@ -555,6 +629,17 @@ fn parse_add(rest: &str, line: u32) -> SandboxResult<StepKind> {
         destination,
         mode,
     })
+}
+
+/// Check that a path names a location under the build directory.
+fn is_build_path(path: &str) -> bool {
+    !path.is_empty()
+        && Path::new(path).components().all(|part| {
+            matches!(
+                part,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        })
 }
 
 /// Parses one octal file mode.

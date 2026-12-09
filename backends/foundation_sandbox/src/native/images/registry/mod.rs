@@ -20,7 +20,7 @@
 pub mod auth;
 pub mod client;
 pub mod manifest;
-pub mod reference;
+pub use crate::shared::image_reference as reference;
 
 pub use auth::{parse_www_authenticate, Challenge};
 pub use client::{

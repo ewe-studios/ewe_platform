@@ -15,9 +15,11 @@ use crate::deploy::foundation::container_tag;
 use crate::deploy::host::{require, CommandSpec};
 use crate::deploy::plan::{
     validate, Binding, ContainerImage, DeploymentId, DeploymentOutcome, DeploymentPlan,
-    DeploymentStatus, SecretSource,
+    DeploymentStatus, SandboxWorkerBuild, SecretSource,
 };
 use crate::deploy::{deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture};
+
+pub use super::wrangler_output::{prepare_wrangler_output, WranglerOutputLimits};
 
 /// The supported fallback deploy adapter.
 ///
@@ -255,11 +257,31 @@ fn status_from_output(output: &str) -> DeploymentStatus {
 /// truth. The `[build]` command is present only when the plan names a source
 /// module, not a wasm module.
 #[must_use]
+pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
+    wrangler_toml_with_build(
+        plan,
+        SandboxWorkerBuild::AgentEnabled.wrangler_build_command(),
+    )
+}
+
+/// Render the plan with a project-supplied command for building the Worker.
+#[must_use]
+pub fn wrangler_toml_with_build(plan: &DeploymentPlan, build_command: &str) -> String {
+    let build_command = (!is_wasm_module(&plan.worker.main)).then_some(build_command);
+    render_wrangler_toml(plan, build_command)
+}
+
+/// Render the plan for Wrangler to bundle an existing Worker module.
+#[must_use]
+pub fn wrangler_toml_for_built_module(plan: &DeploymentPlan) -> String {
+    render_wrangler_toml(plan, None)
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "one text builder for the whole plan is clearer than six helpers"
 )]
-pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
+fn render_wrangler_toml(plan: &DeploymentPlan, build_command: Option<&str>) -> String {
     let mut toml = String::new();
     let _ = writeln!(toml, "name = {}", toml_string(&plan.worker.name));
     let _ = writeln!(
@@ -272,9 +294,6 @@ pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
         "compatibility_date = {}",
         toml_string(&plan.worker.compatibility_date)
     );
-    if !is_wasm_module(&plan.worker.main) {
-        toml.push_str("\n[build]\ncommand = \"worker-build --release\"\n");
-    }
     if !plan.routes.is_empty() {
         let routes: Vec<String> = plan
             .routes
@@ -289,6 +308,14 @@ pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
             })
             .collect();
         let _ = writeln!(toml, "routes = [{}]", routes.join(", "));
+    }
+
+    if let Some(build_command) = build_command {
+        let _ = writeln!(toml, "\n[build]\ncommand = {}", toml_string(build_command));
+    }
+
+    if let Some(cpu_ms) = plan.worker.cpu_ms {
+        let _ = writeln!(toml, "\n[limits]\ncpu_ms = {cpu_ms}");
     }
 
     let mut vars: Vec<(String, String)> = Vec::new();
@@ -382,7 +409,7 @@ pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
     for container in &plan.containers {
         let image = match &container.image {
             ContainerImage::Dockerfile(path) => path.to_string_lossy().into_owned(),
-            ContainerImage::Registry { tag, .. } => tag.clone(),
+            ContainerImage::Registry { tag, .. } | ContainerImage::LocalImage(tag) => tag.clone(),
         };
         let _ = write!(
             toml,

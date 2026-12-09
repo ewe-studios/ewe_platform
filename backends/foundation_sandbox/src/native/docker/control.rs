@@ -499,7 +499,7 @@ fn remove_run_dir(ctx: &Ctx, id: &str) -> SandboxResult<()> {
     let Ok(host) = crate::shared::host::SandboxHost::from_ctx(ctx) else {
         return Ok(());
     };
-    let dir = host.config.state_dir.join(id);
+    let dir = host.run_root()?.join(id);
     if host.fs.exists(&dir) {
         host.fs.remove_dir_all(&dir)?;
     }

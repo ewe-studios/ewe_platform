@@ -7,6 +7,28 @@ use std::sync::Mutex;
 
 use foundation_sandbox::native::firecracker_network::{make_namespace_with, NamespaceIdentity};
 
+#[cfg(feature = "cli")]
+#[test]
+fn the_typed_helper_rejects_a_negative_poll_interval() -> std::io::Result<()> {
+    use std::os::unix::net::UnixDatagram;
+
+    use foundation_sandbox::native::firecracker_network::{run_helper, HelperLaunch};
+
+    let (frames, _control_plane) = UnixDatagram::pair()?;
+    let launch = HelperLaunch {
+        tap: "fc-tap0".to_string(),
+        mtu: 1500,
+        poll_ms: -1,
+        parent: 0,
+        program: "firecracker".to_string(),
+        program_args: Vec::new(),
+    };
+    let error = run_helper(&launch, frames).expect_err("a negative wait must fail");
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(error.to_string().contains("frame check interval"));
+    Ok(())
+}
+
 /// The helper reads the host identity before the user namespace exists.
 ///
 /// A new user namespace has no identifier map yet, so `geteuid` then reports

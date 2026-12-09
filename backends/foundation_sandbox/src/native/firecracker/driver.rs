@@ -24,7 +24,7 @@ use foundation_core::valtron::{
 };
 use futures::future::{select, Either};
 
-use crate::native::artifacts::ArtifactStore;
+use crate::native::artifacts::{firecracker_default_root, ArtifactStore};
 use crate::native::firecracker::client::FirecrackerClient;
 use crate::native::firecracker::generated::boot_source::BootSource;
 use crate::native::firecracker::generated::default::InstanceInfo;
@@ -42,7 +42,8 @@ use crate::shared::host::{ChildProcess, HostFs, ProcessSpec, SandboxHost};
 use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
-    FsType, GuestArch, KernelSource, NetworkMode, RootMode, RootSetup, RootSource, SandboxSpec,
+    FsType, GuestArch, KernelSource, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
+    SandboxSpec,
 };
 use crate::shared::BoxFuture;
 
@@ -394,6 +395,14 @@ impl SandboxDriver for FirecrackerDriver {
         DriverId::Firecracker
     }
 
+    fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
+        Box::pin(async move {
+            firecracker_default_root(&ctx)
+                .await
+                .map(RootFs::SquashfsImage)
+        })
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         let min_version = self.min_version.clone();
         let network = self.network.is_some();
@@ -532,7 +541,7 @@ impl SandboxDriver for FirecrackerDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.config.state_dir.join(id.as_str());
+            let run_dir = host.run_root()?.join(id.as_str());
             if host.fs.exists(&run_dir) {
                 host.fs.remove_dir_all(&run_dir)?;
             }
@@ -1198,6 +1207,15 @@ async fn prepare_plan(
         }
         .into());
     }
+    // The Firecracker child starts in its run directory.
+    let child_path = |path: PathBuf| {
+        if path.is_absolute() {
+            Ok(path)
+        } else {
+            host.fs.canonicalize(&path)
+        }
+    };
+    let rootfs = child_path(rootfs)?;
     let firecracker = resolve_program(
         &host,
         host.config.firecracker_path.as_deref(),
@@ -1209,7 +1227,7 @@ async fn prepare_plan(
         "agent_sandbox guest",
     )?;
     let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
-    let kernel = match &spec.kernel {
+    let (kernel, kernel_checksum) = match &spec.kernel {
         Some(KernelSource::Path(path)) => {
             if !host.fs.exists(path) {
                 return Err(SandboxError::BinaryNotFound {
@@ -1217,16 +1235,17 @@ async fn prepare_plan(
                 }
                 .into());
             }
-            path.clone()
+            (path.clone(), None)
         }
         Some(KernelSource::Named(name)) => {
             store
-                .firecracker_kernel_named(name, GuestArch::host())
+                .resolve_firecracker_kernel(name, GuestArch::host())
                 .await?
         }
-        _ => store.firecracker_kernel(GuestArch::host()).await?,
+        _ => (store.firecracker_kernel(GuestArch::host()).await?, None),
     };
-    let initramfs = store.slave_initramfs(&slave).await?;
+    let kernel = child_path(kernel)?;
+    let initramfs = child_path(store.slave_initramfs(&slave).await?)?;
     // A writable image has one writer. The lock is taken before the VM starts,
     // so a second writable sandbox on the same file fails here.
     let lock = if spec.root_mode == RootMode::Writable {
@@ -1244,12 +1263,16 @@ async fn prepare_plan(
     } else {
         None
     };
-    let run_dir = host.config.state_dir.join(id.as_str());
+    let run_dir = host.run_root()?.join(id.as_str());
     host.fs.create_dir_all(&run_dir, 0o700)?;
     let prepared = (|| -> SandboxResult<()> {
         check_socket_path(&run_dir.join("v.sock"))?;
         check_socket_path(&run_dir.join("fc.sock"))?;
         host.fs.write(&run_dir.join("vmm.log"), b"")?;
+        if let Some(checksum) = &kernel_checksum {
+            host.fs
+                .write(&run_dir.join("kernel.sha256"), checksum.as_bytes())?;
+        }
         Ok(())
     })();
     if let Err(error) = prepared {
@@ -1472,7 +1495,7 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.config.state_dir.join(format!("probe-{suffix}"));
+    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
     host.fs.create_dir_all(&dir, 0o700).ok()?;
     let stdout = dir.join("version.out");
     let stderr = dir.join("version.err");
@@ -1811,8 +1834,8 @@ pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8
     bytes
 }
 
-/// Removes each directory of `state_dir` whose `pid` file names a process that
-/// does not exist, or that has no `pid` file and is older than `boot_timeout`.
+/// Remove stale Firecracker run directories. Each has a sandbox identifier
+/// and a Firecracker log. Keep the directory if its process still runs.
 ///
 /// A control plane that crashes with a record store in memory cannot call
 /// `attach`, so its run directories stay. `agent_sandbox` calls this before it
@@ -1823,8 +1846,15 @@ pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8
 pub fn sweep_stale_run_dirs(ctx: &Ctx, limits: &SandboxLimits) -> SandboxResult<()> {
     let host = SandboxHost::from_ctx(ctx)?;
     let now = ctx.clock().wall_now();
-    let directories = host.fs.read_dir(&host.config.state_dir)?;
+    let directories = host.fs.read_dir(&host.run_root()?)?;
     for directory in directories {
+        let is_sandbox = directory
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .is_some_and(|name| name.parse::<SandboxId>().is_ok());
+        if !is_sandbox || !host.fs.exists(&directory.join("vmm.log")) {
+            continue;
+        }
         let pid_file = directory.join("pid");
         let pid = host
             .fs

@@ -303,3 +303,18 @@ The [Linux regression](https://github.com/ewe-studios/ewe_platform/actions/runs/
 It checks previous and active enrollment and access credentials, key identifiers, expiry, and the operator's explicit key.
 The same test fails at previous enrollment when GitHub restores the old host code.
 This verifies the fix for [#1589](https://github.com/ewe-studios/ewe_platform/issues/1589).
+
+
+## Feature 08 evidence review
+
+The native migration and rotation runs cover legacy state, restart, and credential expiry.
+The Docker test passed with Vault Transit enabled. The job rejects a skipped test.
+The browser test has a recorded local pass.
+The Linux redaction tests fail before the repair and pass after it.
+The same job passes the key, store, and envelope contracts.
+It also runs the Vault Transit test against Docker.
+[Key protection job](https://github.com/ewe-studios/ewe_platform/actions/runs/48108496341/job/147626698718)
+
+The remote key client keeps the response status and omits response text from errors.
+The fixed test key prints its identifier without printing the bytes.
+[Feature 08 evidence](features/08-key-protection-at-rest/feature.md#7-verification-evidence)

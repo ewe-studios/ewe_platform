@@ -1,0 +1,18 @@
+{
+  "manifest_version": 2,
+  "entries": [{
+    "services": [{
+      "name": "local-model",
+      "command": ["/usr/local/bin/ai_agentrpc", "serve", "--manifest", "/opt/ewe/agent-serve.json"],
+      "cwd": "/",
+      "user": "nobody",
+      "endpoints": [{"kind": "tcp", "address": "127.0.0.1:7443"}],
+      "allow_rpc": [
+        "/ewe.agent_rpc.v1.AgentService/GetCapabilities",
+        "/ewe.agent_rpc.v1.AgentService/CreateInstance",
+        "/ewe.agent_rpc.v1.AgentService/ChatStream"
+      ],
+      "restart": "on-failure"
+    }]
+  }]
+}

@@ -216,6 +216,68 @@ fn tar_reader_formats() {
 }
 
 #[test]
+fn tar_root_directory_entry_keeps_destination_mode() {
+    let dir = support::TempDir::new("tar-root");
+    let mode = std::fs::metadata(dir.path())
+        .expect("the root exists")
+        .mode();
+    let mut archive = TestTar::new();
+    let archive_mode = (mode & 0o777) ^ 0o100;
+    archive.entry(&header("./", "", archive_mode, 0, b'5', ""), b"");
+    archive.file("./test-file", b"root entry", 0o644);
+    unpack(
+        archive.finish().as_slice(),
+        dir.path(),
+        &UnpackOptions::default(),
+        &limits(),
+    )
+    .expect("the archive may include a root directory marker");
+    assert_eq!(
+        std::fs::read(dir.path().join("test-file")).expect("the file is unpacked"),
+        b"root entry"
+    );
+    assert_eq!(
+        std::fs::metadata(dir.path())
+            .expect("the root exists")
+            .mode(),
+        mode
+    );
+}
+
+#[test]
+fn tar_end_drains_bounded_trailing_bytes() {
+    let dir = support::TempDir::new("tar-trailing");
+    let mut archive = TestTar::new();
+    archive.file("program", b"print a result", 0o755);
+    let mut bytes = archive.finish();
+    bytes.extend([0; BLOCK * 8]);
+    // Bytes after the end marker do not describe another archive entry.
+    bytes.extend([42; BLOCK]);
+    let mut stream = std::io::Cursor::new(bytes.as_slice());
+    let mut limits = limits();
+    limits.max_bytes = bytes.len() as u64;
+    let stats = unpack(&mut stream, dir.path(), &UnpackOptions::default(), &limits)
+        .expect("unpack drains the end padding");
+    assert_eq!(stream.position(), bytes.len() as u64);
+    assert_eq!(stats.entries, 1);
+    assert_eq!(stats.bytes, 14);
+    assert_eq!(
+        std::fs::read(dir.path().join("program")).unwrap(),
+        b"print a result"
+    );
+
+    limits.max_bytes = BLOCK as u64;
+    let error = unpack(
+        bytes.as_slice(),
+        dir.path(),
+        &UnpackOptions::default(),
+        &limits,
+    )
+    .expect_err("the reader bounds trailing data");
+    assert!(matches!(error, UnpackError::Limit { .. }));
+}
+
+#[test]
 fn unpack_path_rules() {
     let dir = support::TempDir::new("paths");
     let mut tar = TestTar::new();

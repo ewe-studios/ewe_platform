@@ -17,8 +17,9 @@ use foundation_context::{Ctx, MonotonicClock};
 use foundation_nativeapis::dataplane::netstack::{OverlayListener, OverlayStream};
 use foundation_nativeapis::dataplane::{DataPlane, NetStack, NetStackConfig};
 use foundation_nativeapis::native::net::UdpSocket;
+use foundation_wireguard::native::pairing::{PairingInvitation, PairingRequest};
 use foundation_wireguard::native::TunnelDriver;
-use foundation_wireguard::{IdentityKeypair, WgSeed, WgTunnel};
+use foundation_wireguard::{IdentityKeypair, PeerPublicKey, WgOutcome, WgSeed, WgTunnel};
 use tracing_test::traced_test;
 
 /// The real clock for this host-level test.
@@ -47,6 +48,103 @@ fn wgtunnel_without_session_emits_handshake_initiation() {
     }
 }
 
+// WHY: A reconnect can arrive from a new UDP port.
+// WHAT: Only an authenticated handshake moves the endpoint and receives a reply.
+#[test]
+fn authenticated_handshake_moves_the_udp_endpoint() {
+    let ctx = test_ctx();
+    let host = IdentityKeypair::from_secret_bytes([17; 32]);
+    let peer = IdentityKeypair::from_secret_bytes([29; 32]);
+    let host_socket = UdpSocket::bind("127.0.0.1:0").expect("bind the host socket");
+    let host_address = host_socket
+        .get_ref()
+        .local_addr()
+        .expect("the host address");
+    let stale = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind the old peer socket");
+    let stale_address = stale.local_addr().expect("the original peer address");
+    let current = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind the current peer socket");
+    current
+        .set_read_timeout(Some(Duration::from_secs(1)))
+        .expect("set the response timeout");
+    let current_address = current.local_addr().expect("the new peer address");
+    let host_ip = "10.9.0.1".parse().expect("the host overlay address");
+    let peer_ip = "10.9.0.2".parse().expect("the peer overlay address");
+    let mut driver = TunnelDriver::new(
+        host_socket,
+        NetStack::new(NetStackConfig::new(host_ip, 24), &ctx),
+        ctx,
+    )
+    .with_identity(host.secret().clone());
+    driver.add_peer(
+        WgTunnel::new(host.secret().clone(), peer.public(), None, None, 1),
+        stale_address,
+        peer_ip,
+    );
+
+    let other = IdentityKeypair::from_secret_bytes([31; 32]);
+    let other_ip = "10.9.0.3".parse().expect("the other peer overlay address");
+    let other_socket =
+        std::net::UdpSocket::bind("127.0.0.1:0").expect("bind the other peer socket");
+    let other_address = other_socket.local_addr().expect("the other peer address");
+    driver.add_peer(
+        WgTunnel::new(host.secret().clone(), other.public(), None, None, 3),
+        other_address,
+        other_ip,
+    );
+
+    current
+        .send_to(b"invalid datagram", host_address)
+        .expect("send an invalid datagram");
+    pump_datagram(&mut driver);
+    assert_eq!(driver.peer_endpoint(peer_ip), Some(stale_address));
+
+    let mut client = WgTunnel::new(peer.secret().clone(), host.public(), None, None, 2);
+    let WgOutcome::WriteToNetwork(handshake) = client.encapsulate(&[]) else {
+        panic!("the peer did not start a handshake");
+    };
+    current
+        .send_to(&handshake, host_address)
+        .expect("send the handshake");
+    pump_datagram(&mut driver);
+    let mut bytes = [0; 512];
+    let (length, sender) = current
+        .recv_from(&mut bytes)
+        .expect("read the reply at the new endpoint");
+    assert_eq!(sender, host_address);
+    let WgOutcome::WriteToNetwork(keepalive) =
+        client.decapsulate(Some(sender.ip()), &bytes[..length])
+    else {
+        panic!("the reply did not authenticate the host");
+    };
+    assert_eq!(driver.peer_endpoint(peer_ip), Some(current_address));
+
+    let mut forged = keepalive.clone();
+    *forged.last_mut().expect("the keepalive has a tag") ^= 1;
+    stale
+        .send_to(&forged, host_address)
+        .expect("send a packet with a damaged authentication tag");
+    pump_datagram(&mut driver);
+    assert_eq!(driver.peer_endpoint(peer_ip), Some(current_address));
+
+    stale
+        .send_to(&keepalive, host_address)
+        .expect("send the authenticated keepalive");
+    pump_datagram(&mut driver);
+    assert_eq!(driver.peer_endpoint(peer_ip), Some(stale_address));
+    assert_eq!(driver.peer_endpoint(other_ip), Some(other_address));
+}
+
+fn pump_datagram(driver: &mut TunnelDriver) {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !driver.drive_once(Instant::now()).0 {
+        assert!(
+            Instant::now() < deadline,
+            "the driver did not read the datagram"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 /// Drive both nodes one pump each, giving the loopback kernel a moment to deliver.
 fn pump(a: &mut TunnelDriver, b: &mut TunnelDriver) {
     a.drive_once(Instant::now());
@@ -61,19 +159,37 @@ fn pump(a: &mut TunnelDriver, b: &mut TunnelDriver) {
     reason = "one end-to-end test drives both nodes; splitting it hides the sequence"
 )]
 fn two_nodes_handshake_and_pass_tcp_over_overlay() {
-    // Shared network material: identity keys are per-node, the PSK is shared (derived).
+    // Use an invitation once. The paired transport uses the saved device keys.
     let seed = WgSeed::from_bytes(&[0x55u8; 32]).expect("seed");
-    let network = seed.derive_network_id();
-    let psk = seed.derive_bootstrap(&network).psk;
-
     let alice = IdentityKeypair::generate().expect("alice id");
     let bob = IdentityKeypair::generate().expect("bob id");
+    let alice_key = PeerPublicKey::from_bytes(*alice.public().as_bytes());
+    let bob_key = PeerPublicKey::from_bytes(*bob.public().as_bytes());
+    let ctx = test_ctx();
+    let mut invite = PairingInvitation::new(
+        seed.clone(),
+        ctx.clock().wall_now() + Duration::from_secs(60),
+    )
+    .with_peer(bob_key);
+    let (request, initiation) = PairingRequest::start(&bob, &alice_key, &seed).expect("request");
 
     // Bind both UDP sockets first so each node knows the other's endpoint.
     let sock_a = UdpSocket::bind("127.0.0.1:0").expect("bind a");
     let sock_b = UdpSocket::bind("127.0.0.1:0").expect("bind b");
     let addr_a = sock_a.get_ref().local_addr().expect("addr a");
     let addr_b = sock_b.get_ref().local_addr().expect("addr b");
+    let (pending, response) = invite
+        .respond(&ctx, &alice, bob_key, addr_b.ip(), &initiation)
+        .expect("respond to the invite");
+    let proof = request.confirm(&response).expect("verify host");
+    let mut paired = None;
+    pending
+        .admit(&ctx, &proof, |key| {
+            paired = Some(key);
+            Ok(())
+        })
+        .expect("admit the device");
+    let bob_key = paired.expect("the pairing records the device");
 
     let ip_a: IpAddr = "10.9.0.1".parse().unwrap();
     let ip_b: IpAddr = "10.9.0.2".parse().unwrap();
@@ -84,7 +200,13 @@ fn two_nodes_handshake_and_pass_tcp_over_overlay() {
         test_ctx(),
     );
     driver_a.add_peer(
-        WgTunnel::new(alice.secret().clone(), bob.public(), Some(psk), Some(25), 1),
+        WgTunnel::new(
+            alice.secret().clone(),
+            bob_key.public_key(),
+            None,
+            Some(25),
+            1,
+        ),
         addr_b,
         ip_b,
     );
@@ -95,7 +217,7 @@ fn two_nodes_handshake_and_pass_tcp_over_overlay() {
         test_ctx(),
     );
     driver_b.add_peer(
-        WgTunnel::new(bob.secret().clone(), alice.public(), Some(psk), Some(25), 2),
+        WgTunnel::new(bob.secret().clone(), alice.public(), None, Some(25), 2),
         addr_a,
         ip_a,
     );

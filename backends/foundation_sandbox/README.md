@@ -38,25 +38,18 @@ mise run sandbox:slave
 file target/sandbox/agent_sandbox-x86_64
 ```
 
-## Host requirements for Firecracker
+## Operate a sandbox host
 
-- Linux with Kernel-based Virtual Machine (KVM). The user must open `/dev/kvm`
-  for reading and writing: join the `kvm` group, or run
-  `setfacl -m u:$USER:rw /dev/kvm`.
-- A `firecracker` program on `PATH`, or `EWE_FIRECRACKER=<path>`.
-- `agent_sandbox-<arch>` beside `agent_sandbox`, or `EWE_SANDBOX_SLAVE=<path>`.
+The [operator guide](../../docs/sandbox.md) covers the host and driver matrix,
+installation, local and remote use, and security boundaries. Use the
+[private SSH socket guide](../../docs/sandbox.md#forward-a-private-unix-socket-over-ssh)
+to connect a macOS or Linux client to a remote control plane. Follow the
+[Firecracker walkthrough](../../examples/firecracker-sandbox-demo/README.md)
+to build a guest kernel and image, transfer verified artifacts, and run two
+Python services.
 
-Run `agent_sandbox doctor` to see one report for each driver and the reason for
-each failed check.
-
-## First sandbox
-
-```bash
-agent_sandbox run --rootfs /images/ubuntu.squashfs -- echo hello
-```
-
-With no `--rootfs`, `run` fetches the pinned continuous integration (CI) kernel
-and root file system into the cache and uses them.
+Use the [native HTTPS guide](../../docs/sandbox.md#register-a-native-https-host-on-the-local-network)
+to register and use a named host on the local network.
 
 ## Build an image from a Sandboxfile
 
@@ -71,7 +64,7 @@ agent_sandbox run --image app
 | Instruction | Form |
 |---|---|
 | `FROM` | `alpine:<version>`, `image:<tag-or-key>`, `docker:<name>` or `tar:<path>`. `oci:` needs feature 15. |
-| `KERNEL` | A kernel name of the artifact manifest, or `default`. At most one. |
+| `KERNEL` | A pinned kernel name such as `firecracker-kernel-x86_64`. At most one. Omit it to use the driver default. |
 | `ENV` | `KEY=value`. The value is the rest of the line. |
 | `WORKDIR` | An absolute path. |
 | `USER` | `uid`, `uid:gid`, `name` or `name:group`. |
@@ -111,29 +104,3 @@ async fn run_one(ctx: Ctx, manager: Arc<SandboxManager>) -> SandboxResult<()> {
     Ok(())
 }
 ```
-
-## Serve the control plane
-
-```bash
-agent_sandbox serve --listen unix:/run/ewe-sandbox.sock
-agent_sandbox create --connect unix:/run/ewe-sandbox.sock --rootfs /images/ubuntu.squashfs
-```
-
-```bash
-agent_sandbox serve --listen tcp:127.0.0.1:7777 --token-file /etc/ewe/token
-agent_sandbox list --connect tcp:127.0.0.1:7777 --token-file /etc/ewe/token
-```
-
-## Security notes
-
-- The virtual machine boundary isolates the guest. The virtual machine monitor
-  (VMM) process runs with the rights of the caller; this version does not
-  confine it.
-- `serve` on a UDS trusts every process that can open the socket. The socket
-  file has mode `0600`.
-- `serve` on TCP uses one shared token and no TLS. Use it on `127.0.0.1` or a
-  private network. Mutual TLS comes with spec 87.
-- A path in a spec is a path on the machine of the control plane. A remote
-  caller that can create sandboxes can read each root image that the control
-  plane's user can read.
-- The token is never logged.

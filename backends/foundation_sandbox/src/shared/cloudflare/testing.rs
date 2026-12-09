@@ -1028,6 +1028,10 @@ pub fn control_exec_request(
 }
 
 /// Builds a framed control request for a particular program.
+///
+/// # Panics
+/// If the fixed test request cannot be encoded.
+#[must_use]
 pub fn control_exec_request_with_argv(
     id: &SandboxId,
     exec_id: &str,

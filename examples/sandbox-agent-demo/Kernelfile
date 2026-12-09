@@ -1,0 +1,3 @@
+FROM linux:6.1.155
+PROFILE firecracker
+CONFIG demo.config

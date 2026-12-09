@@ -23,7 +23,9 @@ use futures::{SinkExt as _, Stream, StreamExt};
 
 use crate::native::images::build::cache::{SnapshotName, StepCache, StepRecord};
 use crate::native::images::build::keys::{self, image_key};
-use crate::native::images::build::steps::{self, plan_add, plan_fetch, AddPlan, DownloadContext};
+use crate::native::images::build::steps::{
+    self, plan_add_excluding, plan_fetch, AddPlan, DownloadContext,
+};
 use crate::native::images::build::{BuildMetadata, BuildOptions};
 use crate::native::images::import::{
     ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportReport,
@@ -210,6 +212,28 @@ impl ImageBuilder {
         context: PathBuf,
         options: BuildOptions,
     ) -> BuildStream {
+        self.start_build(file, context, options, None)
+    }
+
+    /// Builds one image, reports progress, and exports the exact committed disk.
+    #[must_use]
+    pub fn build_portable_with_progress(
+        &self,
+        file: Sandboxfile,
+        context: PathBuf,
+        options: BuildOptions,
+        output_dir: PathBuf,
+    ) -> BuildStream {
+        self.start_build(file, context, options, Some(output_dir))
+    }
+
+    fn start_build(
+        &self,
+        file: Sandboxfile,
+        context: PathBuf,
+        options: BuildOptions,
+        output_dir: Option<PathBuf>,
+    ) -> BuildStream {
         let capacity = options.limits.progress_queue.max(1);
         let (sender, events) = futures::channel::mpsc::channel(capacity);
         let mut on_failure = sender.clone();
@@ -220,7 +244,7 @@ impl ImageBuilder {
             let sink = ProgressSink(Some(sender.clone()));
             let mut sender = sender;
             let result = builder
-                .build_inner(file, context, options, sink, task_cancel)
+                .build_inner(file, context, options, output_dir, sink, task_cancel)
                 .await;
             let _ = sender.send(BuildEvent::Done(Box::new(result))).await;
         };
@@ -243,6 +267,7 @@ impl ImageBuilder {
         file: Sandboxfile,
         context: PathBuf,
         options: BuildOptions,
+        output_dir: Option<PathBuf>,
         progress: ProgressSink,
         cancel: Arc<std::sync::atomic::AtomicBool>,
     ) -> SandboxResult<ImageRef> {
@@ -285,7 +310,13 @@ impl ImageBuilder {
         }
         progress.step_done(1, self.elapsed(started)).await;
 
+        let excluded_dir = output_dir
+            .as_deref()
+            .filter(|path| self.host.fs.exists(path))
+            .map(|path| self.host.fs.canonicalize(path))
+            .transpose()?;
         let mut state = BuildState {
+            excluded_dir,
             metadata,
             previous_key,
             snapshot,
@@ -304,8 +335,15 @@ impl ImageBuilder {
         if cancel.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(SandboxError::StreamLost.into());
         }
-        self.commit(&file, &options, &cache, &progress, &mut state)
-            .await
+        self.commit(
+            &file,
+            &options,
+            output_dir.as_deref(),
+            &cache,
+            &progress,
+            &mut state,
+        )
+        .await
     }
 
     /// Runs one step after `FROM`.
@@ -337,13 +375,14 @@ impl ImageBuilder {
                 destination,
                 mode,
             } => {
-                let plan = plan_add(
+                let plan = plan_add_excluding(
                     &self.host.fs,
                     context,
                     source,
                     destination,
                     *mode,
                     &options.limits,
+                    state.excluded_dir.as_deref(),
                 )
                 .map_err(|error| with_line(error, step.line))?;
                 let key = keys::step_key(&state.previous_key, canonical, Some(&plan.tree_hash));
@@ -432,6 +471,7 @@ impl ImageBuilder {
         &self,
         file: &Sandboxfile,
         options: &BuildOptions,
+        output_dir: Option<&std::path::Path>,
         cache: &StepCache,
         progress: &ProgressSink,
         state: &mut BuildState,
@@ -441,9 +481,14 @@ impl ImageBuilder {
         let last_snapshot = self.snapshot_path(&state.snapshot).await?;
         let work = self.store.snapshot(&last_snapshot).await?;
         let manifest = final_manifest(&final_key, &state.metadata, file);
-        let image = match self
+        let cache_tag = if output_dir.is_some() {
+            None
+        } else {
+            options.tag.as_deref()
+        };
+        let mut image = match self
             .store
-            .commit_keyed(work.clone(), manifest, options.tag.as_deref(), final_key)
+            .commit_keyed(work.clone(), manifest, cache_tag, final_key.clone())
             .await
         {
             Ok(image) => image,
@@ -452,6 +497,13 @@ impl ImageBuilder {
                 return Err(error);
             }
         };
+        if let Some(output_dir) = output_dir {
+            self.store.export_portable(&image, output_dir).await?;
+            if let Some(tag) = &options.tag {
+                self.store.set_tag(&final_key, tag).await?;
+                image = ImageRef::Tag(tag.clone());
+            }
+        }
         state.protected.insert(state.previous_key.clone());
         cache.evict(&state.protected);
         Ok(image)
@@ -495,6 +547,10 @@ impl ImageBuilder {
         options: &BuildOptions,
     ) -> SandboxResult<(PathBuf, ImageManifest, bool)> {
         match base {
+            BaseRef::Worker(_) => Err(SandboxError::UnsupportedCapability {
+                capability: "building a Worker recipe as a guest image".to_string(),
+            }
+            .into()),
             BaseRef::Image(reference) => {
                 let (path, manifest) = self.store.resolve(reference).await?;
                 Ok((path, manifest, true))
@@ -790,6 +846,8 @@ impl ImageBuilder {
 
 /// The state that the steps of one build carry.
 struct BuildState {
+    /// The portable output directory that an ancestor ADD skips.
+    excluded_dir: Option<PathBuf>,
     /// The metadata so far.
     metadata: BuildMetadata,
     /// The key of the step before.
@@ -876,6 +934,7 @@ fn metadata_from_manifest(manifest: &ImageManifest) -> BuildMetadata {
         user: manifest.user.clone(),
         cmd: manifest.cmd.clone(),
         kernel: manifest.kernel.clone(),
+        ports: manifest.ports.clone(),
     }
 }
 
@@ -893,6 +952,11 @@ fn apply_metadata(metadata: &mut BuildMetadata, kind: &StepKind) -> SandboxResul
         StepKind::User(user) => metadata.user = Some(user.clone()),
         StepKind::Cmd(argv) => metadata.cmd = Some(argv.clone()),
         StepKind::Kernel(name) => metadata.kernel = Some(name.clone()),
+        StepKind::Expose(port) => {
+            if !metadata.ports.contains(port) {
+                metadata.ports.push(*port);
+            }
+        }
         _ => {
             return Err(SandboxError::InvalidSpec {
                 field: "sandboxfile".to_string(),
@@ -916,6 +980,7 @@ fn final_manifest(key: &str, metadata: &BuildMetadata, file: &Sandboxfile) -> Im
         workdir: metadata.workdir.clone(),
         user: metadata.user.clone(),
         kernel: metadata.kernel.clone(),
+        ports: metadata.ports.clone(),
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: format!("sandboxfile:{key}"),

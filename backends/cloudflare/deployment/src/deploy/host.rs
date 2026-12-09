@@ -11,12 +11,13 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use foundation_auth::server_credential::Secret;
+use foundation_context::Ctx;
 
 use crate::deploy::plan::{
-    Binding, ContainerDeployment, DeploymentId, DeploymentStatus, DoMigration, Route, SecretSource,
-    WorkerDeployment,
+    Binding, ContainerDeployment, DeploymentId, DeploymentPlan, DeploymentStatus, DoMigration,
+    Route, SecretSource, WorkerDeployment,
 };
-use crate::deploy::DeployError;
+use crate::deploy::{DeployError, PreparedWorkerBundle};
 
 /// A boxed future that is `Send`.
 pub type DeployFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -60,6 +61,84 @@ pub trait DeploymentApi: Send + Sync + 'static {
         value: &Secret,
     ) -> DeployFuture<'_, Result<(), DeployError>>;
 
+    /// Upload the Worker and place its secrets in the target version.
+    ///
+    /// # Errors
+    /// Returns the first error from the API.
+    fn stage_worker(
+        &self,
+        plan: &DeploymentPlan,
+        values: &[(String, Secret)],
+    ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
+        let plan = plan.clone();
+        let values = values.to_vec();
+        Box::pin(async move {
+            let version = self
+                .upload_version(&plan.worker, &plan.bindings, &plan.migrations)
+                .await?;
+            for (name, value) in values {
+                self.put_secret(&plan.worker.name, &version, &name, &value)
+                    .await?;
+            }
+            Ok(StagedWorker::Version(version))
+        })
+    }
+
+    /// Upload modules from the native Worker build with the deployment context.
+    ///
+    /// # Errors
+    /// Returns the first error from the API.
+    fn stage_worker_in(
+        &self,
+        _ctx: &Ctx,
+        plan: &DeploymentPlan,
+        values: &[(String, Secret)],
+    ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
+        self.stage_worker(plan, values)
+    }
+
+    /// Upload an explicit module list with the bindings and secrets in the plan.
+    ///
+    /// # Errors
+    /// Returns an error if the adapter cannot upload the prepared modules.
+    fn stage_prepared_worker(
+        &self,
+        _ctx: &Ctx,
+        _plan: &DeploymentPlan,
+        _bundle: &PreparedWorkerBundle,
+        _values: &[(String, Secret)],
+    ) -> DeployFuture<'_, Result<StagedWorker, DeployError>> {
+        Box::pin(async {
+            Err(DeployError::Unsupported {
+                what: "prepared Worker module upload".to_string(),
+            })
+        })
+    }
+
+    /// Activate a staged version and return its public address.
+    ///
+    /// # Errors
+    /// Returns an error when Cloudflare does not activate the version.
+    fn activate_worker(
+        &self,
+        worker_name: &str,
+        worker: StagedWorker,
+        route: Option<&Route>,
+    ) -> DeployFuture<'_, Result<Promotion, DeployError>> {
+        let worker_name = worker_name.to_string();
+        let route = route.cloned();
+        Box::pin(async move {
+            match worker {
+                StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => {
+                    self.promote(&worker_name, &version, route.as_ref()).await
+                }
+                StagedWorker::FirstDeployment(_) => Err(DeployError::Unsupported {
+                    what: "first Worker deployment activation".to_string(),
+                }),
+            }
+        })
+    }
+
     /// Sets one route.
     ///
     /// # Errors
@@ -98,6 +177,17 @@ pub trait DeploymentApi: Send + Sync + 'static {
     fn rollback(&self, id: &DeploymentId) -> DeployFuture<'_, Result<(), DeployError>>;
 }
 
+/// The result of uploading the Worker without enabling its public route.
+#[derive(Debug)]
+pub enum StagedWorker {
+    /// An existing service has a new version ready for promotion.
+    Version(String),
+    /// An existing Worker will receive a staged version before its image changes.
+    ExistingDeployment(String),
+    /// The first script upload created a deployment and its namespaces.
+    FirstDeployment(DeploymentId),
+}
+
 /// What one traffic switch left behind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Promotion {
@@ -109,11 +199,28 @@ pub struct Promotion {
 
 /// Builds and pushes one container image.
 pub trait ImageBuilder: Send + Sync + 'static {
+    /// Resolve a plan image tag to the registry name that the builder pushes.
+    fn reference(&self, tag: &str) -> String {
+        tag.to_string()
+    }
+
     /// Builds an image for `linux/amd64` from `dockerfile` and tags it `tag`.
     ///
     /// # Errors
     /// [`DeployError::Build`] when the build fails.
     fn build(&self, dockerfile: &Path, tag: &str) -> DeployFuture<'_, Result<(), DeployError>>;
+
+    /// Tags a local image for publication.
+    ///
+    /// # Errors
+    /// Returns an error when the image cannot be tagged.
+    fn tag_local(&self, _name: &str, _tag: &str) -> DeployFuture<'_, Result<(), DeployError>> {
+        Box::pin(async {
+            Err(DeployError::Unsupported {
+                what: "local Docker image tagging".to_string(),
+            })
+        })
+    }
 
     /// Pushes `tag` to its registry.
     ///

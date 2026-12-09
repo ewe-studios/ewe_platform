@@ -26,7 +26,7 @@ foundation_context = { path = "../foundation_context", version = "0.0.5" }
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", default-features = false, features = ["rpc"] }
 # The auth layer of the RPC crate (spec 92 feature 05): the interceptor and the
 # caller lookup. It depends on `foundation_auth`; the RPC crate does not.
-foundation_connectrpc_auth = { path = "../foundation_connectrpc_auth", version = "0.0.2" }
+foundation_connectrpc_auth = { workspace = true }
 # The listener (h1 + h2c, TLS) and the client/TLS plumbing.
 foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, optional = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, optional = true }
@@ -182,7 +182,7 @@ sandbox = ["dep:foundation_sandbox"]
 dst = ["dep:foundation_ai", "foundation_ai/testing-mock", "dep:foundation_db"]
 # The agent-rpc Cloudflare deployment plan: `agent_rpc_plan` over the spec 77
 # `DeploymentPlan` (spec 83 feature 06, T6). The deployers are native only.
-deployment = ["dep:foundation_deployment_cloudflare"]
+deployment = ["dep:foundation_deployment_cloudflare", "model"]
 # The loom model check of the turn shutdown wake handshake (issue #1473).
 # Test only: it builds `core::turn` over loom's sync types.
 loom = ["dep:loom"]
@@ -374,3 +374,12 @@ path = "tests/browser_rules_tests.rs"
 
 [lints]
 workspace = true
+
+[[example]]
+name = "agent_demo_client"
+required-features = ["multi"]
+
+[[example]]
+name = "cloud-run-client"
+path = "examples/cloud_run_client.rs"
+required-features = ["multi"]
