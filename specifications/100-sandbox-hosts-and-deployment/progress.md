@@ -850,3 +850,9 @@ Two unpack tests and strict sandbox lint passed. The guest and private store wer
 Firecracker writes network diagnostics through the injected Virtual File System (VFS) (#1777).
 Strict sandbox lint, 30 driver checks, and five boundary tests passed.
 A real guest reached a local service through the Firecracker network on Tower.
+
+### Hosted sandbox verification follow-up
+
+All four release archives, the release catalog, and installed Firecracker boot passed at 2b5949a49.
+Six strict Linux profiles and the image list test passed after the audit repair. Seven Docker and four nested driver tests passed on Tower.
+The new hosted audit and sandbox end-to-end jobs must verify the updated source.

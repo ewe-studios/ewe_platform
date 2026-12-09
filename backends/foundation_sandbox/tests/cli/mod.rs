@@ -504,6 +504,10 @@ fn cli_image_command_exit_codes() {
         state_dir: directory.join("state"),
         ..HostConfig::default()
     };
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem"),
+    );
     ctx.store(SandboxHost::native(config));
     let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "list"])
         .expect("the list command parses");

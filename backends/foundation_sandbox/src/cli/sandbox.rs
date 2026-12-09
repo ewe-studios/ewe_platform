@@ -882,17 +882,9 @@ async fn serve_with_log(
     limits: SandboxLimits,
     log: &crate::native::diagnostics::ServerLog,
 ) -> i32 {
-    let listen = match resolve_serve_listen(&ctx, &args).await {
+    let listen = match resolve_serve_listen(&ctx, &args, log).await {
         Ok(listen) => listen,
-        Err(code) => {
-            log.event(
-                tracing::Level::ERROR,
-                "configuration",
-                "invalid listen address",
-            )
-            .await;
-            return code;
-        }
+        Err(code) => return code,
     };
     let security = match serve_security(&ctx, &args, &listen, &limits, log).await {
         Ok(security) => security,
@@ -1192,28 +1184,50 @@ async fn stop_live_sandboxes(manager: &dyn SandboxProvider) {
     }
 }
 
-async fn resolve_serve_listen(ctx: &Ctx, args: &ServeArgs) -> Result<ListenAddress, i32> {
-    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-    if let (Some(ip), Some(port)) = (args.address, args.port) {
-        return Ok(ListenAddress::Tcp {
-            addr: std::net::SocketAddr::new(ip, port),
-        });
-    }
+async fn resolve_serve_listen(
+    ctx: &Ctx,
+    args: &ServeArgs,
+    log: &crate::native::diagnostics::ServerLog,
+) -> Result<ListenAddress, i32> {
     #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
     let _ = ctx;
-    let listen = match args.listen.as_deref() {
-        Some(raw) => parse_listen(raw).map_err(|error| usage(&error))?,
+    let result = match explicit_serve_listen(args) {
+        Ok(Some(listen)) => Ok(listen),
         #[cfg(all(unix, feature = "deploy-cloudflare-cli"))]
-        None => ListenAddress::Unix {
-            path: crate::cli::hosts::local_socket(ctx).await.map_err(|error| named_failure(&error))?,
-        },
+        Ok(None) => crate::cli::hosts::local_socket(ctx)
+            .await
+            .map(|path| ListenAddress::Unix { path })
+            .map_err(|error| named_failure(&error)),
         #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
-        None => return Err(usage("serve needs --listen")),
+        Ok(None) => Err(usage("serve needs --listen")),
+        Err(code) => Err(code),
     };
+    if result.is_err() {
+        log.event(
+            tracing::Level::ERROR,
+            "configuration",
+            "invalid listen address",
+        )
+        .await;
+    }
+    result
+}
+
+fn explicit_serve_listen(args: &ServeArgs) -> Result<Option<ListenAddress>, i32> {
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    if let (Some(ip), Some(port)) = (args.address, args.port) {
+        return Ok(Some(ListenAddress::Tcp {
+            addr: std::net::SocketAddr::new(ip, port),
+        }));
+    }
+    let Some(raw) = args.listen.as_deref() else {
+        return Ok(None);
+    };
+    let listen = parse_listen(raw).map_err(|error| usage(&error))?;
     if matches!(listen, ListenAddress::Vsock { .. }) {
         return Err(usage("serve accepts a unix: or tcp: address"));
     }
-    Ok(listen)
+    Ok(Some(listen))
 }
 
 fn report_bind_error(listen: &ListenAddress, error: &ServeError) -> i32 {
@@ -1291,7 +1305,7 @@ async fn prepare_tls(
     let private_key = zeroize::Zeroizing::new(read_pem_file(ctx, key, maximum, true).await?);
     let identity = load_serve_identity(ctx).await?;
     let config = TlsControl::from_pem(certificates, private_key, token, identity)
-        .map_err(|error| usage(&error.to_string()))?;
+        .map_err(|_| usage("cannot use the TLS certificate and private key"))?;
     Ok(Some((*addr, config)))
 }
 
@@ -1390,7 +1404,13 @@ async fn read_pem_file(
 ) -> Result<Vec<u8>, i32> {
     use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, VfsFileType};
 
-    let invalid = || usage(&format!("cannot read the TLS file {}", path.display()));
+    let invalid = || {
+        usage(if private {
+            "cannot read the TLS private key file"
+        } else {
+            "cannot read the TLS certificate file"
+        })
+    };
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

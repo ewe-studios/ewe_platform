@@ -653,3 +653,9 @@ The proof watchdog stopped the old test. The worker removed the confirmed test c
 The frame loop hands off at most one pending snapshot and continues forwarding frames.
 Exit, forced stop, and failed launch wait for the final diagnostic write before directory removal.
 Tests verified the final snapshot, rejected a link at the log path, and preserved its target.
+
+### Keep fixture dependencies and errors explicit
+
+Image listing, Docker, and nested driver tests need the same injected filesystem as the operator.
+The provider wait can report a typed input/output (I/O) error before the slave becomes ready.
+TLS file and parser failures report a fixed usage message. It omits credential paths and contents.

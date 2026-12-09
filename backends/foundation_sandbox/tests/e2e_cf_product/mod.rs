@@ -769,12 +769,14 @@ fn e2e_cf_product_no_slave() {
                 return;
             }
         }
+        let error = result.err().expect("a create with no slave fails");
         assert!(
-            result.is_err_and(|error| is(&error, |error| matches!(
-                error,
-                SandboxError::SubstrateExited { .. } | SandboxError::BootTimeout { .. }
-            ))),
-            "a create with no slave is SubstrateExited or BootTimeout"
+            is(&error, |error| match error {
+                SandboxError::SubstrateExited { .. } | SandboxError::BootTimeout { .. } => true,
+                SandboxError::Io { op, .. } => op == "cloudflare container wait",
+                _ => false,
+            }),
+            "a create with no slave reports a terminal startup error: {error}"
         );
     });
 }

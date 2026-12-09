@@ -70,6 +70,10 @@ fn usable_host(tag: &str) -> Option<(Ctx, SandboxHost)> {
     let _ = std::fs::remove_dir_all(&config.state_dir);
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem"),
+    );
     Some((ctx, host))
 }
 

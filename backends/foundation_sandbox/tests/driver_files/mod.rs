@@ -40,7 +40,7 @@ impl DriverFiles {
         std::fs::write(path, bytes).expect("the fixture file");
     }
 
-    #[cfg(any(feature = "libkrun", all(target_os = "linux", feature = "firecracker")))]
+    #[cfg(all(unix, feature = "libkrun"))]
     pub(crate) fn file(&self, path: &Path) -> Option<Vec<u8>> {
         std::fs::read(self.path(path)).ok()
     }
