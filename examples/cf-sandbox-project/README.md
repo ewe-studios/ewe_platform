@@ -1,5 +1,7 @@
 # Deploy two generic Cloudflare sandbox workloads
 
+See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
+
 Build and deploy two named workloads from one project. Each program is a shell script.
 The Worker authenticates control requests. A Durable Object (DO) owns each sandbox and starts its container.
 The container starts the sandbox slave, which runs the requested program.

@@ -40,6 +40,9 @@ file target/sandbox/agent_sandbox-x86_64
 
 ## Operate a sandbox host
 
+Start with the [operator how-tos](docs/guides/README.md) for direct commands,
+expected output, cleanup, and the verification for each workflow.
+
 The [operator guide](../../docs/sandbox.md) covers the host and driver matrix,
 installation, local and remote use, and security boundaries. Use the
 [private SSH socket guide](../../docs/sandbox.md#forward-a-private-unix-socket-over-ssh)
