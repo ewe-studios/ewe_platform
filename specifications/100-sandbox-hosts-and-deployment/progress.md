@@ -559,3 +559,12 @@ The public Ewe Python base remains open.
 - Declare the published logging version in the workspace dependency.
 - Linux passed locked metadata and the focused Cargo archive check with local workspace patches.
 - The hosted publish dry run needs a new check with this change.
+
+### Native filesystem leases
+
+- Project records, host credentials, and listener discovery use a virtual filesystem (VFS) handle for the file lease.
+- The VFS keeps its exclusive lock until that handle closes.
+- A source check covers filesystem access in diagnostics, local credentials, and sandbox records.
+- The VFS tests cover exclusive access, legacy permissions, and rejection of symbolic links.
+- Linux passed 28 VFS tests, 21 native host tests, and nine registry tests.
+- The managed listener check passed across separate processes. Strict operator Clippy passed.

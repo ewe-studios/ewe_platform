@@ -419,3 +419,10 @@ The workload activation receipt needs the configured activation window after the
 - The hosted dry run failed because the inherited logging dependency specified only a local path.
 - Cargo removes local paths from the packaged manifest. The dependency needs a published version.
 - The registry lists version 0.0.4. The local logging crate has the same version.
+
+### Protect the lease file and keep existing lock files
+
+- Open the lock entry without following its final symbolic link.
+- A legacy Unix lease can keep mode 0644. The owner must match, and only the owner can write.
+- A new lease uses owner-only permissions or the Windows owner access list.
+- Map a lock held by another writer to the existing busy result.

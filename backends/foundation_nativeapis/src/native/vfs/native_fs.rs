@@ -279,20 +279,20 @@ impl NativeFs {
     ///
     /// # Errors
     /// Returns an error if the path escapes the root or the system call fails.
-    pub async fn try_exclusive_lock_async(&self, path: String) -> VfsResult<Option<std::fs::File>> {
+    pub async fn try_exclusive_lock_async(&self, path: String) -> VfsResult<Option<NativeFile>> {
         let root = self.root.clone();
+        let pool = self.pool.clone();
         self.pool
             .offload(move || {
-                let path = root.resolve(&path)?;
-                let file = std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .create(true)
-                    .truncate(false)
-                    .open(path)
-                    .map_err(io_err)?;
+                let path = root.resolve_entry(&path)?;
+                let file = open_owned_file(&path, 0o022).map_err(io_err)?;
                 match file.try_lock() {
-                    Ok(()) => Ok(Some(file)),
+                    Ok(()) => Ok(Some(NativeFile {
+                        file,
+                        path,
+                        mode: OpenMode::ReadWrite,
+                        pool,
+                    })),
                     Err(std::fs::TryLockError::WouldBlock) => Ok(None),
                     Err(std::fs::TryLockError::Error(source)) => Err(io_err(source)),
                 }
@@ -371,7 +371,7 @@ impl NativeFs {
                     }
                     Err(error) => return Err(io_err(error)),
                 };
-                if !metadata.is_dir() || !owned_directory_mode(&metadata, forbidden_mode) {
+                if !metadata.is_dir() || !owned_mode(&metadata, forbidden_mode) {
                     return Err(VfsError::PermissionDenied { path: display() }.into());
                 }
                 let directory = entry.canonicalize().map_err(io_err)?;
@@ -402,7 +402,7 @@ impl NativeFs {
         self.pool
             .offload(move || {
                 let path = root.resolve_entry(&path)?;
-                let file = open_owned_file(&path).map_err(io_err)?;
+                let file = open_owned_file(&path, 0o077).map_err(io_err)?;
                 Ok(NativeFile {
                     file,
                     path,
@@ -518,7 +518,7 @@ impl NativeFs {
 }
 
 #[cfg(unix)]
-fn owned_directory_mode(metadata: &std::fs::Metadata, forbidden_mode: u32) -> bool {
+fn owned_mode(metadata: &std::fs::Metadata, forbidden_mode: u32) -> bool {
     use std::os::unix::fs::MetadataExt as _;
 
     // SAFETY: geteuid accepts no arguments.
@@ -527,12 +527,12 @@ fn owned_directory_mode(metadata: &std::fs::Metadata, forbidden_mode: u32) -> bo
 }
 
 #[cfg(not(unix))]
-fn owned_directory_mode(_metadata: &std::fs::Metadata, _forbidden_mode: u32) -> bool {
+fn owned_mode(_metadata: &std::fs::Metadata, _forbidden_mode: u32) -> bool {
     true
 }
 
 #[cfg(unix)]
-fn open_owned_file(path: &Path) -> std::io::Result<std::fs::File> {
+fn open_owned_file(path: &Path, forbidden_mode: u32) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt as _;
 
     let mut options = std::fs::OpenOptions::new();
@@ -542,14 +542,14 @@ fn open_owned_file(path: &Path) -> std::io::Result<std::fs::File> {
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     let file = options.open(path)?;
     let metadata = file.metadata()?;
-    if !metadata.is_file() || !owned_directory_mode(&metadata, 0o077) {
+    if !metadata.is_file() || !owned_mode(&metadata, forbidden_mode) {
         return Err(std::io::ErrorKind::PermissionDenied.into());
     }
     Ok(file)
 }
 
 #[cfg(windows)]
-fn open_owned_file(path: &Path) -> std::io::Result<std::fs::File> {
+fn open_owned_file(path: &Path, _forbidden_mode: u32) -> std::io::Result<std::fs::File> {
     use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
@@ -574,7 +574,7 @@ fn open_owned_file(path: &Path) -> std::io::Result<std::fs::File> {
 }
 
 #[cfg(not(any(unix, windows)))]
-fn open_owned_file(_path: &Path) -> std::io::Result<std::fs::File> {
+fn open_owned_file(_path: &Path, _forbidden_mode: u32) -> std::io::Result<std::fs::File> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 

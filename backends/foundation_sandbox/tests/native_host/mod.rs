@@ -627,6 +627,7 @@ fn discover_finds_installed_guest_and_firecracker() {
     std::fs::remove_dir_all(dir).expect("remove the managed artifact directory");
 }
 
+mod filesystem_boundary;
 mod record;
 
 #[cfg(feature = "control")]

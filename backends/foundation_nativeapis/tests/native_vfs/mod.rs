@@ -151,6 +151,51 @@ async fn native_read_file_prefix_stops_at_the_bound() {
         .is_err());
 }
 
+#[valtron_test]
+async fn exclusive_file_lock_remains_held_until_its_vfs_handle_drops() {
+    let tmp = TempDir::new("exclusive_lock");
+    let files = NativeFs::new(tmp.path()).unwrap();
+    let name = "/lease";
+    let guard = files
+        .try_exclusive_lock_async(name.to_owned())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(files
+        .try_exclusive_lock_async(name.to_owned())
+        .await
+        .unwrap()
+        .is_none());
+    drop(guard);
+    assert!(files
+        .try_exclusive_lock_async(name.to_owned())
+        .await
+        .unwrap()
+        .is_some());
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn file_lock_accepts_legacy_owner_mode_and_rejects_link_entries() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let tmp = TempDir::new("legacy_lock");
+    let files = NativeFs::new(tmp.path()).unwrap();
+    let legacy = tmp.path().join("legacy");
+    fs::write(&legacy, []).unwrap();
+    fs::set_permissions(&legacy, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(files
+        .try_exclusive_lock_async("/legacy".to_owned())
+        .await
+        .unwrap()
+        .is_some());
+    symlink(legacy, tmp.path().join("alias")).unwrap();
+    assert!(files
+        .try_exclusive_lock_async("/alias".to_owned())
+        .await
+        .is_err());
+}
+
 // WHY: A host tool must read explicit paths outside its working directory.
 // WHAT: The host-path mode reads an absolute file and lists that file by name.
 #[valtron_test]
