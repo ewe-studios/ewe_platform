@@ -245,3 +245,12 @@ Use the normal Hello application and generated starters. Verify embedded and rem
 Run the relevant Rust, browser, and mobile checks. Publish the skill's implementation status after verification.
 
 The owner approves this index route plan with “Good plan, approved”.
+
+### Execution origin and stream source
+
+An action origin selects where the action runs. The index view declares its content and a named stream mount.
+Use the same composition for the same application state in the embedded host and the service.
+An embedded producer can deliver updates to the same mount as a service producer.
+Bind the producer at host startup. Keep transport selection outside the application view.
+A greeting action can receive its previous count and return the next greeting with the updated count.
+Verify equivalent content from equal state on both paths. Verify an embedded update without a network service.
