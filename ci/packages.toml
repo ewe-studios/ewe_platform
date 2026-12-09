@@ -238,7 +238,12 @@ runs = [""]
 # WebSocket client are Unix only (`foundation_http` gates its native server
 # modules on `cfg(unix)`). macOS is Unix and runs them.
 [packages.durable_transport_matrix]
-runs = [""]
+# The Durable Object test needs `wrangler` and `worker-build`, which the
+# package job does not install. The feature powerset would enable it.
+# Run the two meaningful feature sets explicitly instead.
+powerset = false
+runs = ["", "--no-default-features"]
+clippy-runs = ["", "--no-default-features"]
 windows-tests = "none"
 windows-reason = "The native HTTP server and the WebSocket client are Unix only: foundation_http gates its native server modules on cfg(unix)."
 
@@ -319,7 +324,7 @@ runs = ["", "install,scripts"]
 clippy-runs = ["", "install,scripts"]
 
 [packages.foundation_ui_native]
-runs = ["", "app", "tasks"]
+runs = ["", "app", "tasks", "android-device-host,tasks"]
 wasm = "off"
 reason = "Swift and Kotlin use this crate on native devices."
 
@@ -471,6 +476,10 @@ runs = ["", "--no-default-features"]
 
 [packages.ui_todo]
 browser-preparation = true
+# The `actions` test needs the host role, which `browser-tests` enables.
+# The empty run keeps the non-host server path covered.
+runs = ["", "browser-tests"]
+clippy-runs = ["", "browser-tests"]
 
 [packages.foundation_signals]
 # The reactive graph is `no_std + alloc` (the wasm UI crates use it that way);
@@ -852,6 +861,7 @@ wasm = "off"
 [packages.examples]
 windows-tests = "none"
 reason = "The wasm32 example workspaces need the wasm32-unknown-unknown target and wrangler. The Windows runner has no wrangler."
+env = { CARGO_PROFILE_UAT_INHERITS = "dev" }
 # The `examples/cf-*` directories are self-contained wasm32 workspaces excluded
 # from the main workspace, so cargo metadata never lists them. The synthetic
 # `examples` package (see the Rust example recipe) compiles each

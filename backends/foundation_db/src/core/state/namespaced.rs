@@ -72,14 +72,41 @@ impl<S: StateStore> NamespacedStore<S> {
         ctx: &Ctx,
     ) -> StorageResult<()> {
         let full_key = self.full_key(key);
+        let state = Self::typed_state(&full_key, value, ctx)?;
+        self.inner.set(&full_key, &state).await
+    }
+
+    /// Store a typed value only when the key has no record.
+    ///
+    /// Uses the underlying store's atomic insert when the store supports it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if serialization or the store operation fails.
+    pub async fn store_typed_if_absent<T: serde::Serialize + Sync>(
+        &self,
+        key: &str,
+        value: &T,
+        ctx: &Ctx,
+    ) -> StorageResult<bool> {
+        let full_key = self.full_key(key);
+        let state = Self::typed_state(&full_key, value, ctx)?;
+        self.inner.set_if_version(&full_key, &state, None).await
+    }
+
+    fn typed_state<T: serde::Serialize + Sync>(
+        full_key: &str,
+        value: &T,
+        ctx: &Ctx,
+    ) -> StorageResult<ResourceState> {
         let json_value = serde_json::to_value(value)
             .map_err(|e| StorageError::Serialization(format!("Failed to serialize state: {e}")))?;
 
         let now_ms = foundation_compact::time::unix_millis(ctx.clock().wall_now());
         let now =
             chrono::DateTime::from_timestamp_millis(now_ms).unwrap_or(chrono::DateTime::UNIX_EPOCH);
-        let state = ResourceState {
-            id: full_key.clone(),
+        Ok(ResourceState {
+            id: full_key.to_string(),
             kind: String::new(),
             provider: String::new(),
             status: StateStatus::Created,
@@ -89,8 +116,7 @@ impl<S: StateStore> NamespacedStore<S> {
             config_snapshot: serde_json::json!(null),
             created_at: now,
             updated_at: now,
-        };
-        self.inner.set(&full_key, &state).await
+        })
     }
 
     /// Get a typed value from the store.

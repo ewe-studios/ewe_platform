@@ -389,6 +389,39 @@ struct BuildRequest<'a> {
     jobs: usize,
 }
 
+fn validate_recipe_lock<'a>(
+    recipe: &'a Kernelfile,
+    locks: &'a [LockedTarget],
+    fragments: &[(PathBuf, String)],
+) -> SandboxResult<(Option<&'a str>, Option<&'a str>)> {
+    let mut expected = recipe.source_sha256.as_deref();
+    let mut expected_version = recipe.source_version.as_deref();
+    for lock in locks {
+        let inputs = &lock.inputs;
+        let (_, revision, sha) = lock.profile.config_source();
+        if lock.profile.driver_kind() != recipe.driver
+            || inputs.source_url != recipe.source_url
+            || inputs.fragments != fragments
+            || inputs.profile_revision != revision
+            || inputs.profile_sha256 != sha
+        {
+            return Err(invalid(
+                "kernel lock",
+                "the recipe or fragment checksums changed",
+            ));
+        }
+        if let Some(hash) = expected {
+            verify_digest(&inputs.source_sha256, hash)?;
+        }
+        if expected_version.is_some_and(|version| version != inputs.source_version) {
+            return Err(invalid("kernel lock", "the locked source version changed"));
+        }
+        expected = Some(&inputs.source_sha256);
+        expected_version = Some(&inputs.source_version);
+    }
+    Ok((expected, expected_version))
+}
+
 fn checked_text(fs: &dyn HostFs, path: &Path, limit: usize) -> SandboxResult<String> {
     if fs.file_size(path)? > limit as u64 {
         return Err(invalid(
@@ -607,31 +640,7 @@ impl ArtifactStore {
             args.push(staged);
             args.push(format!("line {line} ({})", fragment.display()));
         }
-        let mut expected = recipe.source_sha256.as_deref();
-        let mut expected_version = recipe.source_version.as_deref();
-        for lock in &locks {
-            let inputs = &lock.inputs;
-            let (_, revision, sha) = lock.profile.config_source();
-            if lock.profile.driver_kind() != recipe.driver
-                || inputs.source_url != recipe.source_url
-                || inputs.fragments != fragments
-                || inputs.profile_revision != revision
-                || inputs.profile_sha256 != sha
-            {
-                return Err(invalid(
-                    "kernel lock",
-                    "the recipe or fragment checksums changed",
-                ));
-            }
-            if let Some(hash) = expected {
-                verify_digest(&inputs.source_sha256, hash)?;
-            }
-            if expected_version.is_some_and(|version| version != inputs.source_version) {
-                return Err(invalid("kernel lock", "the locked source version changed"));
-            }
-            expected = Some(&inputs.source_sha256);
-            expected_version = Some(&inputs.source_version);
-        }
+        let (expected, expected_version) = validate_recipe_lock(&recipe, &locks, &fragments)?;
         let archive = stage.join("source.tar");
         let source_sha256 = self
             .download_kernel_input(&recipe.source_url, &archive, expected)

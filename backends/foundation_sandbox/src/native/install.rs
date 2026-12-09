@@ -126,49 +126,11 @@ async fn check_remote(
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
-    use crate::shared::driver::SandboxDriver;
     use std::sync::Arc;
 
     let ctx = task.context();
 
-    let arch = match std::env::consts::ARCH {
-        "aarch64" => GuestArch::Aarch64,
-        "x86_64" if cfg!(target_os = "linux") => GuestArch::X86_64,
-        other => {
-            return Err(failure(format!(
-                "no native runtime package for {} {other}",
-                std::env::consts::OS
-            )));
-        }
-    };
-    let selected = args.driver.unwrap_or(if cfg!(target_os = "macos") {
-        InstallDriver::Krun
-    } else {
-        InstallDriver::Firecracker
-    });
-    if args.build_tools && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
-        return Err(failure("Firecracker build tools require AMD64 Linux"));
-    }
-    let driver: Box<dyn SandboxDriver> = match selected {
-        #[cfg(all(target_os = "linux", feature = "firecracker"))]
-        InstallDriver::Firecracker => {
-            Box::new(crate::native::firecracker::driver::FirecrackerDriver::new())
-        }
-        #[cfg(feature = "libkrun")]
-        InstallDriver::Krun => Box::new(crate::native::libkrun::LibkrunDriver::new()),
-        #[cfg(feature = "docker")]
-        InstallDriver::Docker => Box::new(crate::native::docker::driver::DockerDriver::new()),
-        #[allow(
-            unreachable_patterns,
-            reason = "release builds can include both drivers"
-        )]
-        _ => {
-            return Err(failure(format!(
-                "this {} build has no {selected:?} driver",
-                std::env::consts::OS
-            )));
-        }
-    };
+    let (arch, selected, driver) = install_driver(*args)?;
     message(
         task,
         format!("Execution host {} {}", std::env::consts::OS, arch.as_str()),
@@ -237,22 +199,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         print_report(task, &report).await?;
         #[cfg(target_os = "linux")]
         if selected == InstallDriver::Firecracker {
-            let tun = host.fs.is_openable_read_write(Path::new("/dev/net/tun"));
-            if tun {
-                message(task, "ok: can open /dev/net/tun").await?;
-            } else {
-                errors.push("cannot open /dev/net/tun for reading and writing. Load the tun module and grant this user access.".to_string());
-            }
-            if let Some(program) = &host.config.firecracker_net_path {
-                let argv = vec!["fc_net".to_string(), "--probe".to_string()];
-                if let Err(error) = tools.run(task, &host, &stage, program.clone(), argv).await {
-                    errors.push(format!("private user and network namespace check failed. Check the host namespace policy. {error}"));
-                } else {
-                    message(task, "ok: can create a private network and attach a TAP device").await?;
-                }
-            } else {
-                errors.push("cannot find the Firecracker network helper. Install the matching Linux host package.".to_string());
-            }
+            probe_firecracker_network(task, &host, &stage, &tools, &mut errors).await?;
         }
         if !report.usable {
             errors.push(format!("the {} driver has missing requirements", report.driver));
@@ -266,6 +213,81 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     drop(lock);
     result?;
     cleanup?;
+    Ok(())
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn install_driver(
+    args: LocalInstall,
+) -> InstallResult<(GuestArch, InstallDriver, Box<dyn crate::shared::driver::SandboxDriver>)> {
+    let arch = match std::env::consts::ARCH {
+        "aarch64" => GuestArch::Aarch64,
+        "x86_64" if cfg!(target_os = "linux") => GuestArch::X86_64,
+        other => {
+            return Err(failure(format!(
+                "no native runtime package for {} {other}",
+                std::env::consts::OS
+            )));
+        }
+    };
+    let selected = args.driver.unwrap_or(if cfg!(target_os = "macos") {
+        InstallDriver::Krun
+    } else {
+        InstallDriver::Firecracker
+    });
+    if args.build_tools && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
+        return Err(failure("Firecracker build tools require AMD64 Linux"));
+    }
+    let driver: Box<dyn crate::shared::driver::SandboxDriver> = match selected {
+        #[cfg(all(target_os = "linux", feature = "firecracker"))]
+        InstallDriver::Firecracker => {
+            Box::new(crate::native::firecracker::driver::FirecrackerDriver::new())
+        }
+        #[cfg(feature = "libkrun")]
+        InstallDriver::Krun => Box::new(crate::native::libkrun::LibkrunDriver::new()),
+        #[cfg(feature = "docker")]
+        InstallDriver::Docker => Box::new(crate::native::docker::driver::DockerDriver::new()),
+        #[allow(
+            unreachable_patterns,
+            reason = "release builds can include both drivers"
+        )]
+        _ => {
+            return Err(failure(format!(
+                "this {} build has no {selected:?} driver",
+                std::env::consts::OS
+            )));
+        }
+    };
+    Ok((arch, selected, driver))
+}
+
+#[cfg(target_os = "linux")]
+async fn probe_firecracker_network(
+    task: &TaskContext,
+    host: &SandboxHost,
+    stage: &Path,
+    tools: &system::SystemTools,
+    errors: &mut Vec<String>,
+) -> InstallResult {
+    let tun = host.fs.is_openable_read_write(Path::new("/dev/net/tun"));
+    if tun {
+        message(task, "ok: can open /dev/net/tun").await?;
+    } else {
+        errors.push("cannot open /dev/net/tun for reading and writing. Load the tun module and grant this user access.".to_string());
+    }
+    if let Some(program) = &host.config.firecracker_net_path {
+        let probe_args = vec!["fc_net".to_string(), "--probe".to_string()];
+        if let Err(error) = tools
+            .run(task, host, stage, program.clone(), probe_args)
+            .await
+        {
+            errors.push(format!("private user and network namespace check failed. Check the host namespace policy. {error}"));
+        } else {
+            message(task, "ok: can create a private network and attach a TAP device").await?;
+        }
+    } else {
+        errors.push("cannot find the Firecracker network helper. Install the matching Linux host package.".to_string());
+    }
     Ok(())
 }
 

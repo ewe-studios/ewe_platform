@@ -229,3 +229,6 @@ codex-session-*
 /.localgcp/
 .linux-cargo/
 .linux-target/
+
+# Local demo builds, captures, and research runs.
+/.artefacts/

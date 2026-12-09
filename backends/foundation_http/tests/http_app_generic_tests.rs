@@ -51,24 +51,21 @@ impl foundation_http::wasm::serve_cf::CfServe for TestCfHandler {
 fn test_http_app_cf_route_registration() {
     let mut app = HttpApp::<Arc<dyn foundation_http::wasm::serve_cf::CfServe>>::new_cf();
     app.route_cf::<TestCfHandler>(SimpleMethod::GET, "/cf");
-    assert!(app.router().dispatch(&SimpleMethod::GET, "/cf").is_some());
-    assert!(app.router().dispatch(&SimpleMethod::POST, "/cf").is_none());
+    assert!(app.router.dispatch(&SimpleMethod::GET, "/cf").is_some());
+    assert!(app.router.dispatch(&SimpleMethod::POST, "/cf").is_none());
 }
 
 #[test]
 fn test_http_app_cf_route_any() {
     let mut app = HttpApp::<Arc<dyn foundation_http::wasm::serve_cf::CfServe>>::new_cf();
     app.route_any_cf::<TestCfHandler>("/cf-all");
+    assert!(app.router.dispatch(&SimpleMethod::GET, "/cf-all").is_some());
     assert!(app
-        .router()
-        .dispatch(&SimpleMethod::GET, "/cf-all")
-        .is_some());
-    assert!(app
-        .router()
+        .router
         .dispatch(&SimpleMethod::POST, "/cf-all")
         .is_some());
     assert!(app
-        .router()
+        .router
         .dispatch(&SimpleMethod::DELETE, "/cf-all")
         .is_some());
 }
@@ -85,15 +82,15 @@ fn test_http_app_cf_param_route() {
     let mut app = HttpApp::<Arc<dyn foundation_http::wasm::serve_cf::CfServe>>::new_cf();
     app.route_cf::<TestCfHandler>(SimpleMethod::GET, "/cf/users/:id");
     assert!(app
-        .router()
+        .router
         .dispatch(&SimpleMethod::GET, "/cf/users/123")
         .is_some());
     assert!(app
-        .router()
+        .router
         .dispatch(&SimpleMethod::GET, "/cf/users/abc")
         .is_some());
     assert!(app
-        .router()
+        .router
         .dispatch(&SimpleMethod::GET, "/cf/users")
         .is_none());
 }
@@ -103,11 +100,11 @@ fn test_http_app_cf_wildcard_route() {
     let mut app = HttpApp::<Arc<dyn foundation_http::wasm::serve_cf::CfServe>>::new_cf();
     app.route_cf::<TestCfHandler>(SimpleMethod::GET, "/cf/*");
     assert!(app
-        .router()
+        .router
         .dispatch(&SimpleMethod::GET, "/cf/anything")
         .is_some());
     assert!(app
-        .router()
+        .router
         .dispatch(&SimpleMethod::GET, "/cf/a/b/c")
         .is_some());
 }

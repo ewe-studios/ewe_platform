@@ -1108,3 +1108,16 @@ OpenRouter rejected the identical model request with status 400 when it containe
 The request with a single authority returned status 200 and streamed data.
 The client preserves the prepared authority on initial and replayed requests.
 [Native server-sent events issue](https://github.com/ewe-studios/ewe_platform/issues/1682).
+
+## Sandbox package lint checks
+
+All seven named Linux lint profiles compile the kernel build function.
+The function grows past the lint limit as it adds recipe lock checks.
+Move those checks into a separate function and keep the lock held through publication.
+Keep ownership of the Firecracker frame channel in the helper so each exit closes it.
+The installer can select the driver separately and still collect host check errors in the same order.
+Pass the small installer options by value so the new selection function passes Clippy.
+The testing feature uses control records, so it must enable control when default features are off.
+The feature combination check ends with signal 9 independently of these source diagnostics.
+The first local Linux containers stop with status 255 before they report source results.
+[Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Finite lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination check](https://github.com/ewe-studios/ewe_platform/issues/1561).

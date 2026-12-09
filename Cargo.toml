@@ -71,6 +71,9 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 
 
 [workspace.dependencies]
+# BoringTun uses JNI 0.19. Wry and the platform TLS verifier require JNI 0.21.
+jni = { version = "0.22.4", features = ["invocation"] }
+
 image = { version = "0.25.10", default-features = false }
 foundation_cloudflare_storage = { path = "backends/cloudflare/storage", version = "0.1.4" }
 foundation_cloudflare_zones = { path = "backends/cloudflare/zones", version = "0.1.4" }
@@ -88,6 +91,7 @@ foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.
 foundation_deployment = { path = "backends/foundation_deployment", version = "0.0.8" }
 foundation_deployment_aws = { path = "backends/foundation_deployment_aws", version = "0.0.1" }
 foundation_deployment_gcp = { path = "backends/foundation_deployment_gcp", version = "0.0.1" }
+foundation_gcp_kms_types = { path = "backends/foundation_gcp_kms_types", version = "0.0.1" }
 foundation_errstacks = { path = "backends/foundation_errstacks", version = "0.0.4" }
 foundation_ui_connectrpc = { path = "backends/foundation_ui_connectrpc", version = "0.1.1" }
 foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.0.9" }

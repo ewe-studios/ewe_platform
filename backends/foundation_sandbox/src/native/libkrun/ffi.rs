@@ -309,11 +309,8 @@ impl KrunLibrary {
                         message: error.to_string(),
                     })?;
                 let path = cstring_path(path)?;
-                let format = if cfg!(target_arch = "x86_64") {
-                    1 // KRUN_KERNEL_FORMAT_ELF
-                } else {
-                    0 // KRUN_KERNEL_FORMAT_RAW
-                };
+                // libkrun uses 1 for ELF and 0 for raw kernels.
+                let format = u32::from(cfg!(target_arch = "x86_64"));
                 check(
                     "krun_set_kernel",
                     set_kernel(

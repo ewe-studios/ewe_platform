@@ -1020,9 +1020,9 @@ impl ConnectionHandler {
             "Processing: dispatching to route handler"
         );
 
-        let handler = match self.app.router().dispatch_result(method, path) {
+        let handler = match self.app.router.lookup(method, path) {
             Ok(handler) => Some(handler),
-            Err(crate::shared::router::RouteOp::MethodNotAllowed) => {
+            Err(crate::shared::router::RouteMiss::MethodNotAllowed(allowed)) => {
                 tracing::trace!(
                     client_ip = %self.client_ip,
                     method = %method,
@@ -1031,7 +1031,6 @@ impl ConnectionHandler {
                 );
                 // The request body was never read, so the connection closes
                 // (RFC 9110 section 15.5.6: a 405 names the allowed methods).
-                let allowed = self.app.router().allowed_methods(path);
                 let close = should_close || body_left_unread(&req);
                 return self.await_response(
                     send_method_not_allowed(self.conn.clone(), &allowed, &self.ctx),

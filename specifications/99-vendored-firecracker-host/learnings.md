@@ -1,0 +1,51 @@
+# Specification 99 learnings
+
+## 2026-12-07
+
+The installer pins Firecracker `1.15.0` at upstream release commit `7db02adc28eaeb5f54a0d4a8c312e7e9954070b6`.
+The generated application programming interface (API) uses a different `1.19.0-dev` source pin.
+The current pins differ. They can move independently and leave the driver without a matching runtime contract.
+The target uses one stable commit for the installer, vendored source, and generated driver API.
+Joint upgrades and a drift check keep the three inputs aligned.
+[Current pin mismatch](https://github.com/ewe-studios/ewe_platform/issues/1602)
+[Installer artifact definition](https://github.com/ewe-studios/ewe_platform/blob/39752cbac41d1b5ea08c8ca81583c4d2c5781513/backends/foundation_sandbox/src/native/install/artifact.rs) · [API description pin](../../backends/foundation_sandbox/specs/README.md)
+
+Both Firecracker libraries export one API server module.
+The full startup sequence lives in the binary and applies process-wide settings.
+A linked child must preserve that sequence. The adapter remains untested.
+[Development library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/lib.rs) · [Development startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/main.rs)
+
+The [stable library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/src/lib.rs) and [stable startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/src/main.rs) have the same startup boundary.
+
+The development source is commit `778a26c0594c80025ed798088a66c2511ba618de`.
+The downloaded archive has the Secure Hash Algorithm 256-bit (SHA-256) digest below.
+Record a new digest if the owner selects another source artifact.
+
+```text
+8e0d3140fadf1dc4cf5140cd0607c64d6bfb776fc3def16088fc01d7acefc591
+```
+
+[Review archive](https://codeload.github.com/firecracker-microvm/firecracker/tar.gz/778a26c0594c80025ed798088a66c2511ba618de)
+
+The stable archive has this SHA-256 digest.
+
+```text
+6f4a82e16ff3e5067d5b40e95b8c32088c7ab7a6a0a6db77387dbc3371fef4ac
+```
+
+[Stable archive](https://codeload.github.com/firecracker-microvm/firecracker/tar.gz/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6)
+
+Both upstream builds permit an empty secure computing mode (seccomp) filter for debug or unlisted targets.
+A successful build does not prove that the release applies a production filter.
+The controller needs a bounded way to stop a child if signal handling does not finish.
+[Development build](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/build.rs) · [Stable build](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/build.rs) · [Production guidance](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/docs/prod-host-setup.md)
+
+The current helper starts a child and stays active to transfer network frames.
+Its process boundary can remain if both roles enter the same executable.
+This proposal still needs native launch and cleanup checks.
+[Repository helper](../../backends/foundation_sandbox/src/native/firecracker_network.rs)
+
+The demo at commit `af4e4543c` proves an older Linux guest route with `agent-slave`.
+The image and upload bundle sizes do not show each executable's cost.
+The lean `agent_sandbox slave` build and the linked host both need separate measurements.
+[Older hosted demo](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113)
