@@ -324,3 +324,10 @@ A metadata check without dependency resolution did not detect stale nested depen
 Run full locked Cargo metadata for every tracked nested lock.
 The three updates preserve all existing dependency versions.
 [Hosted Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48307088623/job/148329617061)
+
+### Hosted sandbox boot check
+
+The operator creates the persistent record store directory on first use.
+The directory itself cannot identify a running sandbox or a leaked record.
+Check the record entries and runtime directories before and after boot.
+[Hosted boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/48305847898/job/148336337305)

@@ -440,3 +440,12 @@ The hosted audit stopped before it scheduled any package tests.
 Three nested Cloudflare workspaces needed the logging dependency entries.
 All 40 tracked nested workspaces pass full locked metadata after the lock update.
 [Hosted nested lock issue](https://github.com/ewe-studios/ewe_platform/issues/1737)
+
+### Hosted sandbox boot check
+
+The four platform package checks and release catalog assembly pass.
+The packaged operator boots the default Firecracker guest. The guest prints the expected text.
+The cleanup comparison flags the newly created record store parent and skips later boot checks.
+The revised comparison checks record entries and other runtime directories. The fixture passes.
+The hosted verification remains open.
+[Hosted boot check issue](https://github.com/ewe-studios/ewe_platform/issues/1738)
