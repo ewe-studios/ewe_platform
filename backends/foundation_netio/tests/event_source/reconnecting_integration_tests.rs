@@ -1,328 +1,166 @@
-//! Integration tests for `ReconnectingEventSourceTask` with real HTTP servers.
-//!
-//! Tests are split between:
-//! - `TestHttpServer` (request-response) — verifies initial connection sends body/headers
-//! - `SseTestServer` (streaming) — verifies reconnection behavior with controlled close
+//! Verify initial and replayed requests against local server-sent event (SSE) servers.
 
-use foundation_core::valtron::{TaskIterator, TaskStatus};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use foundation_context::Ctx;
+use foundation_core::valtron::{
+    block_on_future, execute, Stream, StreamExt as _, StreamIteratorExt as _,
+};
 use foundation_netio::event_source::native::ReconnectingEventSourceTask;
+use foundation_netio::event_source::Event;
 use foundation_netio::shared::client::StaticSocketAddr;
 use foundation_netio::shared::http::{SendSafeBody, SimpleHeader, SimpleMethod};
 use foundation_testing::http::{
-    HttpResponse, SseConnectionResult, SseStreamWriter, SseTestServer, TestHttpServer,
+    HttpRequest, HttpResponse, SseConnectionResult, SseTestServer, TestHttpServer,
 };
 use serial_test::serial;
-use std::net::SocketAddr;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
 
-// -- TestHttpServer-based tests (initial connection verification)
+const BODY: &str = r#"{"model":"qwen2.5"}"#;
+const AUTH: &str = "Bearer test-key-123";
+const TIME_LIMIT: Duration = Duration::from_secs(10);
 
-fn server_addr(server: &TestHttpServer) -> SocketAddr {
-    server
-        .base_url()
-        .strip_prefix("http://")
-        .unwrap()
-        .parse()
-        .unwrap()
+#[derive(Debug, PartialEq, Eq)]
+struct CapturedRequest {
+    method: SimpleMethod,
+    body: Vec<u8>,
+    auth: String,
+    host: String,
+    accept: String,
 }
 
-/// WHY: Verify that `ReconnectingEventSourceTask` sends POST with body and
-/// headers on the **initial** connection, not just reconnections.
-///
-/// Regression test for: `connect()` eagerly creating the inner `EventSourceTask`
-/// with GET/no body, so `.with_body()` only applied to reconnections.
+impl CapturedRequest {
+    fn read(request: &HttpRequest) -> Self {
+        let header = |name| {
+            request
+                .headers
+                .get(&name)
+                .map_or_else(String::new, |values| values.join(", "))
+        };
+        let body = match &request.body {
+            SendSafeBody::Bytes(bytes) => bytes.clone(),
+            _ => Vec::new(),
+        };
+        Self {
+            method: request.method.clone(),
+            body,
+            auth: header(SimpleHeader::AUTHORIZATION),
+            host: header(SimpleHeader::HOST),
+            accept: header(SimpleHeader::ACCEPT),
+        }
+    }
+
+    fn check(&self) {
+        assert_eq!(self.method, SimpleMethod::POST);
+        assert_eq!(self.body, BODY.as_bytes());
+        assert_eq!(self.auth, AUTH);
+        assert_eq!(self.host, "model.example");
+        assert_eq!(self.accept, "text/event-stream");
+    }
+}
+
+fn task(url: &str, retries: u32) -> ReconnectingEventSourceTask<StaticSocketAddr> {
+    let addr = url.strip_prefix("http://").unwrap().parse().unwrap();
+    ReconnectingEventSourceTask::connect(StaticSocketAddr::new(addr), url)
+        .unwrap()
+        .with_body(SendSafeBody::Text(BODY.into()))
+        .with_header(SimpleHeader::AUTHORIZATION, AUTH)
+        .with_header(SimpleHeader::HOST, "model.example")
+        .with_max_retries(retries)
+}
+
+fn events(
+    task: ReconnectingEventSourceTask<StaticSocketAddr>,
+    seen: impl Fn(&Event) + Send + 'static,
+) -> Vec<Event> {
+    let ctx = Ctx::host();
+    let deadline = ctx.clock().now() + TIME_LIMIT;
+    let timer = ctx.timer();
+    let mut stream = execute(task, None).unwrap().into_future_stream();
+    let collect = async move {
+        let mut events = Vec::new();
+        while let Some(item) = stream.next().await {
+            if let Stream::Next(parsed) = item {
+                seen(&parsed.event);
+                events.push(parsed.event);
+            }
+        }
+        Some(events)
+    };
+    let timeout = async move {
+        timer.sleep_until(ctx, deadline).await;
+        None
+    };
+    block_on_future(futures_lite::future::race(collect, timeout))
+        .expect("the SSE fixture completes within its deadline")
+}
+
 #[test]
 #[serial(valtron_pool)]
 fn test_reconnecting_task_initial_connection_sends_post_with_body() {
-    #[derive(Clone, Default)]
-    struct CapturedRequest {
-        method: Arc<std::sync::Mutex<String>>,
-        body: Arc<std::sync::Mutex<String>>,
-        auth_header: Arc<std::sync::Mutex<String>>,
-    }
-
-    let _pool_guard = foundation_core::valtron::initialize_pool(42, None);
-    let captured = CapturedRequest::default();
-    let captured_clone = captured.clone();
-
-    let server =
-        TestHttpServer::with_response(move |req: &foundation_testing::http::HttpRequest| {
-            {
-                let mut m = captured.method.lock().unwrap();
-                *m = match &req.method {
-                    SimpleMethod::GET => "GET".to_string(),
-                    SimpleMethod::POST => "POST".to_string(),
-                    SimpleMethod::PUT => "PUT".to_string(),
-                    SimpleMethod::DELETE => "DELETE".to_string(),
-                    SimpleMethod::PATCH => "PATCH".to_string(),
-                    SimpleMethod::HEAD => "HEAD".to_string(),
-                    SimpleMethod::OPTIONS => "OPTIONS".to_string(),
-                    SimpleMethod::CONNECT => "CONNECT".to_string(),
-                    SimpleMethod::TRACE => "TRACE".to_string(),
-                    SimpleMethod::Custom(s) => s.clone(),
-                };
-            }
-            {
-                let mut b = captured.body.lock().unwrap();
-                let bytes = match &req.body {
-                    foundation_netio::shared::http::SendSafeBody::Bytes(b) => b.clone(),
-                    _ => Vec::new(),
-                };
-                *b = String::from_utf8_lossy(&bytes).to_string();
-            }
-            {
-                let mut a = captured.auth_header.lock().unwrap();
-                if let Some(values) = req.headers.get(&SimpleHeader::AUTHORIZATION) {
-                    if let Some(v) = values.first() {
-                        *a = v.clone();
-                    }
-                }
-            }
-
-            HttpResponse {
-                status: 200,
-                status_text: "OK".to_string(),
-                headers: vec![
-                    ("Content-Type".to_string(), "text/event-stream".to_string()),
-                    ("Connection".to_string(), "close".to_string()),
-                ],
-                body: b"data: {\"test\": true}\n\n".to_vec(),
-            }
-        });
-
-    let addr = server_addr(&server);
-    let resolver = StaticSocketAddr::new(addr);
-    let base_url = server.base_url().to_string();
-
-    let mut task = ReconnectingEventSourceTask::connect(resolver, base_url)
-        .unwrap()
-        .with_body(SendSafeBody::Text(r#"{"model":"qwen2.5"}"#.into()))
-        .with_header(SimpleHeader::AUTHORIZATION, "Bearer test-key-123")
-        .with_max_retries(0);
-
-    let mut events = Vec::new();
-    while let Some(status) = task.next_status(Ctx::host()) {
-        if let TaskStatus::Ready(parse_result) = status {
-            events.push(parse_result);
+    let _pool = foundation_core::valtron::initialize_pool(42, None);
+    let (capture, requests) = mpsc::channel();
+    let server = TestHttpServer::with_response(move |request: &HttpRequest| {
+        capture.send(CapturedRequest::read(request)).unwrap();
+        HttpResponse {
+            status: 200,
+            status_text: "OK".into(),
+            headers: vec![
+                ("Content-Type".into(), "text/event-stream".into()),
+                ("Connection".into(), "close".into()),
+            ],
+            body: b"data: initial\n\n".to_vec(),
         }
-    }
+    });
 
-    assert!(
-        !events.is_empty(),
-        "Should have received at least one SSE event"
-    );
-
-    assert_eq!(
-        captured_clone.method.lock().unwrap().as_str(),
-        "POST",
-        "Initial connection should use POST, got: {}",
-        captured_clone.method.lock().unwrap()
-    );
-
-    assert!(
-        captured_clone
-            .body
-            .lock()
-            .unwrap()
-            .contains(r#""model":"qwen2.5""#),
-        "Initial connection should include JSON body, got: {}",
-        captured_clone.body.lock().unwrap()
-    );
-
-    assert!(
-        captured_clone
-            .auth_header
-            .lock()
-            .unwrap()
-            .contains("Bearer test-key-123"),
-        "Initial connection should include Authorization header, got: {}",
-        captured_clone.auth_header.lock().unwrap()
-    );
+    let received = events(task(server.base_url(), 0), |_| {});
+    assert!(matches!(received.as_slice(), [Event::Message { data, .. }] if data == "initial"));
+    requests
+        .try_recv()
+        .expect("the server accepted the initial request")
+        .check();
+    assert!(requests.try_recv().is_err());
 }
 
-// -- SseTestServer-based tests (reconnection behavior)
-
-/// WHY: Verify that when an SSE connection drops abruptly (simulating network
-/// failure), the reconnecting task reconnects and re-sends the headers AND a
-/// replayable body.
-///
-/// This previously asserted the opposite — that the body is dropped on
-/// reconnect, because it was `take()`n. That codified a bug rather than a
-/// contract: the task keeps `POSTing` (the method is deliberately preserved), so
-/// a bodyless reconnect sends `POST` with no payload. A real SSE-over-POST
-/// vendor answers that with `400 "JSON parsing failed"`, which the task counts
-/// as a connection error and retries, so every attempt fails identically and
-/// the stream dies with "max retries exhausted". Replaying the body is what
-/// makes reconnection actually work for OpenAI/OpenRouter chat completions.
-///
-/// WHAT: Uses `SseTestServer` with `abrupt_drop` close behavior to trigger
-/// a reconnection, then verifies:
-/// 1. Reconnection occurs (>= 2 connections seen)
-/// 2. Both connections have POST method
-/// 3. BOTH connections carry the JSON body
-/// 4. Both connections have the Authorization header
 #[test]
 #[serial(valtron_pool)]
 fn test_reconnecting_task_replays_headers_and_body_on_reconnect() {
-    // (method, body, auth, host, accept)
-    type RequestCapture = (String, String, String, String, String);
-
-    #[derive(Clone, Default)]
-    struct CapturedRequests {
-        requests: Arc<std::sync::Mutex<Vec<RequestCapture>>>,
-    }
-
-    let _pool_guard = foundation_core::valtron::initialize_pool(42, None);
-    let captured = CapturedRequests::default();
-    let captured_clone = captured.clone();
-    let connect_count = Arc::new(AtomicUsize::new(0));
-    let count_for_assert = connect_count.clone();
-
-    let server = SseTestServer::with_handler(
-        move |req: &foundation_testing::http::HttpRequest,
-              writer: &mut SseStreamWriter,
-              conn_num: usize| {
-            // Capture request details
-            let method = match &req.method {
-                SimpleMethod::GET => "GET".to_string(),
-                SimpleMethod::POST => "POST".to_string(),
-                SimpleMethod::PUT => "PUT".to_string(),
-                SimpleMethod::DELETE => "DELETE".to_string(),
-                SimpleMethod::PATCH => "PATCH".to_string(),
-                SimpleMethod::HEAD => "HEAD".to_string(),
-                SimpleMethod::OPTIONS => "OPTIONS".to_string(),
-                SimpleMethod::CONNECT => "CONNECT".to_string(),
-                SimpleMethod::TRACE => "TRACE".to_string(),
-                SimpleMethod::Custom(s) => s.clone(),
-            };
-
-            let body = {
-                let bytes = match &req.body {
-                    foundation_netio::shared::http::SendSafeBody::Bytes(b) => b.clone(),
-                    _ => Vec::new(),
-                };
-                String::from_utf8_lossy(&bytes).to_string()
-            };
-
-            let auth = req
-                .headers
-                .get(&SimpleHeader::AUTHORIZATION)
-                .and_then(|v| v.first())
-                .cloned()
-                .unwrap_or_default();
-
-            let host = req
-                .headers
-                .get(&SimpleHeader::HOST)
-                .and_then(|v| v.first())
-                .cloned()
-                .unwrap_or_default();
-
-            // Joined so a duplicated value is visible to the assertion.
-            let accept = req
-                .headers
-                .get(&SimpleHeader::ACCEPT)
-                .map_or_default(|v| v.join(", "));
-
-            captured
-                .requests
-                .lock()
-                .unwrap()
-                .push((method, body, auth, host, accept));
-
-            // First connection: send one event then drop (triggers reconnect)
-            if conn_num == 0 {
-                let _ = writer.event(r#"{"seq": 0}"#);
-                connect_count.fetch_add(1, Ordering::SeqCst);
-                SseConnectionResult::abrupt_drop()
-            } else {
-                // Reconnection: send another event then clean close
-                connect_count.fetch_add(1, Ordering::SeqCst);
-                let _ = writer.event(r#"{"seq": 1}"#);
-                SseConnectionResult::clean_close()
-            }
-        },
-    );
-
-    let addr: SocketAddr = server
-        .base_url()
-        .strip_prefix("http://")
-        .unwrap()
-        .parse()
-        .unwrap();
-    let resolver = StaticSocketAddr::new(addr);
-    let base_url = server.base_url().to_string();
-
-    let mut task = ReconnectingEventSourceTask::connect(resolver, base_url)
-        .unwrap()
-        .with_body(SendSafeBody::Text(r#"{"model":"qwen2.5"}"#.into()))
-        .with_header(SimpleHeader::AUTHORIZATION, "Bearer test-key-123")
-        .with_header(SimpleHeader::HOST, "model.example")
-        .with_max_retries(3);
-
-    let mut events = Vec::new();
-    let mut steps = 0;
-    while let Some(status) = task.next_status(Ctx::host()) {
-        if let TaskStatus::Ready(parse_result) = status {
-            events.push(parse_result);
+    let _pool = foundation_core::valtron::initialize_pool(42, None);
+    let (capture, requests) = mpsc::channel();
+    let (observed, first_event) = mpsc::sync_channel(1);
+    let server = SseTestServer::with_handler(move |request, writer, connection| {
+        capture.send(CapturedRequest::read(request)).unwrap();
+        if connection == 0 {
+            writer.event("initial").unwrap();
+            // A reset can discard data still in the socket send buffer.
+            first_event
+                .recv_timeout(TIME_LIMIT)
+                .expect("the client consumes the first event");
+            SseConnectionResult::abrupt_drop()
+        } else {
+            writer.event("replay").unwrap();
+            SseConnectionResult::clean_close()
         }
-        steps += 1;
-        assert!(steps < 500, "Too many steps, possible infinite loop");
+    });
+
+    let received = events(task(server.base_url(), 3), move |event| {
+        if matches!(event, Event::Message { data, .. } if data == "initial") {
+            observed
+                .try_send(())
+                .expect("the client consumes the first event once");
+        }
+    });
+    assert!(
+        matches!(
+            received.as_slice(),
+            [Event::Message { data: first, .. }, Event::Reconnect, Event::Message { data: second, .. }]
+                if first == "initial" && second == "replay"
+        ),
+        "{received:?}"
+    );
+    let requests = requests.try_iter().collect::<Vec<_>>();
+    assert_eq!(requests.len(), 2);
+    for request in requests {
+        request.check();
     }
-
-    // Verify we saw at least 2 connections (initial + reconnect)
-    assert!(
-        count_for_assert.load(Ordering::SeqCst) >= 2,
-        "Should have reconnected at least once, got {} connections",
-        count_for_assert.load(Ordering::SeqCst)
-    );
-
-    // Verify request details across connections
-    let requests = captured_clone.requests.lock().unwrap();
-    assert!(
-        requests.len() >= 2,
-        "Should have captured at least 2 requests, got {}",
-        requests.len()
-    );
-
-    // First connection: POST + body + auth
-    let (method, body, auth, host, accept) = &requests[0];
-    assert_eq!(method, "POST", "First connection should use POST");
-    assert_eq!(host, "model.example", "send exactly one Host value");
-    // `add_header_raw` appends, so defaulting Accept when the caller already set
-    // one produced `text/event-stream, text/event-stream`.
-    assert_eq!(
-        accept, "text/event-stream",
-        "Accept must not be duplicated, got: {accept}"
-    );
-    assert!(
-        body.contains(r#""model":"qwen2.5""#),
-        "First connection should include JSON body, got: {body}"
-    );
-    assert!(
-        auth.contains("Bearer test-key-123"),
-        "First connection should include Authorization header, got: {auth}"
-    );
-
-    // Second connection (reconnection): POST + the SAME body + auth.
-    // The body must be replayed: the method stays POST, so an empty body here
-    // is a malformed request the vendor rejects outright.
-    let (method, body, auth, host, _accept) = &requests[1];
-    assert_eq!(
-        method, "POST",
-        "Reconnection should use POST, got: {method}"
-    );
-    assert_eq!(host, "model.example", "replay the same single Host value");
-    assert!(
-        body.contains(r#""model":"qwen2.5""#),
-        "Reconnection must replay the JSON body — a bodyless POST is rejected \
-         with 400 and burns every retry, got: {body}"
-    );
-    assert!(
-        auth.contains("Bearer test-key-123"),
-        "Reconnection should include Authorization header, got: {auth}"
-    );
 }

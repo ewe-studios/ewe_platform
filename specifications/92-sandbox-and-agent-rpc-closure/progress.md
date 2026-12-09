@@ -1821,3 +1821,16 @@ The testing feature now enables control. The test run with default features off 
 [Testing feature fix](https://github.com/ewe-studios/ewe_platform/issues/1696).
 The separate feature combination check remains open after the Linux runner ends it with signal 9.
 [Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Source lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination follow-up](https://github.com/ewe-studios/ewe_platform/issues/1561).
+
+## Native event stream reconnect fixture
+
+The native fixture waits for the first server-sent event before it resets the connection.
+It reads the stream through the asynchronous executor with a deadline.
+Both requests keep the method, body, authority, and authentication header.
+The test checks that one reconnect marker separates the first event from the replay.
+
+A forced assertion mismatch reproduces the reporting deadlock on Linux before the repair.
+The old fixture takes the same lock while it formats the failed assertion.
+The corrected fixture exits with the assertion error.
+The unmodified Linux baseline passes repeated runs. The original macOS scheduling trigger remains unproven.
+[macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684) · [Closure checklist](../../.workbenches/sandbox-agent-closure/closure-checklist.md)

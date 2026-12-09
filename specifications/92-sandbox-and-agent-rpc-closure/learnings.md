@@ -1121,3 +1121,12 @@ The testing feature uses control records, so it must enable control when default
 The feature combination check ends with signal 9 independently of these source diagnostics.
 The first local Linux containers stop with status 255 before they report source results.
 [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Finite lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination check](https://github.com/ewe-studios/ewe_platform/issues/1561).
+
+## Preserve the first failure in the reconnect fixture
+
+The assertion kept a mutex guard while its error message tried to take the same lock.
+A channel transfers each captured request and avoids a second lock in the failure path.
+The fixture waits for the first event before a socket reset. The reset can discard queued bytes.
+The asynchronous stream follows executor waits and retry delays.
+The fixture uses an elapsed-time limit instead of a poll count.
+[macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684)
