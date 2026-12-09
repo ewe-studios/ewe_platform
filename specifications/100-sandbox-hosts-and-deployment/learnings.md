@@ -413,3 +413,9 @@ The workload activation receipt needs the configured activation window after the
 - Use injected randomness and exclusive creation for temporary record names.
 - Bound record reads and writes. Reject symbolic links during list and remove only the named record entry.
 - The record store owns sandbox lifecycle data. It keeps the existing record names and format.
+
+### Publish a package with a workspace path dependency
+
+- The hosted dry run failed because the inherited logging dependency specified only a local path.
+- Cargo removes local paths from the packaged manifest. The dependency needs a published version.
+- The registry lists version 0.0.4. The local logging crate has the same version.

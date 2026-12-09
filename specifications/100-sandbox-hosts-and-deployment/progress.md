@@ -549,3 +549,9 @@ The public Ewe Python base remains open.
 - Record writes use a new temporary file and publish it with a single rename.
 - Linux passed 20 native host tests and the separate-process managed listener check.
 - Strict Clippy passed for all operator targets.
+
+### Sandbox package manifest
+
+- Declare the published logging version in the workspace dependency.
+- Linux passed locked metadata and the focused Cargo archive check with local workspace patches.
+- The hosted publish dry run needs a new check with this change.
