@@ -252,3 +252,20 @@ The catalog and archives come from the local release staging directory.
 The focused Linux tests pass 12 checks. They cover driver restriction, image selection, and a damaged archive.
 A damaged archive leaves the previously verified image and kernel tags available.
 Published-asset downloads and boots on the other platforms and architectures remain open.
+
+### Build release guests and kernels
+
+The release workflow builds a Linux guest and two driver kernels on each supported Linux processor.
+A catalog identifies the release and records each archive checksum.
+The publisher checks all archive and catalog digests before it makes a draft public.
+The package check boots the installed release image with the named Firecracker kernel.
+
+Dark Tower builds the AMD64 guest, Firecracker kernel, and libkrun kernel from the release recipes.
+All three archive checksums and their internal checksums verify.
+A tagged preview installs the staged AMD64 Firecracker artifacts into an empty home directory.
+An enrolled client starts the named Firecracker guest and reads Linux 6.1.155 and the expected program output.
+The same registered host also starts a Docker sandbox. The client stops both sandboxes.
+A Linux test rejects a missing or incorrect catalog and verifies that a draft survives an upload failure.
+
+The hosted package matrix and Arm64 runtime proof remain open.
+The staged artifact proof does not publish the release.

@@ -185,3 +185,15 @@ The image store verifies the guest disk, and the kernel store checks the driver 
 A staged catalog gives the release pipeline the same verification path before it publishes the assets.
 A server with one configured driver rejects new sandboxes that request another driver.
 The service keeps registered drivers available to restore their existing sandboxes.
+
+### Build and verify the release catalog
+
+An Arm64 hosted runner has no Kernel-based Virtual Machine (KVM) access.
+The pinned Alpine recipe only changes image metadata. It can format the verified base on the host.
+Recipes that change files or run programs still use the existing virtual machine build path.
+The same metadata recipe succeeds with Docker as the only configured driver.
+
+An operator that embeds the release tag can select a public catalog.
+The package build needs that catalog before publication.
+Use an untagged bootstrap operator to produce the artifacts.
+The tagged boot test installs the catalog from staged files before the publisher uploads it.

@@ -32,6 +32,18 @@ pub(super) fn register(set: &mut TaskSet) -> TaskResult {
     set.expose("attach-binaries", &["attach-binaries"])
 }
 
+const SANDBOX_CATALOG: &str = "sandbox-release-catalog.json";
+const GUEST_ARCHITECTURES: [&str; 2] = ["x86_64", "aarch64"];
+const KERNEL_DRIVERS: [&str; 2] = ["firecracker", "libkrun"];
+
+fn guest_archive(tag: &str, arch: &str) -> String {
+    format!("linux-build-{tag}-{arch}.tar.gz")
+}
+
+fn kernel_archive(tag: &str, driver: &str, arch: &str) -> String {
+    format!("build-kernel-{tag}-{driver}-{arch}.tar.gz")
+}
+
 fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<PathBuf>, TaskError> {
     let sandbox = stable_sandbox_tag(tag);
     let slave_names = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
@@ -43,6 +55,15 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         "x86_64-unknown-linux-gnu",
     ]
     .map(|target| format!("agent_sandbox-{tag}-{target}.tar.gz"));
+    let guest_archives = GUEST_ARCHITECTURES.map(|arch| guest_archive(tag, arch));
+    let kernel_archives = KERNEL_DRIVERS
+        .map(|driver| GUEST_ARCHITECTURES.map(|arch| kernel_archive(tag, driver, arch)));
+    let stable_assets = hosts
+        .iter()
+        .chain(guest_archives.iter())
+        .chain(kernel_archives.iter().flatten())
+        .map(String::as_str)
+        .chain(["install-release.sh", SANDBOX_CATALOG]);
     let mut archives = BTreeMap::<String, (Option<PathBuf>, Option<PathBuf>)>::new();
     for item in fs::read_dir(dir).map_err(TaskError::operation)? {
         let item = item.map_err(TaskError::operation)?;
@@ -63,9 +84,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         let binary = asset.unwrap_or(&name);
         let matches_slave = sandbox && slave_names.iter().any(|slave| slave == binary);
         let allowed = if publish_sandbox {
-            matches_slave
-                || hosts.iter().any(|host| host == binary)
-                || binary == "install-release.sh"
+            matches_slave || stable_assets.clone().any(|asset| asset == binary)
         } else {
             matches_slave || binary.ends_with(".tar.gz")
         };
@@ -91,11 +110,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         }
     }
     if publish_sandbox {
-        for name in hosts
-            .iter()
-            .map(String::as_str)
-            .chain(["install-release.sh"])
-        {
+        for name in stable_assets {
             if !archives.contains_key(name) {
                 return Err(TaskError::operation(format!(
                     "Missing release asset {name}"
@@ -107,19 +122,24 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         return Err(TaskError::operation("Missing release binaries"));
     }
     let mut files = Vec::new();
+    let mut digests = BTreeMap::new();
     for (name, pair) in archives {
         let (Some(archive), Some(checksum)) = pair else {
             return Err(TaskError::operation(format!(
                 "Missing binary or checksum for {name}"
             )));
         };
-        verify_checksum(&name, &archive, &checksum)?;
+        let digest = verify_checksum(&name, &archive, &checksum)?;
+        digests.insert(name, digest);
         files.extend([archive, checksum]);
+    }
+    if publish_sandbox {
+        verify_sandbox_catalog(dir, tag, &digests)?;
     }
     Ok(files)
 }
 
-fn verify_checksum(name: &str, archive: &Path, checksum: &Path) -> TaskResult {
+fn verify_checksum(name: &str, archive: &Path, checksum: &Path) -> Result<String, TaskError> {
     let mut lines = BufReader::new(fs::File::open(checksum).map_err(TaskError::operation)?).lines();
     let line = lines
         .next()
@@ -138,6 +158,76 @@ fn verify_checksum(name: &str, archive: &Path, checksum: &Path) -> TaskResult {
         || crate::staging::sha256(archive).map_err(TaskError::operation)? != hash
     {
         return Err(TaskError::operation(format!("Invalid checksum for {name}")));
+    }
+    Ok(hash.to_owned())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SandboxCatalog {
+    version: u32,
+    release_tag: String,
+    guests: Vec<CatalogGuest>,
+    kernels: Vec<CatalogKernel>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogGuest {
+    arch: String,
+    file: String,
+    sha256: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogKernel {
+    driver: String,
+    arch: String,
+    file: String,
+    sha256: String,
+}
+
+fn verify_sandbox_catalog(dir: &Path, tag: &str, digests: &BTreeMap<String, String>) -> TaskResult {
+    let file = fs::File::open(dir.join(SANDBOX_CATALOG)).map_err(TaskError::operation)?;
+    let catalog: SandboxCatalog =
+        serde_json::from_reader(BufReader::new(file)).map_err(TaskError::operation)?;
+    if catalog.version != 1 || catalog.release_tag != tag {
+        return Err(TaskError::operation(
+            "The catalog does not identify this sandbox release",
+        ));
+    }
+    let mut expected = GUEST_ARCHITECTURES
+        .into_iter()
+        .map(|arch| guest_archive(tag, arch))
+        .chain(KERNEL_DRIVERS.into_iter().flat_map(|driver| {
+            GUEST_ARCHITECTURES
+                .into_iter()
+                .map(move |arch| kernel_archive(tag, driver, arch))
+        }))
+        .collect::<std::collections::BTreeSet<_>>();
+    let guests = catalog
+        .guests
+        .iter()
+        .map(|asset| (&asset.file, &asset.sha256, guest_archive(tag, &asset.arch)));
+    let kernels = catalog.kernels.iter().map(|asset| {
+        (
+            &asset.file,
+            &asset.sha256,
+            kernel_archive(tag, &asset.driver, &asset.arch),
+        )
+    });
+    for (file, digest, name) in guests.chain(kernels) {
+        if file != &name || !expected.remove(file) || digests.get(file) != Some(digest) {
+            return Err(TaskError::operation(format!(
+                "Invalid sandbox catalog entry {file}"
+            )));
+        }
+    }
+    if let Some(file) = expected.first() {
+        return Err(TaskError::operation(format!(
+            "Missing sandbox catalog entry {file}"
+        )));
     }
     Ok(())
 }

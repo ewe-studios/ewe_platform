@@ -12,7 +12,7 @@
 //! (invariant I4).
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll};
@@ -21,6 +21,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use futures::{SinkExt as _, Stream, StreamExt};
 
+use crate::native::artifacts::{manifest, ArtifactStore};
 use crate::native::images::build::cache::{SnapshotName, StepCache, StepRecord};
 use crate::native::images::build::keys::{self, image_key};
 use crate::native::images::build::steps::{
@@ -272,13 +273,6 @@ impl ImageBuilder {
         cancel: Arc<std::sync::atomic::AtomicBool>,
     ) -> SandboxResult<ImageRef> {
         let total = u32::try_from(file.steps.len()).unwrap_or(u32::MAX);
-        let driver = self.choose_driver(&file).await?;
-        let cache = StepCache::new(
-            self.ctx.clone(),
-            self.host.fs.clone(),
-            &self.host.config.cache_dir,
-            options.limits.clone(),
-        );
         let first = file
             .steps
             .first()
@@ -294,6 +288,26 @@ impl ImageBuilder {
             .into());
         };
 
+        if matches!(base, BaseRef::Alpine(version) if version == manifest::ALPINE_VERSION)
+            && file.steps[1..].iter().all(|step| {
+                !matches!(
+                    step.kind,
+                    StepKind::Add { .. } | StepKind::Fetch { .. } | StepKind::Run { .. }
+                )
+            })
+        {
+            return self
+                .build_pinned_alpine(&file, &options, output_dir.as_deref(), &progress, &cancel)
+                .await;
+        }
+
+        let driver = self.choose_driver(&file).await?;
+        let cache = StepCache::new(
+            self.ctx.clone(),
+            self.host.fs.clone(),
+            &self.host.config.cache_dir,
+            options.limits.clone(),
+        );
         // Step 1: FROM. The base image is already a complete root file system.
         progress
             .step_started(1, total, first.line, &file.lines()[0])
@@ -506,6 +520,63 @@ impl ImageBuilder {
         }
         state.protected.insert(state.previous_key.clone());
         cache.evict(&state.protected);
+        Ok(image)
+    }
+
+    /// Format the verified Alpine base when a recipe only changes image metadata.
+    async fn build_pinned_alpine(
+        &self,
+        file: &Sandboxfile,
+        options: &BuildOptions,
+        output_dir: Option<&Path>,
+        progress: &ProgressSink,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> SandboxResult<ImageRef> {
+        let arch = GuestArch::host();
+        let source = manifest::alpine_minirootfs(arch);
+        let mut key = keys::base_key(source.sha256, arch, options.size_mib);
+        let mut metadata = BuildMetadata::default();
+        for (step, line) in file.steps[1..].iter().zip(&file.lines()[1..]) {
+            apply_metadata(&mut metadata, &step.kind)?;
+            key = keys::step_key(&key, line, None);
+        }
+        let key = image_key(&key, &metadata.canonical_json());
+        let mut image = ImageRef::Key(key.clone());
+        if options.no_cache || !self.store.has(&image) {
+            let artifacts = ArtifactStore::new(
+                self.ctx.clone(),
+                self.host.fs.clone(),
+                self.host.config.cache_dir.clone(),
+            );
+            let root = artifacts.alpine_rootfs_dir(arch).await?;
+            if cancel.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(SandboxError::StreamLost.into());
+            }
+            progress.committing().await;
+            let work = self
+                .store
+                .create_work_image(options.size_mib, Some(&root))
+                .await?;
+            let manifest = final_manifest(&key, &metadata, file);
+            match self
+                .store
+                .commit_keyed(work.clone(), manifest, None, key.clone())
+                .await
+            {
+                Ok(reference) => image = reference,
+                Err(error) => {
+                    self.host.fs.remove_file(&work)?;
+                    return Err(error);
+                }
+            }
+        }
+        if let Some(output_dir) = output_dir {
+            self.store.export_portable(&image, output_dir).await?;
+        }
+        if let Some(tag) = &options.tag {
+            self.store.set_tag(&key, tag).await?;
+            image = ImageRef::Tag(tag.clone());
+        }
         Ok(image)
     }
 

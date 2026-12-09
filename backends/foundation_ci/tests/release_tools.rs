@@ -205,6 +205,49 @@ fn verify_sandbox_publication(
             "agent_sandbox-agent_sandbox-v9.9.9-{target}.tar.gz"
         ));
     }
+    let tag = "agent_sandbox-v9.9.9";
+    let digest = hex::encode(Sha256::digest(b"hello"));
+    let mut guests = Vec::new();
+    let mut kernels = Vec::new();
+    for arch in ["x86_64", "aarch64"] {
+        let file = format!("linux-build-{tag}-{arch}.tar.gz");
+        write_asset(&file);
+        guests.push(serde_json::json!({"arch": arch, "file": file, "sha256": digest}));
+        for driver in ["firecracker", "libkrun"] {
+            let file = format!("build-kernel-{tag}-{driver}-{arch}.tar.gz");
+            write_asset(&file);
+            kernels.push(serde_json::json!({
+                "driver": driver, "arch": arch, "file": file, "sha256": digest
+            }));
+        }
+    }
+    let mut catalog = serde_json::json!({
+        "version": 1, "release_tag": tag, "guests": guests, "kernels": kernels
+    });
+    let write_catalog = |catalog: &serde_json::Value| {
+        let name = "sandbox-release-catalog.json";
+        let payload = serde_json::to_vec(catalog).unwrap();
+        let digest = hex::encode(Sha256::digest(&payload));
+        fs::write(dist.join(name), payload).unwrap();
+        fs::write(
+            dist.join(format!("{name}.sha256")),
+            format!("{digest}  {name}\n"),
+        )
+        .unwrap();
+    };
+    fs::remove_file(upload).unwrap();
+    let absent = run(true, false);
+    assert!(!absent.status.success());
+    assert!(!upload.exists());
+
+    catalog["guests"][0]["sha256"] = serde_json::json!("0".repeat(64));
+    write_catalog(&catalog);
+    let invalid = run(true, false);
+    assert!(!invalid.status.success());
+    assert!(!upload.exists());
+
+    catalog["guests"][0]["sha256"] = serde_json::json!(digest);
+    write_catalog(&catalog);
     let assets = fs::read_dir(dist)
         .unwrap()
         .map(|file| {

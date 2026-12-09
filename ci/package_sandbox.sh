@@ -6,6 +6,8 @@ tag=${1:?supply a release tag}
 tag=${tag//\//-}
 [[ "$tag" =~ ^[[:alnum:]_.-]+$ ]] || { echo "Invalid release tag." >&2; exit 2; }
 
+# Use an untagged operator for build tools and runtime checks.
+unset FOUNDATION_SANDBOX_RELEASE_TAG
 toolchain=$(cat ci/release-rust-toolchain)
 rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
 cargo=(cargo "+$toolchain")
@@ -93,24 +95,27 @@ if [[ -z "$ext" ]]; then
     guest="$target_dir/$guest_target/agent/agent_sandbox"
     "$python" ci/verify_sandbox_guest.py "$arch" "$guest"
     export FOUNDATION_SANDBOX_EMBED_GUEST="$guest"
-    FOUNDATION_SANDBOX_GUEST_SHA256=$(checksum "$guest")
-    export FOUNDATION_SANDBOX_GUEST_SHA256
+    guest_sha256=$(checksum "$guest")
+    export FOUNDATION_SANDBOX_GUEST_SHA256="$guest_sha256"
 fi
 
 "${cargo[@]}" build --locked -p foundation_sandbox --profile uat \
     --no-default-features --features operator-cli --bin agent_sandbox
-binary="$stage/$name/agent_sandbox$ext"
-cp "$target_dir/uat/agent_sandbox$ext" "$binary"
-if [[ "$target" == aarch64-apple-darwin ]]; then
-    codesign --force --sign - --entitlements backends/foundation_sandbox/hvf-entitlements.plist "$binary"
-    codesign --verify --strict "$binary"
-fi
 archive="$name.tar.gz"
-tar -czf "dist/$archive" -C "$stage" "$name"
-(
-    cd dist
-    printf '%s  %s\n' "$(checksum "$archive")" "$archive" > "$archive.sha256"
-)
+write_archive() {
+    local binary="$stage/$name/agent_sandbox$ext"
+    cp "$target_dir/uat/agent_sandbox$ext" "$binary"
+    if [[ "$target" == aarch64-apple-darwin ]]; then
+        codesign --force --sign - --entitlements backends/foundation_sandbox/hvf-entitlements.plist "$binary"
+        codesign --verify --strict "$binary"
+    fi
+    tar -czf "dist/$archive" -C "$stage" "$name"
+    (
+        cd dist
+        printf '%s  %s\n' "$(checksum "$archive")" "$archive" > "$archive.sha256"
+    )
+}
+write_archive
 mkdir "$stage/check"
 tar -xzf "dist/$archive" -C "$stage/check"
 binary="$stage/check/$name/agent_sandbox$ext"
@@ -238,5 +243,23 @@ elif [[ "$target" == *-windows-msvc ]]; then
         exit 1
     fi
     grep -F 'requires a configured execution host' "$stage/install.log"
+fi
+if [[ "$tag" =~ ^agent_sandbox-v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+    if [[ "$target" == *-linux-gnu ]]; then
+        bash ci/build_sandbox_release_assets.sh "$tag" "$binary"
+    fi
+    if [[ -z "$ext" ]]; then
+        export FOUNDATION_SANDBOX_EMBED_GUEST="$guest"
+        export FOUNDATION_SANDBOX_GUEST_SHA256="$guest_sha256"
+    fi
+    FOUNDATION_SANDBOX_RELEASE_TAG="$tag" \
+        "${cargo[@]}" build --locked -p foundation_sandbox --profile uat \
+        --no-default-features --features operator-cli --bin agent_sandbox
+    write_archive
+    mkdir "$stage/release-check"
+    tar -xzf "dist/$archive" -C "$stage/release-check"
+    tagged="$stage/release-check/$name/agent_sandbox$ext"
+    "$tagged" install --help > "$stage/tagged-install-help.log"
+    grep -F -- '--release-catalog' "$stage/tagged-install-help.log"
 fi
 printf 'name=%s\n' "$name" >> "${GITHUB_OUTPUT:-/dev/stdout}"
