@@ -285,6 +285,10 @@ fn is(error: &ErrorTrace<SandboxError>, predicate: impl Fn(&SandboxError) -> boo
 /// image, and it stays after a sandbox stops. The tests count only the workload
 /// container.
 fn docker_containers() -> Vec<String> {
+    docker_containers_for(CONTAINER_NAME)
+}
+
+fn docker_containers_for(name: &str) -> Vec<String> {
     let output = Command::new(DOCKER)
         .args(["ps", "--format", "{{.ID}} {{.Names}} {{.Image}}"])
         .output();
@@ -293,7 +297,7 @@ fn docker_containers() -> Vec<String> {
     };
     String::from_utf8_lossy(&output.stdout)
         .lines()
-        .filter(|line| line.contains(CONTAINER_NAME))
+        .filter(|line| line.contains(name))
         .filter(|line| !line.contains("-proxy"))
         .filter(|line| !line.contains("proxy-everything"))
         .filter_map(|line| line.split_whitespace().next().map(str::to_string))
@@ -611,6 +615,95 @@ fn e2e_cloudflare_create_streams_before_ready() {
             "the client received both stages {delay:?} apart during a {settle:?} settle wait"
         );
         println!("Cloudflare preparation arrived {delay:?} before the started event.");
+    });
+}
+
+// WHY: A dropped Create response must leave no container during preparation.
+// WHAT: Close the typed stream during the settle wait and observe Docker cleanup.
+#[test]
+fn e2e_cloudflare_create_cancel_stops_launch() {
+    use foundation_sandbox::shared::driver::{CreatePhase, CreateProgress};
+    use foundation_sandbox::shared::rpc::messages::{CreateEvent, CreateRequest};
+
+    let test = "e2e_cloudflare_create_cancel_stops_launch";
+    if skip(test) {
+        return;
+    }
+    let local_name = std::env::var("EWE_SANDBOX_E2E_LOCAL_CONTAINER_NAME").ok();
+    let hosted = std::env::var("EWE_SANDBOX_E2E_HOSTED_CANCEL_FIXTURE").as_deref() == Ok("1");
+    if local_name.is_none() && !hosted {
+        eprintln!("skip: this check requires an isolated Worker fixture");
+        return;
+    }
+    if local_name.is_some() && skip_without(DOCKER, test) {
+        return;
+    }
+    run(async {
+        let token = token();
+        let rpc = create_rpc(&token);
+        let ctx = Ctx::host();
+        let initial = local_name
+            .as_deref()
+            .map_or_else(Vec::new, docker_containers_for);
+        let mut spec = container_spec();
+        let settle = spec.limits.create_heartbeat_interval * 3;
+        let boot_timeout = spec.limits.boot_timeout + settle;
+        spec.limits = spec
+            .limits
+            .with_start_settle(settle)
+            .with_boot_timeout(boot_timeout);
+        let mut stream = rpc
+            .create(
+                RpcCtx::client(ctx).with_deadline(CloudflareConfig::default().boot_timeout),
+                Request::new(CreateRequest { spec }),
+            )
+            .await
+            .expect("open the live Create stream");
+        loop {
+            let event = stream
+                .receive()
+                .await
+                .expect("read the Create event")
+                .expect("the stream has another event");
+            match event {
+                CreateEvent::Progress(CreateProgress::Heartbeat {
+                    phase: CreatePhase::Preparing,
+                    ..
+                }) => break,
+                CreateEvent::Created(_) => panic!("Create finished before cancellation"),
+                CreateEvent::Progress(_) => {}
+            }
+        }
+        if let Some(name) = local_name.as_deref() {
+            let launched: Vec<_> = docker_containers_for(name)
+                .into_iter()
+                .filter(|id| !initial.contains(id))
+                .collect();
+            assert_eq!(launched.len(), 1, "one container starts during preparation");
+            stream.close();
+            for _ in 0..120 {
+                if !docker_containers_for(name)
+                    .iter()
+                    .any(|id| launched.contains(id))
+                {
+                    println!("The disconnected request's local container stopped.");
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            panic!("the request's container stayed active after the client closed the stream");
+        }
+        stream.close();
+        std::thread::sleep(Duration::from_secs(8));
+        let control = client(Some(&token));
+        let listed = SandboxProvider::list(&control)
+            .await
+            .expect("list the isolated Worker");
+        assert!(
+            listed.is_empty(),
+            "the disconnected Create leaves no hosted sandbox: {listed:?}"
+        );
+        println!("The disconnected request left no hosted sandbox record.");
     });
 }
 

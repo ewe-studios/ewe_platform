@@ -16,6 +16,7 @@ use crate::shared::BoxFuture;
 
 /// The storage key of the one sandbox record.
 pub const SANDBOX_KEY: &str = "sandbox";
+pub(super) const PENDING_CREATE_KEY: &str = "pending_create_expiry_ms";
 
 /// A record store over the DO key-value store and the Worker-wide index.
 #[derive(Clone)]
@@ -86,6 +87,11 @@ impl RecordStore for DoRecordStore {
                     id = %record.id,
                     "the index did not keep the sandbox"
                 );
+            }
+            if record.state == crate::shared::control::SandboxState::Ready {
+                if let Err(error) = storage.delete_blob(PENDING_CREATE_KEY).await {
+                    tracing::warn!(%error, "cannot clear the pending Create");
+                }
             }
             Ok(())
         })

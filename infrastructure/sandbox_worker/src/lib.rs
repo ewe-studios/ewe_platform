@@ -23,7 +23,7 @@ use foundation_context::env::{Timer, TimerFuture};
 use foundation_context::Ctx;
 use foundation_core::valtron::{initialize_pool, PoolGuard};
 use foundation_sandbox::cloudflare::read_bounded_body;
-use foundation_sandbox::shared::cloudflare::{route, RouteTarget};
+use foundation_sandbox::shared::cloudflare::{is_create_path, route, RouteTarget};
 use foundation_sandbox::shared::control::authorize;
 use foundation_sandbox::shared::driver::{Capabilities, HostCheck, HostReport};
 use foundation_sandbox::shared::error::SandboxError;
@@ -321,6 +321,14 @@ async fn forward(
         init.with_body(Some(worker::wasm_bindgen::JsValue::from(array)));
     }
     let url = format!("https://sandbox.rpc{}", request.path());
-    let forwarded = Request::new_with_init(&url, &init)?;
+    let forwarded = if is_create_path(&request.path()) {
+        let init = worker::web_sys::RequestInit::from(&init);
+        init.set_signal(Some(&request.inner().signal()));
+        Request::from(worker::web_sys::Request::new_with_str_and_init(
+            &url, &init,
+        )?)
+    } else {
+        Request::new_with_init(&url, &init)?
+    };
     stub.fetch_with_request(forwarded).await
 }

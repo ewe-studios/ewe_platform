@@ -3,12 +3,17 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use foundation_connectrpc::CancelSignal;
 use foundation_context::env::EntropySourceExt;
 use foundation_context::Ctx;
 use futures::lock::Mutex;
+use futures::StreamExt as _;
+use worker::wasm_bindgen::{closure::Closure, JsCast as _};
+use worker::web_sys::AbortSignal;
 
 use crate::shared::cloudflare::{
-    CloudflareConfig, CloudflareHost, DoControlPlane, GuestServiceLaunch, SandboxIndex,
+    is_create_path, CloudflareConfig, CloudflareHost, DoControlPlane, GuestServiceLaunch,
+    SandboxIndex, SendStream,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::SandboxId;
@@ -20,6 +25,38 @@ use super::index_do::WorkerSandboxIndex;
 use super::{
     connect_error_response, read_bounded_body, worker_error_from_sandbox, SANDBOX_ID_HEADER,
 };
+
+/// Keeps the request listener alive while the response stream can run.
+struct RequestAbort {
+    signal: AbortSignal,
+    callback: Closure<dyn FnMut()>,
+}
+
+impl RequestAbort {
+    fn new(signal: AbortSignal, cancel: &CancelSignal) -> worker::Result<Self> {
+        let callback = Closure::wrap(Box::new({
+            let cancel = CancelSignal::clone(cancel);
+            move || cancel.cancel()
+        }) as Box<dyn FnMut()>);
+        signal.add_event_listener_with_callback("abort", callback.as_ref().unchecked_ref())?;
+        if signal.aborted() {
+            cancel.cancel();
+        }
+        Ok(Self { signal, callback })
+    }
+}
+
+impl Drop for RequestAbort {
+    fn drop(&mut self) {
+        if self
+            .signal
+            .remove_event_listener_with_callback("abort", self.callback.as_ref().unchecked_ref())
+            .is_err()
+        {
+            tracing::warn!("cannot remove the Create abort listener");
+        }
+    }
+}
 
 /// The control plane behavior that a sandbox Durable Object exports.
 pub struct SandboxObject {
@@ -92,7 +129,21 @@ impl SandboxObject {
                 return self.error_response(&request, &body, error.current_context().clone());
             }
         };
-        let parts = control.handle(parts).await;
+        let parts = if is_create_path(&request.path()) {
+            let cancel = CancelSignal::default();
+            let abort = RequestAbort::new(request.inner().signal(), &cancel)?;
+            if let Err(error) = control.arm_create_expiry(cancel.clone()).await {
+                return self.error_response(&request, &body, error.current_context().clone());
+            }
+            let mut response = control.handle_with_cancel(parts, cancel).await;
+            response.body = Box::pin(SendStream::new(response.body.map(move |item| {
+                let _listener = &abort;
+                item
+            })));
+            response
+        } else {
+            control.handle(parts).await
+        };
         // The Durable Object console line makes the next failing run show that
         // the request reached this object and which status it answered.
         worker::console_log!("sandbox {} {} -> {}", id, request.path(), parts.status);

@@ -27,3 +27,10 @@ If you provisioned a disposable deployment, remove its Worker and container appl
 For agent turns, use the [Cloudflare model demo](../../../../examples/cf-sandbox-demo/README.md).
 For separate custom workloads, use the [Cloudflare project example](../../../../examples/cf-sandbox-project/README.md).
 See the [Cloudflare acceptance record](README.md#cloudflare) for deployment and local test coverage.
+
+## Create progress and disconnects
+
+Create streams progress until the sandbox is ready.
+When the Worker receives a disconnect signal, it cancels the pending Create.
+If the runtime omits the disconnect signal, the Durable Object idle alarm cleans up a pending container.
+`SANDBOX_IDLE_TIMEOUT_SECONDS` sets the idle budget. The default is 600 seconds.

@@ -761,3 +761,16 @@ The Worker retains its existing Durable Object keys and values.
 Linux passes strict lint and the Cloudflare test selection.
 The Worker WebAssembly check passes with all three affected nested lock files verified.
 A local Worker creates two sandboxes, lists the surviving sandbox, and stops both.
+
+### Cloudflare disconnect cleanup
+
+The public Worker forwards the Create request signal to its Durable Object.
+The Durable Object cancels the request and releases its listener with the response.
+A durable pending Create record lets the idle alarm clean up a container if the runtime reports no signal.
+
+Direct workerd reports abort and body cancellation after a socket close.
+The local Wrangler Worker stops the observed Docker container with an 18-second idle budget.
+The hosted one-slot Worker leaves the sandbox list empty after a client disconnect.
+A second hosted Create reaches ready and stops on request.
+The restart test expires a pending container and preserves an unclaimed container.
+[Cloudflare disconnect cleanup](https://github.com/ewe-studios/ewe_platform/issues/1733)

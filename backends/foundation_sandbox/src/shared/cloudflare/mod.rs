@@ -50,7 +50,7 @@ pub use do_slave::{DoSlaveConnector, ServiceBinding};
 pub use driver::CloudflareContainerDriver;
 pub use exec::{DirectCallsFactory, DirectExecFileCalls};
 pub use platform::{as_cloudflare, CloudflarePlatform};
-pub use routing::{route, RouteTarget};
+pub use routing::{is_create_path, route, RouteTarget};
 pub use store::DoRecordStore;
 pub use transport::{ContainerPortTransport, PortConnector, PortSource};
 

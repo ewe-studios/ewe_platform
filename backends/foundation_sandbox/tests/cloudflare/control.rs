@@ -533,3 +533,48 @@ fn create_readiness_parks_on_the_timer_once_per_attempt() {
     assert_eq!(short_waits, 20, "one back-off wait for each retry attempt");
     assert_eq!(progress, 4, "the create reports its four progress points");
 }
+
+#[test]
+fn a_fresh_object_expires_only_a_pending_create() {
+    use foundation_connectrpc::CancelSignal;
+    use foundation_sandbox::shared::cloudflare::ContainerStart;
+
+    let h = Harness::new(1733, true, false);
+    let start = || {
+        h.container
+            .start(ContainerStart {
+                entrypoint: Vec::new(),
+                enable_internet: false,
+                env: Vec::new(),
+            })
+            .expect("start the fixture container");
+    };
+    let planner = support::planner(&h, Some(h.id()));
+    start();
+    block_on(planner.on_alarm());
+    assert!(
+        h.container.is_running(),
+        "the alarm leaves an unclaimed container alone"
+    );
+    block_on(planner.arm_create_expiry(CancelSignal::default())).expect("arm Create expiry");
+    drop(planner);
+
+    let planner = support::planner(&h, None);
+    let budget = planner.config().idle_timeout;
+    h.clock.advance_wall(budget / 2);
+    block_on(planner.on_alarm());
+    assert!(
+        h.container.is_running(),
+        "the pending Create is inside its idle budget"
+    );
+    assert!(h.alarm.value().is_some(), "the expiry is still armed");
+
+    h.clock.advance_wall(budget / 2);
+    block_on(planner.on_alarm());
+    assert!(
+        !h.container.is_running(),
+        "expiry destroys the uncommitted container"
+    );
+    assert_eq!(h.container.destroy_count(), 1);
+    assert_eq!(h.alarm.value(), None);
+}

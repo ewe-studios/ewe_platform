@@ -588,3 +588,12 @@ The storage fixture keeps a populated record when an update fails and returns an
 The retired-driver fixture retains its exact record bytes.
 The Worker index still uses its existing ordered storage query.
 The local runtime still skips the internal index test's container section under issue #1526.
+
+### Cloudflare Create expiry
+
+The direct workerd connection receives an abort event.
+The local Wrangler proxy leaves the container active with the signal bridge alone.
+The Durable Object idle alarm previously cleared itself when Create had no durable sandbox record.
+The pending Create record gives that alarm ownership of the temporary container across object restart.
+The alarm checks for a committed sandbox record before it destroys an expired pending container.
+[Cloudflare disconnect cleanup](https://github.com/ewe-studios/ewe_platform/issues/1733)
