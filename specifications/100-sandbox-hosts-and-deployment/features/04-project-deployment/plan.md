@@ -13,9 +13,9 @@ The general workload command and its remote acceptance test remain open.
 
 Review the wire format, manifest encoding, release catalog, and transfer retry rules before implementation.
 
-## Proposed staged activation with progress
+## Staged activation with progress
 
-Owner approval is pending for this wire change. Keep the `ewe_sandbox deploy` command and the existing upload procedure compatible.
+The owner approves this two-call sequence on December 10, 2026. Keep the `ewe_sandbox deploy` command and the existing upload procedure compatible.
 Hypertext Transfer Protocol version 1.1 (HTTP/1.1) supports request streaming without simultaneous response streaming in the native Connect transport.
 Use two calls so a client does not need a full-duplex transport, which can send and receive at the same time.
 
@@ -87,3 +87,45 @@ Keep the source files on the client. Give the test service a distinct response.
 5. Interrupt an upload and damage a separate upload. Verify that the existing service still answers after each failure.
 
 A Mac client and Dark Tower provide one test arrangement. The public command uses the same contract on every supported client.
+
+## Replace the disk of a named guest
+
+The owner approves same-name disk replacement on December 10, 2026.
+A guest is one running virtual machine. A named deployment points to one guest on the selected host.
+The control plane preserves this point of access during transfer and verification.
+
+~~~mermaid
+sequenceDiagram
+    participant C as Client
+    participant H as Control plane
+    participant O as Running guest
+    participant N as Candidate guest
+    C->>H: Send a complete replacement archive
+    H->>H: Verify lengths and digests
+    H->>N: Start verified disk and kernel
+    N-->>H: Report readiness
+    H->>H: Publish the candidate as the named guest
+    H->>O: Retire the previous guest
+    H-->>C: Return the replacement identifier
+~~~
+
+The control plane publishes the new guest after readiness.
+
+1. Accept a replacement only for a guest owned by workload delivery. Record its current identifier.
+2. Verify the full archive in private storage. Keep the running guest reachable while this work continues.
+3. Start the candidate with a new identifier and without the public name. Wait for guest and service readiness.
+4. Publish the candidate only if the recorded previous identifier still owns the name.
+5. Update the host's durable name binding before retiring the previous guest.
+6. Update the saved client route after the client receives the result.
+7. Return the current identifier when the client retries the same archive.
+
+If upload, verification, candidate start, or publication fails, preserve the previous guest and its service.
+Clean the candidate and its private files if the control plane cannot publish the candidate.
+If retirement fails after publication, retain the new name binding and record the old identifier for cleanup.
+If the client loses the receipt, a retry with the same archive returns the committed identifier.
+
+Test a changed archive, an identical retry, a damaged archive, and an interrupted transfer.
+Test a candidate that cannot boot and one that cannot answer the service readiness request.
+Test two uploads for the same name. Verify that the losing upload cannot remove the winning guest.
+Test restore around each durable write. Verify that exactly one guest owns the public name.
+On Dark Tower, fetch a distinct service response before and after cutover. Check that failure preserves the first response.
