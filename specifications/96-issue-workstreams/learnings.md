@@ -256,3 +256,9 @@ against a fresh Worker.
 - Set `CARGO_PROFILE_UAT_DEBUG=0` and `CARGO_INCREMENTAL=0` for local runs,
   as the GitHub jobs do. The shared `uat` target holds debug artifacts for
   every profile tree, and the disk fills fast.
+
+## Host checks for audit tests
+
+The Unix-only test function and its import need the same platform condition.
+A Docker daemon can answer on Windows while it can run only Windows images.
+Check the engine operating system before the test tries to start the Linux emulator.

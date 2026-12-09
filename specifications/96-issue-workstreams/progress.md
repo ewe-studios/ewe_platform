@@ -48,3 +48,12 @@ The full result table is in the pull request.
 
 1. The coordinator merges `fix/ws-sandbox` through its pull request after the full run is green.
 2. Report #1409 to cloudflare/workers-sdk with a two-container-Durable-Object reproduction.
+
+## Windows audit checks
+
+The rustdoc test imports the Unix helper only on Unix.
+The Amazon Web Services (AWS) Key Management Service (KMS) emulator test requires a Linux Docker engine.
+Linux passes nine rustdoc tests and the real emulator key creation and cleanup test.
+The next Windows audit checks both fixes.
+[Windows rustdoc test build](https://github.com/ewe-studios/ewe_platform/issues/1719)
+[Windows Docker engine selection](https://github.com/ewe-studios/ewe_platform/issues/1720)

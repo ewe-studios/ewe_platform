@@ -3,8 +3,7 @@
 //! The test asks the provider to start moto and make the keys, then asks it to
 //! remove them again. The test never starts a service itself.
 //!
-//! The test skips with a printed reason when Docker is absent, as on the macOS
-//! continuous integration (CI) runners.
+//! The test requires a Docker daemon that can run the Linux emulator image.
 
 use std::net::{SocketAddr, TcpStream};
 use std::process::Stdio;
@@ -14,14 +13,15 @@ use foundation_core::valtron::valtron_test;
 use foundation_deployment_aws::kms::AwsKmsDeployment;
 use foundation_deployment_aws::{test_client, Deployable as _};
 
-/// Whether the Docker command-line interface (CLI) answers.
-fn docker_available() -> bool {
+/// Whether Docker reports a Linux container engine.
+fn linux_docker_available() -> bool {
     std::process::Command::new("docker")
-        .arg("info")
-        .stdout(Stdio::null())
+        .args(["info", "--format", "{{.OSType}}"])
         .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
+        .output()
+        .is_ok_and(|output| {
+            output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == "linux"
+        })
 }
 
 /// The `host:port` of an origin such as `http://127.0.0.1:5055`.
@@ -40,8 +40,8 @@ fn answers(endpoint: &str) -> bool {
 
 #[valtron_test(threads = 2, timeout = 600_000)]
 async fn aws_emulator_deployment_makes_and_removes_the_keys() {
-    if !docker_available() {
-        println!("skip: the AWS emulator deployment needs Docker");
+    if !linux_docker_available() {
+        println!("skip: the AWS emulator deployment needs Docker with Linux containers");
         return;
     }
     let dir = tempfile::tempdir().expect("a temporary directory");
