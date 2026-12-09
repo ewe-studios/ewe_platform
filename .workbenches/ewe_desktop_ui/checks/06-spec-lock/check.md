@@ -30,32 +30,37 @@ change to the specification.
 
 ## Prerequisites
 
+- A fresh [stack syntax review](../01-stack-syntax/check.md) passes for the current files.
 - The owner agreed to the feature document and its executable specification.
 - The owner's approval is a user message in the session transcript.
 - The agreed files are committed.
 - The worktree is clean for those files.
-- `git` and `python3` are available.
+- `git`, `jq`, and `python3` are available.
 
 ## Commands
 
 Lock the agreed files once, after the owner agrees:
 
 ```bash
-python3 .workbenches/ewe_desktop_ui/checks/06-spec-lock/check.py lock <repo> \
+.workbenches/ewe_desktop_ui/checks/06-spec-lock/run.sh lock <review-file> \
   .workbenches/ewe_desktop_ui/spec-lock.json \
   --session-id <session-id> \
   --approval-quote "<the owner's words that approve the specification>" \
   .workbenches/ewe_desktop_ui/stories/<xx-story>/features/<xx-feature>.md \
-  tests/<feature>_spec.rs \
-  tests/protocol_drivers/<feature>.rs
+  path/to/tests/<registered-acceptance-source>.rs
 ```
 
 Check the lock at every gate and before every commit that changes the system:
 
 ```bash
-python3 .workbenches/ewe_desktop_ui/checks/06-spec-lock/check.py check <repo> \
+.workbenches/ewe_desktop_ui/checks/06-spec-lock/run.sh check <review-file> \
   .workbenches/ewe_desktop_ui/spec-lock.json
 ```
+
+Include each feature document and its registered acceptance source in the lock.
+The check command reads every locked path from the lock file.
+Add paths outside the default syntax scope to the syntax snapshot when you prepare the report.
+The lower-level `check.py` command only checks or writes the freeze record. It cannot satisfy this gate.
 
 Use `--commit <sha>` with `lock` when the agreed files are not at `HEAD`.
 

@@ -460,6 +460,29 @@ fn into_future_stream_ext_parks_then_wakes() {
     }
 }
 
+/// Return progress from the source and park before a later item arrives.
+#[test]
+fn future_stream_yields_progress_and_parks_when_idle() {
+    let (iterator, queue) = waking_iter::<i32, &'static str>();
+    let mut stream = iterator.into_future_stream().with_progress();
+    let (waker, count) = counting_waker();
+
+    queue.push(Stream::Pending("connecting")).unwrap();
+    assert_eq!(
+        poll_next(&mut stream, &waker),
+        Poll::Ready(Some(Stream::Pending("connecting")))
+    );
+    assert_eq!(poll_next(&mut stream, &waker), Poll::Pending);
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+
+    queue.push(Stream::Next(7)).unwrap();
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        poll_next(&mut stream, &waker),
+        Poll::Ready(Some(Stream::Next(7)))
+    );
+}
+
 /// WHY: A producer closing the queue is a readiness edge; the parked full-enum
 ///      lens must be woken to observe exhaustion and return `Ready(None)`.
 /// WHAT: Park on empty, `close`, then the next poll resolves to `Ready(None)`.

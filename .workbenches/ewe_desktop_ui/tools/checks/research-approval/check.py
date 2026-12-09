@@ -48,7 +48,7 @@ REQUIRED_KEYS = (
     "content-sha256",
 )
 APPROVAL_TERMS = re.compile(
-    r"\b(approve|approved|approves|i agree|i understand|that is right|that's right|yes)\b",
+    r"\b(approve|approved|approves|approving|i agree|i understand|that is right|that's right|yes)\b",
     re.IGNORECASE,
 )
 WRAPPER_PREFIXES = (
@@ -131,6 +131,28 @@ def is_user_message(entry: dict) -> bool:
     return True
 
 
+def user_text(entry: dict) -> str:
+    if is_user_message(entry):
+        return message_text(entry["message"])
+    if entry.get("type") != "response_item":
+        return ""
+    payload = entry.get("payload")
+    if not isinstance(payload, dict):
+        return ""
+    if payload.get("type") != "message" or payload.get("role") != "user":
+        return ""
+    content = payload.get("content")
+    if not isinstance(content, list):
+        return ""
+    return "\n".join(
+        block["text"]
+        for block in content
+        if isinstance(block, dict)
+        and block.get("type") == "input_text"
+        and isinstance(block.get("text"), str)
+    )
+
+
 def find_quote_in_session(path: Path, quote: str) -> str | None:
     wanted = re.sub(r"\s+", " ", quote).strip().casefold()
     if not wanted:
@@ -144,9 +166,7 @@ def find_quote_in_session(path: Path, quote: str) -> str | None:
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if not is_user_message(entry):
-                continue
-            text = message_text(entry["message"]).strip()
+            text = user_text(entry).strip()
             if not text or text.startswith(WRAPPER_PREFIXES):
                 continue
             if wanted in re.sub(r"\s+", " ", text).casefold():
@@ -186,7 +206,15 @@ def check_note(
             (path for path in candidates if session_id in path.name), None
         )
     if transcript is None or not transcript.is_file():
-        return False, f"{note}: session {session_id} not found in {directory}"
+        if explicit_dir is None:
+            rollout_dir = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "sessions"
+            transcript = next(
+                (path for path in rollout_dir.glob("*/*/*/rollout-*.jsonl")
+                 if path.stem.endswith(f"-{session_id}")),
+                None,
+            )
+        if transcript is None or not transcript.is_file():
+            return False, f"{note}: session {session_id} not found"
 
     when = find_quote_in_session(transcript, quote)
     if when is None:

@@ -28,9 +28,15 @@ The matrix supports the coordinator's discussion with the owner about desktop us
 2. Map Cargo features, target conditions, and existing desktop test commands for each relevant crate.
 3. Map direct GPUI coverage for macOS, Linux, and Windows.
 4. Identify which direct Zed integration paths depend on fixes from `gpui-pre`.
-5. Trace rendering shared with web and mobile. Identify where the `RenderPlatform` proposal would apply to platform-specific experiences.
+5. Trace rendering shared with web and mobile. Identify where the proposed wrapper can select a platform render method.
 6. Run applicable checks for valid feature combinations on available platforms. Report the command and result for each run.
 7. Share the evidence with the coordinator for discussion with the owner.
+
+## Rendering proposal
+
+An application type implements the proposed `RenderPlatform` trait with a render method for web, mobile, and desktop.
+The caller passes a value of that type to a wrapper. The wrapper selects the method for the active rendering platform.
+Shared rendering remains available. The rendering platform and the host or server origin of an action are separate.
 
 ## Checks
 

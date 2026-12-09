@@ -9,7 +9,7 @@ use foundation_netio::shared::http::{SendSafeBody, SimpleIncomingRequest};
 use crate::shared::app::HttpApp;
 use crate::shared::context::Ctx;
 use crate::shared::middleware::MiddlewareResult;
-use crate::shared::router::RouteOp;
+use crate::shared::router::RouteMiss;
 use crate::shared::serve::{ConnectionResult, ServeError, ServeWriter};
 use crate::wasm::response::WasmResponse;
 use crate::wasm::stream::WasmStream;
@@ -68,9 +68,13 @@ pub fn handle_request_with_bag(
 
     // Dispatch to router. A matched path with no handler for the method is a
     // 405; a path that matches nothing is a 404.
-    let handler = match app.router().dispatch_result(&method, &path) {
+    let handler = match app.router.lookup(&method, &path) {
         Ok(handler) => handler,
-        Err(RouteOp::MethodNotAllowed) => return Ok(status_response(405, "Method Not Allowed")),
+        Err(RouteMiss::MethodNotAllowed(allowed)) => {
+            return Ok(
+                status_response(405, "Method Not Allowed").with_header("allow", allowed.join(", "))
+            );
+        }
         Err(_) => return Ok(status_response(404, "Not Found")),
     };
 
