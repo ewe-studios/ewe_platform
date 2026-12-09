@@ -75,6 +75,10 @@ pub enum CloudflareDeploymentError {
 ///
 /// # Errors
 /// Returns the failed stage. An unsuccessful check retains the deployment identifier.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare(
     ctx: &Ctx,
     host: CloudflareDeployHost,

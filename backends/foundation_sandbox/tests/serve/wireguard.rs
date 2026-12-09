@@ -1,4 +1,4 @@
-//! Run the same saved sandbox routes over native TCP and a WireGuard overlay.
+//! Run the same saved sandbox routes over native TCP and a `WireGuard` overlay.
 
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
@@ -181,12 +181,12 @@ async fn tls_control(
     state: &Path,
     endpoint: &str,
     name: &HostName,
-    managed: bool,
+    enroll: bool,
     tcp: TcpListener,
     manager: Arc<SandboxManager>,
 ) -> (Running, TlsControl) {
     let files = NativeFs::new(state).expect("open the test registry");
-    if managed {
+    if enroll {
         let server = Arc::new(
             EnrollmentServer::open(ctx.clone(), state, endpoint, EnrollmentConfig::default())
                 .await
@@ -239,12 +239,12 @@ async fn exercise_mode(
     state: &Path,
     wireguard: &WgHandle,
     connector: Arc<RoutedConnector>,
-    managed: bool,
+    enroll: bool,
 ) {
     let tcp = TcpListener::bind("127.0.0.1:0").expect("bind the direct route");
     let addr = tcp.local_addr().expect("direct route address");
     let endpoint = format!("https://{addr}");
-    let name: HostName = if managed {
+    let name: HostName = if enroll {
         "managed-peer"
     } else {
         "bearer-peer"
@@ -272,7 +272,7 @@ async fn exercise_mode(
         state,
         &endpoint,
         &name,
-        managed,
+        enroll,
         tcp,
         Arc::clone(&manager),
     )
@@ -363,7 +363,7 @@ fn saved_sandbox_credentials_work_over_wireguard_in_both_modes() {
             for managed in [true, false] {
                 exercise_mode(&ctx, &directory, &server, Arc::clone(&route), managed).await;
             }
-        })
+        });
     });
     drop(server);
     drop(route);

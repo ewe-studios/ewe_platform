@@ -438,15 +438,7 @@ impl ImageBuilder {
         }
 
         match plan {
-            None => {
-                apply_metadata(&mut state.metadata, &step.kind)?;
-                let record = StepRecord {
-                    step: record_text(&text),
-                    metadata: state.metadata.clone(),
-                    snapshot: state.snapshot.clone(),
-                };
-                cache.save_record(&key, &record)?;
-            }
+            None => apply_metadata(&mut state.metadata, &step.kind)?,
             Some(action) => {
                 let snapshot = self
                     .run_changing_step(
@@ -465,14 +457,14 @@ impl ImageBuilder {
                     .await
                     .map_err(|error| with_line(error, step.line))?;
                 state.snapshot = snapshot;
-                let record = StepRecord {
-                    step: record_text(&text),
-                    metadata: state.metadata.clone(),
-                    snapshot: state.snapshot.clone(),
-                };
-                cache.save_record(&key, &record)?;
             }
         }
+        let record = StepRecord {
+            step: record_text(&text),
+            metadata: state.metadata.clone(),
+            snapshot: state.snapshot.clone(),
+        };
+        cache.save_record(&key, &record)?;
         state.previous_key = key;
         state.protected.insert(state.previous_key.clone());
         cache.touch(&state.previous_key);

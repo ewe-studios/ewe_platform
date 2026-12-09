@@ -116,14 +116,14 @@ impl EnrollmentInvite {
         );
         let verifier =
             SecretVerifier::new(DOMAIN, vec![secret.verifying_key()], ctx.clone(), policy);
-        let verified = verifier
+        let claims = verifier
             .verify(encoded)
             .map_err(|_| EnrollmentError::Invite)?;
-        let subject = verified.subject.as_deref().ok_or(EnrollmentError::Invite)?;
+        let subject = claims.subject.as_deref().ok_or(EnrollmentError::Invite)?;
         let (pin, identity) = subject.split_once('.').ok_or(EnrollmentError::Invite)?;
         if pin.len() != 64
             || !pin.bytes().all(|byte| byte.is_ascii_hexdigit())
-            || verified.max_uses != Some(1)
+            || claims.max_uses != Some(1)
         {
             return Err(EnrollmentError::Invite);
         }
@@ -145,6 +145,9 @@ fn invite_policy(endpoint: String, lifetime: Duration) -> VerifyPolicy {
 }
 
 /// Select the HTTPS origin advertised by a managed TCP listener.
+///
+/// # Errors
+/// Returns an endpoint error when the address is invalid or ambiguous.
 pub fn advertised_https_origin(
     bind: std::net::SocketAddr,
     advertised: Option<&str>,

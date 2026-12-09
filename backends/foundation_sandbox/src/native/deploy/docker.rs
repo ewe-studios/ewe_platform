@@ -38,6 +38,10 @@ pub struct CloudflareAccount {
 ///
 /// # Errors
 /// Returns an error when the Engine, deployment, or readiness check fails.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_on_native_host(
     ctx: &Ctx,
     account: CloudflareAccount,
@@ -59,6 +63,10 @@ pub async fn cloudflare_on_native_host(
 ///
 /// # Errors
 /// Returns invalid input, a registry or deployment failure, or a failed service check.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_with_docker(
     ctx: &Ctx,
     engine: DockerClient,
@@ -111,6 +119,10 @@ impl CloudflareProjectHost {
     ///
     /// # Errors
     /// Returns the deployment identity when no healthy placement can be verified.
+    #[expect(
+        clippy::result_large_err,
+        reason = "the public error keeps the deployment outcome and the provider error"
+    )]
     pub async fn wait_for_placement(
         &self,
         ctx: &Ctx,
@@ -143,6 +155,10 @@ impl CloudflareProjectHost {
 ///
 /// # Errors
 /// Returns an invalid input, a Docker Engine error, or a Cloudflare access error.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_project_host(
     engine: DockerClient,
     http: DynNetClient,

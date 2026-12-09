@@ -152,7 +152,7 @@ fn invalid_enrollment_saves_no_registration_or_key() {
         } else {
             "a"
         };
-        altered.replace_range(offset..offset + 1, replacement);
+        altered.replace_range(offset..=offset, replacement);
         let expired = issuer
             .issue(&request.with_not_before(1))
             .expect("sign the expired fixture")

@@ -1,5 +1,6 @@
 //! Argument and output adapter for project deployment registration.
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
@@ -104,10 +105,10 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
                 .map_err(TaskError::operation)?;
             let mut output = String::new();
             for path in setup.created {
-                output.push_str(&format!("Created {path}\n"));
+                writeln!(output, "Created {path}").map_err(TaskError::operation)?;
             }
             for path in setup.existing {
-                output.push_str(&format!("Existing {path}\n"));
+                writeln!(output, "Existing {path}").map_err(TaskError::operation)?;
             }
             output
         }

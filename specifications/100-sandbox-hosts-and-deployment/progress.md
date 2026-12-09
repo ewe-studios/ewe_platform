@@ -330,3 +330,9 @@ The Arm64 archive check uses the hosted package output.
 
 The same lifecycle passes with the catalog built from all six real archives.
 Catalog SHA-256 is `47827ffa76dd4af8610bd0676ff3c3e860531b796e17fa18495012abd4c4af41`.
+
+### Extended operator profile
+
+The Linux operator profile passes strict Clippy on all targets.
+All 575 operator integration tests pass with four test threads.
+[Operator lint findings](https://github.com/ewe-studios/ewe_platform/issues/1703)

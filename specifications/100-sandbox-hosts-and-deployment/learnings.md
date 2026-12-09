@@ -236,3 +236,10 @@ The test now observes the first guard deadline with the injected timer before it
 The sandbox transport build requires the Protocol Buffers compiler.
 The shared catalog package keeps it outside the continuous integration task dependencies.
 Logical names describe verified upstream versions. Archive files keep flat, release-specific names.
+
+### Operator lint coverage
+
+The strict operator profile checks deployment, enrollment, image, and private route code together.
+The public deployment error still contains the outcome and the provider error.
+The affected public functions document their large error value.
+Image tests use the test context to make unique work directories.

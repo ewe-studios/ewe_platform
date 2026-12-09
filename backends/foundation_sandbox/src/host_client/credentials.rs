@@ -75,7 +75,7 @@ impl<F: AsyncVfsFileSystem> FileHostCredentials<F> {
 
     async fn ensure_directory(&self) -> Result<(), NamedHostError> {
         match self.files.mkdir_async(DIRECTORY.into()).await {
-            Ok(_) => Ok(()),
+            Ok(()) => Ok(()),
             Err(error) => {
                 let exists = matches!(error.current_context(), VfsError::AlreadyExists { .. })
                     || matches!(error.current_context(), VfsError::Io { source } if source.kind() == ErrorKind::AlreadyExists);

@@ -29,6 +29,9 @@ use crate::shared::rpc::sandbox::{procedure, register_sandbox_service};
 use crate::shared::Secret;
 
 /// Read the addresses assigned to active native interfaces.
+///
+/// # Errors
+/// Returns a system error when the interface list is unavailable.
 #[cfg(all(unix, feature = "native-lan"))]
 pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
     struct Interfaces(*mut libc::ifaddrs);
@@ -42,7 +45,7 @@ pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
 
     let mut list = std::ptr::null_mut();
     // SAFETY: the system writes the allocated list pointer into list.
-    if unsafe { libc::getifaddrs(&mut list) } != 0 {
+    if unsafe { libc::getifaddrs(&raw mut list) } != 0 {
         return Err(io::Error::last_os_error());
     }
     let list = Interfaces(list);

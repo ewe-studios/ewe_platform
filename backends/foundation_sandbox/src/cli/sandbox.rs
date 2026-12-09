@@ -34,7 +34,8 @@ use crate::native::images::build::executor::{BuildEvent, BuildProgress, ImageBui
 use crate::native::images::build::BuildOptions;
 #[cfg(all(unix, feature = "images"))]
 use crate::native::images::import::{
-    ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportProgress,
+    ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportProgress, ImportReport,
+    ImportStream,
 };
 #[cfg(all(unix, feature = "images"))]
 use crate::native::images::registry::{OciReference, RegistryAuth, RegistryOptions};
@@ -1612,19 +1613,7 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
     if let Some(registry) = registry {
         importer = importer.with_registry(registry);
     }
-    let mut stream = importer.import_with_progress(source, options);
-    let report = async {
-        while let Some(event) = stream.next().await {
-            match event {
-                ImportEvent::Progress(progress) => {
-                    eprintln!("agent_sandbox: {}", progress_text(&progress));
-                }
-                ImportEvent::Done(result) => return *result,
-            }
-        }
-        Err(SandboxError::StreamLost.into())
-    }
-    .await;
+    let report = import_report(importer.import_with_progress(source, options)).await;
     match report {
         Ok(report) => {
             println!("{}", image_ref_text(&report.image));
@@ -1648,6 +1637,21 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
             failure(&error)
         }
     }
+}
+
+#[cfg(all(unix, feature = "images"))]
+async fn import_report(
+    mut stream: ImportStream,
+) -> crate::shared::error::SandboxResult<ImportReport> {
+    while let Some(event) = stream.next().await {
+        match event {
+            ImportEvent::Progress(progress) => {
+                eprintln!("agent_sandbox: {}", progress_text(&progress));
+            }
+            ImportEvent::Done(result) => return *result,
+        }
+    }
+    Err(SandboxError::StreamLost.into())
 }
 
 /// The credentials of the registry host of an `oci:` source.
