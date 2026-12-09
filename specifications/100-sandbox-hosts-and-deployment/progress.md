@@ -632,3 +632,9 @@ The public Ewe Python base remains open.
 - Run 48317555360 passed the Linux AMD64, Linux Arm64, macOS, and Windows package jobs at commit 5331251e6.
 - The workflow assembled the typed catalog and ran three installed Firecracker guests.
 - The guests printed the expected messages and kernel version 6.1.155. Publication stayed disabled.
+
+### Regular image locks and sparse file copies
+
+- The native virtual filesystem opens and locks an existing image without a wait.
+- File copies keep sparse ranges when the filesystem supports them. Copying over the same inode fails before truncation.
+- Linux passed 36 native filesystem tests and strict Clippy.

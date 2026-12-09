@@ -659,6 +659,40 @@ impl NativeFs {
         })
     }
 
+    /// Tries to lock an existing regular file without waiting for another owner.
+    /// # Errors
+    /// Returns an error if the file cannot be opened or locked.
+    pub async fn try_lock_path_async(&self, path: PathBuf) -> VfsResult<Option<NativeFile>> {
+        let files = self.clone();
+        self.pool
+            .offload(move || {
+                let file = files.open_path(&path, OpenMode::ReadWrite)?;
+                match file.file.try_lock() {
+                    Ok(()) => Ok(Some(file)),
+                    Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+                    Err(std::fs::TryLockError::Error(error)) => Err(io_err(error)),
+                }
+            })
+            .await
+    }
+
+    /// Copies a regular file, retaining sparse ranges when the filesystem allows it.
+    /// # Errors
+    /// Returns an error if the source or destination is invalid, or if the copy fails.
+    pub async fn clone_path_async(&self, from: PathBuf, to: PathBuf) -> VfsResult<()> {
+        if let Some(parent) = to.parent().filter(|path| !path.as_os_str().is_empty()) {
+            self.create_directory_tree_async(parent.to_path_buf(), 0o755).await?;
+        }
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let from = root.resolve_native(&from, true)?;
+                let to = root.resolve_native(&to, false)?;
+                copy_native_file(&from, &to).map_err(io_err)
+            })
+            .await
+    }
+
     /// Reads entry metadata from a platform path and follows links inside the scope.
     ///
     /// # Errors
@@ -1812,4 +1846,190 @@ impl AsyncVfsFileSystem for NativeFs {
             .offload(move || std::fs::write(&fs_path, data).map_err(io_err))
             .await
     }
+}
+
+fn copy_native_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::io::{Seek as _, SeekFrom as StdSeekFrom};
+
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let mut source = options.open(from)?;
+    let source_meta = source.metadata()?;
+    if !source_meta.is_file() {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "copy source must be a regular file"));
+    }
+    #[cfg(target_os = "macos")]
+    if copy_on_write_paths(from, to) {
+        return Ok(());
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    }
+    let mut target = options.open(to)?;
+    let target_meta = target.metadata()?;
+    if !target_meta.is_file() || target_meta.file_type().is_symlink() {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "copy target must be a regular file"));
+    }
+    #[cfg(unix)]
+    if (source_meta.dev(), source_meta.ino()) == (target_meta.dev(), target_meta.ino()) {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "cannot copy a file over itself"));
+    }
+    #[cfg(windows)]
+    if windows_file_id(&source)? == windows_file_id(&target)? {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "cannot copy a file over itself"));
+    }
+    #[cfg(not(any(unix, windows)))]
+    if from.canonicalize()? == to.canonicalize()? {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "cannot copy a file over itself"));
+    }
+    target.set_len(0)?;
+    #[cfg(target_os = "linux")]
+    if copy_on_write_files(&source, &target) {
+        return Ok(());
+    }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if copy_sparse_ranges(&mut source, &mut target, source_meta.len()).is_ok() {
+        return Ok(());
+    }
+
+    source.seek(StdSeekFrom::Start(0))?;
+    target.seek(StdSeekFrom::Start(0))?;
+    target.set_len(0)?;
+    std::io::copy(&mut source, &mut target)?;
+    Ok(())
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn copy_sparse_ranges(
+    source: &mut std::fs::File,
+    target: &mut std::fs::File,
+    size: u64,
+) -> std::io::Result<()> {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+
+    use std::os::fd::AsRawFd as _;
+
+    // The two calls have different numbers on the two systems: Linux
+    // uses `SEEK_DATA = 3` and `SEEK_HOLE = 4`; macOS uses the reverse.
+    #[cfg(target_os = "linux")]
+    const SEEK_DATA: libc::c_int = 3;
+    #[cfg(target_os = "linux")]
+    const SEEK_HOLE: libc::c_int = 4;
+    #[cfg(target_os = "macos")]
+    const SEEK_DATA: libc::c_int = 4;
+    #[cfg(target_os = "macos")]
+    const SEEK_HOLE: libc::c_int = 3;
+
+    target.set_len(size)?;
+    let too_large = || {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "the file is too large for a sparse copy",
+        )
+    };
+    let mut offset = 0_u64;
+    while offset < size {
+        let start = libc::off_t::try_from(offset).map_err(|_| too_large())?;
+        // SAFETY: the descriptor is open, and the offsets come from the
+        // file's own length.
+        let data = unsafe { libc::lseek(source.as_raw_fd(), start, SEEK_DATA) };
+        if data < 0 {
+            let error = std::io::Error::last_os_error();
+            if error.raw_os_error() == Some(libc::ENXIO) {
+                // The rest of the file is a hole.
+                break;
+            }
+            return Err(error);
+        }
+        // SAFETY: the same open descriptor and a valid extent offset.
+        let hole = unsafe { libc::lseek(source.as_raw_fd(), data, SEEK_HOLE) };
+        let hole = if hole < 0 {
+            let error = std::io::Error::last_os_error();
+            if error.raw_os_error() == Some(libc::ENXIO) {
+                // macOS reports no hole after the last data extent. The
+                // extent runs to the end of the file.
+                libc::off_t::try_from(size).map_err(|_| too_large())?
+            } else {
+                return Err(error);
+            }
+        } else {
+            hole
+        };
+        let data = u64::try_from(data).map_err(|_| too_large())?;
+        let hole = u64::try_from(hole).map_err(|_| too_large())?;
+        if hole <= data {
+            return Err(std::io::Error::from(std::io::ErrorKind::InvalidData));
+        }
+        let length = hole - data;
+        source.seek(SeekFrom::Start(data))?;
+        target.seek(SeekFrom::Start(data))?;
+        let copied = std::io::copy(&mut (&mut *source).take(length), target)?;
+        if copied != length {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "the source ended before the extent did",
+            ));
+        }
+        offset = hole;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn copy_on_write_files(source: &std::fs::File, target: &std::fs::File) -> bool {
+    use std::os::fd::AsRawFd as _;
+
+    #[cfg(target_env = "musl")]
+    type IoctlRequest = libc::c_int;
+    #[cfg(not(target_env = "musl"))]
+    type IoctlRequest = libc::c_ulong;
+    const FICLONE: IoctlRequest = 0x4004_9409;
+    // SAFETY: Both handles are open. FICLONE takes the source descriptor.
+    unsafe { libc::ioctl(target.as_raw_fd(), FICLONE, source.as_raw_fd()) == 0 }
+}
+
+#[cfg(target_os = "macos")]
+fn copy_on_write_paths(source: &Path, target: &Path) -> bool {
+    use std::ffi::CString;
+
+    let (Ok(source), Ok(target)) = (
+        CString::new(source.as_os_str().as_encoded_bytes()),
+        CString::new(target.as_os_str().as_encoded_bytes()),
+    ) else {
+        return false;
+    };
+    // SAFETY: Both strings are valid for the duration of the clone call.
+    unsafe { libc::clonefile(source.as_ptr(), target.as_ptr(), 0) == 0 }
+}
+
+#[cfg(windows)]
+fn windows_file_id(file: &std::fs::File) -> std::io::Result<(u32, u32, u32)> {
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
+
+    let mut information = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::uninit();
+    // SAFETY: The file is open. The operating system fills the output on success.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), information.as_mut_ptr()) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: The operating system filled the output on success.
+    let information = unsafe { information.assume_init() };
+    Ok((information.dwVolumeSerialNumber, information.nFileIndexHigh, information.nFileIndexLow))
 }

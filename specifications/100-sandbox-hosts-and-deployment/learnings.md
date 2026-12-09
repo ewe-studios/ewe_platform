@@ -479,3 +479,8 @@ An explicit prebuilt kernel can boot from its transferred bundle.
 - Publish a complete entry with one rename. Another complete entry can win the same cache location.
 - The physical image test contexts must hold the filesystem used during settings discovery.
 - Retain the test manager until each guest stops. Its drop policy stops all controlled guests.
+
+### Keep image leases on the existing file
+
+- A guest disk lease must lock the existing regular file. Creating or replacing a path could lock a different file.
+- Try a copy-on-write clone first. Copy sparse ranges when a clone fails. Fall back to a sequential copy.
