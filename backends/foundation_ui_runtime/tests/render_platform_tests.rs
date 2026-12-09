@@ -48,6 +48,7 @@ fn show(ctx: &Context, event: ViewEvent, instance: &str, presentation: &str) -> 
 
 struct MobileView(&'static str);
 
+#[foundation_ui_runtime::index_view]
 impl RenderPlatform for MobileView {
     type State = u32;
     type Input = ViewInput;
@@ -267,4 +268,187 @@ fn existing_context_constructors_keep_their_surface() {
     assert_eq!(native.state_root(), Some(5));
     assert_eq!(native.surface(), MountSurface::Native);
     assert_eq!(native.platform(), Platform::Unknown);
+}
+
+struct IndexView;
+
+#[foundation_ui_runtime::index_view]
+impl RenderPlatform for IndexView {
+    const NAME: &'static str = "index";
+
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        self.present(ctx, event, "Shared index").await
+    }
+
+    async fn desktop(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        self.present(ctx, event, "Desktop index").await
+    }
+}
+
+impl IndexView {
+    async fn present(&self, ctx: &Context, event: Interaction<()>, title: &str) -> ActionResult {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let Interaction {
+            node_id,
+            event_name,
+            input_value,
+            state: (),
+        } = event;
+        assert_eq!(node_id, 0);
+        assert!(event_name.is_empty());
+        assert!(input_value.is_empty());
+        assert!(ctx.state_root().is_none());
+        ctx.get::<AtomicUsize>()
+            .unwrap()
+            .fetch_add(1, Ordering::Relaxed);
+        foundation_ui_runtime::view::index_content(ctx, html! { <Text>{title}</Text> }).await
+    }
+}
+
+#[valtron_test]
+async fn index_action_runs_once_per_remote_or_embedded_opening() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use foundation_ui_runtime::{
+        action::TriggerEvent, network::client_manager, view::render_index,
+    };
+    use foundation_ui_wire::writer::WriterConfig;
+
+    let ctx = Ctx::host();
+    ctx.store(AtomicUsize::new(0));
+    let desktop = ClientCaps::native_current(Platform::Desktop);
+    let web = Context::for_render(ctx.clone());
+    let web_view = render_index(&IndexView, &web).await.unwrap();
+    assert!(web_view.to_markup().contains("Shared index"));
+    let native = Context::for_render_on_platform(ctx.clone(), desktop.mount, desktop.platform);
+    let native_view = render_index(&IndexView, &native).await.unwrap();
+    assert!(native_view.to_markup().contains("Desktop index"));
+    assert_eq!(ctx.get::<AtomicUsize>().unwrap().load(Ordering::Relaxed), 2);
+
+    let mut registry = ActionRegistry::new();
+    registry.register(IndexView).unwrap();
+    let manager = client_manager(
+        ctx.clone(),
+        Arc::new(registry),
+        &desktop,
+        &WriterConfig::default(),
+    );
+    let bytes = manager
+        .trigger(
+            "host:index",
+            TriggerEvent {
+                node_id: 0,
+                input: ActionInputT::default(),
+                state: Vec::new(),
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    let frame = read_frame(&bytes, &WireLimits::default()).unwrap();
+    let messages = frame.kind_as_frame_message().unwrap().messages().unwrap();
+    let place = messages.get(0).operation().unwrap().ui_as_place().unwrap();
+    assert_eq!(
+        place.root_node(),
+        3,
+        "semantic rendering did not allocate native nodes"
+    );
+    let text = place
+        .operations()
+        .unwrap()
+        .iter()
+        .find_map(|op| op.ui_as_set_text())
+        .unwrap();
+    assert_eq!(text.text(), Some("Desktop index"));
+    assert_eq!(ctx.get::<AtomicUsize>().unwrap().load(Ordering::Relaxed), 3);
+}
+
+#[foundation_ui_runtime::action(server, desktop)]
+async fn desktop_only(ctx: &Context, _event: Interaction<()>) -> ActionResult {
+    foundation_ui_runtime::view::index_content(ctx, html! { <Text>Desktop</Text> }).await
+}
+
+#[foundation_ui_runtime::action(server, mobile)]
+async fn mobile_only(ctx: &Context, _event: Interaction<()>) -> ActionResult {
+    foundation_ui_runtime::view::index_content(ctx, html! { <Text>Mobile</Text> }).await
+}
+
+#[foundation_ui_runtime::action(server, web)]
+async fn browser_only(ctx: &Context, _event: Interaction<()>) -> ActionResult {
+    foundation_ui_runtime::view::index_content(ctx, html! { <Text>Browser</Text> }).await
+}
+
+#[foundation_ui_runtime::action(server)]
+async fn shared(ctx: &Context, _event: Interaction<()>) -> ActionResult {
+    foundation_ui_runtime::view::index_content(ctx, html! { <Text>Shared</Text> }).await
+}
+
+#[valtron_test]
+async fn capabilities_and_dispatch_agree_on_the_receiving_platform() {
+    use foundation_ui_runtime::{
+        dispatch::HelloOutcome,
+        network::{client_hello, server_capabilities},
+    };
+
+    let (ctx, _) = super::support::test_ctx(super::support::WALL);
+    let mut actions = ActionRegistry::new();
+    actions.register(desktop_only).unwrap();
+    actions.register(mobile_only).unwrap();
+    actions.register(browser_only).unwrap();
+    actions.register(shared).unwrap();
+    let dispatcher = DispatcherBuilder::new(Origin::Server, Arc::new(actions)).build();
+    for (client, permitted) in [
+        (ClientCaps::web_current(), "browser_only"),
+        (
+            ClientCaps::native_current(Platform::Desktop),
+            "desktop_only",
+        ),
+        (ClientCaps::native_current(Platform::Ios), "mobile_only"),
+        (ClientCaps::native_current(Platform::Android), "mobile_only"),
+    ] {
+        let HelloOutcome::Accepted {
+            connection,
+            caps_frame,
+        } = dispatcher.hello(&ctx, &client_hello(&client)).unwrap()
+        else {
+            panic!("expected negotiated view capabilities")
+        };
+        let capabilities =
+            server_capabilities(&caps_frame, &WireLimits::default(), client.mount).unwrap();
+        let offered: Vec<_> = capabilities
+            .actions
+            .unwrap()
+            .into_iter()
+            .map(|action| action.name.unwrap())
+            .collect();
+        assert_eq!(offered, [permitted, "shared"]);
+        for (sequence, name) in ["browser_only", "desktop_only", "mobile_only", "shared"]
+            .into_iter()
+            .enumerate()
+        {
+            let mut action = ActionRequestT::default();
+            action.action = Some(format!("server:{name}"));
+            let mut request = FrameRequestT::default();
+            request.action = Some(Box::new(action));
+            let bytes = dispatcher
+                .dispatch(&ctx, &connection, &envelope(request, sequence as u64 + 1))
+                .await;
+            let frame = read_frame(&bytes, &WireLimits::default()).unwrap();
+            let message = frame
+                .kind_as_frame_message()
+                .unwrap()
+                .messages()
+                .unwrap()
+                .get(0);
+            if name == permitted || name == "shared" {
+                assert!(message.operation().unwrap().ui_as_place().is_some());
+            } else {
+                assert_eq!(
+                    message.control().unwrap().error().unwrap().code(),
+                    ErrorCode::UnsupportedAction
+                );
+            }
+        }
+    }
 }

@@ -13,6 +13,43 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_checked(attr, item).unwrap_or_else(Error::into_compile_error)
 }
 
+pub fn index_view(attr: TokenStream, item: TokenStream) -> TokenStream {
+    index_view_checked(attr, item).unwrap_or_else(Error::into_compile_error)
+}
+
+fn index_view_checked(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+    if !attr.is_empty() {
+        return Err(Error::new_spanned(attr, "#[index_view] takes no arguments"));
+    }
+    let mut implementation: syn::ItemImpl = syn::parse2(item)?;
+    let platform = implementation
+        .trait_
+        .as_ref()
+        .and_then(|(_, path, _)| path.segments.last());
+    if !platform.is_some_and(|segment| segment.ident == "RenderPlatform") {
+        return Err(Error::new_spanned(
+            &implementation,
+            "#[index_view] requires an implementation of RenderPlatform",
+        ));
+    }
+    let has_type = |name: &str, items: &[syn::ImplItem]| {
+        items
+            .iter()
+            .any(|item| matches!(item, syn::ImplItem::Type(associated) if associated.ident == name))
+    };
+    if !has_type("State", &implementation.items) {
+        implementation.items.push(syn::parse_quote!(
+            type State = ();
+        ));
+    }
+    if !has_type("Input", &implementation.items) {
+        implementation.items.push(syn::parse_quote!(
+            type Input = ::std::string::String;
+        ));
+    }
+    Ok(quote!(#implementation))
+}
+
 fn expand_checked(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let runtime = foundation_ui_runtime_path();
     let (origin, scope, selector) = limits(attr, &runtime)?;
@@ -109,7 +146,7 @@ fn limits(
         Error::new_spanned(
             tokens,
             format!(
-                "unknown action limit `{tokens}`; use `server` or `host`, then `web` or `mobile`"
+                "unknown action limit `{tokens}`; use `server` or `host`, then `web`, `mobile`, or `desktop`"
             ),
         )
     };
@@ -131,6 +168,7 @@ fn limits(
         None => quote!(#runtime::action::Scope::All),
         Some(value) if value == "web" => quote!(#runtime::action::Scope::Web),
         Some(value) if value == "mobile" => quote!(#runtime::action::Scope::Mobile),
+        Some(value) if value == "desktop" => quote!(#runtime::action::Scope::Desktop),
         Some(value) => return Err(invalid(&quote!(#value))),
     };
     if let Some(extra) = args.get(2) {
@@ -147,6 +185,7 @@ fn limits(
         Some("host") => match args.get(1).map(Ident::to_string).as_deref() {
             Some("web") => "__ewe_action_browser",
             Some("mobile") => "__ewe_action_mobile",
+            Some("desktop") => "__ewe_action_desktop",
             _ => "__ewe_action_host",
         },
         _ => "__ewe_action_all",

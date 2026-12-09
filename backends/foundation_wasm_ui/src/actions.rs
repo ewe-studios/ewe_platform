@@ -125,6 +125,7 @@ impl LocalAppBuilder {
                 Scope::All => 0,
                 Scope::Web => 1,
                 Scope::Mobile => 2,
+                Scope::Desktop => continue,
             };
             // The browser reads the name before this call returns.
             unsafe { ewe_ui_declare(origin, name.as_ptr(), name.len(), scope) };

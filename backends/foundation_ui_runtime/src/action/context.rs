@@ -16,6 +16,7 @@ use serde::Serialize;
 
 use super::{ActionError, ActionResult};
 use crate::state::sign_state;
+use crate::view::{template_types::Html, IndexResult};
 
 /// Routes a child call through the action manager for this view.
 #[cfg_attr(target_family = "wasm", async_trait::async_trait(?Send))]
@@ -96,6 +97,13 @@ impl Context {
             child_caller: None,
             receiver: ActionReceiver::default(),
         }
+    }
+
+    pub(crate) fn for_index_action(&self) -> Self {
+        let mut call =
+            Self::for_action_on_platform(self.inner.clone(), self.surface, self.platform, None);
+        call.receiver.index = Some(Box::new(Mutex::new(None)));
+        call
     }
 
     /// Publish queued view updates before calling the child with a new payload.
@@ -238,6 +246,7 @@ impl PendingState {
 #[derive(Default)]
 pub struct ActionReceiver {
     items: Mutex<Vec<ReceiverItem>>,
+    index: Option<Box<Mutex<Option<Html>>>>,
 }
 
 impl ActionReceiver {
@@ -303,6 +312,45 @@ impl ActionReceiver {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(ReceiverItem(output));
+    }
+
+    pub(crate) fn capture_index(
+        &self,
+        html: &Html,
+        has_state: bool,
+    ) -> Result<bool, ErrorTrace<ActionError>> {
+        let Some(index) = &self.index else {
+            return Ok(false);
+        };
+        if has_state {
+            return Err(output_error(
+                "An index view must not attach component state",
+            ));
+        }
+        let mut index = index.lock().unwrap_or_else(PoisonError::into_inner);
+        if index.is_some() {
+            return Err(output_error(
+                "An index action must write only one complete view",
+            ));
+        }
+        *index = Some(html.clone());
+        Ok(true)
+    }
+
+    pub(crate) fn into_index(self) -> IndexResult {
+        if !self
+            .items
+            .into_inner()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
+        {
+            return Err(output_error(
+                "An index action must write only its complete view",
+            ));
+        }
+        self.index
+            .and_then(|content| content.into_inner().unwrap_or_else(PoisonError::into_inner))
+            .ok_or_else(|| output_error("The index action returned no complete view"))
     }
 
     /// Takes all updates after the call finishes.

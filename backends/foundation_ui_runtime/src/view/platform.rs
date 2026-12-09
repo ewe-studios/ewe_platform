@@ -38,9 +38,15 @@ pub trait RenderPlatform: Send + Sync + 'static {
     const IMPLEMENTED: bool = true;
 
     /// The endpoint that owns the action, if one endpoint owns it.
-    fn origin() -> Option<Origin>;
+    #[must_use]
+    fn origin() -> Option<Origin> {
+        Some(Origin::Host)
+    }
     /// The mount surfaces where the action can run.
-    fn scope() -> Scope;
+    #[must_use]
+    fn scope() -> Scope {
+        Scope::All
+    }
 
     /// Renders the shared presentation.
     fn web(&self, ctx: &Context, event: Interaction<Self::State, Self::Input>)

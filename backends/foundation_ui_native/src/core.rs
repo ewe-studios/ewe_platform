@@ -302,6 +302,29 @@ impl NativeCore {
 }
 
 impl NativeCore {
+    /// Open the application's registered index in the receiving view.
+    ///
+    /// # Errors
+    /// Returns an action, transport, or missing view error.
+    pub async fn open_index<V>(&self) -> Result<Vec<u8>, CoreError>
+    where
+        V: foundation_ui_runtime::view::RenderPlatform<State = (), Input = String>,
+    {
+        let origin = if V::origin() == Some(Origin::Server) {
+            "server"
+        } else {
+            "host"
+        };
+        self.trigger(
+            format!("{origin}:{}", V::NAME),
+            EventInput::receiving_view(),
+        )
+        .await?
+        .ok_or_else(|| CoreError::Write {
+            detail: "The index action returned no view.".into(),
+        })
+    }
+
     /// Access services that this host installs at startup.
     pub fn host_context(&self) -> &Ctx {
         &self.graphics_ctx

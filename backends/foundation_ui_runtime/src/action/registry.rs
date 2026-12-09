@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 use std::{any::TypeId, collections::BTreeMap, fmt, future::Future, pin::Pin};
 
 pub use foundation_ui_wire::MountSurface as Surface;
+use foundation_ui_wire::Platform;
 
 /// The runtime that receives the action request.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -22,6 +23,7 @@ pub enum Scope {
     All,
     Web,
     Mobile,
+    Desktop,
 }
 
 impl Scope {
@@ -32,6 +34,25 @@ impl Scope {
             Surface::Native => matches!(self, Self::All | Self::Mobile),
             _ => false,
         }
+    }
+
+    /// Check the receiving surface and its negotiated platform.
+    #[must_use]
+    pub fn supports_platform(self, surface: Surface, platform: Platform) -> bool {
+        match self {
+            Self::All | Self::Web => self.supports(surface),
+            Self::Mobile => {
+                surface == Surface::Native && matches!(platform, Platform::Ios | Platform::Android)
+            }
+            Self::Desktop => surface == Surface::Native && platform == Platform::Desktop,
+        }
+    }
+
+    fn matches(self, surface: Surface, platform: Option<Platform>) -> bool {
+        platform.map_or_else(
+            || self.supports(surface),
+            |p| self.supports_platform(surface, p),
+        )
     }
 
     fn overlaps(self, other: Self) -> bool {
@@ -451,12 +472,18 @@ impl ActionRegistry {
         Ok(())
     }
 
-    fn entry(&self, origin: Origin, name: &str, surface: Surface) -> Result<&Entry, LookupError> {
+    fn entry(
+        &self,
+        origin: Origin,
+        name: &str,
+        surface: Surface,
+        platform: Option<Platform>,
+    ) -> Result<&Entry, LookupError> {
         let entries = self.entries.get(name).ok_or(LookupError::UnknownAction)?;
         let mut error = LookupError::UnavailableOrigin;
         for entry in entries {
             if entry.origin.is_none() || entry.origin == Some(origin) {
-                if entry.scope.supports(surface) {
+                if entry.scope.matches(surface, platform) {
                     return Ok(entry);
                 }
                 error = LookupError::UnsupportedAction;
@@ -475,7 +502,31 @@ impl ActionRegistry {
         name: &str,
         surface: Surface,
     ) -> Result<Declaration, LookupError> {
-        let entry = self.entry(origin, name, surface)?;
+        self.lookup_on(origin, name, surface, None)
+    }
+
+    /// Read a declaration for the negotiated presentation.
+    ///
+    /// # Errors
+    /// Rejects unknown names, unavailable origins and unsupported receivers.
+    pub fn lookup_for(
+        &self,
+        origin: Origin,
+        name: &str,
+        surface: Surface,
+        platform: Platform,
+    ) -> Result<Declaration, LookupError> {
+        self.lookup_on(origin, name, surface, Some(platform))
+    }
+
+    pub(crate) fn lookup_on(
+        &self,
+        origin: Origin,
+        name: &str,
+        surface: Surface,
+        platform: Option<Platform>,
+    ) -> Result<Declaration, LookupError> {
+        let entry = self.entry(origin, name, surface, platform)?;
         Ok(Declaration {
             origin: entry.origin,
             scope: entry.scope,
@@ -486,12 +537,26 @@ impl ActionRegistry {
     /// Lists callable server actions for this surface in name order.
     #[must_use]
     pub fn server_actions(&self, surface: Surface) -> Vec<ServerActionT> {
+        self.server_actions_on(surface, None)
+    }
+
+    /// List callable server actions for the negotiated receiver.
+    #[must_use]
+    pub fn server_actions_for(&self, surface: Surface, platform: Platform) -> Vec<ServerActionT> {
+        self.server_actions_on(surface, Some(platform))
+    }
+
+    fn server_actions_on(
+        &self,
+        surface: Surface,
+        platform: Option<Platform>,
+    ) -> Vec<ServerActionT> {
         self.entries
             .iter()
             .filter_map(|(name, entries)| {
                 let entry = entries.iter().find(|entry| {
                     entry.origin != Some(Origin::Host)
-                        && entry.scope.supports(surface)
+                        && entry.scope.matches(surface, platform)
                         && matches!(entry.implementation, Implementation::Rust(_))
                 })?;
                 let mut declaration = ServerActionT::default();
@@ -512,7 +577,7 @@ impl ActionRegistry {
         name: &str,
         surface: Surface,
     ) -> Result<&dyn ErasedAction, LookupError> {
-        self.handle(origin, name, surface)
+        self.handle(origin, name, surface, None)
             .map(std::sync::Arc::as_ref)
     }
 
@@ -521,8 +586,9 @@ impl ActionRegistry {
         origin: Origin,
         name: &str,
         surface: Surface,
+        platform: Option<Platform>,
     ) -> Result<&std::sync::Arc<dyn ErasedAction>, LookupError> {
-        match &self.entry(origin, name, surface)?.implementation {
+        match &self.entry(origin, name, surface, platform)?.implementation {
             Implementation::Rust(action) => Ok(action),
             _ => Err(LookupError::UnavailableOrigin),
         }
@@ -540,6 +606,7 @@ fn declaration_hash(origin: Option<Origin>, name: &str, scope: Scope) -> u64 {
         Scope::All => "all",
         Scope::Web => "web",
         Scope::Mobile => "mobile",
+        Scope::Desktop => "desktop",
     };
     let hash = Sha256::new()
         .chain_update(origin)

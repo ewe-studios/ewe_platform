@@ -159,9 +159,12 @@ impl Dispatcher {
         if reference.origin != self.accept {
             return Err(LookupError::UnavailableOrigin.into());
         }
-        let entry = self
-            .registry
-            .handle(reference.origin, reference.name, connection.surface())?;
+        let entry = self.registry.handle(
+            reference.origin,
+            reference.name,
+            connection.surface(),
+            Some(connection.caps().platform),
+        )?;
         if entry.requires_state() && action.state().is_none() {
             return Err(Failure::bad_request());
         }

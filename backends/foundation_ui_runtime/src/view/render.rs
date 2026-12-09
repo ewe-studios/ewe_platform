@@ -220,6 +220,9 @@ pub fn full_view<S: Serialize + ?Sized>(
     html: &Html,
     state: Option<&S>,
 ) -> ActionResult {
+    if out.capture_index(html, state.is_some())? {
+        return Ok(());
+    }
     let tree = frame_tree(ctx, html, FIRST_MOUNTED_NODE, None)?;
     let placement = table!(PlaceT {
         kind: PlacementKind::FullView,

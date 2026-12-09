@@ -16,11 +16,13 @@ macro_rules! table {
     }};
 }
 
+mod index;
 mod lower;
 mod platform;
 mod properties;
 mod render;
 
+pub use index::{index_content, render_index, IndexResult};
 pub use lower::lower;
 pub use platform::{RenderFuture, RenderPlatform};
 pub use properties::{core_kind, property};
