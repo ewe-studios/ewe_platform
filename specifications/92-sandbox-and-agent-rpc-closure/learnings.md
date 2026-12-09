@@ -1204,3 +1204,9 @@ The `zones` profile keeps the groups used by the native deployment and DNS inter
 The `workers` feature selects the WebAssembly Worker interface.
 The native build alone uses `foundation_compact` directly. The manifest now declares it on that target.
 [Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)
+
+## Keep guide and guest proof separate
+
+An HTTP status and an anchor match verify that the guide destination exists.
+The release recipe and actual guest result need their own checks.
+[Feature 17 evidence](features/17-release-and-pages/feature.md#published-guide-link-verification)

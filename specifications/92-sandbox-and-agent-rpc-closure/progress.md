@@ -1915,3 +1915,9 @@ The OpenAPI manifest tests pass four tests. The generator reproduces the updated
 The WebAssembly plan checks the two NetIO event loop backends separately.
 The default and minimal Cloudflare WebAssembly checks pass.
 [Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781) · [Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)
+
+## Verify the public sandbox guide links
+
+The Feature 17 crawl passes 37 local page or anchor destinations and 15 external links or assets.
+The release remains `agent_sandbox-v0.0.8`.
+[Feature 17 evidence](features/17-release-and-pages/feature.md#published-guide-link-verification)
