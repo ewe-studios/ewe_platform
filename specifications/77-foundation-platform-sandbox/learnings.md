@@ -2697,3 +2697,17 @@ Pin the Create driver future once at the request boundary.
 The outer control futures remain small and keep the same Durable Object request ownership.
 The Worker software development kit converts alarm timestamps without a separate conversion in the sandbox.
 [WebAssembly lint issue](https://github.com/ewe-studios/ewe_platform/issues/1744)
+
+### Hosted container isolation and restart
+
+The local container-binding skip also ran against deployed Workers.
+The hosted test now checks separate guest work directories and stops both sandbox identifiers. [Issue #1526](https://github.com/ewe-studios/ewe_platform/issues/1526)
+
+The local restart harness used Docker process lists to predict the storage result.
+The persisted Ready record can restore the same sandbox identifier after container loss.
+An explicit Stop removes the record and index entry.
+The local harness now checks the record and runs a guest command. [Issue #1528](https://github.com/ewe-studios/ewe_platform/issues/1528)
+
+The direct Cloudflare stream parser discarded the terminal error code and structured detail.
+The parser now reads the standard Connect terminal response.
+A missing file produces a typed guest error with a NotFound status. [Issue #1770](https://github.com/ewe-studios/ewe_platform/issues/1770)

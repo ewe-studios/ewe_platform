@@ -13,6 +13,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
+use foundation_connectrpc::{Code, ConnectError, EndStreamResponse};
 use foundation_errstacks::ErrorTrace;
 use futures::{Stream, StreamExt};
 
@@ -463,24 +464,7 @@ impl Stream for ConnectFrames {
                     }
                     if flags & 0x02 != 0 {
                         this.ended = true;
-                        let error = serde_json::from_slice::<serde_json::Value>(&payload)
-                            .ok()
-                            .and_then(|value| {
-                                value
-                                    .get("error")
-                                    .and_then(|error| error.get("message"))
-                                    .and_then(serde_json::Value::as_str)
-                                    .map(str::to_string)
-                            });
-                        return match error {
-                            Some(message) => {
-                                Poll::Ready(Some(Err(ErrorTrace::new(SandboxError::Rpc {
-                                    code: "unknown".to_string(),
-                                    message,
-                                }))))
-                            }
-                            None => Poll::Ready(None),
-                        };
+                        return Poll::Ready(decode_terminal_error(&payload).map(Err));
                     }
                     return match serde_json::from_slice::<serde_json::Value>(&payload) {
                         Ok(value) => Poll::Ready(Some(Ok(value))),
@@ -502,4 +486,24 @@ impl Stream for ConnectFrames {
             }
         }
     }
+}
+
+/// Restores the status and structured sandbox detail from a Connect terminal frame.
+fn decode_terminal_error(payload: &[u8]) -> Option<ErrorTrace<SandboxError>> {
+    let response = match serde_json::from_slice::<EndStreamResponse>(payload) {
+        Ok(response) => response,
+        Err(error) => {
+            return Some(ErrorTrace::new(SandboxError::Io {
+                op: "connect end stream".to_string(),
+                message: error.to_string(),
+            }));
+        }
+    };
+    let wire = response.error?;
+    let code = Code::from_str(&wire.code).unwrap_or(Code::Unknown);
+    let mut error = ConnectError::wire(code, wire.message.unwrap_or_default());
+    for detail in wire.details.unwrap_or_default() {
+        error.add_detail(detail.to_detail());
+    }
+    Some(SandboxError::from_connect(&error).into())
 }

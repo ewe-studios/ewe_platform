@@ -77,3 +77,46 @@ fn port_call_times_out() {
         "unexpected error: {error:?}"
     );
 }
+
+#[test]
+fn direct_cloudflare_stream_preserves_a_typed_terminal_error() {
+    use foundation_connectrpc::{EndStreamResponse, WireError, WireErrorDetail};
+    use foundation_sandbox::shared::cloudflare::exec::ConnectFrames;
+    use foundation_sandbox::shared::error::SlaveErrorCode;
+    use futures::StreamExt;
+
+    let original = SandboxError::SlaveError {
+        code: SlaveErrorCode::NotFound,
+        message: "the file is missing".to_string(),
+        errno: Some(2),
+    };
+    let error = original.to_connect(1000);
+    let response = EndStreamResponse {
+        error: Some(WireError {
+            code: error.code().as_str().to_string(),
+            message: Some(error.message().to_string()),
+            details: Some(
+                error
+                    .details()
+                    .iter()
+                    .map(WireErrorDetail::from_detail)
+                    .collect(),
+            ),
+        }),
+        metadata: None,
+    };
+    let payload = serde_json::to_vec(&response).expect("encode the terminal response");
+    let mut frame = vec![0x02];
+    let length = u32::try_from(payload.len()).expect("the frame length");
+    frame.extend_from_slice(&length.to_be_bytes());
+    frame.extend_from_slice(&payload);
+    let mut stream = ConnectFrames::new(Box::pin(futures::stream::iter([
+        Ok(frame[..9].to_vec()),
+        Ok(frame[9..].to_vec()),
+    ])));
+    let error = block_on(stream.next())
+        .expect("the terminal frame")
+        .expect_err("the missing file");
+    assert_eq!(error.current_context(), &original);
+    assert!(block_on(stream.next()).is_none());
+}

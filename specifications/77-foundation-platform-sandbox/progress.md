@@ -1587,3 +1587,21 @@ The released installer boots a Firecracker guest and prints both guide messages.
 The sandbox `control,cloudflare` WebAssembly profile passes strict Clippy with no lint allowances.
 The standalone Worker also passes strict Clippy. The Linux suite passes 91 Cloudflare tests.
 [WebAssembly lint issue](https://github.com/ewe-studios/ewe_platform/issues/1744)
+
+### Hosted isolation and recovery checks
+
+- Two sandboxes on one Cloudflare Worker kept separate work directories.
+  Both stopped, and neither identifier appeared in List.
+- An authenticated fixture call destroyed a container while its Ready record remained.
+  After deployment, Get recovered the same identifier and ran a command in a fresh guest.
+  The original container's temporary marker was absent.
+- The local restart check reused one Worker storage directory.
+  Get, Exec, and Stop completed after a new Worker process started.
+- The stream regression reconstructs a typed missing-file error from a split Connect terminal frame.
+  Strict WebAssembly Clippy passes for the Cloudflare library profile.
+- The old model sandbox moved to the separate agent runtime in specification 83.
+  The retired container scenario does not run in this sandbox suite.
+- After Stop and a second deployment, Get returned NotFound and List omitted the identifier.
+- Both hosted guest versions matched the Worker version. Both guests stopped.
+- The updated hosted Worker returned a typed NotFound error for a missing guest file.
+  The full native Cloudflare test set passed 92 tests.
