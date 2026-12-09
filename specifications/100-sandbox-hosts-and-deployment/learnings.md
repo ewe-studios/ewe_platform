@@ -547,3 +547,9 @@ A bounded copy checks each guest member again before the driver receives its nat
 The copy task retains both stage directories until every submitted write ends.
 Dropping the activation response cancels further copying and leaves cleanup with the copy task.
 [Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Native paths and publication recovery
+
+Directory listing preserves native file names and returns paths in the caller's namespace.
+Metadata inspection can keep the final link while modification time follows it within the filesystem scope.
+A failed publication rollback can retain its guarded stage so the prior file remains available for recovery.

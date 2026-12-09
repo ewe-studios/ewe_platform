@@ -192,20 +192,29 @@ pub struct NativeFs {
 #[derive(Clone)]
 pub struct NativeStagingDirectory(Arc<StagingPath>);
 
+impl NativeStagingDirectory {
+    /// Keep this directory for recovery when publication cannot restore a file.
+    pub fn keep_for_recovery(&self) {
+        self.0.remove_on_drop.store(false, Ordering::Relaxed);
+    }
+}
+
 struct StagingPath {
     path: PathBuf,
-    published: AtomicBool,
+    remove_on_drop: AtomicBool,
 }
 
 impl Drop for StagingPath {
     fn drop(&mut self) {
-        if self.published.load(Ordering::Relaxed) {
+        if !self.remove_on_drop.load(Ordering::Relaxed) {
             return;
         }
         match std::fs::remove_dir_all(&self.path) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => tracing::warn!(%error, path = %self.path.display(), "cannot remove staging directory"),
+            Err(error) => {
+                tracing::warn!(%error, path = %self.path.display(), "cannot remove staging directory");
+            }
         }
     }
 }
@@ -374,11 +383,18 @@ impl NativeFs {
     /// # Errors
     /// Returns an error if the path escapes the root or the system call fails.
     pub async fn try_exclusive_lock_async(&self, path: String) -> VfsResult<Option<NativeFile>> {
+        self.try_owned_lock_path_async(PathBuf::from(path)).await
+    }
+
+    /// Tries to lock an owned guard file at a native path.
+    /// # Errors
+    /// Returns an error if the guard cannot be opened or locked.
+    pub async fn try_owned_lock_path_async(&self, path: PathBuf) -> VfsResult<Option<NativeFile>> {
         let root = self.root.clone();
         let pool = self.pool.clone();
         self.pool
             .offload(move || {
-                let path = root.resolve_entry(&path)?;
+                let path = root.resolve_native(&path, false)?;
                 let file = open_owned_file(&path, 0o022).map_err(io_err)?;
                 match file.try_lock() {
                     Ok(()) => Ok(Some(NativeFile {
@@ -560,7 +576,7 @@ impl NativeFs {
                 builder.create(&directory).map_err(io_err)?;
                 Ok(NativeStagingDirectory(Arc::new(StagingPath {
                     path: directory,
-                    published: AtomicBool::new(false),
+                    remove_on_drop: AtomicBool::new(true),
                 })))
             })
             .await
@@ -580,7 +596,7 @@ impl NativeFs {
             .offload(move || {
                 let target = root.resolve_native(&target, false)?;
                 std::fs::rename(&stage.0.path, target).map_err(io_err)?;
-                stage.0.published.store(true, Ordering::Relaxed);
+                stage.0.remove_on_drop.store(false, Ordering::Relaxed);
                 Ok(())
             })
             .await
@@ -607,6 +623,26 @@ impl NativeFs {
                 Err(error) => Err(io_err(error)),
             }
         }).await
+    }
+
+    /// Reads at most `maximum` bytes from the end of a regular file.
+    /// # Errors
+    /// Returns an error when the file cannot open or a read fails.
+    pub async fn read_file_tail_async(&self, path: PathBuf, maximum: usize) -> VfsResult<Vec<u8>> {
+        let file = self.open_path_async(path, OpenMode::Read).await?;
+        let size = file.size_async().await?;
+        let start = size.saturating_sub(maximum as u64);
+        let length = usize::try_from(size - start).unwrap_or(maximum);
+        let mut bytes = Vec::with_capacity(length);
+        while bytes.len() < length {
+            let offset = start + bytes.len() as u64;
+            let data = file.read_at_async(length - bytes.len(), offset).await?;
+            if data.is_empty() {
+                break;
+            }
+            bytes.extend_from_slice(&data);
+        }
+        Ok(bytes)
     }
 
     /// Reads at most `max_bytes` from a regular file, starting at byte zero.
@@ -698,7 +734,8 @@ impl NativeFs {
     /// Returns an error if the source or destination is invalid, or if the copy fails.
     pub async fn clone_path_async(&self, from: PathBuf, to: PathBuf) -> VfsResult<()> {
         if let Some(parent) = to.parent().filter(|path| !path.as_os_str().is_empty()) {
-            self.create_directory_tree_async(parent.to_path_buf(), 0o755).await?;
+            self.create_directory_tree_async(parent.to_path_buf(), 0o755)
+                .await?;
         }
         let root = self.root.clone();
         self.pool
@@ -706,6 +743,55 @@ impl NativeFs {
                 let from = root.resolve_native(&from, true)?;
                 let to = root.resolve_native(&to, false)?;
                 copy_native_file(&from, &to).map_err(io_err)
+            })
+            .await
+    }
+
+    /// Lists immediate children as paths in the caller's namespace.
+    /// Child names keep their native bytes.
+    /// # Errors
+    /// Returns an error if the directory cannot be opened or read.
+    pub async fn list_paths_async(&self, path: PathBuf) -> VfsResult<Vec<PathBuf>> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let directory = root.resolve_native(&path, true)?;
+                let entries = std::fs::read_dir(directory).map_err(io_err)?;
+                entries
+                    .map(|entry| {
+                        entry
+                            .map(|entry| path.join(entry.file_name()))
+                            .map_err(io_err)
+                    })
+                    .collect()
+            })
+            .await
+    }
+
+    /// Reads a native path's modification time and follows links in its scope.
+    /// # Errors
+    /// Returns an error if the path cannot be inspected or has no modification time.
+    pub async fn modified_path_async(&self, path: PathBuf) -> VfsResult<SystemTime> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_native(&path, true)?;
+                std::fs::metadata(path)
+                    .and_then(|metadata| metadata.modified())
+                    .map_err(io_err)
+            })
+            .await
+    }
+
+    /// Inspects a native entry without following its final link.
+    /// # Errors
+    /// Returns an error if the path cannot be resolved or inspected.
+    pub async fn inspect_path_async(&self, path: PathBuf) -> VfsResult<std::fs::Metadata> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_native(&path, false)?;
+                std::fs::symlink_metadata(path).map_err(io_err)
             })
             .await
     }
@@ -817,7 +903,10 @@ impl NativeFs {
         if !matches!(components.next(), Some(std::path::Component::Normal(_)))
             || components.next().is_some()
         {
-            return Err(VfsError::InvalidPath { path: name.to_owned() }.into());
+            return Err(VfsError::InvalidPath {
+                path: name.to_owned(),
+            }
+            .into());
         }
         self.replace_file_async(stage.0.path.join(name), mode, Some(stage.clone()))
             .await
@@ -1896,7 +1985,10 @@ fn copy_native_file(from: &Path, to: &Path) -> std::io::Result<()> {
     let mut source = options.open(from)?;
     let source_meta = source.metadata()?;
     if !source_meta.is_file() {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "copy source must be a regular file"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "copy source must be a regular file",
+        ));
     }
     #[cfg(target_os = "macos")]
     if copy_on_write_paths(from, to) {
@@ -1918,19 +2010,31 @@ fn copy_native_file(from: &Path, to: &Path) -> std::io::Result<()> {
     let mut target = options.open(to)?;
     let target_meta = target.metadata()?;
     if !target_meta.is_file() || target_meta.file_type().is_symlink() {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "copy target must be a regular file"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "copy target must be a regular file",
+        ));
     }
     #[cfg(unix)]
     if (source_meta.dev(), source_meta.ino()) == (target_meta.dev(), target_meta.ino()) {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "cannot copy a file over itself"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "cannot copy a file over itself",
+        ));
     }
     #[cfg(windows)]
     if windows_file_id(&source)? == windows_file_id(&target)? {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "cannot copy a file over itself"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "cannot copy a file over itself",
+        ));
     }
     #[cfg(not(any(unix, windows)))]
     if from.canonicalize()? == to.canonicalize()? {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "cannot copy a file over itself"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "cannot copy a file over itself",
+        ));
     }
     target.set_len(0)?;
     #[cfg(target_os = "linux")]
@@ -2056,7 +2160,7 @@ fn copy_on_write_paths(source: &Path, target: &Path) -> bool {
 fn windows_file_id(file: &std::fs::File) -> std::io::Result<(u32, u32, u32)> {
     use std::os::windows::io::AsRawHandle as _;
     use windows_sys::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
     };
 
     let mut information = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::uninit();
@@ -2066,5 +2170,9 @@ fn windows_file_id(file: &std::fs::File) -> std::io::Result<(u32, u32, u32)> {
     }
     // SAFETY: The operating system filled the output on success.
     let information = unsafe { information.assume_init() };
-    Ok((information.dwVolumeSerialNumber, information.nFileIndexHigh, information.nFileIndexLow))
+    Ok((
+        information.dwVolumeSerialNumber,
+        information.nFileIndexHigh,
+        information.nFileIndexLow,
+    ))
 }

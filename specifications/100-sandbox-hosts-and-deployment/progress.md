@@ -715,3 +715,9 @@ It checks both staged member digests before activation and both native member di
 A partial transfer leaves both roots clear. A failed launch removes its native files and preserves the selected guest files.
 [Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
 [Deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+
+### #1739 Native path operations
+
+The virtual file system now provides path inspection, listing, modification time, bounded tail reads, and private path locks.
+Linux passes 38 native filesystem tests and strict lint.
+Artifact, install, and image callers still need to adopt these operations.

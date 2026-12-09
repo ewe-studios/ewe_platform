@@ -51,11 +51,8 @@ async fn canceled_staging_creation_releases_the_directory() {
 
     let dir = TempDir::new("canceled-staging");
     fs::write(dir.path().join("fence"), b"").expect("write the queue fence");
-    let files = NativeFs::with_config(
-        dir.path(),
-        NativeFsConfig::new().with_offload_threads(1),
-    )
-    .expect("open a filesystem with one worker");
+    let files = NativeFs::with_config(dir.path(), NativeFsConfig::new().with_offload_threads(1))
+        .expect("open a filesystem with one worker");
     let fence = files
         .open_path_async(PathBuf::from("fence"), OpenMode::Read)
         .await
@@ -88,7 +85,10 @@ async fn canceled_staging_creation_releases_the_directory() {
     assert!(!dir.path().join(&stage).exists());
 
     fs::create_dir(dir.path().join(&stage)).expect("make another owner's directory");
-    assert!(files.create_staging_directory_async(stage.clone(), 0o755).await.is_err());
+    assert!(files
+        .create_staging_directory_async(stage.clone(), 0o755)
+        .await
+        .is_err());
     assert!(dir.path().join(stage).is_dir());
 }
 
@@ -752,10 +752,21 @@ async fn regular_image_lock_releases_on_close() {
         .await
         .expect("lock the image")
         .expect("there is no earlier owner");
-    assert!(files.try_lock_path_async(image.clone()).await.expect("check the lock").is_none());
+    assert!(files
+        .try_lock_path_async(image.clone())
+        .await
+        .expect("check the lock")
+        .is_none());
     drop(lease);
-    assert!(files.try_lock_path_async(image).await.expect("lock the image again").is_some());
-    assert!(files.try_lock_path_async(PathBuf::from("absent")).await.is_err());
+    assert!(files
+        .try_lock_path_async(image)
+        .await
+        .expect("lock the image again")
+        .is_some());
+    assert!(files
+        .try_lock_path_async(PathBuf::from("absent"))
+        .await
+        .is_err());
 }
 
 #[valtron_test]
@@ -766,14 +777,22 @@ async fn native_image_copy_preserves_data_and_rejects_the_same_inode() {
     let source_path = dir.path().join("source");
     let mut source = fs::File::create(&source_path).expect("make image");
     source.write_all(b"start").expect("write the first extent");
-    source.seek(SeekFrom::Start(4 * 1024 * 1024)).expect("leave a hole");
+    source
+        .seek(SeekFrom::Start(4 * 1024 * 1024))
+        .expect("leave a hole");
     source.write_all(b"end").expect("write a second extent");
     drop(source);
     let files = NativeFs::new(dir.path()).expect("open the filesystem");
     let target = PathBuf::from("staged/copy");
-    files.clone_path_async(PathBuf::from("source"), target.clone()).await.expect("copy the image");
+    files
+        .clone_path_async(PathBuf::from("source"), target.clone())
+        .await
+        .expect("copy the image");
     let contents = fs::read(&source_path).expect("read the source");
-    assert_eq!(contents, fs::read(dir.path().join(&target)).expect("read the copy"));
+    assert_eq!(
+        contents,
+        fs::read(dir.path().join(&target)).expect("read the copy")
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt as _;
@@ -784,8 +803,14 @@ async fn native_image_copy_preserves_data_and_rejects_the_same_inode() {
         }
     }
     fs::hard_link(&source_path, dir.path().join("alias")).expect("make an alias to the same file");
-    assert!(files.clone_path_async(PathBuf::from("source"), PathBuf::from("alias")).await.is_err());
-    assert_eq!(contents, fs::read(&source_path).expect("the source is intact"));
+    assert!(files
+        .clone_path_async(PathBuf::from("source"), PathBuf::from("alias"))
+        .await
+        .is_err());
+    assert_eq!(
+        contents,
+        fs::read(&source_path).expect("the source is intact")
+    );
 }
 
 // The archive decoder can outlive the caller while it still has a file open.
@@ -812,8 +837,42 @@ async fn archive_reader_keeps_the_stage_until_the_file_closes() {
     drop(stage);
     assert!(dir.path().join(&path).is_dir());
     let mut bytes = [0; 13];
-    reader.read_exact(&mut bytes).expect("read the staged archive");
+    reader
+        .read_exact(&mut bytes)
+        .expect("read the staged archive");
     assert_eq!(&bytes, b"archive bytes");
     drop(reader);
     assert!(!dir.path().join(path).exists());
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn native_path_listing_preserves_bytes_and_inspection_keeps_links() {
+    use std::os::unix::{ffi::OsStringExt, fs::symlink};
+    use std::{ffi::OsString, path::PathBuf};
+
+    let tmp = TempDir::new("native_byte_paths");
+    let child = OsString::from_vec(b"file-\xff".to_vec());
+    fs::create_dir(tmp.path().join("sub")).unwrap();
+    fs::write(tmp.path().join("sub").join(&child), b"raw").unwrap();
+    fs::write(tmp.path().join("sub/data"), b"abcdef").unwrap();
+    symlink("data", tmp.path().join("sub/link")).unwrap();
+    let files = NativeFs::new(tmp.path()).unwrap();
+    let path = PathBuf::from("/sub").join(child);
+    let link = PathBuf::from("/sub/link");
+
+    let mut entries = files.list_paths_async("/sub".into()).await.unwrap();
+    entries.sort();
+    let data = PathBuf::from("/sub/data");
+    assert_eq!(entries, [data.clone(), path, link.clone()]);
+    assert!(files
+        .inspect_path_async(link.clone())
+        .await
+        .unwrap()
+        .is_symlink());
+    assert_eq!(
+        files.modified_path_async(link).await.unwrap(),
+        files.modified_path_async(data.clone()).await.unwrap()
+    );
+    assert_eq!(files.read_file_tail_async(data, 3).await.unwrap(), b"def");
 }
