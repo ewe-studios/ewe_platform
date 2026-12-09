@@ -63,4 +63,26 @@ ewe_sandbox run --driver libkrun --kernel ./builds/libkrun/amd64/vmlinux \
 Here the libkrun profile output is in a separate directory. The checked kernel reports Linux 6.12.62.
 The agent acceptance check verifies streamed replies and teardown in two guests.
 
+## Start a named sandbox on a remote host
+
+With `ewe_sandbox create --kernel PATH`, the client sends the pathname without the file bytes.
+The execution host resolves that path on its own filesystem.
+For the catalog workflow, enroll the host and [install the staged catalog](how-to-install-staged-release-artifacts.md) there.
+In the client terminal, replace `baremetal` with the saved host name.
+
+```sh
+ewe_sandbox create --host baremetal --name alpine-demo --driver firecracker \
+  --image ewe/alpine:3.22.8 --kernel-name ewe/linux-kernel:6.1.155
+ewe_sandbox exec --host baremetal --name alpine-demo -- /bin/uname -r
+ewe_sandbox stop --host baremetal --name alpine-demo
+```
+
+The guest reports kernel `6.1.155`. This example uses the verified preview catalog.
+Guest file uploads write into an already running sandbox.
+[Project deployment](../../../../specifications/100-sandbox-hosts-and-deployment/features/04-project-deployment/feature.md)
+plans one transfer of a client-local kernel and matching guest disk.
+The planned path supports any authenticated client, including another control plane through the public library.
+The client streams the files. The execution host verifies and stores them before it boots the guest.
+That transfer is pending.
+
 See the [release and build acceptance record](README.md#release-and-builds) for the scope of each proof.
