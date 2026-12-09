@@ -154,9 +154,6 @@ async fn native_read_file_prefix_stops_at_the_bound() {
 #[cfg(unix)]
 #[valtron_test]
 async fn native_file_stream_preserves_non_text_path_bytes() {
-    use foundation_nativeapis::shared::vfs::{
-        dynfs::ErasedSeekableFile, LocalSeekableFile, SyncFile,
-    };
     use std::io::Read as _;
     use std::os::unix::ffi::OsStringExt as _;
 
@@ -168,10 +165,56 @@ async fn native_file_stream_preserves_non_text_path_bytes() {
         .open_path_async(PathBuf::from(name), OpenMode::Read)
         .await
         .unwrap();
-    let mut stream = ErasedSeekableFile::new(LocalSeekableFile::new(SyncFile::new(Arc::new(file))));
+    let mut stream = file.into_reader();
     let mut bytes = [0; 2];
     stream.read_exact(&mut bytes).unwrap();
     assert_eq!(bytes, *b"ab");
+}
+
+#[cfg(target_os = "linux")]
+#[valtron_test]
+async fn native_file_stream_reads_a_nonseekable_descriptor() {
+    use std::io::Write as _;
+    use std::os::fd::AsRawFd as _;
+
+    let tmp = TempDir::new("native_file_pipe");
+    let files = NativeFs::for_host(tmp.path()).unwrap();
+    let (input, mut output) = std::io::pipe().unwrap();
+    let path = PathBuf::from(format!("/proc/self/fd/{}", input.as_raw_fd()));
+    let file = files.open_path_async(path, OpenMode::Read).await.unwrap();
+    let read = file.read_with_async(|reader| {
+        let mut bytes = [0; 5];
+        reader.read_exact(&mut bytes)?;
+        Ok(bytes)
+    });
+    let write = async move { output.write_all(b"token").unwrap() };
+    let (bytes, ()) = zip(read, write).await;
+    assert_eq!(bytes.unwrap(), *b"token");
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn injected_host_filesystem_can_scope_an_existing_directory() {
+    use std::os::unix::fs::symlink;
+
+    let tmp = TempDir::new("scope_existing");
+    let outside = TempDir::new("scope_outside");
+    let files = NativeFs::for_host(tmp.path()).unwrap();
+    let subdir = tmp.path().join("credentials");
+    fs::create_dir(&subdir).unwrap();
+    let target = outside.path().join("private");
+    fs::write(&target, b"untouched").unwrap();
+    symlink(target, subdir.join("escape")).unwrap();
+
+    let scoped = files.scope_directory_async(subdir).await.unwrap();
+    assert!(scoped
+        .open_async("/escape".to_owned(), OpenMode::Read)
+        .await
+        .is_err());
+    assert!(scoped
+        .scope_directory_async(PathBuf::from("/escape"))
+        .await
+        .is_err());
 }
 
 #[cfg(unix)]

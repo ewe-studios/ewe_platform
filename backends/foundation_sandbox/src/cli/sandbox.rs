@@ -11,7 +11,7 @@
     reason = "the program entry and its helpers take ownership of the parsed arguments"
 )]
 
-use std::io::{IsTerminal as _, Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, IsTerminal as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::str::FromStr as _;
 use std::sync::Arc;
@@ -19,6 +19,8 @@ use std::sync::Arc;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use foundation_context::Ctx;
 use foundation_http::ShutdownSignal;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::OpenMode;
 use foundation_nativeapis::signal::{signal_task, SignalEvent, SignalKind};
 use futures::{FutureExt as _, StreamExt as _};
 
@@ -836,7 +838,7 @@ fn parse_slave_registration(
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     use crate::native::diagnostics::{ServerLog, ServerLogConfig};
     let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
-    let Some(files) = ctx.get::<foundation_nativeapis::native::vfs::NativeFs>() else {
+    let Some(files) = ctx.get::<NativeFs>() else {
         eprintln!("ewe_sandbox: the host filesystem is not available");
         return EXIT_FAILURE;
     };
@@ -1012,7 +1014,7 @@ async fn serve_security(
     log: &crate::native::diagnostics::ServerLog,
 ) -> Result<ServeSecurity, i32> {
     #[cfg(not(all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
-    let _ = (ctx, limits);
+    let _ = limits;
     #[cfg(feature = "deploy-cloudflare-cli")]
     let publish_identity = args.listen.is_none() || ctx.get::<NamedRoutes>().is_some();
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -1034,7 +1036,14 @@ async fn serve_security(
     let auth = if uses_tls {
         None
     } else {
-        match serve_auth(listen, args.token_file.as_deref()) {
+        match serve_auth(
+            ctx,
+            listen,
+            args.token_file.as_deref(),
+            limits.max_error_message,
+        )
+        .await
+        {
             Ok(auth) => auth,
             Err(code) => {
                 log.event(
@@ -1205,8 +1214,8 @@ async fn prepare_tls(
     let token = crate::project_deploy::tasks::read_private_token(token, maximum)
         .await
         .map_err(|_| usage("the TLS token file must be private and contain a token"))?;
-    let certificates = read_pem_file(cert, maximum, false).await?;
-    let private_key = zeroize::Zeroizing::new(read_pem_file(key, maximum, true).await?);
+    let certificates = read_pem_file(ctx, cert, maximum, false).await?;
+    let private_key = zeroize::Zeroizing::new(read_pem_file(ctx, key, maximum, true).await?);
     let identity = load_serve_identity(ctx).await?;
     let config = TlsControl::from_pem(certificates, private_key, token, identity)
         .map_err(|error| usage(&error.to_string()))?;
@@ -1300,11 +1309,13 @@ async fn invite_command(ctx: Ctx, args: InviteArgs, limits: SandboxLimits) -> i3
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-async fn read_pem_file(path: &Path, maximum: usize, private: bool) -> Result<Vec<u8>, i32> {
-    use foundation_nativeapis::native::vfs::NativeFs;
-    use foundation_nativeapis::shared::vfs::{
-        AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType,
-    };
+async fn read_pem_file(
+    ctx: &Ctx,
+    path: &Path,
+    maximum: usize,
+    private: bool,
+) -> Result<Vec<u8>, i32> {
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, VfsFileType};
 
     let invalid = || usage(&format!("cannot read the TLS file {}", path.display()));
     let parent = path
@@ -1315,7 +1326,13 @@ async fn read_pem_file(path: &Path, maximum: usize, private: bool) -> Result<Vec
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
         .ok_or_else(invalid)?;
-    let root = NativeFs::new(parent).map_err(|_| invalid())?;
+    let filesystem = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| failure(&SandboxError::HostNotConfigured.into()))?;
+    let root = filesystem
+        .scope_directory_async(parent.to_path_buf())
+        .await
+        .map_err(|_| invalid())?;
     let file = root
         .open_async(format!("/{leaf}"), OpenMode::Read)
         .await
@@ -1771,7 +1788,7 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
             Err(error) => return usage(&error.to_string()),
         };
         let (auth, helpers) =
-            match registry_auth(&args, &reference.registry, max_password_bytes).await {
+            match registry_auth(ctx, &args, &reference.registry, max_password_bytes).await {
                 Ok(auth) => auth,
                 Err(code) => return code,
             };
@@ -1855,6 +1872,7 @@ async fn import_report(
 /// names a credential helper, which this command does not run.
 #[cfg(all(unix, feature = "images"))]
 async fn registry_auth(
+    ctx: &Ctx,
     args: &ImageImportArgs,
     host: &str,
     max_password_bytes: usize,
@@ -1875,7 +1893,7 @@ async fn registry_auth(
     if args.password_stdin {
         return Err(usage("--password-stdin needs --username"));
     }
-    Ok(docker_auth(host))
+    docker_auth(ctx, host).await
 }
 
 /// The password from standard input, without its line break.
@@ -1911,14 +1929,25 @@ async fn password_from_stdin(max_bytes: usize) -> Result<Secret, i32> {
 
 /// The credentials of `host` from the Docker configuration file.
 #[cfg(all(unix, feature = "images"))]
-fn docker_auth(host: &str) -> (Option<RegistryAuth>, bool) {
+async fn docker_auth(ctx: &Ctx, host: &str) -> Result<(Option<RegistryAuth>, bool), i32> {
     let Some(path) = docker_config_path() else {
-        return (None, false);
+        return Ok((None, false));
     };
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return (None, false);
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| failure(&SandboxError::HostNotConfigured.into()))?;
+    let Ok(file) = files.open_path_async(path, OpenMode::Read).await else {
+        return Ok((None, false));
     };
-    docker_auth_from_config(&text, host)
+    let Ok(config) = file
+        .read_with_async(|input| {
+            serde_json::from_reader(BufReader::new(input)).map_err(std::io::Error::other)
+        })
+        .await
+    else {
+        return Ok((None, false));
+    };
+    Ok(docker_auth_values(&config, host))
 }
 
 /// The path of the Docker configuration file.
@@ -1965,11 +1994,16 @@ struct DockerConfigFile {
 #[cfg(all(unix, feature = "images"))]
 #[must_use]
 pub fn docker_auth_from_config(text: &str, host: &str) -> (Option<RegistryAuth>, bool) {
-    use base64::prelude::{Engine as _, BASE64_STANDARD};
-
     let Ok(config) = serde_json::from_str::<DockerConfigFile>(text) else {
         return (None, false);
     };
+    docker_auth_values(&config, host)
+}
+
+#[cfg(all(unix, feature = "images"))]
+fn docker_auth_values(config: &DockerConfigFile, host: &str) -> (Option<RegistryAuth>, bool) {
+    use base64::prelude::{Engine as _, BASE64_STANDARD};
+
     let helper_present = config.creds_store.is_some() || !config.cred_helpers.is_empty();
     let entry = docker_host_keys(host)
         .iter()
@@ -2025,7 +2059,7 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         no_cache: args.no_cache,
         ..BuildOptions::default()
     };
-    let Some(files) = ctx.get::<foundation_nativeapis::native::vfs::NativeFs>() else {
+    let Some(files) = ctx.get::<NativeFs>() else {
         return failure(&SandboxError::HostNotConfigured.into());
     };
     let text = match read_build_file(&files, &file_path, options.limits.max_file_bytes).await {
@@ -2092,11 +2126,7 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
 
 /// Reads a build file, within the configured size limit.
 #[cfg(all(unix, feature = "images"))]
-async fn read_build_file(
-    files: &foundation_nativeapis::native::vfs::NativeFs,
-    path: &Path,
-    max_bytes: u64,
-) -> Result<String, i32> {
+async fn read_build_file(files: &NativeFs, path: &Path, max_bytes: u64) -> Result<String, i32> {
     let bytes = files
         .read_file_prefix_async(path.to_path_buf(), max_bytes.saturating_add(1))
         .await
@@ -2304,12 +2334,12 @@ fn resolve_connect(args: &ConnectArgs) -> Option<String> {
         .or_else(|| std::env::var(CONNECT_ENV).ok())
 }
 
-#[cfg(feature = "deploy-cloudflare-cli")]
 async fn command_provider(
     ctx: &Ctx,
     args: &HostConnectArgs,
     limits: &SandboxLimits,
 ) -> Result<Arc<dyn SandboxProvider>, i32> {
+    #[cfg(feature = "deploy-cloudflare-cli")]
     if args.uses_named_route(ctx) {
         let client =
             crate::cli::hosts::client(ctx, limits).map_err(|error| named_failure(&error))?;
@@ -2319,16 +2349,7 @@ async fn command_provider(
             .await
             .map_err(|error| named_failure(&error));
     }
-    control_plane(ctx, &args.direct, limits)
-}
-
-#[cfg(not(feature = "deploy-cloudflare-cli"))]
-fn command_provider(
-    ctx: &Ctx,
-    args: &HostConnectArgs,
-    limits: &SandboxLimits,
-) -> std::future::Ready<Result<Arc<dyn SandboxProvider>, i32>> {
-    std::future::ready(control_plane(ctx, &args.direct, limits))
+    control_plane(ctx, &args.direct, limits).await
 }
 
 async fn select_sandbox(
@@ -2364,7 +2385,7 @@ async fn select_sandbox(
 }
 
 /// The control plane of a call: remote when `--connect` names one, else local.
-fn control_plane(
+async fn control_plane(
     ctx: &Ctx,
     args: &ConnectArgs,
     limits: &SandboxLimits,
@@ -2375,27 +2396,41 @@ fn control_plane(
     let addr = parse_connect(&value).map_err(|error| usage(&error))?;
     let mut client = SandboxRpcClient::connect(ctx.clone(), addr, limits.clone())
         .map_err(|error| failure(&error))?;
-    if let Some(token) = read_token(args.token_file.as_deref())? {
+    if let Some(token) =
+        read_token(ctx, args.token_file.as_deref(), limits.max_error_message).await?
+    {
         client = client.with_token(token);
     }
     Ok(Arc::new(client))
 }
 
 /// The bearer token: the file first, then the environment variable.
-fn read_token(path: Option<&Path>) -> Result<Option<Secret>, i32> {
-    let from_file = if let Some(path) = path {
-        let text = std::fs::read_to_string(path)
+async fn read_token(ctx: &Ctx, path: Option<&Path>, maximum: usize) -> Result<Option<Secret>, i32> {
+    if let Some(path) = path {
+        let files = ctx
+            .get::<NativeFs>()
+            .ok_or_else(|| failure(&SandboxError::HostNotConfigured.into()))?;
+        let file = files
+            .open_path_async(path.to_path_buf(), OpenMode::Read)
+            .await
             .map_err(|error| usage(&format!("the token file {}: {error}", path.display())))?;
-        let line = text.lines().next().unwrap_or("").trim();
+        let text = file
+            .read_with_async(move |input| {
+                let mut line = String::new();
+                let cap = (maximum as u64).saturating_add(1);
+                BufReader::new(input.take(cap)).read_line(&mut line)?;
+                Ok(line)
+            })
+            .await
+            .map_err(|error| usage(&format!("the token file {}: {error}", path.display())))?;
+        if text.len() > maximum {
+            return Err(usage("the token file exceeds the credential size limit"));
+        }
+        let line = text.trim();
         if line.is_empty() {
             return Err(usage("the token file is empty"));
         }
-        Some(Secret::new(line))
-    } else {
-        None
-    };
-    if from_file.is_some() {
-        return Ok(from_file);
+        return Ok(Some(Secret::new(line)));
     }
     match std::env::var(TOKEN_ENV) {
         Ok(value) if !value.trim().is_empty() => Ok(Some(Secret::new(value.trim()))),
@@ -2404,10 +2439,15 @@ fn read_token(path: Option<&Path>) -> Result<Option<Secret>, i32> {
 }
 
 /// The token of a listener: a Unix socket needs none; TCP needs one.
-fn serve_auth(listen: &ListenAddress, token_file: Option<&Path>) -> Result<Option<Secret>, i32> {
+async fn serve_auth(
+    ctx: &Ctx,
+    listen: &ListenAddress,
+    token_file: Option<&Path>,
+    maximum: usize,
+) -> Result<Option<Secret>, i32> {
     match listen {
         ListenAddress::Unix { .. } => Ok(None),
-        ListenAddress::Tcp { .. } => match read_token(token_file)? {
+        ListenAddress::Tcp { .. } => match read_token(ctx, token_file, maximum).await? {
             Some(token) => Ok(Some(token)),
             None => Err(usage(
                 "a TCP listener needs --token-file (or EWE_SANDBOX_TOKEN)",

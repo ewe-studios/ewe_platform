@@ -12,14 +12,11 @@
 use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
 
 use flate2::read::GzDecoder;
 use foundation_core::valtron::block_on_future_scoped;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::{
-    dynfs::ErasedSeekableFile, LocalSeekableFile, OpenMode, SyncFile,
-};
+use foundation_nativeapis::shared::vfs::OpenMode;
 use tar::EntryType;
 
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -155,8 +152,7 @@ pub fn unpack(
     make_directory(files, target, 0o755)?;
     let file = block_on_future_scoped(files.open_path_async(archive.to_path_buf(), OpenMode::Read))
         .map_err(|error| io_error("open", archive, &error))?;
-    let stream = ErasedSeekableFile::new(LocalSeekableFile::new(SyncFile::new(Arc::new(file))));
-    let decoder = GzDecoder::new(std::io::BufReader::new(stream));
+    let decoder = GzDecoder::new(std::io::BufReader::new(file.into_reader()));
     let mut reader = tar::Archive::new(decoder);
     let entries = reader
         .entries()

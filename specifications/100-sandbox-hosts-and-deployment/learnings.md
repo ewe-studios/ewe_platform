@@ -456,3 +456,10 @@ The workload activation receipt needs the configured activation window after the
 - Reject absolute archive paths and traversal through links made by the archive.
 - Open the final output entry without following a link. Check its type before truncation.
 - Keep filesystem writes bounded by the archive chunk limit. Preserve native path bytes.
+
+### Keep credential parsing bounded and preserve input paths
+
+- Run synchronous file parsers on the native VFS input and output pool.
+- Cap the bearer token line with the configured message limit. A pipe remains a valid input.
+- Confine explicit TLS file reads to their selected parent directory.
+- Run listener usage tests in real child processes with separate configuration roots.

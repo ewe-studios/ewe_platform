@@ -124,18 +124,25 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         token: Secret::new(required_env("CLOUDFLARE_API_TOKEN")?),
     };
     let host = SandboxHost::from_ctx(task.context()).map_err(TaskError::operation)?;
+    let files = task.require::<NativeFs>()?;
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt as _;
-        let metadata = std::fs::metadata(&token_file)
+        use foundation_nativeapis::shared::vfs::VfsFileType;
+
+        let metadata = files
+            .stat_path_async(token_file.clone())
+            .await
             .map_err(|_| input("cannot read the sandbox token file"))?;
-        if !metadata.is_file() || metadata.permissions().mode() & 0o077 != 0 {
+        if metadata.file_type != VfsFileType::Regular || metadata.permissions & 0o077 != 0 {
             return Err(input("use a private sandbox token file with mode 0600"));
         }
     }
-    let bytes = host
-        .fs
-        .read(&token_file, host.config.artifact_limits.max_error_message)
+    let bytes = files
+        .read_file_prefix_async(
+            token_file.clone(),
+            host.config.artifact_limits.max_error_message as u64,
+        )
+        .await
         .map_err(|_| input("cannot read the sandbox token file"))?;
     let sandbox_token = std::str::from_utf8(&bytes)
         .map_err(|_| input("the sandbox token file is not UTF-8"))?
@@ -146,8 +153,9 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
     if sandbox_token.is_empty() {
         return Err(input("the sandbox token file is empty"));
     }
-    let worker_main = worker_main
-        .canonicalize()
+    let worker_main = files
+        .canonicalize_path_async(worker_main)
+        .await
         .map_err(|_| input("cannot open the Worker entry module"))?;
     let env = task.require::<TaskEnv>()?;
     let result = cloudflare_on_native_host(

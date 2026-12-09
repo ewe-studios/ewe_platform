@@ -3,6 +3,7 @@
 #[test]
 fn storage_adapters_use_the_injected_filesystem() {
     let modules = [
+        ("sandbox_cli", include_str!("../../src/cli/sandbox.rs")),
         (
             "artifact_tarball",
             include_str!("../../src/native/artifacts/tarball.rs"),

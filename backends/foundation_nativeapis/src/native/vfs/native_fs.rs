@@ -286,6 +286,47 @@ impl NativeFs {
         &self.root.directory
     }
 
+    /// Restricts an existing filesystem to an existing subdirectory.
+    ///
+    /// # Errors
+    /// Returns an error when the directory is unavailable or outside the current scope.
+    pub async fn scope_directory_async(&self, path: PathBuf) -> VfsResult<Self> {
+        let root = self.root.clone();
+        let directory = self
+            .pool
+            .offload(move || {
+                let directory = root
+                    .resolve_native(&path, true)?
+                    .canonicalize()
+                    .map_err(io_err)?;
+                if !directory.is_dir() {
+                    return Err(VfsError::NotADirectory {
+                        path: path.display().to_string(),
+                    }
+                    .into());
+                }
+                if !root.host_paths && !directory.starts_with(&root.directory) {
+                    return Err(VfsError::PermissionDenied {
+                        path: path.display().to_string(),
+                    }
+                    .into());
+                }
+                Ok(directory)
+            })
+            .await?;
+        Ok(self.scoped(directory))
+    }
+
+    fn scoped(&self, directory: PathBuf) -> Self {
+        Self {
+            root: Arc::new(NativeRoot {
+                directory,
+                host_paths: false,
+            }),
+            pool: self.pool.clone(),
+        }
+    }
+
     /// Try to lock one project file for an exclusive operation.
     ///
     /// The file can be empty. Keep the returned handle open until the
@@ -387,13 +428,7 @@ impl NativeFs {
                 Ok(Some(directory))
             })
             .await?;
-        Ok(directory.map(|directory| Self {
-            root: Arc::new(NativeRoot {
-                directory,
-                host_paths: false,
-            }),
-            pool: self.pool.clone(),
-        }))
+        Ok(directory.map(|directory| self.scoped(directory)))
     }
 
     /// Opens or creates a regular file without following its final link.
@@ -517,6 +552,44 @@ impl NativeFs {
             mode,
             pool: self.pool.clone(),
         })
+    }
+
+    /// Reads entry metadata from a platform path and follows links inside the scope.
+    ///
+    /// # Errors
+    /// Returns an error if the path cannot be resolved or inspected.
+    pub async fn stat_path_async(&self, path: PathBuf) -> VfsResult<VfsMetadata> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_native(&path, true)?;
+                let metadata = std::fs::metadata(path).map_err(io_err)?;
+                Ok(fs_metadata_to_vfs(&metadata))
+            })
+            .await
+    }
+
+    /// Resolves the host path of an existing entry.
+    ///
+    /// # Errors
+    /// Returns an error if the path is unavailable or outside the current scope.
+    pub async fn canonicalize_path_async(&self, path: PathBuf) -> VfsResult<PathBuf> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let entry = root
+                    .resolve_native(&path, true)?
+                    .canonicalize()
+                    .map_err(io_err)?;
+                if !root.host_paths && !entry.starts_with(&root.directory) {
+                    return Err(VfsError::PermissionDenied {
+                        path: path.display().to_string(),
+                    }
+                    .into());
+                }
+                Ok(entry)
+            })
+            .await
     }
 
     /// Creates directories and their ancestors with the requested Unix mode.
@@ -939,6 +1012,27 @@ pub struct NativeFile {
 }
 
 impl NativeFile {
+    /// Gives synchronous parsers a streaming reader over this file.
+    #[must_use]
+    pub fn into_reader(self) -> impl std::io::Read + Send {
+        self.file
+    }
+
+    /// Runs a synchronous parser on the filesystem offload pool.
+    ///
+    /// # Errors
+    /// Returns an error if the parser fails or the pool cannot run it.
+    pub async fn read_with_async<T, F>(self, parse: F) -> VfsResult<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(&mut dyn std::io::Read) -> std::io::Result<T> + Send + 'static,
+    {
+        let mut file = self.file;
+        self.pool
+            .offload(move || parse(&mut file).map_err(io_err))
+            .await
+    }
+
     /// Locks the handle until it is dropped. Use this at a synchronous I/O boundary.
     ///
     /// # Errors

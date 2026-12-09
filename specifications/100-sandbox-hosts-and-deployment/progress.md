@@ -602,3 +602,10 @@ The public Ewe Python base remains open.
 - Linux passed 30 native VFS tests, 36 artifact tests, staged release installation, and the source boundary check.
 - Both strict Linux Clippy checks passed.
 - Cache publication and downloads still use the sandbox host filesystem interface.
+
+### Operator credential files
+
+- Read bearer tokens, explicit Transport Layer Security (TLS) files, and Docker credentials through the injected virtual filesystem (VFS).
+- Open Cloudflare token files and resolve Worker entry paths through the same context.
+- Linux passed 32 native VFS tests, 49 command tests, staged installation, and the source boundary check.
+- Linux passed strict Clippy checks and the minimal command and provider compile check.
