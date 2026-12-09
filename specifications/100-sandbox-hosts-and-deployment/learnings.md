@@ -217,3 +217,10 @@ The installer profile can run without the image store feature.
 The release image preparation method must use the same feature limits as its caller.
 The installer test sets the catalog field only when the build includes that field.
 The local installer calls a separate macOS libkrun preparation function.
+
+
+### Simulated stream keepalive
+
+The first response frame can arrive before the guard schedules its first timer.
+If both clocks move in that interval, the guard can first wait after the new time.
+The test now observes the first guard deadline with the injected timer before it advances time.

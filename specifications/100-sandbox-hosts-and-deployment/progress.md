@@ -293,3 +293,15 @@ The repair keeps the staged release image support in the image feature profile.
 
 Strict Linux Clippy and all nine focused installer tests pass.
 Hosted macOS validation remains open.
+
+
+### Cloudflare stream guard test
+
+The exact Linux Cloudflare profile found an intermittent failure in the stream guard test.
+The original test failed in two of twelve isolated runs.
+[Stream guard verification](https://github.com/ewe-studios/ewe_platform/issues/1715)
+
+Strict Linux Clippy and twenty isolated repeats pass.
+All 423 tests in the Linux Cloudflare profile pass with four test threads.
+The default run passes this regression, then stalls in separate control tests.
+[Parallel control test issue](https://github.com/ewe-studios/ewe_platform/issues/1550)
