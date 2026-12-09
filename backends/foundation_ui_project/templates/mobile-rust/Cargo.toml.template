@@ -13,7 +13,7 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 foundation_errstacks = { version = "={{ RUST_CRATES.foundation_errstacks }}" }
 foundation_ui_wire = { version = "={{ RUST_CRATES.foundation_ui_wire }}" }
 # Match the context type in the published Native UI runtime.
-foundation_context = { version = "=0.0.4" }
+foundation_context = { version = "={{ RUST_CRATES.foundation_context }}" }
 foundation_ui_native = { version = "={{ RUST_CRATES.foundation_ui_native }}" }
 foundation_ui_runtime = { version = "={{ RUST_CRATES.foundation_ui_runtime }}" }
 uniffi = { version = "=0.32.2", default-features = false }

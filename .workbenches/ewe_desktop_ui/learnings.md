@@ -153,3 +153,12 @@ A prepared reply can hide a mismatch between what the host requests and what the
 The Hello fixture now passes the actual request to the media route.
 It records the response used by the writer. The host still verifies the visible greeting.
 The Android run recorded two initial requests before one subscription. The cause remains open.
+
+## 15. Match generated mobile launchers to their runtime
+
+The generated counter registers one index action and a separate Increment action.
+The generated remote launcher defaults to the negotiated root route.
+An action-backed service can select its route and action names as launch options.
+The generated Rust counter uses the public index and interaction APIs of the candidate runtime.
+The generated read-only launchers require candidate mobile packages.
+[Mobile SDK release issue](https://github.com/ewe-studios/ewe_platform/issues/1731)

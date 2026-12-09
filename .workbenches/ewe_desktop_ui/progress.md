@@ -104,3 +104,11 @@ The Android stream case displays the update in the same window. Its request chec
 The shared fixture now selects the representation from the real request and checks the response media type.
 A separate test requests both representations and an unsupported type on the same route.
 The revised fixture host tests and the same-route test are pending.
+
+### Generate a mobile index starter
+
+The generator produces separate on-device and server-backed projects.
+The generated Rust counter builds with local workspace dependency patches.
+The first frame shows 0. The bound Increment action shows 1 with iOS and Android capabilities.
+Both remote launchers default to the negotiated root route. The Todo sample keeps its route and action options.
+Verification runs the Rust interaction with the candidate runtime. Mobile package release is tracked separately.
