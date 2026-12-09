@@ -16,7 +16,7 @@ use foundation_netio::shared::http::{SendSafeBody, SimpleIncomingRequest};
 use crate::shared::app::HttpApp;
 use crate::shared::context::Ctx;
 use crate::shared::middleware::MiddlewareResult;
-use crate::shared::router::RouteOp;
+use crate::shared::router::RouteMiss;
 use crate::shared::serve::ServeError;
 use crate::shared::serve_web::WebServe;
 use crate::shared::web_conn::{WebConn, WebConnectionResult};
@@ -159,10 +159,10 @@ impl HttpAppCfDispatch for HttpApp<Arc<dyn CfServe>> {
 
         // Dispatch to router. A matched path with no handler for the method is
         // a 405; a path that matches nothing is a 404 (spec 88 feature 02).
-        let handler = match self.router().dispatch_result(&method, &path) {
+        let handler = match self.router.lookup(&method, &path) {
             Ok(handler) => handler,
-            Err(RouteOp::MethodNotAllowed) => {
-                return cf_method_not_allowed(&self.router().allowed_methods(&path));
+            Err(RouteMiss::MethodNotAllowed(allowed)) => {
+                return cf_method_not_allowed(&allowed);
             }
             Err(_) => return cf_status_response(404, "Not Found"),
         };
@@ -243,10 +243,10 @@ impl HttpAppWebDispatch for HttpApp<Arc<dyn WebServe>> {
 
         // Dispatch to router. A matched path with no handler for the method is
         // a 405; a path that matches nothing is a 404 (spec 88 feature 02).
-        let handler = match self.router().dispatch_result(&method, &path) {
+        let handler = match self.router.lookup(&method, &path) {
             Ok(handler) => handler,
-            Err(RouteOp::MethodNotAllowed) => {
-                return web_method_not_allowed(&self.router().allowed_methods(&path));
+            Err(RouteMiss::MethodNotAllowed(allowed)) => {
+                return web_method_not_allowed(&allowed);
             }
             Err(_) => return web_status_response(404, "Not Found"),
         };

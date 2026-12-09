@@ -274,7 +274,7 @@ fn drive_connection(c: &mut ActiveConn, app: &H3App) -> Result<(), H3Error> {
                 // The proxy registers a single catch-all H3 handler
                 // (`route_any_h3`); it reads the request's own headers to
                 // route, so any (method, path) resolves it.
-                let Some(handler) = app.router().dispatch(&SimpleMethod::GET, "/") else {
+                let Some(handler) = app.router.dispatch(&SimpleMethod::GET, "/") else {
                     tracing::debug!("no h3 handler registered; rejecting the request");
                     request.reset(error_code::H3_REQUEST_REJECTED);
                     continue;

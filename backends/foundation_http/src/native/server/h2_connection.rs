@@ -487,7 +487,7 @@ impl H2ConnectionHandler {
             }
         };
 
-        let Some(handler) = self.app.router().dispatch(&header.method, &header.url.url) else {
+        let Some(handler) = self.app.router.dispatch(&header.method, &header.url.url) else {
             // No route is a complete 404 response, not a stream error.
             tracing::debug!(stream = sid, method = %header.method, path = %header.url.url, "h2: no route → 404");
             self.conn.encode_frame(
