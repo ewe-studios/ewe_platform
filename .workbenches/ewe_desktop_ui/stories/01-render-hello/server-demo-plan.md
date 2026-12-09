@@ -209,3 +209,37 @@ Have the fixture call the stub's shutdown method during scenario cleanup.
 Stop active streams and wait for the server to stop before clearing scenario history and prepared routes.
 Verify that two overlapping requests retain their own responses.
 Verify that the next scenario starts with empty history and no prepared routes.
+
+### One index action and negotiated rendering
+
+The application registers one IndexView as its default action. Its web method supplies the index content.
+Mobile and desktop use that method unless the view overrides their presentation.
+An embedded host invokes the registered action directly. A remote host requests the same rendered index route.
+The request selects the representation. The receiving platform selects the presentation.
+The framework renders the index action output as a complete browser document or an Ewe FlatBuffers frame.
+The author supplies neither separate route handlers nor separate document and frame encoders.
+
+| Index request | Expected representation |
+| --- | --- |
+| Missing Accept header | Complete Hypertext Markup Language (HTML) document |
+| Accept prefers text/html | Complete HTML document |
+| Accept prefers application/vnd.ewe.frame | One Ewe frame |
+| No supported representation is acceptable | Status 406 |
+
+Respect media ranges, quality values, and explicit exclusions. Prefer HTML when both representations have equal preference.
+Set Content-Type for the selected representation. Include Accept in Vary for cacheable responses.
+Preserve existing capability negotiation and its cache requirements. Stream subscriptions keep their existing transport formats.
+Verify mount-data and mount-stream clients send the correct headers for their payload and transport.
+
+Use All scope, Host origin, and an implemented action by default. Preserve overrides and typed actions.
+Give ordinary index views default state and input through a stable Rust interface.
+Require an action name at compilation or generate it from the implementing type. Preserve existing explicit wire names.
+Provide an awaitable rendering operation for ordinary views. Keep the existing synchronous placement helper available.
+Move any necessary lint handling into the framework. Compile the example without a per-implementation lint exception.
+Support desktop-only scope using the receiving platform during dispatch and capability checks.
+Check mobile-only actions on mobile and desktop-only actions on desktop. Retain web-only and shared action behavior.
+
+Run the same index request with absent, browser, frame, weighted, wildcard, excluded, and unsupported Accept values.
+Verify the response content and media type. Verify default and overridden platform presentations independently.
+Use the normal Hello application and generated starters. Verify embedded and remote startup through the existing host drivers.
+Run the relevant Rust, browser, and mobile checks. Publish the skill's implementation status after verification.
