@@ -154,4 +154,8 @@ Dark Tower uses an isolated host directory with the verified default kernel alre
 The managed connection returns the expected project text and rejects an incompatible Arm64 kernel before upload.
 The 28,850,034-byte guest reports Linux 6.1.155 and Alpine 3.25.0.
 Both sandboxes stop. The host list is empty and the test listener closes.
+A second native run starts with an empty default kernel cache.
+Dark Tower downloads and verifies all 44,279,576 bytes of the pinned kernel.
+The native client reports 624 download updates and a heartbeat at 199 seconds.
+Both workloads pass again with the default deadlines. The list is empty and the test listener closes.
 [Signed Apple Silicon package](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132/artifacts/16312461958)

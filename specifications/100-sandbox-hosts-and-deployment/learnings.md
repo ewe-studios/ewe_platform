@@ -526,7 +526,8 @@ The native macOS baseline at `2d10b99a0` completes the small project.
 The large guest reaches 28,850,034 packed bytes, then its preflight connection closes.
 The signed `44d2e96ee` client sends the same guest with a fresh authenticated connection.
 It confirms the repair with a physical boot, authenticated fetch, and cleanup.
-The Mac package proof uses a warm cache. The Linux container proof downloads a cold kernel.
+The first native package run uses a warm cache. The second starts without a cached default kernel.
+Both the native client and the Linux container receive progress across a cold kernel download.
 [Signed Apple Silicon package](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132/artifacts/16312461958)
 The program switch keeps a host task until it completes cleanup.
 If the caller disconnects before readiness, the task stops the candidate and restores the previous program.
