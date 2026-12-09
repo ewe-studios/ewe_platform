@@ -192,7 +192,7 @@ impl ArtifactStore {
             &self.ctx,
             self.timer()?,
             &format!("{DOWNLOAD_ROOT}/{tag}/{CATALOG_SUMS}"),
-            self.fs.create_file(path)?,
+            self.open_download_file(path).await?,
             "",
             &limits,
         )

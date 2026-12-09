@@ -96,7 +96,7 @@ fn write_member(
     limits: &ArtifactLimits,
     unpacked: &mut u64,
 ) -> SandboxResult<()> {
-    let writer = block_on_future_scoped(files.replace_path_async(dest.to_path_buf()))
+    let writer = block_on_future_scoped(files.replace_path_async(dest.to_path_buf(), 0o600))
         .map_err(|error| io_error("open member", dest, &error))?;
     let mut buffer = vec![0u8; limits.chunk_bytes];
     let mut offset = 0u64;

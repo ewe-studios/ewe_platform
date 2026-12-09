@@ -778,7 +778,6 @@ impl ImageBuilder {
             } => {
                 let context = DownloadContext {
                     ctx: &self.ctx,
-                    fs: &self.host.fs,
                     limits: &options.limits,
                 };
                 let path =

@@ -42,6 +42,111 @@ impl Drop for TempDir {
     }
 }
 
+// A canceled stage operation must remove even a directory created after cancellation.
+#[valtron_test]
+async fn canceled_staging_creation_releases_the_directory() {
+    use std::future::{poll_fn, Future as _};
+    use std::sync::mpsc;
+    use std::task::Poll;
+
+    let dir = TempDir::new("canceled-staging");
+    fs::write(dir.path().join("fence"), b"").expect("write the queue fence");
+    let files = NativeFs::with_config(
+        dir.path(),
+        NativeFsConfig::new().with_offload_threads(1),
+    )
+    .expect("open a filesystem with one worker");
+    let fence = files
+        .open_path_async(PathBuf::from("fence"), OpenMode::Read)
+        .await
+        .expect("open the queue fence");
+    let (release, wait) = mpsc::channel();
+    let mut blocked = Box::pin(fence.read_with_async(move |_| {
+        wait.recv().expect("release the queue fence");
+        Ok(())
+    }));
+    poll_fn(|ctx| {
+        assert!(blocked.as_mut().poll(ctx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+
+    let stage = PathBuf::from("stage");
+    let mut create = Box::pin(files.create_staging_directory_async(stage.clone(), 0o755));
+    poll_fn(|ctx| {
+        assert!(create.as_mut().poll(ctx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    drop(create);
+    release.send(()).expect("unblock the file worker");
+    blocked.await.expect("complete the queue fence");
+    files
+        .stat_path_async(PathBuf::from("fence"))
+        .await
+        .expect("wait for all queued work");
+    assert!(!dir.path().join(&stage).exists());
+
+    fs::create_dir(dir.path().join(&stage)).expect("make another owner's directory");
+    assert!(files.create_staging_directory_async(stage.clone(), 0o755).await.is_err());
+    assert!(dir.path().join(stage).is_dir());
+}
+
+// A queued write must retain both the open file and its staging directory.
+#[valtron_test]
+async fn canceled_staging_write_closes_the_file_before_cleanup() {
+    use std::future::{poll_fn, Future as _};
+    use std::sync::mpsc;
+    use std::task::Poll;
+
+    let dir = TempDir::new("canceled-staging-write");
+    fs::write(dir.path().join("fence"), b"").expect("write the queue fence");
+    let files = NativeFs::with_config(dir.path(), NativeFsConfig::new().with_offload_threads(1))
+        .expect("open a filesystem with one worker");
+    let path = PathBuf::from("stage");
+    let stage = files
+        .create_staging_directory_async(path.clone(), 0o755)
+        .await
+        .expect("open the staging directory");
+    let writer = files
+        .replace_staged_file_async(&stage, "download", 0o666)
+        .await
+        .expect("open a staged file");
+    let fence = files
+        .open_path_async(PathBuf::from("fence"), OpenMode::Read)
+        .await
+        .expect("open the queue fence");
+    let (release, wait) = mpsc::channel();
+    let mut blocked = Box::pin(fence.read_with_async(move |_| {
+        wait.recv().expect("release the queue fence");
+        Ok(())
+    }));
+    poll_fn(|ctx| {
+        assert!(blocked.as_mut().poll(ctx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+
+    let mut write = Box::pin(writer.write_all_at_async(vec![1], 0));
+    poll_fn(|ctx| {
+        assert!(write.as_mut().poll(ctx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    drop(write);
+    drop(writer);
+    drop(stage);
+    assert!(dir.path().join(&path).is_dir());
+
+    release.send(()).expect("unblock the file worker");
+    blocked.await.expect("complete the queue fence");
+    files
+        .stat_path_async(PathBuf::from("fence"))
+        .await
+        .expect("wait for all queued work");
+    assert!(!dir.path().join(path).exists());
+}
+
 // WHY: Credential storage must reject links and directories writable by other users.
 // WHAT: The VFS creates a private directory and rejects a link or a permissive mode.
 #[cfg(unix)]
@@ -233,7 +338,7 @@ async fn native_archive_output_cannot_replace_a_link_target() {
     fs::write(&target, b"untouched").unwrap();
     symlink(&target, tmp.path().join("tree/file")).unwrap();
     assert!(files
-        .replace_path_async(PathBuf::from("/tree/file"))
+        .replace_path_async(PathBuf::from("/tree/file"), 0o600)
         .await
         .is_err());
     assert_eq!(fs::read(target).unwrap(), b"untouched");
@@ -243,6 +348,16 @@ async fn native_archive_output_cannot_replace_a_link_target() {
         .await
         .is_err());
     assert!(!tmp.path().join("tree/rejected").exists());
+    files
+        .remove_directory_tree_async(PathBuf::from("/alias"))
+        .await
+        .unwrap();
+    assert!(fs::symlink_metadata(tmp.path().join("alias")).is_err());
+    assert!(tmp.path().join("tree/child").is_dir());
+    assert!(files
+        .remove_directory_tree_async(PathBuf::from("/"))
+        .await
+        .is_err());
 }
 
 #[valtron_test]

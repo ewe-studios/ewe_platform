@@ -70,12 +70,12 @@ mod real {
             eprintln!("skip: the test program path is not known");
             return None;
         };
-        let config = HostConfig::discover(
-            &foundation_sandbox::native::host::host_file_system()
-                .expect("open the test filesystem"),
-            |name| std::env::var(name).ok(),
-            &exe_dir,
-        );
+        let files = foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem");
+        let settings_files =
+            foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(files.clone());
+        ctx.store(files);
+        let config = HostConfig::discover(&settings_files, |name| std::env::var(name).ok(), &exe_dir);
         if config.firecracker_path.is_none() {
             eprintln!("skip: the firecracker program is not found");
             return None;
@@ -143,17 +143,10 @@ mod real {
     }
 
     /// Creates one sandbox from the image `tag`, with no Docker driver.
-    fn create_from_image(
-        ctx: &Ctx,
-        host: &SandboxHost,
-        store: &ImageStore,
-        tag: &str,
-    ) -> SandboxHandle {
-        crate::pool::block_on(
-            manager(ctx, host, store).create(SandboxSpec::new(RootFs::Image(ImageRef::Tag(
-                tag.to_string(),
-            )))),
-        )
+    fn create_from_image(manager: &SandboxManager, tag: &str) -> SandboxHandle {
+        crate::pool::block_on(manager.create(SandboxSpec::new(RootFs::Image(ImageRef::Tag(
+            tag.to_string(),
+        )))))
         .expect("the image sandbox starts")
     }
 
@@ -165,7 +158,8 @@ mod real {
         tag: &str,
         program: &[&str],
     ) -> (String, Option<i32>) {
-        let sandbox = create_from_image(ctx, host, store, tag);
+        let manager = manager(ctx, host, store);
+        let sandbox = create_from_image(&manager, tag);
         let output = crate::pool::block_on(sandbox.run(Command::new(program.iter().copied())))
             .expect("the command runs");
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -247,7 +241,8 @@ mod real {
     ) -> (String, Option<i32>) {
         use futures::StreamExt as _;
 
-        let sandbox = create_from_image(ctx, host, store, tag);
+        let manager = manager(ctx, host, store);
+        let sandbox = create_from_image(&manager, tag);
         let mut handle =
             crate::pool::block_on(sandbox.start_cmd()).expect("the start command runs");
         let mut events = handle.events();
@@ -965,12 +960,12 @@ mod krun {
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|path| path.parent().map(Path::to_path_buf))?;
-        let config = HostConfig::discover(
-            &foundation_sandbox::native::host::host_file_system()
-                .expect("open the test filesystem"),
-            |name| std::env::var(name).ok(),
-            &exe_dir,
-        );
+        let files = foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem");
+        let settings_files =
+            foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(files.clone());
+        ctx.store(files);
+        let config = HostConfig::discover(&settings_files, |name| std::env::var(name).ok(), &exe_dir);
         if !mkfs_available(&config) {
             eprintln!("skip: mkfs.ext4 is not installed");
             return None;

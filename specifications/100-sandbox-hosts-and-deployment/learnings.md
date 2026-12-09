@@ -471,3 +471,11 @@ The cold directory deployment reaches artifact preparation after the complete up
 The same deployment passes after the isolated host receives the verified default kernel entry.
 An explicit prebuilt kernel can boot from its transferred bundle.
 [Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+### Preserve staged download cleanup
+
+- Close the download file before committing or removing its staging path.
+- The creation result owns cleanup. A queued write holds that ownership until its file closes.
+- Write one network chunk at a time. Keep the existing digest and size checks before publication.
+- Publish a complete entry with one rename. Another complete entry can win the same cache location.
+- The physical image test contexts must hold the filesystem used during settings discovery.
+- Retain the test manager until each guest stops. Its drop policy stops all controlled guests.

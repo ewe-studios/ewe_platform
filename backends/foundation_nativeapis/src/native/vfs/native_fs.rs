@@ -13,7 +13,7 @@ use std::io::Seek as IoSeek;
 #[cfg(not(windows))]
 use std::io::{Read as IoRead, Write as IoWrite};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::SystemTime;
 
@@ -188,6 +188,28 @@ pub struct NativeFs {
     pool: OffloadPool,
 }
 
+/// Owns a temporary directory until the staged files are published or discarded.
+#[derive(Clone)]
+pub struct NativeStagingDirectory(Arc<StagingPath>);
+
+struct StagingPath {
+    path: PathBuf,
+    published: AtomicBool,
+}
+
+impl Drop for StagingPath {
+    fn drop(&mut self) {
+        if self.published.load(Ordering::Relaxed) {
+            return;
+        }
+        match std::fs::remove_dir_all(&self.path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => tracing::warn!(%error, path = %self.path.display(), "cannot remove staging directory"),
+        }
+    }
+}
+
 struct NativeRoot {
     directory: PathBuf,
     host_paths: bool,
@@ -347,6 +369,7 @@ impl NativeFs {
                         path,
                         mode: OpenMode::ReadWrite,
                         pool,
+                        stage: None,
                     })),
                     Err(std::fs::TryLockError::WouldBlock) => Ok(None),
                     Err(std::fs::TryLockError::Error(source)) => Err(io_err(source)),
@@ -449,6 +472,7 @@ impl NativeFs {
                     path,
                     mode: OpenMode::ReadWrite,
                     pool,
+                    stage: None,
                 })
             })
             .await
@@ -458,12 +482,18 @@ impl NativeFs {
     ///
     /// # Errors
     /// Returns an error if either path is invalid or the rename fails.
-    pub async fn rename_entry_async(&self, from: String, to: String) -> VfsResult<()> {
+    pub async fn rename_entry_async(
+        &self,
+        from: impl Into<PathBuf> + Send,
+        to: impl Into<PathBuf> + Send,
+    ) -> VfsResult<()> {
         let root = self.root.clone();
+        let from = from.into();
+        let to = to.into();
         self.pool
             .offload(move || {
-                let from = root.resolve_entry(&from)?;
-                let to = root.resolve_entry(&to)?;
+                let from = root.resolve_native(&from, false)?;
+                let to = root.resolve_native(&to, false)?;
                 std::fs::rename(from, to).map_err(io_err)
             })
             .await
@@ -486,6 +516,80 @@ impl NativeFs {
                 }
             })
             .await
+    }
+
+    /// Creates an exclusive temporary directory under an existing trusted parent.
+    /// The returned guard removes that entry when dropped, even if the caller cancels creation.
+    ///
+    /// # Errors
+    /// Returns an error if the parent is outside the scope, or if creation fails.
+    pub async fn create_staging_directory_async(
+        &self,
+        path: PathBuf,
+        mode: u32,
+    ) -> VfsResult<NativeStagingDirectory> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let directory = root.resolve_native(&path, false)?;
+                let mut builder = std::fs::DirBuilder::new();
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::DirBuilderExt as _;
+                    builder.mode(mode);
+                }
+                #[cfg(not(unix))]
+                let _ = mode;
+                builder.create(&directory).map_err(io_err)?;
+                Ok(NativeStagingDirectory(Arc::new(StagingPath {
+                    path: directory,
+                    published: AtomicBool::new(false),
+                })))
+            })
+            .await
+    }
+
+    /// Renames a complete staged directory to its final path.
+    /// # Errors
+    /// Returns an error if the final path is invalid or the rename fails.
+    pub async fn publish_staging_directory_async(
+        &self,
+        stage: &NativeStagingDirectory,
+        target: PathBuf,
+    ) -> VfsResult<()> {
+        let root = self.root.clone();
+        let stage = stage.clone();
+        self.pool
+            .offload(move || {
+                let target = root.resolve_native(&target, false)?;
+                std::fs::rename(&stage.0.path, target).map_err(io_err)?;
+                stage.0.published.store(true, Ordering::Relaxed);
+                Ok(())
+            })
+            .await
+    }
+
+    /// Removes a directory tree without following links. A missing path needs no action.
+    ///
+    /// # Errors
+    /// Returns an error for a regular file, the scoped root, or a failed removal.
+    pub async fn remove_directory_tree_async(&self, path: PathBuf) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool.offload(move || {
+            let entry = match root.resolve_native(&path, false) {
+                Ok(entry) => entry,
+                Err(error) if matches!(error.current_context(), VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound) => return Ok(()),
+                Err(error) => return Err(error),
+            };
+            if entry == root.directory || entry.parent().is_none() {
+                return Err(VfsError::PermissionDenied { path: path.display().to_string() }.into());
+            }
+            match std::fs::remove_dir_all(entry) {
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(io_err(error)),
+            }
+        }).await
     }
 
     /// Reads at most `max_bytes` from a regular file, starting at byte zero.
@@ -551,6 +655,7 @@ impl NativeFs {
             path: fs_path,
             mode,
             pool: self.pool.clone(),
+            stage: None,
         })
     }
 
@@ -644,19 +749,51 @@ impl NativeFs {
     ///
     /// # Errors
     /// Returns an error for invalid paths, links, special files, and system failures.
-    pub async fn replace_path_async(&self, path: PathBuf) -> VfsResult<NativeFile> {
+    pub async fn replace_path_async(&self, path: PathBuf, mode: u32) -> VfsResult<NativeFile> {
+        self.replace_file_async(path, mode, None).await
+    }
+
+    /// Opens one file inside the stage. In-flight operations retain its directory.
+    /// # Errors
+    /// Returns an error if the name has more than one component or the open fails.
+    pub async fn replace_staged_file_async(
+        &self,
+        stage: &NativeStagingDirectory,
+        name: &str,
+        mode: u32,
+    ) -> VfsResult<NativeFile> {
+        let mut components = Path::new(name).components();
+        if !matches!(components.next(), Some(std::path::Component::Normal(_)))
+            || components.next().is_some()
+        {
+            return Err(VfsError::InvalidPath { path: name.to_owned() }.into());
+        }
+        self.replace_file_async(stage.0.path.join(name), mode, Some(stage.clone()))
+            .await
+    }
+
+    async fn replace_file_async(
+        &self,
+        path: PathBuf,
+        mode: u32,
+        stage: Option<NativeStagingDirectory>,
+    ) -> VfsResult<NativeFile> {
         let root = self.root.clone();
         let pool = self.pool.clone();
         self.pool
             .offload(move || {
-                let path = root.resolve_native(&path, false)?;
+                let path = if stage.is_some() {
+                    path
+                } else {
+                    root.resolve_native(&path, false)?
+                };
                 let mut options = std::fs::OpenOptions::new();
                 options.write(true).create(true).truncate(false);
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::OpenOptionsExt as _;
                     options
-                        .mode(0o600)
+                        .mode(mode)
                         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
                 }
                 #[cfg(windows)]
@@ -665,6 +802,8 @@ impl NativeFs {
                     use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
                     options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
                 }
+                #[cfg(not(unix))]
+                let _ = mode;
                 let file = options.open(&path).map_err(io_err)?;
                 let metadata = file.metadata().map_err(io_err)?;
                 if !metadata.is_file() || metadata.file_type().is_symlink() {
@@ -679,6 +818,7 @@ impl NativeFs {
                     path,
                     mode: OpenMode::Write,
                     pool,
+                    stage,
                 })
             })
             .await
@@ -921,6 +1061,7 @@ fn create_host_file(
         path: fs_path.to_path_buf(),
         mode: OpenMode::ReadWrite,
         pool,
+        stage: None,
     })
 }
 
@@ -1009,9 +1150,14 @@ pub struct NativeFile {
     path: PathBuf,
     mode: OpenMode,
     pool: OffloadPool,
+    stage: Option<NativeStagingDirectory>,
 }
 
 impl NativeFile {
+    fn duplicate_for_io(&self) -> VfsResult<(std::fs::File, Option<NativeStagingDirectory>)> {
+        Ok((self.file.try_clone().map_err(io_err)?, self.stage.clone()))
+    }
+
     /// Gives synchronous parsers a streaming reader over this file.
     #[must_use]
     pub fn into_reader(self) -> impl std::io::Read + Send {
@@ -1049,13 +1195,14 @@ impl NativeFile {
         if self.mode == OpenMode::Read {
             return Err(VfsError::ReadOnly.into());
         }
-        let file = self.file.try_clone().map_err(io_err)?;
+        let io = self.duplicate_for_io()?;
         self.pool
             .offload(move || {
+                let held = io;
                 let mut remaining = data.as_slice();
                 let mut offset = offset;
                 while !remaining.is_empty() {
-                    let count = write_at_host(&file, remaining, offset)?;
+                    let count = write_at_host(&held.0, remaining, offset)?;
                     if count == 0 {
                         return Err(io_err(std::io::ErrorKind::WriteZero.into()));
                     }
@@ -1077,6 +1224,7 @@ impl std::fmt::Debug for NativeFile {
             .field("path", &self.path)
             .field("mode", &self.mode)
             .field("pool", &format_args!("threshold={}", self.pool.threshold))
+            .field("stage", &self.stage.as_ref().map(|guard| &guard.0.path))
             .finish()
     }
 }
@@ -1131,9 +1279,12 @@ impl AsyncVfsFile for NativeFile {
         if !self.pool.should_offload(len) {
             return read_at_host(&self.file, len, offset);
         }
-        let file = self.file.try_clone().map_err(io_err)?;
+        let io = self.duplicate_for_io()?;
         self.pool
-            .offload(move || read_at_host(&file, len, offset))
+            .offload(move || {
+                let held = io;
+                read_at_host(&held.0, len, offset)
+            })
             .await
     }
 
@@ -1144,9 +1295,12 @@ impl AsyncVfsFile for NativeFile {
         if !self.pool.should_offload(data.len()) {
             return write_at_host(&self.file, &data, offset);
         }
-        let file = self.file.try_clone().map_err(io_err)?;
+        let io = self.duplicate_for_io()?;
         self.pool
-            .offload(move || write_at_host(&file, &data, offset))
+            .offload(move || {
+                let held = io;
+                write_at_host(&held.0, &data, offset)
+            })
             .await
     }
 
@@ -1454,6 +1608,7 @@ impl AsyncVfsDirectory for NativeDirectory {
             path: fs_path,
             mode,
             pool: self.pool.clone(),
+            stage: None,
         })
     }
 

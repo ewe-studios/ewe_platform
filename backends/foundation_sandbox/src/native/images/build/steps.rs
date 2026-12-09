@@ -723,8 +723,6 @@ pub fn stream_factory(plan: TarPlan) -> StreamFactory {
 pub struct DownloadContext<'a> {
     /// The injected context.
     pub ctx: &'a Ctx,
-    /// The host file system.
-    pub fs: &'a Arc<dyn HostFs>,
     /// The build limits.
     pub limits: &'a BuildLimits,
 }
@@ -744,14 +742,22 @@ pub async fn download(
     url: &str,
     sha256: &str,
 ) -> SandboxResult<PathBuf> {
+    use crate::native::artifacts::{artifact_file_error, artifact_path_exists};
+
+    let files = context
+        .ctx
+        .get::<foundation_nativeapis::native::vfs::NativeFs>()
+        .ok_or(SandboxError::HostNotConfigured)?;
     let fetch_dir = cache_dir.join("fetch");
-    context.fs.create_dir_all(&fetch_dir, 0o755)?;
+    files
+        .create_directory_tree_async(fetch_dir.clone(), 0o755)
+        .await
+        .map_err(|error| artifact_file_error("make the fetch cache", &fetch_dir, error))?;
     let target = fetch_dir.join(sha256);
-    if context.fs.exists(&target) {
+    if artifact_path_exists(&files, &target).await? {
         return Ok(target);
     }
-    let temporary = fetch_dir.join(format!("{sha256}.tmp-{}", random_name(context.ctx)?));
-    let writer = context.fs.create_file(&temporary)?;
+    let staging = fetch_dir.join(format!("{sha256}.tmp-{}", random_name(context.ctx)?));
     let timer = context
         .ctx
         .require_env()
@@ -764,7 +770,16 @@ pub async fn download(
         .refuse_https_downgrade(true)
         .build();
     limits.max_download_bytes = context.limits.max_fetch_bytes;
-    let open = crate::native::artifacts::fetch::open(
+    let stage = files
+        .create_staging_directory_async(staging.clone(), 0o755)
+        .await
+        .map_err(|error| artifact_file_error("make a fetch staging directory", &staging, error))?;
+    let temporary = staging.join("download");
+    let writer = files
+        .replace_staged_file_async(&stage, "download", 0o666)
+        .await
+        .map_err(|error| artifact_file_error("open a temporary fetch file", &temporary, error))?;
+    let mut download = crate::native::artifacts::fetch::open(
         &client,
         context.ctx,
         timer,
@@ -773,34 +788,14 @@ pub async fn download(
         sha256,
         &limits,
     )
-    .await;
-    let mut download = match open {
-        Ok(download) => download,
-        Err(error) => {
-            let _ = context.fs.remove_file(&temporary);
-            return Err(error);
-        }
-    };
-    loop {
-        match download.step().await {
-            Ok(crate::native::artifacts::fetch::Step::Chunk) => {}
-            Ok(crate::native::artifacts::fetch::Step::Done) => break,
-            Err(error) => {
-                let _ = context.fs.remove_file(&temporary);
-                return Err(error);
-            }
-        }
-    }
-    // `finish` consumes the download and closes the file handle before the
-    // rename. An open handle blocks a rename on Windows.
-    if let Err(error) = download.finish() {
-        let _ = context.fs.remove_file(&temporary);
-        return Err(error);
-    }
-    if let Err(error) = context.fs.rename(&temporary, &target) {
-        let _ = context.fs.remove_file(&temporary);
-        return Err(error);
-    }
+    .await?;
+    while download.step().await? == crate::native::artifacts::fetch::Step::Chunk {}
+    // Close the downloaded file before the rename.
+    download.finish()?;
+    files
+        .rename_entry_async(temporary.clone(), target.clone())
+        .await
+        .map_err(|error| artifact_file_error("publish a fetched file", &target, error))?;
     Ok(target)
 }
 

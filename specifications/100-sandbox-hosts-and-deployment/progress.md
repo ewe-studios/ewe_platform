@@ -618,3 +618,17 @@ The public Ewe Python base remains open.
 - Open Cloudflare token files and resolve Worker entry paths through the same context.
 - Linux passed 32 native VFS tests, 49 command tests, staged installation, and the source boundary check.
 - Linux passed strict Clippy checks and the minimal command and provider compile check.
+### Artifact downloads and staged cache writes
+
+- Download and publish artifacts through the injected native virtual filesystem.
+- Linux passed 34 native filesystem tests, 35 focused artifact tests, and the staged release install.
+- Two physical Firecracker tests used a warm kernel cache. They imported an Alpine archive and built a Sandboxfile.
+- Both guests ran commands and stopped. Issue #1753 tracks the separate cold kernel startup timeout.
+- The native filesystem and operator passed strict Clippy checks. The storage source check includes the download module.
+- The remaining sandbox host file interface covers image records, kernel publication, and other host file operations.
+
+### Hosted release package verification
+
+- Run 48317555360 passed the Linux AMD64, Linux Arm64, macOS, and Windows package jobs at commit 5331251e6.
+- The workflow assembled the typed catalog and ran three installed Firecracker guests.
+- The guests printed the expected messages and kernel version 6.1.155. Publication stayed disabled.
