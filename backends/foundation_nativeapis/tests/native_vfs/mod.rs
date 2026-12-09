@@ -128,6 +128,29 @@ fn test_read_existing_file() {
     assert_eq!(data, b"hello world");
 }
 
+#[valtron_test]
+async fn native_read_file_prefix_stops_at_the_bound() {
+    let tmp = TempDir::new("bounded_prefix");
+    let native = NativeFs::for_host(tmp.path()).unwrap();
+    let path = tmp.path().join("recipe");
+    fs::write(&path, b"abcdef").unwrap();
+    assert_eq!(
+        native
+            .read_file_prefix_async(path.clone(), 3)
+            .await
+            .unwrap(),
+        b"abc"
+    );
+    assert_eq!(
+        native.read_file_prefix_async(path, 8).await.unwrap(),
+        b"abcdef"
+    );
+    assert!(native
+        .read_file_prefix_async(tmp.path().to_path_buf(), 8)
+        .await
+        .is_err());
+}
+
 // WHY: A host tool must read explicit paths outside its working directory.
 // WHAT: The host-path mode reads an absolute file and lists that file by name.
 #[valtron_test]

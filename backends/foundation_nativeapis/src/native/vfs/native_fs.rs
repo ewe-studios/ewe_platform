@@ -418,6 +418,57 @@ impl NativeFs {
             .await
     }
 
+    /// Reads at most `max_bytes` from a regular file, starting at byte zero.
+    ///
+    /// # Errors
+    /// Returns an error if the path is invalid, the entry is special, or the read fails.
+    pub async fn read_file_prefix_async(
+        &self,
+        path: PathBuf,
+        max_bytes: u64,
+    ) -> VfsResult<Vec<u8>> {
+        use std::io::Read as _;
+
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let entry = if root.host_paths {
+                    root.directory.join(&path)
+                } else {
+                    let name = path.to_str().ok_or_else(|| VfsError::InvalidPath {
+                        path: path.display().to_string(),
+                    })?;
+                    root.resolve(name)?
+                };
+                if !std::fs::metadata(&entry).map_err(io_err)?.is_file() {
+                    return Err(VfsError::NotAFile {
+                        path: path.display().to_string(),
+                    }
+                    .into());
+                }
+                let mut options = std::fs::OpenOptions::new();
+                options.read(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt as _;
+                    options.custom_flags(libc::O_NONBLOCK);
+                }
+                let file = options.open(entry).map_err(io_err)?;
+                if !file.metadata().map_err(io_err)?.is_file() {
+                    return Err(VfsError::NotAFile {
+                        path: path.display().to_string(),
+                    }
+                    .into());
+                }
+                let mut bytes = Vec::new();
+                file.take(max_bytes)
+                    .read_to_end(&mut bytes)
+                    .map_err(io_err)?;
+                Ok(bytes)
+            })
+            .await
+    }
+
     fn resolve_path(&self, vfs_path: &str) -> VfsResult<PathBuf> {
         self.root.resolve(vfs_path)
     }

@@ -498,3 +498,10 @@ The TLS and diagnostic paths will use the verified metadata operation.
 - Linux passed 25 native VFS tests, 18 serve tests, and the separate-process managed listener test.
 - Strict Clippy checks passed for the native VFS tests and all operator targets.
 - Run Windows diagnostics on the Windows host audit to verify the platform file access checks.
+
+### Bound the Sandboxfile input read
+
+- Image build opens the recipe through the injected native virtual filesystem (VFS).
+- The read uses the configured recipe limit plus one byte to detect larger input.
+- Linux passed 26 native VFS tests and the oversized-recipe command test.
+- Strict Clippy checks passed for the native VFS tests and all operator targets.

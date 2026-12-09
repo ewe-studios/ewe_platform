@@ -2023,7 +2023,10 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         no_cache: args.no_cache,
         ..BuildOptions::default()
     };
-    let text = match read_build_file(&file_path, options.limits.max_file_bytes) {
+    let Some(files) = ctx.get::<foundation_nativeapis::native::vfs::NativeFs>() else {
+        return failure(&SandboxError::HostNotConfigured.into());
+    };
+    let text = match read_build_file(&files, &file_path, options.limits.max_file_bytes).await {
         Ok(text) => text,
         Err(code) => return code,
     };
@@ -2087,22 +2090,25 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
 
 /// Reads a build file, within the configured size limit.
 #[cfg(all(unix, feature = "images"))]
-fn read_build_file(path: &Path, max_bytes: u64) -> Result<String, i32> {
-    let metadata = std::fs::metadata(path).map_err(|error| {
-        eprintln!("agent_sandbox: {}: {error}", path.display());
-        EXIT_FAILURE
-    })?;
-    if metadata.len() > max_bytes {
+async fn read_build_file(
+    files: &foundation_nativeapis::native::vfs::NativeFs,
+    path: &Path,
+    max_bytes: u64,
+) -> Result<String, i32> {
+    let bytes = files
+        .read_file_prefix_async(path.to_path_buf(), max_bytes.saturating_add(1))
+        .await
+        .map_err(|error| {
+            eprintln!("agent_sandbox: {}: {error}", path.display());
+            EXIT_FAILURE
+        })?;
+    if bytes.len() as u64 > max_bytes {
         eprintln!(
             "agent_sandbox: {} is larger than the limit {max_bytes} bytes",
             path.display()
         );
         return Err(EXIT_FAILURE);
     }
-    let bytes = std::fs::read(path).map_err(|error| {
-        eprintln!("agent_sandbox: {}: {error}", path.display());
-        EXIT_FAILURE
-    })?;
     String::from_utf8(bytes).map_err(|_| {
         eprintln!("agent_sandbox: {} is not valid UTF-8 text", path.display());
         EXIT_FAILURE

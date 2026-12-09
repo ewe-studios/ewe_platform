@@ -372,3 +372,9 @@ A final pathname must contain one native path component.
 - Unix checks ownership and mode on the opened file handle. It rejects links and special files.
 - Windows creates new files with protected owner access. The existing file keeps its access settings.
 - Keep the synchronous tracing writer at its existing input and output boundary.
+
+### Limit the bytes read from a recipe
+
+- A size check before opening the file leaves time for the file to grow.
+- Apply the size cap to the read operation. Reject a regular file that exceeds the cap.
+- Keep the native path representation so the recipe path can contain non-text bytes on Unix.

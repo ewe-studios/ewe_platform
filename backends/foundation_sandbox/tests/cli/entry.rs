@@ -25,6 +25,32 @@ fn help_lists_the_host_commands() {
     }
 }
 
+#[cfg(all(unix, feature = "images"))]
+#[test]
+fn image_build_rejects_a_recipe_larger_than_its_input_limit() {
+    let path = std::env::temp_dir().join(format!("ewe-recipe-limit-{}", std::process::id()));
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .expect("create the oversized recipe");
+    let max = foundation_sandbox::shared::limits::BuildLimits::default().max_file_bytes;
+    file.set_len(max + 1).expect("set the fixture size");
+    drop(file);
+    let output = Command::new(UNIFIED)
+        .args(["image", "build", "--file"])
+        .arg(&path)
+        .output()
+        .expect("run the image command");
+    std::fs::remove_file(&path).expect("remove the recipe fixture");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(&format!("is larger than the limit {max} bytes")),
+        "{stderr}"
+    );
+}
+
 #[test]
 fn doctor_accepts_driver_selection_and_preserves_driver_order() {
     let help = invoke(UNIFIED, &["doctor", "--help"]);
@@ -801,4 +827,96 @@ fn standalone_slave_log_level_controls_only_standard_error() {
     assert!(!default.contains("resolve listener"), "{default}");
     assert!(trace.contains("TRACE"), "{trace}");
     assert!(trace.contains("resolve listener"), "{trace}");
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn deploy_selects_client_files_without_shadowing_legacy_subcommands() {
+    use clap::Parser as _;
+    use foundation_sandbox::cli::sandbox::SandboxCli;
+
+    for args in [
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--host",
+            "tower",
+            "--name",
+            "web",
+            ".",
+        ],
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "web",
+            "./builds/web.tar.gz",
+        ],
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--host",
+            "tower",
+            "--name",
+            "web",
+            "--rootfs",
+            "./builds/guest.ext4",
+            "--kernel",
+            "./builds/vmlinux",
+        ],
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "fetch",
+            "--host",
+            "tower",
+            "--name",
+            "web",
+            "/probe",
+        ],
+        vec!["ewe_sandbox", "deploy", "fetch", "--name", "web"],
+        vec!["ewe_sandbox", "deploy", "project", "--help"],
+        vec!["ewe_sandbox", "deploy", "cloudflare", "--help"],
+    ] {
+        match SandboxCli::try_parse_from(&args) {
+            Ok(_) => assert!(!args.contains(&"--help"), "{args:?}"),
+            Err(error) if args.contains(&"--help") => {
+                assert_eq!(error.kind(), clap::error::ErrorKind::DisplayHelp, "{error}");
+            }
+            Err(error) => panic!("{args:?}: {error}"),
+        }
+    }
+
+    for args in [
+        vec!["ewe_sandbox", "deploy", "fetch", "--host", "tower"],
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "web",
+            "--rootfs",
+            "guest.ext4",
+        ],
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "web",
+            "--kernel",
+            "vmlinux",
+        ],
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "web",
+            ".",
+            "--rootfs",
+            "guest.ext4",
+            "--kernel",
+            "vmlinux",
+        ],
+    ] {
+        assert!(SandboxCli::try_parse_from(&args).is_err(), "{args:?}");
+    }
 }
