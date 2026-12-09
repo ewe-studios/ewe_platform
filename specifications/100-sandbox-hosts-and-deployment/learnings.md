@@ -357,3 +357,10 @@ The added native filesystem feature edges require three nested lock updates.
 The scoped filesystem checks containment on the parent.
 It inspects the final pathname without following a link.
 A final pathname must contain one native path component.
+
+### Managed credential directory checks
+
+- Managed credential setup previously used two filesystem adapters for one directory.
+- Opening a scoped VFS from the injected host VFS shares the existing offload pool.
+- Check the credential directory before opening a file. Check the intermediate SSL directory to reject link traversal.
+- Keep the private listener lease and diagnostic rotation in the remaining storage audit.

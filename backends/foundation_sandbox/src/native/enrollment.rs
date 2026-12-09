@@ -561,6 +561,7 @@ impl ManagedIdentity {
         let (files, identity_directory) = if let Some(root) = new_root {
             let scoped = root
                 .filesystem(ctx, true)
+                .await
                 .map_err(storage)?
                 .ok_or(EnrollmentError::Endpoint)?;
             (scoped, super::local_tls::DIRECTORY)

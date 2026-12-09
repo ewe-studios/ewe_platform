@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::host_client::{HostIdentity, NamedHostError};
 use crate::project_deploy::{RegistryError, RegistryFiles};
-use crate::shared::{host::SandboxHost, Secret};
+use crate::shared::Secret;
 
 pub(crate) const DIRECTORY: &str = "/ssl/default";
 const KEY_FILE: &str = "client.toml";
@@ -31,41 +31,32 @@ impl LocalTlsRoot {
         &self.0
     }
 
-    pub(crate) fn filesystem(
+    pub(crate) async fn filesystem(
         &self,
         ctx: &Ctx,
         create: bool,
     ) -> Result<Option<NativeFs>, NamedHostError> {
-        let host = SandboxHost::from_ctx(ctx)?;
-        if create {
-            host.fs.create_dir_all(&self.0, 0o700)?;
-            host.fs.create_dir_all(&self.0.join("ssl/default"), 0o700)?;
-        } else if !host.fs.exists(&self.0) {
+        let host = ctx
+            .get::<NativeFs>()
+            .ok_or(NamedHostError::ServicesMissing)?;
+        let path = self.0.to_str().ok_or(NamedHostError::CredentialFailure)?;
+        let Some(root) = host
+            .open_owned_directory_async(path.to_owned(), create, 0o022)
+            .await
+            .map_err(|_| NamedHostError::CredentialFailure)?
+        else {
             return Ok(None);
-        }
-        #[cfg(unix)]
+        };
+        if let Some(ssl) = root
+            .open_owned_directory_async("/ssl".to_owned(), create, 0o022)
+            .await
+            .map_err(|_| NamedHostError::CredentialFailure)?
         {
-            use std::os::unix::fs::MetadataExt as _;
-            // SAFETY: geteuid takes no arguments.
-            let uid = unsafe { libc::geteuid() };
-            let metadata = std::fs::symlink_metadata(&self.0)
+            ssl.open_owned_directory_async("/default".to_owned(), create, 0o077)
+                .await
                 .map_err(|_| NamedHostError::CredentialFailure)?;
-            if !metadata.is_dir() || metadata.uid() != uid || metadata.mode() & 0o022 != 0 {
-                return Err(NamedHostError::CredentialFailure);
-            }
-            let directory = self.0.join("ssl/default");
-            match std::fs::symlink_metadata(&directory) {
-                Ok(metadata)
-                    if metadata.is_dir()
-                        && metadata.uid() == uid
-                        && metadata.mode().trailing_zeros() >= 6 => {}
-                Err(error) if !create && error.kind() == std::io::ErrorKind::NotFound => {}
-                _ => return Err(NamedHostError::CredentialFailure),
-            }
         }
-        NativeFs::new(&self.0)
-            .map(Some)
-            .map_err(|_| NamedHostError::CredentialFailure)
+        Ok(Some(root))
     }
 }
 
@@ -130,7 +121,8 @@ async fn credential(
 pub(crate) async fn provision(ctx: &Ctx) -> Result<(), NamedHostError> {
     if let Some(root) = ctx.get::<LocalTlsRoot>() {
         let files = root
-            .filesystem(ctx, true)?
+            .filesystem(ctx, true)
+            .await?
             .ok_or(NamedHostError::CredentialFailure)?;
         credential(ctx, &RegistryFiles::new(ctx, files)).await?;
     }
@@ -150,7 +142,8 @@ impl LocalPublication {
             return Ok(None);
         };
         let filesystem = root
-            .filesystem(ctx, true)?
+            .filesystem(ctx, true)
+            .await?
             .ok_or(NamedHostError::CredentialFailure)?;
         let files = RegistryFiles::new(ctx, filesystem.clone());
         let lease = files
@@ -228,7 +221,7 @@ pub(crate) async fn discover(
     let Some(root) = ctx.get::<LocalTlsRoot>() else {
         return Ok(None);
     };
-    let Some(filesystem) = root.filesystem(ctx, false)? else {
+    let Some(filesystem) = root.filesystem(ctx, false).await? else {
         return Ok(None);
     };
     let files = RegistryFiles::new(ctx, filesystem);

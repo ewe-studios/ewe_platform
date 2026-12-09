@@ -1104,17 +1104,22 @@ fn resolve_address(host: &str, port: u16) -> SandboxResult<std::net::SocketAddr>
 /// # Errors
 /// Returns an error when the process directory or filesystem is unavailable.
 pub fn host_file_system() -> SandboxResult<DynFs> {
+    native_host_file_system().map(DynFs::from_async)
+}
+
+/// Opens the native foundation filesystem before starting host services.
+/// # Errors
+/// Returns an error when the process directory or filesystem is unavailable.
+pub fn native_host_file_system() -> SandboxResult<FoundationNativeFs> {
     let working_directory = std::env::current_dir()
         .map_err(|error| io_error("open filesystem", Path::new("."), &error))?;
-    FoundationNativeFs::for_host(working_directory)
-        .map(DynFs::from_async)
-        .map_err(|error| {
-            SandboxError::Io {
-                op: "open filesystem".to_string(),
-                message: error.to_string(),
-            }
-            .into()
-        })
+    FoundationNativeFs::for_host(working_directory).map_err(|error| {
+        SandboxError::Io {
+            op: "open filesystem".to_string(),
+            message: error.to_string(),
+        }
+        .into()
+    })
 }
 
 /// Default and effective locations for native sandbox data.

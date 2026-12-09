@@ -42,6 +42,45 @@ impl Drop for TempDir {
     }
 }
 
+// WHY: Credential storage must reject links and directories writable by other users.
+// WHAT: The VFS creates a private directory and rejects a link or a permissive mode.
+#[cfg(unix)]
+#[valtron_test]
+async fn owned_directory_preserves_scope_and_rejects_unsafe_entries() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let tmp = TempDir::new("owned_directory");
+    let host = NativeFs::for_host(tmp.path()).unwrap();
+    assert!(host
+        .open_owned_directory_async("missing".to_owned(), false, 0o077)
+        .await
+        .unwrap()
+        .is_none());
+    let scoped = host
+        .open_owned_directory_async("credentials".to_owned(), true, 0o077)
+        .await
+        .unwrap()
+        .unwrap();
+    let metadata = fs::metadata(scoped.root()).unwrap();
+    assert_eq!(metadata.permissions().mode() & 0o077, 0);
+    assert!(scoped
+        .open_owned_directory_async("/missing/child".to_owned(), false, 0o077)
+        .await
+        .unwrap()
+        .is_none());
+
+    symlink(scoped.root(), tmp.path().join("alias")).unwrap();
+    assert!(host
+        .open_owned_directory_async("alias".to_owned(), true, 0o077)
+        .await
+        .is_err());
+    fs::set_permissions(scoped.root(), fs::Permissions::from_mode(0o762)).unwrap();
+    assert!(host
+        .open_owned_directory_async("credentials".to_owned(), false, 0o077)
+        .await
+        .is_err());
+}
+
 #[test]
 fn test_read_existing_file() {
     let tmp = TempDir::new("read");

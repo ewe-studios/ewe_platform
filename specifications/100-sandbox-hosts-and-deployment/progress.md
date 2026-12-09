@@ -480,3 +480,13 @@ The native filesystem can inspect a link without reading metadata from its targe
 The rooted test rejects access through a linked parent.
 All 23 Linux native filesystem tests and strict lint pass.
 The TLS and diagnostic paths will use the verified metadata operation.
+
+### Managed credential directory storage
+
+- The operator injects the native virtual filesystem (VFS) before it opens credential paths.
+- The same VFS supplies settings discovery and scopes the managed credential directory.
+- The VFS rejects final links and preserves the Unix owner and mode checks.
+- The native VFS tests cover directory creation, missing paths, links, and unsafe modes.
+- Linux passed 24 native VFS tests and 17 serve tests with this change.
+- The Linux operator test verified managed TLS and local discovery cleanup across separate processes.
+- Strict Clippy checks passed for the native VFS tests and all operator targets.

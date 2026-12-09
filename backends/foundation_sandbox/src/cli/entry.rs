@@ -130,13 +130,15 @@ fn host_command(command: HostCommand) -> i32 {
         eprintln!("agent_sandbox: the program directory is not known");
         return 125;
     };
-    let fs = match foundation_sandbox::native::host::host_file_system() {
+    let native_fs = match foundation_sandbox::native::host::native_host_file_system() {
         Ok(fs) => fs,
         Err(error) => {
             eprintln!("agent_sandbox: {error}");
             return 125;
         }
     };
+    let fs = foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(native_fs.clone());
+    ctx.store(native_fs);
     let config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
     ctx.store(SandboxHost::native(config));
     ctx.store(fs.clone());

@@ -316,6 +316,70 @@ impl NativeFs {
             .await
     }
 
+    /// Opens a directory as a new filesystem root and shares the offload pool.
+    /// The final entry must be a directory. On Unix, the effective user must own it
+    /// and its mode must exclude every bit in `forbidden_mode`.
+    /// With `create` enabled, creates missing directories with mode 0700 on Unix.
+    ///
+    /// # Errors
+    /// Returns an error for a final link, an unsafe mode or owner, or an I/O error.
+    pub async fn open_owned_directory_async(
+        &self,
+        path: String,
+        create: bool,
+        forbidden_mode: u32,
+    ) -> VfsResult<Option<Self>> {
+        let root = self.root.clone();
+        let directory = self
+            .pool
+            .offload(move || {
+                let entry = match root.resolve_entry(&path) {
+                    Ok(entry) => entry,
+                    Err(error)
+                        if !create
+                            && matches!(error.current_context(), VfsError::Io { source }
+                                if source.kind() == std::io::ErrorKind::NotFound) =>
+                    {
+                        return Ok(None);
+                    }
+                    Err(error) => return Err(error),
+                };
+                if create {
+                    let mut builder = std::fs::DirBuilder::new();
+                    builder.recursive(true);
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::DirBuilderExt as _;
+                        builder.mode(0o700);
+                    }
+                    builder.create(&entry).map_err(io_err)?;
+                }
+                let metadata = match std::fs::symlink_metadata(&entry) {
+                    Ok(metadata) => metadata,
+                    Err(error) if !create && error.kind() == std::io::ErrorKind::NotFound => {
+                        return Ok(None);
+                    }
+                    Err(error) => return Err(io_err(error)),
+                };
+                if !metadata.is_dir() || !owned_directory_mode(&metadata, forbidden_mode) {
+                    return Err(VfsError::PermissionDenied { path }.into());
+                }
+                let directory = entry.canonicalize().map_err(io_err)?;
+                if !root.host_paths && !directory.starts_with(&root.directory) {
+                    return Err(VfsError::PermissionDenied { path }.into());
+                }
+                Ok(Some(directory))
+            })
+            .await?;
+        Ok(directory.map(|directory| Self {
+            root: Arc::new(NativeRoot {
+                directory,
+                host_paths: false,
+            }),
+            pool: self.pool.clone(),
+        }))
+    }
+
     fn resolve_path(&self, vfs_path: &str) -> VfsResult<PathBuf> {
         self.root.resolve(vfs_path)
     }
@@ -334,6 +398,20 @@ impl NativeFs {
             format!("/{s}")
         }
     }
+}
+
+#[cfg(unix)]
+fn owned_directory_mode(metadata: &std::fs::Metadata, forbidden_mode: u32) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+
+    // SAFETY: geteuid accepts no arguments.
+    let uid = unsafe { libc::geteuid() };
+    metadata.uid() == uid && metadata.mode() & forbidden_mode == 0
+}
+
+#[cfg(not(unix))]
+fn owned_directory_mode(_metadata: &std::fs::Metadata, _forbidden_mode: u32) -> bool {
+    true
 }
 
 /// Maps a VFS path to a host path under `root`.
