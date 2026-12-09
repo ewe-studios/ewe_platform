@@ -390,9 +390,20 @@ where
 {
     #[must_use]
     pub fn conn_readiness(&self) -> crate::native::connection::ConnReadiness {
+        use crate::native::connection::ConnReadiness;
         use std::os::fd::AsRawFd;
-        let fd = self.as_raw_fd();
-        crate::native::connection::ConnReadiness::Fd(fd, Some(std::sync::Arc::new(self.clone())))
+
+        let readiness = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .sock
+            .conn_readiness();
+        let tls = std::sync::Arc::new(self.clone());
+        match readiness {
+            Some(ConnReadiness::Overlay(socket)) => ConnReadiness::TlsOverlay(socket, tls),
+            _ => ConnReadiness::Fd(self.as_raw_fd(), Some(tls)),
+        }
     }
 }
 #[cfg(unix)]
@@ -908,11 +919,17 @@ fn finish_handshake(
     ctx: &Ctx,
 ) -> std::io::Result<()> {
     let readiness = stream.conn_readiness();
-    crate::native::readiness::complete_handshake_blocking(
+    crate::native::readiness::complete_handshake_with_wait(
         || stream.drive_handshake(),
-        || readiness.poll_fd(crate::native::readiness::IoInterest::Readable),
         timeout,
         ctx,
+        |deadline| {
+            readiness.wait_blocking(
+                crate::native::readiness::IoInterest::Readable,
+                deadline,
+                ctx,
+            )
+        },
     )
 }
 

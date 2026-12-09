@@ -207,7 +207,7 @@ The guest prints `dark-tower-managed-mtls` followed by one line feed.
 The upgraded client also registers with explicit server verification and a bearer token.
 Sandbox `3ab418b2bb2a` prints `dark-tower-explicit-bearer` followed by one line feed.
 Docker removes both containers. The Mac removes both test registries.
-The WireGuard route check remains open.
+The local two-peer WireGuard check passes with both saved authentication modes.
 
 ## Default storage and the Docker runtime
 
@@ -233,5 +233,6 @@ The command test accepts the new address, port, and driver flags and rejects con
 A wildcard listener with a verified advertised endpoint accepts managed enrollment and protected requests.
 A host with several available addresses requires an explicit advertised endpoint.
 
-The separate Linux WireGuard route test times out on its named lookup after the direct path closes.
+The Linux WireGuard test closes the direct connection and reopens the saved sandbox name through the tunnel.
+Both authentication modes run the expected guest command and stop that sandbox.
 [WireGuard named lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1708)

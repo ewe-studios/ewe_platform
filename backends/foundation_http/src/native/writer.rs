@@ -316,7 +316,7 @@ impl WaitSource {
                         )));
                     }
                 }
-                ConnReadiness::Overlay(_) => {
+                ConnReadiness::Overlay(_) | ConnReadiness::TlsOverlay(..) => {
                     let waker = cx.waker().clone();
                     let wake: ConnWaker = Arc::new(move || waker.wake_by_ref());
                     readiness.register_waker(interest, wake);

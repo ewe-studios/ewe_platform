@@ -166,3 +166,9 @@ Keep release instructions pinned to the installer that provides those options.
 
 A wildcard bind selects interfaces. The advertised endpoint names the server for certificate verification.
 A specific advertised endpoint lets a managed wildcard listener bind while preserving its certificate identity.
+
+## Readiness on a WireGuard route
+
+A user-space WireGuard stream has no operating-system socket descriptor.
+The transport uses the route's readiness notification for TLS reads and writes.
+The focused Linux suite passes the same saved-name operations over both authentication modes.
