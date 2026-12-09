@@ -1167,3 +1167,13 @@ Native rotation and migration tests keep their assertions in smaller helpers.
 The platform container start future is large at each call site. Box it at the start boundary.
 The browser action macro omits server bodies. Keep server-only imports inside those bodies.
 [Issue #1782](https://github.com/ewe-studios/ewe_platform/issues/1782)
+
+## Cargo Hack ends before compilation
+
+The hosted logs show signal 9 before the first compile step for each failed powerset.
+NetIO declares 32 features, Docker declares 67, and Cloudflare deployment declares 49.
+The Cloudflare deployment job already restricts Cargo to one build job.
+The logs show where each process ended. Runner memory telemetry is unavailable.
+The isolated native Cloudflare `zones` trial exposed separate unresolved generated-type imports.
+The complete native profile and the existing WebAssembly profiles remain in the plan.
+[Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781) · [Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)

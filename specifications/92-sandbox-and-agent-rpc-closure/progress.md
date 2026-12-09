@@ -1880,3 +1880,12 @@ The platform check passes with Docker and BuildKit enabled. The Cloudflare nativ
 The action-browser and Android native user interface profiles pass with warnings treated as errors.
 Hosted checks remain pending.
 [Issue #1782](https://github.com/ewe-studios/ewe_platform/issues/1782)
+
+## Keep named package profiles within runner limits
+
+The plan selects explicit profiles for NetIO, Docker, and Cloudflare deployment.
+Docker keeps separate strict checks for its API, BuildKit, and all generated endpoints.
+NetIO keeps native and QUIC checks. The WebAssembly profiles and Docker integration build stay scheduled.
+The planner selected the three named packages. All selected strict profiles pass on Linux.
+Hosted execution remains pending.
+[Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781)

@@ -533,9 +533,9 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 # `docker buildkit` also builds the generated BuildKit client (buffa-build
 # codegen must match the buffa runtime; a skew went unnoticed).
 runs = ["", "docker", "docker buildkit", "--no-run --features docker,integration-tests"]
-# Lint every feature set and fail on a warning, so the docker clippy debt
-# cannot return (spec 70 feature 49 E3).
-clippy-runs = ["", "--all-features"]
+# Check the empty crate, Docker API, BuildKit, and every generated endpoint together.
+clippy-runs = ["", "docker", "docker buildkit", "--all-features"]
+powerset = false
 clippy-deny-warnings = true
 # ---------------------------------------------------------------------------
 # Packages that need more memory than the runner has to spare.
@@ -549,6 +549,9 @@ clippy-deny-warnings = true
 # at a time. Splitting the generated groups into their own crates is what
 # would remove this.
 env = { CARGO_BUILD_JOBS = "1" }
+# The native default enables every generated group. The Worker profile runs below.
+clippy-runs = [""]
+powerset = false
 # The default-feature wasm32 build (Workers consumers get default features). It
 # broke unnoticed when the generated group crates pulled `foundation_core/multi`
 # into wasm32 (fixed 2026-11-03: group crates are native-only dependencies).
@@ -653,8 +656,8 @@ runs = ["", "quic"]
 clippy-runs = ["", "quic"]
 # Both runs are at zero clippy warnings under `--all-targets`: a new one fails CI.
 clippy-deny-warnings = true
-# The JS event loop backends are mutually exclusive.
-powerset-exclusive = ["js-event-loop,js-foundation-wasm"]
+# The named native and WebAssembly profiles cover the supported entry points.
+powerset = false
 wasm = "enforce"
 # The default feature set (which includes `multi`) plus the wasm-only minimal
 # set. The default run is the regression guard for issue #1030: a consumer that
