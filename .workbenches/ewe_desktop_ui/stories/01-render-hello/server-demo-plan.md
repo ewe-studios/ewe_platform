@@ -199,12 +199,16 @@ Verify the method, target path, and stream query parameters on those descriptors
 
 ### Scenario exchange history and shutdown
 
-Give each scenario its own list of application exchanges. Order entries by request arrival.
-Pair each received request with the response the server actually sends.
-Include prepared assets, initial views, streams, and routing errors. Keep fixture control traffic outside this list.
-Let the test inspect a snapshot while a stream remains open.
-Keep each stream update with the request that opened the stream. Capture fixture data as it passes through the server.
-Distinguish an open response, a completed response, and a failed write.
+Give each scenario an ordered list of exchanges. Create an entry when the stub receives a request.
+Pair the request descriptor with the typed response selected for that request.
+Use the same status, headers, and body for recording and serving.
+Record prepared assets, initial views, stream openings, preparation replies, and routing errors.
+Mark control requests so application assertions can filter them.
+A successful preparation records status 204. Invalid preparation records status 400.
+Record missing routes and wrong methods using the router's decisions.
+Keep the entry pending while a gate holds the response.
+Attach each published stream update to its subscription. Verify receipt separately at the client.
+Keep recording in the stub. Use the ordinary connection and response writer.
 Have the fixture call the stub's shutdown method during scenario cleanup.
 Stop active streams and wait for the server to stop before clearing scenario history and prepared routes.
 Verify that two overlapping requests retain their own responses.
@@ -254,3 +258,12 @@ An embedded producer can deliver updates to the same mount as a service producer
 Bind the producer at host startup. Keep transport selection outside the application view.
 A greeting action can receive its previous count and return the next greeting with the updated count.
 Verify equivalent content from equal state on both paths. Verify an embedded update without a network service.
+
+### Reusable server stub
+
+Expose the in-process server stub through the test support of foundation_ui_native.
+Let consuming tests prepare responses, control streams, inspect exchanges, and shut down through its handle.
+Keep Hello content, splash expectations, and scenario assertions in the Hello tests.
+Move the live preparation checks into crate integration tests with the _tests.rs file suffix.
+Keep the open subscription while testing dynamic registration. Check invalid preparation separately.
+Remove the probe traffic from the Hello scenario. Verify that Hello imports the public test support.
