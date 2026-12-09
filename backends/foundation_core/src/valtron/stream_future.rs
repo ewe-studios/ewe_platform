@@ -526,6 +526,7 @@ pub struct StreamParkingFutureStream<SI: StreamIterator> {
     /// Whether the async consumer has announced itself to the stream (see
     /// [`prime`]).
     primed: bool,
+    preserve_progress: bool,
     /// How many times a `Wait` from a driving stream is re-polled before the
     /// adapter parks. See [`DEFAULT_WAIT_REDRIVE_BUDGET`].
     wait_redrive_budget: usize,
@@ -536,8 +537,16 @@ impl<SI: StreamIterator> StreamParkingFutureStream<SI> {
         Self {
             inner: Some(iter),
             primed: false,
+            preserve_progress: false,
             wait_redrive_budget: DEFAULT_WAIT_REDRIVE_BUDGET,
         }
+    }
+
+    /// Return progress items to the caller and still park when the source is idle.
+    #[must_use]
+    pub fn with_progress(mut self) -> Self {
+        self.preserve_progress = true;
+        self
     }
 
     /// Set how many times a `Wait` from a driving stream is re-polled before
@@ -572,6 +581,9 @@ where
             match iter.next() {
                 Some(Stream::Next(v)) => return Poll::Ready(Some(Stream::Next(v))),
                 Some(Stream::Spread(items)) => return Poll::Ready(Some(Stream::Spread(items))),
+                Some(Stream::Pending(progress)) if this.preserve_progress => {
+                    return Poll::Ready(Some(Stream::Pending(progress)));
+                }
                 Some(Stream::Ignore) => {
                     if iter.drives_its_producer() {
                         // An `Ignore` from a driving stream is a control state
@@ -622,6 +634,9 @@ where
                                 Some(Stream::Next(v)) => return Poll::Ready(Some(Stream::Next(v))),
                                 Some(Stream::Spread(items)) => {
                                     return Poll::Ready(Some(Stream::Spread(items)));
+                                }
+                                Some(Stream::Pending(progress)) if this.preserve_progress => {
+                                    return Poll::Ready(Some(Stream::Pending(progress)));
                                 }
                                 Some(Stream::Ignore) => {}
                                 Some(
