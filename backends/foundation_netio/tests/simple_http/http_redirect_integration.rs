@@ -4,7 +4,8 @@
 
 use foundation_core::valtron;
 use foundation_netio::http::NativeHttpClient;
-use foundation_netio::shared::http::HttpClientError;
+use foundation_netio::shared::client::HttpClient as _;
+use foundation_netio::shared::http::{HttpClientError, SimpleHeader};
 use foundation_testing::http::HttpResponse;
 use foundation_testing::TestHttpServer;
 use serial_test::serial;
@@ -299,25 +300,29 @@ fn get_without_body_completes_successfully() {
     );
 }
 
-/// A POST with no body (Content-Length: 0 but no actual body data in the
-/// `SendSafeBody` field) must NOT trigger the Expect: 100-continue handshake
-/// probe. The body field directly tells us there's nothing to write.
+/// A bodyless POST sends zero length and skips the continue handshake.
 #[test]
 #[serial(valtron_pool)]
 fn post_with_empty_body_skips_100_continue() {
     let _pool_guard = foundation_core::valtron::initialize_pool(49, None);
-    let server = TestHttpServer::with_response(|_req| HttpResponse::ok(b"ok"));
-    let client = NativeHttpClient::from_system();
-
-    // POST with no body (explicitly None, not even Content-Length: 0) —
-    // the client must not send Expect: 100-continue.
-    let res = client
-        .post(&server.url("/test"))
-        .unwrap()
-        .build_client()
-        .unwrap()
-        .send(&call_ctx());
-    assert!(res.is_ok(), "POST without body should succeed");
+    let server = TestHttpServer::with_response(|req| {
+        let length = req.headers.get(&SimpleHeader::CONTENT_LENGTH);
+        if length.is_some_and(|values| values == &["0"])
+            && !req.headers.contains_key(&SimpleHeader::EXPECT)
+            && !req.headers.contains_key(&SimpleHeader::TRANSFER_ENCODING)
+        {
+            HttpResponse::ok(b"ok")
+        } else {
+            HttpResponse::status(411, "Length Required")
+        }
+    });
+    let request = foundation_netio::PreparedRequestBuilder::post(&server.url("/test"))
+        .expect("build empty POST")
+        .build();
+    let response = NativeHttpClient::from_system()
+        .send(request)
+        .expect("send the request");
+    assert_eq!(response.get_status().into_usize(), 200);
 }
 
 /// A POST with an actual body must still work correctly — this is the

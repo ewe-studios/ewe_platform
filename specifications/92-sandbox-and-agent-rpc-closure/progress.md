@@ -1834,3 +1834,20 @@ The old fixture takes the same lock while it formats the failed assertion.
 The corrected fixture exits with the assertion error.
 The unmodified Linux baseline passes repeated runs. The original macOS scheduling trigger remains unproven.
 [macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684) · [Closure checklist](../../.workbenches/sandbox-agent-closure/closure-checklist.md)
+
+## Google Cloud key teardown with empty request framing
+
+The exact billed fixture creates two fresh key versions, seals and opens data, and rejects the wrong key.
+Before the framing repair, Google Cloud answers both teardown requests with HTTP 411.
+An independent query confirms both versions are scheduled for destruction after targeted cleanup.
+Four preexisting keys are excluded by the inventory.
+
+The repaired client sends a zero content length with the empty teardown request.
+The billed replay passes and schedules both newly created versions itself.
+It also confirms that both versions reject later encryption.
+An independent provider query confirms both scheduled states.
+The Linux client runs inside an isolated container on the Mac.
+The wire regression returns HTTP 411 before the repair and HTTP 200 after it.
+Eleven redirect tests and nine streamed-body framing tests pass.
+[Create path issue](https://github.com/ewe-studios/ewe_platform/issues/1582)
+[Empty POST framing issue](https://github.com/ewe-studios/ewe_platform/issues/1775)

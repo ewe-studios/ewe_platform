@@ -41,7 +41,8 @@ use crate::shared::client::{redirects, ClientConfig, DnsResolver};
 use crate::shared::http::{
     ensure_chunked_transfer_encoding, BodyReadiness, Http11, Http11RequestBodyIterator,
     HttpClientError, HttpResponseReader, IncomingResponseParts, RenderHttp, RequestDescriptor,
-    SendSafeBody, SimpleHeader, SimpleHeaders, SimpleHttpBody, SimpleIncomingRequest, Status,
+    SendSafeBody, SimpleHeader, SimpleHeaders, SimpleHttpBody, SimpleIncomingRequest, SimpleMethod,
+    Status,
 };
 use foundation_context::Ctx;
 use foundation_core::io::ioutils::{ReadTimeoutOperations, SharedByteBufferStream};
@@ -700,6 +701,17 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
             )
         ) {
             ensure_chunked_transfer_encoding(&mut descriptor.headers);
+        } else if !has_body
+            && descriptor.method == SimpleMethod::POST
+            && !descriptor
+                .headers
+                .contains_key(&SimpleHeader::TRANSFER_ENCODING)
+        {
+            // A bodyless POST declares a zero length. Keep any explicit framing.
+            descriptor
+                .headers
+                .entry(SimpleHeader::CONTENT_LENGTH)
+                .or_insert_with(|| vec!["0".into()]);
         }
 
         let Ok(request_string) =

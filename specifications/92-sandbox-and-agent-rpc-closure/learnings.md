@@ -1130,3 +1130,13 @@ The fixture waits for the first event before a socket reset. The reset can disca
 The asynchronous stream follows executor waits and retry delays.
 The fixture uses an elapsed-time limit instead of a poll count.
 [macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684)
+
+## Empty request framing during Google Cloud key teardown
+
+Google Cloud requires an empty teardown request and rejects the missing length field with HTTP 411.
+The request send path declares zero length for an empty POST without transfer coding.
+The same path continues to provide chunked framing for streamed request bodies.
+The provider's create path succeeds before the teardown fails.
+The cleanup check only acts on the two successful test creates that the initial inventory excludes.
+[Google Cloud teardown method](https://docs.cloud.google.com/kms/docs/reference/rest/v1/projects.locations.keyRings.cryptoKeys.cryptoKeyVersions/destroy)
+[Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1775)
