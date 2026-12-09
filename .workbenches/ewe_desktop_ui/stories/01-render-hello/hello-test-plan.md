@@ -97,3 +97,53 @@ Use workspace dependency versions and keep the existing Rust import names.
 Build the desktop fixture from the main workspace. Remove the private companion manifest and lock file.
 Verify default and desktop builds, packaging, and the real window acceptance test.
 Use the approved [desktop design](design/desktop-plan.md) for visual verification.
+
+### Reusable native observations
+
+Provide importable macOS and iOS test support in the Swift package.
+On macOS, select a process and window, find named elements by role, read their text and bounds, and capture that window.
+On iOS, wrap the XCTest application and query stable application names.
+Extend the Android Screen interface for its selected device with named observations, window identity, and screenshot capture.
+Use the same observed window for both greetings before and after a server update.
+Keep expected names, colors, messages, and relationships in Hello.
+Verify the migrated drivers with running applications and preserve the approved presentation.
+
+### Android application startup
+
+Use the standard Android launcher registration and public Compose hosts.
+The embedded application supplies its Rust core and first Hello action to `LocalEweScreen`.
+The remote application uses `RemoteEweScreen` to load the initial view and subscribe to its stream.
+Verify both paths through their normal entry points on the visible Android emulator.
+
+### Ordinary Android entry point
+
+The owner approves the template entry point and app-specific binding.
+
+Use the Android application template's launcher manifest and thin `MainActivity`.
+Package the Hello Rust library and generate Kotlin bindings with the existing UniFFI tools.
+The library imports the shared application module and registers its existing `host:show_hello` action.
+The activity gives the public `LocalEweScreen` host the bound core factory and the initial action callback.
+The callback requests the first frame through the installed core.
+Remove the bundled view frame and the throwing frame-only core from the Android app.
+Use the existing isolated application package and selected device for acceptance.
+
+When launch supplies a service address, use the read-only `RemoteEweScreen` host.
+It must render the first service response and receive a push on the open stream.
+This branch does not initialize the embedded core or send an action.
+Preserve the current Hello theme and the approved screen layout.
+Run both Android cases with visible emulator windows and verify named observations and screenshots.
+Check that the ordinary package opens from its launcher entry without a service address.
+
+[Android application template](../../../../backends/foundation_ui_project/templates/android-app/on-device/app/src/main/kotlin/ewe/starter/MainActivity.kt) · [Android packaging template](../../../../backends/foundation_ui_project/templates/android-app/common/app/build.gradle.kts) · [Public Android host](../../../../mobile/android/README.md)
+
+### Ordinary iOS entry point
+
+Use the Todo on-device starter as the reference for Hello.
+Give LocalScreen the shared Hello Rust core and the first frame from its registered action.
+Remove the prepared view file, manual view registration, and placeholder core from the local application.
+Use ServerScreen for the remote application.
+Run `bash backends/foundation_ui_native/tests/acceptance/hello/app/ios/prepare.sh` from the worktree.
+The script builds the shared Rust binding for the simulator and generates its Swift interfaces.
+It stores the simulator framework and Swift binding in `.artefacts/hello/ios-application/`.
+Set `EWE_HELLO_IOS_ARTIFACTS` to use a different prepared directory.
+Launch both cases on the visible simulator and inspect the greetings through accessibility.
