@@ -313,7 +313,7 @@ guest-services = ["slave"]
 # The separately packaged Linux guest command.
 slave-cli = ["guest-services", "dep:clap"]
 # The simulation helpers (feature 02).
-testing = []
+testing = ["control"]
 # Opt-in for the Cloudflare end-to-end tests that keep two containers in one
 # Worker. Issue #1221 tracks them, and the default end-to-end run skips them so
 # that the local `sandbox-cloudflare` job stays clean. It affects only the

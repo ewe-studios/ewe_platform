@@ -1813,3 +1813,11 @@ On macOS, both packages pass their all-target checks and the four manifest tests
 The wire fixtures pass their serial rerun and two default reruns.
 One default run can stall after the reconnect test fails.
 [macOS fixture follow-up](https://github.com/ewe-studios/ewe_platform/issues/1684).
+## Sandbox package lint checks
+
+The patch addresses the five source lint diagnostics from pull request #1617 at `df0b7ff05`.
+Verification remains pending for the seven named Linux lint profiles and the related kernel, installer, network, and libkrun tests.
+The testing feature now enables control. The test run with default features off remains pending.
+[Testing feature fix](https://github.com/ewe-studios/ewe_platform/issues/1696).
+The separate feature combination check remains open after the Linux runner ends it with signal 9.
+[Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Source lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination follow-up](https://github.com/ewe-studios/ewe_platform/issues/1561).
