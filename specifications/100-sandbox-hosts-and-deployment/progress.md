@@ -856,3 +856,10 @@ A real guest reached a local service through the Firecracker network on Tower.
 All four release archives, the release catalog, and installed Firecracker boot passed at 2b5949a49.
 Six strict Linux profiles and the image list test passed after the audit repair. Seven Docker and four nested driver tests passed on Tower.
 The new hosted audit and sandbox end-to-end jobs must verify the updated source.
+
+## Saved WireGuard peers
+
+Four native peer tests pass on Linux.
+Existing peer keys reconnect after the host and client restart.
+A removed device cannot establish a new tunnel connection.
+The sandbox command and physical Mac acceptance are separate.

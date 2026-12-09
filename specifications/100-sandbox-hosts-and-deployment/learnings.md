@@ -659,3 +659,10 @@ Tests verified the final snapshot, rejected a link at the log path, and preserve
 Image listing, Docker, and nested driver tests need the same injected filesystem as the operator.
 The provider wait can report a typed input/output (I/O) error before the slave becomes ready.
 TLS file and parser failures report a fixed usage message. It omits credential paths and contents.
+
+## WireGuard invitation and device state
+
+The invitation admits a device once. The running host then uses its saved peer keys.
+Replace the authorized peer set without changing any bootstrap seed.
+Check the packet source and destination against the peer addresses in this mode.
+The device can use a new User Datagram Protocol (UDP) port after it restarts.
