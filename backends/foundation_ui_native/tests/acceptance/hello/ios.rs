@@ -93,10 +93,6 @@ fn prepare_application(workspace: &Path, root: &Path) {
             workspace.join("desktop/macos/Sources"),
             package.join("desktop/macos/Sources"),
         ),
-        (
-            artifacts.join("EweCoreFFI.xcframework"),
-            package.join(".build-inputs/EweCoreFFI.xcframework"),
-        ),
     ] {
         let status = Command::new("/usr/bin/ditto")
             .arg(source)
@@ -105,6 +101,20 @@ fn prepare_application(workspace: &Path, root: &Path) {
             .expect("stage the iOS package contents");
         assert!(status.success(), "stage the iOS package contents: {status}");
     }
+    let framework = artifacts
+        .join("EweCoreFFI.xcframework")
+        .canonicalize()
+        .expect("prepare the simulator framework with app/ios/prepare.sh");
+    let status = Command::new("/bin/ln")
+        .arg("-s")
+        .arg(framework)
+        .arg(package.join(".build-inputs/EweCoreFFI.xcframework"))
+        .status()
+        .expect("link the prepared simulator framework");
+    assert!(
+        status.success(),
+        "link the prepared simulator framework: {status}"
+    );
     fs::write(
         root.join("theme.json"),
         super::shared::hello_theme().native_manifest(),

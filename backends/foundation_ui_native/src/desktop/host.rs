@@ -3,14 +3,14 @@
 use std::{cell::Cell, collections::BTreeMap, future::Future, rc::Rc, sync::Arc};
 
 use super::{
-    stream::stream_error, style, DesktopError, DesktopNode, DesktopStreams, DesktopUpdate,
-    DesktopView,
+    stream::stream_error, style, verify_reply_frame, DesktopError, DesktopNode, DesktopStreams,
+    DesktopUpdate, DesktopView,
 };
 use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
 use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeUtilities;
-use foundation_ui_wire::{Axis, NodeKind, OwnedFrame, WireLimits};
+use foundation_ui_wire::{Axis, NodeKind, OwnedFrame, Platform, WireLimits};
 use futures_util::StreamExt as _;
 use gpui::{
     div, img, relative, AnyElement, AppContext as _, Context, Entity, Image, ImageFormat,
@@ -62,6 +62,33 @@ pub fn run_action(
 ) -> Result<(), DesktopError> {
     run_window(options, theme, launch, async move {
         let view = DesktopView::from_action(&core, reference).await?;
+        Ok(Content {
+            view,
+            core: Some(core),
+            remote: BTreeMap::new(),
+            streams: None,
+        })
+    })
+}
+
+/// Open the registered index action in a desktop window.
+///
+/// Call this entry point on the main thread.
+/// # Errors
+/// Returns an index action, frame, or window error.
+pub fn run_index<V: foundation_ui_runtime::view::RenderPlatform<State = (), Input = String>>(
+    core: Arc<NativeCore>,
+    options: WindowOptions,
+    theme: GeneratedTheme,
+    launch: LaunchAssets,
+) -> Result<(), DesktopError> {
+    run_window(options, theme, launch, async move {
+        if core.platform() != Platform::Desktop {
+            return Err(DesktopError::WrongPlatform);
+        }
+        let bytes = core.open_index::<V>().await.map_err(DesktopError::Action)?;
+        let frame = verify_reply_frame(bytes, core.limits())?;
+        let view = DesktopView::from_frame(&frame, core.limits())?;
         Ok(Content {
             view,
             core: Some(core),

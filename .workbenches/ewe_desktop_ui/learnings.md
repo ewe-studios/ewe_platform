@@ -148,3 +148,8 @@ The app can derive typed input and state from a request.
 `MediaHtmlRoute` accepts a request-aware renderer and receives its view.
 A browser shell wraps the Hypertext Markup Language (HTML) output.
 The native frame uses the same original view.
+
+A prepared reply can hide a mismatch between what the host requests and what the route sends.
+The Hello fixture now passes the actual request to the media route.
+It records the response used by the writer. The host still verifies the visible greeting.
+The Android run recorded two initial requests before one subscription. The cause remains open.

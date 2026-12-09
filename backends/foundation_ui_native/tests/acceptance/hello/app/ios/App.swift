@@ -23,7 +23,7 @@ struct FrameHost: App {
   var body: some Scene {
     WindowGroup {
       if let endpoint {
-        ServerScreen(readOnlyAt: endpoint, initial: "initial", theme: theme)
+        ServerScreen(readOnlyAt: endpoint, initial: "/", theme: theme)
       } else {
         LocalScreen(theme: theme) { store in
           let core = createHelloCore(platform: .ios)

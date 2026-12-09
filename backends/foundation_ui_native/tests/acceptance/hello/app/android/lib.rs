@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use foundation_ui_native::{CoreError, EventInput, NativeCore, NativePlatform};
+use foundation_ui_native::{CoreError, NativeCore, NativePlatform};
 
 #[path = "../application.rs"]
 #[allow(
@@ -18,7 +18,7 @@ uniffi::setup_scaffolding!();
 #[must_use]
 #[uniffi::export]
 pub fn create_hello_core(platform: NativePlatform) -> Arc<NativeCore> {
-    let (context, actions) = application::embedded_action();
+    let (context, actions) = application::action_registry("hello");
     NativeCore::builder(platform, context, actions).build()
 }
 
@@ -28,9 +28,5 @@ pub fn create_hello_core(platform: NativePlatform) -> Arc<NativeCore> {
 /// Returns an error if the action fails or does not return a view.
 #[uniffi::export]
 pub async fn initial_hello_frame(core: Arc<NativeCore>) -> Result<Vec<u8>, CoreError> {
-    core.trigger("host:show_hello".into(), EventInput::receiving_view())
-        .await?
-        .ok_or_else(|| CoreError::Write {
-            detail: "The Hello action returned no initial view.".into(),
-        })
+    core.open_index::<application::IndexView>().await
 }

@@ -20,3 +20,7 @@ mod storage;
 #[cfg(feature = "hello-server")]
 #[path = "acceptance/hello/infra/stubs/server_stub_tests.rs"]
 mod server_stub_tests;
+
+#[cfg(feature = "hello-server")]
+#[path = "acceptance/hello/media_route_tests.rs"]
+mod hello_media_route_tests;

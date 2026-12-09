@@ -97,3 +97,10 @@ The HTTP test placement check and targeted Rust formatting pass.
 The first strict Clippy check compiles the route and finds five test style issues.
 The fixes are in place. The HTTP suite and Clippy retry wait for the shared build lock.
 The shared Hello suite provides separate host verification.
+
+The runtime integration tests pass five checks. Strict runtime Clippy passes.
+The earlier negotiated Hello build passes both browser cases and the iOS and desktop stream cases.
+The Android stream case displays the update in the same window. Its request check finds two initial requests.
+The shared fixture now selects the representation from the real request and checks the response media type.
+A separate test requests both representations and an unsupported type on the same route.
+The revised fixture host tests and the same-route test are pending.

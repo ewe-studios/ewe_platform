@@ -22,7 +22,7 @@ app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
 desktop = ["dep:gpui", "dep:gpui_platform", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "foundation_resources/desktop-launch"]
 desktop-test = ["desktop-hello", "tasks"]
-hello-server = ["dep:foundation_core", "dep:foundation_errstacks", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
+hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_errstacks", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 foundation_core = { workspace = true, optional = true }

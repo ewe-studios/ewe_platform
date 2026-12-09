@@ -10,7 +10,7 @@ mod view;
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use host::{
-    point, px, run_action, run_combined_action, run_frame, run_remote_action,
+    point, px, run_action, run_combined_action, run_frame, run_index, run_remote_action,
     run_remote_action_with_streams, run_remote_view, size, Bounds, GeneratedTheme, LaunchAssets,
     RemoteRegion, TitlebarOptions, WindowBounds, WindowOptions,
 };
@@ -19,7 +19,7 @@ pub use host::{
 pub use stream::DesktopStreams;
 
 use derive_more::{Display, Error};
-use foundation_ui_wire::{OwnedFrame, Platform};
+use foundation_ui_wire::{OwnedFrame, Platform, WireLimits};
 
 use crate::{CoreError, EventInput, NativeCore};
 use view::DesktopUpdate;
@@ -97,7 +97,11 @@ async fn reply(
         .await
         .map_err(DesktopError::Action)?
         .ok_or(DesktopError::MissingFrame)?;
-    OwnedFrame::new(bytes, core.limits()).map_err(|error| DesktopError::Frame {
+    verify_reply_frame(bytes, core.limits())
+}
+
+fn verify_reply_frame(bytes: Vec<u8>, limits: &WireLimits) -> Result<OwnedFrame, DesktopError> {
+    OwnedFrame::new(bytes, limits).map_err(|error| DesktopError::Frame {
         detail: error.to_string(),
     })
 }

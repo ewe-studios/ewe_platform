@@ -8,7 +8,7 @@ mod application;
 #[foundation_core::valtron::valtron(seed = 0)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use foundation_ui_native::desktop::{
-        point, px, run_action, run_remote_view, size, Bounds, DesktopStreams, LaunchAssets,
+        point, px, run_index, run_remote_view, size, Bounds, DesktopStreams, LaunchAssets,
         TitlebarOptions, WindowBounds, WindowOptions,
     };
     use foundation_ui_native::{NativeCore, NativePlatform};
@@ -47,11 +47,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             foundation_netio::default_http_client(),
             WireLimits::default(),
         )?;
-        run_remote_view("/initial", streams, options, theme, launch)?;
+        run_remote_view("/", streams, options, theme, launch)?;
     } else {
-        let (ctx, actions) = application::embedded_action();
+        let (ctx, actions) = application::action_registry("hello");
         let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
-        run_action(core, "host:show_hello".into(), options, theme, launch)?;
+        run_index::<application::IndexView>(core, options, theme, launch)?;
     }
     Ok(())
 }

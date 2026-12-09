@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
                         theme = theme,
                     )
                 } else {
-                    RemoteEweScreen(endpoint, "initial", modifier = Modifier.fillMaxSize(), theme = theme)
+                    RemoteEweScreen(endpoint, "/", modifier = Modifier.fillMaxSize(), theme = theme)
                 }
             }
         }

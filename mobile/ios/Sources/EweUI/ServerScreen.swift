@@ -159,7 +159,8 @@
         let core: any ActionCore
         let request: URLRequest
         let socket: SocketActionConnection?
-        let initialURL = base.appending(path: initial)
+        let absolutePath = initial.hasPrefix("/") ? URL(string: initial, relativeTo: base)?.absoluteURL : nil
+        let initialURL = absolutePath ?? base.appending(path: initial)
         if let prepare {
           let endpoint = base.appending(path: "action")
           let transport = URLActionTransport(maxFrameBytes: store.maxFrameBytes, session: session) {

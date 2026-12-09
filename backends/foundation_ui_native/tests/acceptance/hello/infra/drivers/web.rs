@@ -1,7 +1,7 @@
 //! Observe the shared view through the production runtime in Chromium.
 
 use super::server_stub::{Stub, APP_ASSET_PREFIX};
-use super::shared::application::{document, OpenHello};
+use super::shared::{application::IndexView, register_index};
 use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
@@ -22,20 +22,15 @@ impl HelloProtocol for BrowserHelloDriver {
     async fn open_and_observe(&mut self, frames: &[u8]) -> HelloObservation {
         let browser = self.browser.take().expect("open this fixture once").await;
         let _ = frames;
-        let server = blocking::unblock(|| Stub::start(Ctx::host(), None)).await;
-        let view = document(OpenHello { server: None }.view(), APP_ASSET_PREFIX);
-        server.register_view("/", false, move || {
-            foundation_ui_http::Response::html(view.clone())
-        });
+        let ctx = Ctx::host();
+        let stub_ctx = ctx.clone();
+        let mut server = blocking::unblock(move || Stub::start(stub_ctx, None)).await;
+        register_index(&server, IndexView::new("hello"), false);
         register_assets(&server).await;
         let endpoint = server.endpoint().to_owned();
-        blocking::unblock(move || {
-            let observation = observe_local(&browser, &endpoint);
-            drop(browser);
-            drop(server);
-            observation
-        })
-        .await
+        let observation = blocking::unblock(move || observe_local(&browser, &endpoint)).await;
+        server.shutdown().await;
+        observation
     }
 }
 

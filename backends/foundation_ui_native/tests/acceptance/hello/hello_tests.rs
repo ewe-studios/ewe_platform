@@ -22,9 +22,9 @@ use protocol::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObser
 use shared::hello_theme;
 
 use ewe_specs::{scenario, specification, Fixture};
-use foundation_netio::shared::http::{RequestDescriptor, SimpleMethod};
+use foundation_netio::shared::http::{RequestDescriptor, SimpleHeader, SimpleMethod};
 use foundation_ui_native::NativePlatform;
-use foundation_ui_wire::{read_frame, PlacementKind, WireLimits};
+use foundation_ui_wire::{read_frame, PlacementKind, Platform, PropId, WireLimits};
 use shared::HelloSurface;
 
 trait RendererHost {
@@ -64,13 +64,17 @@ impl<'a, D: HelloProtocol + RendererHost> HelloDsl<'a, D> {
 
     async fn given_i_define_one_view_that_says(&mut self, text: &str) {
         self.prepare_shared_view().await;
-        assert_eq!(self.shared_text(), text);
+        assert_eq!(self.named_text("local-hello"), text);
+        assert_eq!(self.named_text("shared-hello"), text);
     }
 
     async fn given_i_use_the_same_view_as_my_desktop_application(&mut self) {
         self.prepare_shared_view().await;
         if !self.frames.is_empty() {
-            assert_ne!(self.shared_text(), "");
+            assert_eq!(
+                self.named_text("local-hello"),
+                self.named_text("shared-hello")
+            );
         }
     }
 
@@ -80,23 +84,37 @@ impl<'a, D: HelloProtocol + RendererHost> HelloDsl<'a, D> {
         }
     }
 
-    fn shared_text(&self) -> &str {
+    fn named_text(&self, name: &str) -> &str {
         let frame = read_frame(&self.frames, &WireLimits::default())
             .expect("the shared view produces a valid Foundation frame");
         let placements = frame
             .kind_as_frame_message()
             .and_then(|message| message.messages())
             .expect("the shared view produces a frame message");
-        let mut text = placements
-            .iter()
-            .filter_map(|message| message.operation()?.ui_as_place())
-            .filter(|place| place.kind() == PlacementKind::FullView)
-            .filter_map(|place| place.operations())
-            .flat_map(|operations| operations.iter())
-            .filter_map(|operation| operation.ui_as_set_text()?.text());
-        let value = text.next().expect("the shared full view sets text");
-        assert!(text.next().is_none(), "the shared view sets one text value");
-        value
+        let operations = || {
+            placements
+                .iter()
+                .filter_map(|message| message.operation()?.ui_as_place())
+                .filter(|place| place.kind() == PlacementKind::FullView)
+                .filter_map(|place| place.operations())
+                .flat_map(|operations| operations.iter())
+        };
+        let mut matches = operations().filter_map(|operation| {
+            let id = operation.ui_as_set_prop()?;
+            (id.prop() == PropId::ID && id.value_as_text()?.v()? == name).then_some(id.node_id())
+        });
+        let node = matches
+            .next()
+            .expect("the shared view has the named element");
+        assert!(
+            matches.next().is_none(),
+            "the shared view has one element named {name}"
+        );
+        operations()
+            .filter_map(|operation| operation.ui_as_set_text())
+            .find(|text| text.node_id() == node)
+            .and_then(|text| text.text())
+            .expect("the named element has text")
     }
 
     async fn when_i_open_it_on_desktop(&mut self) {
@@ -228,7 +246,7 @@ shared_hello_tests!(android, AndroidHelloFixture);
 desktop_hello_tests!(desktop, DesktopHelloFixture);
 
 trait RemoteHost: Default + RemoteHelloProtocol {
-    const INITIAL_ENDPOINT: &'static str = "/initial";
+    const NATIVE_PLATFORM: Option<Platform>;
     const HOLD_INITIAL: bool = false;
 
     fn driver(_server: &server_stub::Stub) -> Self {
@@ -237,13 +255,18 @@ trait RemoteHost: Default + RemoteHelloProtocol {
 }
 
 impl RemoteHost for web_driver::RemoteBrowserDriver {
-    const INITIAL_ENDPOINT: &'static str = "/";
+    const NATIVE_PLATFORM: Option<Platform> = None;
 }
 
-impl RemoteHost for ios_driver::RemoteIosDriver {}
-impl RemoteHost for android_driver::RemoteAndroidDriver {}
+impl RemoteHost for ios_driver::RemoteIosDriver {
+    const NATIVE_PLATFORM: Option<Platform> = Some(Platform::Ios);
+}
+impl RemoteHost for android_driver::RemoteAndroidDriver {
+    const NATIVE_PLATFORM: Option<Platform> = Some(Platform::Android);
+}
 
 impl RemoteHost for desktop_driver::RemoteDesktopDriver {
+    const NATIVE_PLATFORM: Option<Platform> = Some(Platform::Desktop);
     const HOLD_INITIAL: bool = true;
 
     #[cfg(target_os = "macos")]
@@ -293,10 +316,7 @@ struct RemoteHelloDsl<'a, D> {
     initial: Option<RemoteObservation>,
     updated: Option<RemoteObservation>,
     requests_before_update: Vec<RequestDescriptor>,
-    update: Option<(
-        foundation_wasm_ui::server::LiveTx,
-        Vec<foundation_ui_wire::MessageT>,
-    )>,
+    update: Option<Vec<foundation_ui_wire::MessageT>>,
 }
 
 impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
@@ -316,27 +336,20 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
         initial: &str,
         update: &str,
     ) {
-        use shared::application::{document, greeting_update, OpenHello, LIVE_ROUTE, STREAM_ID};
+        use shared::application::{greeting_update, IndexView, LIVE_ROUTE, STREAM_ID};
 
         let ctx = foundation_context::Ctx::host();
         ctx.store(foundation_ui_runtime::view::ViewIds::range(1, u32::MAX));
-        let initial_view = OpenHello {
-            server: Some((initial, "alternate-greeting-card")),
-        }
-        .view();
-        let document = document(initial_view.clone(), server_stub::APP_ASSET_PREFIX);
+        let index = IndexView::new(initial);
         let update = greeting_update(&ctx, update).expect("prepare the application update");
-        let server =
-            blocking::unblock(move || server_stub::Stub::start(ctx, Some((STREAM_ID, LIVE_ROUTE))))
-                .await;
-        server.register_view("/", false, move || {
-            foundation_ui_http::Response::html(document.clone())
-        });
-        server.register_view("/initial", D::HOLD_INITIAL, move || {
-            foundation_ui_http::Response::frame(initial_view.clone())
-        });
+        let stub_ctx = ctx.clone();
+        let server = blocking::unblock(move || {
+            server_stub::Stub::start(stub_ctx, Some((STREAM_ID, LIVE_ROUTE)))
+        })
+        .await;
+        shared::register_index(&server, index, D::HOLD_INITIAL);
         web_driver::register_assets(&server).await;
-        self.update = Some((server.publisher(), update));
+        self.update = Some(update);
         *self.driver = D::driver(&server);
         *self.server = Some(server);
     }
@@ -360,16 +373,16 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
             .wait_for_subscription(std::time::Duration::from_secs(10))
             .await;
         self.requests_before_update = server.requests();
-        let (publisher, messages) = self.update.take().expect("prepare the application update");
-        publisher
-            .push_messages(messages)
+        let messages = self.update.take().expect("prepare the application update");
+        server
+            .publish(messages)
             .expect("publish the prepared view change");
         self.updated = Some(self.driver.observe_update().await);
         self.driver.finish().await;
     }
 
     async fn then_i_see_the_updated_server_greeting_below_the_same_local_greeting(
-        &self,
+        &mut self,
         local: &str,
         text: &str,
     ) {
@@ -381,7 +394,8 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
         assert!(updated.local_top < updated.server_top);
         assert_eq!(updated.session, initial.session);
 
-        let requests = self.server.as_ref().expect("start the server").requests();
+        let server = self.server.as_ref().expect("start the server");
+        let requests = server.requests();
         let before: Vec<_> = self
             .requests_before_update
             .iter()
@@ -392,25 +406,91 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
             .map(|request| (&request.method, request.request_url.url.as_str()))
             .collect();
         assert_eq!(after, before, "the update needs no additional request");
-        let routes: Vec<_> = requests
+        let view_requests: Vec<_> = requests
+            .iter()
+            .filter(|request| {
+                matches!(
+                    request.request_url.path(),
+                    "/" | shared::application::LIVE_ROUTE
+                )
+            })
+            .collect();
+        let routes: Vec<_> = view_requests
             .iter()
             .map(|request| (&request.method, request.request_url.path()))
+            .collect();
+        let negotiation: Vec<_> = view_requests
+            .iter()
+            .map(|request| {
+                (
+                    request.headers.get(&SimpleHeader::ACCEPT),
+                    request
+                        .headers
+                        .contains_key(&SimpleHeader::custom("x-ewe-hello")),
+                )
+            })
             .collect();
         assert_eq!(
             routes,
             [
-                (&SimpleMethod::GET, D::INITIAL_ENDPOINT),
+                (&SimpleMethod::GET, "/"),
                 (&SimpleMethod::GET, shared::application::LIVE_ROUTE),
             ],
-            "request the initial view once and open one subscription",
+            "request the initial view once and open one subscription: Accept and capability presence {negotiation:?}",
         );
-        if D::INITIAL_ENDPOINT == "/initial" {
-            let query = requests[1].request_uri.query_params();
+        let exchanges = server.exchanges();
+        let initial_exchange = exchanges
+            .iter()
+            .find(|entry| !entry.control && entry.request.request_url.path() == "/")
+            .expect("record the actual initial exchange");
+        let server_stub::Selection::Response(response) = initial_exchange.selection() else {
+            panic!("record the negotiated response before sending it");
+        };
+        assert_eq!(response.get_status().into_usize(), 200);
+        let expected_type = if D::NATIVE_PLATFORM.is_some() {
+            "application/vnd.ewe.frame"
+        } else {
+            "text/html; charset=utf-8"
+        };
+        assert_eq!(
+            response.get_headers_ref().get(&SimpleHeader::CONTENT_TYPE),
+            Some(&vec![expected_type.to_owned()]),
+            "send the representation accepted by the host",
+        );
+        if D::NATIVE_PLATFORM.is_some() {
+            assert_eq!(
+                view_requests[0]
+                    .headers
+                    .get(&SimpleHeader::ACCEPT)
+                    .map(Vec::as_slice),
+                Some(&["application/vnd.ewe.frame".to_owned()][..]),
+                "request the native representation explicitly",
+            );
+            assert!(view_requests[0]
+                .headers
+                .contains_key(&SimpleHeader::custom("x-ewe-hello")));
+            assert!(view_requests[1]
+                .headers
+                .contains_key(&SimpleHeader::custom("x-ewe-hello")));
+            let query = view_requests[1].request_uri.query_params();
             let stream = shared::application::STREAM_ID.to_string();
             assert_eq!(query.get("stream_id"), Some(stream.as_str()));
             assert_eq!(query.get("resume_from"), Some("0"));
         }
+        assert_eq!(
+            view_requests[1]
+                .headers
+                .get(&SimpleHeader::ACCEPT)
+                .map(Vec::as_slice),
+            Some(&["text/event-stream".to_owned()][..]),
+            "request the live stream representation",
+        );
         println!("Hello stream requests: {routes:?}");
+        self.server
+            .as_mut()
+            .expect("start the server")
+            .shutdown()
+            .await;
     }
 }
 
