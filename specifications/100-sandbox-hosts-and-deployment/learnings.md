@@ -144,7 +144,9 @@ The issuer now reads the identity while the server retains its database connecti
 The Linux check issues an invitation while the listener runs and verifies enrollment with a fresh client.
 
 Strict OpenSSL verification rejects the original generated leaf certificate because it lacks the issuer key identifier.
-The same root passes strict self-signature verification. [Certificate issue](https://github.com/ewe-studios/ewe_platform/issues/1705)
+The same root passes strict self-signature verification.
+The replacement adds the issuer key identifier for new leaf certificates.
+The upgrade keeps an existing valid leaf until it expires. [Certificate issue](https://github.com/ewe-studios/ewe_platform/issues/1705)
 
 An overlong Docker socket path also caused a guest startup timeout.
 The same client and listener complete the Docker lifecycle with a short state path.

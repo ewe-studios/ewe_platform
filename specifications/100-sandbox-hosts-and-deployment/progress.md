@@ -195,4 +195,9 @@ A Dark Tower candidate issues a signed invitation while it serves traffic.
 A fresh Linux client enrolls and reopens its saved identity through mutual Transport Layer Security (mTLS).
 It creates a Docker sandbox, receives the expected guest output, and confirms removal.
 The existing service still accepts the explicit server certificate and bearer token.
+The Linux managed test verifies the streaming lifecycle in five repeat runs.
+The Linux mutual authentication suite passes all 23 tests.
+A fresh server certificate passes strict OpenSSL verification from the Mac.
+The protected operation returns HTTP 401 without a client certificate.
+The managed service restarts with its earlier valid certificate. Its enrolled client reconnects.
 The separate Mac enrollment run and the tunnel route checks remain open.

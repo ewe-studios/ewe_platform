@@ -114,10 +114,9 @@ async fn verify_enrollment(
     invite: EnrollmentInvite,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let pinned = client_config_pinned(&invite.tls_fingerprint_sha256, ctx)?;
-    let bootstrap = transport(SSLConnector::with_config(pinned));
     let untrusted = SandboxRpcClient::with_authority(
         ctx.clone(),
-        bootstrap.clone(),
+        transport(SSLConnector::with_config(pinned.clone())),
         super::client_limits(),
         endpoint,
     );
@@ -130,8 +129,11 @@ async fn verify_enrollment(
         "no certificate denies streamed creation"
     );
 
-    let enrollment =
-        SandboxEnrollmentClient::new(bootstrap, endpoint, ClientOptions::new().with_codec("json"))?;
+    let enrollment = SandboxEnrollmentClient::new(
+        transport(SSLConnector::with_config(pinned)),
+        endpoint,
+        ClientOptions::new().with_codec("json"),
+    )?;
     let key = CaKey::generate(KeyAlgorithm::Ed25519, ctx)?;
     let csr = key.csr_pem("Mac fixture")?;
     let nonce = vec![7; 32];
@@ -145,7 +147,8 @@ async fn verify_enrollment(
     };
     let response = enrollment
         .enroll(RpcCtx::background(), request())
-        .await?
+        .await
+        .map_err(|error| format!("enroll with the signed invitation: {error}"))?
         .msg;
     assert!(invite.secret.verifying_key().verify_enroll_proof(
         &invite.secret.id(),
@@ -174,16 +177,37 @@ async fn verify_enrollment(
         endpoint,
     );
     assert_eq!(
-        client.probe_info().await?.host_identity,
+        client
+            .probe_info()
+            .await
+            .map_err(|error| format!("probe with the enrolled certificate: {error}"))?
+            .host_identity,
         Some(invite.identity)
     );
-    assert!(client.list().await?.is_empty());
-    let sandbox = client.create(spec()).await?;
-    let output = sandbox.run(Command::new(["echo", "enrolled-run"])).await?;
+    assert!(client
+        .list()
+        .await
+        .map_err(|error| format!("list before create: {error}"))?
+        .is_empty());
+    let sandbox = client
+        .create(spec())
+        .await
+        .map_err(|error| format!("stream sandbox creation: {error}"))?;
+    let output = sandbox
+        .run(Command::new(["echo", "enrolled-run"]))
+        .await
+        .map_err(|error| format!("run in the enrolled sandbox: {error}"))?;
     assert_eq!(output.stdout, b"enrolled-run\n");
     assert_eq!(output.status.exit_code(), Some(0));
-    sandbox.stop().await?;
-    assert!(client.list().await?.is_empty());
+    sandbox
+        .stop()
+        .await
+        .map_err(|error| format!("stop the enrolled sandbox: {error}"))?;
+    assert!(client
+        .list()
+        .await
+        .map_err(|error| format!("list after stop: {error}"))?
+        .is_empty());
 
     Ok(())
 }
