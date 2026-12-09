@@ -1,6 +1,6 @@
 # Report a changing public address
 
-**Status:** Proposed for review. The configuration below illustrates the contract.
+**Status:** Approved for implementation. Acceptance is pending.
 
 Run the reporter as a supervised host service. Select its discovery method, reporting destination, interval, and credential reference through TOML.
 Keep the resolver, clock, secret source, state store, and reporting destination behind injected interfaces.

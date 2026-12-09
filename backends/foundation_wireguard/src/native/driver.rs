@@ -27,6 +27,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::shared::tunnel::{WgOutcome, WgTunnel};
+use foundation_boringtun::noise::handshake::parse_handshake_anon;
+use foundation_boringtun::noise::{Packet, Tunn};
+use foundation_boringtun::x25519::{PublicKey, StaticSecret};
 use foundation_context::Ctx;
 use foundation_core::valtron::{EventReadiness, ReadinessWaker, TaskIterator, TaskStatus};
 use foundation_nativeapis::dataplane::{DataPlane, NetStack};
@@ -67,6 +70,7 @@ pub struct TunnelDriver<D: DataPlane = NetStack> {
     socket: UdpSocket,
     dataplane: D,
     peers: Vec<PeerLink>,
+    identity: Option<(StaticSecret, PublicKey)>,
     recv_buf: Vec<u8>,
     /// The injected context: task wake times and timer deadlines read its clock.
     ctx: Ctx,
@@ -87,9 +91,20 @@ impl<D: DataPlane> TunnelDriver<D> {
             socket,
             dataplane,
             peers: Vec::new(),
+            identity: None,
             recv_buf: vec![0u8; RECV_BUF],
             ctx,
         }
+    }
+
+    /// Set the listener identity for routing packets from changed peer endpoints.
+    ///
+    /// Each peer tunnel must use this same local identity.
+    #[must_use]
+    pub fn with_identity(mut self, secret: StaticSecret) -> Self {
+        let public = PublicKey::from(&secret);
+        self.identity = Some((secret, public));
+        self
     }
 
     /// WHY: Each discovered peer becomes a `WireGuard` tunnel with a known UDP endpoint and
@@ -131,6 +146,15 @@ impl<D: DataPlane> TunnelDriver<D> {
     #[must_use]
     pub fn peer_ips(&self) -> Vec<IpAddr> {
         self.peers.iter().map(|p| p.tunnel_ip).collect()
+    }
+
+    /// Return the current UDP endpoint of a peer's overlay address.
+    #[must_use]
+    pub fn peer_endpoint(&self, tunnel_ip: IpAddr) -> Option<SocketAddr> {
+        self.peers
+            .iter()
+            .find(|peer| peer.tunnel_ip == tunnel_ip)
+            .map(|peer| peer.endpoint)
     }
 
     /// Number of attached peers.
@@ -196,8 +220,9 @@ impl<D: DataPlane> TunnelDriver<D> {
                     break;
                 }
             };
+            count += 1;
             let datagram = self.recv_buf[..n].to_vec();
-            let Some(idx) = self.route_by_endpoint(src) else {
+            let Some(idx) = self.route_inbound(src, &datagram) else {
                 tracing::debug!(%src, "datagram from unknown endpoint dropped");
                 continue;
             };
@@ -208,7 +233,6 @@ impl<D: DataPlane> TunnelDriver<D> {
                 &datagram,
                 src,
             );
-            count += 1;
         }
         count
     }
@@ -249,12 +273,30 @@ impl<D: DataPlane> TunnelDriver<D> {
         sent
     }
 
-    /// Find the peer a datagram came from (by UDP endpoint; single-peer fallback).
-    fn route_by_endpoint(&self, src: SocketAddr) -> Option<usize> {
-        if let Some(idx) = self.peers.iter().position(|p| p.endpoint == src) {
-            return Some(idx);
-        }
-        (self.peers.len() == 1).then_some(0)
+    /// Identify the tunnel before it authenticates the datagram.
+    fn route_inbound(&self, source: SocketAddr, datagram: &[u8]) -> Option<usize> {
+        let packet = Tunn::parse_incoming_packet(datagram).ok()?;
+        let receiver_index = match packet {
+            Packet::HandshakeInit(packet) => {
+                if let Some((secret, public)) = &self.identity {
+                    let key = parse_handshake_anon(secret, public, &packet).ok()?;
+                    return self.peers.iter().position(|peer| {
+                        peer.tunnel.peer_public().as_bytes() == &key.peer_static_public
+                    });
+                }
+                return self
+                    .peers
+                    .iter()
+                    .position(|peer| peer.endpoint == source)
+                    .or_else(|| (self.peers.len() == 1).then_some(0));
+            }
+            Packet::HandshakeResponse(packet) => packet.receiver_idx,
+            Packet::PacketCookieReply(packet) => packet.receiver_idx,
+            Packet::PacketData(packet) => packet.receiver_idx,
+        };
+        self.peers
+            .iter()
+            .position(|peer| peer.tunnel.matches_receiver(receiver_index))
     }
 
     /// Find the peer an outbound IP packet is destined for (by overlay IP; single-peer
@@ -279,17 +321,46 @@ fn handle_inbound<D: DataPlane>(
 ) {
     match peer.tunnel.decapsulate(Some(src.ip()), datagram) {
         WgOutcome::WriteToNetwork(ciphertext) => {
-            let _ = socket.send_to(&ciphertext, peer.endpoint);
-            // Drain any queued packets per boringtun's decapsulate contract.
-            while let Some(more) = peer.tunnel.flush_network() {
-                let _ = socket.send_to(&more, peer.endpoint);
+            let authenticated = matches!(
+                (
+                    Tunn::parse_incoming_packet(datagram),
+                    Tunn::parse_incoming_packet(&ciphertext)
+                ),
+                (
+                    Ok(Packet::HandshakeInit(_)),
+                    Ok(Packet::HandshakeResponse(_))
+                ) | (Ok(Packet::HandshakeResponse(_)), Ok(Packet::PacketData(_)))
+            );
+            send_response(socket, src, &ciphertext);
+            if authenticated {
+                peer.endpoint = src;
+                while let Some(more) = peer.tunnel.flush_network() {
+                    send_response(socket, src, &more);
+                }
             }
         }
-        WgOutcome::WriteToTunnel(ip_packet) => dataplane.inject_inbound_ip(&ip_packet),
+        WgOutcome::WriteToTunnel(ip_packet) => {
+            peer.endpoint = src;
+            dataplane.inject_inbound_ip(&ip_packet);
+        }
         WgOutcome::Error(err) => {
             tracing::debug!(endpoint = %peer.endpoint, error = %err, "decapsulate failed");
         }
-        WgOutcome::Done => {}
+        WgOutcome::Done => {
+            // An empty data packet is a verified keepalive.
+            if matches!(
+                Tunn::parse_incoming_packet(datagram),
+                Ok(Packet::PacketData(_))
+            ) {
+                peer.endpoint = src;
+            }
+        }
+    }
+}
+
+fn send_response(socket: &UdpSocket, address: SocketAddr, packet: &[u8]) {
+    if let Err(error) = socket.send_to(packet, address) {
+        tracing::debug!(%address, %error, "cannot send the tunnel response");
     }
 }
 

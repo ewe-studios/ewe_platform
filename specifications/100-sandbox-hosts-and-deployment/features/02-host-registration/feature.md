@@ -1,6 +1,8 @@
 # Register and pair a host
 
-**Status:** Proposed.
+**Status:** Approved for implementation. Acceptance is pending.
+
+The [direct LAN plan](direct-lan.md) covers native HTTPS registration on the local network.
 
 ## Contract
 

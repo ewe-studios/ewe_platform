@@ -13,7 +13,10 @@ use crate::deploy::plan::{
     DeploymentPlan, DeploymentStatus, DoMigration, WorkerDeployment,
 };
 
-use crate::deploy::{deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture};
+use crate::deploy::{
+    deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture,
+    PreparedWorkerBundle,
+};
 
 /// The primary deploy adapter.
 ///
@@ -30,29 +33,54 @@ impl FoundationCloudflareDeployer {
         Self
     }
 
+    /// Publish modules from a completed build with the approved deployment plan.
+    ///
+    /// Set `plan.worker.main` to the entry's upload name. Use verified bindings in `plan`.
+    ///
+    /// # Errors
+    /// Returns the first validation, host, upload, or activation error.
+    pub async fn deploy_prepared(
+        &self,
+        ctx: Ctx,
+        plan: DeploymentPlan,
+        bundle: PreparedWorkerBundle,
+    ) -> Result<DeploymentOutcome, DeployError> {
+        Self::deploy_steps(ctx, plan, Some(bundle)).await
+    }
+
     /// Steps 1 to 9 of feature 08, section 6.8.
     async fn deploy_steps(
         ctx: Ctx,
         plan: DeploymentPlan,
+        bundle: Option<PreparedWorkerBundle>,
     ) -> Result<DeploymentOutcome, DeployError> {
         // Step 1: validate the plan. Nothing reaches Cloudflare on a failure.
         validate(&plan)?;
+        if let Some(bundle) = &bundle {
+            bundle.validate(&plan.worker)?;
+        }
         let host = host_from(&ctx)?;
         let api = require(host.api.clone(), "api")?;
-        let secrets = require(host.secrets.clone(), "secrets")?;
+        let secrets = if bundle.is_some() && plan.secrets.is_empty() {
+            None
+        } else {
+            Some(require(host.secrets.clone(), "secrets")?)
+        };
 
         // Step 2: build the Worker, or use the wasm module that the plan names.
-        if let Some(commands) = &host.commands {
-            build_worker(&**commands, &plan.worker).await?;
-        } else if !plan.worker.main.is_file() {
-            return Err(DeployError::Build {
-                step: "worker module".to_string(),
-                code: None,
-                message: format!(
-                    "the Worker entry module {} is absent",
-                    plan.worker.main.display()
-                ),
-            });
+        if bundle.is_none() {
+            if let Some(commands) = &host.commands {
+                build_worker(&**commands, &plan.worker).await?;
+            } else if !plan.worker.main.is_file() {
+                return Err(DeployError::Build {
+                    step: "worker module".to_string(),
+                    code: None,
+                    message: format!(
+                        "the Worker entry module {} is absent",
+                        plan.worker.main.display()
+                    ),
+                });
+            }
         }
 
         // Step 3: build and push each container image.
@@ -84,11 +112,19 @@ impl FoundationCloudflareDeployer {
         // Upload credentials with the version so a script-wide secret write
         // cannot change the live deployment.
         let mut values = Vec::with_capacity(plan.secrets.len());
-        for secret in &plan.secrets {
-            let value = secrets.get(&secret.name, &secret.source).await?;
-            values.push((secret.name.clone(), value));
+        if let Some(secrets) = secrets {
+            for secret in &plan.secrets {
+                let value = secrets.get(&secret.name, &secret.source).await?;
+                values.push((secret.name.clone(), value));
+            }
         }
-        let version = api.stage_worker(&plan, &values).await?;
+        let version = match &bundle {
+            Some(bundle) => {
+                api.stage_prepared_worker(&ctx, &plan, bundle, &values)
+                    .await?
+            }
+            None => api.stage_worker_in(&ctx, &plan, &values).await?,
+        };
 
         // A first upload creates the namespace before the application can bind to it.
         // On updates, keep the old guest image until the Worker promotion succeeds.
@@ -139,7 +175,7 @@ impl CloudflareDeployer for FoundationCloudflareDeployer {
         ctx: Ctx,
         plan: DeploymentPlan,
     ) -> DeployFuture<'_, Result<DeploymentOutcome, DeployError>> {
-        Box::pin(Self::deploy_steps(ctx, plan))
+        Box::pin(Self::deploy_steps(ctx, plan, None))
     }
 
     fn status(

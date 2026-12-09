@@ -182,6 +182,40 @@ impl HostFs for NativeFs {
     }
 
     #[cfg(unix)]
+    fn short_run_directory(&self, state: &Path) -> SandboxResult<PathBuf> {
+        use sha2::{Digest, Sha256};
+        use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
+
+        let absolute = std::path::absolute(state)
+            .map_err(|error| io_error("resolve state path", state, &error))?;
+        let digest = format!(
+            "{:x}",
+            Sha256::digest(absolute.as_os_str().as_encoded_bytes())
+        );
+        // SAFETY: geteuid reads this process's effective user identifier.
+        let owner = unsafe { libc::geteuid() };
+        let path = PathBuf::from(format!("/tmp/ewe-sbx-{owner}-{}", &digest[..16]));
+        match std::fs::DirBuilder::new().mode(0o700).create(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(io_error("create short run directory", &path, &error).into()),
+        }
+        let metadata = std::fs::symlink_metadata(&path)
+            .map_err(|error| io_error("inspect short run directory", &path, &error))?;
+        if !metadata.is_dir() || metadata.uid() != owner || metadata.mode() & 0o077 != 0 {
+            return Err(SandboxError::Io {
+                op: "inspect short run directory".to_string(),
+                message: format!(
+                    "{} must be private and owned by the current user",
+                    path.display()
+                ),
+            }
+            .into());
+        }
+        Ok(path)
+    }
+
+    #[cfg(unix)]
     fn set_executable(&self, path: &Path) -> SandboxResult<()> {
         use std::os::unix::fs::PermissionsExt as _;
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
@@ -1036,6 +1070,79 @@ fn resolve_address(host: &str, port: u16) -> SandboxResult<std::net::SocketAddr>
     })
 }
 
+/// Default and effective locations for native sandbox data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SandboxPaths {
+    /// The default data root for this user.
+    pub root: PathBuf,
+    /// Durable service state and sandbox records.
+    pub state: PathBuf,
+    /// Downloaded tools and artifacts.
+    pub cache: PathBuf,
+    /// Named hosts, routes and credentials.
+    pub registry: PathBuf,
+}
+
+impl SandboxPaths {
+    /// Resolve the paths from the host environment.
+    ///
+    /// Explicit overrides take precedence. Existing installations continue
+    /// to use their data in place when the new location is empty.
+    #[must_use]
+    pub fn discover(env: impl Fn(&str) -> Option<String>) -> Self {
+        let path = |name| {
+            env(name)
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        };
+        #[cfg(windows)]
+        let home = path("USERPROFILE").or_else(|| path("HOME"));
+        #[cfg(not(windows))]
+        let home = path("HOME");
+        let home = home.unwrap_or_default();
+        let root = home.join("config/ewe_sandbox");
+        let legacy_state = path("XDG_RUNTIME_DIR")
+            .map(|dir| dir.join("ewe-sbx"))
+            .unwrap_or_else(|| PathBuf::from(format!("/tmp/ewe-sbx-{}", user_id(&env))));
+        let legacy_cache = path("XDG_CACHE_HOME")
+            .unwrap_or_else(|| home.join(".cache"))
+            .join("ewe-sandbox");
+        let legacy_registry = path("XDG_CONFIG_HOME")
+            .or_else(|| path("LOCALAPPDATA"))
+            .unwrap_or_else(|| home.join(".config"))
+            .join("ewe-sandbox");
+        let state = path("EWE_SANDBOX_STATE_DIR").unwrap_or_else(|| {
+            installed_path(root.join("state"), legacy_state, |dir| {
+                dir.join("records").is_dir() || dir.join("sandbox-enrollment").is_dir()
+            })
+        });
+        let cache = path("EWE_SANDBOX_CACHE_DIR").unwrap_or_else(|| {
+            installed_path(root.join("cache"), legacy_cache, |dir| {
+                std::fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
+            })
+        });
+        let registry = path("EWE_SANDBOX_REGISTRY_DIR").unwrap_or_else(|| {
+            installed_path(root.join("registry"), legacy_registry, |dir| {
+                dir.join("sandbox-hosts").is_dir() || dir.join("sandbox-host-credentials").is_dir()
+            })
+        });
+        Self {
+            root,
+            state,
+            cache,
+            registry,
+        }
+    }
+}
+
+fn installed_path(current: PathBuf, legacy: PathBuf, has_data: impl Fn(&Path) -> bool) -> PathBuf {
+    if !has_data(&current) && has_data(&legacy) {
+        legacy
+    } else {
+        current
+    }
+}
+
 impl HostConfig {
     /// Reads the host paths and the driver order.
     ///
@@ -1047,8 +1154,8 @@ impl HostConfig {
     ///
     /// | Field | Sources |
     /// |---|---|
-    /// | `state_dir` | `EWE_SANDBOX_STATE_DIR`; `$XDG_RUNTIME_DIR/ewe-sbx`; `/tmp/ewe-sbx-<uid>` |
-    /// | `cache_dir` | `EWE_SANDBOX_CACHE_DIR`; `$XDG_CACHE_HOME/ewe-sandbox`; `$HOME/.cache/ewe-sandbox` |
+    /// | `state_dir` | `EWE_SANDBOX_STATE_DIR`; existing state; `config/ewe_sandbox/state` under the home directory |
+    /// | `cache_dir` | `EWE_SANDBOX_CACHE_DIR`; existing cache; `config/ewe_sandbox/cache` under the home directory |
     /// | `slave_path` | `EWE_SANDBOX_SLAVE`; managed guest; `<exe_dir>/agent_sandbox-<guest_arch>` |
     /// | `firecracker_path` | `EWE_FIRECRACKER`; managed runtime; `firecracker` on `PATH` |
     /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/agent_sandbox` |
@@ -1056,21 +1163,18 @@ impl HostConfig {
     /// | `driver_order` | `EWE_SANDBOX_DRIVERS` (comma list); platform preference |
     #[must_use]
     pub fn discover(env: impl Fn(&str) -> Option<String>, exe_dir: &Path) -> Self {
-        let state_dir = env("EWE_SANDBOX_STATE_DIR")
-            .map(PathBuf::from)
-            .or_else(|| env("XDG_RUNTIME_DIR").map(|dir| PathBuf::from(dir).join("ewe-sbx")))
-            .unwrap_or_else(|| PathBuf::from(format!("/tmp/ewe-sbx-{}", user_id(&env))));
-        let cache_dir = env("EWE_SANDBOX_CACHE_DIR")
-            .map(PathBuf::from)
-            .or_else(|| env("XDG_CACHE_HOME").map(|dir| PathBuf::from(dir).join("ewe-sandbox")))
-            .or_else(|| env("HOME").map(|dir| PathBuf::from(dir).join(".cache/ewe-sandbox")))
-            .unwrap_or_else(|| PathBuf::from(".cache/ewe-sandbox"));
+        let SandboxPaths {
+            state: state_dir,
+            cache: cache_dir,
+            ..
+        } = SandboxPaths::discover(&env);
         let arch = GuestArch::host();
+        let managed_guest = crate::shared::host::managed_guest(&cache_dir, arch);
         let slave_path = env("EWE_SANDBOX_SLAVE")
             .map(PathBuf::from)
-            .or_else(|| existing_program(crate::shared::host::managed_guest(&cache_dir, arch)))
+            .or_else(|| existing_program(managed_guest.clone()))
             .or_else(|| sibling_program(exe_dir, &format!("agent_sandbox-{}", arch.as_str())))
-            .unwrap_or_else(|| exe_dir.join(format!("agent_sandbox-{}", arch.as_str())));
+            .unwrap_or(managed_guest);
         let firecracker_path = env("EWE_FIRECRACKER")
             .map(PathBuf::from)
             .or_else(|| existing_program(crate::shared::host::managed_firecracker(&cache_dir)))

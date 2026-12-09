@@ -43,6 +43,20 @@ pub use manifest::{
     alpine_minirootfs, alpine_minirootfs_archive, firecracker_ci_rootfs, firecracker_kernel,
 };
 
+#[cfg(target_os = "linux")]
+pub(crate) async fn firecracker_default_root(ctx: &Ctx) -> SandboxResult<PathBuf> {
+    let host = SandboxHost::from_ctx(ctx)?;
+    let store = ArtifactStore::new(
+        ctx.clone(),
+        Arc::clone(&host.fs),
+        host.config.cache_dir.clone(),
+    )
+    .with_limits(host.config.artifact_limits.clone());
+    let arch = GuestArch::host();
+    store.firecracker_kernel(arch).await?;
+    store.firecracker_ci_rootfs(arch).await
+}
+
 /// The marker of a complete entry.
 pub const READY_MARKER: &str = ".ready";
 

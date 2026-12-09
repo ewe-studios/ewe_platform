@@ -51,9 +51,7 @@ impl DeploymentFileLocks for NativeFs {
 /// The supplied virtual filesystem must scope paths to that project's root.
 pub struct FileRegistry<F> {
     project: String,
-    files: F,
-    ctx: Ctx,
-    max_record_bytes: u64,
+    storage: RegistryFiles<F>,
 }
 
 impl<F> FileRegistry<F> {
@@ -66,9 +64,7 @@ impl<F> FileRegistry<F> {
         validate_name(&project, "project")?;
         Ok(Self {
             project,
-            files,
-            ctx: ctx.clone(),
-            max_record_bytes: 32 * 1024,
+            storage: RegistryFiles::new(ctx, files),
         })
     }
 
@@ -78,7 +74,7 @@ impl<F> FileRegistry<F> {
     /// [large request header buffers]: https://nginx.org/en/docs/http/ngx_http_core_module.html#large_client_header_buffers
     #[must_use]
     pub fn with_max_record_bytes(mut self, bytes: u64) -> Self {
-        self.max_record_bytes = bytes;
+        self.storage.max_record_bytes = bytes;
         self
     }
 
@@ -96,22 +92,93 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
         self.check_key(key)?;
         let locks = format!("{REGISTRY}/.locks");
         for directory in ["/deploy", "/deploy/cf", REGISTRY, locks.as_str()] {
-            ensure_dir(&self.files, directory).await?;
+            ensure_dir(&self.storage.files, directory).await?;
         }
-        self.files
+        self.storage
+            .files
             .acquire_deployment_lock(format!("{locks}/{}.lock", key.name()))
             .await
     }
 
-    async fn read_file<T: DeserializeOwned>(
+    async fn read_definition(
+        &self,
+        directory: &str,
+        key: &DeploymentKey,
+    ) -> Result<DefinitionFile, RegistryError> {
+        let file: DefinitionFile = self
+            .storage
+            .read_file(format!("{directory}/deployment.toml"))
+            .await?
+            .ok_or(RegistryError::Missing)?;
+        file.definition.validate()?;
+        if &file.definition.key != key || file.revision == 0 {
+            return Err(RegistryError::Storage);
+        }
+        Ok(file)
+    }
+}
+
+pub(crate) struct RegistryFiles<F> {
+    files: F,
+    ctx: Ctx,
+    pub(crate) max_record_bytes: u64,
+}
+
+impl<F> RegistryFiles<F> {
+    pub(crate) fn new(ctx: &Ctx, files: F) -> Self {
+        Self {
+            files,
+            ctx: ctx.clone(),
+            max_record_bytes: 32 * 1024,
+        }
+    }
+}
+
+impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
+    pub(crate) async fn lock(
+        &self,
+        directory: &str,
+        name: &str,
+    ) -> Result<F::Guard, RegistryError> {
+        ensure_dir(&self.files, directory).await?;
+        self.files
+            .acquire_deployment_lock(format!("{directory}/{name}"))
+            .await
+    }
+
+    pub(crate) async fn read_file<T: DeserializeOwned>(
         &self,
         path: String,
+    ) -> Result<Option<T>, RegistryError> {
+        self.read_record(path, false).await
+    }
+
+    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    pub(crate) async fn read_private_file<T: DeserializeOwned>(
+        &self,
+        path: String,
+    ) -> Result<Option<T>, RegistryError> {
+        self.read_record(path, true).await
+    }
+
+    async fn read_record<T: DeserializeOwned>(
+        &self,
+        path: String,
+        private: bool,
     ) -> Result<Option<T>, RegistryError> {
         let file = match self.files.open_async(path, OpenMode::Read).await {
             Ok(file) => file,
             Err(error) if missing(error.current_context()) => return Ok(None),
             Err(_) => return Err(RegistryError::Storage),
         };
+        if private {
+            let metadata = file.metadata_async().await.map_err(|_| RegistryError::Storage)?;
+            if metadata.file_type != VfsFileType::Regular
+                || cfg!(unix) && metadata.permissions & 0o077 != 0
+            {
+                return Err(RegistryError::Storage);
+            }
+        }
         let size = file
             .size_async()
             .await
@@ -133,11 +200,31 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
             .map_err(|_| RegistryError::Storage)
     }
 
-    async fn write_file<T: Serialize + Sync>(
+    pub(crate) async fn write_file<T: Serialize + Sync>(
         &self,
         directory: &str,
         name: &str,
         record: &T,
+    ) -> Result<(), RegistryError> {
+        self.write_record(directory, name, record, 0o644).await
+    }
+
+    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    pub(crate) async fn write_private_file<T: Serialize + Sync>(
+        &self,
+        directory: &str,
+        name: &str,
+        record: &T,
+    ) -> Result<(), RegistryError> {
+        self.write_record(directory, name, record, 0o600).await
+    }
+
+    async fn write_record<T: Serialize + Sync>(
+        &self,
+        directory: &str,
+        name: &str,
+        record: &T,
+        mode: u32,
     ) -> Result<(), RegistryError> {
         let bytes = toml::to_string_pretty(record)
             .map_err(|_| RegistryError::Storage)?
@@ -148,7 +235,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
         let temp = format!("{directory}/.{}-{name}.tmp", SandboxId::generate(&self.ctx));
         let file = self
             .files
-            .create_async(temp.clone(), 0o644)
+            .create_async(temp.clone(), mode)
             .await
             .map_err(|_| RegistryError::Storage)?;
         let written = self
@@ -190,22 +277,6 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
             .await
             .map_err(|_| RegistryError::Storage)
     }
-
-    async fn read_definition(
-        &self,
-        directory: &str,
-        key: &DeploymentKey,
-    ) -> Result<DefinitionFile, RegistryError> {
-        let file: DefinitionFile = self
-            .read_file(format!("{directory}/deployment.toml"))
-            .await?
-            .ok_or(RegistryError::Missing)?;
-        file.definition.validate()?;
-        if &file.definition.key != key || file.revision == 0 {
-            return Err(RegistryError::Storage);
-        }
-        Ok(file)
-    }
 }
 
 #[async_trait]
@@ -223,12 +294,13 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> DeploymentRegistry for FileReg
             Err(RegistryError::Missing) => {}
             Err(error) => return Err(error),
         }
-        ensure_dir(&self.files, &directory).await?;
+        ensure_dir(&self.storage.files, &directory).await?;
         let file = DefinitionFile {
             revision: record.definition_revision,
             definition: record.definition.clone(),
         };
-        self.write_file(&directory, "deployment.toml", &file)
+        self.storage
+            .write_file(&directory, "deployment.toml", &file)
             .await?;
         Ok(record)
     }
@@ -237,7 +309,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> DeploymentRegistry for FileReg
         self.check_key(key)?;
         let directory = path(key);
         let mut file = self.read_definition(&directory, key).await?;
-        let state: Option<StateFile> = self.read_file(format!("{directory}/state.toml")).await?;
+        let state: Option<StateFile> = self
+            .storage
+            .read_file(format!("{directory}/state.toml"))
+            .await?;
         if let Some(state) = &state {
             if state.confirmed.definition_revision > file.revision {
                 file = self.read_definition(&directory, key).await?;
@@ -264,7 +339,12 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> DeploymentRegistry for FileReg
         if project != self.project {
             return Ok(Vec::new());
         }
-        let directory = match self.files.open_directory_async(REGISTRY.into()).await {
+        let directory = match self
+            .storage
+            .files
+            .open_directory_async(REGISTRY.into())
+            .await
+        {
             Ok(directory) => directory,
             Err(error) if missing(error.current_context()) => return Ok(Vec::new()),
             Err(_) => return Err(RegistryError::Storage),
@@ -328,6 +408,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryEntry for FileEntry<'_
                 definition: record.definition.clone(),
             };
             self.registry
+                .storage
                 .write_file(&directory, "deployment.toml", &file)
                 .await?;
         } else if let Some(confirmed) = &record.confirmed {
@@ -336,6 +417,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryEntry for FileEntry<'_
                 confirmed: confirmed.clone(),
             };
             self.registry
+                .storage
                 .write_file(&directory, "state.toml", &file)
                 .await?;
         }

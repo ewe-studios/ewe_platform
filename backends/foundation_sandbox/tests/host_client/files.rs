@@ -1,0 +1,377 @@
+use std::path::PathBuf;
+
+use foundation_context::Ctx;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_sandbox::host_client::{
+    FileHostCredentials, FileHostRegistry, HostCredentials, HostEndpoint, HostRegistration,
+    HostRegistry, RegisteredHost,
+};
+use foundation_sandbox::shared::{ids::SandboxId, limits::SandboxLimits, Secret};
+
+struct TestDirectory(PathBuf);
+
+impl TestDirectory {
+    fn new(ctx: &Ctx) -> Self {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join(format!(".host-registry-test-{}", SandboxId::generate(ctx)));
+        std::fs::create_dir(&path).expect("create the test registry directory");
+        Self(path)
+    }
+}
+
+impl Drop for TestDirectory {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).expect("remove the test registry");
+    }
+}
+
+// WHY: A restarted client must retain the original host and sandbox identities.
+// WHAT: Both records can be read through a new file registry instance.
+#[test]
+fn a_new_file_registry_reopens_the_saved_route() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let route = super::route("darktower", "000000000001");
+        let old_root = directory.0.join(".config/ewe-sandbox");
+        std::fs::create_dir_all(&old_root).expect("create the existing registry root");
+        let files = NativeFs::new(&old_root).expect("open the existing registry directory");
+        let limits = SandboxLimits::default();
+        let credentials = FileHostCredentials::new(files.clone(), &limits);
+        let token = Secret::new("saved-host-credential");
+        let reference = credentials
+            .store(&ctx, &token)
+            .await
+            .expect("save the host credential");
+        let host = RegisteredHost {
+            registration: HostRegistration {
+                name: route.host.clone(),
+                endpoint: HostEndpoint::WireGuard {
+                    address: "tower.example.net".to_string(),
+                    port: 51_820,
+                },
+                credential: reference,
+            },
+            identity: route.identity.clone(),
+        };
+
+        let registry = FileHostRegistry::new(&ctx, files);
+        registry
+            .insert_host(host.clone())
+            .await
+            .expect("register host");
+        registry
+            .insert_route(route.clone())
+            .await
+            .expect("save route");
+        drop(registry);
+
+        let paths = foundation_sandbox::native::host::SandboxPaths::discover(|name| match name {
+            "HOME" | "USERPROFILE" => Some(directory.0.display().to_string()),
+            _ => None,
+        });
+        assert_eq!(paths.registry, old_root);
+        assert!(!paths.root.exists(), "no extra registry or credential copy");
+        let files = NativeFs::new(&paths.registry).expect("reopen the existing registry");
+        let registry = FileHostRegistry::new(&ctx, files.clone());
+        let saved = FileHostCredentials::new(files, &limits)
+            .read(&host.registration.credential)
+            .await
+            .expect("read the saved host credential");
+        assert_eq!(saved.expose(), token.expose());
+        let records = registry.routes(&route.name).await.expect("read routes");
+        assert_eq!(registry.host(&route.host).await.expect("read host"), host);
+        assert_eq!(records, vec![route]);
+    });
+}
+
+#[cfg(feature = "native-lan")]
+#[test]
+fn invalid_https_trust_records_no_host_or_credential() {
+    use foundation_sandbox::host_client::{
+        register_native_https_host, NamedHostError, NativeHttpsRegistration,
+    };
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open the test registry directory");
+        for ca_pem in [
+            "",
+            "-----BEGIN PRIVATE KEY-----\nAA==\n-----END PRIVATE KEY-----",
+        ] {
+            let request = NativeHttpsRegistration {
+                name: "dark-tower".parse().expect("valid host"),
+                endpoint: "https://127.0.0.1:1".to_string(),
+                ca_pem: ca_pem.to_string(),
+                token: Secret::new("fixture-token"),
+            };
+            let error = register_native_https_host(
+                ctx.clone(),
+                files.clone(),
+                request,
+                SandboxLimits::default(),
+            )
+            .await
+            .expect_err("refuse invalid trust information");
+            assert!(matches!(error, NamedHostError::TransportFailure { .. }));
+        }
+        assert!(!directory.0.join("sandbox-hosts/registry.toml").exists());
+        assert!(!directory.0.join("sandbox-host-credentials").exists());
+    });
+}
+
+#[cfg(feature = "native-lan")]
+#[test]
+fn invalid_enrollment_saves_no_registration_or_key() {
+    use std::time::Duration;
+
+    use foundation_auth::secret::{SecretDomain, SecretIssuer, SecretRequest, SigningKey};
+    use foundation_sandbox::host_client::{enroll_native_https_host, NamedHostError};
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        ctx.store(foundation_core::env::system(&ctx).expect("construct the host effects"));
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open the test registry directory");
+        let issuer = SecretIssuer::new(
+            SecretDomain("ewe.sandbox.enroll"),
+            SigningKey::generate_ed25519(&ctx, None).expect("make an issuer"),
+            ctx.clone(),
+            Duration::from_secs(60),
+        );
+        let mut request = SecretRequest::enroll(Duration::from_secs(30))
+            .with_max_uses(1)
+            .with_subject(format!("{}.{}", "1".repeat(64), "2".repeat(64)));
+        request.audience = Some("https://127.0.0.1:1".to_string());
+        let valid = issuer.issue(&request).expect("sign the fixture").encode();
+        let mut altered = valid.to_string();
+        let offset = altered.len() / 2;
+        let replacement = if altered.as_bytes()[offset] == b'a' {
+            "b"
+        } else {
+            "a"
+        };
+        altered.replace_range(offset..offset + 1, replacement);
+        let expired = issuer
+            .issue(&request.with_not_before(1))
+            .expect("sign the expired fixture")
+            .encode();
+
+        for invitation in [altered.as_str(), expired.as_str()] {
+            let error = enroll_native_https_host(
+                ctx.clone(),
+                files.clone(),
+                "dark-tower".parse().expect("valid host name"),
+                invitation,
+                SandboxLimits::default(),
+            )
+            .await
+            .expect_err("refuse the invitation before dialing");
+            assert!(matches!(error, NamedHostError::InvalidEnrollmentInvitation));
+        }
+        assert!(!directory.0.join("sandbox-hosts/registry.toml").exists());
+        assert!(!directory.0.join("sandbox-host-credentials").exists());
+    });
+}
+
+// WHY: A local service keeps its identity across process restarts.
+// WHAT: A separate context reads the fingerprint stored by the first process.
+#[test]
+fn a_new_context_reuses_the_local_host_identity() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        ctx.store(foundation_core::env::system(&ctx).expect("construct the host effects"));
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open the test registry directory");
+        let first = FileHostRegistry::new(&ctx, files)
+            .local_identity(&ctx)
+            .await
+            .expect("generate the local identity");
+
+        let restarted = Ctx::host();
+        let files = NativeFs::new(&directory.0).expect("reopen the test registry directory");
+        let reopened = FileHostRegistry::new(&restarted, files)
+            .local_identity(&restarted)
+            .await
+            .expect("read the existing identity");
+        assert_eq!(first, reopened);
+    });
+}
+
+// WHY: A client restart must keep the private credential for its host.
+// WHAT: A new store reads the exact value through only its saved reference.
+#[test]
+fn the_private_store_reopens_the_host_credential() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let limits = SandboxLimits::default();
+        let files = NativeFs::new(&directory.0).expect("open the test registry directory");
+        let store = FileHostCredentials::new(files, &limits);
+        let token = Secret::new("known-host-token");
+        let reference = store
+            .store(&ctx, &token)
+            .await
+            .expect("save the credential");
+        assert!(reference.parse::<SandboxId>().is_ok());
+        drop(store);
+
+        let files = NativeFs::new(&directory.0).expect("reopen the test registry directory");
+        let reopened = FileHostCredentials::new(files, &limits);
+        let stored = reopened
+            .read(&reference)
+            .await
+            .expect("read the credential");
+        assert_eq!(stored.expose(), token.expose());
+    });
+}
+
+#[cfg(feature = "testing")]
+mod routing {
+    use std::collections::BTreeMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    use foundation_sandbox::host_client::{
+        HostIdentity, HostSession, HostTransport, NamedHostClient, NamedHostError,
+        NamedHostServices,
+    };
+    use foundation_sandbox::shared::control::testing::{spec, ScriptedSlave, SimDriver};
+    use foundation_sandbox::shared::ids::{DriverId, SlaveName};
+    use foundation_sandbox::shared::rpc::messages::ProbeResponse;
+
+    use super::{
+        Ctx, FileHostCredentials, FileHostRegistry, HostEndpoint, HostRegistration, NativeFs,
+        SandboxLimits, Secret, TestDirectory,
+    };
+    use crate::control::support;
+
+    #[derive(Default)]
+    struct Transport {
+        hosts: BTreeMap<String, (String, HostSession)>,
+        attempts: AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl HostTransport for Transport {
+        async fn local(&self) -> Result<HostSession, NamedHostError> {
+            panic!("the selected hosts are remote");
+        }
+
+        async fn connect(
+            &self,
+            endpoint: &HostEndpoint,
+            token: Secret,
+        ) -> Result<HostSession, NamedHostError> {
+            self.attempts.fetch_add(1, Ordering::Relaxed);
+            let HostEndpoint::Cloudflare { url } = endpoint else {
+                panic!("the registered hosts use HTTPS");
+            };
+            let (expected_token, session) = &self.hosts[url];
+            assert_eq!(token.expose(), expected_token.as_str());
+            Ok(HostSession {
+                identity: session.identity.clone(),
+                probe: session.probe.clone(),
+                provider: Arc::clone(&session.provider),
+            })
+        }
+    }
+
+    #[test]
+    fn named_lookup_qualifies_an_ambiguous_route_after_restart() {
+        let _serial = support::serial();
+        support::block_on(async {
+            let ctx = Ctx::host();
+            let directory = TestDirectory::new(&ctx);
+            let files = NativeFs::new(&directory.0).expect("open the registry");
+            let registry = Arc::new(FileHostRegistry::new(&ctx, files.clone()));
+            let limits = SandboxLimits::default();
+            let credentials = Arc::new(FileHostCredentials::new(files, &limits));
+            let mut transport = Transport::default();
+            let mut registrations = Vec::new();
+            for (name, seed) in [("darktower", 41_u8), ("lab", 42)] {
+                let (host_ctx, _clock) = support::ctx(seed.into());
+                let (manager, _store) = support::simple_manager(
+                    host_ctx,
+                    Arc::new(SimDriver::new(DriverId::Docker)),
+                    Arc::new(ScriptedSlave::new()),
+                );
+                let url = format!("https://{name}.example.invalid");
+                let access_token = format!("{name}-token");
+                let identity = HostIdentity::new([seed; 32]);
+                transport.hosts.insert(
+                    url.clone(),
+                    (
+                        access_token.clone(),
+                        HostSession {
+                            identity: identity.clone(),
+                            probe: ProbeResponse {
+                                reports: Vec::new(),
+                                host_identity: Some(identity),
+                                guest_arch: None,
+                            },
+                            provider: Arc::new(manager),
+                        },
+                    ),
+                );
+                let credential = credentials
+                    .store(&ctx, &Secret::new(access_token))
+                    .await
+                    .expect("save the host token");
+                registrations.push(HostRegistration {
+                    name: name.parse().expect("valid host name"),
+                    endpoint: HostEndpoint::Cloudflare { url },
+                    credential,
+                });
+            }
+            let transport = Arc::new(transport);
+            ctx.store(NamedHostServices {
+                registry,
+                credentials,
+                transport: transport.clone(),
+            });
+            let client = NamedHostClient::from_ctx(&ctx).expect("build the client");
+            let name = "build".parse::<SlaveName>().expect("valid sandbox name");
+            let mut created = Vec::new();
+            for registration in registrations {
+                let host = registration.name.clone();
+                client
+                    .register(registration, None)
+                    .await
+                    .expect("register host");
+                let sandbox = client
+                    .create(host.clone(), name.clone(), spec())
+                    .await
+                    .expect("create named sandbox");
+                created.push((host, sandbox.id().clone()));
+            }
+            let [(_, first), (lab, second)] = created.as_slice() else {
+                panic!("both hosts must start a sandbox");
+            };
+            assert_ne!(first, second);
+
+            let restarted = Ctx::host();
+            let files = NativeFs::new(&directory.0).expect("reopen the registry");
+            restarted.store(NamedHostServices {
+                registry: Arc::new(FileHostRegistry::new(&restarted, files.clone())),
+                credentials: Arc::new(FileHostCredentials::new(files, &limits)),
+                transport: transport.clone(),
+            });
+            let client = NamedHostClient::from_ctx(&restarted).expect("restart the client");
+            let attempts = transport.attempts.load(Ordering::Relaxed);
+            let result = client.lookup(None, &name).await;
+            assert!(matches!(
+                result,
+                Err(NamedHostError::AmbiguousSandbox { .. })
+            ));
+            assert_eq!(transport.attempts.load(Ordering::Relaxed), attempts);
+            let selected = client
+                .lookup(Some(lab), &name)
+                .await
+                .expect("find the lab sandbox");
+            assert_eq!(selected.id(), second);
+            assert_eq!(transport.attempts.load(Ordering::Relaxed), attempts + 1);
+        });
+    }
+}

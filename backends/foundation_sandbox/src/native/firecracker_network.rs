@@ -1257,7 +1257,8 @@ pub struct HelperCli {
 #[must_use]
 pub fn run_cli(cli: HelperCli) -> i32 {
     if cli.probe {
-        return helper_result(probe_helper(&GuestNetworkConfig::default()).map(|()| {
+        let config = GuestNetworkConfig::default();
+        return helper_result(probe_network(&config, |step| println!("{step}")).map(|()| {
             println!("Firecracker network namespace, device and packet socket are available");
             0
         }));
@@ -1290,15 +1291,31 @@ pub fn run_cli(cli: HelperCli) -> i32 {
 /// Returns the operating system error and the network step that failed.
 #[cfg(feature = "cli")]
 pub fn probe_helper(config: &GuestNetworkConfig) -> std::io::Result<()> {
-    let mtu = u32::try_from(config.mtu).map_err(std::io::Error::other)?;
-    let (_packet, _interface) = open_network(&config.tap, mtu)?;
-    Ok(())
+    probe_network(config, |_| {})
 }
 
 #[cfg(feature = "cli")]
-fn open_network(tap: &str, mtu: u32) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
+fn probe_network(config: &GuestNetworkConfig, report: impl FnMut(&str)) -> std::io::Result<()> {
+    let mtu = u32::try_from(config.mtu).map_err(std::io::Error::other)?;
+    let (_packet, _interface) = open_network(&config.tap, mtu, report)?;
+    Ok(())
+}
+
+#[cfg(any(feature = "cli", feature = "control"))]
+pub(crate) const PROBE_NAMESPACE_OK: &str = "private namespaces verified";
+#[cfg(any(feature = "cli", feature = "control"))]
+pub(crate) const PROBE_TAP_OK: &str = "TAP device verified";
+
+#[cfg(feature = "cli")]
+fn open_network(
+    tap: &str,
+    mtu: u32,
+    mut report: impl FnMut(&str),
+) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
     make_namespace().map_err(|error| step_context("make the private namespaces", &error))?;
+    report(PROBE_NAMESPACE_OK);
     create_tap(tap, mtu).map_err(|error| step_context("make the TAP device", &error))?;
+    report(PROBE_TAP_OK);
     let (packet, interface) =
         open_packet_socket(tap).map_err(|error| step_context("open the packet socket", &error))?;
     // SAFETY: the successful open gives this process the descriptor.
@@ -1357,10 +1374,6 @@ fn inherited_frames() -> std::io::Result<UnixDatagram> {
 /// # Errors
 /// Returns the operating system error and the launch or relay step that failed.
 #[cfg(feature = "cli")]
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "The helper owns and closes the inherited frame channel on every exit."
-)]
 pub fn run_helper(parsed: &HelperLaunch, frames: UnixDatagram) -> std::io::Result<i32> {
     if parsed.poll_ms < 0 {
         return Err(invalid("the frame check interval must be non-negative"));
@@ -1385,7 +1398,7 @@ pub fn run_helper(parsed: &HelperLaunch, frames: UnixDatagram) -> std::io::Resul
             "the control plane died before the helper started",
         ));
     }
-    let (packet, interface) = open_network(&parsed.tap, parsed.mtu)?;
+    let (packet, interface) = open_network(&parsed.tap, parsed.mtu, |_| {})?;
     frames
         .set_nonblocking(true)
         .map_err(|error| step_context("make the frame channel non-blocking", &error))?;

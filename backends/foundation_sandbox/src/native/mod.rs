@@ -25,6 +25,10 @@ pub mod firecracker_network;
 #[cfg(feature = "docker")]
 pub mod docker;
 
+/// Inspect the requirements for native virtualization drivers.
+#[cfg(feature = "control")]
+pub mod doctor;
+
 /// Provision a Cloudflare sandbox control plane.
 #[cfg(feature = "deploy-cloudflare")]
 pub mod deploy;
@@ -75,6 +79,10 @@ pub mod connect;
 /// The `SandboxService` server on a Unix domain socket or TCP (feature 06).
 #[cfg(feature = "control")]
 pub mod serve;
+
+/// Managed identity and client enrollment for native HTTPS.
+#[cfg(feature = "native-lan")]
+pub mod enrollment;
 
 /// The slave: the engine that serves `SlaveService` in the guest. It is a Linux
 /// program: process control, signals and the PID 1 duties have no meaning on

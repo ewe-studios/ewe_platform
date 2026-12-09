@@ -1,0 +1,272 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use foundation_auth::fingerprint::public_fingerprint;
+use foundation_auth::mtls::{client_config_mutual, client_config_pinned};
+use foundation_auth::pki::{CaKey, KeyAlgorithm};
+use foundation_auth::secret::{SecretDomain, SecretIssuer, SecretRequest, SigningKey};
+use foundation_compact::Duration;
+use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx};
+use foundation_context::Ctx;
+use foundation_http::ShutdownSignal;
+use foundation_netio::{netcap::ssl::SSLConnector, HttpClientBuilder};
+use foundation_sandbox::native::enrollment::{
+    advertised_https_origin, EnrollRequest, EnrollmentConfig, EnrollmentInvite, EnrollmentServer,
+    SandboxEnrollmentClient,
+};
+use foundation_sandbox::native::serve::{bind_control_tls, start_bound, TlsControl};
+use foundation_sandbox::shared::command::Command;
+use foundation_sandbox::shared::control::testing::{spec, ScriptedSlave, SimDriver};
+use foundation_sandbox::shared::control::{SandboxProvider, SandboxRpcClient};
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+use foundation_sandbox::shared::ids::{DriverId, SandboxId};
+use foundation_sandbox::shared::rpc::messages::ExecEventKind;
+
+struct StateDirectory(PathBuf);
+
+impl Drop for StateDirectory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+async fn open(ctx: &Ctx, state: &Path) -> EnrollmentServer {
+    EnrollmentServer::open(
+        ctx.clone(),
+        state,
+        "https://127.0.0.1",
+        EnrollmentConfig::default(),
+    )
+    .await
+    .expect("the managed host opens")
+}
+
+fn transport(connector: SSLConnector) -> Arc<H1Transport> {
+    let client = HttpClientBuilder::new()
+        .with_tls_connector(connector)
+        .expect_continue(false)
+        .max_redirects(0)
+        .read_timeout(super::client_limits().rpc_timeout)
+        .build();
+    Arc::new(H1Transport::new(client))
+}
+
+#[test]
+fn managed_enrollment_issues_and_checks_client_certificates() {
+    let _serial = crate::control::support::serial();
+    super::with_watchdog(|| {
+        let ctx = super::ctx(83);
+        ctx.store(SandboxHost::native(HostConfig::default()));
+        let directory = StateDirectory(
+            std::env::temp_dir().join(format!("ewe-enroll-{}", SandboxId::generate(&ctx))),
+        );
+        crate::pool::block_on(async {
+            let initial = open(&ctx, &directory.0).await;
+            let signed = EnrollmentServer::issue_invite_from_state(
+                ctx.clone(),
+                &directory.0,
+                "https://127.0.0.1",
+                EnrollmentConfig::default(),
+                Duration::from_mins(10),
+            )
+            .await
+            .expect("the host issues an invite while its trust store is open");
+            let encoded = signed.encode();
+            let invite = EnrollmentInvite::verify(&encoded, &ctx).expect("invitation checks");
+            drop(initial);
+            let server = Arc::new(open(&ctx, &directory.0).await);
+            assert_eq!(server.identity(), &invite.identity);
+            let shutdown = Arc::new(ShutdownSignal::new());
+            let bound = bind_control_tls(
+                std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
+                Arc::clone(&shutdown),
+                TlsControl::managed(Arc::clone(&server)).expect("the certificate loads"),
+            )
+            .expect("the managed socket binds");
+            let bound_addr = bound.local_addr().expect("the bound address");
+            assert!(bound_addr.ip().is_unspecified());
+            let endpoint = format!("https://127.0.0.1:{}", bound_addr.port());
+            let driver = SimDriver::new(DriverId::Firecracker);
+            let slave = Arc::new(ScriptedSlave::new());
+            slave.with_shutdown_exit(driver.substrate());
+            slave.with_exec_events(vec![
+                ExecEventKind::Started { pid: 7 },
+                ExecEventKind::Stdout {
+                    data: b"enrolled-run\n".to_vec(),
+                },
+                ExecEventKind::Exit {
+                    code: Some(0),
+                    signal: None,
+                },
+            ]);
+            let manager = super::manager(&ctx, driver, slave);
+            let done = start_bound(ctx.clone(), manager, bound, None, super::client_limits())
+                .expect("the server starts");
+            let result = verify_enrollment(&ctx, &endpoint, invite).await;
+            shutdown.turn_on();
+            done.await.expect("the server stops");
+            result.expect("managed enrollment and mutual authentication pass");
+        });
+    });
+}
+
+async fn verify_enrollment(
+    ctx: &Ctx,
+    endpoint: &str,
+    invite: EnrollmentInvite,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let pinned = client_config_pinned(&invite.tls_fingerprint_sha256, ctx)?;
+    let untrusted = SandboxRpcClient::with_authority(
+        ctx.clone(),
+        transport(SSLConnector::with_config(pinned.clone())),
+        super::client_limits(),
+        endpoint,
+    );
+    assert!(
+        untrusted.list().await.is_err(),
+        "no certificate denies protected list"
+    );
+    assert!(
+        untrusted.create(spec()).await.is_err(),
+        "no certificate denies streamed creation"
+    );
+
+    let enrollment = SandboxEnrollmentClient::new(
+        transport(SSLConnector::with_config(pinned)),
+        endpoint,
+        ClientOptions::new().with_codec("json"),
+    )?;
+    let key = CaKey::generate(KeyAlgorithm::Ed25519, ctx)?;
+    let csr = key.csr_pem("Mac fixture")?;
+    let nonce = vec![7; 32];
+    let request = || {
+        Request::new(EnrollRequest {
+            token: invite.secret.encode().to_string(),
+            client_name: "Mac fixture".into(),
+            csr_pem: csr.clone(),
+            nonce: nonce.clone(),
+        })
+    };
+    let response = enrollment
+        .enroll(RpcCtx::background(), request())
+        .await
+        .map_err(|error| format!("enroll with the signed invitation: {error}"))?
+        .msg;
+    assert!(invite.secret.verifying_key().verify_enroll_proof(
+        &invite.secret.id(),
+        &nonce,
+        &public_fingerprint(csr.as_bytes()),
+        &response.client_id,
+        &response.server_proof,
+    )?);
+    assert!(
+        enrollment
+            .enroll(RpcCtx::background(), request())
+            .await
+            .is_err(),
+        "the invitation has one use"
+    );
+    let mutual = client_config_mutual(
+        &response.ca_cert_pem,
+        &response.client_cert_pem,
+        &key.to_pem(),
+        ctx,
+    )?;
+    let client = SandboxRpcClient::with_authority(
+        ctx.clone(),
+        transport(SSLConnector::with_config(mutual)),
+        super::client_limits(),
+        endpoint,
+    );
+    assert_eq!(
+        client
+            .probe_info()
+            .await
+            .map_err(|error| format!("probe with the enrolled certificate: {error}"))?
+            .host_identity,
+        Some(invite.identity)
+    );
+    assert!(client
+        .list()
+        .await
+        .map_err(|error| format!("list before create: {error}"))?
+        .is_empty());
+    let sandbox = client
+        .create(spec())
+        .await
+        .map_err(|error| format!("stream sandbox creation: {error}"))?;
+    let output = sandbox
+        .run(Command::new(["echo", "enrolled-run"]))
+        .await
+        .map_err(|error| format!("run in the enrolled sandbox: {error}"))?;
+    assert_eq!(output.stdout, b"enrolled-run\n");
+    assert_eq!(output.status.exit_code(), Some(0));
+    sandbox
+        .stop()
+        .await
+        .map_err(|error| format!("stop the enrolled sandbox: {error}"))?;
+    assert!(client
+        .list()
+        .await
+        .map_err(|error| format!("list after stop: {error}"))?
+        .is_empty());
+
+    Ok(())
+}
+
+#[test]
+fn managed_invitation_rejects_expired_and_modified_values() {
+    let _serial = crate::control::support::serial();
+    let ctx = super::ctx(84);
+    let domain = SecretDomain("ewe.sandbox.enroll");
+    let key = SigningKey::generate_ed25519(&ctx, None).expect("signing key");
+    let issuer = SecretIssuer::new(domain, key, ctx.clone(), Duration::from_mins(30));
+    let settings = SecretRequest::enroll(Duration::from_mins(10))
+        .with_subject(format!("{}.{}", "a".repeat(64), "b".repeat(64)))
+        .with_max_uses(1);
+    let mut expired = settings.clone().with_not_before(1);
+    expired.audience = Some("https://127.0.0.1".into());
+    let old = issuer.issue(&expired).expect("old invitation");
+    assert!(EnrollmentInvite::verify(&old.encode(), &ctx).is_err());
+    let mut settings = settings;
+    settings.audience = expired.audience;
+    let token = issuer.issue(&settings).expect("valid invitation").encode();
+    assert!(EnrollmentInvite::verify(&token, &ctx).is_ok());
+    let decoded = URL_SAFE_NO_PAD
+        .decode(token.as_bytes())
+        .expect("decode the invitation");
+    let mut wire: serde_json::Value =
+        serde_json::from_slice(&decoded).expect("parse the invitation");
+    wire["subject"] = serde_json::Value::String(format!("{}.{}", "c".repeat(64), "b".repeat(64)));
+    let changed =
+        URL_SAFE_NO_PAD.encode(serde_json::to_vec(&wire).expect("encode a changed subject"));
+    assert!(EnrollmentInvite::verify(&changed, &ctx).is_err());
+}
+
+#[test]
+fn wildcard_enrollment_uses_a_single_reachable_address_or_explicit_endpoint() {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+
+    let bind = SocketAddr::from(([0, 0, 0, 0], 7070));
+    let lan = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 24));
+    let private = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 24));
+    let loopback = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    assert_eq!(
+        advertised_https_origin(
+            bind,
+            None,
+            [loopback, IpAddr::V6(Ipv6Addr::LOCALHOST), lan, lan]
+        )
+        .expect("one advertised address"),
+        "https://192.168.1.24:7070"
+    );
+    assert!(advertised_https_origin(bind, None, [loopback]).is_err());
+    assert!(advertised_https_origin(bind, None, [lan, private]).is_err());
+    assert!(advertised_https_origin(bind, Some("https://0.0.0.0:7070"), []).is_err());
+    assert_eq!(
+        advertised_https_origin(bind, Some("https://sandbox.example:7443"), [lan, private])
+            .expect("an explicit address disambiguates the certificate identity"),
+        "https://sandbox.example:7443"
+    );
+}

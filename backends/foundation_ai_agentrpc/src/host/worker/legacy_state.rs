@@ -4,11 +4,9 @@ use futures::{stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use worker::{Env, Error, Request, Response, SqlStorage, SqlStorageValue, State};
 
-use crate::SANDBOX_BINDING;
-
 const LEGACY_AGENT_SCOPE_HEADER: &str = "x-ewe-agent-migration-scope";
 /// The private endpoint that reads the old agent records.
-pub(crate) const LEGACY_AGENT_STATE_PATH: &str = "/internal/legacy-agent-state";
+pub const LEGACY_AGENT_STATE_PATH: &str = "/internal/legacy-agent-state";
 
 const MIGRATION_KEY: &str = "agent_state_migrated";
 
@@ -60,7 +58,10 @@ enum Frame {
 }
 
 /// Stream the source rows in a format that preserves SQL nulls and integers.
-pub(crate) fn export(state: &State, request: &Request) -> worker::Result<Response> {
+///
+/// # Errors
+/// Returns an error when the stored rows cannot be read or encoded.
+pub fn export(state: &State, request: &Request) -> worker::Result<Response> {
     let Some(scope) = request.headers().get(LEGACY_AGENT_SCOPE_HEADER)? else {
         return Response::error("the agent migration scope is absent", 403);
     };
@@ -156,9 +157,10 @@ fn encode(frame: &Frame) -> worker::Result<Vec<u8>> {
 }
 
 /// Import before serving the first call. The marker persists across restarts.
-pub(crate) async fn import(
+pub(super) async fn import(
     state: &State,
     env: &Env,
+    source_binding: &str,
     name: &str,
     scope: &str,
     max_row_bytes: usize,
@@ -176,7 +178,7 @@ pub(crate) async fn import(
         &init,
     )?;
     let mut response = env
-        .durable_object(SANDBOX_BINDING)?
+        .durable_object(source_binding)?
         .get_by_name(name)?
         .fetch_with_request(request)
         .await?;

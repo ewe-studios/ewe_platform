@@ -12,6 +12,7 @@ keywords = ["sandbox", "firecracker", "cloudflare", "rpc", "foundation"]
 [dependencies]
 foundation_db = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 # The injected side effects (`Ctx`: clock, config, entropy and the `Env` entry).
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The valtron stream traits and the executor bridges this crate names in its
@@ -52,6 +53,7 @@ clap = { workspace = true, optional = true }
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_tasks = { workspace = true, optional = true }
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", default-features = false, features = ["cloudflare"], optional = true }
+foundation_cloudflare_zones = { workspace = true, optional = true }
 # The control plane runs its tasks and its watchers on the shared thread pool.
 # The feature is native only: single-threaded wasm keeps the one-thread executor.
 foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
@@ -83,6 +85,8 @@ foundation_api_common = { workspace = true, optional = true }
 # is not optional: the control-plane server (`native::serve`) is part of the
 # `control` feature, and the slave server is part of `slave`.
 foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, features = ["netio-core"] }
+zeroize = { workspace = true, optional = true }
+foundation_connectrpc_auth = { workspace = true, optional = true }
 # The signal support of `agent_sandbox run` (feature 06) and the fd readiness of
 # the slave (feature 01). The `signal` feature is also the platform handle that
 # `agent_sandbox` parks on; `fd` is added by the `slave` feature.
@@ -106,6 +110,7 @@ foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-f
 # Issue #880 tracks the workspace entry; this crate names the version alone
 # until then.
 worker = { version = "0.8.7", optional = true }
+serde-wasm-bindgen = { version = "0.6", optional = true }
 
 # The generator that keeps `src/native/firecracker/generated/` honest against
 # the vendored API file (feature 04). Optional: only the `firecracker` feature
@@ -131,6 +136,9 @@ foundation_core = { path = "../foundation_core", version = "0.0.27", features = 
 # The process control of the native side effects: `prctl` for the parent-death
 # signal and `kill` for a signal and a liveness check. The slave also uses it for
 # `fork`, `execve`, `mount`, `signalfd` and `openat2`.
+[target.'cfg(unix)'.dev-dependencies]
+foundation_wireguard = { workspace = true, features = ["native-mesh"] }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
@@ -145,6 +153,9 @@ foundation_reactor = { path = "../foundation_reactor", version = "0.0.7", option
 libc = { version = "0.2", optional = true }
 
 [features]
+address-reporter = ["dep:toml", "dep:url"]
+address-reporter-cloudflare = ["address-reporter", "dep:foundation_cloudflare_zones"]
+address-reporter-service = ["address-reporter-cloudflare", "deployment-registry-files", "dep:clap"]
 # The guest-artifact store (feature 03) and its manifest. It has no TLS: the
 # store itself reads the cache and unpacks archives. A caller that downloads
 # over HTTPS also enables `artifacts-remote`.
@@ -170,10 +181,12 @@ cli = [
     "dep:foundation_nativeapis",
 ]
 # The public operator command with every supported native adapter.
-operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli"]
+operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan"]
+# The native HTTPS listener and named-host transport.
+native-lan = ["control", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth", "dep:zeroize", "dep:url"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
 # and the `NetClient` seam of the shared container transport.
-cloudflare = ["control", "dep:foundation_netio", "dep:worker"]
+cloudflare = ["control", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
 # `SandboxManager` (feature 02).
 control = []
 default = ["control", "firecracker", "artifacts", "artifacts-remote"]
@@ -325,6 +338,16 @@ dual-container = []
 name = "agent_sandbox"
 path = "src/bin/agent_sandbox.rs"
 required-features = ["cli"]
+
+[[bin]]
+name = "ewe_sandbox"
+path = "src/bin/ewe_sandbox.rs"
+required-features = ["installer"]
+
+[[bin]]
+name = "sandbox-address-reporter"
+path = "src/bin/sandbox_address_reporter.rs"
+required-features = ["address-reporter-service"]
 
 [[bin]]
 name = "agent-sandbox-slave"

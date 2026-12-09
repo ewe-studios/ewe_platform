@@ -26,6 +26,52 @@ fn help_lists_the_host_commands() {
 }
 
 #[test]
+fn doctor_accepts_driver_selection_and_preserves_driver_order() {
+    let help = invoke(UNIFIED, &["doctor", "--help"]);
+    assert!(help.status.success(), "{help:?}");
+    let help = String::from_utf8_lossy(&help.stdout);
+    for text in [
+        "--driver ",
+        "--driver-order",
+        "firecracker",
+        "libkrun",
+        "all",
+    ] {
+        assert!(help.contains(text), "{help}");
+    }
+
+    let conflict = invoke(
+        UNIFIED,
+        &["doctor", "--driver=all", "--driver-order", "libkrun"],
+    );
+    assert_eq!(conflict.status.code(), Some(2), "{conflict:?}");
+
+    let legacy = invoke(UNIFIED, &["doctor", "--driver-order", "invalid-driver"]);
+    assert_eq!(legacy.status.code(), Some(64), "{legacy:?}");
+}
+
+#[cfg(not(all(target_os = "linux", feature = "firecracker")))]
+#[test]
+fn doctor_reports_firecracker_unavailable_and_still_checks_libkrun() {
+    let firecracker = invoke(UNIFIED, &["doctor", "--driver=firecracker"]);
+    assert_eq!(firecracker.status.code(), Some(1), "{firecracker:?}");
+    let report = String::from_utf8_lossy(&firecracker.stdout);
+    assert!(report.contains("firecracker: not usable"), "{report}");
+    assert!(
+        report.contains("Firecracker requires a Linux build"),
+        "{report}"
+    );
+    assert!(!report.contains("libkrun:"), "{report}");
+
+    let all = invoke(UNIFIED, &["doctor", "--driver=all"]);
+    let report = String::from_utf8_lossy(&all.stdout);
+    assert!(report.contains("firecracker: not usable"), "{report}");
+    assert!(report.contains("libkrun:"), "{report}");
+    let libkrun_ok = report.lines().any(|line| line == "libkrun: ok");
+    assert_eq!(all.status.success(), libkrun_ok, "{report}");
+}
+
+#[test]
 fn command_preserves_remote_usage_errors() {
     let output = invoke(UNIFIED, &["list", "--connect", "bad-address"]);
     assert_eq!(output.status.code(), Some(64), "{output:?}");
@@ -110,6 +156,90 @@ fn guest_help_accepts_a_non_unicode_root_path() {
         .expect("the guest command starts");
     assert!(output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("--plain-root"));
+}
+
+// WHY: A remote registration cannot replace this machine's alias.
+// WHAT: The command rejects local before it reads the token or connects.
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn registration_rejects_the_reserved_local_alias() {
+    let output = invoke(
+        UNIFIED,
+        &[
+            "hosts",
+            "add",
+            "cloudflare",
+            "local",
+            "--endpoint",
+            "https://example.invalid",
+            "--token-file",
+            "absent-token",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(125), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr).trim(),
+        "sandbox hosts: the local host name is reserved"
+    );
+}
+
+// WHY: The host and the driver select different parts of a create request.
+// WHAT: The operator accepts them together and rejects a second endpoint.
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn named_create_selects_the_host_independent_of_the_driver() {
+    use clap::Parser as _;
+    use foundation_sandbox::cli::sandbox::{SandboxCli, SandboxCommand};
+
+    let args = SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "create",
+        "--host",
+        "darktower",
+        "--driver",
+        "docker",
+        "--name",
+        "build",
+    ])
+    .expect("parse the host, driver and name independently");
+    let SandboxCommand::Create(create) = args.command else {
+        panic!("the command is not create");
+    };
+    assert_eq!(
+        create.connect.host.expect("host name").to_string(),
+        "darktower"
+    );
+    assert_eq!(create.spec.driver.as_deref(), Some("docker"));
+    assert_eq!(create.name.expect("sandbox name").as_str(), "build");
+
+    let conflict = SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "create",
+        "--host",
+        "darktower",
+        "--connect",
+        "unix:/tmp/other",
+        "--name",
+        "build",
+    ])
+    .expect_err("reject two ways to select a host");
+    assert_eq!(conflict.kind(), clap::error::ErrorKind::ArgumentConflict);
+}
+
+#[cfg(feature = "installer")]
+#[test]
+// WHY: Release users need the documented operator name.
+// WHAT: The new executable uses that name in the installer help.
+fn ewe_sandbox_displays_its_install_command() {
+    let operator = env!("CARGO_BIN_EXE_ewe_sandbox");
+    let output = invoke(operator, &["install", "--help"]);
+    assert!(output.status.success(), "{output:?}");
+    let help = String::from_utf8(output.stdout).expect("command help is text");
+    assert!(
+        help.contains("Usage: ewe_sandbox install")
+            || help.contains("Usage: ewe_sandbox.exe install"),
+        "{help}"
+    );
 }
 
 #[cfg(feature = "installer")]
@@ -242,4 +372,59 @@ fn create_nested_requires_a_parent() {
         error.contains("parent is set exactly when driver is `nested`"),
         "{error}"
     );
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn serve_network_flags_refuse_ambiguous_arguments_and_token_only_mode() {
+    let help = invoke(UNIFIED, &["serve", "--help"]);
+    assert!(help.status.success(), "{help:?}");
+    let help = String::from_utf8(help.stdout).expect("help is text");
+    for flag in [
+        "--listen",
+        "--address",
+        "--port",
+        "--endpoint",
+        "--driver",
+        "--driver-order",
+    ] {
+        assert!(help.contains(flag), "{flag}");
+    }
+
+    for args in [
+        &["serve", "--address", "0.0.0.0"][..],
+        &[
+            "serve",
+            "--address",
+            "0.0.0.0",
+            "--port",
+            "7070",
+            "--listen",
+            "unix:/tmp/old.sock",
+        ],
+        &[
+            "serve",
+            "--driver",
+            "docker",
+            "--driver-order",
+            "firecracker,docker",
+        ],
+    ] {
+        let output = invoke(UNIFIED, args);
+        assert!(!output.status.success(), "{output:?}");
+    }
+    let output = invoke(
+        UNIFIED,
+        &[
+            "serve",
+            "--address",
+            "0.0.0.0",
+            "--port",
+            "7070",
+            "--token-file",
+            "absent",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(64), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("need managed TLS"));
 }

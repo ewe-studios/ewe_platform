@@ -8,4 +8,4 @@
 pub mod multipart;
 
 pub use foundation_api_common::*;
-pub use multipart::{MultipartBody, MultipartPart, DEFAULT_BOUNDARY};
+pub use multipart::{MultipartBody, MultipartPart};

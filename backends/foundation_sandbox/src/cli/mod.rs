@@ -10,6 +10,9 @@ use crate::shared::listen::ListenAddress;
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub mod deploy;
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub mod hosts;
+
 #[cfg(feature = "installer")]
 pub mod install;
 

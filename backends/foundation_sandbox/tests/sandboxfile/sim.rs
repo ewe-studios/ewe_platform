@@ -545,7 +545,7 @@ fn build_from_oci() {
 
     let harness = Harness::new("build-from-oci").with_registry(&registry.address().to_string());
     let text = format!(
-        "FROM oci:{}/test/image:1\nCMD [\"/bin/sh\"]\n",
+        "FROM oci:{}/test/image:1\nCMD [\"/bin/sh\"]\nEXPOSE 8080\n",
         registry.address()
     );
     let options = BuildOptions {
@@ -561,6 +561,10 @@ fn build_from_oci() {
             .expect("the built image resolves");
     assert!(rootfs.ends_with("rootfs.ext4"));
     assert_eq!(manifest.cmd, Some(vec!["/bin/sh".to_string()]));
+    assert_eq!(
+        manifest.ports,
+        vec![std::num::NonZeroU16::new(8080).unwrap()]
+    );
     assert!(
         manifest.source.starts_with("sandboxfile:"),
         "the built image names the build: {}",

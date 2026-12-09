@@ -10,7 +10,9 @@ pub mod foundation;
 pub mod generated_api;
 pub mod host;
 pub mod plan;
+mod prepared;
 pub mod wrangler;
+mod wrangler_output;
 
 use std::sync::Arc;
 
@@ -24,9 +26,10 @@ pub use host::{
 };
 pub use plan::{
     validate, validate_plans, Binding, ContainerDeployment, ContainerImage, DeploymentId,
-    DeploymentOutcome, DeploymentPlan, DeploymentStatus, DoMigration, Route, SecretRef,
-    SecretSource, WorkerDeployment,
+    DeploymentOutcome, DeploymentPlan, DeploymentStatus, DoMigration, Route, SandboxWorkerBuild,
+    SandboxWorkerImage, SecretRef, SecretSource, WorkerDeployment,
 };
+pub use prepared::{PreparedWorkerBundle, PreparedWorkerModule, WorkerModuleKind};
 pub use wrangler::WranglerCloudflareDeployer;
 
 /// One way to fail a deploy.

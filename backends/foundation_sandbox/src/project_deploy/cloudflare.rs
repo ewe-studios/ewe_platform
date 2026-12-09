@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
     Binding, CloudflareDeployer, ContainerImage, DeployError, DeploymentPlan,
-    FoundationCloudflareDeployer, SecretStore,
+    FoundationCloudflareDeployer, PreparedWorkerBundle, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_netio::DynNetClient;
@@ -15,11 +15,26 @@ use super::{
     DeploymentDefinition, PartialProviderResources, ProjectDeploymentProvider, ProviderFailure,
     ProviderResources, VerifiedDeployment, DURABLE_OBJECT_LOCATION_HINT_BINDING,
 };
+use crate::host_client::{HostIdentity, HostSession, NamedHostError, HOST_IDENTITY_BINDING};
 use crate::native::deploy::{
-    cloudflare_project_host, valid_token, verify_control_plane_address, CloudflareAccount,
-    CloudflareProjectHost,
+    cloudflare_project_host, valid_token, verify_control_plane_address, worker_host_identity,
+    CloudflareAccount, CloudflareProjectHost,
 };
 use crate::shared::{limits::SandboxLimits, Secret};
+
+/// Probe and authenticate an existing Cloudflare sandbox control plane.
+///
+/// # Errors
+/// Returns a transport, authorization, or missing identity error.
+pub async fn connect_cloudflare_host(
+    ctx: Ctx,
+    http: DynNetClient,
+    endpoint: &str,
+    token: Secret,
+    limits: SandboxLimits,
+) -> Result<HostSession, NamedHostError> {
+    crate::host_client::https::connect_https_host(ctx, http, endpoint, token, limits).await
+}
 
 /// Credentials that the project supplies for the provider and its control plane.
 pub struct CloudflareRegistryCredentials {
@@ -36,6 +51,7 @@ pub struct CloudflareRegistryProvider {
     engine: DockerClient,
     http: DynNetClient,
     limits: SandboxLimits,
+    prepared: Option<PreparedWorkerBundle>,
 }
 
 impl CloudflareRegistryProvider {
@@ -46,7 +62,15 @@ impl CloudflareRegistryProvider {
             engine,
             http,
             limits,
+            prepared: None,
         }
+    }
+
+    /// Publish a completed Worker build with the project plan.
+    #[must_use]
+    pub fn with_prepared_worker(mut self, bundle: PreparedWorkerBundle) -> Self {
+        self.prepared = Some(bundle);
+        self
     }
 }
 
@@ -74,6 +98,19 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
             || !valid_token(&credential.control_token)
         {
             return Err(failure());
+        }
+        match plan
+            .bindings
+            .iter()
+            .find(|binding| binding.name() == HOST_IDENTITY_BINDING)
+        {
+            Some(Binding::PlainText { value, .. }) if value.parse::<HostIdentity>().is_ok() => {}
+            Some(_) => return Err(failure()),
+            None => plan.bindings.push(Binding::PlainText {
+                name: HOST_IDENTITY_BINDING.to_string(),
+                value: worker_host_identity(&definition.account_id, &definition.worker_name)
+                    .to_string(),
+            }),
         }
         if let Some(hint) = definition.durable_object_location_hint {
             plan.bindings
@@ -116,10 +153,16 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
                 .clone()
                 .with_secrets(credential.worker_secrets),
         );
-        let outcome = match FoundationCloudflareDeployer::new()
-            .deploy(deployment_ctx, plan)
-            .await
-        {
+        let deployer = FoundationCloudflareDeployer::new();
+        let outcome = match &self.prepared {
+            Some(bundle) => {
+                deployer
+                    .deploy_prepared(deployment_ctx, plan, bundle.clone())
+                    .await
+            }
+            None => deployer.deploy(deployment_ctx, plan).await,
+        };
+        let outcome = match outcome {
             Ok(outcome) => outcome,
             Err(error) => {
                 let deployment_id = match error {

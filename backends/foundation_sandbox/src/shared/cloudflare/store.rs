@@ -62,8 +62,16 @@ impl RecordStore for DoRecordStore {
                 op: "do storage".to_string(),
                 message: error.to_string(),
             })?;
+            let claim_name =
+                record.spec.sandbox_name()?.is_some() && storage.get(SANDBOX_KEY).await?.is_none();
             storage.put(SANDBOX_KEY, value).await?;
             if let Err(error) = index.put(Self::info(&record)).await {
+                if claim_name {
+                    if let Err(cleanup) = storage.delete(SANDBOX_KEY).await {
+                        tracing::warn!(error = %cleanup, id = %record.id, "the rejected sandbox record remains");
+                    }
+                    return Err(error);
+                }
                 tracing::warn!(
                     error = %error,
                     id = %record.id,

@@ -80,6 +80,9 @@ fn every_error(text: &str, number: u64, data: &[u8]) -> Vec<SandboxError> {
         SandboxError::NotFound {
             what: text.to_string(),
         },
+        SandboxError::NameConflict {
+            name: text.to_string(),
+        },
         SandboxError::SandboxStopped,
         SandboxError::NoContainer,
         SandboxError::ExecTimeout,
@@ -160,6 +163,7 @@ fn error_code_table() {
             | SandboxError::UnsupportedMount
             | SandboxError::SocketPathTooLong { .. } => Code::InvalidArgument,
             SandboxError::NotFound { .. } => Code::NotFound,
+            SandboxError::NameConflict { .. } => Code::AlreadyExists,
             SandboxError::SandboxStopped
             | SandboxError::HostNotConfigured
             | SandboxError::LocalContainerPortLimit

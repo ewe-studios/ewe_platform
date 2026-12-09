@@ -12,9 +12,13 @@ pub mod driver;
 #[cfg(feature = "control")]
 pub mod drivers;
 pub mod error;
+/// Compatibility checks for a custom guest deployment.
+pub mod guest_deploy;
 pub mod handles;
 pub mod host;
 pub mod ids;
+/// Container image references with Docker registry defaults.
+pub mod image_reference;
 pub mod images;
 pub mod krun_config;
 pub mod limits;

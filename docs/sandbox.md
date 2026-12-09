@@ -1,6 +1,6 @@
 # Operate sandbox hosts and clients
 
-Use `agent_sandbox` to run a command in an isolated Linux environment. The control
+Use `ewe_sandbox` to run a command in an isolated Linux environment. The control
 plane creates the sandbox through a driver. Inside the sandbox,
 `agent_sandbox slave` serves commands and files. A microVM starts the slave as
 process identifier 1.
@@ -25,21 +25,23 @@ that runs it.
 ## Install the host command
 
 On Linux, Apple Silicon macOS, or Windows with Git Bash, use Bash, curl, and Python 3.
+Run the installer from the repository checkout.
 
 ```bash
-curl -fsSL https://ewe-studios.github.io/agent-sandbox/install-release.sh | bash
-agent_sandbox --help
+bash scripts/sandbox/install-release.sh --download-only
+ewe_sandbox install
 ```
 
 If your current shell cannot find the command, open a new shell.
-You can also use `~/.local/bin/agent_sandbox --help` in the current shell.
-Pass `--tag RELEASE_TAG` or `--bin-dir DIRECTORY` after `bash -s --` to select
-a release or installation directory.
+You can also use `~/.local/bin/ewe_sandbox install` in the current shell.
+Pass `--tag RELEASE_TAG` or `--bin-dir DIRECTORY` to select a release or installation directory.
+The published installer follows the command names and options of the [project site](https://ewe-studios.github.io/agent-sandbox/).
 
 The installer verifies the archive checksum and the macOS signature.
 It adds the binary directory to the Bash, Zsh, or Fish search path.
-On Linux and Apple Silicon macOS, it runs local runtime setup with the installed command.
-On Windows, install the runtime on the remote execution host.
+It makes the same verified executable available as `ewe_sandbox` and `agent_sandbox`.
+Without `--download-only`, it also runs local runtime setup on Linux and Apple Silicon macOS.
+On Windows, run the download command locally. Run the install command on the remote execution host.
 If no stable release has the required assets, use the source build or continuous integration artifact path below.
 
 
@@ -366,6 +368,197 @@ user if the service must run after logout.
 
 ## Connect from another machine
 
+### Register a native HTTPS host on the local network
+
+#### Enroll with one invitation
+
+Use a matching operator build with native host enrollment on the Linux server and the client.
+The stable v0.0.8 release uses the [published release guide](https://ewe-studios.github.io/agent-sandbox/release-v0.0.8.html).
+
+On a fresh installation, `$HOME/config/ewe_sandbox` contains the state, cache, and registry.
+The installer selects the guest for the execution host.
+The native network listener defaults to mutual Transport Layer Security (mTLS).
+Each side uses its own private key.
+
+On the Linux execution host, install the Docker runtime support and start the service.
+Replace the example listen address with the address assigned to the host.
+Use an execution account that can reach Docker Engine.
+
+```bash
+ewe_sandbox install --driver docker
+ewe_sandbox serve --listen tcp:192.0.2.24:7070 --driver-order docker
+```
+
+Limit firewall access to your client and the selected port.
+For Firecracker, use a Linux host with Kernel-based Virtual Machine (KVM) access.
+Install its runtime with `ewe_sandbox install --driver firecracker`.
+
+On the client, use an authenticated Secure Shell (SSH) connection to the execution account.
+Replace the example SSH destination and HTTPS origin.
+
+```bash
+ssh -T operator@linux-host.example '"$HOME/.local/bin/ewe_sandbox" invite --endpoint https://192.0.2.24:7070' |
+  ewe_sandbox hosts add https linux-host
+```
+
+When the listen address differs from the client address, set the listener's `--endpoint` to the client HTTPS origin.
+Use that same origin in the invitation.
+The invitation expires after ten minutes and permits one enrollment.
+The client reads it from standard input and saves the credentials for later commands.
+Keep the invitation out of arguments, logs, and messages.
+
+If the execution host has Docker Engine, use it for this named sandbox example.
+
+```bash
+ewe_sandbox create --host linux-host --name lan-demo --driver docker --image alpine:3.22
+ewe_sandbox exec --host linux-host --name lan-demo -- /bin/hostname
+ewe_sandbox stop --host linux-host --name lan-demo --require-clean
+```
+
+In a new client terminal, use `ewe_sandbox list --host linux-host` to reconnect with the saved registration.
+
+#### Supply a server certificate and bearer token
+
+Use an operator build that includes native local area network (LAN) support.
+The host listens on its LAN address. Transport Layer Security (TLS) verifies
+the host certificate and protects the bearer credential.
+
+On the execution host, keep the token and private key in private files.
+Use a server certificate whose subject alternative name matches the IP address
+or Domain Name System (DNS) name that the client uses. The example uses a
+private certificate authority (CA). Substitute your host address and files.
+
+```bash
+control="$HOME/.config/ewe-sandbox-control"
+ewe_sandbox serve --listen tcp:192.168.50.24:7070 --driver-order docker \
+  --token-file "$control/token" \
+  --tls-cert "$control/server.pem" --tls-key "$control/server-key.pem"
+```
+
+To run in the background, use this command in the [Linux user service](#keep-a-linux-service-running).
+Keep its state and host registry in stable user-owned directories across restarts.
+Inspect the host firewall. If it blocks the connection, allow only the client
+address and the selected port.
+
+Transfer the CA certificate and token to the client over an existing
+authenticated administration connection. Use a certificate-only PEM file for
+the CA. Keep the token file private. The server private key stays on the host.
+
+```bash
+trust="$HOME/.config/ewe-sandbox-trust"
+ewe_sandbox hosts add https linux-host --endpoint https://192.168.50.24:7070 \
+  --ca-file "$trust/ca.pem" --token-file "$trust/token"
+
+ewe_sandbox create --host linux-host --name lan-demo \
+  --driver docker --image alpine:3.22
+ewe_sandbox exec --host linux-host --name lan-demo -- \
+  /bin/sh -c "printf '%s\n' 'Hello from the execution host.'"
+ewe_sandbox stop --host linux-host --name lan-demo --require-clean
+```
+
+The registry saves the host address, verified identity, and CA certificate.
+It stores the token separately in a private file. Later commands use the saved
+name and verify the same host identity. Registration leaves no host entry if
+the certificate or token fails verification.
+
+Use Secure Shell (SSH) to connect to a private control plane.
+Choose [a private Unix socket](#forward-a-private-unix-socket-over-ssh) when both ends support Unix socket forwarding.
+Use [a loopback TCP listener](#forward-a-loopback-tcp-listener-over-ssh) for a Windows client.
+
+### Forward a private Unix socket over SSH
+
+OpenSSH forwards the client Unix socket to the socket on the execution host.
+The SSH session authenticates the execution account and encrypts the connection.
+Access to either socket grants control of the sandboxes on that listener.
+Keep both socket directories private. This path needs no sandbox bearer token.
+
+#### Start the control plane on the execution host
+
+Use a Linux execution host with an installed sandbox command and an available driver.
+For the Docker example below, follow [Use Docker](#use-docker) on the execution host first.
+
+```bash
+umask 077
+control_dir=$(mktemp -d /tmp/ewe-sandbox-host.XXXXXX)
+remote_socket="$control_dir/control.sock"
+export EWE_SANDBOX_STATE_DIR="$control_dir/state"
+printf 'Remote socket: %s\n' "$remote_socket"
+agent_sandbox serve --listen "unix:$remote_socket"
+```
+
+Keep the control plane in this terminal. Copy its printed socket path for the next step.
+
+#### Open the forward on the client
+
+Use OpenSSH on macOS or Linux. Use an SSH account that can open the remote socket.
+Replace the example path and SSH destination with the printed path and your host.
+
+```bash
+umask 077
+client_dir=$(mktemp -d /tmp/ewe-sandbox-client.XXXXXX)
+local_socket="$client_dir/control.sock"
+remote_socket=/tmp/ewe-sandbox-host.ABC123/control.sock
+printf 'Local socket: %s\n' "$local_socket"
+ssh -N -o ExitOnForwardFailure=yes -o StreamLocalBindMask=0177 \
+  -L "$local_socket:$remote_socket" operator@linux-host.example
+```
+
+Keep the forward in this terminal. Your SSH server must permit Unix socket forwarding.
+
+If you use an interactive zsh SSH helper, you can keep its usual account selection and sign-in prompts.
+This example assumes the configured helper is `dark-tower-ssh` and calls `ssh` by name.
+Use it in place of the direct `ssh -N` command above.
+
+```zsh
+EWE_SOCKET_FORWARD="$local_socket:$remote_socket" zsh -lic '
+  function ssh() {
+    command ssh -o ExitOnForwardFailure=yes -o StreamLocalBindMask=0177 \
+      -L "$EWE_SOCKET_FORWARD" "$@"
+  }
+  dark-tower-ssh
+'
+```
+
+The function applies inside this zsh session. Keep the remote shell open while you use the forward.
+
+#### Run a sandbox through the forward
+
+Use another client terminal. Replace the example path with the printed local socket path.
+
+```bash
+local_socket=/tmp/ewe-sandbox-client.ABC123/control.sock
+address="unix:$local_socket"
+agent_sandbox list --connect "$address"
+id=$(agent_sandbox create --connect "$address" --driver docker --image alpine:3.22)
+printf 'Sandbox identifier: %s\n' "$id"
+agent_sandbox exec --connect "$address" "$id" -- /bin/echo 'Hello from the execution host.' </dev/null
+agent_sandbox stop --connect "$address" --require-clean "$id"
+agent_sandbox list --connect "$address"
+```
+
+The command prints `Hello from the execution host.` The last list omits the stopped sandbox.
+Save the sandbox identifier until stop succeeds. Stop your sandbox before closing the SSH connection.
+Use `kill` with the same connection and identifier if the sandbox does not stop normally.
+
+Press Ctrl-C in the direct SSH terminal, or enter `exit` in the helper's remote shell.
+In the terminal that opened the forward, remove its socket and private directory.
+
+```bash
+rm -f -- "${local_socket:?}"
+rmdir -- "${client_dir:?}"
+```
+
+On the execution host, press Ctrl-C in the control plane terminal.
+After the control plane exits, remove the temporary directory from that same shell.
+
+```bash
+rm -r -- "${control_dir:?}"
+```
+
+Keep SSH keys and sign-in codes in your usual SSH setup. Do not put them in these commands or in logs.
+
+### Forward a loopback TCP listener over SSH
+
 A native TCP listener requires one shared bearer token. It reads the first
 line of `--token-file`, or uses `EWE_SANDBOX_TOKEN` when no file is supplied.
 The client uses the same options. The token grants control of all sandboxes
@@ -375,8 +568,8 @@ therefore refer to that host. Use `.ext4` or `.squashfs` image paths for a
 remote request. The command checks directory paths on the client when it
 parses a request. Use a dedicated execution account and limit its files.
 
-The native TCP listener sends plain traffic. Bind it to loopback and carry
-traffic through an authenticated Secure Shell (SSH) tunnel. Never configure
+A native TCP listener without TLS sends plain traffic. Bind it to loopback and carry
+traffic through an authenticated SSH tunnel. Never configure
 a public listener for this recipe.
 
 On the execution host, create a private token file and start the service.

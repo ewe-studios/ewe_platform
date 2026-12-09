@@ -16,7 +16,7 @@ crate-type = ["cdylib", "rlib"]
 [target.'cfg(target_family = "wasm")'.dependencies]
 # The Worker of spec 77 with its three Durable Object classes and its container
 # binding. `entry` is off: this crate supplies the one `fetch` export.
-sandbox_worker = { path = "../../infrastructure/sandbox_worker", default-features = false }
+sandbox_worker = { path = "../../infrastructure/sandbox_worker", default-features = false, features = ["agent"] }
 # The control-plane values, the messages, the container port types and the
 # sandbox identifiers.
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["control", "cloudflare"] }

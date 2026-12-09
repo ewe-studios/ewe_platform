@@ -468,26 +468,47 @@ fn discover_order() {
         ]
     );
 
-    // The second source of each field when the first is absent.
-    let fallback = |name: &str| -> Option<String> {
-        match name {
-            "XDG_RUNTIME_DIR" => Some("/run/user".to_string()),
-            "XDG_CACHE_HOME" => Some("/cache/xdg".to_string()),
-            "HOME" => Some("/home/tester".to_string()),
-            "UID" => Some("1000".to_string()),
-            _ => None,
-        }
+    let home = dir.join("home");
+    let legacy_state = dir.join("run/ewe-sbx");
+    let legacy_cache = dir.join("xdg-cache/ewe-sandbox");
+    let legacy_registry = dir.join("xdg-config/ewe-sandbox");
+    let environment = |name: &str| -> Option<String> {
+        let path = match name {
+            "HOME" => home.clone(),
+            "XDG_RUNTIME_DIR" => legacy_state.parent()?.to_owned(),
+            "XDG_CACHE_HOME" => legacy_cache.parent()?.to_owned(),
+            "XDG_CONFIG_HOME" => legacy_registry.parent()?.to_owned(),
+            _ => return None,
+        };
+        Some(path.display().to_string())
     };
-    let config = HostConfig::discover(fallback, Path::new("/exe"));
-    assert_eq!(config.state_dir, PathBuf::from("/run/user/ewe-sbx"));
-    assert_eq!(config.cache_dir, PathBuf::from("/cache/xdg/ewe-sandbox"));
+
+    use foundation_sandbox::native::host::SandboxPaths;
+    use foundation_sandbox::shared::{host::managed_guest, spec::GuestArch};
+    let root = home.join("config/ewe_sandbox");
+    let paths = SandboxPaths::discover(environment);
+    assert_eq!(paths.root, root);
+    assert_eq!(paths.state, root.join("state"));
+    assert_eq!(paths.cache, root.join("cache"));
+    assert_eq!(paths.registry, root.join("registry"));
+    let config = HostConfig::discover(environment, Path::new("/exe"));
     assert_eq!(
         config.slave_path,
-        Some(PathBuf::from(format!(
-            "/exe/agent_sandbox-{}",
-            foundation_sandbox::shared::spec::GuestArch::host().as_str()
-        )))
+        Some(managed_guest(&paths.cache, GuestArch::host()))
     );
+
+    std::fs::create_dir_all(legacy_state.join("records")).expect("the existing records");
+    std::fs::create_dir_all(legacy_registry.join("sandbox-hosts")).expect("the existing registry");
+    let guest = managed_guest(&legacy_cache, GuestArch::host());
+    std::fs::create_dir_all(guest.parent().expect("the guest parent")).expect("the existing tools");
+    std::fs::write(&guest, b"guest").expect("the installed guest");
+    let paths = SandboxPaths::discover(environment);
+    assert_eq!(paths.state, legacy_state);
+    assert_eq!(paths.cache, legacy_cache);
+    assert_eq!(paths.registry, legacy_registry);
+    assert!(!paths.root.exists(), "discovery does not copy data");
+    let config = HostConfig::discover(environment, Path::new("/exe"));
+    assert_eq!(config.slave_path, Some(guest));
     assert_eq!(config.firecracker_path, None);
     assert_eq!(config.krun_runner_path, None);
     assert_eq!(config.libkrun_path, None);
@@ -497,22 +518,34 @@ fn discover_order() {
         foundation_sandbox::shared::ids::DriverId::Firecracker
     };
     assert_eq!(config.driver_order.first(), Some(&preferred));
-
-    // The last source of the state and cache directories.
-    let bare = |name: &str| -> Option<String> {
-        match name {
-            "HOME" => Some("/home/tester".to_string()),
-            "UID" => Some("1000".to_string()),
-            _ => None,
-        }
-    };
-    let config = HostConfig::discover(bare, Path::new("/exe"));
-    assert_eq!(config.state_dir, PathBuf::from("/tmp/ewe-sbx-1000"));
-    assert_eq!(
-        config.cache_dir,
-        PathBuf::from("/home/tester/.cache/ewe-sandbox")
-    );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn long_state_uses_a_private_short_socket_root() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use foundation_sandbox::shared::host::SandboxHost;
+
+    let home = temp_dir("short-run");
+    let state = home.join("a".repeat(100)).join("state");
+    let host = SandboxHost::native(HostConfig {
+        state_dir: state.clone(),
+        ..HostConfig::default()
+    });
+    let runtime = host.run_root().expect("open the short run directory");
+    assert_ne!(runtime, state);
+    assert_eq!(host.config.state_dir, state);
+    let socket = runtime.join("000000000000/slave.sock");
+    foundation_sandbox::shared::ids::check_socket_path(&socket).expect("the socket path fits");
+    let mode = std::fs::metadata(&runtime)
+        .expect("the run directory")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o700);
+    assert_eq!(host.run_root().expect("reopen the run directory"), runtime);
+    std::fs::remove_dir(&runtime).expect("remove the run directory");
+    std::fs::remove_dir_all(home).expect("remove the fixture home");
 }
 
 #[test]

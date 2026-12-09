@@ -18,6 +18,13 @@
 
 pub mod shared;
 
+/// Reconcile a changing public address with a reporting destination.
+#[cfg(feature = "address-reporter")]
+pub mod address_reporter;
+
+/// The client registry view for named sandbox requests.
+pub mod host_client;
+
 /// Register and deploy named project control planes.
 pub mod project_deploy;
 

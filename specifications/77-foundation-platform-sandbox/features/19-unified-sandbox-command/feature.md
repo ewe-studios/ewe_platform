@@ -276,7 +276,7 @@ Scenario: Resume a sandbox release
 
 ## Check sandbox drivers before the first guest boot
 
-Status: plan ready for owner approval.
+Status: owner-approved.
 
 Expose driver diagnostics through the public sandbox library. The command selects drivers and prints each report.
 Accept `agent_sandbox doctor --driver=firecracker`, `--driver=libkrun`, and `--driver=all`.
@@ -322,14 +322,31 @@ The run command boots the default guest and prints the exact reply.
 Verify guest shutdown and removal of its run directory.
 Ensure the current shell can find the installed command after the first installation.
 
+### Run the released Firecracker sample
+
+Show the sample command directly after the Firecracker doctor command.
+Pipe the script to Bash with `curl -fsSL`.
+Load the sample from the stable sandbox release selected by the installer. Test the exact published command.
+The current sample requires AMD64 Linux and uses the installed binary to boot a real guest.
+Verify the guest prints `Hello from a Firecracker guest.` and the sample removes its temporary files.
+Ensure the documented sequence can find the installed binary in the current shell after first installation.
+
 ### Keep the published guide aligned with the stable release
 
-Use the command names and options supported by the stable release.
-Use `--driver-order firecracker` in the guide until the stable package supports `--driver=firecracker`.
-Run each published command against the binary that the default installer selects.
-Keep explicit tag selection for operators who need a specific version.
+Use the current supported command names and options from the latest stable sandbox release.
+Verify each published invocation against the binary that the default installer selects.
+Publish new syntax only after a stable binary supports it.
+When a release changes command syntax, update the site examples and its sample script together.
+Exercise the installation and Firecracker guide in order on a supported Linux host.
+Fail the guide check if the binary rejects a documented command or option.
 
-Publish the installer with the stable sandbox release from `master`.
-Exclude drafts, prereleases, and unrelated product releases from default selection.
-Verify that the stable tag belongs to the history of `master`.
-Test selection with a newer unrelated product release.
+### Select release assets for the guide
+
+Publish both scripts as assets of each stable sandbox release from `master`.
+Provide stable project site addresses for the installer and the sample.
+Resolve the sandbox release by product tag and release status.
+Exclude drafts, prereleases, unrelated product releases, and tags outside the history of `master`.
+Serve the matching release assets through the stable entry points.
+Use the same release selection for the scripts, command checks, and default binary download.
+Keep explicit tag selection available for users who need a specific version.
+Test selection when a newer unrelated product release exists.

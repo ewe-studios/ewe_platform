@@ -9,6 +9,8 @@ pub mod noise_psk;
 pub mod overlay_acceptor;
 pub mod overlay_connection;
 pub mod overlay_connector;
+/// Single-use invitation verification for paired devices.
+pub mod pairing;
 pub mod relay;
 pub mod relay_ws;
 pub mod transport;

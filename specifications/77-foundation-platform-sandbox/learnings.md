@@ -2665,3 +2665,28 @@ The first hosted diagnostic builds an unpackaged operator with no embedded guest
 Its installation check reports the missing guest before it can run a program.
 Build the matching static guest and give its path to the test operator.
 [Initial diagnostic](https://github.com/ewe-studios/ewe_platform/actions/runs/48188788397)
+
+## Report separate Firecracker requirements
+
+The older stable sandbox package only accepts `doctor --driver-order`.
+The package build checks the explicit driver selectors on the new binary.
+The Linux network helper records when the namespace and TAP steps complete.
+A restricted tunnel device can prevent TAP after namespace creation succeeds.
+The `unshare` utility is separate from the kernel operation used by the helper.
+The sample runs the installed command and keeps its state in a temporary directory.
+
+The release job builds an archive before it starts the Firecracker sample.
+An isolated Apple Silicon install verifies the shared installer against the current stable release.
+The master build restores the Firecracker parser lint fix from issue #1625.
+The Linux build removes the unused network error helper from issue #1663.
+
+The hosted runner receives an HTTP 403 from the anonymous GitHub release API.
+The installer accepts a read-only token for metadata requests.
+It sends the token through curl configuration input and does not follow API redirects.
+The asset request uses no token.
+An authenticated isolated install also passes on Apple Silicon. See issue #1665.
+
+The GitHub runner token can contain characters outside the base64url alphabet.
+Accept the bearer token grammar before passing the credential through curl configuration input.
+Keep authentication on GitHub metadata requests and disable redirects for those requests.
+[Installer token defect](https://github.com/ewe-studios/ewe_platform/issues/1676)

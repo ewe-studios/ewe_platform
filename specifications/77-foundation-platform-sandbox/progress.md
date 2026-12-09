@@ -1560,3 +1560,24 @@ The hosted Linux command starts the static guest twice.
 The first run returns the expected text. The second preserves program exit code `7`.
 Both run directories disappear.
 [Typed run and Firecracker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48190172752)
+
+## Driver checks for the released sample
+
+The sandbox command accepts an explicit Firecracker or libkrun check.
+An operator can check both drivers with `doctor --driver=all`.
+The existing `--driver-order` option remains available.
+The packaged sample runs a guest command with the default verified artifacts.
+The published guide waits for a stable sandbox release with this command.
+A signed Apple Silicon build reports libkrun usable and Firecracker unavailable.
+Both focused command tests pass. The Linux release feature set compiles.
+The shared installer selects the current stable release in an isolated home.
+It verifies the archive, starts the runtime installer, and updates the shell path.
+[Package and guest check](https://github.com/ewe-studios/ewe_platform/actions/runs/48039884956)
+The hosted AMD64 package detects a denied tunnel device and a working namespace.
+With tunnel access restored, Firecracker passes and the sample prints its exact reply.
+The sample removes its temporary state.
+[AMD64 package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48039884956/job/147386626486)
+
+The public installer accepts the hosted runner bearer token format.
+The released installer boots a Firecracker guest and prints both guide messages.
+[Public quickstart check](https://github.com/ewe-studios/agent-sandbox/actions/runs/48098353773)

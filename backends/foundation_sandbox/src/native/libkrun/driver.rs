@@ -366,6 +366,23 @@ impl SandboxDriver for LibkrunDriver {
         DriverId::Libkrun
     }
 
+    #[cfg(feature = "artifacts")]
+    fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
+        Box::pin(async move {
+            let host = SandboxHost::from_ctx(&ctx)?;
+            let store = crate::native::artifacts::ArtifactStore::new(
+                ctx,
+                Arc::clone(&host.fs),
+                host.config.cache_dir.clone(),
+            )
+            .with_limits(host.config.artifact_limits.clone());
+            store
+                .alpine_rootfs_dir(GuestArch::host())
+                .await
+                .map(RootFs::Directory)
+        })
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         Box::pin(async move {
             // One deadline for every host program: `probe` waits no longer than
@@ -506,7 +523,7 @@ impl SandboxDriver for LibkrunDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.config.state_dir.join(id.as_str());
+            let run_dir = host.run_root()?.join(id.as_str());
             if host.fs.exists(&run_dir) {
                 host.fs.remove_dir_all(&run_dir)?;
             }
@@ -604,9 +621,10 @@ fn resolve_root(
                 lock,
             ))
         }
-        RootFs::SquashfsImage(_) | RootFs::ContainerImage(_) | RootFs::Image(_) => {
-            Err(SandboxError::UnsupportedRootFs.into())
-        }
+        RootFs::HostDefault
+        | RootFs::SquashfsImage(_)
+        | RootFs::ContainerImage(_)
+        | RootFs::Image(_) => Err(SandboxError::UnsupportedRootFs.into()),
     }
 }
 
@@ -689,7 +707,7 @@ fn prepare_plan(
         host.config.slave_path.as_deref(),
         "agent_sandbox guest",
     )?;
-    let run_dir = host.config.state_dir.join(id.as_str());
+    let run_dir = host.run_root()?.join(id.as_str());
     let boot_root = run_dir.join("root");
 
     let prepared = (|| -> SandboxResult<(KrunRunnerConfig, Vec<GuestMount>)> {
@@ -1339,7 +1357,7 @@ fn probe_dir(ctx: &Ctx, host: &SandboxHost) -> Option<PathBuf> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.config.state_dir.join(format!("probe-{suffix}"));
+    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
     host.fs.create_dir_all(&dir, 0o700).ok()?;
     Some(dir)
 }

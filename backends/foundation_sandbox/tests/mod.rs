@@ -2,9 +2,14 @@
 //!
 //! Every test is a module of this binary, registered here.
 
+#[cfg(feature = "address-reporter")]
+mod address_reporter;
+
 mod pool;
 
 mod contract;
+
+mod host_client;
 
 #[cfg(all(
     not(target_family = "wasm"),

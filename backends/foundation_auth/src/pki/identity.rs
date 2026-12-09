@@ -34,6 +34,26 @@ impl ServerIdentity {
         }
     }
 
+    /// Load a saved server certificate and its matching private key.
+    ///
+    /// # Errors
+    /// Returns an error when the certificate is invalid or uses another key.
+    pub fn from_pem(cert_pem: &str, key: &super::CaKey) -> Result<Self, super::PkiError> {
+        if !super::certificate_matches_key(cert_pem, key)? {
+            return Err(super::PkiError::Key(
+                "the server certificate uses another key".into(),
+            ));
+        }
+        let cert_der = super::certificate_der_from_pem(cert_pem)?;
+        let fingerprint = super::sha256_hex(cert_der.as_ref());
+        Ok(Self::new(
+            cert_der,
+            cert_pem.into(),
+            Zeroizing::new(key.pair().serialize_der()),
+            fingerprint,
+        ))
+    }
+
     /// Lowercase hexadecimal SHA-256 of the certificate. A client pins this
     /// value before it has the CA.
     #[must_use]

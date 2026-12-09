@@ -30,6 +30,8 @@ pub enum InstallDriver {
     Firecracker,
     /// Libkrun on Apple Silicon or Linux.
     Krun,
+    /// Docker on a host with a running Docker daemon.
+    Docker,
 }
 
 /// Options for installing tools on the current host.
@@ -151,29 +153,22 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         let scoped = ctx.fork();
         let mut config = (*host.config).clone();
         let mut errors = Vec::new();
-        #[cfg(target_os = "macos")]
-        let allow_guest_update = true;
-        #[cfg(target_os = "linux")]
-        let mut allow_guest_update = true;
         #[cfg(target_os = "linux")]
         if selected == InstallDriver::Firecracker {
             if !args.check {
                 match install_firecracker(task, &host, &stage, arch).await {
                     Ok(path) => config.firecracker_path = Some(path),
-                    Err(error) => {
-                        errors.push(error.to_string());
-                        allow_guest_update = false;
-                    }
+                    Err(error) => errors.push(error.to_string()),
                 }
             }
             if let Err(error) = system::linux_dependencies(task, &host, &stage, &tools, args.build_tools, args.check).await {
                 errors.push(error.to_string());
             }
         }
-        if !args.check && allow_guest_update {
+        if !args.check {
             match install_guest(task, &host, &stage, arch).await {
-                Ok(Some(path)) => config.slave_path = Some(path),
-                Ok(None) => {}
+                Ok(Some(path)) if config.slave_path.is_none() => config.slave_path = Some(path),
+                Ok(_) => {}
                 Err(error) => errors.push(error.to_string()),
             }
         }
@@ -194,7 +189,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
             }
         }
         #[cfg(target_os = "macos")]
-        if let Some(path) = &host.config.krun_runner_path {
+        if let Some(path) = host.config.krun_runner_path.as_ref().filter(|_| selected == InstallDriver::Krun) {
             let args = vec!["--verify".into(), "--strict".into(), path.display().to_string()];
             if let Err(error) = tools.run(task, &host, &stage, "/usr/bin/codesign".into(), args).await {
                 errors.push(format!("the libkrun runner signature is invalid. Install the signed package. {error}"));
@@ -250,6 +245,8 @@ fn install_driver(
         }
         #[cfg(feature = "libkrun")]
         InstallDriver::Krun => Box::new(crate::native::libkrun::LibkrunDriver::new()),
+        #[cfg(feature = "docker")]
+        InstallDriver::Docker => Box::new(crate::native::docker::driver::DockerDriver::new()),
         #[allow(
             unreachable_patterns,
             reason = "release builds can include both drivers"
