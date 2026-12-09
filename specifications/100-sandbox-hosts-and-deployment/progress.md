@@ -588,3 +588,9 @@ The public Ewe Python base remains open.
 - The fixed fixture lets the host persist the initial reservation and blocks later updates.
 - Both storage tests passed in the exact Cloudflare profile. Strict Clippy passed.
 - The hosted Windows audit passed the positional file test and four named credential tests.
+
+### Hosted native API checks
+
+- Disable the unbounded feature powerset for native API builds, Clippy, and tests.
+- Keep all explicit runtime profiles and add the native virtual filesystem profile to strict Clippy.
+- The Linux runner command passed all six strict Clippy profiles without Cargo Hack.

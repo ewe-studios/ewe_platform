@@ -443,3 +443,9 @@ The workload activation receipt needs the configured activation window after the
 - The Create response starts preparation when the client polls the stream.
 - The old fixture blocked the first write before the initial reservation could complete.
 - Apply the fault only to updates after the first record is present. This tests that Create completes without waiting for a later flush.
+
+### Bound the native API feature matrix
+
+- The hosted runner stopped Cargo Hack after it passed the five named Clippy profiles.
+- The package powerset setting controls build, Clippy, and test expansion.
+- Use explicit profiles to keep the supported paths within the runner limits.
