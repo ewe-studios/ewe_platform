@@ -19,6 +19,24 @@ use std::{
 
 type Bounds = [i32; 4];
 type Nodes = BTreeMap<String, Bounds>;
+
+/// A named element in the selected application's accessibility hierarchy.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NamedElement {
+    /// Text reported by the element, including empty text.
+    pub text: String,
+    /// Left, top, right and bottom edges in screen pixels.
+    pub bounds: [i32; 4],
+}
+
+/// Named elements observed together in the selected application's focused window.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NamedObservation {
+    /// Identifier of the application window on the selected device.
+    pub window: String,
+    /// Elements indexed by their application names.
+    pub elements: BTreeMap<String, NamedElement>,
+}
 #[cfg(all(
     feature = "android-device-host",
     any(target_os = "linux", target_os = "macos", target_os = "windows")
@@ -44,10 +62,17 @@ fn bounds(s: &str) -> Result<Bounds, TaskError> {
         .try_into()
         .map_err(|_| TaskError::operation("Invalid accessibility bounds"))
 }
-fn nodes(xml: &[u8], package: &str) -> Result<(Nodes, Option<String>), TaskError> {
+#[derive(Default)]
+struct ScreenReport {
+    labels: Nodes,
+    focused_editor: Option<String>,
+    visible_text: Vec<String>,
+    elements: BTreeMap<String, NamedElement>,
+}
+
+fn nodes(xml: &[u8], package: &str) -> Result<ScreenReport, TaskError> {
     let mut reader = Reader::from_reader(xml);
-    let mut out = Nodes::new();
-    let mut focused_editor = None;
+    let mut report = ScreenReport::default();
     loop {
         match reader.read_event().map_err(TaskError::operation)? {
             Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "node" => {
@@ -65,15 +90,40 @@ fn nodes(xml: &[u8], package: &str) -> Result<(Nodes, Option<String>), TaskError
                 if attr("package") == package {
                     let rect = bounds(attr("bounds"))?;
                     if attr("class") == "android.widget.EditText" {
-                        out.entry("<editor>".into()).or_insert(rect);
+                        report.labels.entry("<editor>".into()).or_insert(rect);
                         if attr("focused") == "true" {
-                            out.entry("<focused-editor>".into()).or_insert(rect);
-                            focused_editor = Some(attr("text").to_owned());
+                            report
+                                .labels
+                                .entry("<focused-editor>".into())
+                                .or_insert(rect);
+                            report.focused_editor = Some(attr("text").to_owned());
                         }
                     }
-                    for label in [attr("text"), attr("content-desc")] {
+                    let text = attr("text");
+                    if attr("class") == "android.widget.TextView"
+                        && !text.is_empty()
+                        && rect[0] < rect[2]
+                        && rect[1] < rect[3]
+                    {
+                        report.visible_text.push(text.into());
+                    }
+                    let resource_id = attr("resource-id");
+                    if !resource_id.is_empty() && rect[0] < rect[2] && rect[1] < rect[3] {
+                        // Android also reports platform identifiers as package:id/name.
+                        let name = resource_id
+                            .rsplit_once('/')
+                            .map_or(resource_id, |(_, name)| name);
+                        report
+                            .elements
+                            .entry(name.into())
+                            .or_insert_with(|| NamedElement {
+                                text: text.into(),
+                                bounds: rect,
+                            });
+                    }
+                    for label in [text, attr("content-desc")] {
                         if !label.is_empty() {
-                            out.entry(label.into()).or_insert(rect);
+                            report.labels.entry(label.into()).or_insert(rect);
                         }
                     }
                 }
@@ -82,7 +132,7 @@ fn nodes(xml: &[u8], package: &str) -> Result<(Nodes, Option<String>), TaskError
             _ => {}
         }
     }
-    Ok((out, focused_editor))
+    Ok(report)
 }
 impl<'a> Screen<'a> {
     /// Read the device polling settings for the selected application.
@@ -135,6 +185,12 @@ pub trait ScreenDevice: Sync {
             Ok(String::from_utf8_lossy(&bytes).trim().to_owned())
         }
     }
+    fn screenshot(
+        &self,
+        ctx: &TaskContext,
+    ) -> impl Future<Output = Result<Vec<u8>, TaskError>> + Send {
+        self.run(ctx, &["screencap", "-p"])
+    }
     fn search(
         &self,
         ctx: &TaskContext,
@@ -155,6 +211,11 @@ impl ScreenDevice for ProcessCommand {
 
     async fn text(&self, ctx: &TaskContext, args: &[&str]) -> Result<String, TaskError> {
         text(ctx, self.clone().arg("shell").args(args.iter().copied())).await
+    }
+
+    async fn screenshot(&self, ctx: &TaskContext) -> Result<Vec<u8>, TaskError> {
+        super::super::output::device_query(ctx, self.clone().args(["exec-out", "screencap", "-p"]))
+            .await
     }
 
     async fn search(
@@ -313,31 +374,130 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
         let editor_requirement = editor.map_or_else(String::new, |title| {
             format!(" and focused editor value {title:?}")
         });
-        let file = "/sdcard/ewe-screen.xml";
-        let start = self.ctx.context().clock().elapsed();
-        let mut visible = Nodes::new();
+        let description = format!(
+            "{present:?} without {absent:?}{editor_requirement} in {}",
+            self.package
+        );
+        self.observe("/sdcard/ewe-screen.xml", &description, |report| {
+            let matches = present.iter().all(|name| report.labels.contains_key(*name))
+                && absent.iter().all(|name| !report.labels.contains_key(*name))
+                && editor.is_none_or(|title| report.focused_editor.as_deref() == Some(title));
+            matches.then_some(report.labels)
+        })
+        .await
+    }
+
+    /// Read visible text labels from the selected application.
+    ///
+    /// The device writes its accessibility report to `report_path`.
+    ///
+    /// # Errors
+    /// Returns device command, report or timeout errors.
+    pub async fn visible_text(&self, report_path: &str) -> Result<Vec<String>, TaskError> {
+        let description = format!("visible text in {}", self.package);
+        self.observe(report_path, &description, |report| {
+            (!report.visible_text.is_empty()).then_some(report.visible_text)
+        })
+        .await
+    }
+
+    /// Wait for named elements in one accessibility report.
+    ///
+    /// Use `changed` to wait until the named element has different text from a prior observation.
+    /// The device report path must belong to this observation. The method removes the report.
+    ///
+    /// # Errors
+    /// Returns command, report, timeout or cleanup errors.
+    pub async fn observe_named(
+        &self,
+        report_path: &str,
+        names: &[&str],
+        changed: Option<(&str, &str)>,
+    ) -> Result<NamedObservation, TaskError> {
+        let description = format!("named elements {names:?} in {}", self.package);
+        let observed = self
+            .observe(report_path, &description, |mut report| {
+                if changed.is_some_and(|(name, prior)| {
+                    report
+                        .elements
+                        .get(name)
+                        .is_none_or(|element| element.text == prior)
+                }) {
+                    return None;
+                }
+                names
+                    .iter()
+                    .map(|&name| {
+                        report
+                            .elements
+                            .remove(name)
+                            .map(|element| (name.to_owned(), element))
+                    })
+                    .collect::<Option<BTreeMap<_, _>>>()
+            })
+            .await;
+        let removed = self.restore(&["rm", "-f", report_path]).await;
+        let elements = match (observed, removed) {
+            (Ok(elements), Ok(())) => elements,
+            (Err(source), Err(cleanup)) => {
+                return Err(TaskError::Cleanup {
+                    source: Box::new(source),
+                    cleanup: Box::new(cleanup),
+                });
+            }
+            (Err(error), _) | (_, Err(error)) => return Err(error),
+        };
+        let pattern = format!(
+            r"mCurrentFocus=Window\{{([[:xdigit:]]+) u\d+ {}/",
+            regex::escape(self.package)
+        );
+        let window = self
+            .find(&["dumpsys", "window", "displays"], &pattern)
+            .await?
+            .ok_or_else(|| {
+                TaskError::operation("The selected Android application is not focused")
+            })?;
+        Ok(NamedObservation { window, elements })
+    }
+
+    /// Capture the selected device's display as Portable Network Graphics (PNG) bytes.
+    ///
+    /// # Errors
+    /// Returns capture, output size or invalid image errors.
+    pub async fn screenshot(&self) -> Result<Vec<u8>, TaskError> {
+        let image = self.adb.screenshot(self.ctx).await?;
+        if !image.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return Err(TaskError::operation("The Android capture is not PNG"));
+        }
+        Ok(image)
+    }
+
+    async fn observe<T>(
+        &self,
+        file: &str,
+        description: &str,
+        mut inspect: impl FnMut(ScreenReport) -> Option<T>,
+    ) -> Result<T, TaskError> {
+        let clock = self.ctx.context().clock();
+        let start = clock.elapsed();
         let poll = async {
+            let mut seen = Vec::new();
             loop {
                 match self.shell(&["uiautomator", "dump", file]).await {
                     Ok(report) if report.contains(file) => {
                         let bytes = self.adb.run(self.ctx, &["cat", file]).await?;
-                        let (labels, focused_editor) = nodes(&bytes, self.package)?;
-                        visible = labels;
-                        if present.iter().all(|name| visible.contains_key(*name))
-                            && absent.iter().all(|name| !visible.contains_key(*name))
-                            && editor.is_none_or(|title| focused_editor.as_deref() == Some(title))
-                        {
-                            return Ok(visible);
+                        let report = nodes(&bytes, self.package)?;
+                        seen = report.labels.keys().cloned().collect();
+                        if let Some(result) = inspect(report) {
+                            return Ok(result);
                         }
                     }
                     Ok(_) | Err(TaskError::Exit { .. }) => {}
-                    Err(e) => return Err(e),
+                    Err(error) => return Err(error),
                 }
-                if self.ctx.context().clock().elapsed().saturating_sub(start) >= self.timeout {
+                if clock.elapsed().saturating_sub(start) >= self.timeout {
                     return Err(TaskError::operation(format!(
-                        "{} requires {present:?} without {absent:?}{editor_requirement}. Visible labels: {:?}",
-                        self.package,
-                        visible.keys()
+                        "Timed out waiting for {description}. Visible labels: {seen:?}"
                     )));
                 }
                 sleep(self.ctx, self.interval).await?;
@@ -346,8 +506,7 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
         let deadline = async {
             sleep(self.ctx, self.timeout).await?;
             Err(TaskError::operation(format!(
-                "Timed out waiting for {present:?}{editor_requirement} in {}",
-                self.package
+                "Timed out waiting for {description}"
             )))
         };
         futures_lite::future::race(poll, deadline).await
