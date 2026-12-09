@@ -168,8 +168,7 @@ impl AndroidDriver {
                 .args([
                     "build",
                     "--locked",
-                    "--profile",
-                    "uat",
+                    "--release",
                     "-p",
                     "foundation_ui_native",
                     "--features",
