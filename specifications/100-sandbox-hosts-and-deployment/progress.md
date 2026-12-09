@@ -863,3 +863,10 @@ Four native peer tests pass on Linux.
 Existing peer keys reconnect after the host and client restart.
 A removed device cannot establish a new tunnel connection.
 The sandbox command and physical Mac acceptance are separate.
+
+## WireGuard process restart
+
+The overlay stack selects its first Transmission Control Protocol (TCP) port and sequence state from an injected seed.
+Seven network stack tests and five WireGuard tests pass on Linux with strict lint.
+A fresh client process reconnects to the same running host.
+[Issue 1788](https://github.com/ewe-studios/ewe_platform/issues/1788) records the timeout.

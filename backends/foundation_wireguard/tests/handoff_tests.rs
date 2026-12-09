@@ -197,3 +197,58 @@ fn authorized_peer_removal_denies_a_new_connection() {
         .overlay_connect_timeout(host.overlay_ip(), port, Duration::from_secs(2))
         .is_err());
 }
+
+#[test]
+fn fresh_devices_use_distinct_connections_to_one_running_host() {
+    use foundation_wireguard::native::node::derive_tunnel_ip;
+    use foundation_wireguard::{Capabilities, PeerId, PeerRecord};
+
+    let seed = WgSeed::from_bytes(&[0x43; 32]).expect("mesh credential");
+    let config = WgConfig::seed(seed.clone(), seed.derive_network_id());
+    let host_key = IdentityKeypair::from_secret_bytes([0x19; 32]);
+    let device_key = IdentityKeypair::from_secret_bytes([0x57; 32]);
+    let device = PeerId(*device_key.public().as_bytes());
+    let host = WgNode::from_config(config.clone(), test_ctx())
+        .resume(
+            &host_key,
+            vec![PeerRecord::new(
+                device,
+                derive_tunnel_ip(&device),
+                vec![([127, 0, 0, 1], 40211).into()],
+                Capabilities::default(),
+            )],
+        )
+        .expect("start the host once");
+    let remote = PeerRecord::new(
+        host.identity(),
+        host.overlay_ip(),
+        vec![host.udp_addr()],
+        Capabilities::default(),
+    );
+    let port = 8822;
+    let mut listener = host.tcp_listen(port).expect("listen on the overlay");
+    let mut previous = None;
+    for seed in [1, 2, 3] {
+        let ctx = Ctx::with_seed(Arc::new(MonotonicClock::new()), seed);
+        let restarted = WgNode::from_config(config.clone(), ctx)
+            .resume(&device_key, vec![remote.clone()])
+            .expect("reopen the saved client identity");
+        let connection = restarted
+            .overlay_connect_timeout(host.overlay_ip(), port, Duration::from_secs(4))
+            .unwrap_or_else(|error| {
+                panic!("client {seed} cannot connect to the same host: {error}")
+            });
+        let accepted = listener.accept().expect("accept the new connection");
+        if let Some((old_connection, old_peer)) = previous.take() {
+            assert_ne!(
+                old_peer,
+                accepted.peer_addr(),
+                "the new process needs a fresh TCP source port"
+            );
+            drop(old_connection);
+        }
+        previous = Some((accepted.clone(), accepted.peer_addr()));
+        restarted.shutdown();
+        drop(connection);
+    }
+}

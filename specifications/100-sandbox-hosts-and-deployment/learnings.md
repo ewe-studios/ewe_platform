@@ -666,3 +666,10 @@ The invitation admits a device once. The running host then uses its saved peer k
 Replace the authorized peer set without changing any bootstrap seed.
 Check the packet source and destination against the peer addresses in this mode.
 The device can use a new User Datagram Protocol (UDP) port after it restarts.
+
+## Reuse of an overlay connection address
+
+A restarted stack reused its first TCP port while the host kept the previous connection.
+The second seeded client timed out before it could open another overlay stream.
+Derive the first port and sequence state from injected randomness.
+Keep the same test seeds to replay the check.
