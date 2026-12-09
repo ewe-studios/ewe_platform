@@ -200,7 +200,14 @@ The Linux mutual authentication suite passes all 23 tests.
 A fresh server certificate passes strict OpenSSL verification from the Mac.
 The protected operation returns HTTP 401 without a client certificate.
 The managed service restarts with its earlier valid certificate. Its enrolled client reconnects.
-The separate Mac enrollment run and the tunnel route checks remain open.
+The Mac enrolls a fresh registry from one signed string.
+It rejects altered, expired, and reused invitations without saving a host or key.
+Separate client processes create, execute in, and stop Docker sandbox `615e4daa82a5`.
+The guest prints `dark-tower-managed-mtls` followed by one line feed.
+The upgraded client also registers with explicit server verification and a bearer token.
+Sandbox `3ab418b2bb2a` prints `dark-tower-explicit-bearer` followed by one line feed.
+Docker removes both containers. The Mac removes both test registries.
+The WireGuard route check remains open.
 
 ## Default storage and the Docker runtime
 
@@ -211,7 +218,10 @@ Neither home uses sandbox path overrides. The existing Dark Tower services stay 
 
 The focused Linux suite passes 52 tests.
 A saved registry reopens its original host, route, and credential without copying data.
-The Mac upgrade check remains pending.
+The upgraded Mac command chooses `config/ewe_sandbox` in a clean home.
+In the existing home, it reopens `dark-tower` without a registry override.
+The original registry remains byte-for-byte identical.
+Use Mac build digest `bd9fece70aa2a386b9c5a12c7f8c6a93e114b81236bdbe5b3b0eed7244906e11` to identify these checks.
 
 The repository download script retrieves the published v0.0.8 package and sets the Bash path for both shell modes.
 The official v0.0.8 script installs `agent_sandbox` and leaves the shell profile unchanged.

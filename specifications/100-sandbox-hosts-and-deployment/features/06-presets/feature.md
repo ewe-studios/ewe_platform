@@ -42,3 +42,28 @@ Scenario: Add another preset
 ```
 
 [Specification](../../requirements.md)
+
+## Versioned agent service base
+
+A project can start its Sandboxfile with `FROM ewe/agent-rpc:0.9.0`.
+This version illustrates the naming contract. The release catalog lists available versions.
+Resolve the same standard name for the selected target before any upload.
+The preset and the Sandboxfile use the same resolver and deployment operations.
+
+| Target | Selected artifact |
+| --- | --- |
+| Cloudflare | The existing tested agent deployment plan, Worker modules, and its compatible container image. |
+| Firecracker | A compatible Linux guest filesystem and kernel for the selected guest architecture. |
+| Docker | A versioned container image built from the project Dockerfile and published to the project Docker Hub account. |
+
+The release producer generates one JavaScript Object Notation (JSON) catalog from the standard definitions in source.
+Ship the same versioned catalog with the binary and as a verified GitHub release asset.
+The installer obtains the matching catalog and caches it with the sandbox installation.
+An offline client can use the embedded catalog to resolve names and identify missing artifacts.
+Resolve an exact version, driver, architecture, artifact location, and digest.
+Verify the selected artifact before use. Keep model credentials in the deployment account.
+
+Given a project extends a published agent service base,
+when the operator deploys on each supported target,
+then the project receives a streamed agent reply using the selected catalog entry.
+Verify publication by downloading release artifacts on clean hosts.
