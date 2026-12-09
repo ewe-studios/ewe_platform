@@ -1,33 +1,96 @@
-# Use the native core directly
+# Build and connect a view
+
+## Define and register an index view
+
+Add `foundation_ui_runtime`, `foundation_ui_traits`, and `foundation_ui_wire` from the same checkout. The `html!` macro uses their types.
+
+An index action supplies the first view. Give it a stable name and register one instance with the native core. The `index_view` attribute supplies unit state and string input when you omit those types.
+
+```rust,ignore
+use foundation_ui_runtime::{
+    action::{ActionRegistry, ActionResult, Context, Interaction},
+    html, index_view,
+    view::{index_content, RenderPlatform},
+};
+
+struct IndexView;
+
+#[index_view]
+impl RenderPlatform for IndexView {
+    const NAME: &'static str = "index";
+
+    async fn web(&self, ctx: &Context, _event: Interaction<()>) -> ActionResult {
+        index_content(ctx, html! {
+            <Stack>
+                <Text id="greeting">hello</Text>
+            </Stack>
+        }).await
+    }
+}
+
+let mut registry = ActionRegistry::new();
+registry.register(IndexView)?;
+```
+
+The default origin is `Host` and the default scope is `All`. Origin selects where a bound action runs. Scope selects which hosts can use it. The receiving platform selects the render method. The default mobile and desktop methods use `web`. Override either when that platform needs different content.
+
+These settings are separate from transport. An embedded core can call the index directly. A service can expose the same index through HTTP.
+
+Use the host's context to supply services and view identifiers. The full example shows the action registry and view together. [Hello index action](../../tests/acceptance/hello/app/application.rs)
 
 ## Create a local core
 
-Use the default Cargo features. Call `NativeCore::builder(platform, ctx, registry).build()` to make a local core.
-The context holds services for the screen. The registry lists the Rust actions the core can call.
-Put the signer and the render settings in the context before you create the core.
-Keep those settings when you draw the screen and handle its events.
+Pass the platform, context, and registry to `NativeCore::builder(platform, ctx, registry).build()`. Call `core.open_index::<IndexView>().await` for the first frame. On mobile, export this call through the generated Swift or Kotlin bindings.
 
-Follow the [Rust registration example](../../README.md#run-local-rust-actions) to register a `host:feedback` action.
-Give the action an event from the screen. The reply asks the device to give touch feedback.
-The native host performs the operation on its platform.
-Use [named updates](../../../foundation_ui_runtime/doc/usage/index.md) for application elements.
+| Host | On-device startup |
+| --- | --- |
+| Android | Pass the core and first-frame function to `LocalEweScreen`. [Hello activity](../../tests/acceptance/hello/app/android/MainActivity.kt) |
+| iOS | Pass the core and first-frame function to `LocalScreen`. [Hello app](../../tests/acceptance/hello/app/ios/App.swift) |
+| Desktop | Use `desktop::run_index::<IndexView>` on the main thread. [Hello desktop entry](../../tests/acceptance/hello/app/desktop/app.rs) |
+| Browser | A generated standalone web app runs through its browser runtime. [Generated browser starter](../../../../bin/ewe_ui/doc/getting-started/index.md) |
+
+## Serve a negotiated index
+
+Register `IndexRoute::new(IndexView, IndexDocument::new("Hello"))` as the GET handler for `/`. The route runs the same action once for the requesting platform.
+
+Browsers receive the complete HTML document. HTML means HyperText Markup Language. Native hosts request `application/vnd.ewe.frame` and send their capabilities in `X-Ewe-Hello`. The service returns a render frame for the receiving host. [Service entry point](../../tests/acceptance/hello/app/server.rs)
+
+| Host | Server-backed startup |
+| --- | --- |
+| Android | Use the read-only `RemoteEweScreen` overload from this checkout. |
+| iOS | Use the read-only `ServerScreen` initializer from this checkout. |
+| Desktop | Use `run_remote_view` with the service and the application's splash assets. |
+| Browser | Open the route directly. The runtime attaches to the initial page and opens declared streams. |
+
+For the generated server starter, use the Android `server` launch extra or the iOS `EWE_SERVER` environment variable to change the service address. The read-only path loads the index and its stream without a server action exchange. Keep the action-backed core if your screen also sends bound events to the server. [Published package status](../index.md#release-and-checkout-builds)
+
+## Send a named stream update
+
+Add a named text element and a mount stream to the shared view.
+
+```rust,ignore
+html! {
+    <Stack>
+        <Text id="greeting">hello from the server</Text>
+        <MountStream endpoint="/live" channel={1_u64} shared="false"/>
+    </Stack>
+}
+```
+
+The mount opens a server-sent event stream. Register the matching route with `StreamHandler` and connect it to the same `LiveChannel`. Publish a swap for `Target::Named("#greeting".into())`. Keep the target name on the replacement element so a later update can find it again.
+
+A stream channel identifies a subscription. An element name identifies its render target. The host allocates the numerical identifier for an element. [Named update producer](../../tests/acceptance/hello/app/application.rs) · [Channel and route](../../tests/acceptance/hello/app/server.rs)
+
+Use the open-window check in the [Hello walkthrough](../getting-started/index.md#run-the-desktop-hello-application). The lower greeting changes after the service publishes. The same page or window stays open and its upper greeting stays visible.
 
 ## Create a remote core
 
-Give `NativeCore::remote` the platform, the server action names, and a transport that sends requests.
-The first exchange lets the server and core agree on settings. [Rust example](../../README.md#start-the-core)
-Use the generated Kotlin call on Android. Give the core the event from the renderer.
-The transport sends one frame. It can return a reply at once or receive a later message through an open socket.
+For an action-backed server, use `NativeCore::remote` with the platform, server action names, and a `HostTransport`. Pass the capability reply to the core, then forward renderer events with `trigger`. [Transport and event types](../../src/host.rs) · [Action-backed Todo bridge](../../../../examples/ui_todo/src/mobile.rs)
 
-If the core runs local actions and calls a server, supply the transport before you build it.
-Use `with_host_transport` or call `with_service` with `.await`. The core keeps the sender for later actions.
-See [transport and event types](../../src/host.rs).
+To keep both on-device and service actions in one core, supply the sender with `with_host_transport` or await `with_service` on the builder. Stateful actions need the same signer and render settings when you draw the view and handle its events.
 
 ## Receive an update or a resource
 
-Attach a `FrameListener` so the host receives any later frames sent through `push_ops`.
-The listener receives the frame after the core writes it. Check the core's return value for a write or transport error. [Core source](../../src/core.rs)
-Enable `app` to send changes from local signals with `CoreSink`.
-Read packaged files through [the host resource adapter](../../src/resources.rs) and the [resource manual](../../../foundation_resources/doc/usage/index.md).
+Use `FrameListener` for later frames from `push_ops`. Use `CoreSink` with the `app` feature for updates from local signals. [Core methods](../../src/core.rs)
 
-[Native core manual](../index.md)
+Use the resource adapter to read packaged application files. [Resource adapter](../../src/resources.rs) · [Resource manual](../../../foundation_resources/doc/usage/index.md)
