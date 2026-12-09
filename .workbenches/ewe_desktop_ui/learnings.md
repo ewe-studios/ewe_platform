@@ -13,6 +13,7 @@
 | 07 | Test routes must share the application's route table | Story 01 | 2026-12-09 |
 | 08 | A capture must use the observed macOS window | Story 01 | 2026-12-09 |
 | 09 | Prepared responses need a separate route namespace | Story 01 | 2026-12-09 |
+| 10 | Browser view requests need explicit media types | Story 01 | 2026-12-09 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -101,3 +102,13 @@ The reader keeps each cookie intact when an expiry date contains a comma.
 
 The native HTTP test client rejects custom methods before it sends a request.
 A server routing test must use a client that can send the selected method.
+
+## 10. Browser view requests need explicit media types
+
+Browser navigation requests the HTML document. A frame loader requests frame bytes from the same address.
+Without an explicit media type, the frame loader can receive HTML.
+A chunked frame stream uses its own media type.
+
+The browser tests verify request headers and preserve caller-provided values.
+Run `node --test backends/foundation_wasm_ui/integration/test/*.test.js` to check the JavaScript runtime.
+Run `ewe_ui task run wasm-bundle:runtime --check` to verify both generated browser bundles.

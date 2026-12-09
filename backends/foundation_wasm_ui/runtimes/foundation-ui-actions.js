@@ -679,7 +679,10 @@ export function createApp(options) {
     if (options.initialRoute !== undefined) {
       const view = frames.registerLoader(mount, async signal => {
         const response = await fetch(options.initialRoute, {
-          signal, headers: {"X-Ewe-Hello": base64urlEncode(manager.hello())},
+          signal, headers: {
+            "Accept": "application/vnd.ewe.frame",
+            "X-Ewe-Hello": base64urlEncode(manager.hello()),
+          },
         });
         return readViewResponse(response, frames.maxFrameBytes);
       }, {onError: error => onError({code: "ViewRecovery", detail: error.message})});
