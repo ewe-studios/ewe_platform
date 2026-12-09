@@ -753,6 +753,7 @@ async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     let local = local || (args.connect.host.is_none() && args.connect.uses_named_route(&ctx));
     let provider = if local {
         local_manager(&ctx, None)
+            .await
             .map(|manager| -> Arc<dyn SandboxProvider> { manager })
             .map_err(|error| failure(&error))
     } else {
@@ -898,7 +899,7 @@ async fn serve_with_log(
     if let Err(code) = configure_host_slave(&ctx) {
         return code;
     }
-    let manager = match serve_manager(&ctx, &args) {
+    let manager = match serve_manager(&ctx, &args).await {
         Ok(manager) => manager,
         Err(code) => return code,
     };
@@ -1081,7 +1082,7 @@ async fn publish_local_listener(
     Ok(publication)
 }
 
-fn serve_manager(
+async fn serve_manager(
     ctx: &Ctx,
     args: &ServeArgs,
 ) -> Result<Arc<crate::shared::control::SandboxManager>, i32> {
@@ -1100,6 +1101,7 @@ fn serve_manager(
         );
     }
     crate::native::host::local_manager_configured(ctx, order, config)
+        .await
         .map_err(|error| failure(&error))
 }
 
@@ -1643,7 +1645,7 @@ async fn doctor_command(ctx: Ctx, args: DoctorArgs, limits: SandboxLimits) -> i3
         Some(Ok(order)) => Some(order),
         None => None,
     };
-    let manager = match local_manager(&ctx, order) {
+    let manager = match local_manager(&ctx, order).await {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
@@ -1787,7 +1789,7 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
         Err(error) => return failure(&error),
     };
     let store = ImageStore::new(ctx.clone(), host.clone());
-    let manager = match local_manager(ctx, None) {
+    let manager = match local_manager(ctx, None).await {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
@@ -2042,7 +2044,7 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         Err(error) => return failure(&error),
     };
     let store = ImageStore::new(ctx.clone(), host.clone());
-    let manager = match local_manager(ctx, None) {
+    let manager = match local_manager(ctx, None).await {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };

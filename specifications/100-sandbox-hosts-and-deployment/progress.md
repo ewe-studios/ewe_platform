@@ -542,3 +542,10 @@ Both bodies match and show Alpine 3.25.0. Stop leaves an empty host list.
 The separate Mac network run remains open.
 The public Ewe Python base remains open.
 [Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+
+### Sandbox record files
+
+- The native control plane opens its record directory through the injected virtual filesystem (VFS).
+- Record writes use a new temporary file and publish it with a single rename.
+- Linux passed 20 native host tests and the separate-process managed listener check.
+- Strict Clippy passed for all operator targets.

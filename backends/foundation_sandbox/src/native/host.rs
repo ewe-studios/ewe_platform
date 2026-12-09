@@ -70,18 +70,18 @@ use crate::shared::BoxFuture;
 /// # Errors
 /// Returns a missing host or record store error.
 #[cfg(feature = "control")]
-pub fn local_manager(
+pub async fn local_manager(
     ctx: &Ctx,
     order: Option<Vec<DriverId>>,
 ) -> SandboxResult<Arc<crate::shared::control::SandboxManager>> {
-    local_manager_configured(ctx, order, crate::shared::control::ManagerConfig::default())
+    local_manager_configured(ctx, order, crate::shared::control::ManagerConfig::default()).await
 }
 
 /// Build a native control plane with the supplied driver policy.
 /// # Errors
 /// Returns a missing host or record store error.
 #[cfg(feature = "control")]
-pub fn local_manager_configured(
+pub async fn local_manager_configured(
     ctx: &Ctx,
     order: Option<Vec<DriverId>>,
     config: crate::shared::control::ManagerConfig,
@@ -145,7 +145,10 @@ pub fn local_manager_configured(
     if let Some(driver) = ctx.get::<crate::native::host_slave::HostSlaveDriver>() {
         drivers.push(driver);
     }
-    let store = FileRecordStore::new(Arc::clone(&host.fs), host.config.state_dir.clone())?;
+    let files = ctx
+        .get::<FoundationNativeFs>()
+        .ok_or(SandboxError::HostNotConfigured)?;
+    let store = FileRecordStore::new(ctx, &files, &host.config.state_dir).await?;
     // The nested driver serves a child sandbox in a parent container
     // (feature 11). It is in every local control plane; the automatic driver
     // choice never picks it, because a child names it.

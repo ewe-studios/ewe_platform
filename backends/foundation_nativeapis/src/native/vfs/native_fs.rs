@@ -325,15 +325,25 @@ impl NativeFs {
     /// Returns an error for a final link, an unsafe mode or owner, or an I/O error.
     pub async fn open_owned_directory_async(
         &self,
-        path: String,
+        path: impl Into<PathBuf> + Send,
         create: bool,
         forbidden_mode: u32,
     ) -> VfsResult<Option<Self>> {
         let root = self.root.clone();
+        let path = path.into();
         let directory = self
             .pool
             .offload(move || {
-                let entry = match root.resolve_entry(&path) {
+                let display = || path.display().to_string();
+                let resolved = if root.host_paths {
+                    Ok(root.directory.join(&path))
+                } else {
+                    let name = path
+                        .to_str()
+                        .ok_or_else(|| VfsError::InvalidPath { path: display() })?;
+                    root.resolve_entry(name)
+                };
+                let entry = match resolved {
                     Ok(entry) => entry,
                     Err(error)
                         if !create
@@ -362,11 +372,11 @@ impl NativeFs {
                     Err(error) => return Err(io_err(error)),
                 };
                 if !metadata.is_dir() || !owned_directory_mode(&metadata, forbidden_mode) {
-                    return Err(VfsError::PermissionDenied { path }.into());
+                    return Err(VfsError::PermissionDenied { path: display() }.into());
                 }
                 let directory = entry.canonicalize().map_err(io_err)?;
                 if !root.host_paths && !directory.starts_with(&root.directory) {
-                    return Err(VfsError::PermissionDenied { path }.into());
+                    return Err(VfsError::PermissionDenied { path: display() }.into());
                 }
                 Ok(Some(directory))
             })
@@ -414,6 +424,24 @@ impl NativeFs {
                 let from = root.resolve_entry(&from)?;
                 let to = root.resolve_entry(&to)?;
                 std::fs::rename(from, to).map_err(io_err)
+            })
+            .await
+    }
+
+    /// Removes a file or file link. A missing file needs no action.
+    ///
+    /// # Errors
+    /// Returns an error for a path outside the root, a directory, or a system failure.
+    pub async fn remove_file_entry_async(&self, path: String) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let entry = root.resolve_entry(&path)?;
+                match std::fs::remove_file(entry) {
+                    Ok(()) => Ok(()),
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                    Err(error) => Err(io_err(error)),
+                }
             })
             .await
     }

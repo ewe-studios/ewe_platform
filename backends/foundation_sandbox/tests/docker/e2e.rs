@@ -384,8 +384,12 @@ fn e2e_docker_restore() {
         return;
     }
     let store = Arc::new(
-        FileRecordStore::new(Arc::clone(&host.fs), host.config.state_dir.clone())
-            .expect("the record store"),
+        foundation_core::valtron::block_on_future_scoped(FileRecordStore::new(
+            &ctx,
+            &foundation_sandbox::native::host::native_host_file_system().unwrap(),
+            &host.config.state_dir,
+        ))
+        .expect("the record store"),
     );
     let first: Arc<dyn foundation_sandbox::shared::control::RecordStore> = store.clone();
     let manager_one = manager(&ctx, &host, SlaveMode::Main, first, DropPolicy::Detach);

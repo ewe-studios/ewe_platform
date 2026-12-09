@@ -406,3 +406,10 @@ A service address for a remote client requires an authenticated relay through th
 The first Python directory upload sent 394 bytes. The client timed out while Firecracker started.
 The workload activation receipt needs the configured activation window after the last request byte.
 [Upload activation timeout](https://github.com/ewe-studios/ewe_platform/issues/1742)
+
+### Record publication through the virtual filesystem
+
+- Create the replacement in the record directory. Keep the previous record until the rename succeeds.
+- Use injected randomness and exclusive creation for temporary record names.
+- Bound record reads and writes. Reject symbolic links during list and remove only the named record entry.
+- The record store owns sandbox lifecycle data. It keeps the existing record names and format.
