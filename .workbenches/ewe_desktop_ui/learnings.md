@@ -15,6 +15,7 @@
 | 09 | Prepared responses need a separate route namespace | Story 01 | 2026-12-09 |
 | 10 | Browser view requests need explicit media types | Story 01 | 2026-12-09 |
 | 11 | Android dedicated streams need capability headers | Story 01 | 2026-12-09 |
+| 12 | Swift dedicated streams need capability headers | Story 01 | 2026-12-09 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -121,3 +122,9 @@ The service also needs platform capabilities when it returns frames to a dedicat
 The same factory now sends the header on both HTTP paths.
 
 Run `gradle --offline -p mobile/android :ui:compileDebugKotlin` to check the Android user interface module.
+
+## 12. Swift dedicated streams need capability headers
+
+Swift now sets the media type and capability header on shared and dedicated HTTP stream requests.
+The factory keeps a capability header supplied by the caller.
+Run `swift test --filter ConnectionManagerTests` to build the package and check connection handling.

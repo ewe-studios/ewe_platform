@@ -33,6 +33,7 @@ Updated 2026-12-09.
 - The browser sends explicit media types for index frames and mounted content. The JavaScript suite passed 189 tests and skipped one.
 - The browser runtime bundle check passed. The negotiated index still needs a full host acceptance run.
 - The Android user interface module compiles with capability headers on dedicated HTTP streams.
+- The Swift user interface module builds with dedicated stream headers. Three connection manager tests pass on macOS.
 
 ## Next
 

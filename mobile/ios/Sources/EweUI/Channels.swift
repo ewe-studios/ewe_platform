@@ -101,10 +101,12 @@ enum ChannelError: Error {
             if listening() { onFrame(data) }
           }
         case "sse", "http":
-          if cursor == nil {
-            req.setValue(transport.lowercased() == "sse" ? "text/event-stream" : "application/primal-frame", forHTTPHeaderField: "Accept")
+          req.setValue(transport.lowercased() == "sse" ? "text/event-stream" : "application/primal-frame", forHTTPHeaderField: "Accept")
+          if req.value(forHTTPHeaderField: "X-Ewe-Hello") == nil {
             let header = SubscriptionFrames.hello(0).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
             req.setValue(header, forHTTPHeaderField: "X-Ewe-Hello")
+          }
+          if cursor == nil {
             channel.control = { [session, request] data in
               var upstream = request(url)
               upstream.httpMethod = "POST"
