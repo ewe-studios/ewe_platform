@@ -642,6 +642,7 @@ version = "0.0.9"
 dependencies = [
  "async-trait",
  "derive_more",
+ "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
  "foundation_errstacks",
