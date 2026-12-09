@@ -449,3 +449,10 @@ The workload activation receipt needs the configured activation window after the
 - The hosted runner stopped Cargo Hack after it passed the five named Clippy profiles.
 - The package powerset setting controls build, Clippy, and test expansion.
 - Use explicit profiles to keep the supported paths within the runner limits.
+
+### Preserve archive file boundaries
+
+- Keep the staging tree private and its parent paths trusted.
+- Reject absolute archive paths and traversal through links made by the archive.
+- Open the final output entry without following a link. Check its type before truncation.
+- Keep filesystem writes bounded by the archive chunk limit. Preserve native path bytes.

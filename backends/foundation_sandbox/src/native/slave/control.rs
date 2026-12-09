@@ -57,7 +57,9 @@ pub async fn build(ctx: &Ctx) -> SandboxResult<ControlRole> {
             op: "control".to_string(),
             message: "the program directory is not known".to_string(),
         })?;
-    let fs = crate::native::host::host_file_system()?;
+    let native_fs = crate::native::host::native_host_file_system()?;
+    let fs = foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(native_fs.clone());
+    ctx.store(native_fs);
     let mut config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
     ctx.store(fs);
     // A nested host runs micro virtual machines: the inner order is Firecracker

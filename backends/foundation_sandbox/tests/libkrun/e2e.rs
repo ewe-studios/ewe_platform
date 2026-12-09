@@ -50,6 +50,10 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     );
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx.clone()));
     if !report.usable {
         eprintln!("skip: the host cannot run libkrun: {report:?}");

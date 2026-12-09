@@ -48,6 +48,10 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     );
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     let report = crate::pool::block_on(FirecrackerDriver::new().probe(ctx.clone()));
     if !report.usable {
         // In CI the environment variable turns a skip into a failure, so the

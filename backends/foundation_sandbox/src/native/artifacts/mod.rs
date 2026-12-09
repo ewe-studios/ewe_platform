@@ -31,6 +31,8 @@ use std::task::{Context as TaskContext, Poll};
 
 use foundation_context::env::Timer;
 use foundation_context::Ctx;
+use foundation_core::valtron::block_on_future_scoped;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_netio::{DynNetClient, HttpClientBuilder};
 use futures::Stream;
 use serde::{Deserialize, Serialize};
@@ -446,12 +448,18 @@ impl Job {
     fn unpack(&self, store: &ArtifactStore) -> SandboxResult<()> {
         let archive = self.tmp.join(TMP_ARCHIVE);
         let target = self.tmp.join(TREE_PAYLOAD);
-        tarball::unpack(&store.fs, &archive, &target, &store.limits)?;
+        let files = store
+            .ctx
+            .get::<NativeFs>()
+            .ok_or(SandboxError::HostNotConfigured)?;
+        tarball::unpack(&files, &archive, &target, &store.limits)?;
         // The archive is not part of the entry. The tree is the entry.
-        std::fs::remove_file(&archive).map_err(|error| SandboxError::Io {
-            op: "remove the unpacked archive".to_string(),
-            message: format!("{}: {error}", archive.display()),
-        })?;
+        block_on_future_scoped(files.remove_file_entry_async(archive.clone())).map_err(
+            |error| SandboxError::Io {
+                op: "remove the unpacked archive".to_string(),
+                message: format!("{}: {error}", archive.display()),
+            },
+        )?;
         Ok(())
     }
 

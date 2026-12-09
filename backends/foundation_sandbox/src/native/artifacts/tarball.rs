@@ -10,19 +10,23 @@
 //! (the Alpine minirootfs has none).
 
 use std::collections::HashSet;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use flate2::read::GzDecoder;
+use foundation_core::valtron::block_on_future_scoped;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{
+    dynfs::ErasedSeekableFile, LocalSeekableFile, OpenMode, SyncFile,
+};
 use tar::EntryType;
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::HostFs;
 use crate::shared::limits::ArtifactLimits;
 
 /// An input or output failure with its operation.
-fn io_error(op: &str, path: &Path, error: &std::io::Error) -> SandboxError {
+fn io_error(op: &str, path: &Path, error: &impl std::fmt::Display) -> SandboxError {
     SandboxError::Io {
         op: format!("unpack {op}"),
         message: format!("{}: {error}", path.display()),
@@ -76,29 +80,29 @@ fn passes_through_symlink(path: &Path, symlinks: &HashSet<PathBuf>) -> bool {
 
 /// Sets the mode of `path`. A non-Unix host has no mode, so it skips the call.
 #[cfg(unix)]
-fn set_mode(path: &Path, mode: u32) -> SandboxResult<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode & 0o7777))
+fn set_mode(files: &NativeFs, path: &Path, mode: u32) -> SandboxResult<()> {
+    block_on_future_scoped(files.set_path_mode_async(path.to_path_buf(), mode & 0o7777))
         .map_err(|error| io_error("chmod", path, &error).into())
 }
 
 #[cfg(not(unix))]
-fn set_mode(path: &Path, mode: u32) -> SandboxResult<()> {
-    let _ = (path, mode);
+fn set_mode(_files: &NativeFs, _path: &Path, _mode: u32) -> SandboxResult<()> {
     Ok(())
 }
 
 /// Copies one regular member to `dest` in bounded chunks.
 fn write_member(
-    fs: &Arc<dyn HostFs>,
+    files: &NativeFs,
     member: &mut impl Read,
     dest: &Path,
     mode: u32,
     limits: &ArtifactLimits,
     unpacked: &mut u64,
 ) -> SandboxResult<()> {
-    let mut writer = fs.create_file(dest)?;
+    let writer = block_on_future_scoped(files.replace_path_async(dest.to_path_buf()))
+        .map_err(|error| io_error("open member", dest, &error))?;
     let mut buffer = vec![0u8; limits.chunk_bytes];
+    let mut offset = 0u64;
     loop {
         let read = member
             .read(&mut buffer)
@@ -114,21 +118,22 @@ fn write_member(
             )
             .into());
         }
-        writer
-            .write_all(&buffer[..read])
+        block_on_future_scoped(writer.write_all_at_async(buffer[..read].to_vec(), offset))
             .map_err(|error| io_error("write member", dest, &error))?;
+        offset = offset.saturating_add(read as u64);
     }
-    writer
-        .flush()
-        .map_err(|error| io_error("flush member", dest, &error))?;
     drop(writer);
-    set_mode(dest, mode)
+    set_mode(files, dest, mode)
 }
 
-/// Makes the parent directory of `dest`, with mode `0755`.
-fn make_parent(fs: &Arc<dyn HostFs>, dest: &Path) -> SandboxResult<()> {
+fn make_directory(files: &NativeFs, path: &Path, mode: u32) -> SandboxResult<()> {
+    block_on_future_scoped(files.create_directory_tree_async(path.to_path_buf(), mode))
+        .map_err(|error| io_error("make directory", path, &error).into())
+}
+
+fn make_parent(files: &NativeFs, dest: &Path) -> SandboxResult<()> {
     if let Some(parent) = dest.parent() {
-        fs.create_dir_all(parent, 0o755)?;
+        make_directory(files, parent, 0o755)?;
     }
     Ok(())
 }
@@ -142,14 +147,16 @@ fn make_parent(fs: &Arc<dyn HostFs>, dest: &Path) -> SandboxResult<()> {
 /// [`SandboxError::ArtifactTooLarge`] for an archive above a limit, and
 /// [`SandboxError::Io`] for a read or write failure.
 pub fn unpack(
-    fs: &Arc<dyn HostFs>,
+    files: &NativeFs,
     archive: &Path,
     target: &Path,
     limits: &ArtifactLimits,
 ) -> SandboxResult<()> {
-    fs.create_dir_all(target, 0o755)?;
-    let file = std::fs::File::open(archive).map_err(|error| io_error("open", archive, &error))?;
-    let decoder = GzDecoder::new(std::io::BufReader::new(file));
+    make_directory(files, target, 0o755)?;
+    let file = block_on_future_scoped(files.open_path_async(archive.to_path_buf(), OpenMode::Read))
+        .map_err(|error| io_error("open", archive, &error))?;
+    let stream = ErasedSeekableFile::new(LocalSeekableFile::new(SyncFile::new(Arc::new(file))));
+    let decoder = GzDecoder::new(std::io::BufReader::new(stream));
     let mut reader = tar::Archive::new(decoder);
     let entries = reader
         .entries()
@@ -174,7 +181,7 @@ pub fn unpack(
         let mode = entry.header().mode().unwrap_or(0o644);
         let Some(relative) = checked_relative(&raw)? else {
             // The archive root entry names the target directory itself.
-            set_mode(target, mode)?;
+            set_mode(files, target, mode)?;
             continue;
         };
         if passes_through_symlink(&relative, &symlinks) {
@@ -183,25 +190,25 @@ pub fn unpack(
         let dest = target.join(&relative);
         match entry.header().entry_type() {
             EntryType::Directory => {
-                make_parent(fs, &dest)?;
-                fs.create_dir_all(&dest, mode)?;
-                set_mode(&dest, mode)?;
+                make_parent(files, &dest)?;
+                make_directory(files, &dest, mode)?;
+                set_mode(files, &dest, mode)?;
             }
             EntryType::Regular | EntryType::Continuous | EntryType::GNUSparse => {
-                make_parent(fs, &dest)?;
-                write_member(fs, &mut entry, &dest, mode, limits, &mut unpacked)?;
+                make_parent(files, &dest)?;
+                write_member(files, &mut entry, &dest, mode, limits, &mut unpacked)?;
             }
             EntryType::Symlink => {
-                make_parent(fs, &dest)?;
+                make_parent(files, &dest)?;
                 let link = entry
                     .link_name()
                     .map_err(|error| io_error("read link", archive, &error))?
                     .ok_or_else(|| unsafe_path(&raw))?;
-                make_symlink(&link, &dest, &raw)?;
+                make_symlink(files, &link, &dest, &raw)?;
                 symlinks.insert(relative);
             }
             EntryType::Link => {
-                make_parent(fs, &dest)?;
+                make_parent(files, &dest)?;
                 let link = entry
                     .link_name()
                     .map_err(|error| io_error("read link", archive, &error))?
@@ -210,8 +217,10 @@ pub fn unpack(
                 if passes_through_symlink(&link_relative, &symlinks) {
                     return Err(unsafe_path(&raw).into());
                 }
-                std::fs::hard_link(target.join(&link_relative), &dest)
-                    .map_err(|error| io_error("hard link", &dest, &error))?;
+                block_on_future_scoped(
+                    files.link_path_async(target.join(&link_relative), dest.clone()),
+                )
+                .map_err(|error| io_error("hard link", &dest, &error))?;
             }
             EntryType::Char | EntryType::Block | EntryType::Fifo => {
                 tracing::debug!(
@@ -229,15 +238,15 @@ pub fn unpack(
 
 /// Makes the symbolic link `dest` with the target `link`.
 #[cfg(unix)]
-fn make_symlink(link: &Path, dest: &Path, raw: &Path) -> SandboxResult<()> {
-    let _ = raw;
-    std::os::unix::fs::symlink(link, dest).map_err(|error| io_error("symlink", dest, &error).into())
+fn make_symlink(files: &NativeFs, link: &Path, dest: &Path, _raw: &Path) -> SandboxResult<()> {
+    block_on_future_scoped(files.symlink_path_async(link.to_path_buf(), dest.to_path_buf()))
+        .map_err(|error| io_error("symlink", dest, &error).into())
 }
 
 /// A non-Unix host cannot make a symbolic link. The skip keeps the tree usable
 /// for the tests that run there.
 #[cfg(not(unix))]
-fn make_symlink(link: &Path, dest: &Path, raw: &Path) -> SandboxResult<()> {
+fn make_symlink(_files: &NativeFs, link: &Path, dest: &Path, raw: &Path) -> SandboxResult<()> {
     tracing::debug!(
         path = %raw.display(),
         target = %link.display(),

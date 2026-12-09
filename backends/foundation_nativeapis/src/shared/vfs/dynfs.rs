@@ -9,9 +9,10 @@
 /// enabling heterogeneous mount tables and runtime delta store selection.
 /// `ErasedFile`/`ErasedSeekableFile`/`ErasedDir` provide the same for
 /// individual file/directory handles.
+use std::io;
 use std::sync::{Arc, Mutex};
 
-use crate::shared::vfs::error::VfsResult;
+use crate::shared::vfs::error::{VfsError, VfsResult};
 use crate::shared::vfs::traits::{SeekableVfsFile, VfsDirectory, VfsFile, VfsFileSystem};
 use crate::shared::vfs::types::{OpenMode, VfsCapabilities, VfsDirEntry, VfsMetadata};
 
@@ -270,6 +271,27 @@ impl ErasedSeekableFile {
     pub fn position(&self) -> u64 {
         self.0.lock().unwrap().position()
     }
+}
+
+impl io::Read for ErasedSeekableFile {
+    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+        ErasedSeekableFile::read(self, bytes).map_err(io_error)
+    }
+}
+
+fn io_error(error: foundation_errstacks::ErrorTrace<VfsError>) -> io::Error {
+    use io::ErrorKind;
+
+    let kind = match error.current_context() {
+        VfsError::Io { source } => source.kind(),
+        VfsError::AlreadyExists { .. } => ErrorKind::AlreadyExists,
+        VfsError::NotFound { .. } => ErrorKind::NotFound,
+        VfsError::PermissionDenied { .. } | VfsError::ReadOnly => ErrorKind::PermissionDenied,
+        VfsError::InvalidPath { .. } => ErrorKind::InvalidInput,
+        VfsError::Unsupported { .. } => ErrorKind::Unsupported,
+        _ => ErrorKind::Other,
+    };
+    io::Error::new(kind, error)
 }
 
 /// Type-erased directory handle.

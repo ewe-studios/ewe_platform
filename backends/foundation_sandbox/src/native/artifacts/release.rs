@@ -229,7 +229,11 @@ impl ArtifactStore {
         };
         self.verify_release_file(&archive, digest, self.limits.max_download_bytes)?;
         let directory = stage.join(name);
-        tarball::unpack(&self.fs, &archive, &directory, &self.limits)?;
+        let files = self
+            .ctx
+            .get::<foundation_nativeapis::native::vfs::NativeFs>()
+            .ok_or(SandboxError::HostNotConfigured)?;
+        tarball::unpack(&files, &archive, &directory, &self.limits)?;
         Ok(directory)
     }
 

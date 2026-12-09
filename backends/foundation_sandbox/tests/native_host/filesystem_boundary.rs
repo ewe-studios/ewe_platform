@@ -4,6 +4,10 @@
 fn storage_adapters_use_the_injected_filesystem() {
     let modules = [
         (
+            "artifact_tarball",
+            include_str!("../../src/native/artifacts/tarball.rs"),
+        ),
+        (
             "diagnostics",
             include_str!("../../src/native/diagnostics.rs"),
         ),

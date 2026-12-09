@@ -594,3 +594,11 @@ The public Ewe Python base remains open.
 - Disable the unbounded feature powerset for native API builds, Clippy, and tests.
 - Keep all explicit runtime profiles and add the native virtual filesystem profile to strict Clippy.
 - The Linux runner command passed all six strict Clippy profiles without Cargo Hack.
+
+### Archive extraction through the native virtual filesystem
+
+- Root filesystem downloads and staged releases use the same archive extraction.
+- The extractor opens, writes, links, and changes permissions through the injected virtual filesystem (VFS).
+- Linux passed 30 native VFS tests, 36 artifact tests, staged release installation, and the source boundary check.
+- Both strict Linux Clippy checks passed.
+- Cache publication and downloads still use the sandbox host filesystem interface.

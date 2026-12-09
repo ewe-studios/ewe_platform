@@ -151,6 +151,57 @@ async fn native_read_file_prefix_stops_at_the_bound() {
         .is_err());
 }
 
+#[cfg(unix)]
+#[valtron_test]
+async fn native_file_stream_preserves_non_text_path_bytes() {
+    use foundation_nativeapis::shared::vfs::{
+        dynfs::ErasedSeekableFile, LocalSeekableFile, SyncFile,
+    };
+    use std::io::Read as _;
+    use std::os::unix::ffi::OsStringExt as _;
+
+    let tmp = TempDir::new("native_file_stream");
+    let files = NativeFs::for_host(tmp.path()).unwrap();
+    let name = std::ffi::OsString::from_vec(vec![b'a', 0xff]);
+    fs::write(tmp.path().join(&name), b"ab").unwrap();
+    let file = files
+        .open_path_async(PathBuf::from(name), OpenMode::Read)
+        .await
+        .unwrap();
+    let mut stream = ErasedSeekableFile::new(LocalSeekableFile::new(SyncFile::new(Arc::new(file))));
+    let mut bytes = [0; 2];
+    stream.read_exact(&mut bytes).unwrap();
+    assert_eq!(bytes, *b"ab");
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn native_archive_output_cannot_replace_a_link_target() {
+    use std::os::unix::fs::symlink;
+
+    let tmp = TempDir::new("archive_output");
+    let files = NativeFs::new(tmp.path()).unwrap();
+    files
+        .create_directory_tree_async(PathBuf::from("/tree/child"), 0o750)
+        .await
+        .unwrap();
+    assert!(tmp.path().join("tree/child").is_dir());
+    let target = tmp.path().join("original");
+    fs::write(&target, b"untouched").unwrap();
+    symlink(&target, tmp.path().join("tree/file")).unwrap();
+    assert!(files
+        .replace_path_async(PathBuf::from("/tree/file"))
+        .await
+        .is_err());
+    assert_eq!(fs::read(target).unwrap(), b"untouched");
+    symlink(tmp.path().join("tree"), tmp.path().join("alias")).unwrap();
+    assert!(files
+        .create_directory_tree_async(PathBuf::from("/alias/rejected"), 0o750)
+        .await
+        .is_err());
+    assert!(!tmp.path().join("tree/rejected").exists());
+}
+
 #[valtron_test]
 async fn exclusive_file_lock_remains_held_until_its_vfs_handle_drops() {
     let tmp = TempDir::new("exclusive_lock");

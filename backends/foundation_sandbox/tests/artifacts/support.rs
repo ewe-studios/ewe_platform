@@ -430,6 +430,10 @@ pub fn ctx(seed: u64) -> Ctx {
     let env =
         foundation_core::env::simulated(&ctx, seed).expect("the simulated environment builds");
     ctx.store(env);
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     ctx
 }
 

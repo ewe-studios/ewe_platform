@@ -222,6 +222,20 @@ impl NativeRoot {
         self.resolve(if parent.is_empty() { "/" } else { parent })
             .map(|parent| parent.join(name))
     }
+
+    fn resolve_native(&self, path: &Path, follow_final: bool) -> VfsResult<PathBuf> {
+        if self.host_paths {
+            return Ok(self.directory.join(path));
+        }
+        let name = path.to_str().ok_or_else(|| VfsError::InvalidPath {
+            path: path.display().to_string(),
+        })?;
+        if follow_final {
+            self.resolve(name)
+        } else {
+            self.resolve_entry(name)
+        }
+    }
 }
 
 impl NativeFs {
@@ -335,15 +349,7 @@ impl NativeFs {
             .pool
             .offload(move || {
                 let display = || path.display().to_string();
-                let resolved = if root.host_paths {
-                    Ok(root.directory.join(&path))
-                } else {
-                    let name = path
-                        .to_str()
-                        .ok_or_else(|| VfsError::InvalidPath { path: display() })?;
-                    root.resolve_entry(name)
-                };
-                let entry = match resolved {
+                let entry = match root.resolve_native(&path, false) {
                     Ok(entry) => entry,
                     Err(error)
                         if !create
@@ -432,11 +438,12 @@ impl NativeFs {
     ///
     /// # Errors
     /// Returns an error for a path outside the root, a directory, or a system failure.
-    pub async fn remove_file_entry_async(&self, path: String) -> VfsResult<()> {
+    pub async fn remove_file_entry_async(&self, path: impl Into<PathBuf> + Send) -> VfsResult<()> {
         let root = self.root.clone();
+        let path = path.into();
         self.pool
             .offload(move || {
-                let entry = root.resolve_entry(&path)?;
+                let entry = root.resolve_native(&path, false)?;
                 match std::fs::remove_file(entry) {
                     Ok(()) => Ok(()),
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -460,14 +467,7 @@ impl NativeFs {
         let root = self.root.clone();
         self.pool
             .offload(move || {
-                let entry = if root.host_paths {
-                    root.directory.join(&path)
-                } else {
-                    let name = path.to_str().ok_or_else(|| VfsError::InvalidPath {
-                        path: path.display().to_string(),
-                    })?;
-                    root.resolve(name)?
-                };
+                let entry = root.resolve_native(&path, true)?;
                 if !std::fs::metadata(&entry).map_err(io_err)?.is_file() {
                     return Err(VfsError::NotAFile {
                         path: path.display().to_string(),
@@ -493,6 +493,166 @@ impl NativeFs {
                     .read_to_end(&mut bytes)
                     .map_err(io_err)?;
                 Ok(bytes)
+            })
+            .await
+    }
+
+    /// Opens a file from a platform path. A confined filesystem uses virtual path syntax.
+    ///
+    /// # Errors
+    /// Returns an error if the path cannot be resolved or opened.
+    pub async fn open_path_async(&self, path: PathBuf, mode: OpenMode) -> VfsResult<NativeFile> {
+        let files = self.clone();
+        self.pool
+            .offload(move || files.open_path(&path, mode))
+            .await
+    }
+
+    fn open_path(&self, path: &Path, mode: OpenMode) -> VfsResult<NativeFile> {
+        let fs_path = self.root.resolve_native(path, true)?;
+        check_is_file(&fs_path, &path.to_string_lossy())?;
+        Ok(NativeFile {
+            file: open_host_file(&fs_path, mode)?,
+            path: fs_path,
+            mode,
+            pool: self.pool.clone(),
+        })
+    }
+
+    /// Creates directories and their ancestors with the requested Unix mode.
+    /// Existing directories keep their mode. A scoped path cannot traverse a link.
+    ///
+    /// # Errors
+    /// Returns an error if the path is invalid or any directory cannot be created.
+    pub async fn create_directory_tree_async(&self, path: PathBuf, mode: u32) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let mut builder = std::fs::DirBuilder::new();
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::DirBuilderExt as _;
+                    builder.mode(mode);
+                }
+                #[cfg(not(unix))]
+                let _ = mode;
+                if root.host_paths {
+                    return builder
+                        .recursive(true)
+                        .create(root.directory.join(path))
+                        .map_err(io_err);
+                }
+                let invalid = || VfsError::InvalidPath {
+                    path: path.display().to_string(),
+                };
+                let normalized = shared_normalize(path.to_str().ok_or_else(invalid)?)?;
+                let mut directory = root.directory.clone();
+                for part in Path::new(normalized.trim_start_matches('/')).components() {
+                    let std::path::Component::Normal(name) = part else {
+                        return Err(invalid().into());
+                    };
+                    directory.push(name);
+                    match builder.create(&directory) {
+                        Ok(()) => {}
+                        Err(error)
+                            if error.kind() == std::io::ErrorKind::AlreadyExists
+                                && std::fs::symlink_metadata(&directory)
+                                    .map_err(io_err)?
+                                    .is_dir() => {}
+                        Err(error) => return Err(io_err(error)),
+                    }
+                }
+                Ok(())
+            })
+            .await
+    }
+
+    /// Opens a new or truncated regular file for writing without following its final link.
+    ///
+    /// # Errors
+    /// Returns an error for invalid paths, links, special files, and system failures.
+    pub async fn replace_path_async(&self, path: PathBuf) -> VfsResult<NativeFile> {
+        let root = self.root.clone();
+        let pool = self.pool.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_native(&path, false)?;
+                let mut options = std::fs::OpenOptions::new();
+                options.write(true).create(true).truncate(false);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt as _;
+                    options
+                        .mode(0o600)
+                        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+                }
+                #[cfg(windows)]
+                {
+                    use std::os::windows::fs::OpenOptionsExt as _;
+                    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+                    options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+                }
+                let file = options.open(&path).map_err(io_err)?;
+                let metadata = file.metadata().map_err(io_err)?;
+                if !metadata.is_file() || metadata.file_type().is_symlink() {
+                    return Err(VfsError::NotAFile {
+                        path: path.display().to_string(),
+                    }
+                    .into());
+                }
+                file.set_len(0).map_err(io_err)?;
+                Ok(NativeFile {
+                    file,
+                    path,
+                    mode: OpenMode::Write,
+                    pool,
+                })
+            })
+            .await
+    }
+
+    /// Changes the permissions of an existing entry on Unix.
+    ///
+    /// # Errors
+    /// Returns an error if the path cannot be resolved or the permissions cannot change.
+    #[cfg(unix)]
+    pub async fn set_path_mode_async(&self, path: PathBuf, mode: u32) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_native(&path, true)?;
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+                    .map_err(io_err)
+            })
+            .await
+    }
+
+    /// Creates a link entry with the supplied destination text on Unix.
+    ///
+    /// # Errors
+    /// Returns an error if the link entry cannot be created in the scope.
+    #[cfg(unix)]
+    pub async fn symlink_path_async(&self, target: PathBuf, link: PathBuf) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let link = root.resolve_native(&link, false)?;
+                std::os::unix::fs::symlink(target, link).map_err(io_err)
+            })
+            .await
+    }
+
+    /// Makes a hard link from one entry to another without following final links.
+    ///
+    /// # Errors
+    /// Returns an error if the paths cannot be resolved or the link cannot be created.
+    pub async fn link_path_async(&self, source: PathBuf, link: PathBuf) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let source = root.resolve_native(&source, false)?;
+                let link = root.resolve_native(&link, false)?;
+                std::fs::hard_link(source, link).map_err(io_err)
             })
             .await
     }
@@ -1332,14 +1492,7 @@ impl AsyncVfsFileSystem for NativeFs {
     }
 
     async fn open_async(&self, path: String, mode: OpenMode) -> VfsResult<NativeFile> {
-        let fs_path = self.resolve_path(&path)?;
-        check_is_file(&fs_path, &path)?;
-        Ok(NativeFile {
-            file: open_host_file(&fs_path, mode)?,
-            path: fs_path,
-            mode,
-            pool: self.pool.clone(),
-        })
+        self.open_path(Path::new(&path), mode)
     }
 
     async fn open_seekable_async(
