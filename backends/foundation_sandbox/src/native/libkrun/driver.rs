@@ -391,9 +391,6 @@ impl SandboxDriver for LibkrunDriver {
 
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         Box::pin(async move {
-            // One deadline for every host program: `probe` waits no longer than
-            // `rpc_timeout` (invariant I9).
-            let deadline = ctx.clock().now() + SandboxLimits::default().rpc_timeout;
             let (Ok(host), Ok(files)) = (SandboxHost::from_ctx(&ctx), files(&ctx)) else {
                 return HostReport {
                     driver: DriverId::Libkrun,

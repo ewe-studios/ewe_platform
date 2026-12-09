@@ -473,6 +473,7 @@ fn discover_order() {
             "EWE_FIRECRACKER_NET" => Some("/net/env".to_string()),
             "EWE_SANDBOX_KRUN" => Some("/krun/env".to_string()),
             "EWE_LIBKRUN" => Some("/libkrun/env".to_string()),
+            "EWE_SANDBOX_LIBKRUN_PROBE_TIMEOUT_SECONDS" => Some("45".to_string()),
             "EWE_SANDBOX_DRIVERS" => Some("docker, libkrun".to_string()),
             "UID" => Some("1000".to_string()),
             _ => None,

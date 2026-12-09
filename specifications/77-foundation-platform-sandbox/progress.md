@@ -1627,4 +1627,5 @@ The driver reports unknown block support if the library probe fails.
 An actual child that answers after six seconds passes the configured probe.
 The focused checks also distinguish a timeout from a successful probe with no block support.
 The check uses no virtual machine. The repaired Apple Silicon image build remains under verification.
+The exact branch check found an unused old deadline declaration. The correction removes it.
 [Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)

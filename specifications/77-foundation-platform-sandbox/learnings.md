@@ -2735,4 +2735,6 @@ The timer expired before the driver could read the block capability.
 A later direct probe confirmed that the block feature was available.
 The repair gives host startup its own deadline and preserves ordinary request deadlines.
 Only a completed library probe can report that the block feature is absent.
+A scope filter retained the obsolete deadline when it removed unrelated formatting.
+Rebuild the staged tree and compare exact source bytes to catch that difference.
 [Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)
