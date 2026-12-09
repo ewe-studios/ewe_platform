@@ -331,3 +331,10 @@ The operator creates the persistent record store directory on first use.
 The directory itself cannot identify a running sandbox or a leaked record.
 Check the record entries and runtime directories before and after boot.
 [Hosted boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/48305847898/job/148336337305)
+
+### Native filesystem path policy
+
+User settings can name paths outside the current working directory.
+A trusted entry point can open a filesystem with native path syntax.
+A project, guest, or transfer receives a rooted filesystem instead.
+The same directory handle keeps the path policy of the filesystem that opened it.

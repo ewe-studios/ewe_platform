@@ -52,6 +52,30 @@ fn test_read_existing_file() {
     assert_eq!(data, b"hello world");
 }
 
+// WHY: A host tool must read explicit paths outside its working directory.
+// WHAT: The host-path mode reads an absolute file and lists that file by name.
+#[valtron_test]
+async fn native_host_paths_use_the_platform_path_syntax() {
+    let working_dir = TempDir::new("host_paths_working");
+    let data_dir = TempDir::new("host_paths_data");
+    let input = data_dir.path().join("settings.toml");
+    fs::write(&input, b"mode = 'test'").unwrap();
+
+    let native_fs = NativeFs::for_host(working_dir.path()).unwrap();
+    let dir = native_fs
+        .open_directory_async(data_dir.path().to_str().unwrap().to_owned())
+        .await
+        .unwrap();
+    let entries = dir.list_async().await.unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].name, "settings.toml");
+    let data = native_fs
+        .read_file_async(input.to_str().unwrap().to_owned())
+        .await
+        .unwrap();
+    assert_eq!(data, b"mode = 'test'");
+}
+
 #[test]
 fn test_write_and_read_back() {
     let tmp = TempDir::new("write");

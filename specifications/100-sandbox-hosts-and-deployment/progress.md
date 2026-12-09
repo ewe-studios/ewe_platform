@@ -449,3 +449,11 @@ The cleanup comparison flags the newly created record store parent and skips lat
 The revised comparison checks record entries and other runtime directories. The fixture passes.
 The hosted verification remains open.
 [Hosted boot check issue](https://github.com/ewe-studios/ewe_platform/issues/1738)
+
+### Native filesystem path policy
+
+The native filesystem supports host paths for a trusted entry point.
+Rooted instances keep the existing containment checks.
+The Linux native filesystem suite passes all 22 tests. Strict lint also passes.
+The sandbox settings and remaining storage migrations are open.
+[Sandbox filesystem issue](https://github.com/ewe-studios/ewe_platform/issues/1739)

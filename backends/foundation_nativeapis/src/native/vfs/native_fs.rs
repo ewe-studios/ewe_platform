@@ -1,4 +1,4 @@
-//! `NativeFs`: the host file system under a root directory, behind the async
+//! `NativeFs`: scoped or host file access behind the async
 //! VFS traits.
 //!
 //! The standard library has no async file API. Bulk reads and writes above the
@@ -184,8 +184,23 @@ impl OffloadPool {
 
 #[derive(Clone)]
 pub struct NativeFs {
-    root: Arc<PathBuf>,
+    root: Arc<NativeRoot>,
     pool: OffloadPool,
+}
+
+struct NativeRoot {
+    directory: PathBuf,
+    host_paths: bool,
+}
+
+impl NativeRoot {
+    fn resolve(&self, path: &str) -> VfsResult<PathBuf> {
+        if self.host_paths {
+            Ok(self.directory.join(path))
+        } else {
+            resolve_under(&self.directory, path)
+        }
+    }
 }
 
 impl NativeFs {
@@ -200,7 +215,20 @@ impl NativeFs {
     /// # Errors
     /// Returns an error if the operation fails.
     pub fn with_config(root: impl Into<PathBuf>, config: NativeFsConfig) -> VfsResult<Self> {
-        let root: PathBuf = root.into();
+        Self::open_root(&root.into(), config, false)
+    }
+
+    /// Opens native path access for a trusted host entry point.
+    /// Absolute paths use the platform format. Relative paths use `working_directory`.
+    /// Use [`Self::new`] for access confined to a project or guest root.
+    ///
+    /// # Errors
+    /// Returns an error if the working directory cannot be opened.
+    pub fn for_host(working_directory: impl AsRef<Path>) -> VfsResult<Self> {
+        Self::open_root(working_directory.as_ref(), NativeFsConfig::default(), true)
+    }
+
+    fn open_root(root: &Path, config: NativeFsConfig, host_paths: bool) -> VfsResult<Self> {
         let root = root
             .canonicalize()
             .map_err(|e| ErrorTrace::new(VfsError::Io { source: e }))?;
@@ -210,14 +238,17 @@ impl NativeFs {
             }));
         }
         Ok(Self {
-            root: Arc::new(root),
+            root: Arc::new(NativeRoot {
+                directory: root,
+                host_paths,
+            }),
             pool: OffloadPool::new(&config)?,
         })
     }
 
     #[must_use]
     pub fn root(&self) -> &Path {
-        &self.root
+        &self.root.directory
     }
 
     /// Try to lock one project file for an exclusive operation.
@@ -231,7 +262,7 @@ impl NativeFs {
         let root = self.root.clone();
         self.pool
             .offload(move || {
-                let path = resolve_under(&root, &path)?;
+                let path = root.resolve(&path)?;
                 let file = std::fs::OpenOptions::new()
                     .read(true)
                     .write(true)
@@ -249,11 +280,16 @@ impl NativeFs {
     }
 
     fn resolve_path(&self, vfs_path: &str) -> VfsResult<PathBuf> {
-        resolve_under(&self.root, vfs_path)
+        self.root.resolve(vfs_path)
     }
 
     fn to_vfs_path(&self, fs_path: &Path) -> String {
-        let relative = fs_path.strip_prefix(self.root.as_path()).unwrap_or(fs_path);
+        if self.root.host_paths {
+            return fs_path.to_string_lossy().into_owned();
+        }
+        let relative = fs_path
+            .strip_prefix(&self.root.directory)
+            .unwrap_or(fs_path);
         let s = relative.to_string_lossy();
         if s.is_empty() {
             "/".to_string()
@@ -706,7 +742,7 @@ impl AsyncSeekableVfsFile for SeekableNativeFile {
 // ── NativeDirectory ──
 
 pub struct NativeDirectory {
-    fs_root: Arc<PathBuf>,
+    fs_root: Arc<NativeRoot>,
     dir_path: String,
     pool: OffloadPool,
 }
@@ -724,14 +760,18 @@ impl NativeDirectory {
         }
     }
 
-    /// Maps `name` to a host path. The same root checks as `NativeFs` apply,
-    /// so a name with `..` cannot leave the root.
+    /// Maps `name` with the path policy of the filesystem that opened this directory.
     fn resolve(&self, name: &str) -> VfsResult<PathBuf> {
-        resolve_under(&self.fs_root, &self.vfs_path_of(name))
+        self.fs_root.resolve(&self.vfs_path_of(name))
     }
 
     fn child_vfs_path(&self, name: &str) -> String {
-        if self.dir_path == "/" {
+        if self.fs_root.host_paths {
+            Path::new(&self.dir_path)
+                .join(name)
+                .to_string_lossy()
+                .into_owned()
+        } else if self.dir_path == "/" {
             format!("/{name}")
         } else {
             format!("{}/{name}", self.dir_path)
