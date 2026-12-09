@@ -81,6 +81,10 @@ futures-lite = "2"
 # tests run one at a time.
 serial_test = { workspace = true }
 
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+# Real client fixtures use the native transport in every tested feature set.
+foundation_netio = { workspace = true, features = ["multi"] }
+
 [build-dependencies]
 # Durable Streams messages from `proto/` (buffa-build, needs `protoc`) and the
 # service stubs (foundation_connectrpc_codegen) — the

@@ -90,3 +90,10 @@ A Linux Cargo Hack run accepts the corrected option and checks the core package 
 The strict Linux audit compiles all targets with only the standard library feature (std).
 All 282 integration tests pass in this mode.
 Both producer outcome cases pass with the executor enabled.
+
+## Audit command and test fixtures
+
+The manifest contract command validates the schema and consumer copies.
+Both conditional examples pass with all features and without default features.
+Six header cases and the overlay case pass without default features in ConnectRPC.
+[Issue 1780](https://github.com/ewe-studios/ewe_platform/issues/1780) tracks these failures.

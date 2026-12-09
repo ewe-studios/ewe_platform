@@ -290,3 +290,9 @@ A requirement with one feature uses the same selection option as a normal Cargo 
 A feature audit can enable the standard library without the Valtron executor.
 Mark executor examples and tests with their required feature.
 Keep the runtime-neutral durable protocol tests active in both modes.
+
+## Audit task exposure
+
+Task registration alone does not expose a public command.
+The ConnectRPC fixtures need a native client in every host test configuration.
+The fixture dependency enables that client without changing production features.
