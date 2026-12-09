@@ -1,9 +1,11 @@
 //! Private control plane diagnostics.
 
-use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use foundation_core::valtron::block_on_future_scoped;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, VfsError, VfsResult};
 use tracing::level_filters::LevelFilter;
 use tracing::Dispatch;
 
@@ -37,21 +39,30 @@ impl ServerLog {
     ///
     /// # Errors
     /// Returns the operating system error if the private file cannot open.
-    pub fn open(root: &Path, config: ServerLogConfig) -> io::Result<Self> {
-        let path = Self::path(root);
-        private_directory(&root.join("logs"))?;
-        open_private(&path)?;
-        let lock = std::sync::Arc::new(path.with_extension("lock"));
-        let path = std::sync::Arc::new(path);
-        open_private(lock.as_ref())?;
+    pub async fn open(files: &NativeFs, root: &Path, config: ServerLogConfig) -> VfsResult<Self> {
+        let directory = root.join("logs");
+        let path = directory.to_str().ok_or_else(|| VfsError::InvalidPath {
+            path: directory.display().to_string(),
+        })?;
+        let files = files
+            .open_owned_directory_async(path.to_owned(), true, 0o077)
+            .await?
+            .ok_or_else(|| VfsError::NotFound {
+                path: path.to_owned(),
+            })?;
+        files
+            .open_owned_file_async("/server.log".to_owned())
+            .await?;
+        files
+            .open_owned_file_async("/server.lock".to_owned())
+            .await?;
         let subscriber = tracing_subscriber::fmt()
             .with_ansi(false)
             .with_target(false)
             .with_max_level(config.level)
             .with_writer(move || EventWriter {
                 bytes: Vec::new(),
-                path: path.clone(),
-                lock: lock.clone(),
+                files: files.clone(),
                 config,
             })
             .finish();
@@ -93,8 +104,7 @@ impl ServerLog {
 
 struct EventWriter {
     bytes: Vec<u8>,
-    path: std::sync::Arc<PathBuf>,
-    lock: std::sync::Arc<PathBuf>,
+    files: NativeFs,
     config: ServerLogConfig,
 }
 
@@ -109,20 +119,36 @@ impl Write for EventWriter {
 }
 
 impl EventWriter {
-    fn append(&self) -> io::Result<()> {
-        let lock = open_private(&self.lock)?;
-        lock.lock()?;
-        let mut file = open_private(&self.path)?;
-        if file.metadata()?.len() >= self.config.max_bytes {
-            if self.config.keep_previous {
-                drop(file);
-                std::fs::rename(self.path.as_ref(), self.path.with_extension("log.1"))?;
-                file = open_private(&self.path)?;
+    fn append(&mut self) -> VfsResult<()> {
+        let lock =
+            block_on_future_scoped(self.files.open_owned_file_async("/server.lock".to_owned()))?;
+        lock.lock_exclusive_blocking()?;
+        block_on_future_scoped(async {
+            let mut file = self
+                .files
+                .open_owned_file_async("/server.log".to_owned())
+                .await?;
+            let size = file.size_async().await?;
+            let offset = if size < self.config.max_bytes {
+                size
             } else {
-                file.set_len(0)?;
-            }
-        }
-        file.write_all(&self.bytes)
+                if self.config.keep_previous {
+                    drop(file);
+                    self.files
+                        .rename_entry_async("/server.log".to_owned(), "/server.log.1".to_owned())
+                        .await?;
+                    file = self
+                        .files
+                        .open_owned_file_async("/server.log".to_owned())
+                        .await?;
+                } else {
+                    file.truncate_async(0).await?;
+                }
+                0
+            };
+            file.write_all_at_async(std::mem::take(&mut self.bytes), offset)
+                .await
+        })
     }
 }
 
@@ -130,66 +156,11 @@ impl Drop for EventWriter {
     fn drop(&mut self) {
         if !self.bytes.is_empty() {
             if let Err(error) = self.append() {
-                eprintln!("ewe_sandbox: cannot write {}: {error}", self.path.display());
+                eprintln!(
+                    "ewe_sandbox: cannot write {}: {error}",
+                    self.files.root().join("server.log").display()
+                );
             }
         }
     }
-}
-
-fn private_directory(path: &Path) -> io::Result<()> {
-    let mut builder = std::fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder.create(path)?;
-    private_metadata(&std::fs::symlink_metadata(path)?, true)
-}
-
-fn open_private(path: &Path) -> io::Result<File> {
-    if let Some(metadata) = std::fs::symlink_metadata(path).map(Some).or_else(|error| {
-        if error.kind() == io::ErrorKind::NotFound {
-            Ok(None)
-        } else {
-            Err(error)
-        }
-    })? {
-        private_metadata(&metadata, false)?;
-    }
-    let mut options = OpenOptions::new();
-    options.create(true).append(true).read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
-    }
-    let file = options.open(path)?;
-    private_metadata(&file.metadata()?, false)?;
-    Ok(file)
-}
-
-fn private_metadata(metadata: &std::fs::Metadata, directory: bool) -> io::Result<()> {
-    let correct_type = if directory {
-        metadata.is_dir()
-    } else {
-        metadata.is_file()
-    };
-    #[cfg(unix)]
-    let private = {
-        use std::os::unix::fs::MetadataExt;
-        // SAFETY: geteuid takes no arguments.
-        let uid = unsafe { libc::geteuid() };
-        metadata.uid() == uid && metadata.mode().trailing_zeros() >= 6
-    };
-    #[cfg(not(unix))]
-    let private = true;
-    if correct_type && private {
-        return Ok(());
-    }
-    Err(io::Error::new(
-        io::ErrorKind::PermissionDenied,
-        "expected an owner-only log path",
-    ))
 }

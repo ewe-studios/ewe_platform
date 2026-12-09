@@ -364,3 +364,11 @@ A final pathname must contain one native path component.
 - Opening a scoped VFS from the injected host VFS shares the existing offload pool.
 - Check the credential directory before opening a file. Check the intermediate SSL directory to reject link traversal.
 - Keep the private listener lease and diagnostic rotation in the remaining storage audit.
+
+### Diagnostic append and rotation
+
+- Keep the exclusive lock across the size check and write to prevent conflicting rotations.
+- Rename the link entry at the previous log path. This leaves the link target unchanged.
+- Unix checks ownership and mode on the opened file handle. It rejects links and special files.
+- Windows creates new files with protected owner access. The existing file keeps its access settings.
+- Keep the synchronous tracing writer at its existing input and output boundary.

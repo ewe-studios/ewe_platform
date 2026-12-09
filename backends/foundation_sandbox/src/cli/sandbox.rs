@@ -835,13 +835,20 @@ fn parse_slave_registration(
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     use crate::native::diagnostics::{ServerLog, ServerLogConfig};
     let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
+    let Some(files) = ctx.get::<foundation_nativeapis::native::vfs::NativeFs>() else {
+        eprintln!("ewe_sandbox: the host filesystem is not available");
+        return EXIT_FAILURE;
+    };
     let log = match ServerLog::open(
+        &files,
         &root,
         ServerLogConfig {
             level: args.log_level,
             ..Default::default()
         },
-    ) {
+    )
+    .await
+    {
         Ok(log) => log,
         Err(error) => {
             eprintln!(

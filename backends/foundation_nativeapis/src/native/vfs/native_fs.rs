@@ -380,6 +380,44 @@ impl NativeFs {
         }))
     }
 
+    /// Opens or creates a regular file without following its final link.
+    /// New files grant access to the owner. On Unix, existing files must be
+    /// owned by the effective user with no group or other mode bits.
+    ///
+    /// # Errors
+    /// Returns an error for links, special files, unsafe Unix permissions, or I/O failure.
+    pub async fn open_owned_file_async(&self, path: String) -> VfsResult<NativeFile> {
+        let root = self.root.clone();
+        let pool = self.pool.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_entry(&path)?;
+                let file = open_owned_file(&path).map_err(io_err)?;
+                Ok(NativeFile {
+                    file,
+                    path,
+                    mode: OpenMode::ReadWrite,
+                    pool,
+                })
+            })
+            .await
+    }
+
+    /// Renames a filesystem entry without following the final source or target links.
+    ///
+    /// # Errors
+    /// Returns an error if either path is invalid or the rename fails.
+    pub async fn rename_entry_async(&self, from: String, to: String) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let from = root.resolve_entry(&from)?;
+                let to = root.resolve_entry(&to)?;
+                std::fs::rename(from, to).map_err(io_err)
+            })
+            .await
+    }
+
     fn resolve_path(&self, vfs_path: &str) -> VfsResult<PathBuf> {
         self.root.resolve(vfs_path)
     }
@@ -412,6 +450,53 @@ fn owned_directory_mode(metadata: &std::fs::Metadata, forbidden_mode: u32) -> bo
 #[cfg(not(unix))]
 fn owned_directory_mode(_metadata: &std::fs::Metadata, _forbidden_mode: u32) -> bool {
     true
+}
+
+#[cfg(unix)]
+fn open_owned_file(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt as _;
+
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false);
+    options
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    let file = options.open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || !owned_directory_mode(&metadata, 0o077) {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(file)
+}
+
+#[cfg(windows)]
+fn open_owned_file(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
+    };
+
+    let file = match super::windows_private_file::create(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+                .open(path)?
+        }
+        Err(error) => return Err(error),
+    };
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(file)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn open_owned_file(_path: &Path) -> std::io::Result<std::fs::File> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// Maps a VFS path to a host path under `root`.
@@ -612,6 +697,44 @@ pub struct NativeFile {
     path: PathBuf,
     mode: OpenMode,
     pool: OffloadPool,
+}
+
+impl NativeFile {
+    /// Locks the handle until it is dropped. Use this at a synchronous I/O boundary.
+    ///
+    /// # Errors
+    /// Returns an error if the operating system cannot lock this file.
+    pub fn lock_exclusive_blocking(&self) -> VfsResult<()> {
+        self.file.lock().map_err(io_err)
+    }
+
+    /// Writes the complete buffer from the supplied byte offset.
+    ///
+    /// # Errors
+    /// Returns an error for a read-only handle, an invalid offset, or an incomplete write.
+    pub async fn write_all_at_async(&self, data: Vec<u8>, offset: u64) -> VfsResult<()> {
+        if self.mode == OpenMode::Read {
+            return Err(VfsError::ReadOnly.into());
+        }
+        let file = self.file.try_clone().map_err(io_err)?;
+        self.pool
+            .offload(move || {
+                let mut remaining = data.as_slice();
+                let mut offset = offset;
+                while !remaining.is_empty() {
+                    let count = write_at_host(&file, remaining, offset)?;
+                    if count == 0 {
+                        return Err(io_err(std::io::ErrorKind::WriteZero.into()));
+                    }
+                    remaining = &remaining[count..];
+                    offset = offset
+                        .checked_add(count as u64)
+                        .ok_or_else(|| io_err(std::io::ErrorKind::InvalidInput.into()))?;
+                }
+                Ok(())
+            })
+            .await
+    }
 }
 
 impl std::fmt::Debug for NativeFile {

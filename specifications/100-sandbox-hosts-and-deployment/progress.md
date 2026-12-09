@@ -490,3 +490,11 @@ The TLS and diagnostic paths will use the verified metadata operation.
 - Linux passed 24 native VFS tests and 17 serve tests with this change.
 - The Linux operator test verified managed TLS and local discovery cleanup across separate processes.
 - Strict Clippy checks passed for the native VFS tests and all operator targets.
+
+### Diagnostic log storage
+
+- The listener opens the log and lock through the injected native virtual filesystem (VFS).
+- The tracing writer holds the same exclusive lock across rotation, truncation, and append.
+- Linux passed 25 native VFS tests, 18 serve tests, and the separate-process managed listener test.
+- Strict Clippy checks passed for the native VFS tests and all operator targets.
+- Run Windows diagnostics on the Windows host audit to verify the platform file access checks.

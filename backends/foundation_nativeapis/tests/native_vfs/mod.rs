@@ -81,6 +81,43 @@ async fn owned_directory_preserves_scope_and_rejects_unsafe_entries() {
         .is_err());
 }
 
+#[cfg(unix)]
+#[valtron_test]
+async fn owned_file_and_entry_rename_preserve_permissions_and_link_targets() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let tmp = TempDir::new("owned_file");
+    let files = NativeFs::new(tmp.path()).unwrap();
+    let file = files
+        .open_owned_file_async("/server.log".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(file.metadata_async().await.unwrap().permissions & 0o077, 0);
+    file.write_all_at_async(b"event\n".to_vec(), 0)
+        .await
+        .unwrap();
+    drop(file);
+    let target = tmp.path().join("target");
+    fs::write(&target, "untouched").unwrap();
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+    let previous = tmp.path().join("server.log.1");
+    symlink(&target, &previous).unwrap();
+    assert!(files
+        .open_owned_file_async("/server.log.1".to_owned())
+        .await
+        .is_err());
+    assert!(files
+        .open_owned_file_async("/target".to_owned())
+        .await
+        .is_err());
+    files
+        .rename_entry_async("/server.log".to_owned(), "/server.log.1".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(fs::read_to_string(previous).unwrap(), "event\n");
+    assert_eq!(fs::read_to_string(target).unwrap(), "untouched");
+}
+
 #[test]
 fn test_read_existing_file() {
     let tmp = TempDir::new("read");
