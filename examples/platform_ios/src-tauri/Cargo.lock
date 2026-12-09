@@ -1669,6 +1669,7 @@ dependencies = [
  "foundation_reactor",
  "futures-core",
  "futures-lite",
+ "http",
  "libc",
  "memchr",
  "phf 0.14.0",

@@ -138,3 +138,8 @@ The merged lock lists two versions of `spin`. One package refers to `spin` witho
 Locked Cargo runs stop before compilation.
 The offline workspace resolver qualifies that dependency as `spin 0.9.9`.
 The resolver keeps every package version. [Lock issue](https://github.com/ewe-studios/ewe_platform/issues/1760)
+
+The Plan job also checks standalone lockfiles.
+Twenty-two of those locks lack the new NetIO dependency on `http`.
+The refresh uses the existing workspace version. It updates the older HTTP version in the Android Tauri example.
+[Standalone lock issue](https://github.com/ewe-studios/ewe_platform/issues/1764)
