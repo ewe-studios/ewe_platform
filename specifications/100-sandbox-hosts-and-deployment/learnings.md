@@ -501,3 +501,9 @@ The driver resolves the device through its injected filesystem before it uses th
 - Await each filesystem operation on the caller. Keep the staging directory alive until its file handles close.
 - Hold the diagnostic file lease through each append or rotation. A canceled request does not cancel an append already in progress.
 - Test the route counts and request stream roles together when the control service changes.
+
+### Read native slave configuration after the runtime starts
+
+- The process entry makes the native filesystem after it blocks child signals.
+- Read named credentials and guest service manifests before listeners accept calls.
+- Keep the run directory through startup. The staged directory cleans up after a failed or canceled start.

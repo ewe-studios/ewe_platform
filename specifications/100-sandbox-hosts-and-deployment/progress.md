@@ -660,3 +660,9 @@ Firecracker resolves the default kernel before the virtual machine boot deadline
 - Remove blocking future drives from archive extraction and diagnostics. Keep the original source boundary checks.
 - Linux passed the four reported cases, 37 native filesystem tests, 35 artifact tests, and staged release installation.
 - Linux also passed diagnostic rotation, rejected request logging, and both strict Clippy profiles.
+
+### Named slave file access
+
+- The named Linux slave opens its credential and run directory through the injected virtual filesystem.
+- Registration and guest service configuration share the asynchronous file boundary.
+- Linux passed the real named slave lifecycle, three guest service tests, four boundary checks, and strict Clippy.

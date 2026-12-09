@@ -125,14 +125,76 @@ impl SlaveIdentity {
     ///
     /// # Errors
     /// Returns an error if the file does not contain a valid credential.
-    pub fn from_file(
-        fs: &dyn crate::shared::host::HostFs,
+    pub async fn from_file(
+        files: &foundation_nativeapis::native::vfs::NativeFs,
         name: crate::shared::ids::SlaveName,
         token_file: &std::path::Path,
         limits: &SandboxLimits,
     ) -> SandboxResult<Self> {
-        let token = super::rpc_auth::read_slave_token(fs, token_file, limits.max_message_bytes)?;
+        let token = super::rpc_auth::read_slave_token(files, token_file, limits.max_message_bytes).await?;
         Ok(Self { name, token })
+    }
+}
+
+pub(crate) struct SlaveInputFiles {
+    pub identity: Option<(crate::shared::ids::SlaveName, PathBuf)>,
+    #[cfg(feature = "guest-services")]
+    pub services: Option<(PathBuf, crate::shared::Secret)>,
+}
+
+impl SlaveInputFiles {
+    fn requires_files(&self) -> bool {
+        let required = self.identity.is_some();
+        #[cfg(feature = "guest-services")]
+        let required = required || self.services.is_some();
+        required
+    }
+}
+
+async fn load_slave_inputs(ctx: &Ctx) -> SandboxResult<()> {
+    let Some(inputs) = ctx.get::<SlaveInputFiles>() else {
+        return Ok(());
+    };
+    if !inputs.requires_files() {
+        return Ok(());
+    }
+    let files = ctx
+        .get::<foundation_nativeapis::native::vfs::NativeFs>()
+        .ok_or(SandboxError::HostNotConfigured)?;
+    let limits = SandboxLimits::default();
+    if let Some((name, path)) = &inputs.identity {
+        ctx.store(SlaveIdentity::from_file(&files, name.clone(), path, &limits).await?);
+    }
+    #[cfg(feature = "guest-services")]
+    if let Some((path, credential)) = &inputs.services {
+        use foundation_nativeapis::shared::vfs::OpenMode;
+        use std::io::Read as _;
+
+        let file = files.open_path_async(path.clone(), OpenMode::Read).await
+            .map_err(|error| guest_config_error(path, error))?;
+        let maximum = limits.max_message_bytes as u64;
+        let bytes = file.read_with_async(move |reader| {
+            let mut bytes = Vec::new();
+            reader.take(maximum.saturating_add(1)).read_to_end(&mut bytes)?;
+            Ok(bytes)
+        }).await.map_err(|error| guest_config_error(path, error))?;
+        if bytes.len() as u64 > maximum {
+            return Err(SandboxError::ArtifactTooLarge {
+                limit: maximum,
+                message: "the guest service manifest exceeds the configured size".into(),
+            }
+            .into());
+        }
+        ctx.store(services::GuestServices::from_manifest(&bytes, credential.clone(), limits)?);
+    }
+    Ok(())
+}
+
+#[cfg(feature = "guest-services")]
+fn guest_config_error(path: &std::path::Path, error: impl std::fmt::Display) -> SandboxError {
+    SandboxError::Io {
+        op: "read the guest service manifest".into(),
+        message: format!("{}: {error}", path.display()),
     }
 }
 
@@ -1035,6 +1097,17 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         };
         rng.next_u64()
     };
+    if ctx.get::<SlaveInputFiles>().is_some_and(|inputs| inputs.requires_files())
+        && ctx.get::<foundation_nativeapis::native::vfs::NativeFs>().is_none()
+    {
+        match super::host::native_host_file_system() {
+            Ok(files) => ctx.store(files),
+            Err(error) => {
+                write_error(&format!("agent_sandbox slave: {error}"));
+                return 64;
+            }
+        }
+    }
     let runtime = ctx
         .get::<SlaveRuntimeConfig>()
         .as_deref()
@@ -1053,6 +1126,10 @@ async fn run_slave_runtime(
     pid1: bool,
     pool_threads: usize,
 ) -> i32 {
+    if let Err(error) = load_slave_inputs(&ctx).await {
+        write_error(&format!("agent_sandbox slave: {error}"));
+        return 64;
+    }
     let shutdown = match slave_shutdown(&ctx, &args.listen) {
         Ok(shutdown) => shutdown,
         Err(error) => {

@@ -161,12 +161,13 @@ impl SlaveRegistration {
                 .into())
             }
         };
-        let fs = crate::shared::host::SandboxHost::from_ctx(&ctx)?.fs;
+        let files = super::driver_files::files(&ctx)?;
         let token = super::rpc_auth::read_slave_token(
-            fs.as_ref(),
+            &files,
             &self.token_file,
             limits.max_message_bytes,
-        )?;
+        )
+        .await?;
         let transport: std::sync::Arc<dyn foundation_connectrpc::shared::transport::Transport> =
             std::sync::Arc::new(H1Transport::new(http));
         let discovery = SlaveClient::authenticated(

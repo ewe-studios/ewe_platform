@@ -27,7 +27,7 @@ pub(super) async fn remove_run_dir_logged(files: &NativeFs, dir: PathBuf) {
 }
 
 #[cfg(any(
-    all(target_os = "linux", feature = "firecracker"),
+    all(target_os = "linux", feature = "control"),
     all(any(target_os = "linux", target_os = "macos"), feature = "libkrun")
 ))]
 pub(super) async fn tail(files: &NativeFs, path: PathBuf, max: usize) -> Vec<u8> {
