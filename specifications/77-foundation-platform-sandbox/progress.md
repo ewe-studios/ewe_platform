@@ -1638,3 +1638,13 @@ The exact branch check found an unused old deadline declaration. The correction 
 - The ordering test checks phase regressions and the names used in serialized events.
 - All 22 native serve tests pass on Linux.
   Strict native all-target and WebAssembly library lint pass.
+
+### Cloudflare startup failure diagnostics
+
+- The provider refusal test failed with a process-exit error before the fix.
+- The driver reports the provider error and retains its original operation and message.
+- A completed guest exit retains its process-exit diagnostic.
+  A successful wait after a retry clears the old provider error.
+- The driver keeps the existing start retry limits.
+- The 94 Linux Cloudflare tests pass.
+  Strict native test and WebAssembly library lint pass.

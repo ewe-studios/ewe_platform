@@ -2746,3 +2746,11 @@ Derived ordering treated kernel events that followed root events as regressions.
 The client discarded those events and could report that the download stalled.
 The progress order now follows the host operations and keeps the same serialized names.
 The fixture emits a separate byte sequence for each artifact. [Issue #1776](https://github.com/ewe-studios/ewe_platform/issues/1776)
+
+### Cloudflare provider wait errors
+
+A rejected container exit wait indicates a provider error.
+A completed wait indicates that the guest exited.
+The driver preserves the last wait error when Create reports a failure.
+A completed wait after a retry clears the previous provider error.
+The existing start retry budget applies in both cases. [Issue #1774](https://github.com/ewe-studios/ewe_platform/issues/1774)

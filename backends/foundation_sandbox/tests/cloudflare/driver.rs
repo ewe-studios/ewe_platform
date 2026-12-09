@@ -528,3 +528,56 @@ fn launch_accepts_an_already_running_container() {
         "the launch makes no second start"
     );
 }
+
+#[test]
+fn provider_exit_wait_refusal_reports_the_provider_error() {
+    let h = Harness::new(74, true, false);
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+    let (_, result) = launch_result(&driver, &h, spec());
+    let substrate = result
+        .expect("a launch result")
+        .expect("the container starts");
+
+    let provider_error = SandboxError::Io {
+        op: "cloudflare container wait".to_string(),
+        message: "no container instance is available".to_string(),
+    };
+    h.container.fail_next_exit_wait(provider_error.clone());
+    let wait = block_on(substrate.handle.exited());
+    assert_eq!(
+        substrate.handle.exit_error(&wait, Vec::new()),
+        provider_error
+    );
+
+    assert!(block_on(substrate.handle.restart()).expect("the retry stays available"));
+    assert_eq!(h.container.start_count(), 2);
+    h.container.stop_running();
+    let exit = block_on(substrate.handle.exited());
+    assert_eq!(
+        substrate.handle.exit_error(&exit, Vec::new()),
+        SandboxError::SubstrateExited {
+            code: None,
+            log_tail: Vec::new(),
+        }
+    );
+}
+
+#[test]
+fn a_resolved_guest_exit_retains_the_process_exit_diagnostic() {
+    let h = Harness::new(75, true, false);
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+    let (_, result) = launch_result(&driver, &h, spec());
+    let substrate = result
+        .expect("a launch result")
+        .expect("the container starts");
+
+    h.container.stop_running();
+    let exit = block_on(substrate.handle.exited());
+    assert_eq!(
+        substrate.handle.exit_error(&exit, b"guest log".to_vec()),
+        SandboxError::SubstrateExited {
+            code: None,
+            log_tail: b"guest log".to_vec(),
+        }
+    );
+}

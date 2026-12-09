@@ -1,7 +1,7 @@
 //! The Cloudflare container driver.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[cfg(not(target_family = "wasm"))]
@@ -417,6 +417,7 @@ fn substrate_of(
             startup,
             start_restarts,
             stopped: Arc::new(AtomicBool::new(false)),
+            exit_wait_error: Mutex::new(None),
         }),
         calls: None,
         slave: None,
@@ -527,6 +528,8 @@ struct CloudflareSubstrateHandle {
     /// A stop can destroy the container and then call `cleanup`. The flag keeps
     /// the second call from asking the host about a container that is gone.
     stopped: Arc<AtomicBool>,
+    /// The provider error from the last exit observation, if the wait failed.
+    exit_wait_error: Mutex<Option<SandboxError>>,
 }
 
 impl CloudflareSubstrateHandle {
@@ -537,11 +540,16 @@ impl CloudflareSubstrateHandle {
 
 impl SubstrateHandle for CloudflareSubstrateHandle {
     fn exited(&self) -> BoxFuture<'_, SubstrateExit> {
-        let container = Arc::clone(&self.host.container);
         Box::pin(async move {
-            if let Err(error) = container.wait_for_exit().await {
+            let result = self.host.container.wait_for_exit().await;
+            if let Err(error) = &result {
                 tracing::warn!(error = %error, "the container exit wait failed");
             }
+            *self
+                .exit_wait_error
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                result.err().map(|error| error.current_context().clone());
             SubstrateExit {
                 code: None,
                 signal: None,
@@ -609,6 +617,17 @@ impl SubstrateHandle for CloudflareSubstrateHandle {
             container.start(start)?;
             Ok(true)
         })
+    }
+
+    fn exit_error(&self, exit: &SubstrateExit, log_tail: Vec<u8>) -> SandboxError {
+        self.exit_wait_error
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .unwrap_or(SandboxError::SubstrateExited {
+                code: exit.code,
+                log_tail,
+            })
     }
 
     fn start_restarts(&self) -> u32 {

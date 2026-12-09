@@ -95,6 +95,8 @@ pub struct FakeContainer {
     start_error_running: AtomicBool,
     destroy_count: AtomicUsize,
     destroy_error: Mutex<Option<String>>,
+    /// An error from the next provider wait.
+    exit_wait_error: Mutex<Option<SandboxError>>,
     /// Whether `destroy` never settles, as a lost host promise does.
     destroy_pending: AtomicBool,
     signal: Mutex<Option<i32>>,
@@ -121,6 +123,7 @@ impl FakeContainer {
             start_error_running: AtomicBool::new(false),
             destroy_count: AtomicUsize::new(0),
             destroy_error: Mutex::new(None),
+            exit_wait_error: Mutex::new(None),
             destroy_pending: AtomicBool::new(false),
             signal: Mutex::new(None),
             exit: Flag::default(),
@@ -280,6 +283,14 @@ impl FakeContainer {
             .clone()
     }
 
+    /// Returns a provider error from the next exit wait.
+    pub fn fail_next_exit_wait(&self, error: SandboxError) {
+        *self
+            .exit_wait_error
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(error);
+    }
+
     /// Completes the exit wait.
     pub fn exit(&self) {
         self.exit.complete();
@@ -373,6 +384,14 @@ impl ContainerApi for FakeContainer {
 
     fn wait_for_exit(&self) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(async move {
+            let error = self
+                .exit_wait_error
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take();
+            if let Some(error) = error {
+                return Err(error.into());
+            }
             self.exit.wait().await;
             Ok(())
         })
