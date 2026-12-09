@@ -318,3 +318,10 @@ It also runs the Vault Transit test against Docker.
 The remote key client keeps the response status and omits response text from errors.
 The fixed test key prints its identifier without printing the bytes.
 [Feature 08 evidence](features/08-key-protection-at-rest/feature.md#7-verification-evidence)
+
+## 2026-12-09 Nested workspace check
+
+The simulation manifest declares its authentication dependency directly.
+The locked Cargo metadata check passes for the simulation workspace.
+Cargo regenerates the same lockfile bytes.
+[Crate matrix blocker](https://github.com/ewe-studios/ewe_platform/issues/1717)
