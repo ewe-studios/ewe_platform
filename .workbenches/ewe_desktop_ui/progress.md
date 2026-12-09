@@ -112,3 +112,10 @@ The generated Rust counter builds with local workspace dependency patches.
 The first frame shows 0. The bound Increment action shows 1 with iOS and Android capabilities.
 Both remote launchers default to the negotiated root route. The Todo sample keeps its route and action options.
 Verification runs the Rust interaction with the candidate runtime. Mobile package release is tracked separately.
+
+### Record private test server exchanges
+
+Commit `f6129b737` records selected responses and pending gated requests.
+The earlier private preparation test passes. The history and reset tests wait for the shared build lock.
+The earlier Chromium client opens the prepared index and receives a live update.
+Verification of the current request-aware route remains pending.

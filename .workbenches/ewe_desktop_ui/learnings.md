@@ -162,3 +162,11 @@ An action-backed service can select its route and action names as launch options
 The generated Rust counter uses the public index and interaction APIs of the candidate runtime.
 The generated read-only launchers require candidate mobile packages.
 [Mobile SDK release issue](https://github.com/ewe-studios/ewe_platform/issues/1731)
+
+## 16. Distinguish response selection from client observation
+
+The private test server records the selected route and response before delivery.
+A gated request stays pending until the test releases it.
+The server keeps published updates in a separate history.
+The client observation proves that the open view changes after a stream update.
+Shutdown releases pending requests and closes streams before clearing the recorded state.
