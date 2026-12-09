@@ -1158,3 +1158,12 @@ The container host did not expose that device. A separate temporary Linux host d
 The first firmware boot gave no console output. The matching Debian kernel and initial RAM disk gave a working console.
 The test reused the normal Linux Firecracker operator and the existing two-agent script.
 [Repeat the test](../../ci/sandbox-agent-demo/nested-arm64.md)
+
+## Keep feature-specific suites reachable
+
+The authentication credential store suite uses Turso. Gate that suite with the Turso feature.
+The Agent RPC suite keeps pure naming tests in the minimal profile. Worker HTTP tests need the HTTP client feature.
+Native rotation and migration tests keep their assertions in smaller helpers.
+The platform container start future is large at each call site. Box it at the start boundary.
+The browser action macro omits server bodies. Keep server-only imports inside those bodies.
+[Issue #1782](https://github.com/ewe-studios/ewe_platform/issues/1782)

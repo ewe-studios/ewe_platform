@@ -464,7 +464,7 @@ fn rollback_deletes_the_deployment() {
 #[test]
 fn stage_first_worker_creates_namespaces_and_uploads_modules() {
     let directory =
-        std::env::temp_dir().join(format!("ewe-sandbox-first-worker-{}", std::process::id(),));
+        std::env::temp_dir().join(format!("ewe-sandbox-first-worker-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create a module directory");
     let main = directory.join("index.js");
     std::fs::write(

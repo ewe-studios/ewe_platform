@@ -1869,3 +1869,14 @@ The test checked writable isolation, both streams, the second stream after stop,
 The test disk kept SHA-256 `4a75ae5b72687ff70e8896169b1b2a8de9fedd53368abd53a73ec5e259cdd66e`.
 The Linux host powered off, and its temporary disks and Docker fixture were removed.
 [Repeat the test](../../ci/sandbox-agent-demo/nested-arm64.md) · [Issue #1636](https://github.com/ewe-studios/ewe_platform/issues/1636)
+
+## Restore strict package checks
+
+Linux strict checks pass for the authentication and Agent RPC package profiles.
+Agent RPC passed four native tests, including signing rotation and stored key migration.
+Authentication passed five credential store tests and 35 key store tests.
+
+The platform check passes with Docker and BuildKit enabled. The Cloudflare native check also passes.
+The action-browser and Android native user interface profiles pass with warnings treated as errors.
+Hosted checks remain pending.
+[Issue #1782](https://github.com/ewe-studios/ewe_platform/issues/1782)

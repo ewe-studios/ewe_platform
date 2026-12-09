@@ -45,6 +45,56 @@ enum Fixture {
 #[derive(Default)]
 struct FakeProcess(Mutex<Vec<ProcessCommand>>, Fixture);
 
+async fn respond_to_public_tags(
+    fixture: Fixture,
+    command: &ProcessCommand,
+    output: &dyn TaskOutput,
+) -> TaskResult {
+    if let Fixture::PublicTags {
+        native,
+        swift,
+        apple_project,
+    } = fixture
+    {
+        if command.program == "git" && command.args.first().is_some_and(|arg| arg == "ls-remote") {
+            for tag in command.args.iter().skip(3).map(|arg| arg.to_string_lossy()) {
+                if !tag.ends_with("^{}") {
+                    continue;
+                }
+                let revision = if tag.starts_with("refs/tags/native-ui-v") {
+                    native
+                } else {
+                    swift
+                };
+                output
+                    .write(
+                        OutputStream::Stdout,
+                        format!("{revision}\t{tag}\n").as_bytes(),
+                    )
+                    .await
+                    .map_err(TaskError::operation)?;
+            }
+        }
+        if let Some(project) = apple_project {
+            if command.program == "tar" {
+                let root = Path::new(command.args.last().unwrap());
+                let file = root.join("fixtures/consumer/ios/Starter.xcodeproj/project.pbxproj");
+                std::fs::create_dir_all(file.parent().unwrap()).map_err(TaskError::operation)?;
+                std::fs::write(file, project).map_err(TaskError::operation)?;
+            } else if command.program == "xcodebuild" {
+                let directory = Path::new(command.args.get(1).expect("starter project path"));
+                let contents = std::fs::read_to_string(directory.join("project.pbxproj"))
+                    .map_err(TaskError::operation)?;
+                assert_eq!(
+                    contents,
+                    project.replacen("version = 0.1.2;", "version = 0.1.5;", 1)
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 impl TaskProcess for FakeProcess {
     fn run(
         &self,
@@ -53,53 +103,7 @@ impl TaskProcess for FakeProcess {
         _: Cancellation,
     ) -> BoxFuture<'_, TaskResult> {
         Box::pin(async move {
-            if let Fixture::PublicTags {
-                native,
-                swift,
-                apple_project,
-            } = self.1
-            {
-                if command.program == "git"
-                    && command.args.first().is_some_and(|arg| arg == "ls-remote")
-                {
-                    for tag in command.args.iter().skip(3).map(|arg| arg.to_string_lossy()) {
-                        if !tag.ends_with("^{}") {
-                            continue;
-                        }
-                        let revision = if tag.starts_with("refs/tags/native-ui-v") {
-                            native
-                        } else {
-                            swift
-                        };
-                        output
-                            .write(
-                                OutputStream::Stdout,
-                                format!("{revision}\t{tag}\n").as_bytes(),
-                            )
-                            .await
-                            .map_err(TaskError::operation)?;
-                    }
-                }
-                if let Some(project) = apple_project {
-                    if command.program == "tar" {
-                        let root = Path::new(command.args.last().unwrap());
-                        let file =
-                            root.join("fixtures/consumer/ios/Starter.xcodeproj/project.pbxproj");
-                        std::fs::create_dir_all(file.parent().unwrap())
-                            .map_err(TaskError::operation)?;
-                        std::fs::write(file, project).map_err(TaskError::operation)?;
-                    } else if command.program == "xcodebuild" {
-                        let directory =
-                            Path::new(command.args.get(1).expect("starter project path"));
-                        let contents = std::fs::read_to_string(directory.join("project.pbxproj"))
-                            .map_err(TaskError::operation)?;
-                        assert_eq!(
-                            contents,
-                            project.replacen("version = 0.1.2;", "version = 0.1.5;", 1)
-                        );
-                    }
-                }
-            }
+            respond_to_public_tags(self.1, &command, output.as_ref()).await?;
             if !matches!(self.1, Fixture::Silent) {
                 if command.program == "mise" && command.args.first().is_some_and(|arg| arg == "env")
                 {

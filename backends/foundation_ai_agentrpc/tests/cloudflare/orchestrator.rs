@@ -6,22 +6,82 @@
 //! the environment, print the reason and return when one is absent. The
 //! Miniflare and Cloudflare cases in continuous integration (CI) run them.
 
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 use std::sync::Arc;
 
 use foundation_ai_agentrpc::core::registry::{object_key, Scope};
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 use foundation_ai_agentrpc::proto::v1 as pb;
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 use foundation_ai_agentrpc::proto::v1::agent_service::AgentServiceClient;
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx, Transport};
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 use foundation_context::Ctx;
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 use foundation_netio::HttpClientBuilder;
 
 /// The URL of the deployed Worker, set in a CI run.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 const URL_VAR: &str = "CF_AGENT_RPC_URL";
 /// The bearer access secret of the CI run.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 const TOKEN_VAR: &str = "CF_AGENT_RPC_TOKEN";
 /// The instance name of the streaming case.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 const INSTANCE_VAR: &str = "CF_AGENT_RPC_INSTANCE";
 /// The model name of the streaming case.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 const MODEL_VAR: &str = "CF_AGENT_RPC_MODEL";
 
 #[test]
@@ -58,6 +118,12 @@ fn cf_agent_rpc_object_name_is_unambiguous() {
 }
 
 /// The URL of the deployed Worker, or `None` with the reason printed.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 fn worker_url() -> Option<String> {
     let Ok(url) = std::env::var(URL_VAR) else {
         eprintln!("{URL_VAR} is not set; the Cloudflare end-to-end case is skipped");
@@ -68,6 +134,12 @@ fn worker_url() -> Option<String> {
 
 /// A client of the deployed Worker with `token`, or `None` with the reason
 /// printed.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 fn client_for(url: &str, token: &str) -> Option<(AgentServiceClient, Ctx)> {
     let options =
         ClientOptions::new().with_header("Authorization".to_string(), format!("Bearer {token}"));
@@ -83,6 +155,12 @@ fn client_for(url: &str, token: &str) -> Option<(AgentServiceClient, Ctx)> {
 }
 
 /// A client with the standard bearer token.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 fn client() -> Option<(AgentServiceClient, Ctx)> {
     let url = worker_url()?;
     let Ok(token) = std::env::var(TOKEN_VAR) else {
@@ -92,6 +170,12 @@ fn client() -> Option<(AgentServiceClient, Ctx)> {
     client_for(&url, &token)
 }
 
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 #[test]
 fn cf_agent_rpc_reports_health_over_connect() {
     // Oracle: test case 1. A typed unary request reaches the Worker through
@@ -115,6 +199,12 @@ fn cf_agent_rpc_reports_health_over_connect() {
     });
 }
 
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 #[test]
 fn cf_agent_rpc_two_owners_one_name_see_two_instances() {
     // Oracle: issue #987. Two owners create one instance name. Each call
@@ -177,6 +267,12 @@ fn cf_agent_rpc_two_owners_one_name_see_two_instances() {
 }
 
 /// The instance names that one owner lists.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 async fn list_names(client: AgentServiceClient, ctx: Ctx) -> Vec<String> {
     client
         .list_instances(
@@ -192,6 +288,12 @@ async fn list_names(client: AgentServiceClient, ctx: Ctx) -> Vec<String> {
         .collect()
 }
 
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
 #[test]
 fn cf_agent_rpc_streams_a_workers_ai_answer() {
     // Oracle: test case 6. A client creates an instance and streams a chat
