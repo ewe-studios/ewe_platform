@@ -55,6 +55,19 @@ pub struct HostsArgs {
 
 #[derive(Debug, Subcommand)]
 enum HostsCommand {
+    /// Issue a signed invitation from the saved `WireGuard` host identity.
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    Invite {
+        /// The lifetime of the invitation in seconds.
+        #[arg(long, default_value_t = 600)]
+        valid_for_seconds: u64,
+    },
+    /// Revoke a device previously paired with this `WireGuard` host.
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    Revoke {
+        /// The device name used at enrollment.
+        device: HostName,
+    },
     /// Add an existing control plane.
     #[command(args_conflicts_with_subcommands = true, arg_required_else_help = true)]
     Add {
@@ -68,6 +81,21 @@ enum HostsCommand {
 
 #[derive(Debug, Subcommand)]
 enum AddHost {
+    /// Enroll a host reached through the `WireGuard` overlay.
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    Wireguard {
+        /// The name for this host.
+        name: HostName,
+        /// The host address or name to resolve on each connection.
+        #[arg(long)]
+        addr: String,
+        /// The host `WireGuard` User Datagram Protocol port.
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+        port: u16,
+        /// Read one signed invitation from standard input.
+        #[arg(long, required = true)]
+        invitation_stdin: bool,
+    },
     /// Enroll a native HTTPS host from an invitation on standard input.
     #[cfg(feature = "native-lan")]
     Https {
@@ -97,6 +125,32 @@ enum AddHost {
 }
 
 pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32 {
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    if let Some(HostsCommand::Invite { valid_for_seconds }) = &args.command {
+        match wireguard_invitation_origin(&ctx).await {
+            Ok(endpoint) => {
+                let args = super::sandbox::InviteArgs {
+                    endpoint,
+                    valid_for_seconds: *valid_for_seconds,
+                };
+                return super::sandbox::invite_command(ctx, args, limits).await;
+            }
+            Err(error) => {
+                eprintln!("sandbox hosts: {error}");
+                return super::sandbox::EXIT_FAILURE;
+            }
+        }
+    }
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    if let Some(HostsCommand::Revoke { device }) = &args.command {
+        match revoke_wireguard_device(&ctx, device).await {
+            Ok(()) => return 0,
+            Err(error) => {
+                eprintln!("sandbox hosts: {error}");
+                return super::sandbox::EXIT_FAILURE;
+            }
+        }
+    }
     if args.command.is_none() {
         match list_hosts(
             &ctx,
@@ -124,6 +178,34 @@ pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32
             }
         }
     }
+}
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+async fn wireguard_state_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
+    let host = SandboxHost::from_ctx(ctx)?;
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    files
+        .scope_directory_async(host.config.state_dir.clone())
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)
+}
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+async fn wireguard_invitation_origin(ctx: &Ctx) -> Result<String, NamedHostError> {
+    let state = wireguard_state_files(ctx).await?;
+    crate::native::wireguard::WireGuardHost::invitation_endpoint(ctx, state)
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)
+}
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+async fn revoke_wireguard_device(ctx: &Ctx, device: &HostName) -> Result<(), NamedHostError> {
+    let state = wireguard_state_files(ctx).await?;
+    crate::native::wireguard::WireGuardHost::revoke_device(ctx, state, &device.to_string())
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)
 }
 
 async fn list_hosts(
@@ -196,6 +278,12 @@ fn endpoint_label(endpoint: &HostEndpoint) -> String {
         HostEndpoint::Cloudflare { url } | HostEndpoint::Https { url, .. } => (url, "HTTPS bearer"),
         HostEndpoint::HttpsMtls { url, .. } => (url, "HTTPS mTLS"),
         HostEndpoint::WireGuard { address, port } => return format!("{address}:{port} WireGuard"),
+        HostEndpoint::WireGuardTls { route, trust } => {
+            return format!(
+                "{} over WireGuard {}:{}",
+                trust.url, route.address, route.port
+            );
+        }
     };
     if crate::host_client::https::verify_https_endpoint(url).is_err() {
         return format!("invalid endpoint {security}");
@@ -230,16 +318,57 @@ pub async fn register(
     args: HostsArgs,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
-    let HostsCommand::Add {
-        #[cfg(feature = "native-lan")]
-        name,
-        host,
-    } = args.command.ok_or(NamedHostError::CredentialFailure)?;
+    let command = args.command.ok_or(NamedHostError::CredentialFailure)?;
+    let args = match command {
+        HostsCommand::Add {
+            #[cfg(feature = "native-lan")]
+            name,
+            host,
+        } => (
+            #[cfg(feature = "native-lan")]
+            name,
+            host,
+        ),
+        #[cfg(all(unix, feature = "native-wireguard"))]
+        HostsCommand::Invite { .. } | HostsCommand::Revoke { .. } => {
+            return Err(NamedHostError::InvalidEnrollmentInvitation);
+        }
+    };
+    #[cfg(feature = "native-lan")]
+    let (name, host) = args;
+    #[cfg(not(feature = "native-lan"))]
+    let (host,) = args;
     #[cfg(feature = "native-lan")]
     if let Some(name) = name {
         return enroll_from_stdin(ctx, name, limits).await;
     }
     match host.ok_or(NamedHostError::CredentialFailure)? {
+        #[cfg(all(unix, feature = "native-wireguard"))]
+        AddHost::Wireguard {
+            name,
+            addr,
+            port,
+            invitation_stdin,
+        } => {
+            if name.is_local() {
+                return Err(NamedHostError::ReservedName);
+            }
+            if !invitation_stdin {
+                return Err(NamedHostError::InvalidEnrollmentInvitation);
+            }
+            let invitation = read_enrollment_stdin(limits.max_error_message).await?;
+            let files = host_files(&ctx).await?;
+            crate::host_client::enroll_native_wireguard_host(
+                ctx,
+                files,
+                name,
+                addr,
+                port,
+                invitation.expose(),
+                limits,
+            )
+            .await
+        }
         AddHost::Cloudflare {
             name,
             endpoint,
@@ -615,6 +744,17 @@ impl HostTransport for NativeHostTransport {
                     ca_pem,
                     client_cert_pem,
                     credential.expose(),
+                    self.limits.clone(),
+                )
+                .await
+            }
+            #[cfg(all(unix, feature = "native-wireguard"))]
+            HostEndpoint::WireGuardTls { route, trust } => {
+                crate::host_client::wireguard::connect(
+                    self.ctx.clone(),
+                    route.clone(),
+                    trust,
+                    credential,
                     self.limits.clone(),
                 )
                 .await

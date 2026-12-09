@@ -21,6 +21,28 @@ pub(crate) fn probe_timeout(seconds: u64) -> std::time::Duration {
     std::time::Duration::from_secs(seconds)
 }
 
+/// Public routing data for an enrolled `WireGuard` peer.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct WireGuardRoute {
+    /// Resolve this outer host address on each connection.
+    pub address: String,
+    /// The outer User Datagram Protocol port.
+    pub port: u16,
+    /// The verified public key of the host peer.
+    pub peer: [u8; 32],
+}
+
+/// A retained HTTPS authority and its authentication mode.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct NativeTlsTrust {
+    /// The HTTPS origin used for certificate validation.
+    pub url: String,
+    /// The trusted certificate authority.
+    pub ca_pem: String,
+    /// An enrolled client certificate. If absent, the operator uses a bearer credential.
+    pub client_cert_pem: Option<String>,
+}
+
 /// The endpoint to use when a client opens a host session.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -45,6 +67,13 @@ pub enum HostEndpoint {
         ca_pem: String,
         /// The enrolled client certificate in PEM format.
         client_cert_pem: String,
+    },
+    /// A native HTTPS service reached only through an enrolled `WireGuard` route.
+    WireGuardTls {
+        /// The verified tunnel peer and its address.
+        route: WireGuardRoute,
+        /// The management service authority, trust, and certificate.
+        trust: NativeTlsTrust,
     },
     /// A control plane reachable through a paired `WireGuard` device.
     WireGuard {

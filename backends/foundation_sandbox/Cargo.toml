@@ -143,6 +143,7 @@ foundation_core = { path = "../foundation_core", version = "0.0.27", features = 
 foundation_wireguard = { workspace = true, features = ["native-mesh"] }
 
 [target.'cfg(unix)'.dependencies]
+foundation_wireguard = { workspace = true, optional = true, features = ["native-mesh"] }
 libc = "0.2"
 
 # The slave engine (feature 01) is a Linux guest program: process control,
@@ -184,7 +185,8 @@ cli = [
     "dep:clap",
 ]
 # The public operator command with every supported native adapter.
-operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan", "workload-delivery"]
+operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan", "native-wireguard", "workload-delivery"]
+native-wireguard = ["native-lan", "dep:foundation_wireguard"]
 workload-delivery = ["artifacts", "control", "deployment-registry-files"]
 # The native HTTPS listener and named-host transport.
 native-lan = ["control", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth", "dep:zeroize", "dep:url"]

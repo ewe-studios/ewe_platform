@@ -10,6 +10,7 @@ downloads, driver requirements, and supported platforms are in the
 | --- | --- |
 | [Run Docker and Firecracker from one Mac](how-to-run-two-drivers-from-macos.md) | A Mac enrolled once and ran both drivers on the same Linux host. The staged Firecracker guest reported Linux 6.1.155. Both named sandboxes stopped. |
 | [Enroll a Linux host](how-to-enroll-a-linux-host.md) | The same Mac enrollment accepted a signed invitation. [Enrollment tests](../../tests/serve/enrollment.rs) cover reuse, expiration, and invalid signatures. |
+| [Connect to a host over WireGuard](how-to-connect-over-wireguard.md) | Linux commands on a Mac enrolled and reconnected to the same native Dark Tower service. Docker create, execute, stop, and device revocation passed. |
 | [Register a Linux host with a bearer token](how-to-register-a-host-with-a-bearer-token.md) | A fresh Mac registration used an explicit certificate and token to run and stop a named Docker sandbox on Linux. [Server tests](../../tests/serve/mod.rs) check certificate trust and token rejection. |
 | [Forward a private control socket](how-to-forward-a-private-control-socket.md) | A Mac client used a private Secure Shell (SSH) forward to run and stop a Docker sandbox on Linux. |
 | [Deploy a workload to a named host](how-to-deploy-a-remote-workload.md) | Separate virtual filesystem roots check staged file digests. A physical Firecracker check used independent client and host directories on Linux. |

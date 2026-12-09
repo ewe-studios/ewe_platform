@@ -673,3 +673,11 @@ A restarted stack reused its first TCP port while the host kept the previous con
 The second seeded client timed out before it could open another overlay stream.
 Derive the first port and sequence state from injected randomness.
 Keep the same test seeds to replay the check.
+
+## Separate WireGuard enrollment and management
+
+The direct listener serves enrollment and authorized peer binding.
+An enrolled device reaches management through the overlay.
+The client certificate must match the peer assigned to the overlay address.
+Process restart keeps the saved host and device keys.
+Invitation expiration prevents enrollment. Device revocation prevents management.

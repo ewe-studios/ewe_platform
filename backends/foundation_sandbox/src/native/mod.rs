@@ -141,3 +141,7 @@ impl SlaveLogLevel {
         ctx.get::<Self>().map_or_else(Self::default, |level| *level)
     }
 }
+
+/// The native `WireGuard` host adapter.
+#[cfg(all(unix, feature = "native-wireguard"))]
+pub mod wireguard;

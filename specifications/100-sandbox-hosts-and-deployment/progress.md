@@ -870,3 +870,14 @@ The overlay stack selects its first Transmission Control Protocol (TCP) port and
 Seven network stack tests and five WireGuard tests pass on Linux with strict lint.
 A fresh client process reconnects to the same running host.
 [Issue 1788](https://github.com/ewe-studios/ewe_platform/issues/1788) records the timeout.
+
+## WireGuard local network lifecycle
+
+A Linux command in a Mac container used the native Dark Tower service.
+The command enrolled once and reconnected after invitation expiry.
+The same expired invitation was refused when a new client tried to enroll.
+A fresh process returned the expected guest reply `mac-tower-wireguard-restart`.
+Stop succeeded and the final list was empty. The server refused a revoked device.
+Direct TCP management returned status 404. The fixture listeners and temporary credentials were removed.
+The native Mac and outside-network checks remain open.
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)

@@ -296,15 +296,30 @@ pub fn bind_control(
     }
 }
 
+/// The routes available on one native Transport Layer Security listener.
+#[cfg(feature = "native-lan")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TlsSurface {
+    /// Serve management and managed certificate enrollment.
+    Combined,
+    /// Serve management only. Do not accept invitations on this listener.
+    Control,
+    /// Serve certificate enrollment only. Do not register management routes.
+    Enrollment,
+}
+
 /// The credentials and persistent identity of a native HTTPS listener.
 #[cfg(feature = "native-lan")]
+#[derive(Clone)]
 pub struct TlsControl {
     acceptor: Arc<foundation_netio::native::ssl::SSLAcceptor>,
     access: TlsAccess,
     identity: crate::host_client::HostIdentity,
+    surface: TlsSurface,
 }
 
 #[cfg(feature = "native-lan")]
+#[derive(Clone)]
 enum TlsAccess {
     Bearer(Secret),
     Managed(Arc<super::enrollment::EnrollmentServer>),
@@ -339,6 +354,7 @@ impl TlsControl {
             acceptor: Arc::new(acceptor),
             access: TlsAccess::Bearer(token),
             identity,
+            surface: TlsSurface::Combined,
         })
     }
     /// Use a managed server identity and require enrolled clients on control routes.
@@ -357,7 +373,23 @@ impl TlsControl {
             )),
             identity: enrollment.identity().clone(),
             access: TlsAccess::Managed(enrollment),
+            surface: TlsSurface::Combined,
         })
+    }
+
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    pub(crate) fn enrollment_origin(&self) -> Option<&str> {
+        match &self.access {
+            TlsAccess::Managed(enrollment) => Some(enrollment.endpoint()),
+            TlsAccess::Bearer(_) => None,
+        }
+    }
+
+    /// Limit this listener to the selected set of routes.
+    #[must_use]
+    pub fn with_surface(mut self, surface: TlsSurface) -> Self {
+        self.surface = surface;
+        self
     }
 }
 
@@ -365,8 +397,10 @@ impl TlsControl {
 impl Bound {
     pub(crate) fn managed_enrollment(&self) -> Option<&super::enrollment::EnrollmentServer> {
         match &self.tls.as_ref()?.access {
-            TlsAccess::Managed(server) => Some(server),
-            TlsAccess::Bearer(_) => None,
+            TlsAccess::Managed(server) if self.tls.as_ref()?.surface == TlsSurface::Combined => {
+                Some(server)
+            }
+            TlsAccess::Managed(_) | TlsAccess::Bearer(_) => None,
         }
     }
 }
@@ -576,19 +610,54 @@ fn tls_app(
     use foundation_auth::client_auth::MtlsAuth;
     use foundation_connectrpc_auth::ClientAuthInterceptor;
 
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    let (peer_binding, peer_ctx) = (ctx.get::<super::wireguard::WireGuardHost>(), ctx.clone());
     let auth: Arc<dyn Interceptor> = match &tls.access {
         TlsAccess::Bearer(token) => bearer(token.clone(), limits),
-        TlsAccess::Managed(server) => Arc::new(ClientAuthInterceptor::new(Arc::new(
-            MtlsAuth::new(Arc::clone(server.trust()), &ctx),
-        ))),
+        TlsAccess::Managed(server) => {
+            let managed = Arc::new(MtlsAuth::new(Arc::clone(server.trust()), &ctx));
+            let provider: Arc<dyn foundation_auth::server_credential::ClientAuth> =
+                Arc::clone(&managed) as Arc<dyn foundation_auth::server_credential::ClientAuth>;
+            #[cfg(all(unix, feature = "native-wireguard"))]
+            let provider = match (tls.surface, peer_binding.as_ref()) {
+                (TlsSurface::Control, Some(host)) => Arc::new(super::wireguard::RoutedClientAuth {
+                    control: managed,
+                    host: Arc::clone(host),
+                })
+                    as Arc<dyn foundation_auth::server_credential::ClientAuth>,
+                _ => provider,
+            };
+            Arc::new(ClientAuthInterceptor::new(provider))
+        }
     };
-    let mut app = control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits);
-    if let TlsAccess::Managed(server) = &tls.access {
+    let mut app = if tls.surface == TlsSurface::Enrollment {
+        HttpApp::<Arc<dyn Serve>>::with_ctx(ctx)
+    } else {
+        control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits)
+    };
+    if tls.surface != TlsSurface::Control {
+        let TlsAccess::Managed(server) = &tls.access else {
+            return app;
+        };
         let mut router = Router::new();
         register_sandbox_enrollment(&mut router, Arc::clone(server));
         let enroll: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
         app.router
             .add_route_any(enrollment_procedure::ENROLL, &enroll);
+        #[cfg(all(unix, feature = "native-wireguard"))]
+        if tls.surface == TlsSurface::Enrollment {
+            if let Some(binding) = peer_binding {
+                use super::wireguard::{procedure, register_sandbox_wire_guard};
+                let auth = Arc::new(ClientAuthInterceptor::new(Arc::new(MtlsAuth::new(
+                    Arc::clone(server.trust()),
+                    &peer_ctx,
+                ))));
+                let mut router = Router::new().with_global_interceptors(vec![auth]);
+                register_sandbox_wire_guard(&mut router, binding);
+                let binding: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
+                app.router.add_route_any(procedure::BIND_PEER, &binding);
+            }
+        }
     }
     app
 }

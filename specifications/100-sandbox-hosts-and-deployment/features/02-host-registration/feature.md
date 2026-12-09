@@ -38,3 +38,23 @@ Scenario: Reject an invalid enrollment
 ```
 
 [Specification](../../requirements.md)
+
+## Production enrollment and local network verification
+
+The host binds management to the WireGuard overlay.
+The raw TCP listener serves enrollment and certificate-authenticated peer binding.
+A signed invitation issues a device certificate. The device binds its WireGuard public key to that certificate.
+The registry retains the host key and network address. Private storage holds the device key and credentials.
+The client resolves the saved address and checks the original host identity after restart.
+A device revocation prevents its next management request.
+
+A Linux command in a container on a Mac enrolled with the native Dark Tower service.
+Fresh processes listed before and after invitation expiry against the same running service.
+A new expired enrollment failed. Direct TCP management returned status 404.
+The client created a Docker sandbox, matched the guest reply, stopped it, and saw an empty list.
+A revoked device failed to connect. Both test machines removed their temporary credentials.
+
+[Operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)
+
+The native macOS client and outside-network scenarios remain open.
+Optional invitation source restrictions and binding an invitation to a preselected device key remain open.

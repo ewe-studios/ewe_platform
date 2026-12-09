@@ -94,7 +94,7 @@ where
     .await
 }
 
-async fn request_certificate(
+pub(super) async fn request_certificate(
     ctx: &Ctx,
     invite: &EnrollmentInvite,
     name: &HostName,
