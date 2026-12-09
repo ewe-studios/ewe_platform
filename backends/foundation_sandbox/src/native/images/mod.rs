@@ -517,6 +517,56 @@ impl ImageStore {
         Ok((store.join("rootfs.ext4"), manifest))
     }
 
+    #[cfg(feature = "installer-runtime")]
+    pub(crate) async fn prepare_release_image(
+        &self,
+        artifact: &Path,
+        manifest: ImageManifest,
+        name: &str,
+    ) -> SandboxResult<(PathBuf, String)> {
+        manifest.check_schema()?;
+        check_arch(&manifest)?;
+        let (digest, size) = self.hash_file(artifact)?;
+        if digest != manifest.rootfs_sha256 || size != manifest.rootfs_size {
+            return Err(SandboxError::ArtifactHashMismatch {
+                expected: manifest.rootfs_sha256.clone(),
+                actual: digest,
+            }
+            .into());
+        }
+        let header = self.host.fs.read(artifact, 1082)?;
+        if header.len() != 1082 || !header.ends_with(&[0x53, 0xef]) {
+            return Err(SandboxError::InvalidSpec {
+                field: "release guest".into(),
+                reason: "the file has no ext4 superblock".into(),
+            }
+            .into());
+        }
+        let key = digest[..32].to_string();
+        let existing = self.store_dir().join(&key).join("rootfs.ext4");
+        if self.host.fs.exists(&existing) {
+            let (hash, bytes) = self.hash_file(&existing)?;
+            if hash != digest || bytes != size {
+                return Err(SandboxError::ArtifactHashMismatch {
+                    expected: digest,
+                    actual: hash,
+                }
+                .into());
+            }
+        }
+        let reference = self
+            .commit_keyed(artifact.to_owned(), manifest, None, key)
+            .await?;
+        let ImageRef::Key(key) = reference else {
+            return Err(SandboxError::InvalidSpec {
+                field: "release guest".into(),
+                reason: "the installed image has no content key".into(),
+            }
+            .into());
+        };
+        Ok((self.tags_dir().join(name), key))
+    }
+
     /// Exports a committed image as a guest disk, manifest, and checksum.
     ///
     /// # Errors

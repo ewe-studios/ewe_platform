@@ -71,6 +71,18 @@ pub fn local_manager(
     ctx: &Ctx,
     order: Option<Vec<DriverId>>,
 ) -> SandboxResult<Arc<crate::shared::control::SandboxManager>> {
+    local_manager_configured(ctx, order, crate::shared::control::ManagerConfig::default())
+}
+
+/// Build a native control plane with the supplied driver policy.
+/// # Errors
+/// Returns a missing host or record store error.
+#[cfg(feature = "control")]
+pub fn local_manager_configured(
+    ctx: &Ctx,
+    order: Option<Vec<DriverId>>,
+    config: crate::shared::control::ManagerConfig,
+) -> SandboxResult<Arc<crate::shared::control::SandboxManager>> {
     #[cfg(all(unix, feature = "images"))]
     use crate::native::images::ImageStore;
     use crate::native::record::FileRecordStore;
@@ -78,7 +90,12 @@ pub fn local_manager(
     use crate::shared::driver::SandboxDriver;
 
     let host = SandboxHost::from_ctx(ctx)?;
-    let order = order.unwrap_or_else(|| host.config.driver_order.clone());
+    let order = if config.only_driver.is_some() {
+        // Keep the other drivers available to restore their existing sandboxes.
+        crate::shared::host::default_driver_order()
+    } else {
+        order.unwrap_or_else(|| host.config.driver_order.clone())
+    };
     #[allow(
         unused_mut,
         reason = "a build with no compiled driver leaves the list untouched"
@@ -129,12 +146,21 @@ pub fn local_manager(
     // The nested driver serves a child sandbox in a parent container
     // (feature 11). It is in every local control plane; the automatic driver
     // choice never picks it, because a child names it.
+    if let Some(driver) = config.only_driver {
+        if !drivers.iter().any(|registered| registered.id() == driver) {
+            return Err(SandboxError::DriverUnavailable {
+                driver,
+                reason: "this build has no driver for the selected platform".into(),
+            }
+            .into());
+        }
+    }
     let manager = SandboxManager::with_nested_driver(
         ctx.clone(),
         drivers,
         host.connector.clone(),
         Arc::new(store),
-        crate::shared::control::ManagerConfig::default(),
+        config,
     );
     // A local `run --image` needs the image store to resolve the reference
     // (feature 13, section 6.5).

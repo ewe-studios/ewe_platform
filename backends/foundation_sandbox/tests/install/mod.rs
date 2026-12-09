@@ -94,6 +94,8 @@ fn registered_and_typed_install_share_the_failure_status() {
             driver: None,
             check: false,
             build_tools: false,
+            #[cfg(all(unix, feature = "images"))]
+            release_catalog: None,
             remote: ConnectArgs {
                 connect: Some("bad-address".to_string()),
                 token_file: None,
@@ -141,6 +143,7 @@ fn native_installer_rejects_build_tools_with_libkrun() {
         driver: Some(InstallDriver::Krun),
         check: true,
         build_tools: true,
+        ..LocalInstall::default()
     });
     let error = futures::executor::block_on(run(&task, request))
         .expect_err("the unsupported driver combination fails before acquiring tools");
@@ -148,3 +151,6 @@ fn native_installer_rejects_build_tools_with_libkrun() {
         .to_string()
         .contains("Firecracker build tools require AMD64 Linux"));
 }
+
+#[cfg(all(unix, feature = "images", feature = "installer-runtime"))]
+mod release;

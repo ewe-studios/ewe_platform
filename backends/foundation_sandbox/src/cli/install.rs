@@ -30,6 +30,10 @@ pub struct InstallArgs {
     /// Include the AMD64 Ubuntu Firecracker build tools.
     #[arg(long, conflicts_with = "connect")]
     pub build_tools: bool,
+    /// Install the guest and kernel from a staged release catalog.
+    #[cfg(all(unix, feature = "images"))]
+    #[arg(long, conflicts_with_all = ["connect", "check"])]
+    pub release_catalog: Option<std::path::PathBuf>,
     /// Connect to a sandbox service and check its host.
     #[command(flatten)]
     pub remote: ConnectArgs,
@@ -88,6 +92,8 @@ fn prepare_request(
             }),
             check: args.check,
             build_tools: args.build_tools,
+            #[cfg(all(unix, feature = "images"))]
+            release_catalog: args.release_catalog,
         }));
     };
     if args.driver.is_some() || args.build_tools {

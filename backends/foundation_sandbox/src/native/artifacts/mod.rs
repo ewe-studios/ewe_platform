@@ -18,6 +18,9 @@ pub(crate) mod fetch;
 /// Recipes and the verified cache for locally built virtual machine kernels.
 pub mod kernelfile;
 pub mod manifest;
+#[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
+/// Download and install the artifacts of an operator release.
+pub mod release;
 mod tarball;
 
 use std::io::Write;

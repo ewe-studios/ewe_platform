@@ -61,6 +61,8 @@ pub struct ManagerConfig {
     pub max_sandboxes: usize,
     /// How a new sandbox gets its identifier.
     pub id_policy: SandboxIdPolicy,
+    /// The only driver that can start a sandbox, when configured.
+    pub only_driver: Option<DriverId>,
     /// What the manager does when it is dropped.
     pub on_drop: DropPolicy,
     /// The most stopped reports that the manager keeps for a later idempotent
@@ -77,6 +79,7 @@ impl Default for ManagerConfig {
             limits: SandboxLimits::default(),
             max_sandboxes: 64,
             id_policy: SandboxIdPolicy::Random,
+            only_driver: None,
             on_drop: DropPolicy::KillAll,
             max_stopped_reports: 1024,
             terminate_grace: Duration::from_secs(1),
@@ -85,6 +88,13 @@ impl Default for ManagerConfig {
 }
 
 impl ManagerConfig {
+    /// Permit only this driver when creating sandboxes.
+    #[must_use]
+    pub fn with_only_driver(mut self, driver: DriverId) -> Self {
+        self.only_driver = Some(driver);
+        self
+    }
+
     /// A configuration with every default.
     #[must_use]
     pub fn new() -> Self {
@@ -169,6 +179,18 @@ pub struct Inner {
 }
 
 impl Inner {
+    pub(crate) fn check_requested_driver(&self, requested: Option<DriverId>) -> SandboxResult<()> {
+        if let (Some(allowed), Some(requested)) = (self.config.only_driver, requested) {
+            if allowed != requested {
+                return Err(SandboxError::InvalidSpec {
+                    field: "driver".into(),
+                    reason: format!("the service is restricted to {allowed}, but the request selects {requested}"),
+                }.into());
+            }
+        }
+        Ok(())
+    }
+
     /// Sets the writer that defers record writes to the host.
     pub fn set_record_writer(&self, writer: Arc<dyn crate::shared::control::RecordWriter>) {
         *self
@@ -904,7 +926,13 @@ impl SandboxProvider for SandboxManager {
         send_box(async move {
             let mut reports = Vec::with_capacity(inner.drivers.len());
             for driver in &inner.drivers {
-                reports.push(driver.probe(inner.ctx.clone()).await);
+                if inner
+                    .config
+                    .only_driver
+                    .is_none_or(|allowed| driver.id() == allowed)
+                {
+                    reports.push(driver.probe(inner.ctx.clone()).await);
+                }
             }
             Ok(reports)
         })
@@ -1008,7 +1036,8 @@ pub(crate) async fn choose_launch_driver(
     inner: &Inner,
     spec: SandboxSpec,
 ) -> SandboxResult<(Arc<dyn SandboxDriver>, HostReport, SandboxSpec)> {
-    if let Some(id) = spec.driver {
+    inner.check_requested_driver(spec.driver)?;
+    if let Some(id) = spec.driver.or(inner.config.only_driver) {
         let driver = inner.driver(id).ok_or_else(|| SandboxError::InvalidSpec {
             field: "driver".to_string(),
             reason: format!("the driver {id} is not registered"),

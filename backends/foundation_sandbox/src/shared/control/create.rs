@@ -26,7 +26,7 @@ use crate::shared::driver::{
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{CreateStream, ExecFileCalls};
-use crate::shared::ids::SandboxId;
+use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::{apply_manifest, check_arch};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{PrepareRequest, SlaveInfo, SlaveLimits};
@@ -309,16 +309,37 @@ async fn resolve_image(
     inner: &Inner,
     spec: &SandboxSpec,
 ) -> SandboxResult<(SandboxSpec, Option<crate::shared::images::ImageManifest>)> {
-    let RootFs::Image(reference) = &spec.rootfs else {
-        return Ok((spec.clone(), None));
+    let (reference, required) = match &spec.rootfs {
+        RootFs::Image(reference) => (reference.clone(), true),
+        RootFs::ContainerImage(name)
+            if spec.driver.or(inner.config.only_driver) != Some(DriverId::Docker)
+                && !name.contains('/')
+                && !name.contains('\0')
+                && name != "."
+                && name != ".." =>
+        {
+            (crate::shared::spec::ImageRef::Tag(name.clone()), false)
+        }
+        _ => return Ok((spec.clone(), None)),
     };
-    let resolver = inner
-        .image_resolver()
-        .ok_or_else(|| SandboxError::InvalidSpec {
+    let Some(resolver) = inner.image_resolver() else {
+        if !required {
+            return Ok((spec.clone(), None));
+        }
+        return Err(SandboxError::InvalidSpec {
             field: "rootfs".to_string(),
             reason: "this manager has no image resolver".to_string(),
-        })?;
-    let (rootfs, manifest) = resolver.resolve(reference).await?;
+        }
+        .into());
+    };
+    let (rootfs, manifest) = match resolver.resolve(&reference).await {
+        Err(error)
+            if !required && matches!(error.current_context(), SandboxError::NotFound { .. }) =>
+        {
+            return Ok((spec.clone(), None));
+        }
+        result => result?,
+    };
     check_arch(&manifest)?;
     Ok((apply_manifest(spec, rootfs, &manifest), Some(manifest)))
 }
@@ -1565,6 +1586,7 @@ pub(crate) async fn create_none(
     inner: &Arc<Inner>,
     spec: SandboxSpec,
 ) -> SandboxResult<SandboxHandle> {
+    inner.check_requested_driver(Some(DriverId::None))?;
     let spec = apply_default_limits(&spec, &inner.config.limits);
     if inner.live_count() >= inner.config.max_sandboxes {
         return Err(SandboxError::TooManySessions.into());

@@ -856,16 +856,6 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
             Err(code) => return code,
         }
     }
-    let order = match args
-        .driver
-        .as_deref()
-        .or(args.driver_order.as_deref())
-        .map(parse_driver_order)
-    {
-        Some(Err(error)) => return usage(&error),
-        Some(Ok(order)) => Some(order),
-        None => None,
-    };
     #[cfg(all(target_os = "linux", feature = "slave"))]
     match std::env::current_exe() {
         Ok(path) => ctx.store(crate::native::host_slave::HostSlaveDriver::new(path)),
@@ -874,9 +864,9 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
             return EXIT_FAILURE;
         }
     }
-    let manager = match local_manager(&ctx, order) {
+    let manager = match serve_manager(&ctx, &args) {
         Ok(manager) => manager,
-        Err(error) => return failure(&error),
+        Err(code) => return code,
     };
     if let Err(error) = manager.restore().await {
         eprintln!("agent_sandbox: the restore failed: {error}");
@@ -924,6 +914,28 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
         return EXIT_FAILURE;
     }
     0
+}
+
+fn serve_manager(
+    ctx: &Ctx,
+    args: &ServeArgs,
+) -> Result<Arc<crate::shared::control::SandboxManager>, i32> {
+    let order = args
+        .driver_order
+        .as_deref()
+        .map(parse_driver_order)
+        .transpose()
+        .map_err(|error| usage(&error))?;
+    let mut config = crate::shared::control::ManagerConfig::default();
+    if let Some(driver) = args.driver.as_deref() {
+        config = config.with_only_driver(
+            driver
+                .parse()
+                .map_err(|error: SandboxError| usage(&error.to_string()))?,
+        );
+    }
+    crate::native::host::local_manager_configured(ctx, order, config)
+        .map_err(|error| failure(&error))
 }
 
 async fn stop_live_sandboxes(manager: &dyn SandboxProvider) {

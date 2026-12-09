@@ -714,3 +714,35 @@ fn typed_create_target_rejects_conflicts_and_requires_nested_parent() {
         .expect("the request selects a container");
     assert_eq!(cloudflare.driver, Some(DriverId::CloudflareContainer));
 }
+
+#[test]
+fn restricted_manager_rejects_other_drivers_and_uses_the_allowed_default() {
+    let _serial = support::serial();
+    let (ctx, _) = support::ctx(151);
+    let docker = driver(DriverId::Docker);
+    let firecracker = driver(DriverId::Firecracker);
+    let store = Arc::new(foundation_sandbox::shared::control::MemoryRecordStore::new());
+    let manager = support::manager(
+        ctx,
+        vec![firecracker.clone(), docker.clone()],
+        Arc::new(ScriptedSlave::new()),
+        ManagerConfig::default().with_only_driver(DriverId::Docker),
+        store,
+    );
+    let mut wanted = spec();
+    wanted.driver = Some(DriverId::Firecracker);
+    let rejected = err(
+        support::block_on(manager.create(wanted)),
+        "reject Firecracker",
+    );
+    assert!(matches!(rejected, SandboxError::InvalidSpec { field, .. } if field == "driver"));
+    let mut no_substrate = spec();
+    no_substrate.substrate = foundation_sandbox::shared::spec::SubstrateKind::None;
+    assert!(support::block_on(manager.create(no_substrate)).is_err());
+    assert!(support::block_on(manager.list()).expect("list").is_empty());
+
+    let sandbox = support::block_on(manager.create(spec())).expect("use the allowed driver");
+    assert_eq!(sandbox.info().driver, DriverId::Docker);
+    assert_eq!(firecracker.launch_calls(), 0);
+    assert_eq!(docker.launch_calls(), 1);
+}

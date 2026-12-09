@@ -527,6 +527,42 @@ impl ArtifactStore {
         Ok(Some((kernel, record)))
     }
 
+    #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
+    pub(super) fn prepare_release_kernel(
+        &self,
+        directory: &Path,
+        name: &str,
+        driver: KernelDriver,
+        arch: GuestArch,
+    ) -> SandboxResult<(PathBuf, String)> {
+        let profile = KernelProfile::for_target(driver, arch);
+        let path = directory.join("build.json");
+        let text = checked_text(self.fs.as_ref(), &path, self.limits.max_error_message)?;
+        let record: KernelRecord = parse_json(&text)?;
+        if record.profile != profile || record.arch != arch {
+            return Err(invalid(
+                "release kernel",
+                "the build record has a different target",
+            ));
+        }
+        let fs = self.fs.as_ref();
+        verify_digest(
+            &record.kernel_sha256,
+            &digest(fs, &directory.join(profile.artifact()))?,
+        )?;
+        verify_digest(
+            &record.config_sha256,
+            &digest(fs, &directory.join("resolved.config"))?,
+        )?;
+        let cache = self.root.join("kernel-build");
+        let entry = self.cache_kernel(&cache, directory, &record)?;
+        let key = entry
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .ok_or_else(|| invalid("release kernel", "the cached kernel has no content key"))?;
+        Ok((target_tag(&cache, name, profile), key.to_string()))
+    }
+
     /// Builds one kernel and publishes its cache tag.
     ///
     /// # Errors

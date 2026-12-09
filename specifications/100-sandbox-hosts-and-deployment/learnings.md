@@ -172,3 +172,16 @@ A specific advertised endpoint lets a managed wildcard listener bind while prese
 A user-space WireGuard stream has no operating-system socket descriptor.
 The transport uses the route's readiness notification for TLS reads and writes.
 The focused Linux suite passes the same saved-name operations over both authentication modes.
+
+## Release assets and driver selection
+
+The execution host must resolve a named image before it selects a driver.
+A client can send `linux-build` before it has any local image.
+The server resolves that name in its installed image store.
+It selects a compatible driver or reports why the requested driver cannot run the image.
+
+A release checksum verifies each archive before the installer changes the active tags.
+The image store verifies the guest disk, and the kernel store checks the driver and architecture.
+A staged catalog gives the release pipeline the same verification path before it publishes the assets.
+A server with one configured driver rejects new sandboxes that request another driver.
+The service keeps registered drivers available to restore their existing sandboxes.

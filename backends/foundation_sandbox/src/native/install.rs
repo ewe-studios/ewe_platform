@@ -6,7 +6,13 @@ pub mod artifact;
 mod system;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    all(unix, feature = "images")
+))]
+use std::path::PathBuf;
 
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv};
 
@@ -35,7 +41,7 @@ pub enum InstallDriver {
 }
 
 /// Options for installing tools on the current host.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LocalInstall {
     /// Driver to prepare. The default uses the current host.
     pub driver: Option<InstallDriver>,
@@ -43,6 +49,9 @@ pub struct LocalInstall {
     pub check: bool,
     /// Include the AMD64 Ubuntu Firecracker build tools.
     pub build_tools: bool,
+    /// A staged release catalog and its adjacent artifacts.
+    #[cfg(all(unix, feature = "images"))]
+    pub release_catalog: Option<PathBuf>,
 }
 
 /// Install on the current host or check an existing execution host.
@@ -130,7 +139,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
 
     let ctx = task.context();
 
-    let (arch, selected, driver) = install_driver(*args)?;
+    let (arch, selected, driver) = install_driver(args.driver, args.build_tools)?;
     message(
         task,
         format!("Execution host {} {}", std::env::consts::OS, arch.as_str()),
@@ -161,7 +170,16 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
                     Err(error) => errors.push(error.to_string()),
                 }
             }
-            if let Err(error) = system::linux_dependencies(task, &host, &stage, &tools, args.build_tools, args.check).await {
+            if let Err(error) = system::linux_dependencies(
+                task,
+                &host,
+                &stage,
+                &tools,
+                args.build_tools,
+                args.check,
+            )
+            .await
+            {
                 errors.push(error.to_string());
             }
         }
@@ -177,11 +195,26 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         #[cfg(target_os = "macos")]
         if selected == InstallDriver::Krun && !args.check {
             let before = driver.probe(scoped.clone()).await;
-            if before.checks.iter().any(|check| check.name == "libkrun" && !check.ok) {
+            if before
+                .checks
+                .iter()
+                .any(|check| check.name == "libkrun" && !check.ok)
+            {
                 let result = if let Some(brew) = tools.find("brew") {
-                    tools.run(task, &host, &stage, brew, vec!["install".into(), "libkrun".into()]).await.map(|_| ())
+                    tools
+                        .run(
+                            task,
+                            &host,
+                            &stage,
+                            brew,
+                            vec!["install".into(), "libkrun".into()],
+                        )
+                        .await
+                        .map(|_| ())
                 } else {
-                    Err(failure("install Homebrew, then retry to install its libkrun package"))
+                    Err(failure(
+                        "install Homebrew, then retry to install its libkrun package",
+                    ))
                 };
                 if let Err(error) = result {
                     errors.push(error.to_string());
@@ -189,10 +222,24 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
             }
         }
         #[cfg(target_os = "macos")]
-        if let Some(path) = host.config.krun_runner_path.as_ref().filter(|_| selected == InstallDriver::Krun) {
-            let args = vec!["--verify".into(), "--strict".into(), path.display().to_string()];
-            if let Err(error) = tools.run(task, &host, &stage, "/usr/bin/codesign".into(), args).await {
-                errors.push(format!("the libkrun runner signature is invalid. Install the signed package. {error}"));
+        if let Some(path) = host
+            .config
+            .krun_runner_path
+            .as_ref()
+            .filter(|_| selected == InstallDriver::Krun)
+        {
+            let args = vec![
+                "--verify".into(),
+                "--strict".into(),
+                path.display().to_string(),
+            ];
+            if let Err(error) = tools
+                .run(task, &host, &stage, "/usr/bin/codesign".into(), args)
+                .await
+            {
+                errors.push(format!(
+                    "the libkrun runner signature is invalid. Install the signed package. {error}"
+                ));
             }
         }
         let report = driver.probe(scoped).await;
@@ -201,14 +248,24 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         if selected == InstallDriver::Firecracker {
             probe_firecracker_network(task, &host, &stage, &tools, &mut errors).await?;
         }
+        #[cfg(feature = "images")]
+        if !args.check && selected != InstallDriver::Docker {
+            if let Err(error) = install_release_artifacts(task, &host, args, selected).await {
+                errors.push(error.to_string());
+            }
+        }
         if !report.usable {
-            errors.push(format!("the {} driver has missing requirements", report.driver));
+            errors.push(format!(
+                "the {} driver has missing requirements",
+                report.driver
+            ));
         }
         if errors.is_empty() {
             return Ok(());
         }
         Err(failure(errors.join("\n")))
-    }.await;
+    }
+    .await;
     let cleanup = host.fs.remove_dir_all(&stage);
     drop(lock);
     result?;
@@ -216,10 +273,56 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     Ok(())
 }
 
+#[cfg(all(feature = "images", any(target_os = "linux", target_os = "macos")))]
+async fn install_release_artifacts(
+    task: &TaskContext,
+    host: &SandboxHost,
+    args: &LocalInstall,
+    selected: InstallDriver,
+) -> InstallResult {
+    use crate::native::artifacts::{
+        kernelfile::KernelDriver, release::ReleaseSource, ArtifactStore,
+    };
+
+    let release_tag = option_env!("FOUNDATION_SANDBOX_RELEASE_TAG");
+    let Some(source) = args
+        .release_catalog
+        .clone()
+        .map(ReleaseSource::Staged)
+        .or_else(|| release_tag.map(|tag| ReleaseSource::Published(tag.to_owned())))
+    else {
+        return Ok(());
+    };
+    let drivers = match (selected, args.driver) {
+        (InstallDriver::Firecracker, None) if cfg!(feature = "libkrun") => {
+            &[KernelDriver::Firecracker, KernelDriver::Libkrun][..]
+        }
+        (InstallDriver::Firecracker, _) => &[KernelDriver::Firecracker][..],
+        (InstallDriver::Krun, _) => &[KernelDriver::Libkrun][..],
+        (InstallDriver::Docker, _) => return Ok(()),
+    };
+    let store = ArtifactStore::new(
+        task.context().clone(),
+        host.fs.clone(),
+        host.config.cache_dir.clone(),
+    );
+    store.install_release(&source, release_tag, drivers).await?;
+    message(
+        task,
+        "ok: verified and installed linux-build and build-kernel",
+    )
+    .await
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn install_driver(
-    args: LocalInstall,
-) -> InstallResult<(GuestArch, InstallDriver, Box<dyn crate::shared::driver::SandboxDriver>)> {
+    driver: Option<InstallDriver>,
+    build_tools: bool,
+) -> InstallResult<(
+    GuestArch,
+    InstallDriver,
+    Box<dyn crate::shared::driver::SandboxDriver>,
+)> {
     let arch = match std::env::consts::ARCH {
         "aarch64" => GuestArch::Aarch64,
         "x86_64" if cfg!(target_os = "linux") => GuestArch::X86_64,
@@ -230,12 +333,12 @@ fn install_driver(
             )));
         }
     };
-    let selected = args.driver.unwrap_or(if cfg!(target_os = "macos") {
+    let selected = driver.unwrap_or(if cfg!(target_os = "macos") {
         InstallDriver::Krun
     } else {
         InstallDriver::Firecracker
     });
-    if args.build_tools && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
+    if build_tools && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
         return Err(failure("Firecracker build tools require AMD64 Linux"));
     }
     let driver: Box<dyn crate::shared::driver::SandboxDriver> = match selected {
@@ -283,10 +386,17 @@ async fn probe_firecracker_network(
         {
             errors.push(format!("private user and network namespace check failed. Check the host namespace policy. {error}"));
         } else {
-            message(task, "ok: can create a private network and attach a TAP device").await?;
+            message(
+                task,
+                "ok: can create a private network and attach a TAP device",
+            )
+            .await?;
         }
     } else {
-        errors.push("cannot find the Firecracker network helper. Install the matching Linux host package.".to_string());
+        errors.push(
+            "cannot find the Firecracker network helper. Install the matching Linux host package."
+                .to_string(),
+        );
     }
     Ok(())
 }

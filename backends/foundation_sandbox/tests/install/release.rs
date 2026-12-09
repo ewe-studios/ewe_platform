@@ -1,0 +1,209 @@
+use std::path::{Path, PathBuf};
+
+use flate2::{write::GzEncoder, Compression};
+use foundation_context::Ctx;
+use foundation_sandbox::native::artifacts::{
+    kernelfile::{KernelDriver, KernelProfile},
+    release::ReleaseSource,
+    sha256_hex, ArtifactStore,
+};
+use foundation_sandbox::native::images::ImageStore;
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+use foundation_sandbox::shared::ids::SandboxId;
+use foundation_sandbox::shared::images::ImageManifest;
+use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
+
+struct Directory(PathBuf);
+
+impl Drop for Directory {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).expect("remove the release fixture directory");
+    }
+}
+
+fn archive(path: &Path, files: &[(&str, &[u8])]) -> String {
+    let writer = GzEncoder::new(Vec::new(), Compression::fast());
+    let mut tar = tar::Builder::new(writer);
+    for &(name, contents) in files {
+        let mut header = tar::Header::new_gnu();
+        header.set_mode(0o644);
+        header.set_size(u64::try_from(contents.len()).expect("content size"));
+        tar.append_data(&mut header, name, contents)
+            .expect("write the archive member");
+    }
+    let bytes = tar
+        .into_inner()
+        .expect("finish the archive")
+        .finish()
+        .expect("finish gzip");
+    std::fs::write(path, &bytes).expect("write the archive");
+    sha256_hex(&bytes)
+}
+
+fn release_fixture(path: &Path, kernel: &[u8]) -> (PathBuf, PathBuf) {
+    let tag = "agent_sandbox-v99.0.0";
+    let arch = GuestArch::host();
+    let guest_file = format!("linux-build-{tag}-{}.tar.gz", arch.as_str());
+    let kernel_file = format!("build-kernel-{tag}-firecracker-{}.tar.gz", arch.as_str());
+    let mut disk = vec![0u8; 2048];
+    disk[1080..1082].copy_from_slice(&[0x53, 0xef]);
+    let hash = sha256_hex(&disk);
+    let manifest = ImageManifest::new(String::new(), arch, hash.clone(), 2048);
+    let manifest = serde_json::to_vec(&manifest).expect("encode the guest build record");
+    let guest_sums = format!("{hash}  guest.ext4\n");
+    let guest_hash = archive(
+        &path.join(&guest_file),
+        &[
+            ("guest.ext4", &disk),
+            ("guest.json", &manifest),
+            ("guest.sha256", guest_sums.as_bytes()),
+        ],
+    );
+
+    let config = b"fixture config";
+    let (profile, binary) = match arch {
+        GuestArch::X86_64 => (KernelProfile::FirecrackerX86_64, "vmlinux"),
+        GuestArch::Aarch64 => (KernelProfile::FirecrackerAarch64, "Image"),
+    };
+    let record = serde_json::to_vec(&serde_json::json!({
+        "inputs": {
+            "source_url": "https://example.invalid/linux.tar.xz",
+            "source_version": "6.1.155",
+            "source_sha256": "0".repeat(64),
+            "profile_revision": "fixture",
+            "profile_sha256": "0".repeat(64),
+            "fragments": [],
+        },
+        "arch": arch,
+        "profile": profile,
+        "config_sha256": sha256_hex(config),
+        "kernel_sha256": sha256_hex(kernel),
+        "release": "6.1.155",
+        "compiler": "fixture",
+    }))
+    .expect("encode the kernel build record");
+    let archive_path = path.join(&kernel_file);
+    let kernel_hash = archive(
+        &archive_path,
+        &[
+            (binary, kernel),
+            ("build.json", &record),
+            ("resolved.config", config),
+        ],
+    );
+    let catalog = serde_json::to_vec(&serde_json::json!({
+        "version": 1,
+        "release_tag": tag,
+        "guests": [{"arch": arch, "file": guest_file, "sha256": guest_hash}],
+        "kernels": [{"driver": "firecracker", "arch": arch, "file": kernel_file, "sha256": kernel_hash}],
+    })).expect("encode the release catalog");
+    let catalog_path = path.join("sandbox-release-catalog.json");
+    std::fs::write(&catalog_path, &catalog).expect("write the release catalog");
+    std::fs::write(
+        path.join("sandbox-release-catalog.json.sha256"),
+        format!("{}  sandbox-release-catalog.json\n", sha256_hex(&catalog)),
+    )
+    .expect("write the catalog checksum");
+    (catalog_path, archive_path)
+}
+
+#[test]
+fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() {
+    let ctx = Ctx::host();
+    let directory =
+        Directory(std::env::temp_dir().join(format!("ewe-release-{}", SandboxId::generate(&ctx))));
+    std::fs::create_dir(&directory.0).expect("create the release fixture directory");
+    let (catalog, kernel_archive) = release_fixture(&directory.0, b"fixture kernel");
+    let host = SandboxHost::native(HostConfig {
+        cache_dir: directory.0.join("cache"),
+        ..HostConfig::default()
+    });
+    ctx.store(host.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let source = ReleaseSource::Staged(catalog);
+    let drivers = [KernelDriver::Firecracker];
+    let install = || store.install_release(&source, Some("agent_sandbox-v99.0.0"), &drivers);
+    let images = ImageStore::new(ctx, host);
+    let image = ImageRef::Tag("linux-build".into());
+    let resolve_kernel = || {
+        store
+            .named_kernel("build-kernel", KernelDriver::Firecracker, GuestArch::host())
+            .expect("read the named kernel")
+            .expect("the kernel name is present")
+            .0
+    };
+
+    crate::pool::block_on(install()).expect("install the staged release");
+    let disk = crate::pool::block_on(images.resolve(&image))
+        .expect("resolve the named guest")
+        .0;
+    let kernel = resolve_kernel();
+    assert_eq!(
+        std::fs::read(&kernel).expect("read the installed kernel"),
+        b"fixture kernel"
+    );
+
+    crate::pool::block_on(install()).expect("reuse the verified release");
+    assert_eq!(resolve_kernel(), kernel);
+    #[cfg(feature = "testing")]
+    verify_named_create(&images, &disk);
+
+    release_fixture(&directory.0, b"new kernel");
+    std::fs::write(kernel_archive, b"corrupted download").expect("corrupt the upgrade archive");
+    crate::pool::block_on(install()).expect_err("refuse the corrupted upgrade");
+    assert_eq!(resolve_kernel(), kernel);
+    assert_eq!(
+        crate::pool::block_on(images.resolve(&image))
+            .expect("keep the guest")
+            .0,
+        disk
+    );
+}
+
+#[cfg(feature = "testing")]
+fn verify_named_create(images: &ImageStore, disk: &Path) {
+    use foundation_sandbox::shared::control::testing::{
+        full_capabilities, ScriptedSlave, SimDriver,
+    };
+    use foundation_sandbox::shared::control::{ManagerConfig, MemoryRecordStore, SandboxProvider};
+    use foundation_sandbox::shared::driver::HostReport;
+    use foundation_sandbox::shared::ids::DriverId;
+    use foundation_sandbox::shared::spec::{KernelSource, RootFs, SandboxSpec};
+    use std::sync::Arc;
+
+    let support = crate::control::support::serial();
+    let (ctx, _) = crate::control::support::ctx(149);
+    let incompatible = Arc::new(SimDriver::with_report(HostReport {
+        driver: DriverId::Docker,
+        usable: true,
+        checks: Vec::new(),
+        capabilities: foundation_sandbox::shared::driver::Capabilities {
+            rootfs_ext4: false,
+            ..full_capabilities()
+        },
+    }));
+    let compatible = Arc::new(SimDriver::new(DriverId::Firecracker));
+    let manager = crate::control::support::manager(
+        ctx,
+        vec![incompatible.clone(), compatible.clone()],
+        Arc::new(ScriptedSlave::new()),
+        ManagerConfig::default(),
+        Arc::new(MemoryRecordStore::new()),
+    )
+    .with_image_resolver(Arc::new(images.clone()));
+    let mut spec = SandboxSpec::new(RootFs::ContainerImage("linux-build".into()));
+    spec.kernel = Some(KernelSource::Named("build-kernel".into()));
+    let sandbox = crate::control::support::block_on(manager.create(spec))
+        .expect("create from the installed image tag");
+    assert_eq!(sandbox.info().driver, DriverId::Firecracker);
+    assert_eq!(incompatible.launch_calls(), 0);
+    let launched = compatible
+        .launch_spec()
+        .expect("the selected driver launched");
+    assert_eq!(launched.rootfs, RootFs::Ext4Image(disk.to_owned()));
+    assert_eq!(
+        launched.kernel,
+        Some(KernelSource::Named("build-kernel".into()))
+    );
+    drop(support);
+}

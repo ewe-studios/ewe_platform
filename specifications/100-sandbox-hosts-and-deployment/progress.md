@@ -236,3 +236,19 @@ A host with several available addresses requires an explicit advertised endpoint
 The Linux WireGuard test closes the direct connection and reopens the saved sandbox name through the tunnel.
 Both authentication modes run the expected guest command and stop that sandbox.
 [WireGuard named lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1708)
+
+## Driver selection and staged release images
+
+A Linux preview installs the recipe-built guest and Firecracker kernel into a clean home.
+The installer registers the disk as `linux-build` and the kernel as `build-kernel`.
+A signed invitation registers one wildcard HTTPS listener on Dark Tower.
+The saved host runs a Firecracker guest with kernel `6.1.155` and a Docker container.
+Each sandbox runs its expected command and stops.
+A Mac with a clean home enrolls through the local network and repeats both sandbox lifecycles.
+The Firecracker guest reports kernel `6.1.155`, and both sandboxes return the expected output.
+The final sandbox list is empty, and Docker removes the test container.
+The catalog and archives come from the local release staging directory.
+
+The focused Linux tests pass 12 checks. They cover driver restriction, image selection, and a damaged archive.
+A damaged archive leaves the previously verified image and kernel tags available.
+Published-asset downloads and boots on the other platforms and architectures remain open.
