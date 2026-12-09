@@ -25,7 +25,7 @@ The host passes its core to the function. The request selects the view that rece
 The core runs the action and sends back a frame, a message that describes the first screen.
 [Rust bridge](../../examples/ui_todo/src/mobile.rs) · [Android caller](../../examples/ui_todo/android/todo_on_device/app/src/main/kotlin/ewe/todo/local/MainActivity.kt)
 
-[Open the crate manual](doc/index.md).
+[Open the crate manual](docs/index.md).
 
 The native user interface (UI) core runs Rust actions and can send actions to a server.
 Unified Foreign Function Interface (`UniFFI`) generates Swift and Kotlin code that calls the compiled Rust library.
@@ -190,25 +190,25 @@ The provider returns the sender. The core uses that sender for later actions.
 
 ## Doc
 
-- [Native core overview](doc/index.md)
-  - [Select native core features](doc/index.md#select-native-core-features)
-- [Run an Android or iOS screen](doc/getting-started/index.md)
-  - [Server-backed screen](doc/getting-started/index.md#server-backed-screen)
-  - [Configure the application service](doc/getting-started/index.md#configure-the-application-service)
-  - [Try the Todo service](doc/getting-started/index.md#try-the-todo-service)
-  - [Run and check the screen](doc/getting-started/index.md#run-and-check-the-screen)
-  - [Use checkout resources on Android](doc/getting-started/index.md#use-checkout-resources-on-android)
-  - [Use checkout resources on iOS](doc/getting-started/index.md#use-checkout-resources-on-ios)
-  - [Set another endpoint](doc/getting-started/index.md#set-another-endpoint)
-  - [On-device screen](doc/getting-started/index.md#on-device-screen)
-  - [Build the on-device Android starter from a checkout](doc/getting-started/index.md#build-the-on-device-android-starter-from-a-checkout)
-  - [Build the on-device iOS starter from a checkout](doc/getting-started/index.md#build-the-on-device-ios-starter-from-a-checkout)
-  - [Change an on-device Todo screen](doc/getting-started/index.md#change-an-on-device-todo-screen)
-  - [Run the on-device change on Android](doc/getting-started/index.md#run-the-on-device-change-on-android)
-  - [Run the on-device change on iOS](doc/getting-started/index.md#run-the-on-device-change-on-ios)
-  - [Check the result](doc/getting-started/index.md#check-the-result)
-  - [Follow a full example](doc/getting-started/index.md#follow-a-full-example)
-- [Create a core and receive updates](doc/usage/index.md)
-  - [Create a local core](doc/usage/index.md#create-a-local-core)
-  - [Create a remote core](doc/usage/index.md#create-a-remote-core)
-  - [Receive an update or a resource](doc/usage/index.md#receive-an-update-or-a-resource)
+- [Native core overview](docs/index.md)
+  - [Select native core features](docs/index.md#select-native-core-features)
+- [Run an Android or iOS screen](docs/getting-started/index.md)
+  - [Server-backed screen](docs/getting-started/index.md#server-backed-screen)
+  - [Configure the application service](docs/getting-started/index.md#configure-the-application-service)
+  - [Try the Todo service](docs/getting-started/index.md#try-the-todo-service)
+  - [Run and check the screen](docs/getting-started/index.md#run-and-check-the-screen)
+  - [Use checkout resources on Android](docs/getting-started/index.md#use-checkout-resources-on-android)
+  - [Use checkout resources on iOS](docs/getting-started/index.md#use-checkout-resources-on-ios)
+  - [Set another endpoint](docs/getting-started/index.md#set-another-endpoint)
+  - [On-device screen](docs/getting-started/index.md#on-device-screen)
+  - [Build the on-device Android starter from a checkout](docs/getting-started/index.md#build-the-on-device-android-starter-from-a-checkout)
+  - [Build the on-device iOS starter from a checkout](docs/getting-started/index.md#build-the-on-device-ios-starter-from-a-checkout)
+  - [Change an on-device Todo screen](docs/getting-started/index.md#change-an-on-device-todo-screen)
+  - [Run the on-device change on Android](docs/getting-started/index.md#run-the-on-device-change-on-android)
+  - [Run the on-device change on iOS](docs/getting-started/index.md#run-the-on-device-change-on-ios)
+  - [Check the result](docs/getting-started/index.md#check-the-result)
+  - [Follow a full example](docs/getting-started/index.md#follow-a-full-example)
+- [Create a core and receive updates](docs/usage/index.md)
+  - [Create a local core](docs/usage/index.md#create-a-local-core)
+  - [Create a remote core](docs/usage/index.md#create-a-remote-core)
+  - [Receive an update or a resource](docs/usage/index.md#receive-an-update-or-a-resource)
