@@ -126,7 +126,7 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
         foundation_sandbox::native::host::native_host_file_system()
             .expect("open fixture filesystem"),
     );
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     let source = ReleaseSource::Staged(catalog);
     let drivers = [KernelDriver::Firecracker];
     let install = || store.install_release(&source, Some("agent_sandbox-v99.0.0"), &drivers);
@@ -140,12 +140,11 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
         "a local tag cannot supply the release name"
     );
     let resolve_kernel = || {
-        store
-            .named_kernel(
-                RELEASE_FIRECRACKER_KERNEL_NAME,
-                KernelDriver::Firecracker,
-                GuestArch::host(),
-            )
+        crate::pool::block_on(store.named_kernel(
+            RELEASE_FIRECRACKER_KERNEL_NAME,
+            KernelDriver::Firecracker,
+            GuestArch::host(),
+        ))
             .expect("read the named kernel")
             .expect("the kernel name is present")
             .0
@@ -168,18 +167,16 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
         (RELEASE_LIBKRUN_KERNEL_NAME, KernelDriver::Firecracker),
         (RELEASE_FIRECRACKER_KERNEL_NAME, KernelDriver::Libkrun),
     ] {
-        assert!(store
-            .named_kernel(name, driver, GuestArch::host())
+        assert!(crate::pool::block_on(store.named_kernel(name, driver, GuestArch::host()))
             .expect("look up an incompatible kernel")
             .is_none());
     }
-    assert!(store
-        .named_kernel(
-            "ewe/linux-kernel:../6.1.155",
-            KernelDriver::Firecracker,
-            GuestArch::host()
-        )
-        .is_err());
+    assert!(crate::pool::block_on(store.named_kernel(
+        "ewe/linux-kernel:../6.1.155",
+        KernelDriver::Firecracker,
+        GuestArch::host()
+    ))
+    .is_err());
 
     crate::pool::block_on(install()).expect("reuse the verified release");
     assert_eq!(resolve_kernel(), kernel);

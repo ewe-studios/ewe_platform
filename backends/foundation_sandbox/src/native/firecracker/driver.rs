@@ -434,7 +434,7 @@ impl SandboxDriver for FirecrackerDriver {
             // Resolve the default before the manager starts the VM boot deadline.
             let host = SandboxHost::from_ctx(&ctx)?;
             let files = files(&ctx)?;
-            let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone())
+            let store = ArtifactStore::new(ctx, host.config.cache_dir.clone())
                 .with_limits(host.config.artifact_limits.clone());
             resolve_kernel(&store, &files, kernel.as_ref()).await?;
             Ok(())
@@ -455,7 +455,7 @@ impl SandboxDriver for FirecrackerDriver {
             use crate::shared::driver::CreateArtifact;
 
             let host = SandboxHost::from_ctx(&ctx)?;
-            let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone())
+            let store = ArtifactStore::new(ctx, host.config.cache_dir.clone())
                 .with_limits(host.config.artifact_limits.clone());
             prepare_firecracker_artifact(
                 &store,
@@ -1292,7 +1292,7 @@ async fn prepare_plan(
         "agent_sandbox guest",
     )
     .await?;
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     let (kernel, kernel_checksum) = resolve_kernel(&store, &files, spec.kernel.as_ref()).await?;
     let kernel = child_path(&files, kernel).await?;
     let initramfs = child_path(&files, store.slave_initramfs(&slave).await?).await?;

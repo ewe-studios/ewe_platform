@@ -364,7 +364,6 @@ impl SandboxDriver for LibkrunDriver {
             let host = SandboxHost::from_ctx(&ctx)?;
             let store = crate::native::artifacts::ArtifactStore::new(
                 ctx,
-                Arc::clone(&host.fs),
                 host.config.cache_dir.clone(),
             )
             .with_limits(host.config.artifact_limits.clone());
@@ -636,7 +635,7 @@ async fn resolve_kernel(
     let files = files(ctx)?;
     let path = match source {
         Some(KernelSource::Path(path)) => path.clone(),
-        Some(KernelSource::Named(name)) => named_kernel(ctx, host, name)?,
+        Some(KernelSource::Named(name)) => named_kernel(ctx, host, name).await?,
         None | Some(KernelSource::Default) => return Ok(None),
     };
     let header = files
@@ -668,13 +667,13 @@ async fn resolve_kernel(
 }
 
 #[cfg(feature = "artifacts")]
-fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+async fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
     use crate::native::artifacts::{kernelfile::KernelDriver, ArtifactStore};
     use crate::shared::spec::GuestArch;
 
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     store
-        .named_kernel(name, KernelDriver::Libkrun, GuestArch::host())?
+        .named_kernel(name, KernelDriver::Libkrun, GuestArch::host()).await?
         .map(|(path, _)| path)
         .ok_or_else(|| {
             SandboxError::BinaryNotFound {
@@ -685,12 +684,12 @@ fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<Path
 }
 
 #[cfg(not(feature = "artifacts"))]
-fn named_kernel(_ctx: &Ctx, _host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
-    Err(SandboxError::InvalidSpec {
+async fn named_kernel(_ctx: &Ctx, _host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+    std::future::ready(Err(SandboxError::InvalidSpec {
         field: "kernel".to_string(),
         reason: format!("this build cannot resolve the named kernel {name}; give a file path"),
     }
-    .into())
+    .into())).await
 }
 
 /// Resolves every file of one virtual machine and makes its run directory.

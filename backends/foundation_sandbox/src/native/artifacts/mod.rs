@@ -23,7 +23,6 @@ pub mod manifest;
 pub mod release;
 mod tarball;
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -35,13 +34,13 @@ use foundation_nativeapis::native::vfs::{
     native_fs::{NativeFile, NativeStagingDirectory},
     NativeFs,
 };
-use foundation_nativeapis::shared::vfs::VfsError;
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile, OpenMode, VfsError};
 use foundation_netio::{DynNetClient, HttpClientBuilder};
 use futures::Stream;
 use serde::{Deserialize, Serialize};
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{HostFs, SandboxHost};
+use crate::shared::host::SandboxHost;
 use crate::shared::spec::GuestArch;
 
 pub use crate::shared::limits::ArtifactLimits;
@@ -66,7 +65,6 @@ pub(crate) async fn firecracker_default_root_with_progress(
     let host = SandboxHost::from_ctx(ctx)?;
     let store = ArtifactStore::new(
         ctx.clone(),
-        Arc::clone(&host.fs),
         host.config.cache_dir.clone(),
     )
     .with_limits(host.config.artifact_limits.clone());
@@ -534,7 +532,6 @@ pub(crate) fn artifact_file_error(
 #[derive(Clone)]
 pub struct ArtifactStore {
     ctx: Ctx,
-    fs: Arc<dyn HostFs>,
     root: PathBuf,
     limits: ArtifactLimits,
     client: DynNetClient,
@@ -553,11 +550,11 @@ impl std::fmt::Debug for ArtifactStore {
 impl ArtifactStore {
     /// A store over `cache_dir`.
     ///
-    /// `fs` is the host file system and `cache_dir` is `HostConfig.cache_dir`.
+    /// The store uses the filesystem from `ctx` and the supplied cache path.
     /// The limits come from the `SandboxHost` bundle of `ctx` when it is there,
     /// and from [`ArtifactLimits::default`] otherwise.
     #[must_use]
-    pub fn new(ctx: Ctx, fs: Arc<dyn HostFs>, cache_dir: PathBuf) -> Self {
+    pub fn new(ctx: Ctx, cache_dir: PathBuf) -> Self {
         let limits = SandboxHost::from_ctx(&ctx).map_or_else(
             |_| ArtifactLimits::default(),
             |host| host.config.artifact_limits.clone(),
@@ -567,7 +564,6 @@ impl ArtifactStore {
             .build();
         Self {
             ctx,
-            fs,
             root: cache_dir,
             limits,
             client,
@@ -711,7 +707,7 @@ impl ArtifactStore {
             return self.firecracker_kernel(arch).await.map(|path| (path, None));
         }
         if let Some((path, record)) =
-            self.named_kernel(name, kernelfile::KernelDriver::Firecracker, arch)?
+            self.named_kernel(name, kernelfile::KernelDriver::Firecracker, arch).await?
         {
             return Ok((path, Some(record.kernel_sha256)));
         }
@@ -729,62 +725,89 @@ impl ArtifactStore {
     /// # Errors
     /// [`SandboxError::ArtifactTooLarge`] when the slave file is too large, and
     /// [`SandboxError::Io`] for a failed read or write.
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "the public API is async (root rule 6); the build is a file copy"
-    )]
     pub async fn slave_initramfs(&self, slave_path: &Path) -> SandboxResult<PathBuf> {
-        let max = usize::try_from(self.limits.max_download_bytes).unwrap_or(usize::MAX);
-        let slave = self.fs.read(slave_path, max)?;
-        if slave.len() as u64 >= self.limits.max_download_bytes {
+        let files = self.native_files()?;
+        let slave = files
+            .open_path_async(slave_path.to_path_buf(), OpenMode::Read)
+            .await
+            .map_err(|error| artifact_file_error("open the guest agent", slave_path, error))?;
+        let size = slave.size_async().await
+            .map_err(|error| artifact_file_error("size the guest agent", slave_path, error))?;
+        if size >= self.limits.max_download_bytes {
             return Err(SandboxError::ArtifactTooLarge {
                 limit: self.limits.max_download_bytes,
                 message: format!("the slave file {} is too large", slave_path.display()),
             }
             .into());
         }
-        let hash = sha256_hex(&slave);
+        let (prefix, suffix) = usize::try_from(size)
+            .map_err(|error| artifact_file_error("size the initramfs", slave_path, error))
+            .and_then(|size| cpio::initramfs_layout(size)
+                .map_err(|error| artifact_file_error("encode an initramfs header", slave_path, error)))?;
+        let hash = self.stream_guest_agent(&slave, slave_path, size, None).await?;
         let entry = self.root.join("initramfs").join(&hash[..16]);
         let payload = entry.join(INITRAMFS_PAYLOAD);
-        if self.fs.exists(&entry.join(READY_MARKER)) {
+        let marker = entry.join(READY_MARKER);
+        if artifact_path_exists(&files, &marker).await? {
             return Ok(payload);
         }
-        let tmp = self.temp_beside(&entry)?;
-        let build = (|| -> SandboxResult<()> {
-            if let Some(parent) = entry.parent() {
-                self.fs.create_dir_all(parent, 0o755)?;
-            }
-            self.fs.create_dir_all(&tmp, 0o755)?;
-            let entries = cpio::initramfs_entries(&slave);
-            let mut writer = self.fs.create_file(&tmp.join(INITRAMFS_PAYLOAD))?;
-            write_newc(&entries, &mut writer).map_err(|error| SandboxError::Io {
-                op: "write the initramfs".to_string(),
-                message: error.to_string(),
-            })?;
-            writer.flush().map_err(|error| SandboxError::Io {
-                op: "write the initramfs".to_string(),
-                message: error.to_string(),
-            })?;
-            drop(writer);
-            self.fs.write(&tmp.join(READY_MARKER), b"")?;
-            match self.fs.rename(&tmp, &entry) {
-                Ok(()) => Ok(()),
-                // Another build made the entry first; its copy is complete.
-                Err(_) if self.fs.exists(&entry.join(READY_MARKER)) => {
-                    let _ = self.fs.remove_dir_all(&tmp);
-                    Ok(())
-                }
-                Err(error) => Err(error),
-            }
-        })();
-        match build {
-            Ok(()) => Ok(payload),
-            Err(error) => {
-                let _ = self.fs.remove_dir_all(&tmp);
-                Err(error)
+        if let Some(parent) = entry.parent() {
+            files.create_directory_tree_async(parent.to_path_buf(), 0o755).await
+                .map_err(|error| artifact_file_error("make an initramfs cache", parent, error))?;
+        }
+        let temporary = self.temp_beside(&entry)?;
+        let stage = files.create_staging_directory_async(temporary.clone(), 0o755).await
+            .map_err(|error| artifact_file_error("stage an initramfs", &temporary, error))?;
+        let writer = files.replace_staged_file_async(&stage, INITRAMFS_PAYLOAD, 0o666).await
+            .map_err(|error| artifact_file_error("open a staged initramfs", &temporary, error))?;
+        let prefix_len = prefix.len() as u64;
+        writer.write_all_at_async(prefix, 0).await
+            .map_err(|error| artifact_file_error("write the initramfs header", &temporary, error))?;
+        let copied_hash = self.stream_guest_agent(&slave, slave_path, size, Some((&writer, prefix_len))).await?;
+        if copied_hash != hash {
+            return Err(artifact_file_error("copy the guest agent", slave_path, "the file changed").into());
+        }
+        writer.write_all_at_async(suffix, prefix_len + size).await
+            .map_err(|error| artifact_file_error("write the initramfs trailer", &temporary, error))?;
+        drop(writer);
+        files.replace_staged_file_async(&stage, READY_MARKER, 0o666).await
+            .map_err(|error| artifact_file_error("mark the staged initramfs", &temporary, error))?;
+        if let Err(error) = files.publish_staging_directory_async(&stage, entry.clone()).await {
+            if !artifact_path_exists(&files, &marker).await? {
+                return Err(artifact_file_error("publish the initramfs", &entry, error).into());
             }
         }
+        Ok(payload)
+    }
+
+    async fn stream_guest_agent(
+        &self,
+        source: &NativeFile,
+        path: &Path,
+        size: u64,
+        target: Option<(&NativeFile, u64)>,
+    ) -> SandboxResult<String> {
+        use sha2::{Digest as _, Sha256};
+
+        let mut digest = Sha256::new();
+        let mut offset = 0;
+        let chunk = self.limits.chunk_bytes.max(1);
+        while offset < size {
+            let count = chunk.min(usize::try_from(size - offset).unwrap_or(usize::MAX));
+            let bytes = source.read_at_async(count, offset).await
+                .map_err(|error| artifact_file_error("read the guest agent", path, error))?;
+            if bytes.is_empty() {
+                return Err(artifact_file_error("read the guest agent", path, "the file was truncated").into());
+            }
+            digest.update(&bytes);
+            let count = bytes.len() as u64;
+            if let Some((writer, start)) = target {
+                writer.write_all_at_async(bytes, start + offset).await
+                    .map_err(|error| artifact_file_error("write the initramfs payload", path, error))?;
+            }
+            offset += count;
+        }
+        Ok(format!("{:x}", digest.finalize()))
     }
 
     /// The paths of the entry and its temporary sibling.
@@ -823,13 +846,6 @@ impl ArtifactStore {
         self.ctx
             .get::<NativeFs>()
             .ok_or_else(|| SandboxError::HostNotConfigured.into())
-    }
-
-    async fn open_download_file(&self, path: &Path) -> SandboxResult<NativeFile> {
-        self.native_files()?
-            .replace_path_async(path.to_path_buf(), 0o666)
-            .await
-            .map_err(|error| artifact_file_error("open the artifact download", path, error).into())
     }
 
     /// The timer of the injected environment.

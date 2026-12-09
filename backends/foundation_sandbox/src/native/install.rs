@@ -332,7 +332,6 @@ async fn install_release_artifacts(
     };
     let store = ArtifactStore::new(
         task.context().clone(),
-        host.fs.clone(),
         host.config.cache_dir.clone(),
     );
     store.install_release(&source, release_tag, drivers).await?;
@@ -463,7 +462,6 @@ async fn install_firecracker(
     };
     let store = ArtifactStore::new(
         task.context().clone(),
-        host.fs.clone(),
         stage.join("downloads"),
     );
     let archive = match futures::future::select(

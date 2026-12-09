@@ -64,7 +64,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
 
 /// The Alpine root directory, fetched before the create deadline starts.
 fn alpine_rootfs(ctx: &Ctx, host: &SandboxHost) -> PathBuf {
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     crate::pool::block_on(store.alpine_rootfs_dir(GuestArch::host()))
         .expect("the Alpine root directory")
 }

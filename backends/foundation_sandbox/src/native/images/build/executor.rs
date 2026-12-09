@@ -537,7 +537,6 @@ impl ImageBuilder {
         if options.no_cache || !self.store.has(&image) {
             let artifacts = ArtifactStore::new(
                 self.ctx.clone(),
-                self.host.fs.clone(),
                 self.host.config.cache_dir.clone(),
             );
             let root = artifacts.alpine_rootfs_dir(arch).await?;

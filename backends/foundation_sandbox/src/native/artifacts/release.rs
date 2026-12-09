@@ -4,14 +4,15 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::OpenMode;
 
 use sha2::{Digest as _, Sha256};
 
 use super::{fetch, invalid, tarball, ArtifactKind, ArtifactSpec, ArtifactStore};
 use crate::native::images::ImageStore;
-use crate::native::publication::FilePublication;
+use crate::native::publication::{file_error, publication_lease, write_output, FilePublication};
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{EntryKind, SandboxHost};
+use crate::shared::host::SandboxHost;
 use crate::shared::images::ImageManifest;
 use crate::shared::release_catalog::{
     valid_digest, validate_tag, Catalog, KernelDriver, CATALOG_FILE, CATALOG_SUMS,
@@ -65,7 +66,7 @@ impl ArtifactStore {
         files: &NativeFs,
     ) -> SandboxResult<()> {
         let catalog = self
-            .load_release_catalog(source, expected_tag, stage)
+            .load_release_catalog(source, expected_tag, stage, files)
             .await?;
         let arch = GuestArch::host();
         let guest = catalog
@@ -81,14 +82,14 @@ impl ArtifactStore {
         let guest_dir = self
             .unpack_release_asset(source, &guest.file, &guest.sha256, stage, files)
             .await?;
-        let disk = self.release_member(&guest_dir, "guest.ext4")?;
-        let manifest = self.release_member(&guest_dir, "guest.json")?;
-        let bytes = self.read_release_metadata(&manifest)?;
+        let disk = Self::release_member(files, &guest_dir, "guest.ext4").await?;
+        let manifest = Self::release_member(files, &guest_dir, "guest.json").await?;
+        let bytes = self.read_release_metadata(files, &manifest).await?;
         let manifest: ImageManifest = serde_json::from_slice(&bytes)
             .map_err(|error| invalid("release guest record", &error.to_string()))?;
-        let sums = self.release_member(&guest_dir, "guest.sha256")?;
-        let digest = checksum(&self.read_release_metadata(&sums)?, "guest.ext4")?;
-        self.verify_release_file(&disk, &digest, self.limits.max_unpacked_bytes)?;
+        let sums = Self::release_member(files, &guest_dir, "guest.sha256").await?;
+        let digest = checksum(&self.read_release_metadata(files, &sums).await?, "guest.ext4")?;
+        Self::verify_release_file(files, &disk, &digest, self.limits.max_unpacked_bytes).await?;
         let mut kernels = Vec::new();
         for &driver in drivers {
             let entry = catalog
@@ -109,17 +110,18 @@ impl ArtifactStore {
                 GuestArch::Aarch64 => "Image",
             };
             for name in [kernel, "build.json", "resolved.config"] {
-                self.release_member(&directory, name)?;
+                Self::release_member(files, &directory, name).await?;
             }
             kernels.push(
                 self.prepare_release_kernel(
+                    files,
                     &directory,
                     entry
                         .logical_name(catalog.version)
                         .map_err(|error| invalid("release kernel", &error.to_string()))?,
                     driver,
                     arch,
-                )?,
+                ).await?,
             );
         }
         let images = ImageStore::new(self.ctx.clone(), host.clone());
@@ -132,18 +134,17 @@ impl ArtifactStore {
                     .map_err(|error| invalid("release guest", &error.to_string()))?,
             )
             .await?;
-        let guard = self.root.join("release.publish.guard");
-        self.fs.write(&guard, b"")?;
-        let _lock = self.fs.lock_exclusive(&guard)?;
-        let mut publication = FilePublication::new(self.fs.as_ref(), |path| self.temp_beside(path));
+        let guard = publication_lease(files, &self.root.join("release.publish.guard")).await?;
+        let mut publication = FilePublication::new(std::sync::Arc::new(files.clone()), vec![guard], |path| self.temp_beside(path));
         for (path, key) in std::iter::once(image).chain(kernels) {
-            let directory = path
-                .parent()
-                .ok_or_else(|| invalid("release tag", "missing tag directory"))?;
-            self.fs.create_dir_all(directory, 0o700)?;
-            publication.prepare(path, |file| self.fs.write(file, key.as_bytes()))?;
+            let directory = path.parent().ok_or_else(|| invalid("release tag", "missing tag directory"))?;
+            files.create_directory_tree_async(directory.to_path_buf(), 0o700).await
+                .map_err(|error| file_error("create the release tag directory", directory, error))?;
+            publication.prepare(path, |files, output| async move {
+                write_output(&files, &output, key.into_bytes()).await
+            }).await?;
         }
-        publication.commit()
+        publication.commit().await
     }
 
     async fn load_release_catalog(
@@ -151,16 +152,17 @@ impl ArtifactStore {
         source: &ReleaseSource,
         expected_tag: Option<&str>,
         stage: &Path,
+        files: &NativeFs,
     ) -> SandboxResult<Catalog> {
         let (path, tag) = match source {
             ReleaseSource::Published(tag) => {
                 validate_tag(tag, expected_tag)
                     .map_err(|error| invalid("release tag", &error.to_string()))?;
                 let path = stage.join(CATALOG_SUMS);
-                self.download_release_checksum(tag, &path).await?;
-                let digest = checksum(&self.read_release_metadata(&path)?, CATALOG_FILE)?;
+                self.download_release_checksum(files, tag, &path).await?;
+                let digest = checksum(&self.read_release_metadata(files, &path).await?, CATALOG_FILE)?;
                 let catalog = self.release_download(tag, CATALOG_FILE, &digest).await?;
-                self.verify_release_file(&catalog, &digest, self.limits.max_error_message as u64)?;
+                Self::verify_release_file(files, &catalog, &digest, self.limits.max_error_message as u64).await?;
                 (catalog, Some(tag.as_str()))
             }
             ReleaseSource::Staged(path) => {
@@ -171,14 +173,14 @@ impl ArtifactStore {
                     ));
                 }
                 let digest = checksum(
-                    &self.read_release_metadata(&path.with_file_name(CATALOG_SUMS))?,
+                    &self.read_release_metadata(files, &path.with_file_name(CATALOG_SUMS)).await?,
                     CATALOG_FILE,
                 )?;
-                self.verify_release_file(path, &digest, self.limits.max_error_message as u64)?;
+                Self::verify_release_file(files, path, &digest, self.limits.max_error_message as u64).await?;
                 (path.clone(), expected_tag)
             }
         };
-        let catalog: Catalog = serde_json::from_slice(&self.read_release_metadata(&path)?)
+        let catalog: Catalog = serde_json::from_slice(&self.read_release_metadata(files, &path).await?)
             .map_err(|error| invalid("release catalog", &error.to_string()))?;
         catalog
             .validate(tag)
@@ -186,7 +188,7 @@ impl ArtifactStore {
         Ok(catalog)
     }
 
-    async fn download_release_checksum(&self, tag: &str, path: &Path) -> SandboxResult<()> {
+    async fn download_release_checksum(&self, files: &NativeFs, tag: &str, path: &Path) -> SandboxResult<()> {
         let limits = self
             .limits
             .clone()
@@ -196,7 +198,8 @@ impl ArtifactStore {
             &self.ctx,
             self.timer()?,
             &format!("{DOWNLOAD_ROOT}/{tag}/{CATALOG_SUMS}"),
-            self.open_download_file(path).await?,
+            files.replace_path_async(path.to_path_buf(), 0o666).await
+                .map_err(|error| file_error("open the release checksum", path, error))?,
             "",
             &limits,
         )
@@ -232,62 +235,57 @@ impl ArtifactStore {
             ReleaseSource::Staged(path) => path.with_file_name(name),
             ReleaseSource::Published(tag) => self.release_download(tag, name, digest).await?,
         };
-        self.verify_release_file(&archive, digest, self.limits.max_download_bytes)?;
+        Self::verify_release_file(files, &archive, digest, self.limits.max_download_bytes).await?;
         let directory = stage.join(name);
         tarball::unpack(files, &archive, &directory, &self.limits).await?;
         Ok(directory)
     }
 
-    fn release_member(&self, dir: &Path, name: &str) -> SandboxResult<PathBuf> {
+    async fn release_member(files: &NativeFs, dir: &Path, name: &str) -> SandboxResult<PathBuf> {
         let path = dir.join(name);
-        if self.fs.entry_meta(&path)?.kind != EntryKind::File {
-            return Err(SandboxError::ArtifactUnsafePath {
-                path: path.display().to_string(),
-            }
-            .into());
-        }
+        Self::release_bound(files, &path, u64::MAX).await?;
         Ok(path)
     }
 
-    fn read_release_metadata(&self, path: &Path) -> SandboxResult<Vec<u8>> {
-        self.release_bound(path, self.limits.max_error_message as u64)?;
-        self.fs.read(path, self.limits.max_error_message)
+    async fn read_release_metadata(&self, files: &NativeFs, path: &Path) -> SandboxResult<Vec<u8>> {
+        let maximum = self.limits.max_error_message as u64;
+        Self::release_bound(files, path, maximum).await?;
+        let bytes = files.read_file_prefix_async(path.to_path_buf(), maximum.saturating_add(1)).await
+            .map_err(|error| file_error("read release metadata", path, error))?;
+        if bytes.len() as u64 > maximum {
+            return Err(release_too_large(path, maximum).into());
+        }
+        Ok(bytes)
     }
 
-    fn release_bound(&self, path: &Path, maximum: u64) -> SandboxResult<()> {
-        if self.fs.entry_meta(path)?.kind != EntryKind::File {
+    async fn release_bound(files: &NativeFs, path: &Path, maximum: u64) -> SandboxResult<()> {
+        let metadata = files.inspect_path_async(path.to_path_buf()).await
+            .map_err(|error| file_error("inspect a release file", path, error))?;
+        if !metadata.is_file() {
             return Err(SandboxError::ArtifactUnsafePath {
                 path: path.display().to_string(),
             }
             .into());
         }
-        if self.fs.file_size(path)? > maximum {
-            return Err(SandboxError::ArtifactTooLarge {
-                limit: maximum,
-                message: format!("{} exceeds the release file limit", path.display()),
-            }
-            .into());
+        if metadata.len() > maximum {
+            return Err(release_too_large(path, maximum).into());
         }
         Ok(())
     }
 
-    fn verify_release_file(&self, path: &Path, expected: &str, maximum: u64) -> SandboxResult<()> {
-        self.release_bound(path, maximum)?;
-        let reader = self.fs.open_read(path)?;
-        let mut hash = Sha256::new();
-        let mut input = reader.take(maximum.saturating_add(1));
-        let total = std::io::copy(&mut input, &mut hash).map_err(|error| SandboxError::Io {
-            op: format!("hash {}", path.display()),
-            message: error.to_string(),
-        })?;
+    async fn verify_release_file(files: &NativeFs, path: &Path, expected: &str, maximum: u64) -> SandboxResult<()> {
+        Self::release_bound(files, path, maximum).await?;
+        let file = files.open_path_async(path.to_path_buf(), OpenMode::Read).await
+            .map_err(|error| file_error("open a release file", path, error))?;
+        let (actual, total) = file.read_with_async(move |reader| {
+            let mut hash = Sha256::new();
+            let mut input = reader.take(maximum.saturating_add(1));
+            let total = std::io::copy(&mut input, &mut hash)?;
+            Ok((fetch::hex(&hash.finalize()), total))
+        }).await.map_err(|error| file_error("hash a release file", path, error))?;
         if total > maximum {
-            return Err(SandboxError::ArtifactTooLarge {
-                limit: maximum,
-                message: format!("{} exceeds the release file limit", path.display()),
-            }
-            .into());
+            return Err(release_too_large(path, maximum).into());
         }
-        let actual = fetch::hex(&hash.finalize());
         if actual != expected {
             return Err(SandboxError::ArtifactHashMismatch {
                 expected: expected.to_owned(),
@@ -296,6 +294,13 @@ impl ArtifactStore {
             .into());
         }
         Ok(())
+    }
+}
+
+fn release_too_large(path: &Path, limit: u64) -> SandboxError {
+    SandboxError::ArtifactTooLarge {
+        limit,
+        message: format!("{} exceeds the release file limit", path.display()),
     }
 }
 

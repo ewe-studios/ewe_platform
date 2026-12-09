@@ -72,7 +72,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
 /// finds both files in the cache, so a cold network does not count as a boot
 /// time.
 fn ci_rootfs(ctx: &Ctx, host: &SandboxHost) -> PathBuf {
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     let _ =
         crate::pool::block_on(store.firecracker_kernel(GuestArch::host())).expect("the CI kernel");
     crate::pool::block_on(store.firecracker_ci_rootfs(GuestArch::host()))
@@ -593,7 +593,7 @@ fn e2e_ext4_root() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     let tree =
         crate::pool::block_on(store.alpine_rootfs_dir(GuestArch::host())).expect("the Alpine tree");
     let image = host.config.cache_dir.join("test-root.ext4");

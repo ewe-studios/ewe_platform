@@ -618,7 +618,6 @@ impl ImageImporter {
                 let arch = GuestArch::host();
                 let artifacts = ArtifactStore::new(
                     self.ctx.clone(),
-                    self.host.fs.clone(),
                     self.host.config.cache_dir.clone(),
                 );
                 let path = artifacts.alpine_rootfs_archive(arch).await?;

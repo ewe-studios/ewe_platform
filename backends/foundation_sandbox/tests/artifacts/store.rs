@@ -166,16 +166,21 @@ fn store_rejects_an_invalid_spec() {
 fn slave_initramfs_is_deterministic() {
     let directory = support::TempDir::new("initramfs");
     let slave = directory.path().join("agent_sandbox");
-    let bytes = vec![0x53u8; 4096];
+    let bytes = vec![0x53u8; 130_009];
     std::fs::write(&slave, &bytes).expect("the slave file is written");
     let (store, _cache) = default_store("initramfs-store");
     let first = support::block_on(store.slave_initramfs(&slave)).expect("the first build");
     let second = support::block_on(store.slave_initramfs(&slave)).expect("the second build");
     assert_eq!(first, second);
     let archive = std::fs::read(&first).expect("the archive is there");
+    use foundation_sandbox::native::artifacts::cpio;
+    let mut expected = Vec::new();
+    cpio::write_newc(&cpio::initramfs_entries(&bytes), &mut expected)
+        .expect("encode the reference archive");
+    assert_eq!(archive, expected);
     assert_eq!(archive.len() % 512, 0);
     let other = directory.path().join("other-slave");
-    std::fs::write(&other, [0x54u8; 4096]).expect("the other slave is written");
+    std::fs::write(&other, vec![0x54u8; 130_009]).expect("the other slave is written");
     let third = support::block_on(store.slave_initramfs(&other)).expect("the other build");
     assert_ne!(first, third, "a different slave gives a different entry");
     assert_eq!(

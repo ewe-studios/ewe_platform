@@ -632,7 +632,7 @@ async fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
         (_, _, true) => KernelTargets::One(GuestArch::Aarch64),
         (_, _, _) => KernelTargets::Recipe,
     };
-    let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx, host.config.cache_dir.clone());
     let result = async {
         if let (KernelTargets::Recipe, Some(tag)) = (targets, tag.as_ref()) {
             return store

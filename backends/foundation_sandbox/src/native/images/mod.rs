@@ -17,7 +17,7 @@ use foundation_context::Ctx;
 use futures::future::{select, Either};
 use sha2::{Digest as _, Sha256};
 
-use crate::native::publication::FilePublication;
+use crate::native::publication::{file_error, hash_output, publication_lease, write_output, FilePublication};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{EntryKind, HostFs, ProcessSpec, SandboxHost};
 use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
@@ -586,20 +586,22 @@ impl ImageStore {
         directory: &Path,
     ) -> SandboxResult<ImageManifest> {
         let (source, manifest) = self.resolve(image).await?;
-        let fs = self.host.fs.as_ref();
-        fs.create_dir_all(directory, 0o755)?;
-        let guard = directory.join(".guest-export.guard");
-        fs.write(&guard, b"")?;
-        let _lock = fs.lock_exclusive(&guard)?;
-        let mut publication = FilePublication::new(fs, |path| {
+        let files = crate::native::driver_files::files(&self.ctx)?;
+        files.create_directory_tree_async(directory.to_path_buf(), 0o755).await
+            .map_err(|error| file_error("create the guest output directory", directory, error))?;
+        let lease = publication_lease(&files, &directory.join(".guest-export.guard")).await?;
+        let mut publication = FilePublication::new(files, vec![lease], |path| {
             let mut name = path.as_os_str().to_os_string();
             name.push(format!(".tmp-{}", self.random_name()?));
             Ok(PathBuf::from(name))
         });
         let disk = directory.join("guest.ext4");
-        publication.prepare(disk, |staged| {
-            fs.clone_file(&source, staged)?;
-            let header = fs.read(staged, 1082)?;
+        let expected = &manifest;
+        publication.prepare(disk, |files, staged| async move {
+            files.clone_path_async(source, staged.clone()).await
+                .map_err(|error| file_error("stage the exported guest", &staged, error))?;
+            let header = files.read_file_prefix_async(staged.clone(), 1082).await
+                .map_err(|error| file_error("read the exported guest header", &staged, error))?;
             if !header.ends_with(&[0x53, 0xef]) || header.len() < 1082 {
                 return Err(SandboxError::InvalidSpec {
                     field: "guest disk".into(),
@@ -607,35 +609,35 @@ impl ImageStore {
                 }
                 .into());
             }
-            let (hash, size) = self.hash_file(staged)?;
-            if size != manifest.rootfs_size {
+            let (hash, size) = hash_output(&files, &staged).await?;
+            if size != expected.rootfs_size {
                 return Err(SandboxError::InvalidSpec {
                     field: "guest disk size".into(),
-                    reason: format!("expected {} bytes, received {size}", manifest.rootfs_size),
+                    reason: format!("expected {} bytes, received {size}", expected.rootfs_size),
                 }
                 .into());
             }
-            if hash != manifest.rootfs_sha256 {
+            if hash != expected.rootfs_sha256 {
                 return Err(SandboxError::ArtifactHashMismatch {
-                    expected: manifest.rootfs_sha256.clone(),
+                    expected: expected.rootfs_sha256.clone(),
                     actual: hash,
                 }
                 .into());
             }
             Ok(())
-        })?;
+        }).await?;
         let record = serde_json::to_vec_pretty(&manifest).map_err(|error| SandboxError::Io {
             op: "encode the guest build record".into(),
             message: error.to_string(),
         })?;
-        publication.prepare(directory.join("guest.json"), |stage| {
-            fs.write(stage, &record)
-        })?;
+        publication.prepare(directory.join("guest.json"), |files, stage| async move {
+            write_output(&files, &stage, record).await
+        }).await?;
         let sums = format!("{}  guest.ext4\n", manifest.rootfs_sha256);
-        publication.prepare(directory.join("guest.sha256"), |stage| {
-            fs.write(stage, sums.as_bytes())
-        })?;
-        publication.commit()?;
+        publication.prepare(directory.join("guest.sha256"), |files, stage| async move {
+            write_output(&files, &stage, sums.into_bytes()).await
+        }).await?;
+        publication.commit().await?;
         Ok(manifest)
     }
 

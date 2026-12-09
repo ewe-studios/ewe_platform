@@ -88,6 +88,17 @@ fn write_header(
 /// Writes one entry: the header, the name, the padding, the data and the
 /// padding.
 fn write_entry(out: &mut impl Write, inode: u32, entry: &CpioEntry<'_>) -> std::io::Result<()> {
+    write_entry_prefix(out, inode, entry, entry.data.len())?;
+    out.write_all(entry.data)?;
+    out.write_all(&vec![0u8; padding(entry.data.len(), 4)])
+}
+
+fn write_entry_prefix(
+    out: &mut impl Write,
+    inode: u32,
+    entry: &CpioEntry<'_>,
+    size: usize,
+) -> std::io::Result<()> {
     if entry.path.contains('\0') {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
@@ -95,12 +106,32 @@ fn write_entry(out: &mut impl Write, inode: u32, entry: &CpioEntry<'_>) -> std::
         ));
     }
     let name_size = entry.path.len() + 1;
-    write_header(out, inode, entry.mode, entry.data.len(), name_size)?;
+    write_header(out, inode, entry.mode, size, name_size)?;
     out.write_all(entry.path.as_bytes())?;
     out.write_all(&[0u8])?;
-    out.write_all(&vec![0u8; padding(HEADER_LEN + name_size, 4)])?;
-    out.write_all(entry.data)?;
-    out.write_all(&vec![0u8; padding(entry.data.len(), 4)])
+    out.write_all(&vec![0u8; padding(HEADER_LEN + name_size, 4)])
+}
+
+pub(super) fn initramfs_layout(size: usize) -> std::io::Result<(Vec<u8>, Vec<u8>)> {
+    let entries = initramfs_entries(&[]);
+    let mut prefix = Vec::new();
+    for (inode, entry) in (1..).zip(&entries[..4]) {
+        write_entry(&mut prefix, inode, entry)?;
+    }
+    write_entry_prefix(&mut prefix, 5, &entries[4], size)?;
+    let mut suffix = vec![0; padding(size, 4)];
+    write_entry(
+        &mut suffix,
+        6,
+        &CpioEntry {
+            path: TRAILER,
+            mode: 0,
+            data: &[],
+        },
+    )?;
+    let length = prefix.len() + size + suffix.len();
+    suffix.resize(suffix.len() + padding(length, 512), 0);
+    Ok((prefix, suffix))
 }
 
 /// Writes a `newc` archive: the entries, then the `TRAILER!!!` entry, then zero

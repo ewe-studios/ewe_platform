@@ -727,3 +727,10 @@ Artifact, install, and image callers still need to adopt these operations.
 The fake process spawner accepts output writers from its integration fixtures.
 Linux passes the two source checks, 11 libkrun tests, and 29 Firecracker tests on the selected source.
 The hosted Windows rerun remains pending.
+
+### #1739 Artifact storage and publication
+
+Artifact and kernel storage now use the injected native virtual file system.
+Kernel builds and portable exports stage and replace files through the same asynchronous publication path.
+Linux passes strict operator lint, 36 artifact tests, and the staged release installation test.
+Image store, installer, and host fixture migrations continue separately.

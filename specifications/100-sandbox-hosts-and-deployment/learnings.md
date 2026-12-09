@@ -559,3 +559,10 @@ A failed publication rollback can retain its guarded stage so the prior file rem
 The Windows audit found a direct filesystem write in the shared fake process spawner.
 The integration fixture can own the native write and pass its output callback to the spawner.
 The existing source check still covers shared modules.
+
+### Kernel and portable output publication
+
+A publication job keeps the output locks and staging directories alive until commit or rollback completes.
+If rollback fails, the stage retains the prior output for recovery.
+The slave initial file system streams the executable into the archive with a bounded buffer.
+The archive digest checks detect a source change during publication.

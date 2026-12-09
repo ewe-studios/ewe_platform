@@ -1,94 +1,169 @@
 //! Stage and publish a set of build output files.
 
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use foundation_core::valtron::{from_future, send};
+use foundation_nativeapis::native::vfs::{
+    native_fs::{NativeFile, NativeStagingDirectory},
+    NativeFs,
+};
+use foundation_nativeapis::shared::vfs::VfsError;
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{EntryKind, HostFs};
 
 struct Replacement {
     path: PathBuf,
     temporary: PathBuf,
     backup: Option<PathBuf>,
+    stage: NativeStagingDirectory,
 }
 
-pub(super) struct FilePublication<'a, F> {
-    fs: &'a dyn HostFs,
+pub(super) struct FilePublication<F> {
+    files: Arc<NativeFs>,
+    leases: Vec<NativeFile>,
     temporary_path: F,
-    files: Vec<Replacement>,
+    outputs: Vec<Replacement>,
 }
 
-impl<'a, F: Fn(&Path) -> SandboxResult<PathBuf>> FilePublication<'a, F> {
-    pub(super) fn new(fs: &'a dyn HostFs, temporary_path: F) -> Self {
+impl<F: Fn(&Path) -> SandboxResult<PathBuf>> FilePublication<F> {
+    pub(super) fn new(files: Arc<NativeFs>, leases: Vec<NativeFile>, temporary_path: F) -> Self {
         Self {
-            fs,
+            files,
+            leases,
             temporary_path,
-            files: Vec::new(),
+            outputs: Vec::new(),
         }
     }
 
-    pub(super) fn prepare(
+    pub(super) async fn prepare<R: Future<Output = SandboxResult<()>>>(
         &mut self,
         path: PathBuf,
-        stage: impl FnOnce(&Path) -> SandboxResult<()>,
+        write: impl FnOnce(NativeFs, PathBuf) -> R,
     ) -> SandboxResult<()> {
-        let fs = self.fs;
-        let temporary = (self.temporary_path)(&path)?;
-        let backup = if fs.exists(&path) {
-            if fs.entry_meta(&path)?.kind != EntryKind::File {
+        let replaced = match self.files.inspect_path_async(path.clone()).await {
+            Ok(metadata) if metadata.is_file() => true,
+            Ok(_) => {
                 return Err(SandboxError::InvalidSpec {
                     field: "build output".into(),
                     reason: format!("{} must be a regular file", path.display()),
                 }
                 .into());
             }
-            Some((self.temporary_path)(&path)?)
+            Err(error)
+                if matches!(error.current_context(),
+                VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound) =>
+            {
+                false
+            }
+            Err(error) => return Err(file_error("inspect build output", &path, error).into()),
+        };
+        let stage_path = (self.temporary_path)(&path)?;
+        let stage = self
+            .files
+            .create_staging_directory_async(stage_path.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("stage build output", &stage_path, error))?;
+        let files = self.files.with_staging_lifetime(&stage);
+        let temporary = stage_path.join("output");
+        let backup = if replaced {
+            let backup = stage_path.join("backup");
+            files
+                .clone_path_async(path.clone(), backup.clone())
+                .await
+                .map_err(|error| file_error("save the previous build output", &path, error))?;
+            Some(backup)
         } else {
             None
         };
-        let copy = backup
-            .as_ref()
-            .map(|backup| fs.clone_file(&path, backup))
-            .transpose();
-        self.files.push(Replacement {
+        write(files, temporary.clone()).await?;
+        self.outputs.push(Replacement {
             path,
-            temporary: temporary.clone(),
+            temporary,
             backup,
+            stage,
         });
-        copy?;
-        stage(&temporary)
+        Ok(())
     }
 
-    pub(super) fn commit(mut self) -> SandboxResult<()> {
-        let fs = self.fs;
-        for index in 0..self.files.len() {
-            let file = &self.files[index];
-            if let Err(error) = fs.rename(&file.temporary, &file.path) {
-                for previous in self.files[..index].iter_mut().rev() {
-                    let restore = match &previous.backup {
-                        Some(backup) => fs.rename(backup, &previous.path),
-                        None => fs.remove_file(&previous.path),
-                    };
-                    if let Err(restore) = restore {
-                        tracing::error!(%restore, path = %previous.path.display(), backup = ?previous.backup, "cannot restore the previous build output");
-                        previous.backup = None;
-                    }
-                }
-                return Err(error);
-            }
-        }
-        Ok(())
+    pub(super) async fn commit(self) -> SandboxResult<()> {
+        let (complete, result) = futures::channel::oneshot::channel();
+        let Self {
+            files,
+            leases,
+            outputs,
+            ..
+        } = self;
+        send(from_future(async move {
+            let result = publish(&files, outputs).await;
+            drop(leases);
+            let _ = complete.send(result);
+        }))
+        .map_err(|error| file_error("start publication", Path::new("."), error))?;
+        result
+            .await
+            .map_err(|error| file_error("finish publication", Path::new("."), error))?
     }
 }
 
-impl<F> Drop for FilePublication<'_, F> {
-    fn drop(&mut self) {
-        let fs = self.fs;
-        for file in &self.files {
-            for path in std::iter::once(&file.temporary).chain(file.backup.as_ref()) {
-                if let Err(error) = fs.remove_file(path) {
-                    tracing::warn!(%error, path = %path.display(), "cannot remove temporary build output");
+async fn publish(files: &NativeFs, outputs: Vec<Replacement>) -> SandboxResult<()> {
+    for (index, output) in outputs.iter().enumerate() {
+        if let Err(error) = files
+            .rename_entry_async(output.temporary.clone(), output.path.clone())
+            .await
+        {
+            for previous in outputs[..index].iter().rev() {
+                let restored = match &previous.backup {
+                    Some(backup) => {
+                        files
+                            .rename_entry_async(backup.clone(), previous.path.clone())
+                            .await
+                    }
+                    None => files.remove_file_entry_async(previous.path.clone()).await,
+                };
+                if let Err(restore) = restored {
+                    if previous.backup.is_some() {
+                        previous.stage.keep_for_recovery();
+                    }
+                    tracing::error!(%restore, path = %previous.path.display(), backup = ?previous.backup, "cannot restore the previous build output");
                 }
             }
+            return Err(file_error("publish build output", &output.path, error).into());
         }
     }
+    Ok(())
+}
+
+pub(super) fn file_error(op: &str, path: &Path, error: impl std::fmt::Display) -> SandboxError {
+    SandboxError::Io {
+        op: op.to_owned(),
+        message: format!("{}: {error}", path.display()),
+    }
+}
+
+pub(super) async fn write_output(files: &NativeFs, path: &Path, bytes: Vec<u8>) -> SandboxResult<()> {
+    let file = files.replace_path_async(path.to_path_buf(), 0o666).await
+        .map_err(|error| file_error("open build output", path, error))?;
+    file.write_all_at_async(bytes, 0).await
+        .map_err(|error| file_error("write build output", path, error).into())
+}
+
+pub(super) async fn publication_lease(files: &NativeFs, path: &Path) -> SandboxResult<NativeFile> {
+    files.try_owned_lock_path_async(path.to_path_buf()).await
+        .map_err(|error| file_error("lock build output", path, error))?
+        .ok_or_else(|| file_error("lock build output", path, "another writer holds the lock").into())
+}
+
+pub(super) async fn hash_output(files: &NativeFs, path: &Path) -> SandboxResult<(String, u64)> {
+    use foundation_nativeapis::shared::vfs::OpenMode;
+    use sha2::{Digest as _, Sha256};
+
+    let file = files.open_path_async(path.to_path_buf(), OpenMode::Read).await
+        .map_err(|error| file_error("open build output", path, error))?;
+    file.read_with_async(|reader| {
+        let mut digest = Sha256::new();
+        let size = std::io::copy(reader, &mut digest)?;
+        Ok((format!("{:x}", digest.finalize()), size))
+    }).await.map_err(|error| file_error("hash build output", path, error).into())
 }

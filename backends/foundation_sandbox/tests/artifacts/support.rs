@@ -16,8 +16,6 @@ use std::time::Duration;
 use foundation_context::Ctx;
 use foundation_core::valtron::SimulatedClock;
 use foundation_sandbox::native::artifacts::{ArtifactLimits, ArtifactStore};
-use foundation_sandbox::native::host::NativeFs;
-use foundation_sandbox::shared::host::HostFs;
 
 /// Starts the shared valtron pool one time for this test binary.
 pub fn pool() {
@@ -292,8 +290,7 @@ pub fn ctx(seed: u64) -> Ctx {
 #[must_use]
 pub fn store(tag: &str, limits: ArtifactLimits) -> (ArtifactStore, TempDir) {
     let directory = TempDir::new(tag);
-    let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
-    let store = ArtifactStore::new(ctx(77), fs, directory.path().join("cache")).with_limits(limits);
+    let store = ArtifactStore::new(ctx(77), directory.path().join("cache")).with_limits(limits);
     (store, directory)
 }
 
