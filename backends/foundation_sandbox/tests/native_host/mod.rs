@@ -304,6 +304,7 @@ fn connect_response(body: &[u8]) -> Vec<u8> {
 
 fn info_body() -> Vec<u8> {
     serde_json::to_vec(&SlaveInfo {
+        name: None,
         slave_version: "test".to_string(),
         arch: "x86_64".to_string(),
         kernel: "test".to_string(),
@@ -568,3 +569,18 @@ fn discover_finds_installed_guest_and_firecracker() {
 }
 
 mod record;
+
+#[cfg(feature = "control")]
+#[test]
+fn local_manager_requires_the_injected_host() {
+    use foundation_sandbox::native::host::local_manager;
+    use foundation_sandbox::shared::error::SandboxError;
+
+    let error = local_manager(&Ctx::host(), None)
+        .err()
+        .expect("a host is required before opening the record store");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::HostNotConfigured
+    ));
+}

@@ -90,6 +90,16 @@ pub enum DeployError {
         /// The deployment.
         deployment: String,
     },
+    /// The Worker is live, but its container update failed.
+    #[display("Worker deployment {deployment} exists but container {container} could not update: {source}")]
+    PostPromotion {
+        /// The live deployment identifier.
+        deployment: DeploymentId,
+        /// The container application name.
+        container: String,
+        /// The failed container update.
+        source: Box<DeployError>,
+    },
     /// A file or program call failed.
     #[display("I/O failed in {op}: {message}")]
     Io {

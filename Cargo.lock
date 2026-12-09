@@ -6394,6 +6394,8 @@ dependencies = [
 name = "foundation_deployment_gcp"
 version = "0.0.1"
 dependencies = [
+ "async-trait",
+ "buffa",
  "bytes",
  "flate2",
  "foundation_connectrpc",
@@ -6401,6 +6403,7 @@ dependencies = [
  "foundation_core",
  "foundation_db",
  "foundation_deployment",
+ "foundation_gcp_kms_types",
  "foundation_netio",
  "serde",
  "serde_json",
@@ -6533,16 +6536,25 @@ name = "foundation_gcp_kms"
 version = "0.0.2"
 dependencies = [
  "buffa",
- "buffa-build",
- "buffa-types",
  "foundation_auth",
  "foundation_compact",
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_deployment_gcp",
- "sha2 0.11.1",
+ "foundation_gcp_kms_types",
  "tempfile",
+]
+
+[[package]]
+name = "foundation_gcp_kms_types"
+version = "0.0.1"
+dependencies = [
+ "buffa",
+ "buffa-build",
+ "buffa-types",
+ "serde",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -6611,7 +6623,11 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac 0.13.0",
+ "serde",
+ "serde_json",
  "sha2 0.11.1",
+ "toml 0.9.6",
+ "url",
 ]
 
 [[package]]
@@ -6626,6 +6642,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_deployment_docker",
+ "foundation_infracore",
  "foundation_macros",
  "foundation_netio",
  "foundation_packager",
@@ -7010,6 +7027,7 @@ dependencies = [
  "foundation_deployment_docker",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_infracore",
  "foundation_installer",
  "foundation_nativeapis",
  "foundation_netio",
@@ -7017,6 +7035,8 @@ dependencies = [
  "futures",
  "futures-lite",
  "futures-util",
+ "libc",
+ "proptest",
  "prost 0.14.1",
  "prost-types",
  "rustls 0.23.40",
@@ -7026,6 +7046,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tracing-subscriber",
+ "url",
  "x509-parser 0.18.1",
  "zeroize",
 ]
@@ -7103,7 +7124,9 @@ dependencies = [
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
+ "foundation_db",
  "foundation_deployment",
+ "foundation_deployment_cloudflare",
  "foundation_deployment_docker",
  "foundation_deployment_platform",
  "foundation_errstacks",
@@ -7121,6 +7144,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tar",
+ "toml 0.9.6",
  "tracing",
  "worker",
 ]

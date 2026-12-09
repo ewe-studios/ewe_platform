@@ -73,6 +73,22 @@ pub trait DockerApi: Send + Sync + 'static {
         id: &'a str,
     ) -> BoxFuture<'a, Result<ContainerWaitResponse, DockerError>>;
 
+    /// Confirms that a container has been removed.
+    ///
+    /// Implementations without a removal event can confirm an absent container.
+    fn wait_removed<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<(), DockerError>> {
+        Box::pin(async move {
+            match self.inspect_container(id).await {
+                Err(error) if is_not_found(&error) => Ok(()),
+                Err(error) => Err(error),
+                Ok(_) => Err(DockerError::Api {
+                    status: 409,
+                    message: format!("removal of container {id} has not finished"),
+                }),
+            }
+        })
+    }
+
     /// `POST /containers/{id}/stop`.
     fn stop_container<'a>(
         &'a self,
@@ -185,6 +201,20 @@ impl DockerApi for DockerClient {
         id: &'a str,
     ) -> BoxFuture<'a, Result<ContainerWaitResponse, DockerError>> {
         Box::pin(async move { DockerClient::wait_container(self, id, None).await })
+    }
+
+    fn wait_removed<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<(), DockerError>> {
+        Box::pin(async move {
+            let response = DockerClient::wait_container(self, id, Some("removed")).await?;
+            if let Some(error) = response.error {
+                return Err(DockerError::Unavailable(
+                    error
+                        .message
+                        .unwrap_or_else(|| "container removal failed".to_string()),
+                ));
+            }
+            Ok(())
+        })
     }
 
     fn stop_container<'a>(

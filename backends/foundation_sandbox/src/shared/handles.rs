@@ -11,14 +11,15 @@ use std::task::{Context, Poll};
 
 use foundation_core::valtron::Stream as ValtronStream;
 use foundation_core::valtron::{
-    SendWakeCallback, StreamIterator, WakeCallback, WakeResult, WakeableStream,
+    SendWakeCallback, StreamIterator, StreamIteratorExt as _, WakeCallback, WakeResult,
+    WakeableStream,
 };
 use futures::Stream;
 
 use crate::shared::command::{ExecEvent, ExitStatus};
 use crate::shared::control::SandboxHandle;
 use crate::shared::driver::CreateProgress;
-use crate::shared::error::SandboxResult;
+use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::ExecId;
 use crate::shared::rpc::messages::{
     ExecInputRequest, ExecInputResponse, ExecRequest, ExecSignalRequest, FileReadRequest,
@@ -376,6 +377,23 @@ impl CreateStream {
     #[must_use]
     pub fn new(inner: Box<dyn CreateSource>, on_drop: Option<Box<dyn FnOnce() + Send>>) -> Self {
         Self { inner, on_drop }
+    }
+
+    /// Await the sandbox and pass progress to the supplied callback.
+    ///
+    /// # Errors
+    /// Returns the create error or reports that the stream ended early.
+    pub async fn finish(
+        self,
+        progress: impl Fn(CreateProgress) + Send + 'static,
+    ) -> SandboxResult<SandboxHandle> {
+        self.map_pending(progress)
+            .into_ready_future()
+            .await
+            .map_or_else(
+                || Err(SandboxError::StreamLost.into()),
+                |(result, _)| result,
+            )
     }
 }
 

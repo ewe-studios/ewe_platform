@@ -1,7 +1,7 @@
 //! The generated container application create and update calls (#911), and the
 //! generated Worker version upload through `GeneratedCloudflareApi`.
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 
@@ -13,37 +13,9 @@ use foundation_deployment_cloudflare::{
 };
 use foundation_netio::HttpClientBuilder;
 
-/// Reads one HTTP request: its head and the body of its `Content-Length`.
-fn read_request(stream: &mut std::net::TcpStream) -> Vec<u8> {
-    let mut data = Vec::new();
-    let mut buffer = [0_u8; 8192];
-    loop {
-        let read = stream.read(&mut buffer).expect("the request reads");
-        if read == 0 {
-            return data;
-        }
-        data.extend_from_slice(&buffer[..read]);
-        let Some(head_end) = find(&data, b"\r\n\r\n") else {
-            continue;
-        };
-        let head = String::from_utf8_lossy(&data[..head_end + 4]).to_lowercase();
-        let length = head
-            .lines()
-            .find_map(|line| line.strip_prefix("content-length:"))
-            .and_then(|value| value.trim().parse::<usize>().ok())
-            .unwrap_or(0);
-        if data.len() >= head_end + 4 + length {
-            return data;
-        }
-    }
-}
+mod http_fixture;
 
-/// The first position of `needle` in `haystack`.
-fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
-}
+use http_fixture::read_request;
 
 /// A server that answers `responses` in order and returns every request.
 fn mock_server(
@@ -79,7 +51,7 @@ fn envelope(result: &str) -> String {
 /// The full JSON of one container application.
 fn application(name: &str, image: &str) -> String {
     format!(
-        r#"{{"created_at":"2026-01-01T00:00:00Z","health":{{"active":0,"assigned":0}},"id":"app-1","image":"{image}","instance_type":"lite","max_instances":10,"name":"{name}","updated_at":"2026-01-01T00:00:00Z","version":1}}"#
+        r#"{{"created_at":"2026-01-01T00:00:00Z","health":{{"errors":[],"instances":{{"active":0,"assigned":0,"healthy":0,"stopped":0,"failed":0,"starting":0,"scheduling":0}}}},"id":"app-1","configuration":{{"image":"{image}","instance_type":"lite"}},"durable_objects":{{"namespace_id":"namespace-1"}},"max_instances":10,"name":"{name}","updated_at":"2026-01-01T00:00:00Z","version":1}}"#
     )
 }
 
@@ -140,7 +112,7 @@ fn ensure_container_creates_a_missing_application() {
     let requests = server.join().expect("the server thread");
     assert_eq!(requests.len(), 2);
     assert!(
-        requests[0].starts_with("GET /accounts/account/containers?name=ewe-sandbox"),
+        requests[0].starts_with("GET /accounts/account/containers/applications?name=ewe-sandbox"),
         "first request: {:?}",
         requests[0]
     );
@@ -150,6 +122,8 @@ fn ensure_container_creates_a_missing_application() {
     assert!(requests[1].contains(r#""image":"tag-1""#));
     assert!(requests[1].contains(r#""instance_type":"lite""#));
     assert!(requests[1].contains(r#""max_instances":10"#));
+    assert!(requests[1].contains(r#""class_name":"SandboxDo""#));
+    assert!(requests[1].contains(r#""script_name":"ewe-sandbox""#));
     assert!(requests[1]
         .to_lowercase()
         .contains("authorization: bearer token"));
@@ -182,6 +156,33 @@ fn ensure_container_updates_an_existing_application() {
     assert!(requests[1].contains(r#""image":"tag-2""#));
 }
 
+/// A new application only permits create after a healthy placement exists.
+#[test]
+fn container_readiness_checks_the_named_application_health() {
+    let pending = application("ewe-sandbox", "tag-1");
+    let ready = pending.replace("\"healthy\":0", "\"healthy\":1");
+    let responses = vec![
+        (200, envelope(&format!("[{pending}]"))),
+        (200, envelope(&format!("[{ready}]"))),
+    ];
+    let (address, server) = mock_server(responses);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(27, Some(3));
+    block_on_future(async move {
+        assert!(!api.container_ready("ewe-sandbox").await.expect("pending"));
+        assert!(api.container_ready("ewe-sandbox").await.expect("ready"));
+    });
+    for request in server.join().expect("join the API test server") {
+        assert!(request.contains("/containers/applications?name=ewe-sandbox"));
+    }
+}
+
 /// The version upload uses the generated multipart call and returns its id.
 #[test]
 fn upload_version_carries_the_module() {
@@ -206,6 +207,7 @@ fn upload_version_carries_the_module() {
         name: "ewe-sandbox".to_string(),
         main,
         compatibility_date: "2026-05-12".to_string(),
+        cpu_ms: Some(60_000),
     };
     let bindings = vec![Binding::Ai {
         name: "AI".to_string(),
@@ -225,12 +227,15 @@ fn upload_version_carries_the_module() {
     assert!(requests[0].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/versions "));
     assert!(requests[0].contains("name=\"metadata\""));
     assert!(requests[0].contains(r#""main_module":"index.js""#));
+    assert!(requests[0].contains(r#""limits":{"cpu_ms":60000}"#));
     assert!(
-        requests[0].contains(r#""migrations":[{"new_sqlite_classes":["SandboxDo"],"tag":"v1"}]"#),
+        requests[0].contains(
+            r#""migrations":{"new_tag":"v1","steps":[{"new_sqlite_classes":["SandboxDo"]}]}"#
+        ),
         "the metadata carries the migrations: {:?}",
         requests[0]
     );
-    assert!(requests[0].contains("name=\"files\"; filename=\"index.js\""));
+    assert!(requests[0].contains("name=\"index.js\"; filename=\"index.js\""));
     assert!(requests[0].contains("export default {}"));
 }
 
@@ -266,12 +271,7 @@ fn set_route_creates_the_route() {
 #[test]
 fn promote_switches_traffic() {
     let (address, server) = mock_server(vec![
-        (
-            200,
-            envelope(
-                r#"{"id":"deployment-1","created_on":"2026-01-01T00:00:00Z","source":"api","strategy":"percentage","versions":[]}"#,
-            ),
-        ),
+        (200, envelope(r#"{"id":"deployment-1"}"#)),
         (200, envelope(r#"{"subdomain":"example"}"#)),
     ]);
     let api = GeneratedCloudflareApi::new(
@@ -308,12 +308,7 @@ fn promote_switches_traffic() {
 #[test]
 fn promote_without_subdomain_falls_back() {
     let (address, server) = mock_server(vec![
-        (
-            200,
-            envelope(
-                r#"{"id":"deployment-1","created_on":"2026-01-01T00:00:00Z","source":"api","strategy":"percentage","versions":[]}"#,
-            ),
-        ),
+        (200, envelope(r#"{"id":"deployment-1"}"#)),
         (404, "{}".to_string()),
     ]);
     let api = GeneratedCloudflareApi::new(
@@ -340,12 +335,7 @@ fn promote_without_subdomain_falls_back() {
 /// A plan route is the Worker address, so the promote reads no subdomain.
 #[test]
 fn promote_uses_the_first_route() {
-    let (address, server) = mock_server(vec![(
-        200,
-        envelope(
-            r#"{"id":"deployment-1","created_on":"2026-01-01T00:00:00Z","source":"api","strategy":"percentage","versions":[]}"#,
-        ),
-    )]);
+    let (address, server) = mock_server(vec![(200, envelope(r#"{"id":"deployment-1"}"#))]);
     let api = GeneratedCloudflareApi::new(
         HttpClientBuilder::new().build(),
         "account",
@@ -436,4 +426,84 @@ fn rollback_deletes_the_deployment() {
     assert!(requests[1].starts_with(
         "DELETE /accounts/account/workers/scripts/ewe-sandbox/deployments/deployment-1 "
     ));
+}
+
+/// A first deployment includes both modules and the secret in the script upload.
+#[test]
+fn stage_first_worker_creates_namespaces_and_uploads_modules() {
+    let directory =
+        std::env::temp_dir().join(format!("ewe-sandbox-first-worker-{}", std::process::id(),));
+    std::fs::create_dir_all(&directory).expect("create a module directory");
+    let main = directory.join("index.js");
+    std::fs::write(
+        &main,
+        b"import guest from './guest.wasm'; export default {}",
+    )
+    .expect("write the module");
+    std::fs::write(directory.join("guest.wasm"), b"\0asm\x01\0\0\0").expect("write the import");
+
+    let (address, server) = mock_server(vec![
+        (200, envelope("[]")),
+        (
+            200,
+            envelope(
+                r#"{"id":"ewe-sandbox","deployment_id":"first-deployment","startup_time_ms":1}"#,
+            ),
+        ),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("api-secret-example"),
+    );
+    let mut plan = foundation_deployment_cloudflare::DeploymentPlan::sandbox_worker();
+    plan.worker.main = main;
+    let _pool = initialize_pool(24, Some(3));
+    let staged = block_on_future(async move {
+        api.stage_worker(
+            &plan,
+            &[(
+                "SANDBOX_TOKEN".to_string(),
+                Secret::new("guest-secret-example"),
+            )],
+        )
+        .await
+    })
+    .expect("stage the Worker");
+    assert!(matches!(
+        staged,
+        foundation_deployment_cloudflare::deploy::host::StagedWorker::FirstDeployment(_)
+    ));
+    let requests = server.join().expect("join the API test server");
+    assert!(requests[1].starts_with("PUT /accounts/account/workers/scripts/ewe-sandbox "));
+    assert!(requests[1].contains(r#""type":"secret_text""#));
+    assert!(requests[1].contains("guest-secret-example"));
+    assert!(requests[1].contains(r#""new_tag":"v2""#));
+    assert!(requests[1].contains("application/wasm"));
+    assert!(requests[1].contains(r#"name="guest.wasm"; filename="guest.wasm""#));
+    std::fs::remove_dir_all(directory).expect("remove the module directory");
+}
+
+/// The account's rejection identifies the step and omits the returned body.
+#[test]
+fn account_auth_rejection_keeps_secrets_out_of_diagnostics() {
+    let (address, server) = mock_server(vec![(401, "api-secret-example".to_string())]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("api-secret-example"),
+    );
+    let _pool = initialize_pool(25, Some(3));
+    let error =
+        block_on_future(async move { api.check_account().await }).expect_err("reject the token");
+    assert!(error.to_string().contains("401"));
+    assert!(error
+        .to_string()
+        .contains("read the account Worker subdomain"));
+    assert!(!format!("{error:?}").contains("api-secret-example"));
+    assert_eq!(server.join().expect("join the API test server").len(), 1);
 }

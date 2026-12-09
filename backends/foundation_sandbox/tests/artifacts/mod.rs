@@ -12,6 +12,8 @@ mod support;
 
 mod cpio;
 mod fetch;
+#[cfg(target_os = "linux")]
+mod kernelfile;
 mod net;
 mod store;
 mod tarball;

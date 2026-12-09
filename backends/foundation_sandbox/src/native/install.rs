@@ -10,86 +10,105 @@ use std::path::{Path, PathBuf};
 
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv};
 
-use crate::cli::install::InstallArgs;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-use crate::cli::install::InstallDriver;
+use crate::native::connect::ConnectAddr;
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::driver::HostReport;
 #[cfg(unix)]
 use crate::shared::host::SandboxHost;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use crate::shared::spec::GuestArch;
+use crate::shared::Secret;
 
 type InstallResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 pub use crate::shared::host::{managed_firecracker, managed_guest};
 
+/// The tool set to prepare on a local sandbox host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstallDriver {
+    /// Firecracker on Linux.
+    Firecracker,
+    /// Libkrun on Apple Silicon or Linux.
+    Krun,
+}
+
+/// Options for installing tools on the current host.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LocalInstall {
+    /// Driver to prepare. The default uses the current host.
+    pub driver: Option<InstallDriver>,
+    /// Inspect the current tools without installing them.
+    pub check: bool,
+    /// Include the AMD64 Ubuntu Firecracker build tools.
+    pub build_tools: bool,
+}
+
+/// Install on the current host or check an existing execution host.
+#[derive(Debug)]
+pub enum InstallRequest {
+    /// Local driver preparation.
+    Local(LocalInstall),
+    /// Check a remote execution host.
+    Remote {
+        /// Address of the running control plane.
+        address: ConnectAddr,
+        /// Address text to include in the report.
+        label: String,
+        /// Optional control plane credential.
+        token: Option<Secret>,
+    },
+}
+
 /// Install local tools or report the capabilities of a remote execution host.
 ///
+/// The task context supplies the sandbox host and the output sink.
+///
 /// # Errors
-/// Returns an error if acquisition, verification or a required capability check fails.
-pub async fn run(task: &TaskContext, args: InstallArgs) -> InstallResult {
-    let remote = args
-        .remote
-        .connect
-        .clone()
-        .or_else(|| std::env::var("EWE_SANDBOX_CONNECT").ok());
-    if let Some(endpoint) = remote {
-        if args.driver.is_some() || args.demo {
-            return Err(failure(
-                "omit --driver and --demo when you check a remote execution host",
-            ));
+/// Returns an error if acquisition, verification or a capability check fails.
+pub async fn run(task: &TaskContext, request: InstallRequest) -> InstallResult {
+    match request {
+        InstallRequest::Remote {
+            address,
+            label,
+            token,
+        } => check_remote(task, address, &label, token).await,
+        InstallRequest::Local(args) => {
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            {
+                local(task, &args).await
+            }
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+            {
+                let _ = args;
+                Err(failure(format!(
+                    "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host. \
+                     On that host, start `agent_sandbox serve --listen tcp:<host>:<port> --token-file <file>`. \
+                     Then run `agent_sandbox install --connect tcp:<host>:<port> --token-file <file>` here.",
+                    std::env::consts::OS,
+                    std::env::consts::ARCH
+                )))
+            }
         }
-        return check_remote(task, args, &endpoint).await;
-    }
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    {
-        local(task, &args).await
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    {
-        Err(failure(format!(
-            "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host. \
-             On that host, start `agent_sandbox serve --listen tcp:<host>:<port> --token-file <file>`. \
-             Then run `agent_sandbox install --connect tcp:<host>:<port> --token-file <file>` here.",
-            std::env::consts::OS,
-            std::env::consts::ARCH
-        )))
     }
 }
 
-async fn check_remote(task: &TaskContext, args: InstallArgs, endpoint: &str) -> InstallResult {
-    use crate::shared::{host::SandboxHost, Secret};
-
+async fn check_remote(
+    task: &TaskContext,
+    address: ConnectAddr,
+    label: &str,
+    token: Option<Secret>,
+) -> InstallResult {
     let ctx = task.context();
-
     let mut client = SandboxRpcClient::connect(
         ctx.clone(),
-        crate::cli::parse_connect(endpoint).map_err(failure)?,
+        address,
         crate::shared::limits::SandboxLimits::default(),
     )?;
-    let token = if let Some(path) = args.remote.token_file {
-        let host = SandboxHost::from_ctx(ctx)?;
-        let bytes = host
-            .fs
-            .read(&path, host.config.artifact_limits.max_error_message)?;
-        let text = std::str::from_utf8(&bytes)?;
-        let first = text.lines().next().unwrap_or_default().trim();
-        if first.is_empty() {
-            return Err(failure("the token file is empty"));
-        }
-        Some(Secret::new(first))
-    } else {
-        std::env::var("EWE_SANDBOX_TOKEN")
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-            .map(|value| Secret::new(value.trim()))
-    };
     if let Some(token) = token {
         client = client.with_token(token);
     }
     let reports = client.probe().await?;
-    message(task, format!("Execution host {endpoint}")).await?;
+    message(task, format!("Execution host {label}")).await?;
     let mut usable = false;
     for report in &reports {
         usable |= report.usable;
@@ -104,48 +123,12 @@ async fn check_remote(task: &TaskContext, args: InstallArgs, endpoint: &str) -> 
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-async fn local(task: &TaskContext, args: &InstallArgs) -> InstallResult {
-    use crate::shared::driver::SandboxDriver;
+async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     use std::sync::Arc;
 
     let ctx = task.context();
 
-    let arch = match std::env::consts::ARCH {
-        "aarch64" => GuestArch::Aarch64,
-        "x86_64" if cfg!(target_os = "linux") => GuestArch::X86_64,
-        other => {
-            return Err(failure(format!(
-                "no native runtime package for {} {other}",
-                std::env::consts::OS
-            )));
-        }
-    };
-    let selected = args.driver.unwrap_or(if cfg!(target_os = "macos") {
-        InstallDriver::Krun
-    } else {
-        InstallDriver::Firecracker
-    });
-    if args.demo && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
-        return Err(failure("the Firecracker example builds on x86-64 Linux"));
-    }
-    let driver: Box<dyn SandboxDriver> = match selected {
-        #[cfg(all(target_os = "linux", feature = "firecracker"))]
-        InstallDriver::Firecracker => {
-            Box::new(crate::native::firecracker::driver::FirecrackerDriver::new())
-        }
-        #[cfg(feature = "libkrun")]
-        InstallDriver::Krun => Box::new(crate::native::libkrun::LibkrunDriver::new()),
-        #[allow(
-            unreachable_patterns,
-            reason = "release builds can include both drivers"
-        )]
-        _ => {
-            return Err(failure(format!(
-                "this {} build has no {selected:?} driver",
-                std::env::consts::OS
-            )));
-        }
-    };
+    let (arch, selected, driver) = install_driver(*args)?;
     message(
         task,
         format!("Execution host {} {}", std::env::consts::OS, arch.as_str()),
@@ -183,7 +166,7 @@ async fn local(task: &TaskContext, args: &InstallArgs) -> InstallResult {
                     }
                 }
             }
-            if let Err(error) = system::linux_dependencies(task, &host, &stage, &tools, args.demo, args.check).await {
+            if let Err(error) = system::linux_dependencies(task, &host, &stage, &tools, args.build_tools, args.check).await {
                 errors.push(error.to_string());
             }
         }
@@ -221,22 +204,7 @@ async fn local(task: &TaskContext, args: &InstallArgs) -> InstallResult {
         print_report(task, &report).await?;
         #[cfg(target_os = "linux")]
         if selected == InstallDriver::Firecracker {
-            let tun = host.fs.is_openable_read_write(Path::new("/dev/net/tun"));
-            if tun {
-                message(task, "ok: can open /dev/net/tun").await?;
-            } else {
-                errors.push("cannot open /dev/net/tun for reading and writing. Load the tun module and grant this user access.".to_string());
-            }
-            if let Some(program) = &host.config.firecracker_net_path {
-                let argv = vec!["fc_net".to_string(), "--probe".to_string()];
-                if let Err(error) = tools.run(task, &host, &stage, program.clone(), argv).await {
-                    errors.push(format!("private user and network namespace check failed. Check the host namespace policy. {error}"));
-                } else {
-                    message(task, "ok: can create a private network and attach a TAP device").await?;
-                }
-            } else {
-                errors.push("cannot find the Firecracker network helper. Install the matching Linux host package.".to_string());
-            }
+            probe_firecracker_network(task, &host, &stage, &tools, &mut errors).await?;
         }
         if !report.usable {
             errors.push(format!("the {} driver has missing requirements", report.driver));
@@ -250,6 +218,79 @@ async fn local(task: &TaskContext, args: &InstallArgs) -> InstallResult {
     drop(lock);
     result?;
     cleanup?;
+    Ok(())
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn install_driver(
+    args: LocalInstall,
+) -> InstallResult<(GuestArch, InstallDriver, Box<dyn crate::shared::driver::SandboxDriver>)> {
+    let arch = match std::env::consts::ARCH {
+        "aarch64" => GuestArch::Aarch64,
+        "x86_64" if cfg!(target_os = "linux") => GuestArch::X86_64,
+        other => {
+            return Err(failure(format!(
+                "no native runtime package for {} {other}",
+                std::env::consts::OS
+            )));
+        }
+    };
+    let selected = args.driver.unwrap_or(if cfg!(target_os = "macos") {
+        InstallDriver::Krun
+    } else {
+        InstallDriver::Firecracker
+    });
+    if args.build_tools && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
+        return Err(failure("Firecracker build tools require AMD64 Linux"));
+    }
+    let driver: Box<dyn crate::shared::driver::SandboxDriver> = match selected {
+        #[cfg(all(target_os = "linux", feature = "firecracker"))]
+        InstallDriver::Firecracker => {
+            Box::new(crate::native::firecracker::driver::FirecrackerDriver::new())
+        }
+        #[cfg(feature = "libkrun")]
+        InstallDriver::Krun => Box::new(crate::native::libkrun::LibkrunDriver::new()),
+        #[allow(
+            unreachable_patterns,
+            reason = "release builds can include both drivers"
+        )]
+        _ => {
+            return Err(failure(format!(
+                "this {} build has no {selected:?} driver",
+                std::env::consts::OS
+            )));
+        }
+    };
+    Ok((arch, selected, driver))
+}
+
+#[cfg(target_os = "linux")]
+async fn probe_firecracker_network(
+    task: &TaskContext,
+    host: &SandboxHost,
+    stage: &Path,
+    tools: &system::SystemTools,
+    errors: &mut Vec<String>,
+) -> InstallResult {
+    let tun = host.fs.is_openable_read_write(Path::new("/dev/net/tun"));
+    if tun {
+        message(task, "ok: can open /dev/net/tun").await?;
+    } else {
+        errors.push("cannot open /dev/net/tun for reading and writing. Load the tun module and grant this user access.".to_string());
+    }
+    if let Some(program) = &host.config.firecracker_net_path {
+        let probe_args = vec!["fc_net".to_string(), "--probe".to_string()];
+        if let Err(error) = tools
+            .run(task, host, stage, program.clone(), probe_args)
+            .await
+        {
+            errors.push(format!("private user and network namespace check failed. Check the host namespace policy. {error}"));
+        } else {
+            message(task, "ok: can create a private network and attach a TAP device").await?;
+        }
+    } else {
+        errors.push("cannot find the Firecracker network helper. Install the matching Linux host package.".to_string());
+    }
     Ok(())
 }
 

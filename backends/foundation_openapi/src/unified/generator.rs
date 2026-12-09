@@ -2962,11 +2962,8 @@ impl UnifiedGenerator {
         // body is framed from its named parts.
         if let Some(raw) = &ep.raw_request_body {
             if raw.multipart {
-                writeln!(out, "    let (content_type, encoded) = body.encode();")?;
-                writeln!(
-                    out,
-                    "    builder = builder.header(\"content-type\".to_string(), content_type).body_bytes(encoded);"
-                )?;
+                writeln!(out, "    builder = body.populate(builder)")?;
+                writeln!(out, "        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;")?;
             } else if raw.required {
                 writeln!(
                     out,

@@ -589,13 +589,21 @@ fn prefix_arrives(url: &str, bytes: u64) -> bool {
     let Ok(driven) = execute(client.open_exchange(request), None) else {
         return false;
     };
-    let mut stream = Box::pin(driven.into_next_stream());
-    let mut total = 0u64;
-    while total < bytes {
-        match futures::executor::block_on(stream.next()) {
-            Some(HttpExchange::BodyChunk(chunk)) => total += chunk.len() as u64,
-            Some(_) | None => break,
+    futures::executor::block_on(async {
+        let mut stream = Box::pin(driven.into_next_stream());
+        let Some(HttpExchange::Head { status, .. }) = stream.next().await else {
+            return false;
+        };
+        if !matches!(status.into_usize(), 200 | 206) {
+            return false;
         }
-    }
-    total >= bytes
+        let mut remaining = bytes;
+        while remaining > 0 {
+            let Some(HttpExchange::BodyChunk(chunk)) = stream.next().await else {
+                return false;
+            };
+            remaining = remaining.saturating_sub(chunk.len() as u64);
+        }
+        true
+    })
 }

@@ -218,6 +218,34 @@ impl NativeFs {
         &self.root
     }
 
+    /// Try to lock one project file for an exclusive operation.
+    ///
+    /// The file can be empty. Keep the returned handle open until the
+    /// operation finishes. A missing handle means another writer has the lock.
+    ///
+    /// # Errors
+    /// Returns an error if the path escapes the root or the system call fails.
+    pub async fn try_exclusive_lock_async(&self, path: String) -> VfsResult<Option<std::fs::File>> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let path = resolve_under(&root, &path)?;
+                let file = std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .create(true)
+                    .truncate(false)
+                    .open(path)
+                    .map_err(io_err)?;
+                match file.try_lock() {
+                    Ok(()) => Ok(Some(file)),
+                    Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+                    Err(std::fs::TryLockError::Error(source)) => Err(io_err(source)),
+                }
+            })
+            .await
+    }
+
     fn resolve_path(&self, vfs_path: &str) -> VfsResult<PathBuf> {
         resolve_under(&self.root, vfs_path)
     }

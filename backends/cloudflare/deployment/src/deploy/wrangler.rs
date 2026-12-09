@@ -291,6 +291,10 @@ pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
         let _ = writeln!(toml, "routes = [{}]", routes.join(", "));
     }
 
+    if let Some(cpu_ms) = plan.worker.cpu_ms {
+        let _ = writeln!(toml, "\n[limits]\ncpu_ms = {cpu_ms}");
+    }
+
     let mut vars: Vec<(String, String)> = Vec::new();
     for binding in &plan.bindings {
         match binding {
@@ -382,7 +386,7 @@ pub fn wrangler_toml(plan: &DeploymentPlan) -> String {
     for container in &plan.containers {
         let image = match &container.image {
             ContainerImage::Dockerfile(path) => path.to_string_lossy().into_owned(),
-            ContainerImage::Registry { tag, .. } => tag.clone(),
+            ContainerImage::Registry { tag, .. } | ContainerImage::LocalImage(tag) => tag.clone(),
         };
         let _ = write!(
             toml,

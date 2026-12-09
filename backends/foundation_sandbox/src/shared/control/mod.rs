@@ -45,6 +45,8 @@ pub mod probe;
 #[cfg(feature = "control")]
 pub mod record;
 #[cfg(feature = "control")]
+pub mod run;
+#[cfg(feature = "control")]
 pub mod service;
 #[cfg(feature = "control")]
 pub mod slave_client;
@@ -245,6 +247,28 @@ pub trait SandboxProvider: Send + Sync + 'static {
 
     /// Finds a live sandbox.
     fn get(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>>;
+
+    /// Find the registered or created host slave with this exact name.
+    #[cfg(feature = "control")]
+    fn get_by_name(
+        &self,
+        name: crate::shared::ids::SlaveName,
+    ) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
+        send_box(async move {
+            let scoped = self
+                .list()
+                .await?
+                .into_iter()
+                .find(|info| {
+                    info.driver == DriverId::Host
+                        && info.slave.as_ref().and_then(|slave| slave.name.as_ref()) == Some(&name)
+                })
+                .ok_or_else(|| crate::shared::error::SandboxError::NotFound {
+                    what: format!("host slave {name}"),
+                })?;
+            self.get(scoped.id.parse()?).await
+        })
+    }
 
     /// Lists every live sandbox.
     fn list(&self) -> BoxFuture<'_, SandboxResult<Vec<SandboxInfo>>>;

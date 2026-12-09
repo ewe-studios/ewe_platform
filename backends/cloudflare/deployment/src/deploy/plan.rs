@@ -42,6 +42,8 @@ pub struct WorkerDeployment {
     pub main: PathBuf,
     /// The compatibility date.
     pub compatibility_date: String,
+    /// Optional processor time limit in milliseconds.
+    pub cpu_ms: Option<u32>,
 }
 
 /// One binding of the Worker.
@@ -153,6 +155,8 @@ pub struct ContainerDeployment {
 pub enum ContainerImage {
     /// Build and push the image from this `Dockerfile`.
     Dockerfile(PathBuf),
+    /// Tag and push an existing image from the local Docker Engine.
+    LocalImage(String),
     /// A registry image that a continuous integration (CI) job built.
     Registry {
         /// The image tag.
@@ -169,6 +173,19 @@ pub struct Route {
     pub pattern: String,
     /// The zone, when the route needs one.
     pub zone: Option<String>,
+}
+
+impl Route {
+    /// The public Worker address described by this route pattern.
+    #[must_use]
+    pub fn worker_address(&self) -> String {
+        let address = self.pattern.trim_end_matches('*').trim_end_matches('/');
+        if address.contains("://") {
+            address.to_string()
+        } else {
+            format!("https://{address}")
+        }
+    }
 }
 
 /// One secret of the Worker. It holds a name and a source, never a value.
@@ -275,6 +292,7 @@ impl DeploymentPlan {
                 name: "ewe-sandbox".to_string(),
                 main: PathBuf::from("build/index.js"),
                 compatibility_date: "2026-05-12".to_string(),
+                cpu_ms: None,
             },
             bindings: vec![
                 Binding::DurableObject {

@@ -3986,10 +3986,9 @@ where
     builder = builder.query("expiration", args.expiration.as_deref());
     builder = builder.query("expiration_ttl", args.expiration_ttl.as_deref());
 
-    let (content_type, encoded) = body.encode();
-    builder = builder
-        .header("content-type".to_string(), content_type)
-        .body_bytes(encoded);
+    builder = body
+        .populate(builder)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {
         f(&mut builder);

@@ -1383,8 +1383,8 @@ documents and the live demo at `https://ewe-sandbox-demo.trinoxf.workers.dev`.
 | 06 Cloudflare demo | The six-row matrix is live; #1409 and #1221 record local-runtime limits |
 | 10 host-boundary record writes | The `RecordWriter` and `HostSpawn` seams are on master |
 
-Not implemented: feature 07 (waits on #1223), feature 08 (rename and layering) and feature 09
-(registrar supervision).
+At this checkpoint, features 07, 08, and 09 were open.
+See the later records for implementation and verification.
 
 ## Feature 13: a repeatable proof for the AWS and GCP KMS backends (2026-12-01)
 
@@ -1656,3 +1656,168 @@ The macOS regression for [#1604](https://github.com/ewe-studios/ewe_platform/iss
 The test waits for each process to exit before it starts the next stage.
 One [hosted macOS test](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) passed both the current and legacy key identifier cases.
 It checks the original certificate, existing client trust, wrong key rejection, and rejection of a spent enrollment token.
+
+## Closure inventory for pull request #1617
+
+The earlier #1567 evidence records the checks that ran at that revision.
+Use this inventory for the successor pull request.
+
+### Verified evidence
+
+| Scope | Evidence |
+| --- | --- |
+| Spec 77 installer | The v0.0.8 archives pass on Linux AMD64, Linux Arm64, Apple Silicon, and Windows AMD64. The released executable boots the Linux sample. [Public installer and sample](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) |
+| Spec 77 kernels | The AMD64 named Firecracker kernel boots two guests. The portable export builds both architectures and verifies the Docker copy. The libkrun checks verify its two export targets. [Named boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366) · [Portable export](https://github.com/ewe-studios/ewe_platform/actions/runs/47978377436) · [libkrun export](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776) |
+| Spec 83 keys | The native restart passes on Linux and macOS. The Linux rotation regression accepts the previous and active credentials after restart. [macOS restart](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) · [Linux rotation](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) |
+| Specs 77 and 92 Cloudflare | The isolated Rust preview passes authorization, create, exec, stop, repeat deployment, and cleanup. This is evidence for the control path. The preview uses a separate Worker and container application. [Deploy checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47974556376) · [Live record](../77-foundation-platform-sandbox/progress.md#december-8-2026-cloudflare-control-plane-deployment) |
+| Spec 92 key provider checks | The local Google Cloud and Amazon key management workflows pass at `a47d9c81`. [Google](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168586) · [Amazon](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168678) |
+
+### Open implementation and acceptance gates
+
+| Scope | Remaining check |
+| --- | --- |
+| Spec 77 named kernel and image | Boot the Arm64 Firecracker export on a Linux host with Kernel-based Virtual Machine access. Resolve the libkrun image probe and verify the full image build. Verify the portable guest disk output. [Arm64 runner](https://github.com/ewe-studios/ewe_platform/issues/1636) · [libkrun image probe](https://github.com/ewe-studios/ewe_platform/issues/1624) |
+| Specs 77 and 92 Cloudflare runtime | Resolve the intermittent response framing failure. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker stays in the separate Linux example. [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634) |
+| Spec 92 Feature 06 | Deploy the persistent demo with the manifest-defined local model. Verify two instances, scoped streaming, unauthorized rejection, and survival of the second instance after stop. [Local model issue](https://github.com/ewe-studios/ewe_platform/issues/1276) |
+| Specs 83 and 92 operational proofs | Keep the deployed agent model path, two-service Cloud Run smoke, and version 2 registrar lifecycle separate from the local key and migration proofs. |
+| Spec 92 Feature 16 | The approved two-agent portable-disk walkthrough needs a full acceptance run. The kernel exports and earlier two-guest boot are inputs to that run. |
+| Spec 92 Feature 15 | The dependency resolver and workspace entropy audits remain open. [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447) · [Entropy audit](https://github.com/ewe-studios/ewe_platform/issues/453) |
+
+The successor sandbox run at `a47d9c81` passes its Cloudflare harness and downloaded Firecracker example.
+Its native suite passes 408 tests and fails the command boundary check on the deployment boot deadline.
+The exact native fix passes the boundary and deployment tests.
+The current pull request checks remain the delivery gate.
+[Hosted boundary check](https://github.com/ewe-studios/ewe_platform/actions/runs/47984530301)
+[Sandbox run](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168619) · [Command boundary issue](https://github.com/ewe-studios/ewe_platform/issues/1638) · [Current checks](https://github.com/ewe-studios/ewe_platform/pull/1617/checks)
+
+The vendored Firecracker proposal remains under review.
+[Proposal issue](https://github.com/ewe-studios/ewe_platform/issues/1598)
+
+
+## Feature 17 public release guide
+
+The [Agent Sandbox guide](https://ewe-studios.github.io/agent-sandbox/) is public.
+GitHub Pages builds commit `c86bb90f6127f55035afbe70cb428cf0ab67339e`.
+The public page and stylesheet match the checked files.
+The release, installer, pinned sample script, and linked guide return HTTP 200.
+A fresh Apple Silicon install verifies the published archive checksum and executable signature.
+The installed binary reports the released command help.
+The [four-host run](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) passes every installer check.
+Its Linux job boots a guest and prints `Hello from a Firecracker guest.`.
+The site lists the developer preview commands separately.
+
+## 2026-12-08 Container model preview preparation
+
+The demo Worker builds for WebAssembly (wasm).
+The guest service checks compile for the Linux AMD64 static slave.
+The Docker build checks the pinned model bytes with Secure Hash Algorithm 256 (SHA-256).
+Two manifest tests pass on macOS and Linux.
+The first Linux run builds the two guest programs and the image.
+Its help check exits with status 2.
+[First Linux package run](https://github.com/ewe-studios/ewe_platform/actions/runs/47990311627).
+
+The Linux guest streams a real model reply in a container with a 256 MiB memory limit.
+The guest rejects a wrong credential and a call outside the manifest.
+[Linux guest runtime run](https://github.com/ewe-studios/ewe_platform/actions/runs/47992915759/job/147229210854).
+
+The first Cloudflare preview serves the page. Its first model container exits during startup.
+The test removes that Worker and its container application.
+The next preview uses a plain record for the startup environment.
+Two containers start. The global Worker task stalls before it calls the selected container.
+The request-scoped call reaches the guest, which returns Hypertext Transfer Protocol (HTTP) 503.
+A protected diagnostic confirms that the agent exits when the container reports one processor.
+The diagnostic stops its sandbox and removes the preview Worker and container application.
+[Startup issue](https://github.com/ewe-studios/ewe_platform/issues/1644) · [Worker request issue](https://github.com/ewe-studios/ewe_platform/issues/1646) · [Processor issue](https://github.com/ewe-studios/ewe_platform/issues/1650) · [Linux package check](https://github.com/ewe-studios/ewe_platform/actions/runs/48003136481).
+
+The default executor starts with one available processor.
+The initial fractional-processor Linux run loads the model but loses the first chat response.
+The diagnostic shows that the agent stays active. The kernel records no memory-limit failures.
+The revised relay waits for the response headers according to the guest manifest.
+The Linux test streams the expected answer at one sixteenth of a processor and 256 MiB.
+It also checks the private credential, the allowed routes, and stream completion.
+The integrated Worker builds.
+[Constrained Linux proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48005845973) · [Worker build](https://github.com/ewe-studios/ewe_platform/actions/runs/48005943257).
+
+Cloudflare preview Worker version `b60c696f-474f-4003-8b54-24f84b3dce71` passes the full container model check.
+Sandbox `bdfed5577707` streams "The capital city of France is Paris." across eight text events.
+The named tab selects sandbox `be8f5dac2c5b` and returns a streamed reply from that sandbox.
+The model routes reject public command and file requests.
+The stopped sandbox returns HTTP 404. The other sandbox still streams a reply.
+The test removes the preview Worker and its container application. The preview URL returns HTTP 404.
+The deployed image has SHA-256 `4e152b1c3df5632645e0d1954c994dcbbf1973f53b3df546ef1856373f97f0ee`.
+The verified product is commit `a22bab6ff60f9e71c5d3d8540b97d39e2d3a4305`.
+
+The shared demo runs Worker version `4901d682-185e-45a4-babf-1a4236a29b4a` with the same image digest.
+Sandbox `0fd8ce196e3c` streams the Paris reply in eight events through the shared demo.
+The check stops that sandbox and confirms its identifier is absent from the shared list.
+The existing OpenRouter secret remains present. The shared Worker remains deployed.
+[Shared demo](https://ewe-sandbox-demo.trinoxf.workers.dev) · [Integration pull request](https://github.com/ewe-studios/ewe_platform/pull/1617).
+
+## Feature 09 registrar supervision
+
+The installer and registrar read manifest version 2 in JavaScript Object Notation (JSON) and Tom's Obvious Minimal Language (TOML).
+Both preserve version 1 JSON support.
+The registrar starts and checks declared services and restarts them when liveness fails.
+It stops services in reverse order and reaps their children.
+The original Linux package check passes all ten supervisor tests.
+It includes a real child that ignores the initial stop signal.
+[Original registrar proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47835684906/job/146693932352).
+
+The combined branch passes the Linux registrar and installer suites with and without Docker support.
+It also passes the shared manifest tests, formatting, and Clippy with warnings treated as errors.
+The supervisor tests cover startup, readiness, liveness restart, and reverse-order shutdown.
+The Linux host test checks the bounded log and reaps a real process that ignores termination.
+[Integration package proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48018919266/job/147314807793).
+
+## Feature 07 two agent services on Google Cloud Run
+
+The Cloud Run example deploys two private services from one native application image.
+Each service has its own model name, application token, agent instance, and stream.
+The manifest enables HTTP/2 behind the authenticated ingress.
+The application uses the shared authentication interceptor.
+The mise deploy, test, and destroy tasks resolve to the scripts used in the proof.
+The default native listener and its mutual Transport Layer Security mode remain available.
+
+The Linux check compiles all Agent Remote Procedure Call targets in the model-only feature set.
+Four manifest tests pass, including loopback startup and the ingress authentication cases.
+The two-container fixture rejects unauthenticated ingress and missing or incorrect service credentials.
+Amber and indigo return distinct streamed responses, and the fixture removes its temporary resources.
+[Linux manifest and container checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48114791028).
+
+The live proof uses the billed Key Management Service project `ewestudiosnigeria` in `us-central1`.
+The owner approved enabling the Cloud Run API, which stays enabled.
+The first deployment confirmed private ingress and authenticated agent creation.
+OpenRouter rejected the native client's duplicate HTTP Host value.
+The two services, three secrets, image repository, and two proof service accounts are absent.
+The correction preserves a single authority on initial and replayed requests.
+The Linux check verifies both native wire cases and builds the static AMD64 package.
+Package SHA-256 is `3793c81dc7e6d40818bd6420fe31e07ca021ec19f787900bc7edcb2adc7ed59e`.
+[Authority regression and package](https://github.com/ewe-studios/ewe_platform/actions/runs/48119530093).
+
+The corrected package streams `OpenRouter serves amber.` and `OpenRouter serves indigo.` with Mistral Small 3.2.
+Cloud Run rejects unauthenticated ingress, and each service rejects missing or incorrect application credentials.
+The client creates and destroys its agent instance on each service.
+
+| Service | Historical address |
+| --- | --- |
+| Amber | `https://ewe-demo-proof-848cae9720-amber-yvorswp5da-uc.a.run.app` |
+| Indigo | `https://ewe-demo-proof-848cae9720-indigo-yvorswp5da-uc.a.run.app` |
+
+Both addresses return HTTP 404 after teardown.
+The Google Cloud inventory confirms removal of the two services, three secrets, and the dedicated image repository.
+The two temporary service accounts are also absent.
+The integration candidate is `0cc37f8cd43371b913511d67dc0ed3fcbbd78669`.
+[Integrated candidate check](https://github.com/ewe-studios/ewe_platform/actions/runs/48123372014).
+
+On macOS, both packages pass their all-target checks and the four manifest tests pass.
+The wire fixtures pass their serial rerun and two default reruns.
+One default run can stall after the reconnect test fails.
+[macOS fixture follow-up](https://github.com/ewe-studios/ewe_platform/issues/1684).
+## Sandbox package lint checks
+
+The patch addresses the five source lint diagnostics from pull request #1617 at `df0b7ff05`.
+Verification remains pending for the seven named Linux lint profiles and the related kernel, installer, network, and libkrun tests.
+The testing feature now enables control. The test run with default features off remains pending.
+[Testing feature fix](https://github.com/ewe-studios/ewe_platform/issues/1696).
+The separate feature combination check remains open after the Linux runner ends it with signal 9.
+[Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Source lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination follow-up](https://github.com/ewe-studios/ewe_platform/issues/1561).

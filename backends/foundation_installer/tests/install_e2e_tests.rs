@@ -156,8 +156,7 @@ fn is_root() -> bool {
     std::process::Command::new("id")
         .arg("-u")
         .output()
-        .map(|output| String::from_utf8_lossy(&output.stdout).trim() == "0")
-        .unwrap_or(false)
+        .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).trim() == "0")
 }
 
 #[cfg(target_os = "linux")]
@@ -165,11 +164,10 @@ fn systemd_is_up() -> bool {
     std::process::Command::new("systemctl")
         .arg("is-system-running")
         .output()
-        .map(|output| {
-            let state = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            state == "running" || state == "degraded"
+        .is_ok_and(|output| {
+            let state = String::from_utf8_lossy(&output.stdout);
+            matches!(state.trim(), "running" | "degraded")
         })
-        .unwrap_or(false)
 }
 
 #[cfg(target_os = "linux")]

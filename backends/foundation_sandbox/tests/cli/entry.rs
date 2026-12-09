@@ -118,7 +118,7 @@ fn help_describes_the_installer() {
     let output = invoke(UNIFIED, &["install", "--help"]);
     assert!(output.status.success(), "{output:?}");
     let help = String::from_utf8_lossy(&output.stdout);
-    for flag in ["--check", "--driver", "--demo", "--connect"] {
+    for flag in ["--check", "--driver", "--build-tools", "--connect"] {
         assert!(help.contains(flag), "{help}");
     }
 }
@@ -131,4 +131,115 @@ fn install_returns_the_registered_task_failure() {
     let error = String::from_utf8_lossy(&output.stderr);
     assert!(error.contains("sandbox:install"), "{error}");
     assert!(error.contains("the connect address must be"), "{error}");
+}
+
+#[test]
+fn create_target_help_lists_execution_targets_and_connection_options() {
+    let help = invoke(UNIFIED, &["create", "--help"]);
+    assert!(help.status.success(), "{help:?}");
+    let text = String::from_utf8_lossy(&help.stdout);
+    for target in ["firecracker", "libkrun", "docker", "nested", "cloudflare"] {
+        assert!(
+            text.lines()
+                .any(|line| line.split_whitespace().next() == Some(target)),
+            "{text}"
+        );
+    }
+
+    let help = invoke(UNIFIED, &["create", "cloudflare", "container", "--help"]);
+    assert!(help.status.success(), "{help:?}");
+    let text = String::from_utf8_lossy(&help.stdout);
+    for flag in [
+        "--connect",
+        "--token-file",
+        "--image",
+        "--kernel",
+        "--network",
+    ] {
+        assert!(text.contains(flag), "{text}");
+    }
+    let unsupported = invoke(UNIFIED, &["create", "cloudflare", "do-only"]);
+    assert_eq!(unsupported.status.code(), Some(2), "{unsupported:?}");
+}
+
+#[test]
+fn create_target_and_driver_are_checked_before_connection() {
+    let rejected = invoke(
+        UNIFIED,
+        &[
+            "create",
+            "docker",
+            "--driver",
+            "firecracker",
+            "--connect",
+            "not-an-address",
+            "--image",
+            "alpine",
+        ],
+    );
+    assert_eq!(rejected.status.code(), Some(64), "{rejected:?}");
+    let error = String::from_utf8_lossy(&rejected.stderr);
+    assert!(
+        error.contains("target driver docker conflicts with requested driver firecracker"),
+        "{error}"
+    );
+
+    for form in [
+        vec!["create", "docker", "--driver", "docker"],
+        vec!["create", "--driver", "docker"],
+        vec!["create"],
+        vec!["create", "cloudflare", "container"],
+        vec!["create", "nested", "--parent", "0123456789ab"],
+    ] {
+        let mut args = form;
+        args.extend(["--connect", "not-an-address", "--image", "alpine"]);
+        let output = invoke(UNIFIED, &args);
+        assert_eq!(output.status.code(), Some(64), "{output:?}");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            error.contains("the connect address must be"),
+            "{args:?}: {error}"
+        );
+    }
+}
+
+#[test]
+fn create_nested_requires_a_parent() {
+    let missing = invoke(
+        UNIFIED,
+        &[
+            "create",
+            "nested",
+            "--connect",
+            "not-an-address",
+            "--rootfs",
+            "/guest.ext4",
+        ],
+    );
+    assert_eq!(missing.status.code(), Some(64), "{missing:?}");
+    let error = String::from_utf8_lossy(&missing.stderr);
+    assert!(
+        error.contains("parent is set exactly when driver is `nested`"),
+        "{error}"
+    );
+
+    let extra = invoke(
+        UNIFIED,
+        &[
+            "create",
+            "firecracker",
+            "--parent",
+            "0123456789ab",
+            "--connect",
+            "not-an-address",
+            "--rootfs",
+            "/guest.ext4",
+        ],
+    );
+    assert_eq!(extra.status.code(), Some(64), "{extra:?}");
+    let error = String::from_utf8_lossy(&extra.stderr);
+    assert!(
+        error.contains("parent is set exactly when driver is `nested`"),
+        "{error}"
+    );
 }

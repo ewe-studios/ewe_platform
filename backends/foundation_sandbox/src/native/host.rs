@@ -62,6 +62,87 @@ use crate::shared::spec::GuestArch;
 #[cfg(unix)]
 use crate::shared::BoxFuture;
 
+/// Build a control plane from the configured native host and driver order.
+///
+/// # Errors
+/// Returns a missing host or record store error.
+#[cfg(feature = "control")]
+pub fn local_manager(
+    ctx: &Ctx,
+    order: Option<Vec<DriverId>>,
+) -> SandboxResult<Arc<crate::shared::control::SandboxManager>> {
+    #[cfg(all(unix, feature = "images"))]
+    use crate::native::images::ImageStore;
+    use crate::native::record::FileRecordStore;
+    use crate::shared::control::SandboxManager;
+    use crate::shared::driver::SandboxDriver;
+
+    let host = SandboxHost::from_ctx(ctx)?;
+    let order = order.unwrap_or_else(|| host.config.driver_order.clone());
+    #[allow(
+        unused_mut,
+        reason = "a build with no compiled driver leaves the list untouched"
+    )]
+    let mut drivers: Vec<Arc<dyn SandboxDriver>> = Vec::new();
+    for id in order {
+        match id {
+            DriverId::Firecracker => {
+                #[cfg(all(feature = "firecracker", target_os = "linux"))]
+                {
+                    use crate::native::firecracker::{
+                        driver::FirecrackerDriver, GuestNetworkConfig,
+                    };
+
+                    let mut driver = FirecrackerDriver::new();
+                    if host.config.firecracker_net_path.is_some() {
+                        driver = driver.with_network(
+                            GuestNetworkConfig::default().with_public_tcp_egress(true),
+                        );
+                    }
+                    drivers.push(Arc::new(driver));
+                }
+            }
+            DriverId::Libkrun => {
+                #[cfg(all(feature = "libkrun", any(target_os = "linux", target_os = "macos")))]
+                drivers.push(Arc::new(
+                    crate::native::libkrun::driver::LibkrunDriver::new(),
+                ));
+            }
+            DriverId::Docker => {
+                #[cfg(feature = "docker")]
+                drivers.push(Arc::new(crate::native::docker::driver::DockerDriver::new()));
+            }
+            // A nested child and the Cloudflare drivers are not part of a
+            // native local host.
+            DriverId::Host
+            | DriverId::None
+            | DriverId::Nested
+            | DriverId::CloudflareContainer
+            | DriverId::CloudflareDo => {}
+        }
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(driver) = ctx.get::<crate::native::host_slave::HostSlaveDriver>() {
+        drivers.push(driver);
+    }
+    let store = FileRecordStore::new(Arc::clone(&host.fs), host.config.state_dir.clone())?;
+    // The nested driver serves a child sandbox in a parent container
+    // (feature 11). It is in every local control plane; the automatic driver
+    // choice never picks it, because a child names it.
+    let manager = SandboxManager::with_nested_driver(
+        ctx.clone(),
+        drivers,
+        host.connector.clone(),
+        Arc::new(store),
+        crate::shared::control::ManagerConfig::default(),
+    );
+    // A local `run --image` needs the image store to resolve the reference
+    // (feature 13, section 6.5).
+    #[cfg(all(unix, feature = "images"))]
+    let manager = manager.with_image_resolver(Arc::new(ImageStore::new(ctx.clone(), host.clone())));
+    Ok(Arc::new(manager))
+}
+
 /// The host file system behind [`HostFs`].
 ///
 /// The value holds no state, so a clone is free.
@@ -423,8 +504,12 @@ fn reflink(from: &Path, to: &Path) -> bool {
     {
         use std::os::fd::AsRawFd as _;
 
-        // The FICLONE request number of `linux/fs.h`.
-        const FICLONE: libc::c_ulong = 0x4004_9409;
+        // C libraries use different types for the request in `linux/fs.h`.
+        #[cfg(target_env = "musl")]
+        type IoctlRequest = libc::c_int;
+        #[cfg(not(target_env = "musl"))]
+        type IoctlRequest = libc::c_ulong;
+        const FICLONE: IoctlRequest = 0x4004_9409;
         let Ok(source) = File::open(from) else {
             return false;
         };
@@ -436,16 +521,9 @@ fn reflink(from: &Path, to: &Path) -> bool {
         else {
             return false;
         };
-        // The `ioctl` request type is not the same on every C library: glibc
-        // takes `c_ulong` and musl takes `c_int`. The FICLONE number fits in
-        // 32 bits, so the narrow form is exact.
-        #[cfg(target_env = "musl")]
-        let request = FICLONE as libc::c_int;
-        #[cfg(not(target_env = "musl"))]
-        let request = FICLONE;
         // SAFETY: both descriptors are open, and FICLONE takes the source
         // descriptor as its argument.
-        unsafe { libc::ioctl(target.as_raw_fd(), request, source.as_raw_fd()) == 0 }
+        unsafe { libc::ioctl(target.as_raw_fd(), FICLONE, source.as_raw_fd()) == 0 }
     }
     #[cfg(target_os = "macos")]
     {

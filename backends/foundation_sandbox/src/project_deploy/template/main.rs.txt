@@ -1,0 +1,6 @@
+#[path = "tasks/deploy.rs"]
+mod deploy;
+
+fn main() -> std::process::ExitCode {
+    foundation_sandbox::project_deploy::tasks::run_native_tasks(deploy::task_set())
+}

@@ -115,6 +115,11 @@ fn image_ready(image: &str) -> bool {
 fn skip_without_images(images: &[&str]) -> bool {
     for image in images {
         if !image_ready(image) {
+            assert_ne!(
+                std::env::var("EWE_SANDBOX_E2E_REQUIRED").as_deref(),
+                Ok("1"),
+                "the required Docker image {image} is missing"
+            );
             eprintln!(
                 "skip: the image {image} is not in the local store and a pull is not allowed"
             );
@@ -297,9 +302,20 @@ fn e2e_docker_sidecar() {
     let output = crate::pool::block_on(sandbox.run(Command::new([
         "sh",
         "-c",
-        "wget -q -O- http://127.0.0.1/ | head -c 15",
+        "for attempt in 1 2 3 4 5; do \
+            if wget -T 1 -O /tmp/ewe-nginx-response http://127.0.0.1/; then \
+                head -c 15 /tmp/ewe-nginx-response; exit $?; \
+            fi; \
+            sleep 1; \
+        done; exit 1",
     ])))
-    .expect("the image server answers");
+    .expect("run the image server readiness request");
+    assert_eq!(
+        output.status.exit_code(),
+        Some(0),
+        "the image server did not become ready: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(
         output.stdout.starts_with(b"<!DOCTYPE html>"),
         "the image's own server answers: {:?}",
@@ -320,7 +336,7 @@ fn e2e_docker_sidecar_main_exit() {
     let Some((ctx, host)) = usable_host("sidecar_exit", SlaveMode::Sidecar) else {
         return;
     };
-    if skip_without_images(&[&image()]) {
+    if skip_without_images(&[&sidecar_image()]) {
         return;
     }
     let manager = manager(
@@ -331,20 +347,28 @@ fn e2e_docker_sidecar_main_exit() {
         DropPolicy::KillAll,
     );
     let guard = KillOnDrop::new();
-    // The default command of this image exits at once with no input.
-    let sandbox = crate::pool::block_on(manager.create(e2e_spec(&image(), default_network())))
-        .expect("the sidecar sandbox starts");
+    let sandbox =
+        crate::pool::block_on(manager.create(e2e_spec(&sidecar_image(), default_network())))
+            .expect("the sidecar sandbox starts");
     guard.track(&sandbox);
     let id = sandbox.id().clone();
-    std::thread::sleep(Duration::from_secs(2));
-    // The watcher marks the sandbox Failed, removes the container, then marks
-    // it Stopped and removes the record.
-    let gone = crate::pool::block_on(manager.get(id.clone())).is_err();
-    assert!(gone, "the sandbox is stopped after the main process exits");
+    let name = container_name(&id);
+    let client = DockerClient::connect_with_defaults().expect("connect to Docker");
+    crate::pool::block_on(client.kill_container(&name, Some("TERM")))
+        .expect("signal the main process after the sandbox is ready");
+
+    // The watcher removes the container and the sandbox record.
+    for _ in 0..50 {
+        if crate::pool::block_on(manager.get(id.clone())).is_err() && !container_exists(&name) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
     assert!(
-        !container_exists(&container_name(&id)),
-        "the container is removed"
+        crate::pool::block_on(manager.get(id)).is_err(),
+        "the sandbox is stopped after the main process exits"
     );
+    assert!(!container_exists(&name), "the container is removed");
 }
 
 #[test]

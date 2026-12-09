@@ -20,15 +20,9 @@ foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # extra codecs. The old `auth` back edge that closed a cycle here is gone
 # (issue #1107, spec 92 feature 05).
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", default-features = false }
-# The runtime of the generated messages, and the Google well-known types those
-# messages name (for example `google.protobuf.Timestamp`).
+# The generated API types shared with the deployment provider.
+foundation_gcp_kms_types = { workspace = true }
 buffa = { workspace = true }
-buffa-types = { workspace = true }
-
-[build-dependencies]
-# Message generation from the vendored Cloud KMS protos. `buffa-build` runs
-# `protoc` (`PROTOC` environment variable first, else `PATH`).
-buffa-build = { workspace = true }
 
 [dev-dependencies]
 # A host context and an environment for the envelope sealer, and the test
@@ -38,8 +32,6 @@ foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The GCP KMS test-resource deployment (spec 92 feature 13).
 foundation_deployment_gcp = { workspace = true }
 tempfile = { workspace = true }
-# The proto manifest test recomputes the sha256 of every vendored file.
-sha2 = { workspace = true }
 
 [lints]
 workspace = true

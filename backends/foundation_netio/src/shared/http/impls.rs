@@ -3579,6 +3579,7 @@ static NO_SPLIT_HEADERS: &[SimpleHeader] = &[
     SimpleHeader::ETAG,
     SimpleHeader::SERVER,
     SimpleHeader::LAST_MODIFIED,
+    SimpleHeader::WWW_AUTHENTICATE,
 ];
 
 #[derive(Clone)]
@@ -4722,8 +4723,8 @@ where
 
                 // if no transfer encoding and content length provided then we wont fail but
                 // read the body till EOF
-                if !headers.contains_key(&SimpleHeader::TRANSFER_ENCODING)
-                    && !headers.contains_key(&SimpleHeader::CONTENT_LENGTH)
+                if !body_headers.contains_key(&SimpleHeader::TRANSFER_ENCODING)
+                    && !body_headers.contains_key(&SimpleHeader::CONTENT_LENGTH)
                 {
                     tracing::trace!(
                         "Response has neither content length nor transfer_encoding: {:?}",
@@ -4738,10 +4739,11 @@ where
                 }
 
                 // if its a chunked body then send and move state to chunked body state
-                if let Some(transfer_encodings) = headers.get(&SimpleHeader::TRANSFER_ENCODING) {
+                if let Some(transfer_encodings) = body_headers.get(&SimpleHeader::TRANSFER_ENCODING)
+                {
                     tracing::trace!("Transfer Encoding value: {:?}", &transfer_encodings);
 
-                    let content_length_header = headers.get(&SimpleHeader::CONTENT_LENGTH);
+                    let content_length_header = body_headers.get(&SimpleHeader::CONTENT_LENGTH);
 
                     if content_length_header.is_some() {
                         return Some(Err(
@@ -4794,7 +4796,8 @@ where
                 // Since it does not have a TRANSFER_ENCODING header then it
                 // must have a CONTENT_LENGTH
                 // header.
-                if let Some(content_size_headers) = headers.get(&SimpleHeader::CONTENT_LENGTH) {
+                if let Some(content_size_headers) = body_headers.get(&SimpleHeader::CONTENT_LENGTH)
+                {
                     tracing::trace!("Response content length: {:?}", &content_size_headers);
 
                     if content_size_headers.is_empty() {

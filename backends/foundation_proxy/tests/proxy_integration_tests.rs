@@ -442,9 +442,8 @@ fn test_health_ejects_and_readmits_backend() {
     backend.shutdown().ok();
 
     // Poll the runtime state until unhealthy.
-    let svc = proxy
-        .state()
-        .router()
+    let router = proxy.state().router();
+    let svc = router
         .services()
         .iter()
         .find(|s| s.config().name == "app")

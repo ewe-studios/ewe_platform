@@ -626,6 +626,7 @@ pub fn entry(
         },
         proxy,
         probes,
+        services: Vec::new(),
     }
 }
 

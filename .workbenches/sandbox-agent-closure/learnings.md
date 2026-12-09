@@ -47,3 +47,9 @@ The detached flush guard used a separate write path.
 A caller cancelled before detach could still get a stored outcome after the leader dropped.
 The baseline retained three outcomes when two live callers remained.
 The guard now checks the live tickets before it stores a detach error.
+
+The Google Cloud key service separates destruction scheduling from permanent deletion.
+A scheduled version cannot encrypt or decrypt.
+The provider verifies the destruction state of each owned version.
+The test ring and key metadata remain in the project.
+[Key version states](https://docs.cloud.google.com/kms/docs/key-states)

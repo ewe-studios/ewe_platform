@@ -182,7 +182,7 @@ sandbox = ["dep:foundation_sandbox"]
 dst = ["dep:foundation_ai", "foundation_ai/testing-mock", "dep:foundation_db"]
 # The agent-rpc Cloudflare deployment plan: `agent_rpc_plan` over the spec 77
 # `DeploymentPlan` (spec 83 feature 06, T6). The deployers are native only.
-deployment = ["dep:foundation_deployment_cloudflare"]
+deployment = ["dep:foundation_deployment_cloudflare", "model"]
 # The loom model check of the turn shutdown wake handshake (issue #1473).
 # Test only: it builds `core::turn` over loom's sync types.
 loom = ["dep:loom"]
@@ -374,3 +374,12 @@ path = "tests/browser_rules_tests.rs"
 
 [lints]
 workspace = true
+
+[[example]]
+name = "agent_demo_client"
+required-features = ["multi"]
+
+[[example]]
+name = "cloud-run-client"
+path = "examples/cloud_run_client.rs"
+required-features = ["multi"]

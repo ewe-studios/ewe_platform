@@ -1,16 +1,11 @@
-//! The manifest: the spec 78 JSON contract as this crate reads it.
+//! The shared manifest contract and the installer-specific field checks.
 //!
-//! The installer and the registrar parse the manifest independently, each with
-//! its own Rust types. The JSON format is the only contract. This module owns
-//! the installer's copy of the types and every rule of spec 78 section 6.
-//!
-//! `proxy` and `probes` stay `serde_json::Value` on purpose: the installer does
-//! not own their meaning, so it must not reject a change that only the
-//! registrar understands.
+//! The registrar owns the meaning of legacy proxy and probe fields.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use foundation_infracore::manifest::{self, ManifestError, ManifestFormat};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
@@ -18,7 +13,7 @@ use serde_json::{Map, Value};
 use crate::error::{FieldError, InstallError};
 
 /// The manifest version that this build reads.
-pub const SUPPORTED_MANIFEST_VERSION: u32 = 1;
+pub use foundation_infracore::manifest::MANIFEST_VERSION as SUPPORTED_MANIFEST_VERSION;
 
 /// The source kind names of the contract.
 pub const SOURCE_KINDS: &[&str] = &[
@@ -43,7 +38,7 @@ const MAX_PROGRAM_CHARS: usize = 128;
 /// [`Installer::run`](crate::installer::Installer::run).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Manifest {
-    /// The format version. This build reads version 1.
+    /// The contract version.
     pub manifest_version: u32,
     /// The entries, in install order.
     pub entries: Vec<Entry>,
@@ -66,6 +61,9 @@ pub struct Entry {
     /// Kept, not read. The registrar (spec 82 feature 01) owns its meaning.
     #[serde(default)]
     pub probes: Option<Value>,
+    /// The declared processes that the registrar supervises.
+    #[serde(default)]
+    pub services: Vec<manifest::ServiceSpec>,
 }
 
 /// A checked entry name: `[a-z0-9-]{1,63}`, no leading or trailing `-`.
@@ -387,48 +385,29 @@ impl Manifest {
     /// than 1, [`InstallError::UnknownKind`] for an unknown `kind`, and
     /// [`InstallError::Parse`] with the JSON path of any field fault.
     pub fn parse(text: &str) -> Result<Self, InstallError> {
-        let value: Value = serde_json::from_str(text).map_err(|err| {
-            InstallError::Parse(vec![FieldError::new(
-                "/",
-                format!("the manifest is not valid JSON: {err}"),
-            )])
-        })?;
-        Self::from_value(value)
+        Self::parse_with_format(text, ManifestFormat::Json)
     }
 
-    /// Read, parse and validate a manifest file.
-    ///
-    /// The file is small, so it is read whole, but never more than
-    /// `max_bytes` (rule 4 allows a small file whose contents are needed).
+    /// Parse one manifest in the selected format.
     ///
     /// # Errors
+    /// Returns a field error or an unsupported version.
+    pub fn parse_with_format(text: &str, format: ManifestFormat) -> Result<Self, InstallError> {
+        Self::from_value(manifest::parse(text, format).map_err(manifest_error)?)
+    }
+
+    /// Read and validate a bounded JSON or TOML manifest.
     ///
-    /// Returns [`InstallError::ManifestIo`] when the file cannot be read,
-    /// [`InstallError::ManifestTooLarge`] when it is over the limit, and the
-    /// errors of [`Manifest::parse`].
+    /// # Errors
+    /// Returns the path, limit, version or invalid field on failure.
     pub fn parse_file(path: &std::path::Path, max_bytes: u64) -> Result<Self, InstallError> {
-        let metadata = std::fs::metadata(path).map_err(|err| InstallError::ManifestIo {
-            path: path.display().to_string(),
-            reason: err.to_string(),
-        })?;
-        if metadata.len() > max_bytes {
-            return Err(InstallError::ManifestTooLarge {
-                size: metadata.len(),
-                max: max_bytes,
-            });
-        }
-        let text = std::fs::read_to_string(path).map_err(|err| InstallError::ManifestIo {
-            path: path.display().to_string(),
-            reason: err.to_string(),
-        })?;
-        Self::parse(&text)
+        Self::from_value(manifest::read(path, max_bytes).map_err(manifest_error)?)
     }
 
     fn from_value(value: Value) -> Result<Self, InstallError> {
         let object = value
             .as_object()
             .ok_or_else(|| parse_fault("/", "the manifest is not a JSON object"))?;
-        check_version(object)?;
         validate_shape(object)?;
         validate_names(object)?;
         validate_kinds(object)?;
@@ -449,32 +428,18 @@ fn parse_fault(path: impl Into<String>, message: impl Into<String>) -> InstallEr
     InstallError::Parse(vec![FieldError::new(path, message)])
 }
 
-fn check_version(object: &Map<String, Value>) -> Result<(), InstallError> {
-    match object.get("manifest_version") {
-        None => Err(parse_fault(
-            "/manifest_version",
-            "required field is missing",
-        )),
-        Some(Value::Number(number)) => {
-            let found = number
-                .as_u64()
-                .and_then(|value| u32::try_from(value).ok())
-                .ok_or_else(|| {
-                    parse_fault(
-                        "/manifest_version",
-                        "expected a non-negative 32-bit integer",
-                    )
-                })?;
-            if found == SUPPORTED_MANIFEST_VERSION {
-                Ok(())
-            } else {
-                Err(InstallError::UnsupportedManifestVersion {
-                    found,
-                    supported: SUPPORTED_MANIFEST_VERSION,
-                })
-            }
-        }
-        Some(_) => Err(parse_fault("/manifest_version", "expected an integer")),
+fn manifest_error(error: ManifestError) -> InstallError {
+    match error {
+        ManifestError::Io { path, error } => InstallError::ManifestIo {
+            path: path.display().to_string(),
+            reason: error.to_string(),
+        },
+        ManifestError::TooLarge { size, max, .. } => InstallError::ManifestTooLarge { size, max },
+        ManifestError::Version { found } => InstallError::UnsupportedManifestVersion {
+            found,
+            supported: SUPPORTED_MANIFEST_VERSION,
+        },
+        ManifestError::Field { path, reason } => parse_fault(path, reason),
     }
 }
 

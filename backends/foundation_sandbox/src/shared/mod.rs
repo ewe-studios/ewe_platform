@@ -23,6 +23,7 @@ pub mod platform;
 pub mod rpc;
 pub mod sequence;
 pub mod serde_helpers;
+pub mod services;
 pub mod spec;
 pub mod unpack;
 pub mod user;
@@ -30,6 +31,9 @@ pub mod user;
 /// The Cloudflare part of the platform. Feature 07 fills this module.
 #[cfg(feature = "cloudflare")]
 pub mod cloudflare;
+
+/// The root image selector of the default Cloudflare sandbox control plane.
+pub const CLOUDFLARE_SANDBOX_IMAGE: &str = "sandbox";
 
 use std::pin::Pin;
 

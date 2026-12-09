@@ -578,7 +578,7 @@ impl DoControlPlane {
         manager.set_slave_probe(Arc::clone(&probe) as Arc<dyn crate::shared::control::SlaveProbe>);
 
         let provider: Arc<dyn SandboxProvider> = manager.clone();
-        let sandbox_service = Arc::new(ControlService::new(provider, limits.clone()));
+        let sandbox_service = Arc::new(ControlService::new(Arc::clone(&provider), limits.clone()));
         let control: Arc<dyn ContainerControl> = Arc::new(
             CloudflareContainerControl::new(
                 host.clone(),
@@ -612,7 +612,8 @@ impl DoControlPlane {
         )));
         let container_service = Arc::new(
             ContainerControlService::new(ctx.clone(), control, limits.clone(), calls)
-                .with_host_spawn(host.host_spawn.clone()),
+                .with_host_spawn(host.host_spawn.clone())
+                .with_guest_route(id.clone(), provider, Arc::clone(&host.config)),
         );
         let mut router = foundation_connectrpc::Router::new();
         register_sandbox_service(&mut router, sandbox_service);

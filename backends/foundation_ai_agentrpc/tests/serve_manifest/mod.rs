@@ -171,3 +171,65 @@ proptest! {
         prop_assert_eq!(actual, expected);
     }
 }
+
+#[valtron_test(threads = 8)]
+async fn ingress_host_requires_its_own_bearer_on_http2() {
+    use foundation_connectrpc::{Code, H2Transport};
+    use foundation_netio::shared::http::SimpleHeader;
+
+    let dir = tempfile::tempdir().expect("state directory");
+    let ctx = context();
+    let mut input = manifest(dir.path());
+    input["token_policy"] = json!("ingress_bearer");
+    input["ingress_token_secret"] = json!("APP_TOKEN");
+    let model_key_only = |name: &str| (name == "TEST_KEY").then(|| "provider-key".into());
+    let invalid: ServeManifest = serde_json::from_value(input.clone()).expect("manifest");
+    assert!(invalid.host_config(&model_key_only, &ctx).is_err());
+
+    let manifest: ServeManifest = serde_json::from_value(input).expect("manifest");
+    let config = manifest
+        .host_config(
+            &|name| match name {
+                "APP_TOKEN" => Some("test-service-token".into()),
+                _ => model_key_only(name),
+            },
+            &ctx,
+        )
+        .expect("the ingress policy resolves its token");
+    let server = NativeHost::start(config, ctx.clone())
+        .await
+        .expect("the ingress service starts");
+    assert!(server.bootstrap_addr().is_none());
+    assert!(server.base_url().starts_with("https://"));
+    let private = format!("http://{}", server.local_addr());
+    for token in [
+        None,
+        Some("other-service-token"),
+        Some("test-service-token"),
+    ] {
+        let mut options = ClientOptions::new().with_connect();
+        if let Some(token) = token {
+            options = options.with_header(SimpleHeader::AUTHORIZATION, format!("Bearer {token}"));
+        }
+        let client = pb::agent_service::AgentServiceClient::new(
+            Arc::new(H2Transport::new()),
+            &private,
+            options,
+        )
+        .expect("HTTP/2 client");
+        let result = client
+            .get_capabilities(
+                RpcCtx::client(ctx.clone()).with_deadline(Duration::from_secs(20)),
+                Request::new(pb::GetCapabilitiesRequest::default()),
+            )
+            .await;
+        if token == Some("test-service-token") {
+            let reply = result.expect("the matching token succeeds");
+            assert_eq!(reply.msg.models[0].name, "catalog-model");
+        } else {
+            let error = result.expect_err("the unauthorized request fails");
+            assert_eq!(error.current_context().code(), Code::Unauthenticated);
+        }
+    }
+    server.graceful_shutdown().expect("clean shutdown");
+}

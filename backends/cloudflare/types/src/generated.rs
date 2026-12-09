@@ -5874,7 +5874,7 @@ pub struct IdObject {
     pub id: Option<String>,
 }
 
-/// A shape 12 generated types share.
+/// A shape 13 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct IdObject2 {
     /// `id` property.

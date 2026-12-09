@@ -72,7 +72,10 @@ fn run_dispatches_explicit_remote_addresses_to_the_connector() {
         "true",
     ])
     .expect("the arguments parse");
-    assert_eq!(run(foundation_context::Ctx::host(), cli), 64);
+    assert_eq!(
+        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
+        64
+    );
 }
 
 #[test]
@@ -84,7 +87,10 @@ fn run_dispatches_without_a_remote_address_to_the_local_manager() {
         .expect("the arguments parse");
     // This context has no sandbox host. The local manager must report that
     // error instead of a missing remote address.
-    assert_eq!(run(foundation_context::Ctx::host(), cli), 125);
+    assert_eq!(
+        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
+        125
+    );
 }
 
 #[test]
@@ -176,7 +182,7 @@ fn listen_and_connect_forms() {
 fn tcp_serve_without_a_token_is_usage() {
     let cli = SandboxCli::try_parse_from(["agent_sandbox", "serve", "--listen", "tcp:127.0.0.1:0"])
         .expect("the serve command parses");
-    let code = run(foundation_context::Ctx::host(), cli);
+    let code = crate::pool::block_on(run(foundation_context::Ctx::host(), cli));
     assert_eq!(code, 64);
 }
 
@@ -197,7 +203,7 @@ fn empty_token_file_is_usage() {
         path.to_str().expect("the path is text"),
     ])
     .expect("the serve command parses");
-    let code = run(foundation_context::Ctx::host(), cli);
+    let code = crate::pool::block_on(run(foundation_context::Ctx::host(), cli));
     let _ = std::fs::remove_file(&path);
     assert_eq!(code, 64);
 }
@@ -466,7 +472,10 @@ fn cli_image_command_exit_codes() {
     // A source that no image source parses is a usage error.
     let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "import", "nonsense"])
         .expect("the import command parses");
-    assert_eq!(run(foundation_context::Ctx::host(), cli), 64);
+    assert_eq!(
+        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
+        64
+    );
 
     // `image list` over an empty cache prints nothing and exits with 0.
     crate::pool::pool();
@@ -486,7 +495,7 @@ fn cli_image_command_exit_codes() {
     ctx.store(SandboxHost::native(config));
     let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "list"])
         .expect("the list command parses");
-    assert_eq!(run(ctx, cli), 0);
+    assert_eq!(crate::pool::block_on(run(ctx, cli)), 0);
     let _ = std::fs::remove_dir_all(&directory);
 }
 
@@ -515,7 +524,10 @@ fn cli_image_build_flow() {
         directory.to_str().expect("the directory path is text"),
     ])
     .expect("the command parses");
-    assert_eq!(run(foundation_context::Ctx::host(), cli), 125);
+    assert_eq!(
+        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
+        125
+    );
 
     // A missing file exits with 125.
     let cli = SandboxCli::try_parse_from([
@@ -527,7 +539,10 @@ fn cli_image_build_flow() {
         directory.to_str().expect("the directory path is text"),
     ])
     .expect("the command parses");
-    assert_eq!(run(foundation_context::Ctx::host(), cli), 125);
+    assert_eq!(
+        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
+        125
+    );
     let _ = std::fs::remove_dir_all(&directory);
 }
 

@@ -118,10 +118,14 @@ fn driver_unavailable() {
     let (ctx, _clock) = support::ctx(4);
     let slave = Arc::new(ScriptedSlave::new());
     let sim = Arc::new(SimDriver::unusable(DriverId::Firecracker, "no kvm"));
+    let fallback = Arc::new(SimDriver::new(DriverId::Docker));
     let store = Arc::new(foundation_sandbox::shared::control::MemoryRecordStore::new());
     let manager = support::manager(
         ctx,
-        vec![Arc::clone(&sim) as Arc<dyn SandboxDriver>],
+        vec![
+            Arc::clone(&sim) as Arc<dyn SandboxDriver>,
+            Arc::clone(&fallback) as Arc<dyn SandboxDriver>,
+        ],
         slave,
         ManagerConfig::default(),
         store,
@@ -137,6 +141,7 @@ fn driver_unavailable() {
         other => panic!("the error is not DriverUnavailable: {other:?}"),
     }
     assert_eq!(sim.launch_calls(), 0);
+    assert_eq!(fallback.launch_calls(), 0);
 }
 
 #[test]
@@ -602,4 +607,37 @@ fn default_spec_uses_directory_root() {
         foundation_sandbox::shared::spec::RootFs::Directory(ref path)
             if path == &PathBuf::from("/tmp/root")
     ));
+}
+
+#[test]
+fn typed_create_target_rejects_conflicts_and_requires_nested_parent() {
+    let mut request = spec();
+    request.driver = Some(DriverId::Docker);
+    let conflict = request
+        .select_creation_target(Some(DriverId::Firecracker))
+        .expect_err("the explicit drivers disagree");
+    assert!(
+        matches!(conflict.current_context(), SandboxError::InvalidSpec { field, .. } if field == "driver")
+    );
+    assert_eq!(request.driver, Some(DriverId::Docker));
+
+    request.driver = None;
+    assert!(request
+        .select_creation_target(Some(DriverId::Nested))
+        .is_err());
+    request.parent = Some(
+        "0123456789ab"
+            .parse()
+            .expect("the parent identifier is valid"),
+    );
+    request
+        .select_creation_target(Some(DriverId::Nested))
+        .expect("the child has a parent");
+    assert_eq!(request.driver, Some(DriverId::Nested));
+
+    let mut cloudflare = spec();
+    cloudflare
+        .select_creation_target(Some(DriverId::CloudflareContainer))
+        .expect("the request selects a container");
+    assert_eq!(cloudflare.driver, Some(DriverId::CloudflareContainer));
 }

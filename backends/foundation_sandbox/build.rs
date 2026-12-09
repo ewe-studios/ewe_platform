@@ -45,8 +45,10 @@ fn firecracker_pin(name: &str) -> &'static str {
         .lines()
         .filter_map(|line| line.split_once('='))
         .find(|(key, _)| key.trim() == name)
-        .map(|(_, value)| value.trim().trim_matches('"'))
-        .unwrap_or_else(|| panic!("missing Firecracker release value: {name}"))
+        .map_or_else(
+            || panic!("missing Firecracker release value: {name}"),
+            |(_, value)| value.trim().trim_matches('"'),
+        )
 }
 
 fn configure_firecracker_release() {
@@ -54,7 +56,7 @@ fn configure_firecracker_release() {
     let minimum = firecracker_pin("min_firecracker_version");
     println!("cargo:rustc-env=FOUNDATION_SANDBOX_MIN_FIRECRACKER_VERSION={minimum}");
 
-    #[cfg(feature = "installer")]
+    #[cfg(feature = "installer-runtime")]
     for key in [
         "firecracker_version",
         "firecracker_x86_64_sha256",

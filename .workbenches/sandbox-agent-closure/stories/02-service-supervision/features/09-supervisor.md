@@ -57,3 +57,16 @@ Use the serving command from feature 08 for the model service.
 Keep model configuration in the model service.
 The local container demonstration also needs transport from the Worker to the service.
 [Container model host requirements](https://github.com/ewe-studios/ewe_platform/issues/1276)
+
+## Manifest adapters
+
+The shared infrastructure crate reads the file and checks the contract version.
+It checks service declarations once for both formats.
+The installer and registrar keep their existing checks for their own manifest fields.
+A default lookup tries `manifest.toml` and falls back to `manifest.json` when it is absent.
+
+## Local supervisor entry
+
+Run `ewe-registrar supervise --manifest /etc/ewe/manifest.toml`.
+Add `--entry` to select a service entry when the file declares more than one.
+The supervisor emits one JSON report when a service state changes.

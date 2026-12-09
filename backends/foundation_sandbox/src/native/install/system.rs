@@ -142,12 +142,12 @@ pub(super) async fn linux_dependencies(
     host: &SandboxHost,
     stage: &Path,
     tools: &SystemTools,
-    demo: bool,
+    build_tools: bool,
     check: bool,
 ) -> InstallResult {
     // These tools are installed from the distribution's signed package index.
     let mut required = vec![("mkfs.ext4", "e2fsprogs", "e2fsprogs")];
-    if demo {
+    if build_tools {
         required.extend([
             ("debugfs", "e2fsprogs", "e2fsprogs"),
             ("debootstrap", "debootstrap", "debootstrap"),
@@ -176,13 +176,13 @@ pub(super) async fn linux_dependencies(
             packages.insert(if apt { deb } else { rpm });
         }
     }
-    if demo && !apt {
+    if build_tools && !apt {
         return Err(failure(
             "the example requires an Ubuntu host with its archive keyring",
         ));
     }
     // No command represents these development headers or the Ubuntu keyring.
-    if demo {
+    if build_tools {
         for name in [
             "libelf-dev",
             "libssl-dev",

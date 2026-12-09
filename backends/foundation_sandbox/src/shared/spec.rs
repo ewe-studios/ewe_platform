@@ -184,7 +184,77 @@ pub struct SandboxSpec {
     pub ttl: Option<Duration>,
 }
 
+pub(crate) const HOST_SLAVE_NAME_LABEL: &str = "ewe.host-slave-name";
+
 impl SandboxSpec {
+    /// A request to launch a named process on the local Linux host.
+    #[must_use]
+    pub fn named_host(name: crate::shared::ids::SlaveName) -> Self {
+        let mut spec = Self::new(RootFs::Directory("/".into()));
+        spec.driver = Some(crate::shared::ids::DriverId::Host);
+        spec.workdir = "/".to_string();
+        spec.network = NetworkMode::Host;
+        spec.dns.clear();
+        spec.labels
+            .insert(HOST_SLAVE_NAME_LABEL.to_string(), name.into());
+        spec
+    }
+
+    /// Validated name for a host slave request or record.
+    ///
+    /// # Errors
+    /// Rejects a missing or invalid name.
+    pub fn host_slave_name(&self) -> SandboxResult<crate::shared::ids::SlaveName> {
+        self.labels
+            .get(HOST_SLAVE_NAME_LABEL)
+            .ok_or_else(|| SandboxError::InvalidSpec {
+                field: "name".to_string(),
+                reason: "the host driver requires a name".to_string(),
+            })?
+            .parse()
+            .map_err(Into::into)
+    }
+
+    /// Selects the exact driver for this request.
+    ///
+    /// A missing target keeps the driver that the caller already selected.
+    /// A request with no driver uses the control plane's configured order.
+    ///
+    /// # Errors
+    /// Returns an invalid specification error for conflicting drivers or
+    /// a parent that is missing or given for the wrong driver.
+    pub fn select_creation_target(
+        &mut self,
+        target: Option<crate::shared::ids::DriverId>,
+    ) -> SandboxResult<()> {
+        if let (Some(target), Some(requested)) = (target, self.driver) {
+            if target != requested {
+                return Err(SandboxError::InvalidSpec {
+                    field: "driver".to_string(),
+                    reason: format!(
+                        "target driver {target} conflicts with requested driver {requested}"
+                    ),
+                }
+                .into());
+            }
+        }
+        let driver = target.or(self.driver);
+        self.validate_parent(driver)?;
+        self.driver = driver;
+        Ok(())
+    }
+
+    fn validate_parent(&self, driver: Option<crate::shared::ids::DriverId>) -> SandboxResult<()> {
+        let nested = driver == Some(crate::shared::ids::DriverId::Nested);
+        if self.parent.is_some() != nested {
+            return Err(invalid(
+                "parent",
+                "parent is set exactly when driver is `nested`",
+            ));
+        }
+        Ok(())
+    }
+
     /// A spec with `rootfs` and every other field at its default.
     #[must_use]
     pub fn new(rootfs: RootFs) -> Self {
@@ -242,14 +312,7 @@ impl SandboxSpec {
             return Err(invalid("memory_mib", "memory_mib must be at least 64"));
         }
 
-        // A child has a parent, and only a child has one (feature 11).
-        let nested = self.driver == Some(crate::shared::ids::DriverId::Nested);
-        if self.parent.is_some() != nested {
-            return Err(invalid(
-                "parent",
-                "parent is set exactly when driver is `nested`",
-            ));
-        }
+        self.validate_parent(self.driver)?;
 
         // An empty workdir means the default (issue #1031); a value that the
         // caller gives must be absolute and must not leave the root.
@@ -317,6 +380,27 @@ impl SandboxSpec {
             return Err(SandboxError::UnsupportedNetwork.into());
         }
 
+        self.validate_published_ports()?;
+
+        if !self.mounts.is_empty() && !caps.host_mounts {
+            return Err(SandboxError::UnsupportedMount.into());
+        }
+
+        if !self.limits.all_positive() {
+            return Err(invalid("limits", "every limit must be more than zero"));
+        }
+        if self.limits.chunk_bytes > self.limits.max_message_bytes / 2 {
+            return Err(invalid(
+                "limits",
+                "chunk_bytes must be at most half of max_message_bytes",
+            ));
+        }
+
+        Ok(())
+    }
+
+    /// Checks which addresses this sandbox can publish on the host.
+    fn validate_published_ports(&self) -> SandboxResult<()> {
         if !self.published_tcp.is_empty()
             && (self.network != NetworkMode::Host
                 || self.driver != Some(crate::shared::ids::DriverId::Firecracker))
@@ -339,21 +423,6 @@ impl SandboxSpec {
                 ));
             }
         }
-
-        if !self.mounts.is_empty() && !caps.host_mounts {
-            return Err(SandboxError::UnsupportedMount.into());
-        }
-
-        if !self.limits.all_positive() {
-            return Err(invalid("limits", "every limit must be more than zero"));
-        }
-        if self.limits.chunk_bytes > self.limits.max_message_bytes / 2 {
-            return Err(invalid(
-                "limits",
-                "chunk_bytes must be at most half of max_message_bytes",
-            ));
-        }
-
         Ok(())
     }
 

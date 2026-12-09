@@ -1,0 +1,11 @@
+[tasks.deploy]
+description = "Build the image and deploy both Cloud Run services"
+run = "./deploy.sh deploy"
+
+[tasks.test]
+description = "Check authentication and stream a turn from each service"
+run = "./deploy.sh test"
+
+[tasks.destroy]
+description = "Remove this deployment's services, secrets, and image"
+run = "./deploy.sh destroy"

@@ -25,11 +25,21 @@ pub mod firecracker_network;
 #[cfg(feature = "docker")]
 pub mod docker;
 
+/// Provision a Cloudflare sandbox control plane.
+#[cfg(feature = "deploy-cloudflare")]
+pub mod deploy;
+
+#[cfg(any(feature = "artifacts", all(unix, feature = "control")))]
+mod publication;
+
 /// The real host file system behind `HostFs`.
 pub mod host;
 
+/// Select the local operator facilities supported by the host.
+pub mod operator;
+
 /// The tools for a local or remote execution host.
-#[cfg(feature = "installer")]
+#[cfg(feature = "installer-runtime")]
 pub mod install;
 
 /// The sandbox image store (feature 12). It starts `mkfs.ext4` and reads and
@@ -71,3 +81,10 @@ pub mod serve;
 /// another target.
 #[cfg(all(target_os = "linux", feature = "slave"))]
 pub mod slave;
+
+#[cfg(any(feature = "control", all(target_os = "linux", feature = "slave")))]
+mod rpc_auth;
+
+/// The named Linux host slave driver.
+#[cfg(all(target_os = "linux", feature = "control"))]
+pub mod host_slave;

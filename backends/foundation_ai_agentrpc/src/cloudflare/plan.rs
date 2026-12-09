@@ -239,6 +239,7 @@ pub fn agent_rpc_plan(config: &AgentRpcConfig) -> AgentRpcResult<DeploymentPlan>
             name: config.worker_name.clone(),
             main: config.worker_main.clone(),
             compatibility_date: config.compatibility_date.clone(),
+            cpu_ms: None,
         },
         bindings,
         migrations: vec![DoMigration {

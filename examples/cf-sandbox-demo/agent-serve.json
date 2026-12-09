@@ -1,0 +1,11 @@
+{
+  "bind": "127.0.0.1:7443",
+  "state_dir": "/tmp/ewe-agent-rpc",
+  "token_policy": "loopback_plaintext",
+  "model": {
+    "kind": "gguf",
+    "name": "smollm2-135m-instruct",
+    "path": "/opt/ewe/model.gguf",
+    "device": "cpu"
+  }
+}
