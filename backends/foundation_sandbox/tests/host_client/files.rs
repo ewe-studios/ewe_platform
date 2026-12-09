@@ -33,6 +33,16 @@ fn a_new_file_registry_reopens_the_saved_route() {
         let ctx = Ctx::host();
         let directory = TestDirectory::new(&ctx);
         let route = super::route("darktower", "000000000001");
+        let old_root = directory.0.join(".config/ewe-sandbox");
+        std::fs::create_dir_all(&old_root).expect("create the existing registry root");
+        let files = NativeFs::new(&old_root).expect("open the existing registry directory");
+        let limits = SandboxLimits::default();
+        let credentials = FileHostCredentials::new(files.clone(), &limits);
+        let token = Secret::new("saved-host-credential");
+        let reference = credentials
+            .store(&ctx, &token)
+            .await
+            .expect("save the host credential");
         let host = RegisteredHost {
             registration: HostRegistration {
                 name: route.host.clone(),
@@ -40,12 +50,11 @@ fn a_new_file_registry_reopens_the_saved_route() {
                     address: "tower.example.net".to_string(),
                     port: 51_820,
                 },
-                credential: "tower-device".to_string(),
+                credential: reference,
             },
             identity: route.identity.clone(),
         };
 
-        let files = NativeFs::new(&directory.0).expect("open the test registry directory");
         let registry = FileHostRegistry::new(&ctx, files);
         registry
             .insert_host(host.clone())
@@ -57,8 +66,19 @@ fn a_new_file_registry_reopens_the_saved_route() {
             .expect("save route");
         drop(registry);
 
-        let files = NativeFs::new(&directory.0).expect("reopen the test registry directory");
-        let registry = FileHostRegistry::new(&ctx, files);
+        let paths = foundation_sandbox::native::host::SandboxPaths::discover(|name| match name {
+            "HOME" | "USERPROFILE" => Some(directory.0.display().to_string()),
+            _ => None,
+        });
+        assert_eq!(paths.registry, old_root);
+        assert!(!paths.root.exists(), "no extra registry or credential copy");
+        let files = NativeFs::new(&paths.registry).expect("reopen the existing registry");
+        let registry = FileHostRegistry::new(&ctx, files.clone());
+        let saved = FileHostCredentials::new(files, &limits)
+            .read(&host.registration.credential)
+            .await
+            .expect("read the saved host credential");
+        assert_eq!(saved.expose(), token.expose());
         let records = registry.routes(&route.name).await.expect("read routes");
         assert_eq!(registry.host(&route.host).await.expect("read host"), host);
         assert_eq!(records, vec![route]);

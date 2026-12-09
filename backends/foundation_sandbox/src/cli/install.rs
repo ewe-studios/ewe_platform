@@ -14,6 +14,8 @@ pub enum InstallDriver {
     /// Libkrun on Apple silicon or Linux.
     #[value(alias = "libkrun")]
     Krun,
+    /// Docker on a host with a running Docker daemon.
+    Docker,
 }
 
 /// Install and check the tools on the execution host.
@@ -82,6 +84,7 @@ fn prepare_request(
             driver: args.driver.map(|driver| match driver {
                 InstallDriver::Firecracker => NativeDriver::Firecracker,
                 InstallDriver::Krun => NativeDriver::Krun,
+                InstallDriver::Docker => NativeDriver::Docker,
             }),
             check: args.check,
             build_tools: args.build_tools,

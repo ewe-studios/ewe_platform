@@ -76,6 +76,29 @@ impl SandboxHost {
             .map(|host| (*host).clone())
             .ok_or_else(|| SandboxError::HostNotConfigured.into())
     }
+    /// Use a private short directory if the state path cannot hold a Unix socket.
+    /// Durable state remains under the configured state directory.
+    ///
+    /// # Errors
+    /// Returns a file system error if the short directory is unavailable.
+    pub fn run_root(&self) -> SandboxResult<PathBuf> {
+        self.run_root_for(Path::new("000000000000/slave.sock"))
+    }
+
+    /// Select a run root that supports this relative socket path.
+    ///
+    /// # Errors
+    /// Returns a file system error if the short directory is unavailable.
+    pub fn run_root_for(&self, socket: &Path) -> SandboxResult<PathBuf> {
+        let root = &self.config.state_dir;
+        #[cfg(not(unix))]
+        let _ = socket;
+        #[cfg(unix)]
+        if crate::shared::ids::check_socket_path(&root.join(socket)).is_err() {
+            return self.fs.short_run_directory(root);
+        }
+        Ok(root.clone())
+    }
 }
 
 /// Turns a slave endpoint into an RPC transport.
@@ -96,7 +119,7 @@ pub trait SlaveConnector: Send + Sync + 'static {
 /// The host paths and the driver order of the native control plane.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostConfig {
-    /// The directory for run files. Keep it short: a socket path has a limit.
+    /// The directory for durable state and run files.
     pub state_dir: PathBuf,
     /// The directory for downloaded and built files.
     pub cache_dir: PathBuf,
@@ -277,6 +300,16 @@ pub trait HostFs: Send + Sync + 'static {
     /// # Errors
     /// [`SandboxError::Io`] when the directory cannot be created.
     fn create_dir_all(&self, path: &Path, mode: u32) -> SandboxResult<()>;
+
+    /// Open a private directory for Unix sockets that need shorter paths.
+    ///
+    /// # Errors
+    /// Returns an error if the file system has no private short path.
+    #[cfg(unix)]
+    fn short_run_directory(&self, state: &Path) -> SandboxResult<PathBuf> {
+        crate::shared::ids::check_socket_path(&state.join("000000000000/slave.sock"))?;
+        Ok(state.to_path_buf())
+    }
 
     /// Make a staged program executable by its owner.
     ///

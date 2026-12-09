@@ -688,12 +688,13 @@ fn sweep_removes_dead() {
     let _guard = serial();
     let (ctx, _clock, _timer) = sim_ctx(22, Duration::from_millis(1));
     let fs = seeded_fs();
-    fs.insert_dir("/state/dead");
-    fs.insert_file("/state/dead/pid", b"999999");
+    fs.insert_dir("/state/000000000001");
+    fs.insert_file("/state/000000000001/vmm.log", b"");
+    fs.insert_file("/state/000000000001/pid", b"999999");
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
     sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
-    assert!(!fs.has_dir(std::path::Path::new("/state/dead")));
+    assert!(!fs.has_dir(std::path::Path::new("/state/000000000001")));
 }
 
 #[test]
@@ -701,7 +702,8 @@ fn sweep_keeps_live() {
     let _guard = serial();
     let (ctx, _clock, _timer) = sim_ctx(23, Duration::from_millis(1));
     let fs = seeded_fs();
-    fs.insert_dir("/state/live");
+    fs.insert_dir("/state/000000000002");
+    fs.insert_file("/state/000000000002/vmm.log", b"");
     let spawner = FakeProcessSpawner::new();
     let child = spawner
         .spawn(ProcessSpec {
@@ -709,17 +711,20 @@ fn sweep_keeps_live() {
             args: vec!["60".to_string()],
             env: Vec::new(),
             cwd: PathBuf::from("/state"),
-            stdout: PathBuf::from("/state/live/out"),
-            stderr: PathBuf::from("/state/live/err"),
+            stdout: PathBuf::from("/state/000000000002/out"),
+            stderr: PathBuf::from("/state/000000000002/err"),
             kill_with_parent: true,
             extra_fds: Vec::new(),
         })
         .expect("the child starts");
-    fs.insert_file("/state/live/pid", child.pid().to_string().as_bytes());
+    fs.insert_file(
+        "/state/000000000002/pid",
+        child.pid().to_string().as_bytes(),
+    );
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
     sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
     assert!(
-        fs.has_dir(std::path::Path::new("/state/live")),
+        fs.has_dir(std::path::Path::new("/state/000000000002")),
         "a live process keeps its directory"
     );
 }
@@ -729,15 +734,34 @@ fn sweep_removes_old_without_pid() {
     let _guard = serial();
     let (ctx, _clock, _timer) = sim_ctx(24, Duration::from_millis(1));
     let fs = seeded_fs();
-    fs.insert_dir("/state/old");
+    fs.insert_dir("/state/000000000003");
+    fs.insert_file("/state/000000000003/vmm.log", b"");
     fs.set_modified(
-        "/state/old",
+        "/state/000000000003",
         foundation_context::Clock::wall_now(ctx.clock().as_ref()) - Duration::from_secs(60),
     );
+    for directory in [
+        "/state/records",
+        "/state/sandbox-enrollment",
+        "/state/000000000004",
+    ] {
+        fs.insert_dir(directory);
+        fs.set_modified(
+            directory,
+            foundation_context::Clock::wall_now(ctx.clock().as_ref()) - Duration::from_secs(60),
+        );
+    }
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
     sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
-    assert!(!fs.has_dir(std::path::Path::new("/state/old")));
+    assert!(!fs.has_dir(std::path::Path::new("/state/000000000003")));
+    for directory in [
+        "/state/records",
+        "/state/sandbox-enrollment",
+        "/state/000000000004",
+    ] {
+        assert!(fs.has_dir(std::path::Path::new(directory)));
+    }
 }
 
 #[test]

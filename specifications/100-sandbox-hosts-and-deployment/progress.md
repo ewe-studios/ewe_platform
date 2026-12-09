@@ -201,3 +201,17 @@ A fresh server certificate passes strict OpenSSL verification from the Mac.
 The protected operation returns HTTP 401 without a client certificate.
 The managed service restarts with its earlier valid certificate. Its enrolled client reconnects.
 The separate Mac enrollment run and the tunnel route checks remain open.
+
+## Default storage and the Docker runtime
+
+The Linux release-form operator installs its embedded guest below `$HOME/config/ewe_sandbox`.
+The operator starts Docker in clean homes with short and long paths.
+The client verifies `clean-home-docker` followed by one line feed and confirms Docker removes both containers.
+Neither home uses sandbox path overrides. The existing Dark Tower services stay active.
+
+The focused Linux suite passes 52 tests.
+A saved registry reopens its original host, route, and credential without copying data.
+The Mac upgrade check remains pending.
+
+The repository download script retrieves the published v0.0.8 package and sets the Bash path for both shell modes.
+The official v0.0.8 script installs `agent_sandbox` and leaves the shell profile unchanged.

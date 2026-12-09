@@ -523,7 +523,7 @@ impl SandboxDriver for LibkrunDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.config.state_dir.join(id.as_str());
+            let run_dir = host.run_root()?.join(id.as_str());
             if host.fs.exists(&run_dir) {
                 host.fs.remove_dir_all(&run_dir)?;
             }
@@ -707,7 +707,7 @@ fn prepare_plan(
         host.config.slave_path.as_deref(),
         "agent_sandbox guest",
     )?;
-    let run_dir = host.config.state_dir.join(id.as_str());
+    let run_dir = host.run_root()?.join(id.as_str());
     let boot_root = run_dir.join("root");
 
     let prepared = (|| -> SandboxResult<(KrunRunnerConfig, Vec<GuestMount>)> {
@@ -1357,7 +1357,7 @@ fn probe_dir(ctx: &Ctx, host: &SandboxHost) -> Option<PathBuf> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.config.state_dir.join(format!("probe-{suffix}"));
+    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
     host.fs.create_dir_all(&dir, 0o700).ok()?;
     Some(dir)
 }

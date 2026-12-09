@@ -375,27 +375,16 @@ impl SandboxDriver for DockerDriver {
                 message: daemon_message,
             });
             let host = SandboxHost::from_ctx(&ctx);
+            let arch = daemon_arch(
+                info.as_ref()
+                    .ok()
+                    .and_then(|info| info.architecture.as_deref()),
+            );
             let (slave_ok, slave_message) = match host.as_ref() {
-                Ok(host) => {
-                    let present = host
-                        .config
-                        .slave_path
-                        .as_ref()
-                        .is_some_and(|path| host.fs.exists(path));
-                    (
-                        present,
-                        host.config.slave_path.as_ref().map_or_else(
-                            || "no slave program configured".to_string(),
-                            |path| {
-                                if present {
-                                    format!("the slave is at {}", path.display())
-                                } else {
-                                    format!("no slave at {}", path.display())
-                                }
-                            },
-                        ),
-                    )
-                }
+                Ok(host) => match resolve_slave(host, arch) {
+                    Ok(path) => (true, format!("the slave is at {}", path.display())),
+                    Err(error) => (false, error.to_string()),
+                },
                 Err(error) => (false, error.to_string()),
             };
             checks.push(HostCheck {
@@ -753,7 +742,10 @@ async fn prepare(
         Err(error) => return fail(state, error).await,
     };
     let run_dir = if state.config.link == DockerLink::Unix {
-        let dir = host.config.state_dir.join(id.as_str());
+        let dir = match host.run_root() {
+            Ok(root) => root.join(id.as_str()),
+            Err(error) => return fail(state, error).await,
+        };
         if let Err(error) = host.fs.create_dir_all(&dir, 0o700) {
             return fail(state, error).await;
         }
@@ -1192,7 +1184,7 @@ fn endpoint_of(
 /// The run directory of one sandbox.
 fn run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<PathBuf> {
     let host = SandboxHost::from_ctx(ctx)?;
-    Ok(host.config.state_dir.join(id.as_str()))
+    Ok(host.run_root()?.join(id.as_str()))
 }
 
 /// Removes the run directory of one sandbox, when it exists.
@@ -1200,7 +1192,7 @@ fn remove_run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<()> {
     let Ok(host) = SandboxHost::from_ctx(ctx) else {
         return Ok(());
     };
-    let dir = host.config.state_dir.join(id.as_str());
+    let dir = host.run_root()?.join(id.as_str());
     if host.fs.exists(&dir) {
         host.fs.remove_dir_all(&dir)?;
     }
@@ -1250,21 +1242,16 @@ fn daemon_arch(architecture: Option<&str>) -> GuestArch {
 
 /// Resolves the slave program for `arch`.
 fn resolve_slave(host: &SandboxHost, arch: GuestArch) -> SandboxResult<PathBuf> {
-    let configured =
-        host.config
-            .slave_path
-            .as_ref()
-            .ok_or_else(|| SandboxError::BinaryNotFound {
-                name: "agent_sandbox guest".to_string(),
-            })?;
-    if let Some(parent) = configured.parent() {
-        let candidate = parent.join(format!("agent_sandbox-{}", arch.as_str()));
-        if host.fs.exists(&candidate) {
-            return Ok(candidate);
-        }
-    }
-    if host.fs.exists(configured) {
-        return Ok(configured.clone());
+    use crate::shared::host::managed_guest;
+
+    let cache = &host.config.cache_dir;
+    let local_guest = managed_guest(cache, GuestArch::host());
+    let configured = match host.config.slave_path.as_ref() {
+        Some(path) if path != &local_guest => path.clone(),
+        _ => managed_guest(cache, arch),
+    };
+    if host.fs.exists(&configured) {
+        return Ok(configured);
     }
     Err(SandboxError::BinaryNotFound {
         name: configured.display().to_string(),

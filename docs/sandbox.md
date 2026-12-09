@@ -372,34 +372,50 @@ user if the service must run after logout.
 
 #### Enroll with one invitation
 
-The native network listener defaults to mutual Transport Layer Security (mTLS).
-The host creates its keys on first use. The client creates its own private key during enrollment.
+Use a matching operator build with native host enrollment on the Linux server and the client.
+The stable v0.0.8 release uses the [published release guide](https://ewe-studios.github.io/agent-sandbox/release-v0.0.8.html).
 
-On the execution host, start the service with a stable state directory.
+On a fresh installation, `$HOME/config/ewe_sandbox` contains the state, cache, and registry.
+The installer selects the guest for the execution host.
+The native network listener defaults to mutual Transport Layer Security (mTLS).
+Each side uses its own private key.
+
+On the Linux execution host, install the Docker runtime support and start the service.
+Replace the example listen address with the address assigned to the host.
+Use an execution account that can reach Docker Engine.
 
 ```bash
-export EWE_SANDBOX_STATE_DIR="$HOME/.local/state/ewe-sandbox"
-ewe_sandbox serve --listen tcp:192.168.50.24:7070 --driver-order docker
+ewe_sandbox install --driver docker
+ewe_sandbox serve --listen tcp:192.0.2.24:7070 --driver-order docker
 ```
 
-On the Mac, use an authenticated administrative connection to receive the signed invitation.
-Replace `linux-host` with the Secure Shell (SSH) destination for your execution host.
-Use the same host account and state directory as the service.
+Limit firewall access to your client and the selected port.
+For Firecracker, use a Linux host with Kernel-based Virtual Machine (KVM) access.
+Install its runtime with `ewe_sandbox install --driver firecracker`.
+
+On the client, use an authenticated Secure Shell (SSH) connection to the execution account.
+Replace the example SSH destination and HTTPS origin.
 
 ```bash
-ssh linux-host 'EWE_SANDBOX_STATE_DIR="$HOME/.local/state/ewe-sandbox" ewe_sandbox invite --endpoint https://192.168.50.24:7070 --valid-for-seconds 600' |
+ssh -T operator@linux-host.example '"$HOME/.local/bin/ewe_sandbox" invite --endpoint https://192.0.2.24:7070' |
   ewe_sandbox hosts add https linux-host
 ```
 
-The client reads the invitation from standard input.
-It checks the server identity and saves the credentials for future commands.
+When the listen address differs from the client address, set the listener's `--endpoint` to the client HTTPS origin.
+Use that same origin in the invitation.
 The invitation expires after ten minutes and permits one enrollment.
+The client reads it from standard input and saves the credentials for later commands.
+Keep the invitation out of arguments, logs, and messages.
+
+If the execution host has Docker Engine, use it for this named sandbox example.
 
 ```bash
 ewe_sandbox create --host linux-host --name lan-demo --driver docker --image alpine:3.22
 ewe_sandbox exec --host linux-host --name lan-demo -- /bin/hostname
 ewe_sandbox stop --host linux-host --name lan-demo --require-clean
 ```
+
+In a new client terminal, use `ewe_sandbox list --host linux-host` to reconnect with the saved registration.
 
 #### Supply a server certificate and bearer token
 

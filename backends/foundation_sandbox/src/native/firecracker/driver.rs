@@ -541,7 +541,7 @@ impl SandboxDriver for FirecrackerDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.config.state_dir.join(id.as_str());
+            let run_dir = host.run_root()?.join(id.as_str());
             if host.fs.exists(&run_dir) {
                 host.fs.remove_dir_all(&run_dir)?;
             }
@@ -1263,7 +1263,7 @@ async fn prepare_plan(
     } else {
         None
     };
-    let run_dir = host.config.state_dir.join(id.as_str());
+    let run_dir = host.run_root()?.join(id.as_str());
     host.fs.create_dir_all(&run_dir, 0o700)?;
     let prepared = (|| -> SandboxResult<()> {
         check_socket_path(&run_dir.join("v.sock"))?;
@@ -1495,7 +1495,7 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.config.state_dir.join(format!("probe-{suffix}"));
+    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
     host.fs.create_dir_all(&dir, 0o700).ok()?;
     let stdout = dir.join("version.out");
     let stderr = dir.join("version.err");
@@ -1834,8 +1834,8 @@ pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8
     bytes
 }
 
-/// Removes each directory of `state_dir` whose `pid` file names a process that
-/// does not exist, or that has no `pid` file and is older than `boot_timeout`.
+/// Remove stale Firecracker run directories. Each has a sandbox identifier
+/// and a Firecracker log. Keep the directory if its process still runs.
 ///
 /// A control plane that crashes with a record store in memory cannot call
 /// `attach`, so its run directories stay. `agent_sandbox` calls this before it
@@ -1846,8 +1846,15 @@ pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8
 pub fn sweep_stale_run_dirs(ctx: &Ctx, limits: &SandboxLimits) -> SandboxResult<()> {
     let host = SandboxHost::from_ctx(ctx)?;
     let now = ctx.clock().wall_now();
-    let directories = host.fs.read_dir(&host.config.state_dir)?;
+    let directories = host.fs.read_dir(&host.run_root()?)?;
     for directory in directories {
+        let is_sandbox = directory
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .is_some_and(|name| name.parse::<SandboxId>().is_ok());
+        if !is_sandbox || !host.fs.exists(&directory.join("vmm.log")) {
+            continue;
+        }
         let pid_file = directory.join("pid");
         let pid = host
             .fs

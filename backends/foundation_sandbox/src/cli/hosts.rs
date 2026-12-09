@@ -33,13 +33,7 @@ impl HostRegistryRoot {
     /// Reads the explicit override or uses the platform configuration directory.
     #[must_use]
     pub fn discover(env: impl Fn(&str) -> Option<String>) -> Self {
-        let root = env("EWE_SANDBOX_REGISTRY_DIR")
-            .map(PathBuf::from)
-            .or_else(|| env("XDG_CONFIG_HOME").map(|dir| PathBuf::from(dir).join("ewe-sandbox")))
-            .or_else(|| env("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("ewe-sandbox")))
-            .or_else(|| env("HOME").map(|dir| PathBuf::from(dir).join(".config/ewe-sandbox")))
-            .unwrap_or_else(|| PathBuf::from(".config/ewe-sandbox"));
-        Self(root)
+        Self(crate::native::host::SandboxPaths::discover(env).registry)
     }
 }
 
@@ -267,7 +261,8 @@ pub(super) fn host_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
 
 pub(super) fn local_socket(ctx: &Ctx) -> Result<PathBuf, NamedHostError> {
     let host = SandboxHost::from_ctx(ctx)?;
-    Ok(host.config.state_dir.join("control.sock"))
+    let socket = std::path::Path::new("control.sock");
+    Ok(host.run_root_for(socket)?.join(socket))
 }
 
 pub(super) fn client(ctx: &Ctx, limits: &SandboxLimits) -> Result<NamedHostClient, NamedHostError> {

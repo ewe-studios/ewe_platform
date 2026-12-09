@@ -151,3 +151,13 @@ The upgrade keeps an existing valid leaf until it expires. [Certificate issue](h
 An overlong Docker socket path also caused a guest startup timeout.
 The same client and listener complete the Docker lifecycle with a short state path.
 [Docker path issue](https://github.com/ewe-studios/ewe_platform/issues/1706)
+
+## Default storage and Unix socket length
+
+A long state path can exceed the native Unix socket limit even when the state files are valid.
+Keep the durable records under the configured root. Use a private short runtime directory when a socket path needs it.
+The real Linux Docker check confirms that a long home path no longer prevents the guest from starting.
+[Docker socket path issue](https://github.com/ewe-studios/ewe_platform/issues/1706)
+
+The official v0.0.8 installer and the repository installer use different command options and executable names.
+Keep release instructions pinned to the installer that provides those options.

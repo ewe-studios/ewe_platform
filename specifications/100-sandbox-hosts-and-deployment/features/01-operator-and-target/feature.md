@@ -34,3 +34,24 @@ Scenario: Choose Docker on a named host
 ```
 
 [Specification](../../requirements.md)
+
+## Default storage and guest discovery
+
+The owner selects `$HOME/config/ewe_sandbox` as the default sandbox directory.
+The installer and operator use the same path resolver.
+Keep the registry, credentials, durable state, and downloaded tools under that directory by default.
+Keep explicit directory and guest executable overrides available.
+Preserve access to existing host registrations and credentials during upgrade.
+The runtime selects the installed guest for the required architecture.
+
+Given a clean home directory and an installed operator,
+when the user installs the runtime and starts a Docker sandbox,
+then the runtime locates its guest without shell exports or architecture commands.
+
+Given a saved host from an earlier installation,
+when an operator upgrades and selects that host,
+then the client uses the existing identity and credential.
+
+Given an explicit path override,
+when the operator installs or runs a sandbox,
+then it uses the configured path for that resource.
