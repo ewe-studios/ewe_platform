@@ -828,3 +828,8 @@ All 79 image integration tests passed in a single test thread.
 
 A native Virtual File System (VFS) test now selects a filename supported by the platform (#1768).
 All 40 Linux native filesystem tests passed. A physical Mac verified the selected name, read, listing, and link target.
+
+### Native control without a guest driver
+
+Windows slave registration now reads the injected filesystem directly (#1771).
+The Linux control-only profile passes the locked build check and strict crate lint.

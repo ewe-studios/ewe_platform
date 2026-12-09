@@ -631,3 +631,8 @@ The sparse-image test started a second runtime around the shared integration run
 
 The hosted Apple File System (APFS) returned an illegal byte sequence error while creating two test fixtures.
 The Mac uses a non-ASCII Unicode name. Linux still verifies invalid byte preservation.
+
+### Control filesystem helpers need a control build
+
+The Windows build omitted a driver helper needed for slave registration.
+The Unix image store and named slave also use helpers when the build has no guest driver.

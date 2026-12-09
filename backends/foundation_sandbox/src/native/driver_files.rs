@@ -1,6 +1,13 @@
-//! Shared file operations at the native driver boundary.
+//! Shared file operations for native sandbox components.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(
+    feature = "docker",
+    all(target_os = "linux", feature = "control"),
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun"),
+    all(target_os = "linux", feature = "firecracker")
+))]
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use foundation_context::Ctx;
@@ -13,6 +20,12 @@ pub(super) fn files(ctx: &Ctx) -> SandboxResult<Arc<NativeFs>> {
         .ok_or_else(|| SandboxError::HostNotConfigured.into())
 }
 
+#[cfg(any(
+    feature = "docker",
+    all(target_os = "linux", feature = "control"),
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun"),
+    all(target_os = "linux", feature = "firecracker")
+))]
 pub(super) fn file_error(op: &str, error: impl std::fmt::Display) -> SandboxError {
     SandboxError::Io {
         op: op.into(),
@@ -20,6 +33,11 @@ pub(super) fn file_error(op: &str, error: impl std::fmt::Display) -> SandboxErro
     }
 }
 
+#[cfg(any(
+    feature = "docker",
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun"),
+    all(target_os = "linux", feature = "firecracker")
+))]
 pub(super) async fn remove_run_dir_logged(files: &NativeFs, dir: PathBuf) {
     if let Err(error) = files.remove_directory_tree_async(dir).await {
         tracing::warn!(%error, "cannot remove the sandbox run directory");
@@ -77,7 +95,10 @@ pub(super) async fn kvm_is_openable(files: &NativeFs) -> bool {
 }
 
 /// Check access to an operating system device.
-#[cfg(all(target_os = "linux", any(feature = "firecracker", feature = "libkrun")))]
+#[cfg(all(
+    target_os = "linux",
+    any(feature = "firecracker", feature = "libkrun", feature = "installer-runtime")
+))]
 pub(super) async fn device_is_openable(files: &NativeFs, path: &str) -> bool {
     let Ok(device) = files.canonicalize_path_async(PathBuf::from(path)).await else {
         return false;

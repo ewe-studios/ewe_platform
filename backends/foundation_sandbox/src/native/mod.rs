@@ -14,6 +14,7 @@ pub mod artifacts;
 pub mod firecracker;
 
 #[cfg(any(
+    all(unix, feature = "control"),
     feature = "docker",
     all(any(target_os = "linux", target_os = "macos"), feature = "libkrun"),
     all(target_os = "linux", feature = "firecracker")

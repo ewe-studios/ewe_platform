@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use foundation_connectrpc::H1Transport;
 use foundation_context::Ctx;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_netio::HttpClientBuilder;
 
 use crate::shared::control::SandboxRpcClient;
@@ -161,7 +162,9 @@ impl SlaveRegistration {
                 .into())
             }
         };
-        let files = super::driver_files::files(&ctx)?;
+        let files = ctx
+            .get::<NativeFs>()
+            .ok_or(SandboxError::HostNotConfigured)?;
         let token = super::rpc_auth::read_slave_token(
             &files,
             &self.token_file,
