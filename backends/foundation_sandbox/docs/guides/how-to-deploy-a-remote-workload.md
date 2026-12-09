@@ -89,4 +89,9 @@ ewe_sandbox deploy fetch --host f04-tower --name f04-fetch-python /os-release
 ```
 
 Both response bodies matched. The guest stopped and the host list was empty.
+
+A Python project directory passed the managed TLS check on Dark Tower.
+The project sent its `Sandboxfile` and `server.py` from a separate client directory.
+Two `deploy fetch` calls returned the text from the uploaded program.
+The sandbox stopped and the host list was empty.
 The separate Mac run remains open.

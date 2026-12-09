@@ -539,6 +539,10 @@ Inside the guest, an HTTP request returns the expected text. Redeploy preserves 
 Stop leaves an empty host list.
 A managed TLS run uploads the Python guest and fetches `/os-release` twice with `deploy fetch`.
 Both bodies match and show Alpine 3.25.0. Stop leaves an empty host list.
+The stable managed TLS preview also serves the uploaded Python directory.
+Two named fetch requests return the exact program response. Stop leaves an empty list.
+The supported WebAssembly control and Cloudflare build check passes.
+[Optional strict WebAssembly lint](https://github.com/ewe-studios/ewe_platform/issues/1744)
 The separate Mac network run remains open.
 The public Ewe Python base remains open.
 [Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
