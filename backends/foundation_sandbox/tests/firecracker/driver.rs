@@ -1032,3 +1032,20 @@ fn guest_boot_args_keep_kernel_and_init_arguments_in_order() {
         "console=ttyS0 param=\"some -- text\" -- slave --help extra"
     );
 }
+
+#[test]
+fn firecracker_preflight_rejects_a_missing_named_kernel() {
+    let _guard = serial();
+    let (ctx, _, _) = sim_ctx(28, Duration::from_millis(1));
+    let fs = seeded_fs();
+    let processes = FakeProcessSpawner::new();
+    install_host(&ctx, &fs, &processes, Arc::new(NativeConnector));
+    let error = crate::pool::block_on(FirecrackerDriver::new().check_kernel(
+        ctx,
+        Some(KernelSource::Named("missing-build-kernel".into())),
+    ))
+    .expect_err("the kernel variant must exist before launch");
+    assert!(
+        matches!(error.current_context(), SandboxError::BinaryNotFound { name } if name == "missing-build-kernel")
+    );
+}

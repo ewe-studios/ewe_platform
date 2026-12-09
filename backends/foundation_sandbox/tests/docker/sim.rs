@@ -31,7 +31,7 @@ use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::host::{HostConfig, HostFs as _, SandboxHost};
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
-use foundation_sandbox::shared::spec::{HostMount, NetworkMode, RootFs, SandboxSpec};
+use foundation_sandbox::shared::spec::{HostMount, KernelSource, NetworkMode, RootFs, SandboxSpec};
 
 use super::support::{Call, Failure, FakeContainer, FakeDockerApi, Op};
 
@@ -998,4 +998,17 @@ fn docker_container_labels() {
         .1
         .unwrap_or_default()
         .contains("ewe.container.control=true"));
+}
+
+#[test]
+fn docker_rejects_a_named_kernel() {
+    let driver = DockerDriver::new();
+    let error = crate::pool::block_on(driver.check_kernel(
+        Ctx::host(),
+        Some(KernelSource::Named("build-kernel".into())),
+    ))
+    .expect_err("Docker cannot start a custom kernel");
+    assert!(
+        matches!(error.current_context(), SandboxError::InvalidSpec { field, .. } if field == "kernel")
+    );
 }

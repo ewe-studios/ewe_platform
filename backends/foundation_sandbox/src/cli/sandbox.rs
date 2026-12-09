@@ -758,7 +758,7 @@ async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     let root = if local {
         RootSelection::LocalProcess
     } else {
-        args.connect.root_selection(&ctx, false)
+        RootSelection::for_connect(&args.connect, &ctx, false)
     };
     let spec = match build_spec(&ctx, &args.spec, root).await {
         Ok(spec) => spec,
@@ -1113,13 +1113,12 @@ async fn invite_command(ctx: Ctx, args: InviteArgs, limits: SandboxLimits) -> i3
         limits,
         ..Default::default()
     };
-    let validity = foundation_compact::Duration::from_secs(args.valid_for_seconds);
-    match crate::native::enrollment::EnrollmentServer::issue_invite_from_state(
+    match crate::native::enrollment::EnrollmentServer::issue_invite_from_state_for_seconds(
         ctx,
         &host.config.state_dir,
         &args.endpoint,
         config,
-        validity,
+        args.valid_for_seconds,
     )
     .await
     {
@@ -1236,7 +1235,7 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
         _ => match build_spec(
             &ctx,
             &request.spec,
-            request.connect.root_selection(&ctx, request.name.is_some()),
+            RootSelection::for_connect(&request.connect, &ctx, request.name.is_some()),
         )
         .await
         {
@@ -2259,14 +2258,14 @@ enum RootSelection {
     HostDefault,
 }
 
-impl HostConnectArgs {
-    fn root_selection(&self, ctx: &Ctx, named: bool) -> RootSelection {
+impl RootSelection {
+    fn for_connect(connect: &HostConnectArgs, ctx: &Ctx, named: bool) -> Self {
         #[cfg(feature = "deploy-cloudflare-cli")]
-        if self.host.is_some() || (named && self.uses_named_route(ctx)) {
+        if connect.host.is_some() || (named && connect.uses_named_route(ctx)) {
             return RootSelection::HostDefault;
         }
         #[cfg(not(feature = "deploy-cloudflare-cli"))]
-        let _ = (ctx, named);
+        let _ = (connect, ctx, named);
         RootSelection::Direct
     }
 }

@@ -9,9 +9,8 @@ struct Command {
 
 #[test]
 fn install_help_lists_local_and_remote_checks() {
-    let error = match Command::try_parse_from(["install", "--help"]) {
-        Ok(_) => panic!("help must exit before the installer can run"),
-        Err(error) => error,
+    let Err(error) = Command::try_parse_from(["install", "--help"]) else {
+        panic!("help must exit before the installer can run");
     };
     assert_eq!(error.kind(), ErrorKind::DisplayHelp);
     assert!(error
@@ -56,9 +55,8 @@ fn install_rejects_remote_and_local_package_selection() {
         "tcp:localhost:5000",
         "--build-tools",
     ];
-    let error = match Command::try_parse_from(args) {
-        Ok(_) => panic!("the local and remote choices must conflict"),
-        Err(error) => error,
+    let Err(error) = Command::try_parse_from(args) else {
+        panic!("the local and remote choices must conflict");
     };
     assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
 }

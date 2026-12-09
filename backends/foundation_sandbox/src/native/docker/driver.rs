@@ -319,6 +319,24 @@ impl SandboxDriver for DockerDriver {
         ))))
     }
 
+    fn check_kernel(
+        &self,
+        _ctx: Ctx,
+        kernel: Option<crate::shared::spec::KernelSource>,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        use crate::shared::spec::KernelSource;
+        let result = if matches!(kernel, Some(KernelSource::Path(_) | KernelSource::Named(_))) {
+            Err(SandboxError::InvalidSpec {
+                field: "kernel".into(),
+                reason: "Docker uses the kernel of its host".into(),
+            }
+            .into())
+        } else {
+            Ok(())
+        };
+        Box::pin(std::future::ready(result))
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         let config = self.config.clone();
         let api = self.api.clone();

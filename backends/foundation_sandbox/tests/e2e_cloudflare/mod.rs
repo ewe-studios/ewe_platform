@@ -377,16 +377,6 @@ fn wait_for_no_docker_containers(timeout: Duration) -> Vec<String> {
     docker_containers()
 }
 
-/// Every byte of one file stream.
-async fn read_all(handle: &SandboxHandle, path: &str) -> Vec<u8> {
-    let mut stream = handle.read_file(path).await.expect("the file read");
-    let mut data = Vec::new();
-    while let Some(chunk) = stream.next().await {
-        data.extend_from_slice(&chunk.expect("a file chunk"));
-    }
-    data
-}
-
 /// Writes one small file.
 async fn write_file(handle: &SandboxHandle, path: &str, data: &[u8]) {
     let bytes = data.to_vec();

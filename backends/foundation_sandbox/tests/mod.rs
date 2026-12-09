@@ -66,7 +66,7 @@ mod cloudflare;
 
 /// The one skip rule for the local Cloudflare runtime limit (issue #1409).
 /// Both Cloudflare end-to-end suites use it.
-#[cfg(all(not(target_family = "wasm"), feature = "testing"))]
+#[cfg(all(not(target_family = "wasm"), feature = "cloudflare", feature = "testing"))]
 mod cloudflare_limit;
 
 /// The bounded create retry of the Cloudflare end-to-end suites. It retries a
@@ -80,7 +80,8 @@ mod create_retry;
 #[cfg(all(
     not(target_family = "wasm"),
     feature = "control",
-    feature = "cloudflare"
+    feature = "cloudflare",
+    feature = "testing"
 ))]
 mod e2e_cloudflare;
 

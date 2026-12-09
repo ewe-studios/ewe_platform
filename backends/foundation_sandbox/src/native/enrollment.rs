@@ -335,6 +335,27 @@ impl EnrollmentServer {
         sign_invitation(&self.issuer, &self.endpoint, self.subject(), validity)
     }
 
+    /// Issue an invitation for a number of seconds using the saved identity.
+    ///
+    /// # Errors
+    /// Returns an error when the identity, endpoint, or validity is invalid.
+    pub async fn issue_invite_from_state_for_seconds(
+        ctx: Ctx,
+        state_dir: &Path,
+        endpoint: &str,
+        config: EnrollmentConfig,
+        seconds: u64,
+    ) -> Result<SignedSecret, EnrollmentError> {
+        Self::issue_invite_from_state(
+            ctx,
+            state_dir,
+            endpoint,
+            config,
+            Duration::from_secs(seconds),
+        )
+        .await
+    }
+
     /// Load the saved identity and issue an invitation without opening its trust database.
     ///
     /// # Errors

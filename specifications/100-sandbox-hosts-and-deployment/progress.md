@@ -269,3 +269,17 @@ A Linux test rejects a missing or incorrect catalog and verifies that a draft su
 
 The hosted package matrix and Arm64 runtime proof remain open.
 The staged artifact proof does not publish the release.
+
+
+## Post-merge sandbox checks
+
+The exact master baseline fails all seven Linux Clippy profiles and the source-boundary test.
+The initial repair passes all seven strict Clippy profiles and four Linux test profiles.
+The two WebAssembly checks that needed a registry download pass on retry.
+The hosted Windows and macOS package checks remain open.
+
+A focused Linux suite checks the new kernel preflight and the unpack lifecycle.
+The unpack test passes ten repeats with explicit input shutdown.
+The earlier input pipe stalls in one of five isolated repeats.
+[Unpack input shutdown](https://github.com/ewe-studios/ewe_platform/issues/1711)
+[Kernel selection preflight](https://github.com/ewe-studios/ewe_platform/issues/1713)

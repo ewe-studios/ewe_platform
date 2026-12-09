@@ -432,6 +432,9 @@ fn connector_preamble_bad_reply() {
 
 #[test]
 fn discover_order() {
+    use foundation_sandbox::native::host::SandboxPaths;
+    use foundation_sandbox::shared::{host::managed_guest, spec::GuestArch};
+
     let dir = temp_dir("discover");
     let firecracker = dir.join("firecracker");
     std::fs::write(&firecracker, b"binary").expect("the firecracker file");
@@ -483,8 +486,6 @@ fn discover_order() {
         Some(path.display().to_string())
     };
 
-    use foundation_sandbox::native::host::SandboxPaths;
-    use foundation_sandbox::shared::{host::managed_guest, spec::GuestArch};
     let root = home.join("config/ewe_sandbox");
     let paths = SandboxPaths::discover(environment);
     assert_eq!(paths.root, root);

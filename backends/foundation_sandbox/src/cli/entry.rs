@@ -84,7 +84,7 @@ pub fn run() -> i32 {
         .command
     {
         #[cfg(feature = "control")]
-        Role::Host(command) => host_command(HostCommand::Sandbox(*command)),
+        Role::Host(command) => host_command(HostCommand::Sandbox(command)),
         #[cfg(all(feature = "slave", target_os = "linux"))]
         Role::Slave(args) => run_process(args),
         #[cfg(all(
@@ -102,7 +102,7 @@ pub fn run() -> i32 {
 
 #[cfg(feature = "control")]
 enum HostCommand {
-    Sandbox(SandboxCommand),
+    Sandbox(Box<SandboxCommand>),
     #[cfg(feature = "installer")]
     Install(clap::ArgMatches),
     #[cfg(feature = "deploy-cloudflare-cli")]
@@ -162,7 +162,7 @@ async fn run_host(
 ) -> i32 {
     match command {
         HostCommand::Sandbox(command) => {
-            foundation_sandbox::cli::sandbox::run(ctx, SandboxCli { command }).await
+            foundation_sandbox::cli::sandbox::run(ctx, SandboxCli { command: *command }).await
         }
         #[cfg(feature = "installer")]
         HostCommand::Install(args) => run_install(ctx, args).await,

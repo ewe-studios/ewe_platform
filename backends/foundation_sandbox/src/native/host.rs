@@ -1127,9 +1127,10 @@ impl SandboxPaths {
         let home = path("HOME");
         let home = home.unwrap_or_default();
         let root = home.join("config/ewe_sandbox");
-        let legacy_state = path("XDG_RUNTIME_DIR")
-            .map(|dir| dir.join("ewe-sbx"))
-            .unwrap_or_else(|| PathBuf::from(format!("/tmp/ewe-sbx-{}", user_id(&env))));
+        let legacy_state = path("XDG_RUNTIME_DIR").map_or_else(
+            || PathBuf::from(format!("/tmp/ewe-sbx-{}", user_id(&env))),
+            |dir| dir.join("ewe-sbx"),
+        );
         let legacy_cache = path("XDG_CACHE_HOME")
             .unwrap_or_else(|| home.join(".cache"))
             .join("ewe-sandbox");

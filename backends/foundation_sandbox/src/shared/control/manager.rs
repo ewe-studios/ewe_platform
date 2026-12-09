@@ -1101,6 +1101,9 @@ async fn launch_spec(
         spec.rootfs = driver.default_root(ctx.clone()).await?;
     }
     spec.validate(&report.capabilities)?;
+    driver
+        .check_kernel(ctx.clone(), spec.kernel.clone())
+        .await?;
     Ok(spec)
 }
 

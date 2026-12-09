@@ -1374,6 +1374,10 @@ fn inherited_frames() -> std::io::Result<UnixDatagram> {
 /// # Errors
 /// Returns the operating system error and the launch or relay step that failed.
 #[cfg(feature = "cli")]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the helper owns the frame socket until it exits"
+)]
 pub fn run_helper(parsed: &HelperLaunch, frames: UnixDatagram) -> std::io::Result<i32> {
     if parsed.poll_ms < 0 {
         return Err(invalid("the frame check interval must be non-negative"));

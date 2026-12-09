@@ -197,3 +197,15 @@ An operator that embeds the release tag can select a public catalog.
 The package build needs that catalog before publication.
 Use an untagged bootstrap operator to produce the artifacts.
 The tagged boot test installs the catalog from staged files before the publisher uploads it.
+
+
+## Unpack completion and kernel preflight
+
+The unpack child can wait for input after every byte has been sent.
+No process shows a write descriptor. The readiness selector can still hold a reference.
+The parent now shuts down the write half of an unnamed Unix stream before it waits for the child.
+The existing read and write readiness paths still park while the peer is busy.
+
+Driver selection now checks an explicit kernel before it creates a sandbox record.
+Docker refuses a custom kernel. Firecracker and libkrun use their existing kernel resolvers.
+The automatic selection loop can try the next compatible driver when a required kernel is unavailable.

@@ -16,7 +16,7 @@ use foundation_sandbox::shared::driver::{
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
-use foundation_sandbox::shared::spec::{HostMount, NetworkMode, RootFs, RootMode, RootSource};
+use foundation_sandbox::shared::spec::{HostMount, NetworkMode, RootFs, RootMode};
 
 use super::support::{self, block_on, spec, Harness};
 

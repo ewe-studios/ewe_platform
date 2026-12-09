@@ -383,6 +383,20 @@ impl SandboxDriver for LibkrunDriver {
         })
     }
 
+    fn check_kernel(
+        &self,
+        ctx: Ctx,
+        kernel: Option<crate::shared::spec::KernelSource>,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        use crate::shared::spec::KernelSource;
+        let result = match kernel {
+            Some(KernelSource::Path(_) | KernelSource::Named(_)) => SandboxHost::from_ctx(&ctx)
+                .and_then(|host| resolve_kernel(&ctx, &host, kernel.as_ref()).map(|_| ())),
+            _ => Ok(()),
+        };
+        Box::pin(std::future::ready(result))
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         Box::pin(async move {
             // One deadline for every host program: `probe` waits no longer than

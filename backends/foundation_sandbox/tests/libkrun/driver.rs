@@ -190,7 +190,7 @@ fn launch_with_explicit_kernel_checks_format_and_preserves_path() {
         .err()
         .expect("a format error");
     assert!(error.to_string().contains("libkrun kernel"));
-    assert!(spawner.specs().is_empty());
+    assert_eq!(spawner.specs(), []);
 
     let mut header = [0u8; 64];
     if cfg!(target_arch = "aarch64") {
@@ -199,7 +199,7 @@ fn launch_with_explicit_kernel_checks_format_and_preserves_path() {
         header[..6].copy_from_slice(b"\x7fELF\x02\x01");
         header[18..20].copy_from_slice(&[62, 0]);
     }
-    fs.insert_file(&path, &header);
+    fs.insert_file(&path, header);
     let result = run_launch(&driver, &ctx, spec, deadline);
     assert!(result_of(result).is_ok());
     let json = fs

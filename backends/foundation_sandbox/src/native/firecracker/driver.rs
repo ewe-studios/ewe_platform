@@ -403,6 +403,21 @@ impl SandboxDriver for FirecrackerDriver {
         })
     }
 
+    fn check_kernel(
+        &self,
+        ctx: Ctx,
+        kernel: Option<KernelSource>,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(async move {
+            if matches!(kernel, Some(KernelSource::Path(_) | KernelSource::Named(_))) {
+                let host = SandboxHost::from_ctx(&ctx)?;
+                let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone());
+                resolve_kernel(&store, &host, kernel.as_ref()).await?;
+            }
+            Ok(())
+        })
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         let min_version = self.min_version.clone();
         let network = self.network.is_some();
@@ -1227,23 +1242,7 @@ async fn prepare_plan(
         "agent_sandbox guest",
     )?;
     let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
-    let (kernel, kernel_checksum) = match &spec.kernel {
-        Some(KernelSource::Path(path)) => {
-            if !host.fs.exists(path) {
-                return Err(SandboxError::BinaryNotFound {
-                    name: path.display().to_string(),
-                }
-                .into());
-            }
-            (path.clone(), None)
-        }
-        Some(KernelSource::Named(name)) => {
-            store
-                .resolve_firecracker_kernel(name, GuestArch::host())
-                .await?
-        }
-        _ => (store.firecracker_kernel(GuestArch::host()).await?, None),
-    };
+    let (kernel, kernel_checksum) = resolve_kernel(&store, &host, spec.kernel.as_ref()).await?;
     let kernel = child_path(kernel)?;
     let initramfs = child_path(store.slave_initramfs(&slave).await?)?;
     // A writable image has one writer. The lock is taken before the VM starts,
@@ -1327,6 +1326,33 @@ async fn prepare_plan(
         limits: spec.limits.clone(),
         lock,
     })
+}
+
+async fn resolve_kernel(
+    store: &ArtifactStore,
+    host: &SandboxHost,
+    kernel: Option<&KernelSource>,
+) -> SandboxResult<(PathBuf, Option<String>)> {
+    match kernel {
+        Some(KernelSource::Path(path)) => {
+            if !host.fs.exists(path) {
+                return Err(SandboxError::BinaryNotFound {
+                    name: path.display().to_string(),
+                }
+                .into());
+            }
+            Ok((path.clone(), None))
+        }
+        Some(KernelSource::Named(name)) => {
+            store
+                .resolve_firecracker_kernel(name, GuestArch::host())
+                .await
+        }
+        _ => store
+            .firecracker_kernel(GuestArch::host())
+            .await
+            .map(|path| (path, None)),
+    }
 }
 
 /// Rejects a spec that Firecracker cannot run, before any process starts.

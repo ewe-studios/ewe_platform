@@ -15,7 +15,7 @@ use crate::shared::error::{cut, SandboxError, SandboxResult};
 use crate::shared::handles::ExecFileCalls;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::rpc::messages::SlaveInfo;
-use crate::shared::spec::{GuestMount, RootFs, RootMode, RootSetup, SandboxSpec};
+use crate::shared::spec::{GuestMount, KernelSource, RootFs, RootMode, RootSetup, SandboxSpec};
 use crate::shared::BoxFuture;
 
 /// What a driver can do on this host.
@@ -303,6 +303,15 @@ pub trait SandboxDriver: Send + Sync + 'static {
         Box::pin(std::future::ready(Err(
             SandboxError::UnsupportedRootFs.into()
         )))
+    }
+
+    /// Check that this driver can use the requested kernel before it starts.
+    fn check_kernel(
+        &self,
+        _ctx: Ctx,
+        _kernel: Option<KernelSource>,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(std::future::ready(Ok(())))
     }
 
     /// Starts one substrate. It emits progress, then one result.
