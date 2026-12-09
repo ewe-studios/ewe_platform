@@ -19,10 +19,16 @@ use std::{
 
 type Bounds = [i32; 4];
 type Nodes = BTreeMap<String, Bounds>;
+#[cfg(all(
+    feature = "android-device-host",
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
+use crate::android_device_host::{DeviceSession, ShellOutput};
+
 #[doc(hidden)]
-pub struct Screen<'a> {
+pub struct Screen<'a, Device = ProcessCommand> {
     pub ctx: &'a TaskContext,
-    pub adb: ProcessCommand,
+    pub adb: Device,
     pub package: &'a str,
     pub timeout: Duration,
     pub interval: Duration,
@@ -89,6 +95,163 @@ impl<'a> Screen<'a> {
         package: &'a str,
         options: &super::Options,
     ) -> Result<Self, TaskError> {
+        Self::with_device(ctx, adb, package, options)
+    }
+}
+
+#[cfg(all(
+    feature = "android-device-host",
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
+impl<'a> Screen<'a, &'a DeviceSession> {
+    /// Use an already selected Android device to read and operate the screen.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid deadline or interval.
+    pub fn from_session(
+        ctx: &'a TaskContext,
+        session: &'a DeviceSession,
+        package: &'a str,
+        options: &super::Options,
+    ) -> Result<Self, TaskError> {
+        Self::with_device(ctx, session, package, options)
+    }
+}
+
+#[doc(hidden)]
+pub trait ScreenDevice: Sync {
+    fn run(
+        &self,
+        ctx: &TaskContext,
+        args: &[&str],
+    ) -> impl Future<Output = Result<Vec<u8>, TaskError>> + Send;
+    fn text(
+        &self,
+        ctx: &TaskContext,
+        args: &[&str],
+    ) -> impl Future<Output = Result<String, TaskError>> + Send {
+        async move {
+            let bytes = self.run(ctx, args).await?;
+            Ok(String::from_utf8_lossy(&bytes).trim().to_owned())
+        }
+    }
+    fn search(
+        &self,
+        ctx: &TaskContext,
+        args: &[&str],
+        pattern: &str,
+    ) -> impl Future<Output = Result<Option<String>, TaskError>> + Send;
+    fn restore(&self, ctx: &TaskContext, args: &[&str]) -> impl Future<Output = TaskResult> + Send;
+}
+
+impl ScreenDevice for ProcessCommand {
+    async fn run(&self, ctx: &TaskContext, args: &[&str]) -> Result<Vec<u8>, TaskError> {
+        super::super::output::device_query(
+            ctx,
+            self.clone().arg("shell").args(args.iter().copied()),
+        )
+        .await
+    }
+
+    async fn text(&self, ctx: &TaskContext, args: &[&str]) -> Result<String, TaskError> {
+        text(ctx, self.clone().arg("shell").args(args.iter().copied())).await
+    }
+
+    async fn search(
+        &self,
+        ctx: &TaskContext,
+        args: &[&str],
+        pattern: &str,
+    ) -> Result<Option<String>, TaskError> {
+        report::find(
+            ctx,
+            self.clone().arg("shell").args(args.iter().copied()),
+            pattern,
+        )
+        .await
+    }
+
+    async fn restore(&self, ctx: &TaskContext, args: &[&str]) -> TaskResult {
+        cleanup_command(ctx, self.clone().arg("shell").args(args.iter().copied())).await
+    }
+}
+
+#[cfg(all(
+    feature = "android-device-host",
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
+impl ScreenDevice for &DeviceSession {
+    async fn run(&self, ctx: &TaskContext, args: &[&str]) -> Result<Vec<u8>, TaskError> {
+        let cap = ctx
+            .require::<super::super::NativeBuildEnv>()?
+            .device_query_bytes;
+        let command = shell_command(args);
+        let mut shell = self.shell(command).await.map_err(TaskError::operation)?;
+        let mut bytes = Vec::new();
+        while let Some(event) = shell.next().await.map_err(TaskError::operation)? {
+            match event {
+                ShellOutput::Stdout(chunk) => {
+                    if bytes.len().saturating_add(chunk.len()) > cap {
+                        shell.close().await.map_err(TaskError::operation)?;
+                        return Err(TaskError::operation(
+                            "The Android report exceeds its configured limit",
+                        ));
+                    }
+                    bytes.extend(chunk);
+                }
+                ShellOutput::Stderr(chunk) => {
+                    tracing::debug!(report = %String::from_utf8_lossy(&chunk), "Android report diagnostic");
+                }
+                ShellOutput::Exit(0) => return Ok(bytes),
+                ShellOutput::Exit(code) => {
+                    return Err(TaskError::Exit {
+                        program: "Android shell".into(),
+                        code: i32::from(code),
+                    });
+                }
+            }
+        }
+        Err(TaskError::operation(
+            "The shell did not return an exit status",
+        ))
+    }
+
+    async fn search(
+        &self,
+        ctx: &TaskContext,
+        args: &[&str],
+        pattern: &str,
+    ) -> Result<Option<String>, TaskError> {
+        let shell = self
+            .shell(shell_command(args))
+            .await
+            .map_err(TaskError::operation)?;
+        report::find_in_shell(ctx, shell, pattern).await
+    }
+
+    async fn restore(&self, ctx: &TaskContext, args: &[&str]) -> TaskResult {
+        self.run(ctx, args).await.map(drop)
+    }
+}
+
+#[cfg(all(
+    feature = "android-device-host",
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
+fn shell_command(args: &[&str]) -> String {
+    args.iter()
+        .map(|arg| format!("'{}'", arg.replace('\'', "'\"'\"'")))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+impl<'a, Device: ScreenDevice> Screen<'a, Device> {
+    fn with_device(
+        ctx: &'a TaskContext,
+        adb: Device,
+        package: &'a str,
+        options: &super::Options,
+    ) -> Result<Self, TaskError> {
         let setting = |key, default| {
             options
                 .get(key)
@@ -116,34 +279,19 @@ impl<'a> Screen<'a> {
     /// # Errors
     /// Returns device command or output errors.
     pub async fn shell(&self, args: &[&str]) -> Result<String, TaskError> {
-        text(
-            self.ctx,
-            self.adb.clone().arg("shell").args(args.iter().copied()),
-        )
-        .await
+        self.adb.text(self.ctx, args).await
     }
     /// Search a device report for a regular expression.
-    ///
     /// # Errors
     /// Returns device command or output errors.
     pub async fn find(&self, args: &[&str], pattern: &str) -> Result<Option<String>, TaskError> {
-        report::find(
-            self.ctx,
-            self.adb.clone().arg("shell").args(args.iter().copied()),
-            pattern,
-        )
-        .await
+        self.adb.search(self.ctx, args, pattern).await
     }
     /// Run a device shell command during cleanup.
-    ///
     /// # Errors
     /// Returns device command or output errors.
     pub async fn restore(&self, args: &[&str]) -> TaskResult {
-        cleanup_command(
-            self.ctx,
-            self.adb.clone().arg("shell").args(args.iter().copied()),
-        )
-        .await
+        self.adb.restore(self.ctx, args).await
     }
     /// Wait for the given labels to appear or disappear.
     ///
@@ -172,11 +320,7 @@ impl<'a> Screen<'a> {
             loop {
                 match self.shell(&["uiautomator", "dump", file]).await {
                     Ok(report) if report.contains(file) => {
-                        let bytes = super::super::output::device_query(
-                            self.ctx,
-                            self.adb.clone().args(["shell", "cat", file]),
-                        )
-                        .await?;
+                        let bytes = self.adb.run(self.ctx, &["cat", file]).await?;
                         let (labels, focused_editor) = nodes(&bytes, self.package)?;
                         visible = labels;
                         if present.iter().all(|name| visible.contains_key(*name))
