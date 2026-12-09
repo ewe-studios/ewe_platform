@@ -3,7 +3,7 @@
 //! module is native-only and each group crate pulls the native thread pool
 //! (`foundation_netio/multi`), which does not compile for wasm32.
 
-use foundation_openapi::unified::{rewrite_umbrella_for_split_str, ApiGroup, NATIVE_ONLY_CFG};
+use foundation_openapi::unified::{ApiGroup, NATIVE_ONLY_CFG, rewrite_umbrella_for_split_str};
 
 /// An umbrella manifest as an older generator left it: group crates and the
 /// types crate in the all-target `[dependencies]` table.
@@ -102,4 +102,33 @@ fn existing_native_entries_are_kept_and_rewrite_is_stable() {
     let twice = rewrite_umbrella_for_split_str(&once, "example", &[group("dns"), group("zones")])
         .expect("second rewrite");
     assert_eq!(once, twice, "a second rewrite changes nothing");
+}
+
+// WHY: A narrow generated profile needs shared types without enabling every API.
+// WHAT: Rewriting adds the shared feature and keeps it separate from API groups.
+#[test]
+fn shared_types_have_an_independent_gate() {
+    let doc = rewrite(OLD_MANIFEST);
+    let features = &doc["features"];
+    let shared = features["example_shared"]
+        .as_array()
+        .expect("shared feature");
+    assert_eq!(shared.len(), 1);
+    assert_eq!(
+        shared.get(0).and_then(toml_edit::Value::as_str),
+        Some("dep:foundation_cloudflare_types")
+    );
+    for feature in ["example", "example_all"] {
+        let entries = features[feature].as_array().expect("provider feature");
+        assert!(
+            entries
+                .iter()
+                .any(|entry| entry.as_str() == Some("example_shared"))
+        );
+        assert!(
+            entries
+                .iter()
+                .any(|entry| entry.as_str() == Some("example_dns"))
+        );
+    }
 }

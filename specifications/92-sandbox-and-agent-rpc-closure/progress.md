@@ -1905,3 +1905,13 @@ The HTTP no-default, all-feature, and failed-run configurations pass strict lint
 The 40 focused HTTP response, stream, and server tests pass.
 The Linux HTTP powerset has 8,960 rows. The local check does not finish that powerset.
 [Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1787)
+
+## Verify minimal network and Cloudflare profiles
+
+The Linux audit adds minimal QUIC and native Cloudflare profiles.
+The minimal QUIC, HTTP/3, and WebTransport suites pass 85 tests.
+The native `zones` profile passes 58 tests. It enables the DNS, zones, and Worker groups.
+The OpenAPI manifest tests pass four tests. The generator reproduces the updated manifest.
+The WebAssembly plan checks the two NetIO event loop backends separately.
+The default and minimal Cloudflare WebAssembly checks pass.
+[Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781) · [Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)

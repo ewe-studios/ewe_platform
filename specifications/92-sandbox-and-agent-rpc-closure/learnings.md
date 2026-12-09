@@ -1194,3 +1194,13 @@ The separate send and receive handlers retain their existing completion and rear
 The Testbed feature check exposed two tests that imported the optional module without its feature.
 The HTTP host build must exclude web bindings that compile only on WebAssembly.
 [Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1787)
+
+## Generated shared types need their own feature
+
+The native Cloudflare zone profile imported DNS and Worker types from the generated module.
+The module depended on the full provider feature, which enables every generated group.
+The generator now gives the shared module its own gate, separate from endpoint groups.
+The `zones` profile keeps the groups used by the native deployment and DNS interfaces.
+The `workers` feature selects the WebAssembly Worker interface.
+The native build alone uses `foundation_compact` directly. The manifest now declares it on that target.
+[Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)

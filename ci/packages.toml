@@ -550,7 +550,8 @@ clippy-deny-warnings = true
 # would remove this.
 env = { CARGO_BUILD_JOBS = "1" }
 # The native default enables every generated group. The Worker profile runs below.
-clippy-runs = [""]
+runs = ["", "--no-default-features --features zones"]
+clippy-runs = ["", "--no-default-features --features zones"]
 powerset = false
 # The default-feature wasm32 build (Workers consumers get default features). It
 # broke unnoticed when the generated group crates pulled `foundation_core/multi`
@@ -651,10 +652,10 @@ windows-reason = "Known bug on Windows: #521: socket timeouts and DNS block a wo
 # `sse_coverage_host_consumer` filter; the `wasm-tests` build step compiles the
 # whole `tests/wasm` target. The parked-consumer wake cases are held out until
 # #1358 lands.
-runs = ["", "quic"]
+runs = ["", "quic", "--no-default-features --features quic"]
 # Clippy must cover the quic-gated code, not only the default features.
-clippy-runs = ["", "quic"]
-# Both runs are at zero clippy warnings under `--all-targets`: a new one fails CI.
+clippy-runs = ["", "quic", "--no-default-features --features quic"]
+# Each profile treats a lint warning as an error.
 clippy-deny-warnings = true
 # The named native and WebAssembly profiles cover the supported entry points.
 powerset = false
@@ -662,7 +663,12 @@ wasm = "enforce"
 # The default feature set (which includes `multi`) plus the wasm-only minimal
 # set. The default run is the regression guard for issue #1030: a consumer that
 # adds `wasm-fetch` to the default features must build for wasm32.
-wasm-runs = ["", "--no-default-features --features wasm-fetch"]
+# Compile the two mutually exclusive JavaScript event loop backends separately.
+wasm-runs = [
+    "",
+    "--no-default-features --features wasm-fetch",
+    "--no-default-features --features js-foundation-wasm",
+]
 
 [packages.foundation_browser]
 # At zero clippy warnings under `--all-targets` (spec 70 feature 109): a new one
