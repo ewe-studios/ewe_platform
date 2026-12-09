@@ -94,4 +94,21 @@ A Python project directory passed the managed TLS check on Dark Tower.
 The project sent its `Sandboxfile` and `server.py` from a separate client directory.
 Two `deploy fetch` calls returned the text from the uploaded program.
 The sandbox stopped and the host list was empty.
-The separate Mac run remains open.
+
+### Two-machine preview
+
+The client ran in a Linux AMD64 Ubuntu 24.04 container on an Apple Silicon Mac.
+The Mac ran macOS 27.2.1 and OrbStack 2.2.5. The operator used the matched Arch Linux runtime.
+Dark Tower ran Firecracker on Linux AMD64. The client used a saved host over managed TLS.
+
+The directory upload sent 404 bytes. The first run timed out while preparing artifacts.
+The retry used a completed default kernel cache entry from a successful preview.
+The test verified the kernel digest before it copied that entry into the isolated cache.
+The retry returned `F04 program from the Mac filesystem` through `deploy fetch`.
+[Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+
+The explicit guest upload sent 28,850,034 bytes. The guest reported Linux 6.1.155 and Alpine 3.25.0.
+The client rejected an incompatible Arm64 kernel before upload.
+Both sandboxes stopped cleanly. Each host returned an empty list after stop.
+
+The native macOS operator check remains open. Its build waits for the shared Cargo package-cache lock.

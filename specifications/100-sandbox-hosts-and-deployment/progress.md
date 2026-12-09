@@ -543,7 +543,16 @@ The stable managed TLS preview also serves the uploaded Python directory.
 Two named fetch requests return the exact program response. Stop leaves an empty list.
 The supported WebAssembly control and Cloudflare build check passes.
 [Optional strict WebAssembly lint](https://github.com/ewe-studios/ewe_platform/issues/1744)
-The separate Mac network run remains open.
+The separate-machine client runs Linux AMD64 in Ubuntu 24.04 with the matched Arch Linux runtime.
+An Apple Silicon Mac runs that container under macOS 27.2.1 and OrbStack 2.2.5.
+It uses a saved managed TLS host on Dark Tower.
+The 404-byte Python directory upload initially times out at artifact preparation.
+After the verified default kernel cache entry is copied, the same upload returns the expected Python response.
+The 28,850,034-byte explicit guest upload returns Linux 6.1.155 and Alpine 3.25.0.
+The client refuses the incompatible Arm64 kernel before any artifact upload.
+Both sandboxes stop cleanly. The isolated host lists are empty.
+The native macOS build waits for the shared Cargo package-cache lock.
+[Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
 The public Ewe Python base remains open.
 [Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
 

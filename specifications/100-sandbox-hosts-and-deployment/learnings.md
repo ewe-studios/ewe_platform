@@ -463,3 +463,11 @@ The workload activation receipt needs the configured activation window after the
 - Cap the bearer token line with the configured message limit. A pipe remains a valid input.
 - Confine explicit TLS file reads to their selected parent directory.
 - Run listener usage tests in real child processes with separate configuration roots.
+
+### Default kernel during directory deployment
+
+The staged release catalog and the pinned default kernel use separate cache entries.
+The cold directory deployment reaches artifact preparation after the complete upload.
+The same deployment passes after the isolated host receives the verified default kernel entry.
+An explicit prebuilt kernel can boot from its transferred bundle.
+[Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
