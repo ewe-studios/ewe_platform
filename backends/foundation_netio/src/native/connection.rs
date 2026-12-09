@@ -458,7 +458,7 @@ pub enum ConnReadiness {
     /// The `WireGuard` overlay: no pollable fd. Probe with
     /// [`ConnReadiness::ready_now`] and register a [`ConnWaker`].
     Overlay(Box<dyn OverlayReadWrite>),
-    /// A TLS session on the WireGuard overlay. Use the TLS direction when
+    /// A TLS session on the `WireGuard` overlay. Use the TLS direction when
     /// registering the overlay wake callback.
     TlsOverlay(Box<dyn OverlayReadWrite>, std::sync::Arc<dyn TlsInterest>),
 }
