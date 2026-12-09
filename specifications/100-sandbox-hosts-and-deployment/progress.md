@@ -581,3 +581,10 @@ The public Ewe Python base remains open.
 - Linux passed strict operator Clippy, 19 serve tests, and the separate-process managed listener check.
 - The upgrade test compares the saved server certificate fingerprint before and after reopening the same state.
 - The storage boundary check includes the enrollment source.
+
+### Cloudflare Create storage fixture
+
+- The Linux reproduction reaches the same 10-second timeout as the hosted Windows job.
+- The fixed fixture lets the host persist the initial reservation and blocks later updates.
+- Both storage tests passed in the exact Cloudflare profile. Strict Clippy passed.
+- The hosted Windows audit passed the positional file test and four named credential tests.

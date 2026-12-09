@@ -437,3 +437,9 @@ The workload activation receipt needs the configured activation window after the
 - Open the trust directory under the VFS scope before checking for a legacy identity.
 - Check the identity entry without following a symbolic link.
 - Keep using the legacy record when it exists. This preserves the server certificate that enrolled clients already trust.
+
+### Time the storage fault after reservation
+
+- The Create response starts preparation when the client polls the stream.
+- The old fixture blocked the first write before the initial reservation could complete.
+- Apply the fault only to updates after the first record is present. This tests that Create completes without waiting for a later flush.
