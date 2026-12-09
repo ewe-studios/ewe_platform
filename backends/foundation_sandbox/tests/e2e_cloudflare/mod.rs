@@ -604,7 +604,10 @@ fn e2e_cloudflare_create_streams_before_ready() {
             .expect("container start progress")
             .saturating_duration_since(prepared.expect("preparation progress"));
         assert!(
-            delay >= settle - Duration::from_secs(1),
+            delay
+                >= settle
+                    .checked_sub(Duration::from_secs(1))
+                    .expect("the settling interval includes the timing tolerance"),
             "the client received both stages {delay:?} apart during a {settle:?} settle wait"
         );
         println!("Cloudflare preparation arrived {delay:?} before the started event.");

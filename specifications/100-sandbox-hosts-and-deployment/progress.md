@@ -568,3 +568,9 @@ The public Ewe Python base remains open.
 - The VFS tests cover exclusive access, legacy permissions, and rejection of symbolic links.
 - Linux passed 28 VFS tests, 21 native host tests, and nine registry tests.
 - The managed listener check passed across separate processes. Strict operator Clippy passed.
+
+### Cloudflare progress test lint
+
+- The hosted Linux audit rejects unchecked duration subtraction in the Cloudflare progress test.
+- The test now checks the timing subtraction and keeps the same tolerance.
+- Linux strict Clippy passed for the hosted Cloudflare test profile.

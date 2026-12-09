@@ -426,3 +426,8 @@ The workload activation receipt needs the configured activation window after the
 - A legacy Unix lease can keep mode 0644. The owner must match, and only the owner can write.
 - A new lease uses owner-only permissions or the Windows owner access list.
 - Map a lock held by another writer to the existing busy result.
+
+### Cloudflare timing fixture
+
+- The hosted audit runs a distinct Cloudflare test feature profile.
+- Check that the settle interval contains the timing tolerance before subtraction.
