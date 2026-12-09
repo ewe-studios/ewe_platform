@@ -1140,3 +1140,10 @@ The provider's create path succeeds before the teardown fails.
 The cleanup check only acts on the two successful test creates that the initial inventory excludes.
 [Google Cloud teardown method](https://docs.cloud.google.com/kms/docs/reference/rest/v1/projects.locations.keyRings.cryptoKeys.cryptoKeyVersions/destroy)
 [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1775)
+
+
+## Feature 15 scope and upstream requirements
+
+A resolver dry run proves which Rust version Cargo uses. It does not prove that Dependabot can update upstream pins.
+The merged entropy guard checks four crates. Its result does not cover the wider entropy issue.
+The named sandbox profiles report individual lint failures. A completed run of those profiles distinguishes lint failures from the former signal 9.

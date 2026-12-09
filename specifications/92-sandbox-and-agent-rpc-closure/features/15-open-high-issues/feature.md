@@ -1,6 +1,6 @@
 ---
 feature: "The open high-severity issues"
-status: "pending"
+status: "merged fixes verified; dependency constraint open"
 priority: "high"
 model: "sonnet"
 phase: "2"
@@ -60,6 +60,54 @@ Authentication issues are out of this feature: #1468 and #1469 belong to another
 |---|---|
 | #1473 | Fixed on PR #1436 with a loom test; closes on merge |
 | #1475 | Fixed on PR #1436 with a park-wake test; closes on merge |
+
+## Landing evidence
+
+The default branch contains the fixes linked below. GitHub records the matching issues as closed.
+
+| Issue | Landed fix |
+|---|---|
+| #1432 | `362bea6d0` |
+| #1433 | `6436b6fbc` |
+| #1439 | `a5b1d389a` |
+| #1443 | `1a0298f51` |
+| #1445 | `6b51b7f10` |
+| #1446 | `5e76edb3b` |
+| #1455 | `f6f230217` |
+| #1457 | `18c083956` |
+| #1279 | `5ffc31983` |
+| #1254 | `438b3f4c6` |
+| #1270, #1304, #622, #708 | [Consolidated landing](https://github.com/ewe-studios/ewe_platform/pull/1510) |
+| #1473, #1475 | [Sandbox end-to-end landing](https://github.com/ewe-studios/ewe_platform/pull/1436) |
+
+### Remaining dependency verification
+
+The workspace and `foundation_testing` resolve with Rust 1.98. A dry run leaves the lock file unchanged.
+The merged dependency update raises OpenSSL, Quinn, Wasmtime, ZIP, and FUSE past the versions named in the original report.
+[Dependency landing](https://github.com/ewe-studios/ewe_platform/pull/1040).
+
+The current default branch lock file still records these constraints:
+
+| Locked dependency | Constraint |
+|---|---|
+| `rustls` 0.23.40 | `deno_tls` 0.238.0 requires exactly 0.23.40. |
+| Hickory 0.25.2 | `deno_fetch` 0.275.0 and `deno_net` 0.243.0 require the 0.25 series. |
+| `rustls` 0.22.4 and `rustls-webpki` 0.102.8 | `libsql` 0.10.0 uses `hyper-rustls` 0.25, which requires Rustls 0.22. |
+| `libsql-sqlite3-parser` 0.13.0 | `libsql` 0.10.0 requires the 0.13 series. |
+| `glib` 0.18.5 | Tauri's Linux GTK 3 dependency uses the 0.18 series. |
+
+The locked dependency constraints keep the Dependabot acceptance row open.
+[Default branch lock file](https://github.com/ewe-studios/ewe_platform/blob/00820afb8de25652fccce138390d6bd1df134f5f/Cargo.lock) · [Open dependency issue](https://github.com/ewe-studios/ewe_platform/issues/447).
+
+### Related open issues
+
+The landed entropy guard covers `foundation_core`, `foundation_http`, `foundation_ci`, and `foundation_event_stream`.
+The wider audit remains open under [#453](https://github.com/ewe-studios/ewe_platform/issues/453).
+
+The Linux sandbox audit ran its named feature profiles at `2b5949a49`.
+It reported ordinary lint errors. The earlier unrestricted feature combination check ended with signal 9.
+The profiles remain on the pending pull request.
+[Former runner failure](https://github.com/ewe-studios/ewe_platform/actions/runs/47773457649/job/146476306342) · [Named profile audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48375440020/job/148565518457) · [Follow-up #1561](https://github.com/ewe-studios/ewe_platform/issues/1561).
 
 ## 3. Work
 

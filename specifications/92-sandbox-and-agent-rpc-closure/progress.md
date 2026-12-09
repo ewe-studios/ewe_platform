@@ -1851,3 +1851,11 @@ The wire regression returns HTTP 411 before the repair and HTTP 200 after it.
 Eleven redirect tests and nine streamed-body framing tests pass.
 [Create path issue](https://github.com/ewe-studios/ewe_platform/issues/1582)
 [Empty POST framing issue](https://github.com/ewe-studios/ewe_platform/issues/1775)
+
+
+## Feature 15 landing record reconciliation
+
+All original issue rows except #447 have a closed issue and a landed fix.
+The dependency check confirmed Rust 1.98. The upstream requirements in the lock file leave the Dependabot result open.
+The sandbox runner executes its named profiles on the pending pull request. Issue #1561 remains open.
+The wide entropy audit remains open under #453. This change records evidence for the existing scope.
