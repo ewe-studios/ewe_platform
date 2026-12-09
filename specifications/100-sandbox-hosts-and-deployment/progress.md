@@ -838,3 +838,9 @@ The Linux control-only profile passes the locked build check and strict crate li
 
 The native Virtual File System (VFS) inter-process communication profile passes strict lint (#1772).
 All 40 native filesystem tests and 14 transport tests passed on Linux.
+
+### Cold Python image import
+
+The physical Docker image import uses a private image store (#1762).
+It completed in 89.83 seconds. Python printed 1 in the Firecracker guest and returned status 0.
+Two unpack tests and strict sandbox lint passed. The guest and private store were removed.

@@ -685,36 +685,14 @@ pub async fn unpack_stream(
         upload_id: Some(begin.upload_id.clone()),
         armed: true,
     };
-    let mut tar = tar;
-    let mut offset = 0_u64;
-    let chunk = limits.chunk_bytes.max(1);
-    loop {
-        match tar.next().await {
-            None => break,
-            Some(Err(error)) => {
-                guard.abort_now().await;
-                return Err(error);
-            }
-            Some(Ok(bytes)) => {
-                for piece in bytes.chunks(chunk) {
-                    let answer = calls
-                        .unpack_chunk(UnpackChunkRequest {
-                            upload_id: begin.upload_id.clone(),
-                            offset,
-                            data: piece.to_vec(),
-                        })
-                        .await;
-                    match answer {
-                        Ok(response) => offset = response.next_offset,
-                        Err(error) => {
-                            guard.abort_now().await;
-                            return Err(error);
-                        }
-                    }
-                }
-            }
+    let offset = match upload_unpack_chunks(&calls, &begin.upload_id, limits.chunk_bytes, tar).await
+    {
+        Ok(offset) => offset,
+        Err(error) => {
+            guard.abort_now().await;
+            return Err(error);
         }
-    }
+    };
     let answer = calls
         .unpack_commit(UnpackCommitRequest {
             upload_id: begin.upload_id,
@@ -734,6 +712,48 @@ pub async fn unpack_stream(
             Err(map_unpack_error(error, limits.max_unpack_bytes))
         }
     }
+}
+
+// Transport read boundaries do not determine the size of an unpack request.
+async fn upload_unpack_chunks(
+    calls: &Arc<dyn ExecFileCalls>,
+    upload_id: &str,
+    chunk_bytes: usize,
+    mut tar: BoxByteStream,
+) -> SandboxResult<u64> {
+    let chunk_bytes = chunk_bytes.max(1);
+    let mut pending = Vec::new();
+    let mut offset = 0;
+    while let Some(bytes) = tar.next().await {
+        let bytes = bytes?;
+        let mut remaining = bytes.as_slice();
+        while !remaining.is_empty() {
+            let size = remaining.len().min(chunk_bytes - pending.len());
+            pending.extend_from_slice(&remaining[..size]);
+            remaining = &remaining[size..];
+            if pending.len() == chunk_bytes {
+                offset = calls
+                    .unpack_chunk(UnpackChunkRequest {
+                        upload_id: upload_id.to_owned(),
+                        offset,
+                        data: std::mem::take(&mut pending),
+                    })
+                    .await?
+                    .next_offset;
+            }
+        }
+    }
+    if !pending.is_empty() {
+        offset = calls
+            .unpack_chunk(UnpackChunkRequest {
+                upload_id: upload_id.to_owned(),
+                offset,
+                data: pending,
+            })
+            .await?
+            .next_offset;
+    }
+    Ok(offset)
 }
 
 /// Maps the slave limit failure of an unpack to `ArtifactTooLarge`.

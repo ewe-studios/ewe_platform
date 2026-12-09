@@ -443,7 +443,10 @@ mod real {
         let Some(docker) = docker() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let directory = crate::images::support::TempDir::new("image-python");
+        let mut image_host = host.clone();
+        Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
+        let store = ImageStore::new(ctx.clone(), image_host);
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, Some(docker));
         let options = ImportOptions {

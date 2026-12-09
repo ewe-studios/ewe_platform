@@ -826,6 +826,13 @@ pub enum SlaveCall {
         /// Whether an existing directory keeps its mode.
         keep_existing_dirs: bool,
     },
+    /// `UnpackChunk`.
+    UnpackChunk {
+        /// The start offset.
+        offset: u64,
+        /// The bytes in this request.
+        data: Vec<u8>,
+    },
     /// `Shutdown`.
     Shutdown {
         /// The grace in milliseconds.
@@ -849,6 +856,7 @@ impl SlaveCall {
             Self::FileWriteAbort { .. } => "file_write_abort",
             Self::FileRead { .. } => "file_read",
             Self::UnpackBegin { .. } => "unpack_begin",
+            Self::UnpackChunk { .. } => "unpack_chunk",
             Self::Shutdown { .. } => "shutdown",
         }
     }
@@ -1698,9 +1706,13 @@ impl SlaveService for ScriptedSlave {
         _ctx: RpcCtx,
         request: Request<UnpackChunkRequest>,
     ) -> ConnectResult<Response<UnpackChunkResponse>> {
-        Ok(Response::new(UnpackChunkResponse {
-            next_offset: request.msg.offset + request.msg.data.len() as u64,
-        }))
+        let offset = request.msg.offset;
+        let next_offset = offset + request.msg.data.len() as u64;
+        self.record(SlaveCall::UnpackChunk {
+            offset,
+            data: request.msg.data,
+        });
+        Ok(Response::new(UnpackChunkResponse { next_offset }))
     }
 
     async fn unpack_commit(

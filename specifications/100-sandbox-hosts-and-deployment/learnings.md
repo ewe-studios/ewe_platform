@@ -641,3 +641,9 @@ The Unix image store and named slave also use helpers when the build has no gues
 
 The combined filesystem and inter-process communication profile covers the daemon dispatcher and transport tests.
 Checked timestamp conversion prevents truncation. The message keeps its existing flag fields.
+
+### Group small reads into bounded unpack requests
+
+The previous import sent each Docker read as a separate remote procedure call. The old proof still transferred data at 250 seconds.
+The sender now fills one configured chunk, preserves offsets, and flushes the last partial chunk.
+The proof watchdog stopped the old test. The worker removed the confirmed test container and its private work image.
