@@ -317,3 +317,10 @@ The package keeps its existing macOS, Windows, and WebAssembly profiles.
 [Failed Linux sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/48294421613/job/148277405529)
 The Windows native application programming interface default excludes native file tests.
 The Windows matrix selects the native file feature explicitly.
+
+### Hosted sandbox nested lock check
+
+A metadata check without dependency resolution did not detect stale nested dependencies.
+Run full locked Cargo metadata for every tracked nested lock.
+The three updates preserve all existing dependency versions.
+[Hosted Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48307088623/job/148329617061)

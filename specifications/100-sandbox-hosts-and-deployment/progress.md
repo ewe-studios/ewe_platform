@@ -433,3 +433,10 @@ The sandbox package now uses its explicit feature profiles and includes the publ
 The scoped planner accepts the change. The hosted three-platform run remains open.
 [Linux sandbox feature check issue](https://github.com/ewe-studios/ewe_platform/issues/1735)
 The Windows native application programming interface job runs the native file offset test. [Windows file issue](https://github.com/ewe-studios/ewe_platform/issues/1734)
+
+### Hosted sandbox nested lock check
+
+The hosted audit stopped before it scheduled any package tests.
+Three nested Cloudflare workspaces needed the logging dependency entries.
+All 40 tracked nested workspaces pass full locked metadata after the lock update.
+[Hosted nested lock issue](https://github.com/ewe-studios/ewe_platform/issues/1737)
