@@ -262,3 +262,8 @@ against a fresh Worker.
 The Unix-only test function and its import need the same platform condition.
 A Docker daemon can answer on Windows while it can run only Windows images.
 Check the engine operating system before the test tries to start the Linux emulator.
+
+## Example target feature checks
+
+Cargo checks example targets even when their optional APIs are off.
+Declare the required features for each example that uses those APIs.

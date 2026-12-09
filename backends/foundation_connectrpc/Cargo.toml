@@ -127,6 +127,10 @@ h3 = ["foundation_netio/quic", "foundation_http/quic"]
 # Every wasm build that uses `H1Transport` must enable it (spec 88 feature 03).
 wasm-fetch = ["foundation_netio/wasm-fetch", "foundation_http/wasm-fetch", "dep:web-sys"]
 
+[[example]]
+name = "codecs"
+required-features = ["arrow", "rpc_multi"]
+
 # Tests that use the valtron pool need the multi-threaded executor (`rpc_multi`).
 # HTTP/3 transport capabilities (F35).
 [[test]]

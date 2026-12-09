@@ -57,3 +57,10 @@ Linux passes nine rustdoc tests and the real emulator key creation and cleanup t
 The next Windows audit checks both fixes.
 [Windows rustdoc test build](https://github.com/ewe-studios/ewe_platform/issues/1719)
 [Windows Docker engine selection](https://github.com/ewe-studios/ewe_platform/issues/1720)
+
+## Optional features in examples
+
+The ConnectRPC codecs, boxed Repl, and WireGuard mesh examples declare their required features.
+Linux checks all three example sets with default features off.
+Linux also checks each affected example with its required features on.
+[Example feature issue](https://github.com/ewe-studios/ewe_platform/issues/1724)
