@@ -1,8 +1,10 @@
 //! An isolated HTTP fixture with prepared responses and a live stream.
 
 use std::{
+    fmt::Display,
+    future::Future,
     net::TcpListener,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, RwLock},
     thread::JoinHandle,
     time::Duration,
 };
@@ -10,8 +12,11 @@ use std::{
 use foundation_context::Ctx;
 use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
 use foundation_http::{
-    native::{handlers::buffered::BufferedResponse, writer::send_bytes},
-    shared::{app::HttpApp, router::MethodHandler},
+    native::handlers::buffered::BufferedResponse,
+    shared::{
+        app::HttpApp,
+        router::{MethodHandler, RouteOp, Router},
+    },
     Connection, ConnectionResult, RouterHandle, Serve, ServeOutcome, ShutdownSignal, SimpleHeader,
     SimpleIncomingRequest, SimpleMethod, WeakRouterHandle,
 };
@@ -21,11 +26,9 @@ use foundation_netio::{
     },
     PreparedRequestBuilder,
 };
-use foundation_ui_http::{
-    live_stream::StreamHandler, serve_view, Response as ViewResponse, ViewError,
-};
-use foundation_ui_wire::{writer::WriterConfig, WireLimits};
-use foundation_wasm_ui::server::{BacklogConfig, LiveChannel, LiveTx};
+use foundation_ui_http::live_stream::StreamHandler;
+use foundation_ui_wire::{writer::WriterConfig, MessageT, WireLimits};
+use foundation_wasm_ui::server::{BacklogConfig, LiveChannel, LiveError};
 use futures_lite::StreamExt;
 use serde::{Deserialize, Serialize};
 
@@ -74,7 +77,7 @@ impl PreparedResponse {
             return Err("Invalid preparation header.".into());
         }
         let response = SimpleResponse::new(self.status, self.headers, Arc::<[u8]>::from(self.body));
-        let handler = BufferedResponse::new(response)?;
+        let handler = SelectedRoute::new(response, None)?;
         let mut table = router
             .write()
             .map_err(|_| "The fixture router lock failed.")?;
@@ -122,43 +125,210 @@ async fn prepare_route(
     }
     .await;
     let response = match result {
-        Ok(()) => send_bytes(conn, 204, "text/plain", "", &ctx),
-        Err(error) => send_bytes(conn, 400, "text/plain", error, &ctx),
+        Ok(()) => text_response(Status::NoContent, ""),
+        Err(error) => text_response(Status::BadRequest, &error),
     };
-    match response.split() {
-        Ok(pending) => pending.await,
-        Err(outcome) => outcome,
+    await_response(serve_selected(ctx, request, conn, response)).await
+}
+
+pub(super) type TypedResponse = SimpleResponse<Arc<[u8]>>;
+
+#[derive(Clone)]
+pub(super) enum Selection {
+    Pending,
+    Response(Arc<TypedResponse>),
+    Subscription,
+}
+
+#[derive(Clone)]
+pub(super) struct Exchange {
+    pub(super) request: RequestDescriptor,
+    pub(super) control: bool,
+    selection: Selection,
+}
+
+impl Exchange {
+    pub(super) fn selection(&self) -> &Selection {
+        &self.selection
     }
 }
 
-struct RecordedRoute<H> {
-    handler: H,
-    requests: Arc<Mutex<Vec<RequestDescriptor>>>,
+type SharedExchange = Arc<Mutex<Exchange>>;
+type History = Arc<Mutex<Vec<SharedExchange>>>;
+
+#[derive(Clone)]
+pub(super) struct Publication {
+    pub(super) sequence: u64,
+    pub(super) messages: Vec<MessageT>,
 }
 
-impl<H: Serve> Serve for RecordedRoute<H> {
+struct ExchangeSelection(SharedExchange);
+
+fn select(ctx: &Ctx, selection: Selection) {
+    let entry = ctx
+        .get::<ExchangeSelection>()
+        .expect("open a fixture exchange");
+    entry
+        .0
+        .lock()
+        .expect("lock the response selection")
+        .selection = selection;
+}
+
+struct Dispatch {
+    router: RouterHandle<Arc<dyn Serve>>,
+    history: History,
+}
+
+impl Serve for Dispatch {
     fn serve(
         &self,
         ctx: Ctx,
         request: SimpleIncomingRequest,
         conn: Connection,
     ) -> ConnectionResult {
-        self.requests
+        let path = request.request_url.path();
+        let entry = Arc::new(Mutex::new(Exchange {
+            request: request.descriptor(),
+            control: path == PREPARE_PATH,
+            selection: Selection::Pending,
+        }));
+        self.history
             .lock()
-            .expect("lock the fixture requests")
-            .push(request.descriptor());
-        self.handler.serve(ctx, request, conn)
+            .expect("lock the fixture history")
+            .push(Arc::clone(&entry));
+        let ctx = ctx.fork();
+        ctx.store(ExchangeSelection(entry));
+
+        let outcome = {
+            let table = self.router.read().expect("lock the fixture router");
+            table
+                .dispatch_result(&request.method, path)
+                .map_err(|error| {
+                    if matches!(error, RouteOp::MethodNotAllowed) {
+                        Some(table.allowed_methods(path))
+                    } else {
+                        None
+                    }
+                })
+        };
+        match outcome {
+            Ok(handler) => handler.serve(ctx, request, conn),
+            Err(allowed) => {
+                let response = if let Some(allowed) = allowed {
+                    let mut response =
+                        text_response(Status::MethodNotAllowed, "Method Not Allowed");
+                    response
+                        .get_headers_mut()
+                        .insert(SimpleHeader::ALLOW, allowed);
+                    response
+                } else {
+                    text_response(Status::NotFound, "Not Found")
+                };
+                ConnectionResult::Async(Box::pin(async move {
+                    let outcome =
+                        await_response(serve_selected(ctx, request, conn, response)).await;
+                    match outcome {
+                        ServeOutcome::Keep => ServeOutcome::Close(None),
+                        other => other,
+                    }
+                }))
+            }
+        }
+    }
+}
+
+fn text_response(status: Status, text: &str) -> TypedResponse {
+    SimpleResponse::new(
+        status,
+        SimpleHeaders::from([
+            (SimpleHeader::CONTENT_TYPE, vec!["text/plain".into()]),
+            (SimpleHeader::CONNECTION, vec!["close".into()]),
+        ]),
+        Arc::from(text.as_bytes()),
+    )
+}
+
+fn serve_selected(
+    ctx: Ctx,
+    request: SimpleIncomingRequest,
+    conn: Connection,
+    response: TypedResponse,
+) -> ConnectionResult {
+    SelectedRoute::new(response, None)
+        .expect("encode the fixture response")
+        .serve(ctx, request, conn)
+}
+
+async fn await_response(result: ConnectionResult) -> ServeOutcome {
+    match result.split() {
+        Ok(pending) => pending.await,
+        Err(outcome) => outcome,
+    }
+}
+
+struct SelectedRoute {
+    response: Arc<TypedResponse>,
+    handler: BufferedResponse<Arc<[u8]>>,
+    release: Option<PipeReceiver<()>>,
+}
+
+impl SelectedRoute {
+    fn new(response: TypedResponse, release: Option<PipeReceiver<()>>) -> Result<Self, String> {
+        let (status, mut headers, body) = response.into_parts();
+        headers.insert(SimpleHeader::CONTENT_LENGTH, vec![body.len().to_string()]);
+        let handler = BufferedResponse::new(SimpleResponse::new(
+            status.clone(),
+            headers.clone(),
+            Arc::clone(&body),
+        ))?;
+        Ok(Self {
+            response: Arc::new(SimpleResponse::new(status, headers, body)),
+            handler,
+            release,
+        })
+    }
+}
+
+impl Serve for SelectedRoute {
+    fn serve(
+        &self,
+        ctx: Ctx,
+        _request: SimpleIncomingRequest,
+        conn: Connection,
+    ) -> ConnectionResult {
+        self.send(ctx, conn)
+    }
+}
+
+impl SelectedRoute {
+    fn send(&self, ctx: Ctx, conn: Connection) -> ConnectionResult {
+        let response = Arc::clone(&self.response);
+        let Some(release) = self.release.clone() else {
+            select(&ctx, Selection::Response(response));
+            return self.handler.send(ctx, conn);
+        };
+        let handler = self.handler.clone();
+        ConnectionResult::Async(Box::pin(async move {
+            if release.receive().await.is_none() {
+                return ServeOutcome::Close(None);
+            }
+            select(&ctx, Selection::Response(response));
+            await_response(handler.send(ctx, conn)).await
+        }))
     }
 }
 
 struct ViewRoute<F> {
-    response: F,
+    respond: Arc<F>,
     release: Option<PipeReceiver<()>>,
 }
 
-impl<F> Serve for ViewRoute<F>
+impl<F, Fut, E> Serve for ViewRoute<F>
 where
-    F: Fn() -> ViewResponse + Clone + Send + Sync + 'static,
+    F: Fn(Ctx, SimpleIncomingRequest) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Result<TypedResponse, E>> + Send + 'static,
+    E: Display + Send + 'static,
 {
     fn serve(
         &self,
@@ -166,17 +336,21 @@ where
         request: SimpleIncomingRequest,
         conn: Connection,
     ) -> ConnectionResult {
+        let respond = Arc::clone(&self.respond);
         let release = self.release.clone();
-        let response = self.response.clone();
-        serve_view(ctx, request, conn, move |_| async move {
+        ConnectionResult::Async(Box::pin(async move {
             if let Some(release) = release {
-                release
-                    .receive()
-                    .await
-                    .ok_or_else(|| ViewError::BadRequest("The view gate closed.".into()))?;
+                if release.receive().await.is_none() {
+                    return ServeOutcome::Close(None);
+                }
             }
-            Ok(response())
-        })
+            let response = match respond(ctx.clone(), request).await {
+                Ok(response) => response,
+                Err(error) => text_response(Status::InternalServerError, &error.to_string()),
+            };
+            let handler = SelectedRoute::new(response, None).expect("encode the fixture view");
+            await_response(handler.send(ctx, conn)).await
+        }))
     }
 }
 
@@ -193,6 +367,7 @@ impl Serve for LiveRoute {
         request: SimpleIncomingRequest,
         conn: Connection,
     ) -> ConnectionResult {
+        select(&ctx, Selection::Subscription);
         let connections = self.channel.conn_count();
         let response = self.handler.serve(ctx, request, conn);
         if self.channel.conn_count() > connections {
@@ -208,7 +383,8 @@ pub(super) struct Stub {
     endpoint: String,
     ctx: Ctx,
     router: RouterHandle<Arc<dyn Serve>>,
-    requests: Arc<Mutex<Vec<RequestDescriptor>>>,
+    history: History,
+    publications: Mutex<Vec<Publication>>,
     initial_gate: PipeSender<()>,
     initial_release: PipeReceiver<()>,
     subscribed: PipeReceiver<()>,
@@ -221,9 +397,15 @@ impl Stub {
     pub(super) fn start(ctx: Ctx, live: Option<(u64, &str)>) -> Self {
         foundation_core::env::install(&ctx, foundation_core::env::system)
             .expect("install the fixture effects");
-        let app: HttpApp<Arc<dyn Serve>> = HttpApp::with_context(ctx.clone());
-        let router = app.router();
-        let requests = Arc::new(Mutex::new(Vec::new()));
+        let mut app: HttpApp<Arc<dyn Serve>> = HttpApp::with_context(ctx.clone());
+        let router = Arc::new(RwLock::new(Router::new()));
+        let history = Arc::new(Mutex::new(Vec::new()));
+        let dispatch: Arc<dyn Serve> = Arc::new(Dispatch {
+            router: Arc::clone(&router),
+            history: Arc::clone(&history),
+        });
+        app.router.add_route_any("/", &dispatch);
+        app.router.set_fallback(dispatch);
         let (initial_gate, initial_release) = Pipe::with_depth(1);
         let (opened, subscribed) = Pipe::with_depth(1);
         let channel = live.map(|(stream, path)| {
@@ -233,13 +415,10 @@ impl Stub {
                 &router,
                 SimpleMethod::GET,
                 path,
-                RecordedRoute {
-                    handler: LiveRoute {
-                        handler: StreamHandler::for_clients(&ctx).with_channel(channel.clone()),
-                        channel: channel.clone(),
-                        subscribed: opened,
-                    },
-                    requests: Arc::clone(&requests),
+                LiveRoute {
+                    handler: StreamHandler::for_clients(&ctx).with_channel(channel.clone()),
+                    channel: channel.clone(),
+                    subscribed: opened,
                 },
             );
             channel
@@ -266,7 +445,8 @@ impl Stub {
             endpoint: format!("http://{address}"),
             ctx,
             router,
-            requests,
+            history,
+            publications: Mutex::new(Vec::new()),
             initial_gate,
             initial_release,
             subscribed,
@@ -276,20 +456,36 @@ impl Stub {
         }
     }
 
-    pub(super) fn register_view<F>(&self, path: &str, hold: bool, response: F)
-    where
-        F: Fn() -> ViewResponse + Clone + Send + Sync + 'static,
+    pub(super) fn register_response(
+        &self,
+        method: SimpleMethod,
+        path: &str,
+        response: SimpleResponse<Arc<[u8]>>,
+        hold: bool,
+    ) {
+        let handler = SelectedRoute::new(response, hold.then(|| self.initial_release.clone()))
+            .expect("encode the prepared response");
+        add_route(&self.router, method, path, handler);
+    }
+
+    pub(super) fn register_view<F, Fut, E>(
+        &self,
+        method: SimpleMethod,
+        path: &str,
+        respond: F,
+        hold: bool,
+    ) where
+        F: Fn(Ctx, SimpleIncomingRequest) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<TypedResponse, E>> + Send + 'static,
+        E: Display + Send + 'static,
     {
         add_route(
             &self.router,
-            SimpleMethod::GET,
+            method,
             path,
-            RecordedRoute {
-                handler: ViewRoute {
-                    response,
-                    release: hold.then(|| self.initial_release.clone()),
-                },
-                requests: Arc::clone(&self.requests),
+            ViewRoute {
+                respond: Arc::new(respond),
+                release: hold.then(|| self.initial_release.clone()),
             },
         );
     }
@@ -333,11 +529,32 @@ impl Stub {
         }
     }
 
-    pub(super) fn publisher(&self) -> LiveTx {
-        self.channel
+    pub(super) fn release_initial_response(&self) {
+        self.initial_gate
+            .try_send(())
+            .expect("release the held fixture response");
+    }
+
+    pub(super) fn publish(&self, messages: Vec<MessageT>) -> Result<u64, LiveError> {
+        let mut publications = self
+            .publications
+            .lock()
+            .expect("lock the published updates");
+        let sequence = self
+            .channel
             .as_ref()
             .expect("configure the live route")
             .sender()
+            .push_messages(messages.clone())?;
+        publications.push(Publication { sequence, messages });
+        Ok(sequence)
+    }
+
+    pub(super) fn publications(&self) -> Vec<Publication> {
+        self.publications
+            .lock()
+            .expect("lock the published updates")
+            .clone()
     }
 
     pub(super) async fn wait_for_subscription(&self, timeout: Duration) {
@@ -355,21 +572,65 @@ impl Stub {
         );
     }
 
-    pub(super) fn requests(&self) -> Vec<RequestDescriptor> {
-        self.requests
+    pub(super) fn exchanges(&self) -> Vec<Exchange> {
+        self.history
             .lock()
-            .expect("lock the fixture requests")
-            .clone()
+            .expect("lock the fixture history")
+            .iter()
+            .map(|entry| entry.lock().expect("lock the response selection").clone())
+            .collect()
     }
-}
 
-impl Drop for Stub {
-    fn drop(&mut self) {
+    pub(super) fn drain_selected(&self) -> Vec<Exchange> {
+        self.history
+            .lock()
+            .expect("lock the fixture history")
+            .extract_if(.., |entry| {
+                !matches!(
+                    entry.lock().expect("lock the response selection").selection,
+                    Selection::Pending
+                )
+            })
+            .map(|entry| entry.lock().expect("lock the response selection").clone())
+            .collect()
+    }
+
+    pub(super) fn requests(&self) -> Vec<RequestDescriptor> {
+        self.exchanges()
+            .into_iter()
+            .filter(|entry| !entry.control)
+            .map(|entry| entry.request)
+            .collect()
+    }
+
+    pub(super) async fn shutdown(&mut self) {
+        self.signal_shutdown();
+        if let Some(worker) = self.worker.take() {
+            blocking::unblock(move || worker.join().expect("stop the isolated server")).await;
+        }
+        self.history
+            .lock()
+            .expect("lock the fixture history")
+            .clear();
+        self.publications
+            .lock()
+            .expect("lock the published updates")
+            .clear();
+        *self.router.write().expect("lock the fixture router") = Router::new();
+    }
+
+    fn signal_shutdown(&self) {
         let _ = self.initial_gate.close();
         if let Some(channel) = &self.channel {
             channel.close();
         }
         self.shutdown.turn_on();
+    }
+}
+
+impl Drop for Stub {
+    fn drop(&mut self) {
+        self.signal_shutdown();
         if let Some(worker) = self.worker.take() {
             worker.join().expect("stop the isolated server");
         }

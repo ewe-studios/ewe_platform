@@ -28,7 +28,7 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
     const LIVE: &str = "/live";
     let timeout = Duration::from_secs(10);
     let ctx = Ctx::host();
-    let stub = Stub::start(ctx.clone(), Some((1, LIVE)));
+    let mut stub = Stub::start(ctx.clone(), Some((1, LIVE)));
     let address = format!("{}{LIVE}?stream_id=1&resume_from=0", stub.endpoint());
     let mut subscription = default_http_client()
         .send_sse_async(
@@ -117,8 +117,7 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
     let mut message = MessageT::default();
     message.operation = Some(Box::new(ops::set_text(1, "stream still open")));
     assert_eq!(
-        stub.publisher()
-            .push_messages(vec![message])
+        stub.publish(vec![message.clone()])
             .expect("publish one stream update"),
         1
     );
@@ -127,6 +126,76 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
             .await
             .expect("receive the update on the original connection");
     assert!(!data.is_empty());
+    let publications = stub.publications();
+    assert_eq!(publications.len(), 1);
+    assert_eq!(publications[0].sequence, 1);
+    assert_eq!(publications[0].messages, [message]);
+    let exchanges = stub.exchanges();
+    assert_eq!(exchanges[0].request.request_url.path(), LIVE);
+    assert!(matches!(
+        exchanges[0].selection(),
+        server_stub::Selection::Subscription
+    ));
+    let statuses: Vec<_> = exchanges
+        .iter()
+        .filter_map(|entry| {
+            let server_stub::Selection::Response(response) = entry.selection() else {
+                return None;
+            };
+            Some((entry.control, response.get_status().into_usize()))
+        })
+        .collect();
+    assert_eq!(
+        statuses,
+        [
+            (false, 404),
+            (true, 400),
+            (true, 400),
+            (true, 400),
+            (true, 400),
+            (true, 400),
+            (true, 400),
+            (true, 400),
+            (true, 400),
+            (true, 204),
+            (false, 405),
+            (false, 598),
+        ]
+    );
+    let response = exchanges
+        .iter()
+        .filter_map(|entry| match entry.selection() {
+            server_stub::Selection::Response(response) => Some(response),
+            _ => None,
+        })
+        .find(|response| response.get_status().into_usize() == 598)
+        .unwrap();
+    assert_eq!(response.get_body_ref().as_ref(), bytes);
+    assert_eq!(
+        response.get_headers_ref()[&SimpleHeader::SET_COOKIE].len(),
+        2
+    );
+
+    stub.shutdown().await;
+    foundation_context::timer::with_timeout(
+        async {
+            while let Some(item) = subscription.next().await {
+                if matches!(
+                    item,
+                    Stream::Pending(SseProgress::Reconnecting | SseProgress::Failed(_))
+                ) {
+                    return;
+                }
+            }
+        },
+        timeout,
+        &ctx,
+    )
+    .await
+    .expect("close the active subscription during fixture shutdown");
+    drop(subscription);
+    assert!(stub.exchanges().is_empty());
+    assert!(stub.publications().is_empty());
 }
 
 async fn reject_invalid_preparations(stub: &Stub) {
@@ -176,4 +245,126 @@ async fn next_event_data(subscription: &mut BoxedSseFutureStream) -> String {
         }
     }
     panic!("the live fixture stream closed before the update")
+}
+
+#[valtron_test]
+async fn retains_the_selected_response_for_each_overlapping_request() {
+    use foundation_netio::shared::http::{SimpleHeaders, SimpleResponse};
+    use server_stub::Selection;
+    use std::sync::Arc;
+
+    let ctx = Ctx::host();
+    let mut stub = Stub::start(ctx.clone(), None);
+    for (path, status, body, hold) in [
+        ("/slow", Status::Created, &b"first"[..], true),
+        ("/fast", Status::Accepted, &b"second"[..], false),
+    ] {
+        stub.register_response(
+            SimpleMethod::GET,
+            path,
+            SimpleResponse::new(status, SimpleHeaders::new(), Arc::from(body)),
+            hold,
+        );
+    }
+
+    let (first, second) = futures_lite::future::zip(request_body(&stub, "/slow"), async {
+        foundation_context::timer::with_timeout(
+            async {
+                while !stub
+                    .exchanges()
+                    .first()
+                    .is_some_and(|entry| matches!(entry.selection(), Selection::Pending))
+                {
+                    foundation_context::timer::sleep_for(Duration::from_millis(10), &ctx).await;
+                }
+            },
+            Duration::from_secs(10),
+            &ctx,
+        )
+        .await
+        .expect("wait for the held request");
+        let second = request_body(&stub, "/fast").await;
+        let exchanges = stub.drain_selected();
+        assert_eq!(exchanges.len(), 1);
+        assert_response(&exchanges[0], "/fast", 202, b"second");
+        let pending = stub.exchanges();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].request.request_url.path(), "/slow");
+        assert!(matches!(pending[0].selection(), Selection::Pending));
+        stub.release_initial_response();
+        second
+    })
+    .await;
+    assert_eq!(first, (201, b"first".to_vec()));
+    assert_eq!(second, (202, b"second".to_vec()));
+    let selected = stub.drain_selected();
+    assert_eq!(selected.len(), 1);
+    assert_response(&selected[0], "/slow", 201, b"first");
+    assert!(stub.exchanges().is_empty());
+    stub.register_view(
+        SimpleMethod::GET,
+        "/view",
+        |_, request| async move {
+            assert_eq!(request.request_url.path(), "/view");
+            Ok::<_, std::io::Error>(SimpleResponse::new(
+                Status::OK,
+                SimpleHeaders::from([(SimpleHeader::CONTENT_TYPE, vec!["text/plain".into()])]),
+                Arc::from(&b"view payload"[..]),
+            ))
+        },
+        false,
+    );
+    assert_eq!(
+        request_body(&stub, "/view").await,
+        (200, b"view payload".to_vec())
+    );
+    let entries = stub.drain_selected();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].request.request_url.path(), "/view");
+    let Selection::Response(response) = entries[0].selection() else {
+        panic!("the live view selects a typed reply");
+    };
+    assert_eq!(
+        response.get_headers_ref()[&SimpleHeader::CONTENT_TYPE],
+        ["text/plain"]
+    );
+    stub.shutdown().await;
+
+    let mut next = Stub::start(Ctx::host(), None);
+    assert!(next.exchanges().is_empty());
+    assert!(next.publications().is_empty());
+    assert_eq!(
+        request_body(&next, "/slow").await,
+        (404, b"Not Found".to_vec())
+    );
+    next.shutdown().await;
+    assert!(next.exchanges().is_empty());
+}
+
+async fn request_body(stub: &Stub, path: &str) -> (usize, Vec<u8>) {
+    let url = format!("{}{path}", stub.endpoint());
+    let response = default_http_client()
+        .send_async(
+            PreparedRequestBuilder::get(&url)
+                .expect("build a fixture request")
+                .build(),
+        )
+        .await
+        .expect("send the fixture request");
+    let status = response.get_status().into_usize();
+    let mut body = response.take_async_body();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = body.next().await {
+        bytes.extend(chunk.expect("read the fixture response"));
+    }
+    (status, bytes)
+}
+
+fn assert_response(entry: &server_stub::Exchange, path: &str, status: usize, body: &[u8]) {
+    assert_eq!(entry.request.request_url.path(), path);
+    let server_stub::Selection::Response(response) = entry.selection() else {
+        panic!("the request must have a selected HTTP response");
+    };
+    assert_eq!(response.get_status().into_usize(), status);
+    assert_eq!(response.get_body_ref().as_ref(), body);
 }

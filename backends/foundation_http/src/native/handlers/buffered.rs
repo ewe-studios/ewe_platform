@@ -39,6 +39,19 @@ impl<B: AsRef<[u8]>> BufferedResponse<B> {
     }
 }
 
+impl<B: AsRef<[u8]> + Clone + Send + Sync + 'static> BufferedResponse<B> {
+    /// Write this reply to a connection after the handler reads the request.
+    #[must_use]
+    pub fn send(&self, ctx: Ctx, conn: Connection) -> ConnectionResult {
+        let writer = ResponseWriter::new(conn, WriterConfig::default(), ctx);
+        ConnectionResult::Async(Box::pin(write_response(
+            writer,
+            self.head.clone(),
+            self.body.clone(),
+        )))
+    }
+}
+
 impl<B: AsRef<[u8]> + Clone + Send + Sync + 'static> Serve for BufferedResponse<B> {
     fn serve(
         &self,
@@ -46,11 +59,6 @@ impl<B: AsRef<[u8]> + Clone + Send + Sync + 'static> Serve for BufferedResponse<
         _request: SimpleIncomingRequest,
         conn: Connection,
     ) -> ConnectionResult {
-        let writer = ResponseWriter::new(conn, WriterConfig::default(), ctx);
-        ConnectionResult::Async(Box::pin(write_response(
-            writer,
-            self.head.clone(),
-            self.body.clone(),
-        )))
+        self.send(ctx, conn)
     }
 }
