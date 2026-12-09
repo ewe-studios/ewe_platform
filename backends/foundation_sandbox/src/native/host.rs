@@ -43,6 +43,9 @@ use foundation_connectrpc::H1Transport;
 use foundation_context::Ctx;
 #[cfg(unix)]
 use foundation_core::valtron::{EventReadiness, ReadinessWaker, ResumeSignal};
+use foundation_nativeapis::native::vfs::NativeFs as FoundationNativeFs;
+use foundation_nativeapis::shared::vfs::dynfs::DynFs;
+use foundation_nativeapis::shared::vfs::VfsFileType;
 #[cfg(any(
     feature = "artifacts",
     feature = "firecracker",
@@ -1096,6 +1099,24 @@ fn resolve_address(host: &str, port: u16) -> SandboxResult<std::net::SocketAddr>
     })
 }
 
+/// Opens the foundation filesystem at the native process boundary.
+///
+/// # Errors
+/// Returns an error when the process directory or filesystem is unavailable.
+pub fn host_file_system() -> SandboxResult<DynFs> {
+    let working_directory = std::env::current_dir()
+        .map_err(|error| io_error("open filesystem", Path::new("."), &error))?;
+    FoundationNativeFs::for_host(working_directory)
+        .map(DynFs::from_async)
+        .map_err(|error| {
+            SandboxError::Io {
+                op: "open filesystem".to_string(),
+                message: error.to_string(),
+            }
+            .into()
+        })
+}
+
 /// Default and effective locations for native sandbox data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SandboxPaths {
@@ -1115,17 +1136,9 @@ impl SandboxPaths {
     /// Explicit overrides take precedence. Existing installations continue
     /// to use their data in place when the new location is empty.
     #[must_use]
-    pub fn discover(env: impl Fn(&str) -> Option<String>) -> Self {
-        let path = |name| {
-            env(name)
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-        };
-        #[cfg(windows)]
-        let home = path("USERPROFILE").or_else(|| path("HOME"));
-        #[cfg(not(windows))]
-        let home = path("HOME");
-        let home = home.unwrap_or_default();
+    pub fn discover(fs: &DynFs, env: impl Fn(&str) -> Option<String>) -> Self {
+        let path = |name| setting_path(&env, name);
+        let home = home_directory(&env);
         let explicit_root = path("EWE_SANDBOX_CONFIG_DIR");
         let root = explicit_root
             .clone()
@@ -1145,22 +1158,25 @@ impl SandboxPaths {
             .or_else(|| explicit_root.as_ref().map(|dir| dir.join("state")))
             .unwrap_or_else(|| {
                 installed_path(root.join("state"), legacy_state, |dir| {
-                    dir.join("records").is_dir() || dir.join("sandbox-enrollment").is_dir()
+                    is_directory(fs, &dir.join("records"))
+                        || is_directory(fs, &dir.join("sandbox-enrollment"))
                 })
             });
         let cache = path("EWE_SANDBOX_CACHE_DIR")
             .or_else(|| explicit_root.as_ref().map(|dir| dir.join("cache")))
             .unwrap_or_else(|| {
                 installed_path(root.join("cache"), legacy_cache, |dir| {
-                    std::fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
+                    fs.open_dir(&dir.to_string_lossy())
+                        .and_then(|directory| directory.list())
+                        .is_ok_and(|entries| !entries.is_empty())
                 })
             });
         let registry = path("EWE_SANDBOX_REGISTRY_DIR")
             .or_else(|| explicit_root.as_ref().map(|dir| dir.join("registry")))
             .unwrap_or_else(|| {
                 installed_path(root.join("registry"), legacy_registry, |dir| {
-                    dir.join("sandbox-hosts").is_dir()
-                        || dir.join("sandbox-host-credentials").is_dir()
+                    is_directory(fs, &dir.join("sandbox-hosts"))
+                        || is_directory(fs, &dir.join("sandbox-host-credentials"))
                 })
             });
         Self {
@@ -1170,6 +1186,34 @@ impl SandboxPaths {
             registry,
         }
     }
+}
+
+impl SandboxPaths {
+    /// Reads the configured root without inspecting the filesystem.
+    #[must_use]
+    pub fn root_from_env(env: impl Fn(&str) -> Option<String>) -> PathBuf {
+        setting_path(&env, "EWE_SANDBOX_CONFIG_DIR")
+            .unwrap_or_else(|| home_directory(&env).join("config/ewe_sandbox"))
+    }
+}
+
+fn setting_path(env: &impl Fn(&str) -> Option<String>, name: &str) -> Option<PathBuf> {
+    env(name)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
+
+fn home_directory(env: &impl Fn(&str) -> Option<String>) -> PathBuf {
+    #[cfg(windows)]
+    let home = setting_path(env, "USERPROFILE").or_else(|| setting_path(env, "HOME"));
+    #[cfg(not(windows))]
+    let home = setting_path(env, "HOME");
+    home.unwrap_or_default()
+}
+
+fn is_directory(fs: &DynFs, path: &Path) -> bool {
+    fs.stat(&path.to_string_lossy())
+        .is_ok_and(|metadata| metadata.file_type == VfsFileType::Directory)
 }
 
 fn installed_path(current: PathBuf, legacy: PathBuf, has_data: impl Fn(&Path) -> bool) -> PathBuf {
@@ -1199,24 +1243,24 @@ impl HostConfig {
     /// | `libkrun_path` | `EWE_LIBKRUN`; none |
     /// | `driver_order` | `EWE_SANDBOX_DRIVERS` (comma list); platform preference |
     #[must_use]
-    pub fn discover(env: impl Fn(&str) -> Option<String>, exe_dir: &Path) -> Self {
+    pub fn discover(fs: &DynFs, env: impl Fn(&str) -> Option<String>, exe_dir: &Path) -> Self {
         let SandboxPaths {
             state: state_dir,
             cache: cache_dir,
             ..
-        } = SandboxPaths::discover(&env);
+        } = SandboxPaths::discover(fs, &env);
         let arch = GuestArch::host();
         let managed_guest = crate::shared::host::managed_guest(&cache_dir, arch);
         let slave_path = env("EWE_SANDBOX_SLAVE")
             .map(PathBuf::from)
-            .or_else(|| existing_program(managed_guest.clone()))
-            .or_else(|| sibling_program(exe_dir, &format!("agent_sandbox-{}", arch.as_str())))
+            .or_else(|| existing_program(fs, managed_guest.clone()))
+            .or_else(|| sibling_program(fs, exe_dir, &format!("agent_sandbox-{}", arch.as_str())))
             .unwrap_or(managed_guest);
         let firecracker_path = env("EWE_FIRECRACKER")
             .map(PathBuf::from)
-            .or_else(|| existing_program(crate::shared::host::managed_firecracker(&cache_dir)))
-            .or_else(|| find_on_path(&env, "firecracker"));
-        let unified_host = sibling_program(exe_dir, "agent_sandbox");
+            .or_else(|| existing_program(fs, crate::shared::host::managed_firecracker(&cache_dir)))
+            .or_else(|| find_on_path(fs, &env, "firecracker"));
+        let unified_host = sibling_program(fs, exe_dir, "agent_sandbox");
         let firecracker_net_path = env("EWE_FIRECRACKER_NET").map(PathBuf::from).or_else(|| {
             unified_host
                 .clone()
@@ -1228,11 +1272,8 @@ impl HostConfig {
         let libkrun_path = env("EWE_LIBKRUN").map(PathBuf::from);
         let mkfs_ext4_path = env("EWE_MKFS_EXT4")
             .map(PathBuf::from)
-            .or_else(|| find_on_path(&env, "mkfs.ext4"))
-            .or_else(|| {
-                let system = PathBuf::from("/usr/sbin/mkfs.ext4");
-                system.is_file().then_some(system)
-            });
+            .or_else(|| find_on_path(fs, &env, "mkfs.ext4"))
+            .or_else(|| existing_program(fs, PathBuf::from("/usr/sbin/mkfs.ext4")));
         let driver_order = env("EWE_SANDBOX_DRIVERS")
             .map(|list| parse_driver_order(&list))
             .filter(|order| !order.is_empty())
@@ -1269,29 +1310,33 @@ fn user_id(env: &impl Fn(&str) -> Option<String>) -> u32 {
     }
 }
 
-fn existing_program(path: PathBuf) -> Option<PathBuf> {
-    path.is_file().then_some(path)
+fn existing_program(fs: &DynFs, path: PathBuf) -> Option<PathBuf> {
+    fs.stat(&path.to_string_lossy())
+        .is_ok_and(|metadata| metadata.file_type == VfsFileType::Regular)
+        .then_some(path)
 }
 
 /// Finds a program on `PATH`.
-fn find_on_path(env: &impl Fn(&str) -> Option<String>, program: &str) -> Option<PathBuf> {
+fn find_on_path(
+    fs: &DynFs,
+    env: &impl Fn(&str) -> Option<String>,
+    program: &str,
+) -> Option<PathBuf> {
     let path = env("PATH")?;
     std::env::split_paths(&path)
         .map(|dir| dir.join(program))
-        .find(|candidate| candidate.is_file())
+        .find_map(|candidate| existing_program(fs, candidate))
 }
 
 /// Finds `program` next to `exe_dir`, or one directory above it.
 ///
 /// A Cargo test binary sits in `target/<profile>/deps`, and the binary of the same
 /// package sits in `target/<profile>`.
-fn sibling_program(exe_dir: &Path, program: &str) -> Option<PathBuf> {
-    let beside = exe_dir.join(program);
-    if beside.is_file() {
-        return Some(beside);
-    }
-    let above = exe_dir.parent()?.join(program);
-    above.is_file().then_some(above)
+fn sibling_program(fs: &DynFs, exe_dir: &Path, program: &str) -> Option<PathBuf> {
+    existing_program(fs, exe_dir.join(program)).or_else(|| {
+        let above = exe_dir.parent()?.join(program);
+        existing_program(fs, above)
+    })
 }
 
 /// Parses a comma list of driver identifiers.

@@ -66,10 +66,14 @@ fn a_new_file_registry_reopens_the_saved_route() {
             .expect("save route");
         drop(registry);
 
-        let paths = foundation_sandbox::native::host::SandboxPaths::discover(|name| match name {
-            "HOME" | "USERPROFILE" => Some(directory.0.display().to_string()),
-            _ => None,
-        });
+        let paths = foundation_sandbox::native::host::SandboxPaths::discover(
+            &foundation_sandbox::native::host::host_file_system()
+                .expect("open the test filesystem"),
+            |name| match name {
+                "HOME" | "USERPROFILE" => Some(directory.0.display().to_string()),
+                _ => None,
+            },
+        );
         assert_eq!(paths.registry, old_root);
         assert!(!paths.root.exists(), "no extra registry or credential copy");
         let files = NativeFs::new(&paths.registry).expect("reopen the existing registry");

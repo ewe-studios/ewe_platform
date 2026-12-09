@@ -32,8 +32,11 @@ pub struct HostRegistryRoot(PathBuf);
 impl HostRegistryRoot {
     /// Reads the explicit override or uses the platform configuration directory.
     #[must_use]
-    pub fn discover(env: impl Fn(&str) -> Option<String>) -> Self {
-        Self(crate::native::host::SandboxPaths::discover(env).registry)
+    pub fn discover(
+        fs: &foundation_nativeapis::shared::vfs::dynfs::DynFs,
+        env: impl Fn(&str) -> Option<String>,
+    ) -> Self {
+        Self(crate::native::host::SandboxPaths::discover(fs, env).registry)
     }
 }
 
@@ -206,7 +209,7 @@ fn local_log_path(ctx: &Ctx) -> PathBuf {
         return crate::native::diagnostics::ServerLog::path(root.root());
     }
     let _ = ctx;
-    let root = crate::native::host::SandboxPaths::discover(|key| std::env::var(key).ok()).root;
+    let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
     crate::native::diagnostics::ServerLog::path(&root)
 }
 

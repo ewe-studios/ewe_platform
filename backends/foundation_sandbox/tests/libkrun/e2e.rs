@@ -43,7 +43,11 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     let effects = env::system(&ctx).ok()?;
     ctx.store(effects);
     let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+    let config = HostConfig::discover(
+        &foundation_sandbox::native::host::host_file_system().expect("open the test filesystem"),
+        |name| std::env::var(name).ok(),
+        &exe_dir,
+    );
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
     let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx.clone()));

@@ -834,7 +834,7 @@ fn parse_slave_registration(
 
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     use crate::native::diagnostics::{ServerLog, ServerLogConfig};
-    let root = crate::native::host::SandboxPaths::discover(|key| std::env::var(key).ok()).root;
+    let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
     let log = match ServerLog::open(
         &root,
         ServerLogConfig {
@@ -1433,11 +1433,16 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                 }
                 Err(error) => {
                     if local {
-                        let paths = crate::native::host::SandboxPaths::discover(|key| {
+                        use foundation_nativeapis::shared::vfs::{dynfs::DynFs, VfsFileType};
+                        let root = crate::native::host::SandboxPaths::root_from_env(|key| {
                             std::env::var(key).ok()
                         });
-                        let path = crate::native::diagnostics::ServerLog::path(&paths.root);
-                        if path.is_file() {
+                        let path = crate::native::diagnostics::ServerLog::path(&root);
+                        let has_log = ctx.get::<DynFs>().is_some_and(|fs| {
+                            fs.stat(&path.to_string_lossy())
+                                .is_ok_and(|entry| entry.file_type == VfsFileType::Regular)
+                        });
+                        if has_log {
                             eprintln!("agent_sandbox: local control log {}", path.display());
                         }
                     }

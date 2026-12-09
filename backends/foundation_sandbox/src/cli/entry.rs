@@ -130,8 +130,16 @@ fn host_command(command: HostCommand) -> i32 {
         eprintln!("agent_sandbox: the program directory is not known");
         return 125;
     };
-    let config = HostConfig::discover(|name| std::env::var(name).ok(), directory);
+    let fs = match foundation_sandbox::native::host::host_file_system() {
+        Ok(fs) => fs,
+        Err(error) => {
+            eprintln!("agent_sandbox: {error}");
+            return 125;
+        }
+    };
+    let config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
     ctx.store(SandboxHost::native(config));
+    ctx.store(fs.clone());
     #[cfg(feature = "native-lan")]
     ctx.store(
         foundation_sandbox::native::local_tls::LocalTlsRoot::discover(|name| {
@@ -140,6 +148,7 @@ fn host_command(command: HostCommand) -> i32 {
     );
     #[cfg(feature = "deploy-cloudflare-cli")]
     ctx.store(foundation_sandbox::cli::hosts::HostRegistryRoot::discover(
+        &fs,
         |name| std::env::var(name).ok(),
     ));
     #[cfg(feature = "deploy-cloudflare-cli")]

@@ -93,7 +93,7 @@ foundation_connectrpc_auth = { workspace = true, optional = true }
 # The signal support of `agent_sandbox run` (feature 06) and the fd readiness of
 # the slave (feature 01). The `signal` feature is also the platform handle that
 # `agent_sandbox` parks on; `fd` is added by the `slave` feature.
-foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.18", default-features = false, features = ["signal"], optional = true }
+foundation_nativeapis = { workspace = true, features = ["signal", "vfs-native"] }
 # The `Provider` trait and its identifier types (feature 06). The trait stays in
 # the deployment crate; only the sandbox facade lives here (decision D1).
 foundation_deployment_platform = { path = "../foundation_deployment_platform", version = "0.1.9", optional = true }
@@ -181,7 +181,6 @@ artifacts-remote = [
 deploy-cloudflare-cli = ["cli", "deployment-project-task"]
 cli = [
     "dep:clap",
-    "dep:foundation_nativeapis",
 ]
 # The public operator command with every supported native adapter.
 operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan"]
@@ -210,7 +209,6 @@ firecracker = [
     "dep:foundation_api_common",
     "dep:foundation_codegentools",
     # The guest network uses the shared Ethernet data plane.
-    "dep:foundation_nativeapis",
     "foundation_nativeapis/netstack",
     "foundation_nativeapis/tap",
     "firecracker_actions",
@@ -294,7 +292,7 @@ firecracker_vsock = []
 # The libkrun driver (feature 09). Native Unix only.
 libkrun = []
 # Named deployment storage and native project tasks.
-deployment-registry-files = ["dep:foundation_nativeapis", "foundation_nativeapis/vfs-native", "dep:toml"]
+deployment-registry-files = ["dep:toml"]
 deployment-registry-db = ["dep:foundation_db"]
 deployment-registry-db-tests = ["deployment-registry-db", "foundation_db/turso"]
 deployment-registry-do-sql = ["deployment-registry-db", "foundation_db/do-sql", "dep:worker"]
@@ -320,7 +318,6 @@ provider = ["dep:foundation_deployment_platform"]
 # The slave engine (feature 01). Native only.
 slave = [
     "dep:foundation_reactor",
-    "dep:foundation_nativeapis",
     "foundation_nativeapis/fd",
     "foundation_core/multi",
 ]

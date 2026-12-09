@@ -24,7 +24,7 @@ impl LocalTlsRoot {
     /// Select the explicit override or the user's configuration directory.
     #[must_use]
     pub fn discover(env: impl Fn(&str) -> Option<String>) -> Self {
-        Self(super::host::SandboxPaths::discover(env).root)
+        Self(super::host::SandboxPaths::root_from_env(env))
     }
 
     pub(crate) fn root(&self) -> &std::path::Path {

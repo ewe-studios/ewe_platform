@@ -29,6 +29,10 @@ fn native_ctx() -> Ctx {
     ctx
 }
 
+fn host_fs() -> foundation_nativeapis::shared::vfs::dynfs::DynFs {
+    foundation_sandbox::native::host::host_file_system().expect("open the test filesystem")
+}
+
 /// A unique temporary directory.
 ///
 /// The socket tests use `/tmp` when it exists: a Unix socket address is short,
@@ -430,6 +434,25 @@ fn connector_preamble_bad_reply() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// WHY: Settings discovery must see the filesystem supplied by the caller.
+// WHAT: A legacy cache exists only in a memory filesystem and is selected.
+#[test]
+fn injected_filesystem_selects_legacy_cache() {
+    use foundation_nativeapis::shared::vfs::{dynfs::DynFs, MemoryFs, VfsFileSystem};
+    use foundation_sandbox::native::host::SandboxPaths;
+
+    let fs = MemoryFs::new(native_ctx());
+    fs.mkdir_all("/legacy/ewe-sandbox/tools")
+        .expect("create legacy cache");
+    let env = |key: &str| match key {
+        "HOME" => Some("/client".to_string()),
+        "XDG_CACHE_HOME" => Some("/legacy".to_string()),
+        _ => None,
+    };
+    let paths = SandboxPaths::discover(&DynFs::new(std::sync::Arc::new(fs)), env);
+    assert_eq!(paths.cache, PathBuf::from("/legacy/ewe-sandbox"));
+}
+
 #[test]
 fn discover_order() {
     use foundation_sandbox::native::host::SandboxPaths;
@@ -455,7 +478,7 @@ fn discover_order() {
             _ => None,
         }
     };
-    let config = HostConfig::discover(environment, Path::new("/exe"));
+    let config = HostConfig::discover(&host_fs(), environment, Path::new("/exe"));
     assert_eq!(config.state_dir, PathBuf::from("/state/env"));
     assert_eq!(config.cache_dir, PathBuf::from("/cache/env"));
     assert_eq!(config.slave_path, Some(PathBuf::from("/slave/env")));
@@ -487,12 +510,12 @@ fn discover_order() {
     };
 
     let root = home.join("config/ewe_sandbox");
-    let paths = SandboxPaths::discover(environment);
+    let paths = SandboxPaths::discover(&host_fs(), environment);
     assert_eq!(paths.root, root);
     assert_eq!(paths.state, root.join("state"));
     assert_eq!(paths.cache, root.join("cache"));
     assert_eq!(paths.registry, root.join("registry"));
-    let config = HostConfig::discover(environment, Path::new("/exe"));
+    let config = HostConfig::discover(&host_fs(), environment, Path::new("/exe"));
     assert_eq!(
         config.slave_path,
         Some(managed_guest(&paths.cache, GuestArch::host()))
@@ -503,12 +526,12 @@ fn discover_order() {
     let guest = managed_guest(&legacy_cache, GuestArch::host());
     std::fs::create_dir_all(guest.parent().expect("the guest parent")).expect("the existing tools");
     std::fs::write(&guest, b"guest").expect("the installed guest");
-    let paths = SandboxPaths::discover(environment);
+    let paths = SandboxPaths::discover(&host_fs(), environment);
     assert_eq!(paths.state, legacy_state);
     assert_eq!(paths.cache, legacy_cache);
     assert_eq!(paths.registry, legacy_registry);
     assert!(!paths.root.exists(), "discovery does not copy data");
-    let config = HostConfig::discover(environment, Path::new("/exe"));
+    let config = HostConfig::discover(&host_fs(), environment, Path::new("/exe"));
     assert_eq!(config.slave_path, Some(guest));
     assert_eq!(config.firecracker_path, None);
     assert_eq!(config.krun_runner_path, None);
@@ -559,13 +582,14 @@ fn discover_uses_native_and_static_guest_programs_separately() {
     let guest = dir.join(format!("agent_sandbox-{}", GuestArch::host().as_str()));
     std::fs::write(&native, b"host").expect("the native artifact");
     std::fs::write(&guest, b"guest").expect("the guest artifact");
-    let config = HostConfig::discover(|_| None, &dir);
+    let config = HostConfig::discover(&host_fs(), |_| None, &dir);
     assert_eq!(config.slave_path.as_ref(), Some(&guest));
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     assert_eq!(config.firecracker_net_path.as_ref(), Some(&native));
     #[cfg(feature = "libkrun-runner")]
     assert_eq!(config.krun_runner_path.as_ref(), Some(&native));
     let config = HostConfig::discover(
+        &host_fs(),
         |name| match name {
             "EWE_SANDBOX_DRIVERS" => Some("krun,firecracker".to_string()),
             "EWE_SANDBOX_SLAVE" => Some("custom-agent".to_string()),
@@ -594,6 +618,7 @@ fn discover_finds_installed_guest_and_firecracker() {
     std::fs::write(&guest, b"guest").expect("the installed guest");
     std::fs::write(&firecracker, b"firecracker").expect("the installed Firecracker");
     let config = HostConfig::discover(
+        &host_fs(),
         |name| (name == "EWE_SANDBOX_CACHE_DIR").then(|| dir.display().to_string()),
         &dir,
     );

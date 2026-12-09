@@ -344,3 +344,10 @@ The same directory handle keeps the path policy of the filesystem that opened it
 The packaged guest enables the command line and guest services without the control plane.
 Gate the public host-client exports with the module that defines them.
 Verify the release guest feature set separately from the operator feature set.
+
+### Sandbox settings filesystem
+
+Legacy path selection is a filesystem operation even when the returned value is a path.
+The native entry point owns direct access to operating system paths.
+Tests can supply memory storage to verify settings without reading files from the host.
+The added native filesystem feature edges require three nested lock updates.

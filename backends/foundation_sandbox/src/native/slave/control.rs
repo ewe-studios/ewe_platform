@@ -57,7 +57,9 @@ pub async fn build(ctx: &Ctx) -> SandboxResult<ControlRole> {
             op: "control".to_string(),
             message: "the program directory is not known".to_string(),
         })?;
-    let mut config = HostConfig::discover(|name| std::env::var(name).ok(), directory);
+    let fs = crate::native::host::host_file_system()?;
+    let mut config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
+    ctx.store(fs);
     // A nested host runs micro virtual machines: the inner order is Firecracker
     // only, so a missing KVM device is a clear probe result and not a fallback.
     config.driver_order = vec![DriverId::Firecracker];

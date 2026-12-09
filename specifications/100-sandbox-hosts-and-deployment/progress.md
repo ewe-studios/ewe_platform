@@ -464,3 +464,12 @@ Both Linux package jobs fail before they build the guest archive. The host clien
 The export now shares the module gate. The AMD64 musl guest builds with release options.
 The hosted package verification remains open.
 [Static guest build issue](https://github.com/ewe-studios/ewe_platform/issues/1740)
+
+### Sandbox settings filesystem
+
+Settings discovery reads the cache, registry, and program paths through the injected foundation filesystem.
+The command and nested-host entry points construct that filesystem.
+A memory fixture detects a legacy cache that exists only in its filesystem.
+All 19 Linux host tests, strict operator lint, and the WebAssembly Cloudflare build pass.
+The 40 tracked nested dependency graphs resolve with locked metadata.
+The TLS, diagnostics, and remaining filesystem changes are open.

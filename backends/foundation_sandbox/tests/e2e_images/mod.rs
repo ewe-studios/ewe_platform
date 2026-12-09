@@ -70,7 +70,12 @@ mod real {
             eprintln!("skip: the test program path is not known");
             return None;
         };
-        let config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+        let config = HostConfig::discover(
+            &foundation_sandbox::native::host::host_file_system()
+                .expect("open the test filesystem"),
+            |name| std::env::var(name).ok(),
+            &exe_dir,
+        );
         if config.firecracker_path.is_none() {
             eprintln!("skip: the firecracker program is not found");
             return None;
@@ -960,7 +965,12 @@ mod krun {
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|path| path.parent().map(Path::to_path_buf))?;
-        let config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+        let config = HostConfig::discover(
+            &foundation_sandbox::native::host::host_file_system()
+                .expect("open the test filesystem"),
+            |name| std::env::var(name).ok(),
+            &exe_dir,
+        );
         if !mkfs_available(&config) {
             eprintln!("skip: mkfs.ext4 is not installed");
             return None;

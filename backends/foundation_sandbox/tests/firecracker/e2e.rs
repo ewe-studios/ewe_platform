@@ -35,6 +35,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     // outside the test binary's directory, so the sibling rule alone does not
     // find it. A value in the environment still wins.
     let config = HostConfig::discover(
+        &foundation_sandbox::native::host::host_file_system().expect("open the test filesystem"),
         |name| {
             std::env::var(name).ok().or_else(|| match name {
                 "EWE_FIRECRACKER_NET" => {
