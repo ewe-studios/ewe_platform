@@ -33,16 +33,16 @@ const PREPARE_PATH: &str = "/__fixture/prepare";
 pub(super) const APP_ASSET_PREFIX: &str = "/app/";
 
 #[derive(Serialize, Deserialize)]
-struct PreparedResponse {
-    method: SimpleMethod,
-    path: SimpleUrl,
-    status: Status,
-    headers: SimpleHeaders,
+pub(super) struct PreparedResponse {
+    pub(super) method: SimpleMethod,
+    pub(super) path: SimpleUrl,
+    pub(super) status: Status,
+    pub(super) headers: SimpleHeaders,
     body: Vec<u8>,
 }
 
 impl PreparedResponse {
-    fn asset(name: &str, content_type: &str, body: Vec<u8>) -> Self {
+    pub(super) fn asset(name: &str, content_type: &str, body: Vec<u8>) -> Self {
         Self {
             method: SimpleMethod::GET,
             path: SimpleUrl::url_only(format!("{APP_ASSET_PREFIX}{name}")),
@@ -301,11 +301,13 @@ impl Stub {
     }
 
     pub(super) async fn prepare_asset(&self, name: &str, content_type: &str, body: Vec<u8>) {
-        self.prepare(PreparedResponse::asset(name, content_type, body), 204)
+        let status = self
+            .prepare(PreparedResponse::asset(name, content_type, body))
             .await;
+        assert_eq!(status.into_usize(), 204);
     }
 
-    async fn prepare(&self, prepared: PreparedResponse, expected: usize) {
+    pub(super) async fn prepare(&self, prepared: PreparedResponse) -> Status {
         let request = PreparedRequestBuilder::post(&format!("{}{PREPARE_PATH}", self.endpoint))
             .expect("build the fixture preparation request")
             .body_json(&prepared)
@@ -315,118 +317,7 @@ impl Stub {
             .send_async(request)
             .await
             .expect("prepare a response over HTTP");
-        assert_eq!(response.get_status().into_usize(), expected);
-    }
-
-    pub(super) async fn verify_live_preparation(&self) {
-        let path = "/app/probe+ready";
-        let method = SimpleMethod::Custom("REPORT2".into());
-        let client = foundation_netio::default_http_client();
-        let url = format!("{}{path}", self.endpoint);
-        let status = client
-            .send_async(PreparedRequestBuilder::get(&url).unwrap().build())
-            .await
-            .expect("request the unprepared route")
-            .get_status()
-            .into_usize();
-        assert_eq!(status, 404);
-
-        for rejected in [
-            "/__fixture/prepare?replace=1",
-            "/__fixture//prepare?replace=1",
-            "/app/:route::invalid",
-            "/outside",
-            "/app/",
-        ] {
-            let mut prepared = PreparedResponse::asset("", "text/plain", b"rejected".to_vec());
-            prepared.method = SimpleMethod::POST;
-            prepared.path = SimpleUrl::url_only(rejected);
-            self.prepare(prepared, 400).await;
-        }
-
-        let mut interim = PreparedResponse::asset("__fixture/interim", "text/plain", Vec::new());
-        interim.status = Status::Continue;
-        self.prepare(interim, 400).await;
-
-        let mut framed = PreparedResponse::asset("__fixture/framed", "text/plain", Vec::new());
-        framed
-            .headers
-            .insert(SimpleHeader::CONTENT_LENGTH, vec!["0".into()]);
-        self.prepare(framed, 400).await;
-
-        let mut invalid = PreparedResponse::asset("__fixture/invalid", "text/plain", Vec::new());
-        invalid.headers.insert(
-            SimpleHeader::custom("x-invalid"),
-            vec!["invalid\r\nvalue".into()],
-        );
-        self.prepare(invalid, 400).await;
-
-        let mut prepared = PreparedResponse::asset(
-            "",
-            "text/plain",
-            b"prepared while the subscription stays open".to_vec(),
-        );
-        prepared.method = method.clone();
-        prepared.path = SimpleUrl::url_only(path);
-        prepared.status = Status::Numbered(598, String::new());
-        prepared.headers.insert(
-            SimpleHeader::SET_COOKIE,
-            vec![
-                "a=one; Expires=Wed, 21 Oct 2015 07:28:00 GMT".into(),
-                "b=two".into(),
-            ],
-        );
-        self.prepare(prepared, 204).await;
-
-        let wrong_method = client
-            .send_async(
-                PreparedRequestBuilder::post(&url)
-                    .unwrap()
-                    .body_text("")
-                    .build(),
-            )
-            .await
-            .expect("request the prepared path with another method");
-        assert_eq!(wrong_method.get_status().into_usize(), 405);
-        let response = client
-            .send_async(PreparedRequestBuilder::new(method, &url).unwrap().build())
-            .await
-            .expect("request the prepared response");
-        assert_eq!(response.get_status().into_usize(), 598);
-        assert_eq!(
-            response
-                .get_headers_ref()
-                .get(&SimpleHeader::SET_COOKIE)
-                .map(Vec::as_slice),
-            Some(
-                [
-                    "a=one; Expires=Wed, 21 Oct 2015 07:28:00 GMT".into(),
-                    "b=two".into()
-                ]
-                .as_slice()
-            ),
-        );
-        assert_eq!(
-            response
-                .get_headers_ref()
-                .get(&SimpleHeader::CONTENT_TYPE)
-                .and_then(|values| values.first())
-                .map(String::as_str),
-            Some("text/plain")
-        );
-        let mut stream = response.take_async_body();
-        let mut bytes = Vec::new();
-        while let Some(chunk) = stream.next().await {
-            bytes.extend(chunk.expect("read the prepared probe body"));
-        }
-        assert_eq!(bytes, b"prepared while the subscription stays open");
-        assert_eq!(
-            self.channel
-                .as_ref()
-                .expect("configure the live route")
-                .conn_count(),
-            1
-        );
+        response.get_status()
     }
 
     pub(super) fn endpoint(&self) -> &str {

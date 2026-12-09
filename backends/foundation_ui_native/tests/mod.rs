@@ -16,3 +16,7 @@ mod android_library;
 mod resource_build;
 #[cfg(feature = "storage")]
 mod storage;
+
+#[cfg(feature = "hello-server")]
+#[path = "acceptance/hello/infra/stubs/server_stub_tests.rs"]
+mod server_stub_tests;

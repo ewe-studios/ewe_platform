@@ -359,7 +359,6 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
         server
             .wait_for_subscription(std::time::Duration::from_secs(10))
             .await;
-        server.verify_live_preparation().await;
         self.requests_before_update = server.requests();
         let (publisher, messages) = self.update.take().expect("prepare the application update");
         publisher
