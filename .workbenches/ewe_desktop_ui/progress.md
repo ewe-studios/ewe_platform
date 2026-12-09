@@ -143,3 +143,7 @@ The Plan job also checks standalone lockfiles.
 Twenty-two of those locks lack the new NetIO dependency on `http`.
 The refresh uses the existing workspace version. It updates the older HTTP version in the Android Tauri example.
 [Standalone lock issue](https://github.com/ewe-studios/ewe_platform/issues/1764)
+
+The standalone agent simulation manifest uses the same local authentication dependency as the main workspace.
+Cargo reads its manifest and confirms version 0.0.2 with default features disabled.
+The existing lock already records that package. [Manifest issue](https://github.com/ewe-studios/ewe_platform/issues/1769)
