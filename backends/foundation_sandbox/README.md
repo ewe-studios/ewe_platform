@@ -41,7 +41,9 @@ file target/sandbox/agent_sandbox-x86_64
 ## Operate a sandbox host
 
 The [operator guide](../../docs/sandbox.md) covers the host and driver matrix,
-installation, local and remote use, and security boundaries. Follow the
+installation, local and remote use, and security boundaries. Use the
+[private SSH socket guide](../../docs/sandbox.md#forward-a-private-unix-socket-over-ssh)
+to connect a macOS or Linux client to a remote control plane. Follow the
 [Firecracker walkthrough](../../examples/firecracker-sandbox-demo/README.md)
 to build a guest kernel and image, transfer verified artifacts, and run two
 Python services.

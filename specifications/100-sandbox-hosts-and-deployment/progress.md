@@ -125,6 +125,35 @@ The index checks and claims a name during one guarded local storage operation.
 Two simultaneous requests produce one sandbox and one `already_exists` response.
 The index lists the original identifier. Its Python service answers before the test stops the container.
 
+## Native device invitation verification
+
+The local two-peer baseline completes a WireGuard handshake and exchanges data over an overlay socket.
+The two-peer enrollment test now verifies an invitation before it opens the sandbox transport.
+The invitation proof checks the device key, expiry, and the configured source address.
+The host consumes the invitation after its registration callback succeeds.
+The paired transport uses the device keys after enrollment.
+All three invitation tests pass on macOS.
+All four tunnel tests and the existing three-node mesh test pass.
+The reconnect test adds a second peer. It rejects an invalid datagram before it accepts the new port.
+
+The sandbox command still needs the invitation store, enrollment listener, and named WireGuard connector.
+The outside-network proof still needs the production enrollment path and a second client network.
+
+## Direct Dark Tower control-plane check
+
+The Mac uses the existing Secure Shell (SSH) helper and a private Unix socket forward.
+The released macOS operator passes its archive checksum check.
+Dark Tower starts a temporary control plane from the existing Linux executable.
+The control plane uses a separate state directory. Probe and List each return Hypertext Transfer Protocol (HTTP) status 200.
+
+The Mac creates Alpine Docker sandbox `66967d8e6e29`.
+The guest command prints `dark-tower-sandbox-proof` followed by one line feed.
+Stop requires a clean exit and returns success.
+The control plane lists no remaining sandboxes.
+The Docker daemon reports no container with the sandbox's identifier label.
+The server stops and removes its temporary directory.
+This check uses the private socket. Feature 02 still needs WireGuard enrollment and reconnect.
+
 ## Authenticated local network connection
 
 The Dark Tower user service is `ewe-sandbox-control.service`.

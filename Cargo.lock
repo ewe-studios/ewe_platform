@@ -7130,6 +7130,7 @@ dependencies = [
  "foundation_netio",
  "foundation_reactor",
  "foundation_tasks",
+ "foundation_wireguard",
  "futures",
  "libc",
  "libloading 0.9.1",

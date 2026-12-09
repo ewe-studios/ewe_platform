@@ -445,6 +445,102 @@ It stores the token separately in a private file. Later commands use the saved
 name and verify the same host identity. Registration leaves no host entry if
 the certificate or token fails verification.
 
+Use Secure Shell (SSH) to connect to a private control plane.
+Choose [a private Unix socket](#forward-a-private-unix-socket-over-ssh) when both ends support Unix socket forwarding.
+Use [a loopback TCP listener](#forward-a-loopback-tcp-listener-over-ssh) for a Windows client.
+
+### Forward a private Unix socket over SSH
+
+OpenSSH forwards the client Unix socket to the socket on the execution host.
+The SSH session authenticates the execution account and encrypts the connection.
+Access to either socket grants control of the sandboxes on that listener.
+Keep both socket directories private. This path needs no sandbox bearer token.
+
+#### Start the control plane on the execution host
+
+Use a Linux execution host with an installed sandbox command and an available driver.
+For the Docker example below, follow [Use Docker](#use-docker) on the execution host first.
+
+```bash
+umask 077
+control_dir=$(mktemp -d /tmp/ewe-sandbox-host.XXXXXX)
+remote_socket="$control_dir/control.sock"
+export EWE_SANDBOX_STATE_DIR="$control_dir/state"
+printf 'Remote socket: %s\n' "$remote_socket"
+agent_sandbox serve --listen "unix:$remote_socket"
+```
+
+Keep the control plane in this terminal. Copy its printed socket path for the next step.
+
+#### Open the forward on the client
+
+Use OpenSSH on macOS or Linux. Use an SSH account that can open the remote socket.
+Replace the example path and SSH destination with the printed path and your host.
+
+```bash
+umask 077
+client_dir=$(mktemp -d /tmp/ewe-sandbox-client.XXXXXX)
+local_socket="$client_dir/control.sock"
+remote_socket=/tmp/ewe-sandbox-host.ABC123/control.sock
+printf 'Local socket: %s\n' "$local_socket"
+ssh -N -o ExitOnForwardFailure=yes -o StreamLocalBindMask=0177 \
+  -L "$local_socket:$remote_socket" operator@linux-host.example
+```
+
+Keep the forward in this terminal. Your SSH server must permit Unix socket forwarding.
+
+If you use an interactive zsh SSH helper, you can keep its usual account selection and sign-in prompts.
+This example assumes the configured helper is `dark-tower-ssh` and calls `ssh` by name.
+Use it in place of the direct `ssh -N` command above.
+
+```zsh
+EWE_SOCKET_FORWARD="$local_socket:$remote_socket" zsh -lic '
+  function ssh() {
+    command ssh -o ExitOnForwardFailure=yes -o StreamLocalBindMask=0177 \
+      -L "$EWE_SOCKET_FORWARD" "$@"
+  }
+  dark-tower-ssh
+'
+```
+
+The function applies inside this zsh session. Keep the remote shell open while you use the forward.
+
+#### Run a sandbox through the forward
+
+Use another client terminal. Replace the example path with the printed local socket path.
+
+```bash
+local_socket=/tmp/ewe-sandbox-client.ABC123/control.sock
+address="unix:$local_socket"
+agent_sandbox list --connect "$address"
+id=$(agent_sandbox create --connect "$address" --driver docker --image alpine:3.22)
+printf 'Sandbox identifier: %s\n' "$id"
+agent_sandbox exec --connect "$address" "$id" -- /bin/echo 'Hello from the execution host.' </dev/null
+agent_sandbox stop --connect "$address" --require-clean "$id"
+agent_sandbox list --connect "$address"
+```
+
+The command prints `Hello from the execution host.` The last list omits the stopped sandbox.
+Save the sandbox identifier until stop succeeds. Stop your sandbox before closing the SSH connection.
+Use `kill` with the same connection and identifier if the sandbox does not stop normally.
+
+Press Ctrl-C in the direct SSH terminal, or enter `exit` in the helper's remote shell.
+In the terminal that opened the forward, remove its socket and private directory.
+
+```bash
+rm -f -- "${local_socket:?}"
+rmdir -- "${client_dir:?}"
+```
+
+On the execution host, press Ctrl-C in the control plane terminal.
+After the control plane exits, remove the temporary directory from that same shell.
+
+```bash
+rm -r -- "${control_dir:?}"
+```
+
+Keep SSH keys and sign-in codes in your usual SSH setup. Do not put them in these commands or in logs.
+
 ### Forward a loopback TCP listener over SSH
 
 A native TCP listener requires one shared bearer token. It reads the first
@@ -457,7 +553,7 @@ remote request. The command checks directory paths on the client when it
 parses a request. Use a dedicated execution account and limit its files.
 
 A native TCP listener without TLS sends plain traffic. Bind it to loopback and carry
-traffic through an authenticated Secure Shell (SSH) tunnel. Never configure
+traffic through an authenticated SSH tunnel. Never configure
 a public listener for this recipe.
 
 On the execution host, create a private token file and start the service.

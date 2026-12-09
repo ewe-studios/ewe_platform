@@ -394,7 +394,8 @@ impl WgNode {
         //   routes through TUN), WgHandle overlay methods error (apps use
         //   OS sockets directly).
         let netstack = dp.netstack().cloned();
-        let driver = TunnelDriver::new(udp, dp, ctx.clone());
+        let driver =
+            TunnelDriver::new(udp, dp, ctx.clone()).with_identity(identity.secret().clone());
         let gossip = if let Some(ref ns) = netstack {
             GossipTransport::overlay(
                 ns.clone()

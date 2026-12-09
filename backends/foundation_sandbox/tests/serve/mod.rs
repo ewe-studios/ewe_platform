@@ -560,3 +560,6 @@ fn https_authenticates_and_returns_identity() {
 
 #[cfg(feature = "native-lan")]
 mod enrollment;
+
+#[cfg(feature = "native-lan")]
+mod wireguard;

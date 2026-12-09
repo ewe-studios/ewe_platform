@@ -136,6 +136,9 @@ foundation_core = { path = "../foundation_core", version = "0.0.27", features = 
 # The process control of the native side effects: `prctl` for the parent-death
 # signal and `kill` for a signal and a liveness check. The slave also uses it for
 # `fork`, `execve`, `mount`, `signalfd` and `openat2`.
+[target.'cfg(unix)'.dev-dependencies]
+foundation_wireguard = { workspace = true, features = ["native-mesh"] }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

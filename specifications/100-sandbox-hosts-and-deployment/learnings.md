@@ -101,6 +101,28 @@ The generated file check reserves the zones crate for generator output. Keep han
 The batch API still emits an empty patch item. Track its correction separately.
 [Batch record issue](https://github.com/ewe-studios/ewe_platform/issues/1695)
 
+## Native device enrollment and reconnect
+
+The existing mesh bootstrap uses a shared seed for each join, including a join after restart.
+Its seed expiry applies to the mesh. It does not provide per-device invitation admission.
+A paired device proves possession of its private key during the WireGuard handshake.
+The host checks the encrypted confirmation before it records the device.
+The device key and invitation secret serve different purposes.
+
+A host with several peers cannot choose a tunnel by a saved network address after a peer moves.
+The initial handshake contains a peer key. Later packets contain a tunnel receiver index.
+The driver uses this information to select a tunnel. The tunnel authenticates each packet before it updates the endpoint.
+The new regression fails on the prior driver when the authenticated client uses a new port with a second peer registered.
+[Endpoint routing issue](https://github.com/ewe-studios/ewe_platform/issues/115)
+
+## Dark Tower control-plane access
+
+The name `dark-tower-ssh` is a shell function. A bare Secure Shell (SSH) lookup cannot resolve it.
+The helper can forward a private Unix socket from the Mac to a temporary control plane on Dark Tower.
+The first Docker trial creates the sandbox and removes it. Its `/bin/printf` command returns 125.
+The retry uses the Alpine shell's built-in `printf`. It verifies the exact output and a clean stop.
+The Docker daemon provides an independent check for removal of the test container.
+
 ## Direct control plane on the local network
 
 The TCP listener requires a bearer credential. TLS encrypts the request and verifies the host certificate.

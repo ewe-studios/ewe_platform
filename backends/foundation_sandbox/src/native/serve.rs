@@ -117,7 +117,7 @@ pub struct Bound {
     socket_path: Option<(PathBuf, std::fs::Metadata)>,
     local: Option<SocketAddr>,
     #[cfg(feature = "native-lan")]
-    tls: Option<(TlsControl, Arc<std::net::TcpListener>)>,
+    tls: Option<TlsControl>,
 }
 
 impl Bound {
@@ -248,16 +248,33 @@ pub fn bind_control_tls(
         return Err(ServeError::Tls("select a specific listen address".into()));
     }
     let listener = std::net::TcpListener::bind(addr).map_err(ServeError::Bind)?;
-    let local = listener.local_addr().map_err(ServeError::Bind)?;
-    let listener = Arc::new(listener);
+    bind_control_tls_with_acceptor(Arc::new(listener), shutdown, tls)
+}
+
+/// Prepare an HTTPS control service over an existing transport acceptor.
+///
+/// The caller supplies the route. This listener applies the same TLS and access checks.
+///
+/// # Errors
+/// Returns an error when the acceptor cannot report a specific address.
+#[cfg(feature = "native-lan")]
+pub fn bind_control_tls_with_acceptor(
+    acceptor: Arc<dyn Acceptor>,
+    shutdown: Arc<ShutdownSignal>,
+    tls: TlsControl,
+) -> Result<Bound, ServeError> {
+    let local = acceptor.local_addr().map_err(ServeError::Bind)?;
+    if local.ip().is_unspecified() {
+        return Err(ServeError::Tls("select a specific listen address".into()));
+    }
     let _ = shutdown.register_wake();
     Ok(Bound {
-        acceptor: listener.clone(),
+        acceptor,
         shutdown,
         #[cfg(unix)]
         socket_path: None,
         local: Some(local),
-        tls: Some((tls, listener)),
+        tls: Some(tls),
     })
 }
 
@@ -370,12 +387,12 @@ pub fn serve_bound(
     limits: &SandboxLimits,
 ) {
     #[cfg(feature = "native-lan")]
-    if let Some((tls, listener)) = &bound.tls {
+    if let Some(tls) = &bound.tls {
         let app = tls_app(ctx, control, tls, limits);
         let mut config = ServerConfig::defaults().with_tls(Arc::clone(&tls.acceptor));
         config.max_body_bytes = limits.max_message_bytes;
         let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
-        server.serve_tls_with_listener(listener, &bound.shutdown);
+        server.serve_tls_with_acceptor(&*bound.acceptor, &bound.shutdown);
         return;
     }
 

@@ -95,6 +95,7 @@ foundation_ui_wire = { path = "backends/foundation_ui_wire", version = "0.0.8" }
 foundation_api_common = { path = "backends/foundation_api_common", version = "0.0.2" }
 rustix = "1.1.4"
 foundation_ui_project = { path = "backends/foundation_ui_project", version = "0.1.2" }
+foundation_wireguard = { path = "backends/foundation_wireguard", version = "0.0.11", default-features = false }
 # plist 1.7 requires quick-xml 0.38 for its property list parser.
 quick-xml = "0.42.0"
 tar = "0.4.46"
