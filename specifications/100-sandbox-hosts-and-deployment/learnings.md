@@ -522,6 +522,12 @@ The explicit total deadline also applies while download bytes advance.
 A slow package build can leave the preflight connection idle until the host closes it.
 Open a new connection before upload. Reject a change in the verified host identity.
 [Connection after slow packaging](https://github.com/ewe-studios/ewe_platform/issues/1757)
+The native macOS baseline at `2d10b99a0` completes the small project.
+The large guest reaches 28,850,034 packed bytes, then its preflight connection closes.
+The signed `44d2e96ee` client sends the same guest with a fresh authenticated connection.
+It confirms the repair with a physical boot, authenticated fetch, and cleanup.
+The Mac package proof uses a warm cache. The Linux container proof downloads a cold kernel.
+[Signed Apple Silicon package](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132/artifacts/16312461958)
 The program switch keeps a host task until it completes cleanup.
 If the caller disconnects before readiness, the task stops the candidate and restores the previous program.
 [Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)

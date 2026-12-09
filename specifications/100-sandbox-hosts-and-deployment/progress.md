@@ -551,7 +551,7 @@ After the verified default kernel cache entry is copied, the same upload returns
 The 28,850,034-byte explicit guest upload returns Linux 6.1.155 and Alpine 3.25.0.
 The client refuses the incompatible Arm64 kernel before any artifact upload.
 Both sandboxes stop cleanly. The isolated host lists are empty.
-The native macOS build waits for the shared Cargo package-cache lock.
+A later signed Apple Silicon package passes both transfers with an isolated Dark Tower host and a warm kernel cache.
 [Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
 The public Ewe Python base remains open.
 [Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
@@ -687,7 +687,15 @@ The same two-machine arrangement uploads a 28,850,034-byte guest after slow pack
 It starts Linux 6.1.155, serves Alpine 3.25.0, and stops cleanly.
 The stage call opens a new connection to the same verified host.
 [Connection after slow packaging](https://github.com/ewe-studios/ewe_platform/issues/1757)
-The native macOS client build remains in the shared build queue.
+The signed native Apple Silicon package at `44d2e96ee` also passes both transfers.
+An isolated Dark Tower host uses the verified warm kernel cache for this run.
+The 404-byte project returns `F04 program from the Mac filesystem`.
+The 28,850,034-byte guest reports Linux 6.1.155 and Alpine 3.25.0.
+The client rejects an incompatible Arm64 kernel before upload.
+Both named sandboxes stop. The list is empty and the test listener closes.
+The archive checksum is `fc568a28d9a7ec274ee26a4f1363d6be32039306138ec4a6dbec2ab57573752a`.
+The native operator checksum is `66ddc026bdc53fd02a8b2e4d7aa42a4eddda52166fcbee61f4758fbe58be6941`.
+[Signed Apple Silicon package](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132/artifacts/16312461958)
 [Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
 [Deployment commands](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
 

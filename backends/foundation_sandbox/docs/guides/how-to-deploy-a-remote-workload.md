@@ -147,4 +147,11 @@ Dark Tower downloads and verifies the 44,279,576-byte default kernel.
 The client receives download progress and a heartbeat after 209 seconds.
 The authenticated service returns the expected response. Stop leaves an empty list.
 
-The native macOS operator check remains open. Its build waits for the shared Cargo target lock.
+### Native Apple Silicon package
+
+The signed macOS package sends the same project and guest from the Mac filesystem.
+Dark Tower uses an isolated host directory with the verified default kernel already cached.
+The managed connection returns the expected project text and rejects an incompatible Arm64 kernel before upload.
+The 28,850,034-byte guest reports Linux 6.1.155 and Alpine 3.25.0.
+Both sandboxes stop. The host list is empty and the test listener closes.
+[Signed Apple Silicon package](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132/artifacts/16312461958)
