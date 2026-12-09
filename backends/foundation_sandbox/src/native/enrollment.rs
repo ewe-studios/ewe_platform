@@ -335,6 +335,24 @@ impl EnrollmentServer {
         sign_invitation(&self.issuer, &self.endpoint, self.subject(), validity)
     }
 
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn issue_invite_from_state_seconds(
+        ctx: Ctx,
+        state_dir: &Path,
+        endpoint: &str,
+        config: EnrollmentConfig,
+        validity_seconds: u64,
+    ) -> Result<SignedSecret, EnrollmentError> {
+        Self::issue_invite_from_state(
+            ctx,
+            state_dir,
+            endpoint,
+            config,
+            Duration::from_secs(validity_seconds),
+        )
+        .await
+    }
+
     /// Load the saved identity and issue an invitation without opening its trust database.
     ///
     /// # Errors

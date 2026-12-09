@@ -1101,13 +1101,12 @@ async fn invite_command(ctx: Ctx, args: InviteArgs, limits: SandboxLimits) -> i3
         limits,
         ..Default::default()
     };
-    let validity = foundation_compact::Duration::from_secs(args.valid_for_seconds);
-    match crate::native::enrollment::EnrollmentServer::issue_invite_from_state(
+    match crate::native::enrollment::EnrollmentServer::issue_invite_from_state_seconds(
         ctx,
         &host.config.state_dir,
         &args.endpoint,
         config,
-        validity,
+        args.valid_for_seconds,
     )
     .await
     {

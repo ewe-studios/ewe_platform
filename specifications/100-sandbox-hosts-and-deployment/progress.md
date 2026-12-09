@@ -235,3 +235,9 @@ A host with several available addresses requires an explicit advertised endpoint
 
 The separate Linux WireGuard route test times out on its named lookup after the direct path closes.
 [WireGuard named lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1708)
+
+## Enrollment command boundary
+
+Issue [#1765](https://github.com/ewe-studios/ewe_platform/issues/1765) tracks the failed command boundary check.
+Native enrollment now converts the invitation lifetime from seconds.
+Both existing source boundary checks pass. The full operator-feature test is queued.
