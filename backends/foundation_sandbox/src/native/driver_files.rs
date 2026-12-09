@@ -73,10 +73,13 @@ pub(super) async fn write_run_file(
 /// Check that the native process can open the Linux KVM device.
 #[cfg(all(target_os = "linux", any(feature = "firecracker", feature = "libkrun")))]
 pub(super) async fn kvm_is_openable(files: &NativeFs) -> bool {
-    let Ok(device) = files
-        .canonicalize_path_async(PathBuf::from("/dev/kvm"))
-        .await
-    else {
+    device_is_openable(files, "/dev/kvm").await
+}
+
+/// Check access to an operating system device.
+#[cfg(all(target_os = "linux", any(feature = "firecracker", feature = "libkrun")))]
+pub(super) async fn device_is_openable(files: &NativeFs, path: &str) -> bool {
+    let Ok(device) = files.canonicalize_path_async(PathBuf::from(path)).await else {
         return false;
     };
     std::fs::OpenOptions::new()

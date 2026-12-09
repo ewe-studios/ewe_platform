@@ -734,3 +734,10 @@ Artifact and kernel storage now use the injected native virtual file system.
 Kernel builds and portable exports stage and replace files through the same asynchronous publication path.
 Linux passes strict operator lint, 36 artifact tests, and the staged release installation test.
 Image store, installer, and host fixture migrations continue separately.
+
+### #1739 Install tools through the virtual file system
+
+Local installation uses the injected native virtual file system for executable staging, verification, and replacement.
+Linux passes strict operator lint and both installer tests.
+A fresh Tower home installs Firecracker 1.15.0 and the embedded guest from the candidate.
+The staged catalog guest reports kernel 6.1.155 and Alpine 3.22.8.

@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use foundation_sandbox::native::host::NativeFs;
+use foundation_macros::valtron_test;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::install::artifact::{
     activate_executable, firecracker_release, matches_executable,
 };
@@ -33,52 +34,54 @@ impl Drop for Directory {
     }
 }
 
-#[test]
-fn failed_update_keeps_previous_executable() {
+#[valtron_test]
+async fn failed_update_keeps_previous_executable() {
     let directory = Directory::new();
     let stage = directory.0.join(".stage");
     let active = directory.0.join("installed");
-    let fs = NativeFs::new();
+    let files = NativeFs::for_host(&directory.0).unwrap();
     let original = b"original executable";
     let original_hash = format!("{:x}", Sha256::digest(original));
 
-    activate_executable(
-        &fs,
-        &mut original.as_slice(),
-        &stage,
-        &active,
-        &original_hash,
-    )
-    .expect("activate the original executable");
-    assert!(matches_executable(&fs, &active, &original_hash).expect("verify the prior install"));
+    std::fs::write(&stage, original).unwrap();
+    activate_executable(&files, &stage, &active, &original_hash)
+        .await
+        .expect("activate the original executable");
+    assert!(matches_executable(&files, &active, &original_hash)
+        .await
+        .unwrap());
 
     let valid_update = b"verified update";
     let update_hash = format!("{:x}", Sha256::digest(valid_update));
-    let error = activate_executable(
-        &fs,
-        &mut b"corrupt update".as_slice(),
-        &stage,
-        &active,
-        &update_hash,
-    )
-    .expect_err("refuse a wrong digest");
+    std::fs::write(&stage, b"corrupt update").unwrap();
+    let error = activate_executable(&files, &stage, &active, &update_hash)
+        .await
+        .expect_err("refuse a wrong digest");
     assert!(matches!(
         error.current_context(),
         SandboxError::ArtifactHashMismatch { .. }
     ));
-    assert!(matches_executable(&fs, &active, &original_hash).expect("verify unchanged executable"));
+    assert!(matches_executable(&files, &active, &original_hash)
+        .await
+        .unwrap());
 
-    activate_executable(
-        &fs,
-        &mut valid_update.as_slice(),
-        &stage,
-        &active,
-        &update_hash,
-    )
-    .expect("install a checked update");
-    assert!(
-        matches_executable(&fs, &active, &update_hash).expect("recognize a valid installed file")
-    );
+    std::fs::remove_file(&stage).unwrap();
+    std::os::unix::fs::symlink(&active, &stage).unwrap();
+    assert!(activate_executable(&files, &stage, &active, &original_hash)
+        .await
+        .is_err());
+    assert!(matches_executable(&files, &active, &original_hash)
+        .await
+        .unwrap());
+    std::fs::remove_file(&stage).unwrap();
+
+    std::fs::write(&stage, valid_update).unwrap();
+    activate_executable(&files, &stage, &active, &update_hash)
+        .await
+        .expect("install a checked update");
+    assert!(matches_executable(&files, &active, &update_hash)
+        .await
+        .unwrap());
 }
 
 #[test]

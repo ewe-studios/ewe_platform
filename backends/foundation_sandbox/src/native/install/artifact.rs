@@ -1,13 +1,13 @@
 //! Check executable files before activation.
 
-use std::io::{self, Read, Write};
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::HostFs;
 use crate::shared::spec::GuestArch;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{OpenMode, VfsError};
 
 /// Firecracker's pinned release for one processor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,40 +40,46 @@ pub const fn firecracker_release(arch: GuestArch) -> FirecrackerRelease {
     }
 }
 
-/// Verify the executable's contents and permissions.
-///
+/// Verify an installed executable's contents and permissions.
 /// # Errors
-/// Returns a file error when the installed file cannot be read.
-pub fn matches_executable(fs: &dyn HostFs, path: &Path, expected: &str) -> SandboxResult<bool> {
-    if !fs.exists(path) {
+/// Returns a file error when the executable cannot be inspected or read.
+pub async fn matches_executable(
+    files: &NativeFs,
+    path: &Path,
+    expected: &str,
+) -> SandboxResult<bool> {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let metadata = match files.inspect_path_async(path.to_path_buf()).await {
+        Ok(metadata) => metadata,
+        Err(error) if matches!(error.current_context(), VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound) => {
+            return Ok(false)
+        }
+        Err(error) => return Err(file_error(path, &error).into()),
+    };
+    if !metadata.is_file() || metadata.permissions().mode() & 0o111 == 0 {
         return Ok(false);
     }
-    let metadata = fs.entry_meta(path)?;
-    if metadata.kind != crate::shared::host::EntryKind::File || metadata.mode & 0o111 == 0 {
-        return Ok(false);
-    }
-    Ok(file_hash(fs, path)? == expected)
+    Ok(file_hash(files, path).await? == expected)
 }
 
-/// Stream an executable to a staged path. Verify it before replacing the destination.
-///
-/// The caller owns the staging directory. It must be on the same file system as the destination.
-///
+/// Verify a staged executable and atomically replace the destination.
 /// # Errors
-/// Returns a file error or a checksum error. A failed operation leaves the destination intact.
-pub fn activate_executable(
-    fs: &dyn HostFs,
-    source: &mut dyn Read,
+/// Returns a file or checksum error. A failed operation keeps the previous file.
+pub async fn activate_executable(
+    files: &NativeFs,
     stage: &Path,
     destination: &Path,
     expected: &str,
 ) -> SandboxResult<()> {
-    {
-        let mut target = fs.create_file(stage)?;
-        io::copy(source, &mut target).map_err(|error| file_error(stage, &error))?;
-        target.flush().map_err(|error| file_error(stage, &error))?;
+    let metadata = files
+        .inspect_path_async(stage.to_path_buf())
+        .await
+        .map_err(|error| file_error(stage, &error))?;
+    if !metadata.is_file() {
+        return Err(file_error(stage, &"the staged executable must be a regular file").into());
     }
-    let actual = file_hash(fs, stage)?;
+    let actual = file_hash(files, stage).await?;
     if actual != expected {
         return Err(SandboxError::ArtifactHashMismatch {
             expected: expected.to_string(),
@@ -81,18 +87,32 @@ pub fn activate_executable(
         }
         .into());
     }
-    fs.set_executable(stage)?;
-    fs.rename(stage, destination)
+    files
+        .set_path_mode_async(stage.to_path_buf(), 0o700)
+        .await
+        .map_err(|error| file_error(stage, &error))?;
+    files
+        .rename_entry_async(stage.to_path_buf(), destination.to_path_buf())
+        .await
+        .map_err(|error| file_error(destination, &error).into())
 }
 
-fn file_hash(fs: &dyn HostFs, path: &Path) -> SandboxResult<String> {
-    let mut source = fs.open_read(path)?;
-    let mut hasher = Sha256::new();
-    io::copy(&mut source, &mut hasher).map_err(|error| file_error(path, &error))?;
-    Ok(format!("{:x}", hasher.finalize()))
+async fn file_hash(files: &NativeFs, path: &Path) -> SandboxResult<String> {
+    let source = files
+        .open_path_async(path.to_path_buf(), OpenMode::Read)
+        .await
+        .map_err(|error| file_error(path, &error))?;
+    source
+        .read_with_async(|source| {
+            let mut hasher = Sha256::new();
+            std::io::copy(source, &mut hasher)?;
+            Ok(format!("{:x}", hasher.finalize()))
+        })
+        .await
+        .map_err(|error| file_error(path, &error).into())
 }
 
-fn file_error(path: &Path, error: &io::Error) -> SandboxError {
+fn file_error(path: &Path, error: &impl std::fmt::Display) -> SandboxError {
     SandboxError::Io {
         op: format!("read or write {}", path.display()),
         message: error.to_string(),

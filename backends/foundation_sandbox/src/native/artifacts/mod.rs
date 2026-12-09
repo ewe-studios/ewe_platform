@@ -21,7 +21,7 @@ pub mod manifest;
 #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
 /// Download and install the artifacts of an operator release.
 pub mod release;
-mod tarball;
+pub(super) mod tarball;
 
 use std::path::{Path, PathBuf};
 use std::pin::Pin;

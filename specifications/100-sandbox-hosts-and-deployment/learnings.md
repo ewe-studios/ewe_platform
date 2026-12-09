@@ -566,3 +566,9 @@ A publication job keeps the output locks and staging directories alive until com
 If rollback fails, the stage retains the prior output for recovery.
 The slave initial file system streams the executable into the archive with a bounded buffer.
 The archive digest checks detect a source change during publication.
+
+### Private installer staging
+
+The installer retains the existing tools lock and stages each operation in a private directory.
+A failed checksum or symbolic link leaves the previous executable in place.
+The verified file keeps owner-only execute permissions when it replaces the old file.
