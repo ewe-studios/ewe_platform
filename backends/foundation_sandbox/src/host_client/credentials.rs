@@ -128,7 +128,7 @@ impl<F: AsyncVfsFileSystem> HostCredentials for FileHostCredentials<F> {
         if metadata.file_type != VfsFileType::Regular {
             return Err(NamedHostError::CredentialFailure);
         }
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if metadata.permissions & 0o077 != 0 {
             return Err(NamedHostError::CredentialFailure);
         }

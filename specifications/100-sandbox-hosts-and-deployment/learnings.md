@@ -299,3 +299,11 @@ A cancelled download removes its own staging directory. A completed cache entry 
 ## Remote workload transfer
 
 Remote create sends a kernel path that the execution host resolves. Remote workload deploy must transfer client-owned bytes before guest boot.
+
+### Windows registry files
+
+The native file adapter returned Unsupported from offset operations on Windows.
+The sandbox mapped the underlying errors to generic storage and credential errors.
+Windows offset operations also move the operating system handle cursor.
+The adapter keeps the virtual cursor independent of that operating system cursor.
+Mode bits alone do not establish Windows privacy. Inspect the file access rule before using a credential.

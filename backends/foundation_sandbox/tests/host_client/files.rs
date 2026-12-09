@@ -375,3 +375,43 @@ mod routing {
         });
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn the_private_store_rejects_a_file_with_inherited_permissions() {
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem};
+    use foundation_sandbox::host_client::NamedHostError;
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open credential directory");
+        let limits = SandboxLimits::default();
+        let store = FileHostCredentials::new(files.clone(), &limits);
+        let reference = store
+            .store(&ctx, &Secret::new("fixture-value"))
+            .await
+            .expect("save private fixture");
+        store
+            .remove(&reference)
+            .await
+            .expect("remove private fixture");
+        let path = format!("/sandbox-host-credentials/{reference}");
+        let inherited = files
+            .create_async(path, 0o644)
+            .await
+            .expect("create an inherited file");
+        assert_eq!(
+            inherited
+                .write_at_async(b"fixture-value".to_vec(), 0)
+                .await
+                .unwrap(),
+            13
+        );
+        drop(inherited);
+        assert!(matches!(
+            store.read(&reference).await,
+            Err(NamedHostError::CredentialFailure)
+        ));
+    });
+}

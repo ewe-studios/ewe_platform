@@ -414,3 +414,13 @@ The response-head timeout test passes on macOS. All 16 Connect RPC socket tests 
 ## Remote workload transfer
 
 Feature 04 now specifies client-side paths and one remote guest upload. Implementation and remote boot acceptance remain open.
+
+### Windows registry files
+
+The Windows sandbox profile failed four file-backed tests with storage or credential errors.
+The repair adds native Windows offset reads and writes.
+The private file store requests a protected owner-only access rule before it writes data.
+Focused tests cover cursor isolation and rejection of an inherited credential file.
+Seven related Linux tests and strict native file system Clippy pass.
+The access-control calls type-check for Windows. The Windows runner still needs to run the tests.
+[Windows registry repair](https://github.com/ewe-studios/ewe_platform/issues/1734)

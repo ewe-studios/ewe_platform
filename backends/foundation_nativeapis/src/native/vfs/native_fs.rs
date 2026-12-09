@@ -9,7 +9,9 @@
 //! (measured on macOS APFS and Linux ext4, warm cache), well under the 50 µs
 //! budget. Sync consumers wrap `NativeFs` in `SyncFs`.
 
-use std::io::{Read as IoRead, Seek as IoSeek, Write as IoWrite};
+use std::io::Seek as IoSeek;
+#[cfg(not(windows))]
+use std::io::{Read as IoRead, Write as IoWrite};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -351,12 +353,17 @@ fn create_host_file(
     }
     // The handle is `ReadWrite`, so the host file is opened for both: a
     // write-only `File::create` handle failed every read.
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create_new(true)
-        .open(fs_path)
-        .map_err(io_err)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).write(true).create_new(true);
+    #[cfg(windows)]
+    let file = if mode.trailing_zeros() >= 6 {
+        super::windows_private_file::create(fs_path)
+    } else {
+        options.open(fs_path)
+    };
+    #[cfg(not(windows))]
+    let file = options.open(fs_path);
+    let file = file.map_err(io_err)?;
     #[cfg(unix)]
     std::fs::set_permissions(fs_path, std::fs::Permissions::from_mode(mode)).map_err(io_err)?;
     #[cfg(not(unix))]
@@ -367,6 +374,19 @@ fn create_host_file(
         mode: OpenMode::ReadWrite,
         pool,
     })
+}
+
+fn host_file_metadata(file: &std::fs::File) -> VfsResult<VfsMetadata> {
+    let metadata = fs_metadata_to_vfs(&file.metadata().map_err(io_err)?);
+    #[cfg(windows)]
+    let metadata = {
+        let mut metadata = metadata;
+        if super::windows_private_file::is_private(file).unwrap_or(false) {
+            metadata.permissions &= !0o077;
+        }
+        metadata
+    };
+    Ok(metadata)
 }
 
 fn host_file_type(ft: std::fs::FileType) -> VfsFileType {
@@ -463,7 +483,17 @@ fn read_at_host(file: &std::fs::File, len: usize, offset: u64) -> VfsResult<Vec<
     Ok(buf)
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn read_at_host(file: &std::fs::File, len: usize, offset: u64) -> VfsResult<Vec<u8>> {
+    use std::os::windows::fs::FileExt as _;
+
+    let mut buf = vec![0; len];
+    let read = file.seek_read(&mut buf, offset).map_err(io_err)?;
+    buf.truncate(read);
+    Ok(buf)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn read_at_host(_file: &std::fs::File, _len: usize, _offset: u64) -> VfsResult<Vec<u8>> {
     Err(ErrorTrace::new(VfsError::Unsupported {
         operation: "read_at on non-Unix".to_string(),
@@ -475,7 +505,13 @@ fn write_at_host(file: &std::fs::File, data: &[u8], offset: u64) -> VfsResult<us
     file.write_at(data, offset).map_err(io_err)
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn write_at_host(file: &std::fs::File, data: &[u8], offset: u64) -> VfsResult<usize> {
+    use std::os::windows::fs::FileExt as _;
+    file.seek_write(data, offset).map_err(io_err)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn write_at_host(_file: &std::fs::File, _data: &[u8], _offset: u64) -> VfsResult<usize> {
     Err(ErrorTrace::new(VfsError::Unsupported {
         operation: "write_at on non-Unix".to_string(),
@@ -523,7 +559,7 @@ impl AsyncVfsFile for NativeFile {
     }
 
     async fn metadata_async(&self) -> VfsResult<VfsMetadata> {
-        Ok(fs_metadata_to_vfs(&self.file.metadata().map_err(io_err)?))
+        host_file_metadata(&self.file)
     }
 }
 
@@ -608,19 +644,23 @@ impl AsyncVfsFile for SeekableNativeFile {
     }
 
     async fn metadata_async(&self) -> VfsResult<VfsMetadata> {
-        Ok(fs_metadata_to_vfs(
-            &self.file()?.metadata().map_err(io_err)?,
-        ))
+        host_file_metadata(&*self.file()?)
     }
 }
 
 #[async_trait]
 impl AsyncSeekableVfsFile for SeekableNativeFile {
     async fn read_async(&mut self, len: usize) -> VfsResult<Vec<u8>> {
-        let mut buf = vec![0u8; len];
-        let n = IoRead::read(&mut *self.file_mut()?, &mut buf).map_err(io_err)?;
-        buf.truncate(n);
-        self.position.fetch_add(n as u64, Ordering::SeqCst);
+        #[cfg(windows)]
+        let buf = self.read_at_async(len, self.position_async()).await?;
+        #[cfg(not(windows))]
+        let buf = {
+            let mut buf = vec![0u8; len];
+            let n = IoRead::read(&mut *self.file_mut()?, &mut buf).map_err(io_err)?;
+            buf.truncate(n);
+            buf
+        };
+        self.position.fetch_add(buf.len() as u64, Ordering::SeqCst);
         Ok(buf)
     }
 
@@ -628,12 +668,31 @@ impl AsyncSeekableVfsFile for SeekableNativeFile {
         if self.mode == OpenMode::Read {
             return Err(ErrorTrace::new(VfsError::ReadOnly));
         }
+        #[cfg(windows)]
+        let n = self.write_at_async(data, self.position_async()).await?;
+        #[cfg(not(windows))]
         let n = IoWrite::write(&mut *self.file_mut()?, &data).map_err(io_err)?;
         self.position.fetch_add(n as u64, Ordering::SeqCst);
         Ok(n)
     }
 
     async fn seek_async(&mut self, pos: SeekFrom) -> VfsResult<u64> {
+        #[cfg(windows)]
+        let pos = match pos {
+            SeekFrom::Current(delta) => {
+                let offset = self
+                    .position_async()
+                    .checked_add_signed(delta)
+                    .ok_or_else(|| {
+                        io_err(std::io::Error::new(
+                            std::io::ErrorKind::InvalidInput,
+                            "seek exceeds the file position range",
+                        ))
+                    })?;
+                SeekFrom::Start(offset)
+            }
+            pos => pos,
+        };
         let new_pos = IoSeek::seek(&mut *self.file_mut()?, pos).map_err(io_err)?;
         self.position.store(new_pos, Ordering::SeqCst);
         Ok(new_pos)

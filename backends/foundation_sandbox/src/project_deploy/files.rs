@@ -172,9 +172,12 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
             Err(_) => return Err(RegistryError::Storage),
         };
         if private {
-            let metadata = file.metadata_async().await.map_err(|_| RegistryError::Storage)?;
+            let metadata = file
+                .metadata_async()
+                .await
+                .map_err(|_| RegistryError::Storage)?;
             if metadata.file_type != VfsFileType::Regular
-                || cfg!(unix) && metadata.permissions & 0o077 != 0
+                || cfg!(any(unix, windows)) && metadata.permissions & 0o077 != 0
             {
                 return Err(RegistryError::Storage);
             }
