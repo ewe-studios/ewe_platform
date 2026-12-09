@@ -13,6 +13,42 @@ The general workload command and its remote acceptance test remain open.
 
 Review the wire format, manifest encoding, release catalog, and transfer retry rules before implementation.
 
+## Proposed staged activation with progress
+
+Owner approval is pending for this wire change. Keep the `ewe_sandbox deploy` command and the existing upload procedure compatible.
+Hypertext Transfer Protocol version 1.1 (HTTP/1.1) supports request streaming without simultaneous response streaming in the native Connect transport.
+Use two calls so a client does not need a full-duplex transport, which can send and receive at the same time.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Host
+    Client->>Host: Stream the workload to staging
+    Host-->>Client: Return a receipt after verification
+    Note over Client,Host: The connection can reopen
+    Client->>Host: Request activation with the receipt
+    Host-->>Client: Send progress and heartbeats
+    Host-->>Client: Send one final result
+```
+
+The host verifies the upload before it issues a receipt. Activation uses a separate response stream.
+
+- Issue a short-lived, opaque receipt after the host verifies the upload. Claim it once, atomically, before activation.
+- Bind the receipt to the authenticated client credential and staged content. Require the same credential on both calls, including after reconnect.
+- Managed mutual Transport Layer Security (mTLS) exposes the trusted certificate fingerprint in the per-call principal. Display names can repeat.
+- Use a server-assigned identity for the validated bearer credential. Clients with the same configured token share that identity.
+- The Unix listener currently exposes no peer user identity in the call context. Add verified operating-system peer identity for these calls.
+- Reject a missing identity, wrong caller, expired receipt, or replay before activation. Clean abandoned stages and preserve the running workload.
+- Reuse Create progress while resolving artifacts and starting the guest. Send heartbeats while the host waits for work to advance.
+- Measure download progress with bytes received. Heartbeats keep the connection alive but do not reset the download stall timer.
+- Enforce the caller’s total deadline across both calls. Progress and heartbeats do not extend it.
+- Keep the old remote procedure for existing clients. A client must not automatically retry activation through the old procedure.
+
+Run the existing directory deployment command against a Firecracker host with an empty default kernel cache.
+Verify download progress, a heartbeat, a successful guest response, and cleanup after a download longer than the nominal idle budget.
+Then stall a download while heartbeats continue. Check the stall error. Repeat with a shorter total deadline and active download progress.
+Use a fresh connection with the same credential to activate. Check rejection with a different credential and with a replay.
+
 ## Filesystem isolation fixture
 
 A virtual filesystem (VFS) gives each caller a separate view of its files.
