@@ -424,3 +424,12 @@ Focused tests cover cursor isolation and rejection of an inherited credential fi
 Seven related Linux tests and strict native file system Clippy pass.
 The access-control calls type-check for Windows. The Windows runner still needs to run the tests.
 [Windows registry repair](https://github.com/ewe-studios/ewe_platform/issues/1734)
+
+### Linux sandbox feature check
+
+The hosted Linux job passes all seven explicit strict lint runs.
+Cargo Hack exits on signal 9 before it lists any feature combination.
+The sandbox package now uses its explicit feature profiles and includes the public operator profile.
+The scoped planner accepts the change. The hosted three-platform run remains open.
+[Linux sandbox feature check issue](https://github.com/ewe-studios/ewe_platform/issues/1735)
+The Windows native application programming interface job runs the native file offset test. [Windows file issue](https://github.com/ewe-studios/ewe_platform/issues/1734)

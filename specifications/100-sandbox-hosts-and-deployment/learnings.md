@@ -307,3 +307,13 @@ The sandbox mapped the underlying errors to generic storage and credential error
 Windows offset operations also move the operating system handle cursor.
 The adapter keeps the virtual cursor independent of that operating system cursor.
 Mode bits alone do not establish Windows privacy. Inspect the file access rule before using a credential.
+
+### Linux sandbox feature check
+
+The generated Firecracker application programming interface groups contribute to 57 named sandbox features.
+The inherited unrestricted powerset cannot complete in the observed hosted job.
+The declared profiles cover the operator, drivers, registry, installer, and guest.
+The package keeps its existing macOS, Windows, and WebAssembly profiles.
+[Failed Linux sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/48294421613/job/148277405529)
+The Windows native application programming interface default excludes native file tests.
+The Windows matrix selects the native file feature explicitly.

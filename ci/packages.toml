@@ -733,9 +733,10 @@ container-options = "--security-opt seccomp=unconfined"
 # `tun` (needs root), `uring`, `ptrace`, FUSE and preload sets are Linux-only.
 macos-runs = ["", "fd", "watcher-macos", "netstack", "netstack,tap", "vfs-native,vfs-ipc", "vfs-object-http"]
 # Windows runs (job `windows-test`): the Windows signal handler (default
-# `signal`), the polling watcher (`watcher-windows`) and the named-pipe IPC
-# transport (`ipc`). `fd`, `uring`, `ptrace`, FUSE and preload are Unix-only.
-windows-runs = ["", "watcher-windows", "ipc", "vfs-object-http"]
+# `signal`), the polling watcher (`watcher-windows`), the named-pipe IPC
+# transport (`ipc`) and native file offsets (`vfs-native`, #1734).
+# `fd`, `uring`, `ptrace`, FUSE and preload are Unix-only.
+windows-runs = ["", "watcher-windows", "ipc", "vfs-object-http", "vfs-native"]
 
 [packages.foundation_iogate]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
@@ -961,6 +962,9 @@ runs = [""]
 # they run on Linux with the `slave` feature. The `cli` run parses the two
 # programs and serves the control plane; the `provider` run proves the
 # `Provider` facade (spec 77 feature 06).
+# The generated Firecracker API groups make the unrestricted powerset too
+# large for a hosted runner (#1735). Check the supported feature profiles.
+powerset = false
 wasm = "enforce"
 wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql"]
 runs = [
@@ -969,6 +973,7 @@ runs = [
     "testing",
     "slave cli testing",
     "cli provider testing",
+    "operator-cli testing",
     "installer",
     "deployment-registry-files deployment-registry-db-tests",
     "cloudflare testing",
@@ -983,7 +988,7 @@ runs = [
 # Lint each feature tree of this phase: a warning in the CLI, the slave, the
 # provider, the Cloudflare part, the libkrun driver or the Docker driver must
 # fail CI too.
-clippy-runs = ["", "slave cli testing", "cli provider testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
+clippy-runs = ["", "slave cli testing", "cli provider testing", "operator-cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
 clippy-deny-warnings = true
 # The slave tests are Linux only: "the slave is a Linux guest program". It calls
 # fork, signalfd, mount and the process identifier 1 duties, which no other
