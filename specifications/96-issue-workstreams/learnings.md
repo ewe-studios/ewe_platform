@@ -273,3 +273,8 @@ Declare the required features for each example that uses those APIs.
 Cargo can replace the CI runner executable when the runner starts its own package tests.
 The documentation check needs the original runner path after Cargo finishes its build.
 Keep the runner that starts these tests outside the build directory.
+
+## Feature combination commands
+
+Cargo Hack requires at least two alternatives for a group condition.
+A requirement with one feature uses the same selection option as a normal Cargo build.

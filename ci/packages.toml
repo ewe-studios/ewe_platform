@@ -41,7 +41,7 @@
 #                             together. Each entry skips those combinations.
 #                             Only used with powerset = true.
 #   powerset-require = ["a,b"]  feature groups where at least one must be
-#                             enabled. Each entry adds `--at-least-one-of`.
+#                             enabled. A single feature is always enabled.
 #                             Only used with powerset = true.
 #   linux-only-features (in [defaults]) = [...]  feature names that build only on
 #                             Linux. macOS and Windows test every package with

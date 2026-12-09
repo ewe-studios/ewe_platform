@@ -71,3 +71,10 @@ Both Linux audit paths install the runner outside Cargo's build directory for it
 Workflow lint passes. The Linux profile with no default features passes 56 tests and starts its documentation check.
 The full hosted audit remains open.
 [Stable runner issue](https://github.com/ewe-studios/ewe_platform/issues/1725)
+
+## Required features in the audit
+
+The audit supplies a single required feature through the feature selection option.
+The package run test checks both single features and groups with several alternatives.
+A Linux Cargo Hack run accepts the corrected option and checks the core package with std.
+[Required feature issue](https://github.com/ewe-studios/ewe_platform/issues/1727)
