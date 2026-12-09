@@ -783,6 +783,41 @@ impl NativeFs {
             .await
     }
 
+    /// Reads one bounded chunk from a synchronous decoder on the filesystem pool.
+    /// The caller receives the decoder state for its next read.
+    /// # Errors
+    /// Returns an error if the read fails or the filesystem pool cannot run it.
+    pub async fn read_stream_chunk_async<R>(
+        &self,
+        mut reader: R,
+        maximum: usize,
+    ) -> VfsResult<(R, Vec<u8>)>
+    where
+        R: std::io::Read + Send + 'static,
+    {
+        self.pool
+            .offload(move || {
+                let mut bytes = vec![0; maximum];
+                let read = reader.read(&mut bytes).map_err(io_err)?;
+                bytes.truncate(read);
+                Ok((reader, bytes))
+            })
+            .await
+    }
+
+    /// Reads a symbolic link target as a native path.
+    /// # Errors
+    /// Returns an error if the parent cannot be resolved or the entry is not a link.
+    pub async fn read_link_path_async(&self, path: PathBuf) -> VfsResult<PathBuf> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_native(&path, false)?;
+                std::fs::read_link(path).map_err(io_err)
+            })
+            .await
+    }
+
     /// Inspects a native entry without following its final link.
     /// # Errors
     /// Returns an error if the path cannot be resolved or inspected.

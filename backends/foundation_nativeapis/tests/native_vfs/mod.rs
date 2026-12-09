@@ -876,3 +876,45 @@ async fn native_path_listing_preserves_bytes_and_inspection_keeps_links() {
     );
     assert_eq!(files.read_file_tail_async(data, 3).await.unwrap(), b"def");
 }
+
+#[cfg(unix)]
+#[valtron_test]
+async fn native_link_read_retains_raw_target_bytes() {
+    use std::ffi::OsString;
+    use std::os::unix::{ffi::OsStringExt, fs::symlink};
+
+    let tmp = TempDir::new("native_link_bytes");
+    let target = std::path::PathBuf::from(OsString::from_vec(b"target-\xff".to_vec()));
+    symlink(&target, tmp.path().join("link")).expect("the raw link fixture");
+    let files = NativeFs::new(tmp.path()).expect("the native scope");
+    assert_eq!(
+        files
+            .read_link_path_async("/link".into())
+            .await
+            .expect("the raw target"),
+        target
+    );
+    assert!(files.read_link_path_async("/missing".into()).await.is_err());
+}
+
+#[valtron_test]
+async fn native_stream_reads_keep_the_decoder_position() {
+    let tmp = TempDir::new("native_stream_chunks");
+    let files = NativeFs::new(tmp.path()).expect("the native scope");
+    let reader = std::io::Cursor::new(b"abc");
+    let (reader, first) = files
+        .read_stream_chunk_async(reader, 2)
+        .await
+        .expect("first read");
+    assert_eq!(first, b"ab");
+    let (reader, second) = files
+        .read_stream_chunk_async(reader, 2)
+        .await
+        .expect("second read");
+    assert_eq!(second, b"c");
+    let (_, end) = files
+        .read_stream_chunk_async(reader, 2)
+        .await
+        .expect("end of input");
+    assert_eq!(end, b"");
+}

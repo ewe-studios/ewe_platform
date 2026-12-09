@@ -21,12 +21,12 @@ use foundation_sandbox::native::images::import::{
 };
 use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, FakeHostFs, FakeProcessSpawner, ScriptedSlave, SimDriver,
+    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
 };
 use foundation_sandbox::shared::control::{MemoryRecordStore, SandboxManager, SandboxProvider};
 use foundation_sandbox::shared::driver::SandboxDriver;
 use foundation_sandbox::shared::error::SandboxError;
-use foundation_sandbox::shared::host::{HostConfig, HostFs as _, SandboxHost};
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
@@ -49,8 +49,8 @@ struct Harness {
     driver: Arc<SimDriver>,
     /// The scripted slave.
     slave: Arc<ScriptedSlave>,
-    /// The fake host file system.
-    fs: FakeHostFs,
+    /// The disposable host filesystem root.
+    directory: super::support::TempDir,
     /// The image store.
     store: ImageStore,
 }
@@ -81,29 +81,36 @@ impl Harness {
         if shutdown_exits {
             slave.with_shutdown_exit(driver.substrate());
         }
-        let fs = FakeHostFs::new();
-        fs.insert_file("/bin/agent_sandbox", b"slave");
-        if mkfs.is_some() {
-            fs.insert_file("/bin/mkfs.ext4", b"mkfs");
-        }
+        let directory = super::support::TempDir::new("image-import");
+        super::support::inject_files(&ctx, &directory);
+        let slave_path = directory.path().join("agent_sandbox");
+        std::fs::write(&slave_path, b"slave").expect("the guest helper");
+        let mkfs_path = mkfs.map(|path| {
+            let name = std::path::Path::new(path)
+                .file_name()
+                .expect("the formatter file name");
+            let path = directory.path().join(name);
+            std::fs::write(&path, b"mkfs").expect("the formatter fixture");
+            path
+        });
         let spawner = Arc::new(FakeProcessSpawner::new());
-        spawner.with_program_output(fs.clone(), "mkfs.ext4", "");
+        spawner.with_native_probe_output("mkfs.ext4", |_| Ok(()));
         let config = HostConfig {
-            state_dir: "/state".into(),
-            cache_dir: "/cache".into(),
-            slave_path: Some(PathBuf::from("/bin/agent_sandbox")),
+            state_dir: directory.path().join("state"),
+            cache_dir: directory.path().join("cache"),
+            slave_path: Some(slave_path),
             firecracker_path: None,
             firecracker_net_path: None,
             krun_runner_path: None,
             libkrun_path: None,
-            mkfs_ext4_path: mkfs.map(PathBuf::from),
+            mkfs_ext4_path: mkfs_path.or_else(|| Some(directory.path().join("missing-mkfs"))),
             driver_order: vec![DriverId::Firecracker],
             artifact_limits: ArtifactLimits::default(),
             image_limits: ImageLimits::default(),
         };
         let host = SandboxHost {
             processes: spawner,
-            fs: Arc::new(fs.clone()),
+            fs: Arc::new(foundation_sandbox::native::host::NativeFs),
             connector: Arc::new(super::support::NoConnector),
             config: Arc::new(config),
         };
@@ -134,7 +141,7 @@ impl Harness {
             docker,
             driver,
             slave,
-            fs,
+            directory,
             store,
         }
     }
@@ -533,11 +540,10 @@ fn fault_start() {
     let error = crate::control::support::expect_error(harness.import(), "a start failure");
     assert!(matches!(error, SandboxError::Io { .. }));
     assert!(
-        harness
-            .fs
-            .read_dir(&PathBuf::from("/cache/images/work"))
+        std::fs::read_dir(harness.directory.path().join("cache/images/work"))
             .expect("the work directory")
-            .is_empty(),
+            .next()
+            .is_none(),
         "the work file is removed"
     );
     assert!(
@@ -631,18 +637,15 @@ fn import_tar_source() {
     let _serial = crate::control::support::serial();
     let harness = Harness::new(318);
     // The scripted slave accepts any bytes; the tar reader is feature 12's.
-    harness.fs.insert_file("/images/root.tar", b"archive");
+    let tar = harness.directory.path().join("root.tar");
+    std::fs::write(&tar, b"archive").expect("the tar file");
     let options = ImportOptions {
         tag: Some("tar-image".to_string()),
         cmd: Some(vec!["/bin/sh".to_string()]),
         ..ImportOptions::default()
     };
-    let report = crate::pool::block_on(
-        harness
-            .importer
-            .import(ImageSource::Tar(PathBuf::from("/images/root.tar")), options),
-    )
-    .expect("the tar import succeeds");
+    let report = crate::pool::block_on(harness.importer.import(ImageSource::Tar(tar), options))
+        .expect("the tar import succeeds");
     assert!(!report.cached);
     assert_eq!(report.manifest.cmd, Some(vec!["/bin/sh".to_string()]));
     assert!(

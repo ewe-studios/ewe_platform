@@ -741,3 +741,15 @@ Local installation uses the injected native virtual file system for executable s
 Linux passes strict operator lint and both installer tests.
 A fresh Tower home installs Firecracker 1.15.0 and the embedded guest from the candidate.
 The staged catalog guest reports kernel 6.1.155 and Alpine 3.22.8.
+
+### Native image files and caches
+
+The image store, registry client, and build cache use the injected native virtual file system (VFS).
+The image store publishes snapshots and tags only after it stages their contents.
+The registry writes each blob through a private directory and checks its size and digest.
+Image imports and Sandboxfile ADD stream bounded chunks through the filesystem pool.
+
+The Linux operator profile passes strict all-target lint.
+The run passes 79 image tests, 25 Sandboxfile tests, one release test, and 40 native VFS tests.
+The legacy host file system field remains until the final host integration.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)

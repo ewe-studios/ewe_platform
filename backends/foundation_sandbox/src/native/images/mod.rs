@@ -9,17 +9,20 @@
 //! store writes a temporary directory and renames it into place. A commit of a
 //! key that already exists keeps the first image and removes the new work file.
 
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use foundation_compact::rng::Rng as _;
 use foundation_context::Ctx;
+use foundation_nativeapis::native::vfs::NativeFs;
 use futures::future::{select, Either};
-use sha2::{Digest as _, Sha256};
 
-use crate::native::publication::{file_error, hash_output, publication_lease, write_output, FilePublication};
+use crate::native::driver_files::{files, path_exists};
+use crate::native::publication::{
+    file_error, hash_output, publication_lease, write_output, FilePublication,
+};
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{EntryKind, HostFs, ProcessSpec, SandboxHost};
+use crate::shared::host::{ProcessSpec, SandboxHost};
 use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
 use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::spec::{GuestArch, ImageRef};
@@ -71,6 +74,7 @@ pub struct ImageStore {
     ctx: Ctx,
     host: SandboxHost,
     root: PathBuf,
+    ready: Arc<futures::lock::Mutex<bool>>,
 }
 
 impl std::fmt::Debug for ImageStore {
@@ -85,31 +89,37 @@ impl std::fmt::Debug for ImageStore {
 impl ImageStore {
     /// The store below the cache directory of `host`.
     ///
-    /// It makes the store directories and removes the work images that are
-    /// older than `ImageLimits::work_max_age`.
+    /// The first write creates the store directories.
     #[must_use]
     pub fn new(ctx: Ctx, host: SandboxHost) -> Self {
         let root = host.config.cache_dir.join(IMAGES);
-        let store = Self { ctx, host, root };
-        store.ensure_dirs();
-        store.sweep_work();
-        store
+        Self {
+            ctx,
+            host,
+            root,
+            ready: Arc::new(futures::lock::Mutex::new(false)),
+        }
     }
 
-    fn ensure_dirs(&self) {
-        for directory in [STORE, TAGS, RELEASE_TAGS, WORK] {
-            if let Err(error) = self
-                .host
-                .fs
-                .create_dir_all(&self.root.join(directory), 0o755)
-            {
-                tracing::warn!(
-                    directory = %directory,
-                    error = %error,
-                    "the image store cannot make a directory"
-                );
-            }
+    /// Creates the cache directories and removes expired temporary outputs.
+    /// # Errors
+    /// Returns an error if the native filesystem or store directories are unavailable.
+    pub async fn initialize(&self) -> SandboxResult<()> {
+        let mut ready = self.ready.lock().await;
+        if *ready {
+            return Ok(());
         }
+        let files = files(&self.ctx)?;
+        for directory in [STORE, TAGS, RELEASE_TAGS, WORK] {
+            let path = self.root.join(directory);
+            files
+                .create_directory_tree_async(path.clone(), 0o755)
+                .await
+                .map_err(|error| file_error("create the image store", &path, error))?;
+        }
+        self.sweep_work(&files).await;
+        *ready = true;
+        Ok(())
     }
 
     fn store_dir(&self) -> PathBuf {
@@ -136,26 +146,34 @@ impl ImageStore {
     }
 
     /// The configured or discovered `mkfs.ext4` program.
-    fn mkfs_path(&self) -> SandboxResult<PathBuf> {
+    async fn mkfs_path(&self, files: &NativeFs) -> SandboxResult<PathBuf> {
         // An explicit path is the only choice: a caller that sets
         // `EWE_MKFS_EXT4` gets that program or the error.
         if let Some(path) = &self.host.config.mkfs_ext4_path {
-            if self.host.fs.exists(path) {
+            if path_exists(files, path).await {
                 return Ok(path.clone());
             }
             return Err(missing_mkfs());
         }
         for candidate in MKFS_CANDIDATES {
             let path = PathBuf::from(candidate);
-            if self.host.fs.exists(&path) {
+            if path_exists(files, &path).await {
                 return Ok(path);
             }
         }
         // The host boundary may search `PATH`: the program list above covers
         // the usual system and Homebrew locations, and `PATH` covers the rest.
-        if let Some(found) = find_on_path("mkfs.ext4") {
-            if self.host.fs.exists(&found) {
-                return Ok(found);
+        if let Some(search) = std::env::var_os("PATH") {
+            for directory in std::env::split_paths(&search) {
+                let path = directory.join("mkfs.ext4");
+                if files.stat_path_async(path.clone()).await.is_ok_and(|meta| {
+                    matches!(
+                        meta.file_type,
+                        foundation_nativeapis::shared::vfs::VfsFileType::Regular
+                    )
+                }) {
+                    return Ok(path);
+                }
             }
         }
         Err(missing_mkfs())
@@ -185,21 +203,32 @@ impl ImageStore {
         size_mib: u32,
         tag: Option<&str>,
     ) -> SandboxResult<ImageRef> {
-        let root = self.host.fs.canonicalize(root)?;
-        if self.host.fs.entry_meta(&root)?.kind != EntryKind::Directory {
+        let files = files(&self.ctx)?;
+        let metadata = files
+            .stat_path_async(root.to_owned())
+            .await
+            .map_err(|error| file_error("inspect the image root", root, error))?;
+        if !matches!(
+            metadata.file_type,
+            foundation_nativeapis::shared::vfs::VfsFileType::Directory
+        ) {
             return Err(SandboxError::InvalidSpec {
                 field: "root directory".to_string(),
                 reason: format!("{} is not a directory", root.display()),
             }
             .into());
         }
+        let root = files
+            .canonicalize_path_async(root.to_owned())
+            .await
+            .map_err(|error| file_error("resolve the image root", root, error))?;
         let work = self.create_work_image(size_mib, Some(&root)).await?;
         let mut manifest = ImageManifest::new(String::new(), GuestArch::host(), String::new(), 0);
         manifest.source = format!("directory:{}", root.display());
         match self.commit(work.clone(), manifest, tag).await {
             Ok(image) => Ok(image),
             Err(error) => {
-                self.host.fs.remove_file(&work)?;
+                remove_work_file(&files, &work).await;
                 Err(error)
             }
         }
@@ -215,18 +244,25 @@ impl ImageStore {
         } else {
             size_mib
         };
-        let mkfs = self.mkfs_path()?;
+        let files = files(&self.ctx)?;
+        self.initialize().await?;
+        let mkfs = self.mkfs_path(&files).await?;
         let path = self
             .work_dir()
             .join(format!("{}.ext4", self.random_name()?));
         // Make the file before the program runs. `mkfs.ext4` writes only
         // metadata, so the file stays sparse.
-        drop(self.host.fs.create_file(&path)?);
+        drop(
+            files
+                .replace_path_async(path.clone(), 0o644)
+                .await
+                .map_err(|error| file_error("create the work image", &path, error))?,
+        );
         let output = self.run_mkfs(&mkfs, &path, size_mib, root).await;
         match output {
             Ok(()) => Ok(path),
             Err(error) => {
-                let _ = self.host.fs.remove_file(&path);
+                remove_work_file(&files, &path).await;
                 Err(error)
             }
         }
@@ -240,7 +276,11 @@ impl ImageStore {
         root: Option<&Path>,
     ) -> SandboxResult<()> {
         let dir = self.work_dir().join(format!("{}.run", self.random_name()?));
-        self.host.fs.create_dir_all(&dir, 0o700)?;
+        let files = files(&self.ctx)?;
+        let _stage = files
+            .create_staging_directory_async(dir.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("create the formatter folder", &dir, error))?;
         let stdout = dir.join("stdout");
         let stderr = dir.join("stderr");
         let mut args = ["-q", "-F", "-m", "0", "-E", "root_owner=0:0"]
@@ -275,7 +315,6 @@ impl ImageStore {
                         Either::Right(_) => {
                             let _ = child.signal(libc::SIGKILL);
                             let _ = child.wait().await;
-                            let _ = self.host.fs.remove_dir_all(&dir);
                             return Err(SandboxError::Io {
                                 op: "run mkfs.ext4".to_string(),
                                 message: "mkfs.ext4 did not finish before the deadline".to_string(),
@@ -287,9 +326,14 @@ impl ImageStore {
                 None => child.wait().await?,
             }
         };
-        tail.extend_from_slice(&self.host.fs.tail(&stdout, 4096).unwrap_or_default());
-        tail.extend_from_slice(&self.host.fs.tail(&stderr, 4096).unwrap_or_default());
-        let _ = self.host.fs.remove_dir_all(&dir);
+        for log in [stdout, stderr] {
+            tail.extend(
+                files
+                    .read_file_tail_async(log, 4096)
+                    .await
+                    .unwrap_or_default(),
+            );
+        }
         if exit.code == Some(0) {
             Ok(())
         } else {
@@ -310,13 +354,10 @@ impl ImageStore {
     ///
     /// # Errors
     /// [`SandboxError::Io`] when the source cannot be read or the copy fails.
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "every store call is async, so a caller awaits one shape (root rule 6)"
-    )]
     pub async fn snapshot(&self, source: &Path) -> SandboxResult<PathBuf> {
-        if !self.host.fs.exists(source) {
+        let files = files(&self.ctx)?;
+        self.initialize().await?;
+        if !path_exists(&files, source).await {
             return Err(SandboxError::NotFound {
                 what: source.display().to_string(),
             }
@@ -325,7 +366,10 @@ impl ImageStore {
         let path = self
             .work_dir()
             .join(format!("{}.ext4", self.random_name()?));
-        self.host.fs.clone_file(source, &path)?;
+        files
+            .clone_path_async(source.to_owned(), path.clone())
+            .await
+            .map_err(|error| file_error("copy the work image", &path, error))?;
         Ok(path)
     }
 
@@ -336,20 +380,16 @@ impl ImageStore {
     ///
     /// # Errors
     /// [`SandboxError::Io`] when a file cannot be read, hashed or moved.
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "every store call is async, so a caller awaits one shape (root rule 6)"
-    )]
     pub async fn commit(
         &self,
         work: PathBuf,
         manifest: ImageManifest,
         tag: Option<&str>,
     ) -> SandboxResult<ImageRef> {
-        let (sha256, size) = self.hash_file(&work)?;
+        let (sha256, size) = hash_output(files(&self.ctx)?.as_ref(), &work).await?;
         let key: String = sha256[..32].to_string();
         self.commit_as(&work, manifest, tag, key, sha256, size)
+            .await
     }
 
     /// Moves a work image into the store under the content-derived key `key`.
@@ -362,11 +402,6 @@ impl ImageStore {
     /// # Errors
     /// [`SandboxError::InvalidSpec`] when `key` is not a 32-character key, and
     /// [`SandboxError::Io`] when a file cannot be read, hashed or moved.
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "every store call is async, so a caller awaits one shape (root rule 6)"
-    )]
     pub async fn commit_keyed(
         &self,
         work: PathBuf,
@@ -381,12 +416,13 @@ impl ImageStore {
             }
             .into());
         }
-        let (sha256, size) = self.hash_file(&work)?;
+        let (sha256, size) = hash_output(files(&self.ctx)?.as_ref(), &work).await?;
         self.commit_as(&work, manifest, tag, key, sha256, size)
+            .await
     }
 
     /// The common body of [`Self::commit`] and [`Self::commit_keyed`].
-    fn commit_as(
+    async fn commit_as(
         &self,
         work: &Path,
         mut manifest: ImageManifest,
@@ -403,72 +439,69 @@ impl ImageStore {
             manifest.created_unix_ms = created_unix_ms(&self.ctx);
         }
 
+        let files = files(&self.ctx)?;
+        self.initialize().await?;
         let store = self.store_dir().join(&key);
-        if self.host.fs.exists(&store) {
-            let _ = self.host.fs.remove_file(work);
-            if let Some(tag) = tag {
-                self.write_tag(tag, &key)?;
-                return Ok(ImageRef::Tag(tag.to_string()));
-            }
-            return Ok(ImageRef::Key(key));
-        }
-
-        let temporary = self
-            .store_dir()
-            .join(format!("{}.tmp-{}", key, self.random_name()?));
-        let prepared = (|| -> SandboxResult<()> {
-            self.host.fs.create_dir_all(&temporary, 0o755)?;
-            self.host.fs.rename(work, &temporary.join("rootfs.ext4"))?;
-            let json = serde_json::to_vec_pretty(&manifest).map_err(|error| SandboxError::Io {
-                op: "encode the image manifest".to_string(),
-                message: error.to_string(),
-            })?;
-            self.host
-                .fs
-                .write(&temporary.join("manifest.json"), &json)?;
-            // Two builders can commit the same key at the same time. The
-            // second rename finds the first image; its temporary directory
-            // goes, and the first image stays (invariant I11).
-            match self.host.fs.rename(&temporary, &store) {
-                Ok(()) => Ok(()),
-                Err(_) if self.host.fs.exists(&store) => {
-                    let _ = self.host.fs.remove_dir_all(&temporary);
-                    Ok(())
-                }
-                Err(error) => Err(error),
-            }
-        })();
-        if let Err(error) = prepared {
-            let _ = self.host.fs.remove_dir_all(&temporary);
-            let _ = self.host.fs.remove_file(work);
+        if path_exists(&files, &store.join("manifest.json")).await {
+            remove_work_file(&files, work).await;
+        } else if let Err(error) = self.publish_image(&files, work, store, &manifest).await {
+            remove_work_file(&files, work).await;
             return Err(error);
         }
         if let Some(tag) = tag {
-            self.write_tag(tag, &key)?;
+            self.write_tag(tag, &key).await?;
             Ok(ImageRef::Tag(tag.to_string()))
         } else {
             Ok(ImageRef::Key(key))
         }
     }
 
+    async fn publish_image(
+        &self,
+        files: &NativeFs,
+        work: &Path,
+        store: PathBuf,
+        manifest: &ImageManifest,
+    ) -> SandboxResult<()> {
+        let temporary =
+            self.store_dir()
+                .join(format!("{}.tmp-{}", manifest.key, self.random_name()?));
+        let stage = files
+            .create_staging_directory_async(temporary.clone(), 0o755)
+            .await
+            .map_err(|error| file_error("stage the image", &temporary, error))?;
+        let staged_files = files.with_staging_lifetime(&stage);
+        let json = serde_json::to_vec_pretty(manifest).map_err(|error| SandboxError::Io {
+            op: "encode the image manifest".to_string(),
+            message: error.to_string(),
+        })?;
+        write_output(&staged_files, &temporary.join("manifest.json"), json).await?;
+        staged_files
+            .rename_entry_async(work.to_owned(), temporary.join("rootfs.ext4"))
+            .await
+            .map_err(|error| file_error("stage the image disk", work, error))?;
+        if let Err(error) = staged_files
+            .publish_staging_directory_async(&stage, store.clone())
+            .await
+        {
+            if !path_exists(files, &store.join("manifest.json")).await {
+                return Err(file_error("publish the image", &store, error).into());
+            }
+        }
+        Ok(())
+    }
+
     /// The manifest of the image `key`, when the store has it.
     ///
     /// The importer uses it for the cache check before it exports the source
     /// (feature 13, invariant I3).
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "every store call is async, so a caller awaits one shape (root rule 6)"
-    )]
     pub async fn manifest_of(&self, key: &str) -> Option<ImageManifest> {
         if !is_image_key(key) {
             return None;
         }
         let store = self.store_dir().join(key);
-        if !self.host.fs.exists(&store.join("manifest.json")) {
-            return None;
-        }
-        read_manifest(&self.host.fs, &store).ok()
+        let files = files(&self.ctx).ok()?;
+        read_manifest(&files, &store).await.ok()
     }
 
     /// Points `tag` at the existing image `key`.
@@ -476,29 +509,23 @@ impl ImageStore {
     /// # Errors
     /// [`SandboxError::NotFound`] when the store has no image `key`, and
     /// [`SandboxError::InvalidSpec`] when `tag` is not a plain file name.
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "every store call is async, so a caller awaits one shape (root rule 6)"
-    )]
     pub async fn set_tag(&self, key: &str, tag: &str) -> SandboxResult<()> {
-        if !self.host.fs.exists(&self.store_dir().join(key)) {
+        let files = files(&self.ctx)?;
+        if !is_image_key(key) || !path_exists(&files, &self.store_dir().join(key)).await {
             return Err(SandboxError::NotFound {
                 what: format!("image key {key}"),
             }
             .into());
         }
-        self.write_tag(tag, key)
+        self.write_tag(tag, key).await
     }
 
-    /// Whether `image` names an image in this store.
-    ///
-    /// This is a direct file check, not a call: the command line reads it
-    /// while it builds a spec (feature 13, section 6.5).
-    #[must_use]
-    pub fn has(&self, image: &ImageRef) -> bool {
-        self.key_of(image)
-            .is_ok_and(|key| self.host.fs.exists(&self.store_dir().join(key)))
+    /// Checks if the reference names an image in this store.
+    pub async fn has(&self, image: &ImageRef) -> bool {
+        let (Ok(files), Ok(key)) = (files(&self.ctx), self.key_of(image).await) else {
+            return false;
+        };
+        path_exists(&files, &self.store_dir().join(key)).await
     }
 
     /// Resolves one reference to its root file and manifest.
@@ -506,21 +533,17 @@ impl ImageStore {
     /// # Errors
     /// [`SandboxError::NotFound`] for an unknown tag or key, and
     /// [`SandboxError::Io`] when a file cannot be read or parsed.
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "every store call is async, so a caller awaits one shape (root rule 6)"
-    )]
     pub async fn resolve(&self, image: &ImageRef) -> SandboxResult<(PathBuf, ImageManifest)> {
-        let key = self.key_of(image)?;
+        let key = self.key_of(image).await?;
+        let files = files(&self.ctx)?;
         let store = self.store_dir().join(&key);
-        if !self.host.fs.exists(&store) {
+        if !path_exists(&files, &store).await {
             return Err(SandboxError::NotFound {
                 what: image_name(image),
             }
             .into());
         }
-        let manifest = read_manifest(&self.host.fs, &store)?;
+        let manifest = read_manifest(&files, &store).await?;
         manifest.check_schema()?;
         check_arch(&manifest)?;
         Ok((store.join("rootfs.ext4"), manifest))
@@ -535,7 +558,8 @@ impl ImageStore {
     ) -> SandboxResult<(PathBuf, String)> {
         manifest.check_schema()?;
         check_arch(&manifest)?;
-        let (digest, size) = self.hash_file(artifact)?;
+        let files = files(&self.ctx)?;
+        let (digest, size) = hash_output(&files, artifact).await?;
         if digest != manifest.rootfs_sha256 || size != manifest.rootfs_size {
             return Err(SandboxError::ArtifactHashMismatch {
                 expected: manifest.rootfs_sha256.clone(),
@@ -543,7 +567,10 @@ impl ImageStore {
             }
             .into());
         }
-        let header = self.host.fs.read(artifact, 1082)?;
+        let header = files
+            .read_file_prefix_async(artifact.to_owned(), 1082)
+            .await
+            .map_err(|error| file_error("read the guest image header", artifact, error))?;
         if header.len() != 1082 || !header.ends_with(&[0x53, 0xef]) {
             return Err(SandboxError::InvalidSpec {
                 field: "release guest".into(),
@@ -553,8 +580,8 @@ impl ImageStore {
         }
         let key = digest[..32].to_string();
         let existing = self.store_dir().join(&key).join("rootfs.ext4");
-        if self.host.fs.exists(&existing) {
-            let (hash, bytes) = self.hash_file(&existing)?;
+        if path_exists(&files, &existing).await {
+            let (hash, bytes) = hash_output(&files, &existing).await?;
             if hash != digest || bytes != size {
                 return Err(SandboxError::ArtifactHashMismatch {
                     expected: digest,
@@ -587,7 +614,9 @@ impl ImageStore {
     ) -> SandboxResult<ImageManifest> {
         let (source, manifest) = self.resolve(image).await?;
         let files = crate::native::driver_files::files(&self.ctx)?;
-        files.create_directory_tree_async(directory.to_path_buf(), 0o755).await
+        files
+            .create_directory_tree_async(directory.to_path_buf(), 0o755)
+            .await
             .map_err(|error| file_error("create the guest output directory", directory, error))?;
         let lease = publication_lease(&files, &directory.join(".guest-export.guard")).await?;
         let mut publication = FilePublication::new(files, vec![lease], |path| {
@@ -597,46 +626,58 @@ impl ImageStore {
         });
         let disk = directory.join("guest.ext4");
         let expected = &manifest;
-        publication.prepare(disk, |files, staged| async move {
-            files.clone_path_async(source, staged.clone()).await
-                .map_err(|error| file_error("stage the exported guest", &staged, error))?;
-            let header = files.read_file_prefix_async(staged.clone(), 1082).await
-                .map_err(|error| file_error("read the exported guest header", &staged, error))?;
-            if !header.ends_with(&[0x53, 0xef]) || header.len() < 1082 {
-                return Err(SandboxError::InvalidSpec {
-                    field: "guest disk".into(),
-                    reason: "the image does not have an ext4 superblock".into(),
+        publication
+            .prepare(disk, |files, staged| async move {
+                files
+                    .clone_path_async(source, staged.clone())
+                    .await
+                    .map_err(|error| file_error("stage the exported guest", &staged, error))?;
+                let header = files
+                    .read_file_prefix_async(staged.clone(), 1082)
+                    .await
+                    .map_err(|error| {
+                        file_error("read the exported guest header", &staged, error)
+                    })?;
+                if !header.ends_with(&[0x53, 0xef]) || header.len() < 1082 {
+                    return Err(SandboxError::InvalidSpec {
+                        field: "guest disk".into(),
+                        reason: "the image does not have an ext4 superblock".into(),
+                    }
+                    .into());
                 }
-                .into());
-            }
-            let (hash, size) = hash_output(&files, &staged).await?;
-            if size != expected.rootfs_size {
-                return Err(SandboxError::InvalidSpec {
-                    field: "guest disk size".into(),
-                    reason: format!("expected {} bytes, received {size}", expected.rootfs_size),
+                let (hash, size) = hash_output(&files, &staged).await?;
+                if size != expected.rootfs_size {
+                    return Err(SandboxError::InvalidSpec {
+                        field: "guest disk size".into(),
+                        reason: format!("expected {} bytes, received {size}", expected.rootfs_size),
+                    }
+                    .into());
                 }
-                .into());
-            }
-            if hash != expected.rootfs_sha256 {
-                return Err(SandboxError::ArtifactHashMismatch {
-                    expected: expected.rootfs_sha256.clone(),
-                    actual: hash,
+                if hash != expected.rootfs_sha256 {
+                    return Err(SandboxError::ArtifactHashMismatch {
+                        expected: expected.rootfs_sha256.clone(),
+                        actual: hash,
+                    }
+                    .into());
                 }
-                .into());
-            }
-            Ok(())
-        }).await?;
+                Ok(())
+            })
+            .await?;
         let record = serde_json::to_vec_pretty(&manifest).map_err(|error| SandboxError::Io {
             op: "encode the guest build record".into(),
             message: error.to_string(),
         })?;
-        publication.prepare(directory.join("guest.json"), |files, stage| async move {
-            write_output(&files, &stage, record).await
-        }).await?;
+        publication
+            .prepare(directory.join("guest.json"), |files, stage| async move {
+                write_output(&files, &stage, record).await
+            })
+            .await?;
         let sums = format!("{}  guest.ext4\n", manifest.rootfs_sha256);
-        publication.prepare(directory.join("guest.sha256"), |files, stage| async move {
-            write_output(&files, &stage, sums.into_bytes()).await
-        }).await?;
+        publication
+            .prepare(directory.join("guest.sha256"), |files, stage| async move {
+                write_output(&files, &stage, sums.into_bytes()).await
+            })
+            .await?;
         publication.commit().await?;
         Ok(manifest)
     }
@@ -648,14 +689,10 @@ impl ImageStore {
     ///
     /// # Errors
     /// [`SandboxError::Io`] when the store cannot be listed.
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "every store call is async, so a caller awaits one shape (root rule 6)"
-    )]
     pub async fn list(&self) -> SandboxResult<Vec<ImageManifest>> {
         let mut manifests = Vec::new();
-        for entry in self.host.fs.read_dir(&self.store_dir())? {
+        let files = files(&self.ctx)?;
+        for entry in list_cache_paths(&files, self.store_dir()).await? {
             if !is_image_key(
                 entry
                     .file_name()
@@ -664,10 +701,7 @@ impl ImageStore {
             ) {
                 continue;
             }
-            if !self.host.fs.exists(&entry.join("manifest.json")) {
-                continue;
-            }
-            if let Ok(manifest) = read_manifest(&self.host.fs, &entry) {
+            if let Ok(manifest) = read_manifest(&files, &entry).await {
                 manifests.push(manifest);
             }
         }
@@ -680,30 +714,31 @@ impl ImageStore {
     /// # Errors
     /// [`SandboxError::NotFound`] for an unknown reference, and
     /// [`SandboxError::Io`] when a file cannot be removed.
-    #[allow(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "every store call is async, so a caller awaits one shape (root rule 6)"
-    )]
     pub async fn remove(&self, image: &ImageRef) -> SandboxResult<()> {
-        let key = self.key_of(image)?;
+        let key = self.key_of(image).await?;
+        let files = files(&self.ctx)?;
         let store = self.store_dir().join(&key);
-        if !self.host.fs.exists(&store) {
+        if !path_exists(&files, &store).await {
             return Err(SandboxError::NotFound {
                 what: image_name(image),
             }
             .into());
         }
-        self.host.fs.remove_dir_all(&store)?;
+        files
+            .remove_directory_tree_async(store.clone())
+            .await
+            .map_err(|error| file_error("remove the image", &store, error))?;
         for directory in [self.tags_dir(), self.root.join(RELEASE_TAGS)] {
-            for tag in self.host.fs.read_dir(&directory)? {
-                let names_key = self
-                    .host
-                    .fs
-                    .read(&tag, 64)
+            for tag in list_cache_paths(&files, directory).await? {
+                let names_key = files
+                    .read_file_prefix_async(tag.clone(), 64)
+                    .await
                     .is_ok_and(|body| body == key.as_bytes());
                 if names_key {
-                    self.host.fs.remove_file(&tag)?;
+                    files
+                        .remove_file_entry_async(tag.clone())
+                        .await
+                        .map_err(|error| file_error("remove the image tag", &tag, error))?;
                 }
             }
         }
@@ -711,7 +746,7 @@ impl ImageStore {
     }
 
     /// The resolution of one reference, without the arch check.
-    fn key_of(&self, image: &ImageRef) -> SandboxResult<String> {
+    async fn key_of(&self, image: &ImageRef) -> SandboxResult<String> {
         match image {
             ImageRef::Key(key) => {
                 if is_image_key(key) {
@@ -740,10 +775,9 @@ impl ImageStore {
                     }
                     .into());
                 };
-                let body = self
-                    .host
-                    .fs
-                    .read(&path, 64)
+                let body = files(&self.ctx)?
+                    .read_file_prefix_async(path, 64)
+                    .await
                     .map_err(|_| SandboxError::NotFound {
                         what: format!("image tag {name}"),
                     })?;
@@ -762,7 +796,7 @@ impl ImageStore {
     }
 
     /// Writes one tag through a temporary file and a rename.
-    fn write_tag(&self, name: &str, key: &str) -> SandboxResult<()> {
+    async fn write_tag(&self, name: &str, key: &str) -> SandboxResult<()> {
         if !valid_tag(name) {
             return Err(SandboxError::InvalidSpec {
                 field: "tag".to_string(),
@@ -770,32 +804,26 @@ impl ImageStore {
             }
             .into());
         }
+        let files = files(&self.ctx)?;
         let target = self.tags_dir().join(name);
+        files
+            .create_directory_tree_async(self.tags_dir(), 0o755)
+            .await
+            .map_err(|error| file_error("create image tags", &target, error))?;
         let temporary = self
             .tags_dir()
             .join(format!(".{name}.tmp-{}", self.random_name()?));
-        self.host.fs.write(&temporary, key.as_bytes())?;
-        self.host.fs.rename(&temporary, &target)
-    }
-
-    /// Streams one file through SHA-256 and returns `(hex, bytes)`.
-    fn hash_file(&self, path: &Path) -> SandboxResult<(String, u64)> {
-        let mut reader = self.host.fs.read_stream(path)?;
-        let mut hasher = Sha256::new();
-        let mut buffer = vec![0_u8; 64 * 1024];
-        let mut size = 0_u64;
-        loop {
-            let read = reader.read(&mut buffer).map_err(|error| SandboxError::Io {
-                op: "hash an image".to_string(),
-                message: format!("{}: {error}", path.display()),
-            })?;
-            if read == 0 {
-                break;
-            }
-            hasher.update(&buffer[..read]);
-            size = size.saturating_add(read as u64);
-        }
-        Ok((hex(&hasher.finalize()), size))
+        let stage = files
+            .create_staging_directory_async(temporary.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("stage the image tag", &target, error))?;
+        let staged_files = files.with_staging_lifetime(&stage);
+        let record = temporary.join("tag");
+        write_output(&staged_files, &record, key.as_bytes().to_vec()).await?;
+        staged_files
+            .rename_entry_async(record, target.clone())
+            .await
+            .map_err(|error| file_error("publish the image tag", &target, error).into())
     }
 
     /// A fresh random name for one file below the store.
@@ -809,38 +837,37 @@ impl ImageStore {
     }
 
     /// Removes the work images and temporary directories that are too old.
-    fn sweep_work(&self) {
+    async fn sweep_work(&self, files: &NativeFs) {
         let max_age = self.limits().work_max_age;
         let now = self.ctx.clock().wall_now();
-        for entry in self.host.fs.read_dir(&self.work_dir()).unwrap_or_default() {
-            let Some(modified) = self.host.fs.modified(&entry) else {
+        for directory in [self.work_dir(), self.store_dir()] {
+            let Ok(entries) = list_cache_paths(files, directory.clone()).await else {
                 continue;
             };
-            let Ok(age) = now.duration_since(modified) else {
-                continue;
-            };
-            if age < max_age {
-                continue;
-            }
-            if self.host.fs.remove_file(&entry).is_err() {
-                let _ = self.host.fs.remove_dir_all(&entry);
-            }
-        }
-        // A crash between the temporary directory and the rename leaves a
-        // `<key>.tmp-*` directory. It is never an image; remove an old one.
-        for entry in self.host.fs.read_dir(&self.store_dir()).unwrap_or_default() {
-            let name = entry
-                .file_name()
-                .and_then(std::ffi::OsStr::to_str)
-                .unwrap_or_default();
-            if !name.contains(".tmp-") {
-                continue;
-            }
-            let Some(modified) = self.host.fs.modified(&entry) else {
-                continue;
-            };
-            if now.duration_since(modified).is_ok_and(|age| age >= max_age) {
-                let _ = self.host.fs.remove_dir_all(&entry);
+            for entry in entries {
+                if !is_work_entry(&entry, directory == self.work_dir()) {
+                    continue;
+                }
+                let Ok(metadata) = files.inspect_path_async(entry.clone()).await else {
+                    continue;
+                };
+                let Some(age) = metadata
+                    .modified()
+                    .ok()
+                    .and_then(|time| now.duration_since(time).ok())
+                else {
+                    continue;
+                };
+                if age < max_age {
+                    continue;
+                }
+                if metadata.is_dir() {
+                    if let Err(error) = files.remove_directory_tree_async(entry.clone()).await {
+                        tracing::debug!(%error, path = %entry.display(), "cannot clear the image work directory");
+                    }
+                } else if metadata.is_file() {
+                    remove_work_file(files, &entry).await;
+                }
             }
         }
     }
@@ -856,9 +883,12 @@ impl ImageResolver for ImageStore {
 }
 
 /// Reads and parses the manifest of one image directory.
-fn read_manifest(fs: &std::sync::Arc<dyn HostFs>, store: &Path) -> SandboxResult<ImageManifest> {
+async fn read_manifest(files: &NativeFs, store: &Path) -> SandboxResult<ImageManifest> {
     let path = store.join("manifest.json");
-    let body = fs.read(&path, 1024 * 1024)?;
+    let body = files
+        .read_file_prefix_async(path.clone(), 1024 * 1024)
+        .await
+        .map_err(|error| file_error("read the image manifest", &path, error))?;
     serde_json::from_slice(&body).map_err(|error| {
         SandboxError::Io {
             op: "read an image manifest".to_string(),
@@ -893,29 +923,43 @@ fn image_name(image: &ImageRef) -> String {
     }
 }
 
-/// The lower-case hexadecimal text of 32 bytes.
-fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut text = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        text.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        text.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
+/// Checks whether an entry has an image-cache work name.
+fn is_work_entry(path: &Path, in_work_dir: bool) -> bool {
+    let Some(name) = path.file_name().and_then(std::ffi::OsStr::to_str) else {
+        return false;
+    };
+    if in_work_dir {
+        return name.split_once('.').is_some_and(|(prefix, suffix)| {
+            is_work_suffix(prefix) && matches!(suffix, "ext4" | "run")
+        });
     }
-    text
+    name.split_once(".tmp-")
+        .is_some_and(|(key, suffix)| is_image_key(key) && is_work_suffix(suffix))
 }
 
-/// Finds one program on `PATH`.
-///
-/// This is a host boundary read: only the native image store calls it.
-fn find_on_path(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    for directory in std::env::split_paths(&path) {
-        let candidate = directory.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
+fn is_work_suffix(value: &str) -> bool {
+    value.len() == 16 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+async fn list_cache_paths(files: &NativeFs, path: PathBuf) -> SandboxResult<Vec<PathBuf>> {
+    use foundation_nativeapis::shared::vfs::VfsError;
+
+    match files.list_paths_async(path.clone()).await {
+        Ok(entries) => Ok(entries),
+        Err(error)
+            if matches!(error.current_context(),
+            VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound) =>
+        {
+            Ok(Vec::new())
         }
+        Err(error) => Err(file_error("list the image cache", &path, error).into()),
     }
-    None
+}
+
+async fn remove_work_file(files: &NativeFs, path: &Path) {
+    if let Err(error) = files.remove_file_entry_async(path.to_owned()).await {
+        tracing::debug!(%error, path = %path.display(), "cannot remove the image work file");
+    }
 }
 
 /// The creation time of a manifest as Unix milliseconds.

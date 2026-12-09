@@ -131,12 +131,13 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
     let drivers = [KernelDriver::Firecracker];
     let install = || store.install_release(&source, Some("agent_sandbox-v99.0.0"), &drivers);
     let images = ImageStore::new(ctx, host);
+    crate::pool::block_on(images.initialize()).expect("the image store opens");
     let image = ImageRef::Tag(RELEASE_GUEST_NAME.into());
     let local_tag = directory.0.join("cache/images/tags/alpine=3.22.8");
     std::fs::write(&local_tag, b"0123456789abcdef0123456789abcdef")
         .expect("write an old local tag");
     assert!(
-        !images.has(&image),
+        !crate::pool::block_on(images.has(&image)),
         "a local tag cannot supply the release name"
     );
     let resolve_kernel = || {

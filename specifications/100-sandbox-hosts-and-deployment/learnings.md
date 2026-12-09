@@ -572,3 +572,11 @@ The archive digest checks detect a source change during publication.
 The installer retains the existing tools lock and stages each operation in a private directory.
 A failed checksum or symbolic link leaves the previous executable in place.
 The verified file keeps owner-only execute permissions when it replaces the old file.
+
+### Native image staging
+
+File enumeration keeps native path bytes.
+Sandboxfile ADD verifies the canonical build boundary and keeps source paths in the injected filesystem namespace.
+The filesystem pool reads one decoder chunk at a time so archive imports can keep backpressure.
+Image cleanup recognizes generated work names and preserves unrelated files.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)

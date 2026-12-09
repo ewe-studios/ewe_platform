@@ -5,13 +5,13 @@
 
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use foundation_context::Ctx;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::artifacts::sha256_hex;
-use foundation_sandbox::native::host::NativeFs;
+use foundation_sandbox::native::host::NativeFs as LegacyNativeFs;
 use foundation_sandbox::native::images::import::{
     ImageImporter, ImageSource, ImportOptions, ImportReport,
 };
@@ -20,14 +20,14 @@ use foundation_sandbox::native::images::registry::{
 };
 use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, FakeHostFs, FakeProcessSpawner, ScriptedSlave, SimDriver,
+    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
 };
 use foundation_sandbox::shared::driver::SandboxDriver;
 use foundation_sandbox::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
-use foundation_sandbox::shared::host::{FileLock, HostConfig, HostFs, SandboxHost};
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::GuestArch;
@@ -172,7 +172,7 @@ struct Harness {
     registry: FakeRegistry,
     driver: Arc<SimDriver>,
     slave: Arc<ScriptedSlave>,
-    fs: FakeHostFs,
+    directory: TempDir,
     store: ImageStore,
     ctx: Ctx,
 }
@@ -190,27 +190,30 @@ impl Harness {
         let driver = Arc::new(SimDriver::new(DriverId::Firecracker).with_fresh_substrate());
         let slave = Arc::new(ScriptedSlave::new());
         slave.with_repeating_shutdown_exit(driver.substrate());
-        let fs = FakeHostFs::new();
-        fs.insert_file("/bin/agent_sandbox", b"slave");
-        fs.insert_file("/bin/mkfs.ext4", b"mkfs");
+        let directory = TempDir::new("registry-import");
+        super::support::inject_files(&ctx, &directory);
+        let slave_path = directory.path().join("agent_sandbox");
+        let mkfs_path = directory.path().join("mkfs.ext4");
+        std::fs::write(&slave_path, b"slave").expect("the guest helper");
+        std::fs::write(&mkfs_path, b"mkfs").expect("the formatter fixture");
         let spawner = Arc::new(FakeProcessSpawner::new());
-        spawner.with_program_output(fs.clone(), "mkfs.ext4", "");
+        spawner.with_native_probe_output("mkfs.ext4", |_| Ok(()));
         let config = HostConfig {
-            state_dir: "/state".into(),
-            cache_dir: "/cache".into(),
-            slave_path: Some(PathBuf::from("/bin/agent_sandbox")),
+            state_dir: directory.path().join("state"),
+            cache_dir: directory.path().join("cache"),
+            slave_path: Some(slave_path),
             firecracker_path: None,
             firecracker_net_path: None,
             krun_runner_path: None,
             libkrun_path: None,
-            mkfs_ext4_path: Some(PathBuf::from("/bin/mkfs.ext4")),
+            mkfs_ext4_path: Some(mkfs_path),
             driver_order: vec![DriverId::Firecracker],
             artifact_limits: ArtifactLimits::default(),
             image_limits: limits,
         };
         let host = SandboxHost {
             processes: spawner,
-            fs: Arc::new(fs.clone()),
+            fs: Arc::new(LegacyNativeFs),
             connector: Arc::new(super::support::NoConnector),
             config: Arc::new(config),
         };
@@ -233,7 +236,7 @@ impl Harness {
             registry,
             driver,
             slave,
-            fs,
+            directory,
             store,
             ctx,
         }
@@ -266,9 +269,8 @@ impl Harness {
 
     /// The number of work files that are left.
     fn work_files(&self) -> usize {
-        self.fs
-            .read_dir(Path::new("/cache/images/work"))
-            .map_or(0, |entries| entries.len())
+        std::fs::read_dir(self.directory.path().join("cache/images/work"))
+            .map_or(0, Iterator::count)
     }
 
     /// The number of images in the store.
@@ -283,8 +285,10 @@ impl Harness {
         let Ok(hex) = foundation_sandbox::native::images::registry::digest_hex(digest) else {
             return false;
         };
-        self.fs
-            .exists(&PathBuf::from(format!("/cache/oci/blobs/sha256/{hex}")))
+        self.directory
+            .path()
+            .join(format!("cache/oci/blobs/sha256/{hex}"))
+            .is_file()
     }
 }
 
@@ -609,14 +613,13 @@ fn layer_streams() {
     registry.add_blob_at(&digest, BlobBody::Bytes(layer));
     let directory = TempDir::new("oci-layer-streams");
     let ctx = crate::control::support::ctx(0x521).0;
-    let fs = RecordingFs::new();
     let options = RegistryOptions {
         allow_insecure: vec![registry.address().to_string()],
         ..RegistryOptions::default()
     };
     let client = RegistryClient::new(
         ctx,
-        Arc::new(fs.clone()),
+        Arc::new(NativeFs::for_host(directory.path()).expect("the native file scope")),
         directory.path().join("cache"),
         options,
     );
@@ -627,20 +630,20 @@ fn layer_streams() {
         digest,
         size: total,
     };
-    let path = crate::pool::block_on(client.fetch_blob(&reference, &descriptor, &mut |_| {}))
-        .expect("the large layer arrives");
+    let mut observed = 0;
+    let mut max_write = 0;
+    let path = crate::pool::block_on(client.fetch_blob(&reference, &descriptor, &mut |total| {
+        max_write = max_write.max(total - observed);
+        observed = total;
+    }))
+    .expect("the large layer arrives");
     let size = std::fs::metadata(&path).expect("the cached layer").len();
     assert_eq!(size, total, "the cached layer has every byte");
     assert!(
-        fs.max_write() < 1024 * 1024,
-        "the largest write stays under 1 MiB: {}",
-        fs.max_write()
+        max_write < 1024 * 1024,
+        "the largest write stays under 1 MiB: {max_write}"
     );
-    assert!(
-        fs.written() >= total,
-        "the writer saw every byte: {}",
-        fs.written()
-    );
+    assert_eq!(observed, total, "progress observes every byte");
 
     // The same cached bytes decode to the tar header, the repeated payload and
     // the two end blocks, so the gzip path of the import reads the layer.
@@ -673,11 +676,18 @@ fn other_config() -> Value {
 }
 
 /// The cached path of one blob, and its use marker.
-fn blob_paths(digest: &str) -> (PathBuf, PathBuf) {
-    let hex = digest_hex(digest).expect("the digest is a sha256 digest");
-    let blob = PathBuf::from(format!("/cache/oci/blobs/sha256/{hex}"));
-    let used = PathBuf::from(format!("/cache/oci/blobs/sha256/{hex}.used"));
+fn blob_paths(root: &Path, digest: &str) -> (PathBuf, PathBuf) {
+    let hex = digest_hex(digest).expect("the digest");
+    let blob = root.join(format!("cache/oci/blobs/sha256/{hex}"));
+    let used = blob.with_extension("used");
     (blob, used)
+}
+
+fn set_modified(path: &Path, time: foundation_compact::SystemTime) {
+    std::fs::File::open(path)
+        .expect("the cached file opens")
+        .set_times(std::fs::FileTimes::new().set_modified(time))
+        .expect("sets the fixture timestamp");
 }
 
 #[test]
@@ -713,9 +723,9 @@ fn blob_cache_keeps_a_recent_blob() {
     // The first import used its blobs just now.
     let now = harness.ctx.clock().wall_now();
     for digest in [&first.configuration, &first.layer] {
-        let (blob, used) = blob_paths(digest);
-        harness.fs.set_modified(blob, now);
-        harness.fs.set_modified(used, now);
+        let (blob, used) = blob_paths(harness.directory.path(), digest);
+        set_modified(&blob, now);
+        set_modified(&used, now);
     }
 
     crate::pool::block_on(importer_b.import(
@@ -769,13 +779,9 @@ fn blob_cache_removes_an_old_blob() {
 
     // The first image's blobs are old, so the second import may remove them.
     for digest in [&first.configuration, &first.layer] {
-        let (blob, used) = blob_paths(digest);
-        harness
-            .fs
-            .set_modified(blob, foundation_compact::SystemTime::UNIX_EPOCH);
-        harness
-            .fs
-            .set_modified(used, foundation_compact::SystemTime::UNIX_EPOCH);
+        let (blob, used) = blob_paths(harness.directory.path(), digest);
+        set_modified(&blob, foundation_compact::SystemTime::UNIX_EPOCH);
+        set_modified(&used, foundation_compact::SystemTime::UNIX_EPOCH);
     }
 
     crate::pool::block_on(importer_b.import(
@@ -797,114 +803,4 @@ fn blob_cache_removes_an_old_blob() {
         harness.has_blob(&second.layer),
         "the running import's layer is kept"
     );
-}
-
-/// A host file system that records the largest single write.
-#[derive(Clone, Debug, Default)]
-struct RecordingFs {
-    max_write: Arc<AtomicUsize>,
-    written: Arc<AtomicU64>,
-}
-
-impl RecordingFs {
-    /// An empty recorder.
-    #[must_use]
-    fn new() -> Self {
-        Self::default()
-    }
-
-    /// The largest buffer of one write call.
-    fn max_write(&self) -> usize {
-        self.max_write.load(Ordering::SeqCst)
-    }
-
-    /// The bytes written.
-    fn written(&self) -> u64 {
-        self.written.load(Ordering::SeqCst)
-    }
-}
-
-impl HostFs for RecordingFs {
-    fn create_dir_all(&self, path: &Path, mode: u32) -> SandboxResult<()> {
-        NativeFs.create_dir_all(path, mode)
-    }
-
-    fn remove_dir_all(&self, path: &Path) -> SandboxResult<()> {
-        NativeFs.remove_dir_all(path)
-    }
-
-    fn remove_file(&self, path: &Path) -> SandboxResult<()> {
-        NativeFs.remove_file(path)
-    }
-
-    fn open_read(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send + Sync>> {
-        NativeFs.open_read(path)
-    }
-
-    fn file_size(&self, path: &Path) -> SandboxResult<u64> {
-        NativeFs.file_size(path)
-    }
-
-    fn write(&self, path: &Path, data: &[u8]) -> SandboxResult<()> {
-        NativeFs.write(path, data)
-    }
-
-    fn read(&self, path: &Path, max: usize) -> SandboxResult<Vec<u8>> {
-        NativeFs.read(path, max)
-    }
-
-    fn tail(&self, path: &Path, max: usize) -> SandboxResult<Vec<u8>> {
-        NativeFs.tail(path, max)
-    }
-
-    fn exists(&self, path: &Path) -> bool {
-        NativeFs.exists(path)
-    }
-
-    fn rename(&self, from: &Path, to: &Path) -> SandboxResult<()> {
-        NativeFs.rename(from, to)
-    }
-
-    fn read_stream(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send>> {
-        NativeFs.read_stream(path)
-    }
-
-    fn clone_file(&self, from: &Path, to: &Path) -> SandboxResult<()> {
-        NativeFs.clone_file(from, to)
-    }
-
-    fn lock_exclusive(&self, path: &Path) -> SandboxResult<FileLock> {
-        NativeFs.lock_exclusive(path)
-    }
-
-    fn create_file(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Write + Send>> {
-        let inner = NativeFs.create_file(path)?;
-        Ok(Box::new(RecordingWriter {
-            inner,
-            max_write: Arc::clone(&self.max_write),
-            written: Arc::clone(&self.written),
-        }))
-    }
-}
-
-/// A writer that records its largest call and its byte count.
-struct RecordingWriter {
-    inner: Box<dyn std::io::Write + Send>,
-    max_write: Arc<AtomicUsize>,
-    written: Arc<AtomicU64>,
-}
-
-impl std::io::Write for RecordingWriter {
-    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
-        self.max_write.fetch_max(buffer.len(), Ordering::SeqCst);
-        self.written.fetch_add(
-            u64::try_from(buffer.len()).unwrap_or(u64::MAX),
-            Ordering::SeqCst,
-        );
-        self.inner.write(buffer)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.inner.flush()
-    }
 }

@@ -2360,7 +2360,7 @@ fn parse_cmd(value: Option<&str>) -> Result<Option<Vec<String>>, i32> {
 /// that names no local image stays a Docker container image name, so the
 /// Docker driver of feature 10 keeps working (feature 13, section 6.5).
 #[cfg(all(unix, feature = "images"))]
-fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef> {
+async fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef> {
     if !local {
         return None;
     }
@@ -2371,12 +2371,13 @@ fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef
     } else {
         ImageRef::Tag(value.to_string())
     };
-    store.has(&reference).then_some(reference)
+    store.has(&reference).await.then_some(reference)
 }
 
 /// A build without the image feature has no local image.
 #[cfg(not(all(unix, feature = "images")))]
-fn local_image_reference(
+#[allow(clippy::unused_async, reason = "matches the image-enabled entry point")]
+async fn local_image_reference(
     _ctx: &Ctx,
     _value: &str,
     _local: bool,
@@ -2614,7 +2615,7 @@ async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<S
     } else if let Some(image) = &args.image {
         // A local image tag or key wins over a Docker container image name.
         let reference =
-            local_image_reference(ctx, image, matches!(root, RootSelection::LocalProcess));
+            local_image_reference(ctx, image, matches!(root, RootSelection::LocalProcess)).await;
         match reference {
             Some(reference) => RootFs::Image(reference),
             None => RootFs::ContainerImage(image.clone()),

@@ -11,7 +11,6 @@
 //! second import of the same source finds the image before it exports anything
 //! (invariant I3).
 
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -23,6 +22,8 @@ use foundation_deployment_docker::client::body::{ByteBody, ProgressStream};
 use foundation_deployment_docker::generated::create::CreateImageInfo;
 use foundation_deployment_docker::generated::json::{ContainerConfig, HostConfig, ImageConfig};
 use foundation_errstacks::ErrorTrace;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
 use futures::channel::mpsc::UnboundedSender;
 use futures::future::{select, Either};
 use futures::{Stream, StreamExt};
@@ -30,6 +31,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 
+use crate::native::driver_files::files;
+use crate::native::publication::{file_error, hash_output};
 use crate::shared::control::{SandboxHandle, SandboxProvider};
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
 use crate::shared::host::SandboxHost;
@@ -353,6 +356,7 @@ impl ImageImporter {
         options: ImportOptions,
         progress: ProgressSink,
     ) -> SandboxResult<ImportReport> {
+        let native_files = files(&self.ctx)?;
         progress.progress(ImportProgress::Identifying);
         let identified = self.identify(source, &options, &progress).await?;
 
@@ -383,9 +387,9 @@ impl ImageImporter {
         // Step 6: remove the temporary container on every path.
         fill.remove_container().await;
         if outcome.is_err() {
-            fill.discard(self.host.fs.as_ref()).await;
+            fill.discard(&native_files).await;
         } else if let SourcePlan::Oci(plan) = &identified.plan {
-            self.prune_registry_cache(plan);
+            self.prune_registry_cache(plan).await;
         }
         outcome
     }
@@ -453,8 +457,8 @@ impl ImageImporter {
                 done: descriptor.size,
                 total: Some(descriptor.size),
             });
-            let reader = self.layer_reader(&path, *kind)?;
-            let stream = file_stream(reader, max, progress.clone());
+            let reader = self.layer_reader(&path, *kind).await?;
+            let stream = file_stream(files(&self.ctx)?, reader, max, progress.clone());
             sandbox
                 .unpack("/", stream, oci_unpack_options())
                 .await
@@ -536,21 +540,18 @@ impl ImageImporter {
     }
 
     /// The decompressing reader of one cached layer.
-    fn layer_reader(
+    async fn layer_reader(
         &self,
         path: &Path,
         kind: LayerKind,
     ) -> SandboxResult<Box<dyn std::io::Read + Send>> {
-        let reader = self
-            .host
-            .fs
-            .read_stream(path)
-            .map_err(|error| SandboxError::Io {
-                op: "read a cached layer".to_string(),
-                message: format!("{}: {error}", path.display()),
-            })?;
+        let reader = files(&self.ctx)?
+            .open_path_async(path.to_owned(), OpenMode::Read)
+            .await
+            .map_err(|error| file_error("read a cached layer", path, error))?
+            .into_reader();
         Ok(match kind {
-            LayerKind::Plain => reader,
+            LayerKind::Plain => Box::new(reader),
             LayerKind::Gzip => Box::new(flate2::read::GzDecoder::new(reader)),
         })
     }
@@ -558,13 +559,17 @@ impl ImageImporter {
     /// Removes the oldest blobs when the blob cache passes its size limit.
     ///
     /// It never removes a blob of the image that this import just named.
-    fn prune_registry_cache(&self, plan: &OciPlan) {
+    async fn prune_registry_cache(&self, plan: &OciPlan) {
         let limits = &self.host.config.image_limits;
-        if let Err(error) = plan.client.prune_blob_cache(
-            limits.blob_cache_max_bytes,
-            limits.blob_cache_min_age,
-            &plan.keep_hexes(),
-        ) {
+        if let Err(error) = plan
+            .client
+            .prune_blob_cache(
+                limits.blob_cache_max_bytes,
+                limits.blob_cache_min_age,
+                &plan.keep_hexes(),
+            )
+            .await
+        {
             tracing::warn!(%error, "the registry blob cache cannot be pruned");
         }
     }
@@ -601,7 +606,7 @@ impl ImageImporter {
                 })
             }
             ImageSource::Tar(path) => {
-                let hash = self.hash_file(&path)?;
+                let hash = hash_output(files(&self.ctx)?.as_ref(), &path).await?.0;
                 let identity = format!("tar:sha256:{hash}");
                 let arch = GuestArch::host();
                 let manifest = options_manifest(options, arch, &identity);
@@ -616,12 +621,10 @@ impl ImageImporter {
             ImageSource::Alpine(version) => {
                 check_alpine_version(&version)?;
                 let arch = GuestArch::host();
-                let artifacts = ArtifactStore::new(
-                    self.ctx.clone(),
-                    self.host.config.cache_dir.clone(),
-                );
+                let artifacts =
+                    ArtifactStore::new(self.ctx.clone(), self.host.config.cache_dir.clone());
                 let path = artifacts.alpine_rootfs_archive(arch).await?;
-                let hash = self.hash_file(&path)?;
+                let hash = hash_output(files(&self.ctx)?.as_ref(), &path).await?.0;
                 let identity = format!("alpine:{hash}");
                 let manifest = options_manifest(options, arch, &identity);
                 Ok(Identified {
@@ -642,7 +645,7 @@ impl ImageImporter {
         let reference = OciReference::parse(text)?;
         let client = RegistryClient::new(
             self.ctx.clone(),
-            self.host.fs.clone(),
+            files(&self.ctx)?,
             self.host.config.cache_dir.clone(),
             self.registry.clone(),
         );
@@ -733,8 +736,9 @@ impl ImageImporter {
                 ))
             }
             SourcePlan::File { path } => {
-                let reader = self.file_reader(path)?;
+                let reader = self.file_reader(path).await?;
                 Ok(file_stream(
+                    files(&self.ctx)?,
                     reader,
                     self.host.config.image_limits.max_archive_bytes,
                     progress.clone(),
@@ -749,36 +753,27 @@ impl ImageImporter {
     }
 
     /// The decompressing reader of one tar file.
-    fn file_reader(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send>> {
-        let mut reader = self
-            .host
-            .fs
-            .open_read(path)
-            .map_err(|error| SandboxError::Io {
-                op: "read the image source".to_string(),
-                message: format!("{}: {error}", path.display()),
-            })?;
-        let mut first = [0_u8; 2];
-        let mut read = 0;
-        while read < first.len() {
-            match reader.read(&mut first[read..]) {
-                Ok(0) => break,
-                Ok(count) => read += count,
-                Err(error) => {
-                    return Err(SandboxError::Io {
-                        op: "read the image source".to_string(),
-                        message: format!("{}: {error}", path.display()),
-                    }
-                    .into())
-                }
+    async fn file_reader(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send>> {
+        let file = files(&self.ctx)?
+            .open_path_async(path.to_owned(), OpenMode::Read)
+            .await
+            .map_err(|error| file_error("read the image source", path, error))?;
+        let mut first = Vec::with_capacity(2);
+        while first.len() < 2 {
+            let chunk = file
+                .read_at_async(2 - first.len(), first.len() as u64)
+                .await
+                .map_err(|error| file_error("read the image source header", path, error))?;
+            if chunk.is_empty() {
+                break;
             }
+            first.extend(chunk);
         }
-        let gzip = read == 2 && first == [0x1f, 0x8b];
-        let chained = std::io::Cursor::new(first[..read].to_vec()).chain(reader);
-        if gzip {
-            Ok(Box::new(flate2::read::GzDecoder::new(chained)))
+        let reader = file.into_reader();
+        if first == [0x1f, 0x8b] {
+            Ok(Box::new(flate2::read::GzDecoder::new(reader)))
         } else {
-            Ok(Box::new(chained))
+            Ok(Box::new(reader))
         }
     }
 
@@ -810,31 +805,6 @@ impl ImageImporter {
             message: "the random number generator lock is poisoned".to_string(),
         })?;
         Ok(format!("{:016x}", rng.next_u64()))
-    }
-
-    /// Streams the SHA-256 of one file.
-    fn hash_file(&self, path: &Path) -> SandboxResult<String> {
-        let mut reader = self
-            .host
-            .fs
-            .open_read(path)
-            .map_err(|error| SandboxError::Io {
-                op: "read the image source".to_string(),
-                message: format!("{}: {error}", path.display()),
-            })?;
-        let mut hasher = Sha256::new();
-        let mut buffer = vec![0_u8; CHUNK_BYTES];
-        loop {
-            let read = reader.read(&mut buffer).map_err(|error| SandboxError::Io {
-                op: "read the image source".to_string(),
-                message: format!("{}: {error}", path.display()),
-            })?;
-            if read == 0 {
-                break;
-            }
-            hasher.update(&buffer[..read]);
-        }
-        Ok(hex_lower(&hasher.finalize()))
     }
 }
 
@@ -919,12 +889,14 @@ impl Fill {
     }
 
     /// Stops the fill sandbox and removes the work image.
-    async fn discard(&mut self, fs: &dyn crate::shared::host::HostFs) {
+    async fn discard(&mut self, files: &NativeFs) {
         if let Some(sandbox) = self.sandbox.take() {
             let _ = sandbox.stop().await;
         }
         if let Some(work) = self.work.take() {
-            let _ = fs.remove_file(&work);
+            if let Err(error) = files.remove_file_entry_async(work.clone()).await {
+                tracing::debug!(%error, path = %work.display(), "cannot remove the import work image");
+            }
         }
     }
 }
@@ -1278,65 +1250,56 @@ struct DockerRead {
     progress: ProgressSink,
 }
 
-/// One tar file as a byte stream, with the byte count and the progress values.
-///
-/// The reader blocks for one chunk at a time. This is the import boundary: the
-/// read happens between two guest calls, so it never blocks a sandbox.
+/// Streams one tar file through bounded decoder reads on the filesystem pool.
 fn file_stream(
+    files: Arc<NativeFs>,
     reader: Box<dyn std::io::Read + Send>,
     max_bytes: u64,
     progress: ProgressSink,
 ) -> BoxByteStream {
-    Box::pin(futures::stream::unfold(
-        FileRead {
+    Box::pin(futures::stream::try_unfold(
+        (
+            files,
             reader,
-            total: 0,
-            reported: 0,
-            max_bytes,
-            progress,
-        },
-        |mut state| async move {
-            let mut buffer = vec![0_u8; CHUNK_BYTES];
-            match state.reader.read(&mut buffer) {
-                Ok(0) => None,
-                Err(error) => {
-                    let error: ErrorTrace<SandboxError> = SandboxError::Io {
-                        op: "read the image source".to_string(),
-                        message: error.to_string(),
-                    }
-                    .into();
-                    Some((Err(error), state))
-                }
-                Ok(count) => {
-                    buffer.truncate(count);
-                    state.total = state.total.saturating_add(count as u64);
-                    if state.total > state.max_bytes {
-                        let error: ErrorTrace<SandboxError> = SandboxError::ArtifactTooLarge {
-                            limit: state.max_bytes,
-                            message: format!(
-                                "the image source is larger than {} bytes",
-                                state.max_bytes
-                            ),
-                        }
-                        .into();
-                        return Some((Err(error), state));
-                    }
-                    if state.total - state.reported >= PROGRESS_STEP {
-                        state.reported = state.total;
-                        state
-                            .progress
-                            .progress(ImportProgress::Filling { bytes: state.total });
-                    }
-                    Some((Ok(buffer), state))
-                }
+            FileRead {
+                total: 0,
+                reported: 0,
+                max_bytes,
+                progress,
+            },
+        ),
+        |(files, reader, mut state)| async move {
+            let (reader, chunk) = files
+                .read_stream_chunk_async(reader, CHUNK_BYTES)
+                .await
+                .map_err(|error| SandboxError::Io {
+                    op: "read the image source".to_string(),
+                    message: error.to_string(),
+                })?;
+            if chunk.is_empty() {
+                return Ok(None);
             }
+            state.total = state.total.saturating_add(chunk.len() as u64);
+            if state.total > state.max_bytes {
+                return Err(SandboxError::ArtifactTooLarge {
+                    limit: state.max_bytes,
+                    message: format!("the image source is larger than {} bytes", state.max_bytes),
+                }
+                .into());
+            }
+            if state.total - state.reported >= PROGRESS_STEP {
+                state.reported = state.total;
+                state
+                    .progress
+                    .progress(ImportProgress::Filling { bytes: state.total });
+            }
+            Ok(Some((chunk, (files, reader, state))))
         },
     ))
 }
 
 /// The counting state of one tar file stream.
 struct FileRead {
-    reader: Box<dyn std::io::Read + Send>,
     total: u64,
     reported: u64,
     max_bytes: u64,
