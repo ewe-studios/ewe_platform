@@ -1,3 +1,5 @@
+#![cfg(feature = "valtron")]
+
 //! Tests for the `env = ...` macro argument (spec 84 T3).
 //!
 //! The single-threaded engine is thread-local, so these tests run only without

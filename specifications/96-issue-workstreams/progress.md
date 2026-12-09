@@ -84,3 +84,9 @@ A Linux Cargo Hack run accepts the corrected option and checks the core package 
 - Allow the Cargo workspace location query during a documentation test.
 - Linux passed 11 lock tests and strict Clippy. The broad native application interface documentation test command passed.
 - A nested Cargo build still returns the lock conflict before it can wait on its parent.
+
+## Core feature checks
+
+The strict Linux audit compiles all targets with only the standard library feature (std).
+All 282 integration tests pass in this mode.
+Both producer outcome cases pass with the executor enabled.

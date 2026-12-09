@@ -284,3 +284,9 @@ A requirement with one feature uses the same selection option as a normal Cargo 
 - The workspace embed macro calls `cargo locate-project` under the documentation compiler.
 - A process name alone cannot distinguish that query from a build. Check the first command argument.
 - Preserve the build guard when process arguments are unavailable.
+
+## Core examples and executor tests
+
+A feature audit can enable the standard library without the Valtron executor.
+Mark executor examples and tests with their required feature.
+Keep the runtime-neutral durable protocol tests active in both modes.

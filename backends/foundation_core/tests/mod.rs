@@ -2,4 +2,5 @@
 mod durable;
 mod io;
 mod synca;
+#[cfg(feature = "valtron")]
 mod valtron;

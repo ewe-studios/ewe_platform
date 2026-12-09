@@ -124,6 +124,26 @@ js-foundation-wasm = ["dep:foundation_wasm", "foundation_wasm/web", "foundation_
 # default flags
 default = ["standard", "std", "alloc", "valtron"]
 
+[[example]]
+name = "valtron_orchestration"
+required-features = ["valtron"]
+
+[[example]]
+name = "valtron_state_task"
+required-features = ["valtron"]
+
+[[example]]
+name = "valtron_state_task_async"
+required-features = ["valtron"]
+
+[[example]]
+name = "valtron_streaming"
+required-features = ["valtron"]
+
+[[example]]
+name = "valtron_traffic_light"
+required-features = ["valtron"]
+
 [build-dependencies]
 foundation_buildtools = { path = "../foundation_buildtools", version = "0.0.3" }
 
