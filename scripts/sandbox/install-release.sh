@@ -3,16 +3,14 @@
 set -euo pipefail
 
 usage() {
-    printf 'Usage: %s [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--download-only | --run-firecracker-sample]\n' "${0##*/}"
+    printf 'Usage: %s [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--download-only]\n' "${0##*/}"
 }
 tag=
 bin_dir=
 runtime_setup=yes
-run_sample=no
 while (($#)); do
     case "$1" in
         --help|-h) usage; exit 0 ;;
-        --run-firecracker-sample) run_sample=yes; shift ;;
         --download-only) runtime_setup=no; shift ;;
         --tag|--bin-dir)
             if (($# < 2)) || [[ -z "$2" || "$2" == --* ]]; then usage >&2; exit 2; fi
@@ -21,11 +19,6 @@ while (($#)); do
         *) usage >&2; exit 2 ;;
     esac
 done
-
-if [[ "$run_sample" == yes && "$runtime_setup" == no ]]; then
-    usage >&2
-    exit 2
-fi
 
 bin_dir=${bin_dir:-"${HOME:?Set HOME or pass --bin-dir}/.local/bin"}
 extension=
@@ -45,7 +38,7 @@ for tool in "$python" curl; do
     if ! command -v "$tool" >/dev/null 2>&1; then printf 'Install %s and retry.\n' "$tool" >&2; exit 1; fi
 done
 
-"$python" - "$tag" "$bin_dir" "$target" "$extension" "$HOME" "$runtime_setup" "$run_sample" <<'PY'
+"$python" - "$tag" "$bin_dir" "$target" "$extension" "$HOME" "$runtime_setup" <<'PY'
 import hashlib
 import json
 import os
@@ -59,7 +52,7 @@ import tarfile
 import tempfile
 from urllib.parse import quote
 
-tag, bin_dir, target, extension, home_dir, runtime_setup, run_sample = sys.argv[1:]
+tag, bin_dir, target, extension, home_dir, runtime_setup = sys.argv[1:]
 repo = "ewe-studios/ewe_platform"
 api = f"https://api.github.com/repos/{repo}/releases"
 curl = ["curl", "--fail", "--silent", "--show-error", "--location",
@@ -99,7 +92,7 @@ def package(release):
     urls = [assets[archive], assets[archive + ".sha256"]]
     if not all(url.startswith(prefix) for url in urls):
         raise ValueError("Unexpected GitHub asset URL")
-    return (release.get("published_at") or "", release_tag, archive, urls, release["assets"])
+    return (release.get("published_at") or "", release_tag, archive, urls)
 
 def configure_path(destination):
     shell = Path(os.environ.get("SHELL") or "bash").name
@@ -146,27 +139,7 @@ def sha256_file(path):
             digest.update(chunk)
     return digest.hexdigest()
 
-def sample_release(assets):
-    name = "run-firecracker-sample.sh"
-    asset = next((asset for asset in assets if asset["name"] == name), None)
-    if asset is None:
-        raise ValueError("The selected sandbox release has no Firecracker sample script.")
-    url = asset["browser_download_url"]
-    prefix = f"https://github.com/{repo}/releases/download/"
-    digest = asset.get("digest") or ""
-    if not url.startswith(prefix) or not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
-        raise ValueError("The Firecracker sample requires an official asset and SHA-256 digest.")
-    with tempfile.TemporaryDirectory() as scratch:
-        script = Path(scratch) / name
-        subprocess.run([*curl, "--output", str(script), url], check=True)
-        if sha256_file(script) != digest[len("sha256:"):]:
-            raise ValueError("Firecracker sample checksum mismatch")
-        outcome = subprocess.run(["bash", str(script)])
-        sys.exit(outcome.returncode if outcome.returncode >= 0 else 128 - outcome.returncode)
-
 try:
-    if run_sample == "yes" and target != "x86_64-unknown-linux-gnu":
-        raise ValueError("The released Firecracker sample requires an AMD64 Linux host.")
     if tag:
         chosen = package(api_get(f"{api}/tags/{quote(tag, safe='')}"))
     else:
@@ -197,9 +170,7 @@ try:
         scope = f"on release {tag}" if tag else "on any stable release"
         raise ValueError(f"No sandbox archive and checksum for {target} {scope}.")
 
-    _, release_tag, archive_name, urls, assets = chosen
-    if run_sample == "yes":
-        sample_release(assets)
+    _, release_tag, archive_name, urls = chosen
     executable = "agent_sandbox" + extension
     operator = "ewe_sandbox" + extension
     destination = Path(bin_dir).expanduser().absolute()
