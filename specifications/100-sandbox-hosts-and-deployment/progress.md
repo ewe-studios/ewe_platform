@@ -666,3 +666,40 @@ Firecracker resolves the default kernel before the virtual machine boot deadline
 - The named Linux slave opens its credential and run directory through the injected virtual filesystem.
 - Registration and guest service configuration share the asynchronous file boundary.
 - Linux passed the real named slave lifecycle, three guest service tests, four boundary checks, and strict Clippy.
+
+### Streamed activation with an empty kernel cache
+
+The deploy command uploads and verifies all archive bytes before activation starts.
+The host gives one short-lived receipt to the authenticated client.
+A new connection with the same certificate can use the receipt.
+A different enrolled certificate and a replay both fail.
+
+Dark Tower starts a Python project from a Linux AMD64 client on the Mac.
+The client runs in OrbStack. The host starts with an empty kernel cache.
+It downloads and verifies the 44,279,576-byte pinned kernel.
+The client sees download bytes and a heartbeat after 209 seconds, with standard timeouts.
+The authenticated fetch returns the exact program response. Stop leaves an empty list.
+Separate native socket tests show that advancing bytes outlive the idle limit.
+Repeated bytes and heartbeats cannot extend the idle limit or the caller's total deadline.
+A physical Firecracker test proves rollback after the new program starts and then exceeds the caller's deadline.
+The previous program resumes and serves the expected response. Stop leaves an empty list.
+The same two-machine arrangement uploads a 28,850,034-byte guest after slow packaging.
+It starts Linux 6.1.155, serves Alpine 3.25.0, and stops cleanly.
+The stage call opens a new connection to the same verified host.
+[Connection after slow packaging](https://github.com/ewe-studios/ewe_platform/issues/1757)
+The native macOS client build remains in the shared build queue.
+[Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+[Deployment commands](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+
+### Same-name guest replacement
+
+The selected guest stays active while the host verifies and starts a candidate.
+The host compares the previous identifier and publishes the ready candidate under the existing name.
+The registry records the selected generation before the host retires the previous guest.
+A Dark Tower test starts two different disks under one name.
+The previous service still answers after an unready replacement fails.
+A retry from the previous saved route returns the already selected guest.
+The ordinary restart policy keeps the selection and waits for an explicit deploy.
+A focused restart test relaunches the verified selection under the recovery policy.
+A deliberate stop remains stopped under both policies.
+[Same-name guest replacement](https://github.com/ewe-studios/ewe_platform/issues/1747)

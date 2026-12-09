@@ -43,6 +43,9 @@ pub struct DeployArgs {
     /// Override the Sandboxfile for the prebuilt guest.
     #[arg(long, requires = "rootfs")]
     file: Option<PathBuf>,
+    /// Total time in seconds for remote transfer and activation.
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+    timeout: Option<u64>,
     #[command(subcommand)]
     target: Option<DeployTarget>,
 }
@@ -263,7 +266,11 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         name: args.name.ok_or_else(|| input("supply a sandbox name"))?,
         input: workload,
     };
-    let limits = crate::shared::limits::SandboxLimits::default();
+    let limits = crate::shared::limits::SandboxLimits::default().with_create_timeout_seconds(
+        None,
+        None,
+        args.timeout,
+    );
     let client =
         crate::cli::hosts::client(task.context(), &limits).map_err(TaskError::operation)?;
     let staging = task.require::<WorkloadStorage>()?.0.clone();
@@ -281,6 +288,7 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
             eprintln!("ewe_sandbox: sent {total} bytes, waiting for activation");
         }
         DeployProgress::Sending { .. } => {}
+        DeployProgress::Activating(step) => eprintln!("ewe_sandbox: activation {step:?}"),
     });
     let result =
         crate::native::workload::deploy(&context, &client, files, request, limits, progress)

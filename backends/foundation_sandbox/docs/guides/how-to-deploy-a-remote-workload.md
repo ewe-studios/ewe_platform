@@ -20,6 +20,17 @@ Use the name again to select the same deployment. If more than one saved host
 has that name, pass `--host` to select one. A new name with no saved route
 uses the local host if you omit `--host`.
 
+The command reports verification, kernel download progress, and activation status on standard error.
+The result appears after the host makes the workload ready.
+To limit transfer and activation to a fixed time, give the limit in seconds.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app --timeout 300 ./my-app
+```
+
+A heartbeat shows that the host is connected during preparation.
+A download that stops making progress ends with an error.
+
 For a project with a `Kernelfile`, provide compatible guest build outputs or
 run the command from a Linux client with the configured image and kernel
 builders. You can also build on another machine and transfer the prebuilt files.
@@ -69,6 +80,18 @@ driver and permission to start it.
 Rust applications can call the [async deploy operation](../../src/native/workload.rs).
 Provide the client input filesystem and private staging filesystem to this call.
 
+## Replace a named workload
+
+Run the same command with the same name and the new input.
+An identical guest upload keeps the active sandbox identifier.
+A changed guest disk creates a new identifier after the guest and its published service are ready.
+A failed activation preserves the previous service.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox deploy fetch --host baremetal --name my-app /
+```
+
 ## Verification
 
 The [virtual filesystem test](../../tests/workload_client/mod.rs) checks transfer
@@ -111,4 +134,9 @@ The explicit guest upload sent 28,850,034 bytes. The guest reported Linux 6.1.15
 The client rejected an incompatible Arm64 kernel before upload.
 Both sandboxes stopped cleanly. Each host returned an empty list after stop.
 
-The native macOS operator check remains open. Its build waits for the shared Cargo package-cache lock.
+The streamed activation retry uses the same two-machine layout with an empty kernel cache.
+Dark Tower downloads and verifies the 44,279,576-byte default kernel.
+The client receives download progress and a heartbeat after 209 seconds.
+The authenticated service returns the expected response. Stop leaves an empty list.
+
+The native macOS operator check remains open. Its build waits for the shared Cargo target lock.

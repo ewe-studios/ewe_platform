@@ -279,6 +279,26 @@ pub trait SandboxProvider: Send + Sync + 'static {
         self.create_on_host(spec)
     }
 
+    /// Check whether an older guest uses the native workload upload directory.
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn uses_verified_guest_storage(&self, _id: &SandboxId, _root: &std::path::Path) -> bool {
+        false
+    }
+
+    /// Publish a ready candidate under the expected workload name.
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn commit_workload_name(
+        &self,
+        _name: crate::shared::ids::SlaveName,
+        _expected: Option<SandboxId>,
+        _candidate: SandboxId,
+        _durable: BoxFuture<'static, SandboxResult<()>>,
+    ) -> BoxFuture<'static, SandboxResult<()>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
     /// Checks workload compatibility before the client sends artifacts.
     fn workload_preflight(
         &self,
@@ -294,6 +314,28 @@ pub trait SandboxProvider: Send + Sync + 'static {
         &self,
         _upload: crate::shared::guest_deploy::WorkloadStream,
     ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadResult>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Verifies a workload on the host and returns its one-use receipt.
+    fn workload_stage(
+        &self,
+        _upload: crate::shared::guest_deploy::WorkloadStream,
+        _timeout: Option<std::time::Duration>,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadReceipt>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Claims a receipt and streams progress until the workload becomes ready.
+    fn workload_activate(
+        &self,
+        _receipt: crate::shared::guest_deploy::WorkloadReceipt,
+        _timeout: Option<std::time::Duration>,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadActivationStream>> {
         Box::pin(std::future::ready(Err(
             crate::shared::guest_deploy::unsupported_delivery(),
         )))

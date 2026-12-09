@@ -153,7 +153,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         self.read_record(path, false).await
     }
 
-    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    #[cfg(all(
+        not(target_family = "wasm"),
+        any(feature = "native-lan", feature = "workload-delivery")
+    ))]
     pub(crate) async fn read_private_file<T: DeserializeOwned>(
         &self,
         path: String,
@@ -212,7 +215,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         self.write_record(directory, name, record, 0o644).await
     }
 
-    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    #[cfg(all(
+        not(target_family = "wasm"),
+        any(feature = "native-lan", feature = "workload-delivery")
+    ))]
     pub(crate) async fn write_private_file<T: Serialize + Sync>(
         &self,
         directory: &str,

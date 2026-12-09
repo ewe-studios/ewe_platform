@@ -441,6 +441,33 @@ impl SandboxDriver for FirecrackerDriver {
         })
     }
 
+    fn check_kernel_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        kernel: Option<KernelSource>,
+        progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<()>> {
+        if kernel.is_some() {
+            return self.check_kernel(ctx, kernel);
+        }
+        Box::pin(async move {
+            use crate::native::artifacts::{manifest, prepare_firecracker_artifact};
+            use crate::shared::driver::CreateArtifact;
+
+            let host = SandboxHost::from_ctx(&ctx)?;
+            let store = ArtifactStore::new(ctx, host.fs.clone(), host.config.cache_dir.clone())
+                .with_limits(host.config.artifact_limits.clone());
+            prepare_firecracker_artifact(
+                &store,
+                manifest::firecracker_kernel(GuestArch::host()).spec(),
+                CreateArtifact::Kernel,
+                progress,
+            )
+            .await?;
+            Ok(())
+        })
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         let min_version = self.min_version.clone();
         let network = self.network.is_some();

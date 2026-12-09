@@ -458,6 +458,20 @@ impl NamedHostClient {
     }
 
     #[cfg(feature = "workload-client")]
+    pub(crate) async fn reconnect_workload(
+        &self,
+        route: &WorkloadRoute,
+    ) -> Result<HostSession, NamedHostError> {
+        let session = self.connect(&route.host).await?;
+        if session.identity != route.session.identity {
+            return Err(NamedHostError::HostIdentityChanged {
+                name: route.host.clone(),
+            });
+        }
+        Ok(session)
+    }
+
+    #[cfg(feature = "workload-client")]
     pub(crate) async fn save_workload_route(
         &self,
         route: WorkloadRoute,

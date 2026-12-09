@@ -435,16 +435,16 @@ proptest! {
     }
 }
 
-/// Workload upload is the only procedure that streams its request.
+/// Only workload transfer procedures stream their requests.
 #[test]
-fn only_workload_upload_streams_requests() {
+fn only_workload_transfer_streams_requests() {
     let mut router = Router::new();
     register_slave_service(&mut router, Arc::new(UnimplementedSlaveServiceHandler));
     assert_eq!(router.len(), 15);
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    assert_eq!(router.len(), 21);
+    assert_eq!(router.len(), 23);
 
     let request_streams = |source: &'static str| {
         source
@@ -463,7 +463,7 @@ fn only_workload_upload_streams_requests() {
     );
     assert_eq!(
         request_streams(include_str!("../../src/shared/rpc/sandbox.rs")),
-        ["workload_upload"],
+        ["workload_upload", "workload_stage"],
     );
 }
 

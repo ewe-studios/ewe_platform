@@ -85,6 +85,7 @@ fn guest_transfer_does_not_need_a_shared_filesystem() {
                 recipe: Some("client/Sandboxfile".into()),
             },
             WorkloadRequirements {
+                expected_id: None,
                 name: "web".parse().unwrap(),
                 kind: WorkloadKind::Guest {
                     target: GuestBundleTarget {
@@ -287,6 +288,7 @@ fn project_upload_uses_paths_relative_to_the_selected_root() {
             },
             DeployInput::ProjectOrArchive(std::path::PathBuf::new()),
             WorkloadRequirements {
+                expected_id: None,
                 name: "project".parse().unwrap(),
                 kind: WorkloadKind::Program {
                     arch: GuestArch::X86_64,

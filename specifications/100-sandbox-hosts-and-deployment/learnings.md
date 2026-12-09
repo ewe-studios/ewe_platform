@@ -507,3 +507,33 @@ The driver resolves the device through its injected filesystem before it uses th
 - The process entry makes the native filesystem after it blocks child signals.
 - Read named credentials and guest service manifests before listeners accept calls.
 - Keep the run directory through startup. The staged directory cleans up after a failed or canceled start.
+
+### Streamed activation with an empty kernel cache
+
+The Firecracker boot timer started before the cold default-kernel download.
+Moving kernel resolution before boot exposed the 60-second wait for the upload reply.
+A diagnostic client with a longer wait finished the transfer with the preflight fix.
+The production path separates verification from activation and reports work through a response stream.
+The transport supports request streaming and response streaming in separate calls.
+A receipt belongs to the authenticated credential, which can open a new connection.
+Progress resets the download inactivity timer only when the byte count increases.
+Heartbeats show that the host can still reply during preparation.
+The explicit total deadline also applies while download bytes advance.
+A slow package build can leave the preflight connection idle until the host closes it.
+Open a new connection before upload. Reject a change in the verified host identity.
+[Connection after slow packaging](https://github.com/ewe-studios/ewe_platform/issues/1757)
+The program switch keeps a host task until it completes cleanup.
+If the caller disconnects before readiness, the task stops the candidate and restores the previous program.
+[Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+
+### Selected guest authority
+
+A physical virtual machine and its public sandbox name have different lifetimes.
+The existing Firecracker launch policy does not preserve its process after the host exits.
+Recovery verifies the stored disk and kernel before it starts a new process from the selected generation.
+The host records the current generation and its prior identifiers under a private write lease.
+A digest of each exact name keeps case-distinct names apart on case-insensitive file systems.
+The manager holds a name reservation until it publishes the verified candidate.
+The client can use the prior saved identifier to recover after a lost result.
+A completed retry requires the same approved host identity and the exact saved name.
+[Same-name guest replacement](https://github.com/ewe-studios/ewe_platform/issues/1747)

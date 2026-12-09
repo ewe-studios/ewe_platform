@@ -53,6 +53,9 @@ pub struct WorkloadRequirements {
     pub name: crate::shared::ids::SlaveName,
     /// The required execution format.
     pub kind: WorkloadKind,
+    /// The client’s saved instance, when it already has a route.
+    #[serde(default)]
+    pub expected_id: Option<crate::shared::ids::SandboxId>,
 }
 
 /// The execution format the host must accept before upload.
@@ -77,6 +80,26 @@ pub struct WorkloadPreflight {
     pub guest_arch: GuestArch,
     /// The current sandbox, if the host already has this name.
     pub existing_id: Option<crate::shared::ids::SandboxId>,
+    /// Whether this host knows the saved instance as an earlier instance of this name.
+    #[serde(default)]
+    pub replaces_expected: bool,
+}
+
+/// The opaque key of a verified workload awaiting activation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkloadReceipt {
+    /// The one-use key. The host also checks the original authenticated caller.
+    pub id: String,
+}
+
+/// A progress point or the final result of workload activation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkloadActivationEvent {
+    /// The host reports an activation step or heartbeat.
+    Progress(crate::shared::driver::CreateProgress),
+    /// The requested workload is active.
+    Ready(WorkloadResult),
 }
 
 /// The first upload message. The receiver verifies its claims before activation.
@@ -152,6 +175,10 @@ pub struct WorkloadResult {
     /// A service address reachable by the client, when available.
     pub service_address: Option<String>,
 }
+
+/// Progress and the final result returned by one activation.
+pub type WorkloadActivationStream =
+    std::pin::Pin<Box<dyn futures::Stream<Item = SandboxResult<WorkloadActivationEvent>> + Send>>;
 
 pub(crate) fn unsupported_delivery() -> foundation_errstacks::ErrorTrace<SandboxError> {
     SandboxError::UnsupportedCapability {

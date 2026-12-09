@@ -14,7 +14,8 @@ use foundation_sandbox::shared::control::{
 use foundation_sandbox::shared::driver::{Capabilities, HostReport};
 use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
 use foundation_sandbox::shared::guest_deploy::{
-    WorkloadPreflight, WorkloadRequirements, WorkloadResult, WorkloadStream, WorkloadUpload,
+    WorkloadActivationEvent, WorkloadActivationStream, WorkloadPreflight, WorkloadReceipt,
+    WorkloadRequirements, WorkloadResult, WorkloadStream, WorkloadUpload,
 };
 use foundation_sandbox::shared::handles::CreateStream;
 use foundation_sandbox::shared::ids::{DriverId, SandboxId, SlaveName};
@@ -28,6 +29,7 @@ pub(super) struct Receiver {
     ctx: Ctx,
     filesystem: Arc<MemoryFs>,
     limits: SandboxLimits,
+    receipt: Mutex<Option<WorkloadResult>>,
     pub(super) digests: Mutex<Option<[String; 2]>>,
 }
 
@@ -43,6 +45,7 @@ pub(super) fn client(
         ctx: ctx.clone(),
         filesystem,
         limits: limits.clone(),
+        receipt: Mutex::new(None),
         digests: Mutex::new(None),
     });
     let owned = ctx.fork();
@@ -150,7 +153,33 @@ impl SandboxProvider for Receiver {
         Box::pin(std::future::ready(Ok(WorkloadPreflight {
             guest_arch: GuestArch::X86_64,
             existing_id: None,
+            replaces_expected: false,
         })))
+    }
+
+    fn workload_stage(
+        &self,
+        input: WorkloadStream,
+        _: Option<std::time::Duration>,
+    ) -> BoxFuture<'_, SandboxResult<WorkloadReceipt>> {
+        Box::pin(async move {
+            let result = self.workload_upload(input).await?;
+            let id = result.id.to_string();
+            *self.receipt.lock().unwrap() = Some(result);
+            Ok(WorkloadReceipt { id })
+        })
+    }
+
+    fn workload_activate(
+        &self,
+        receipt: WorkloadReceipt,
+        _: Option<std::time::Duration>,
+    ) -> BoxFuture<'_, SandboxResult<WorkloadActivationStream>> {
+        Box::pin(async move {
+            let result = self.receipt.lock().unwrap().take().unwrap();
+            assert_eq!(receipt.id, result.id.to_string());
+            Ok(Box::pin(futures::stream::iter([Ok(WorkloadActivationEvent::Ready(result))])) as WorkloadActivationStream)
+        })
     }
 
     fn workload_upload(

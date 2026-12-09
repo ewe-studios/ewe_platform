@@ -19,7 +19,8 @@ use super::messages::{
 use crate::shared::container::PortRequest;
 use crate::shared::control::ExitReport;
 use crate::shared::guest_deploy::{
-    WorkloadPreflight, WorkloadRequirements, WorkloadResult, WorkloadUpload,
+    WorkloadActivationEvent, WorkloadPreflight, WorkloadReceipt, WorkloadRequirements,
+    WorkloadResult, WorkloadUpload,
 };
 
 /// The service that runs in the control plane.
@@ -52,6 +53,20 @@ pub trait SandboxService {
         ctx: RpcCtx,
         reqs: impl futures::Stream<Item = ConnectResult<WorkloadUpload>> + Send,
     ) -> ConnectResult<Response<WorkloadResult>>;
+
+    /// Verifies a workload stream and returns a receipt for its owner.
+    async fn workload_stage(
+        &self,
+        ctx: RpcCtx,
+        reqs: impl futures::Stream<Item = ConnectResult<WorkloadUpload>> + Send,
+    ) -> ConnectResult<Response<WorkloadReceipt>>;
+
+    /// Claims the caller's receipt and streams workload activation progress.
+    async fn workload_activate(
+        &self,
+        ctx: RpcCtx,
+        req: Request<WorkloadReceipt>,
+    ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<WorkloadActivationEvent>>>;
 
     /// Streams an HTTP reply from the sandbox's published workload service.
     async fn workload_fetch(

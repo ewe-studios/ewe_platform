@@ -185,7 +185,7 @@ cli = [
 ]
 # The public operator command with every supported native adapter.
 operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan", "workload-delivery"]
-workload-delivery = ["artifacts", "control"]
+workload-delivery = ["artifacts", "control", "deployment-registry-files"]
 # The native HTTPS listener and named-host transport.
 native-lan = ["control", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth", "dep:zeroize", "dep:url"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)

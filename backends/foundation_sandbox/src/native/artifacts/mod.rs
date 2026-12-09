@@ -92,7 +92,7 @@ pub(crate) async fn firecracker_default_root_with_progress(
 }
 
 #[cfg(target_os = "linux")]
-async fn prepare_firecracker_artifact(
+pub(super) async fn prepare_firecracker_artifact(
     store: &ArtifactStore,
     spec: ArtifactSpec,
     artifact: crate::shared::driver::CreateArtifact,

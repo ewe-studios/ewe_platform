@@ -18,7 +18,7 @@ use crate::shared::command::{Command, ExecEvent, ExecOutput, ExitStatus, StdinMo
 use crate::shared::control::manager::Inner;
 use crate::shared::control::record::SandboxRecord;
 use crate::shared::control::slave_client::{chunk_stream, event_stream};
-use crate::shared::control::stop::{kill_record, spawn_detached, stop_record};
+use crate::shared::control::stop::{explicit_stop, spawn_detached};
 use crate::shared::control::{send_box, wait_until};
 use crate::shared::control::{ExitReport, SandboxInfo, SandboxOps, SandboxState};
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -1046,16 +1046,18 @@ impl SandboxOps for LocalSandboxOps {
     }
 
     fn stop(&self) -> BoxFuture<'_, SandboxResult<ExitReport>> {
-        send_box(stop_record(
+        send_box(explicit_stop(
             Arc::clone(&self.inner),
             Arc::clone(&self.record),
+            false,
         ))
     }
 
     fn kill(&self) -> BoxFuture<'_, SandboxResult<ExitReport>> {
-        send_box(kill_record(
+        send_box(explicit_stop(
             Arc::clone(&self.inner),
             Arc::clone(&self.record),
+            true,
         ))
     }
 

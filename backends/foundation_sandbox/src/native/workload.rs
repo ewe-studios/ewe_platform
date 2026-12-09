@@ -42,6 +42,7 @@ use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenM
 use futures::StreamExt as _;
 
 use crate::host_client::{NamedHostClient, NamedHostError};
+use crate::shared::error::SandboxError;
 use crate::shared::guest_deploy::{
     GuestBundleTarget, WorkloadBegin, WorkloadKind, WorkloadRequirements, WorkloadResult,
     WorkloadUpload,
@@ -58,6 +59,8 @@ pub enum DeployProgress {
     Packaged { bytes: u64 },
     /// The number of compressed bytes yielded to the transport.
     Sending { bytes: u64, total: u64 },
+    /// The host activates the verified workload.
+    Activating(crate::shared::driver::CreateProgress),
 }
 
 /// Filesystem roots supplied by the calling application.
@@ -367,6 +370,7 @@ where
     let requirements = WorkloadRequirements {
         name: request.name.clone(),
         kind,
+        expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
     };
     let preflight = route
         .session
@@ -374,10 +378,9 @@ where
         .workload_preflight(requirements.clone())
         .await?;
     if preflight.guest_arch != target_arch
-        || route
-            .saved
-            .as_ref()
-            .is_some_and(|saved| preflight.existing_id.as_ref() != Some(&saved.id))
+        || route.saved.as_ref().is_some_and(|saved| {
+            preflight.existing_id.as_ref() != Some(&saved.id) && !preflight.replaces_expected
+        })
     {
         return Err(io_failure(
             "the selected workload changed after registration",
@@ -392,21 +395,22 @@ where
         })?;
         (builder.run)(project, target_arch).await?;
     }
-    let prepared = prepare_upload(ctx, files, input, requirements, limits).await?;
+    let prepared = prepare_upload(ctx, files, input, requirements, limits.clone()).await?;
     progress(DeployProgress::Packaged {
         bytes: prepared.metadata().length,
     });
-    let uploaded = send_upload(&prepared, &route.session.provider, progress).await;
-    let cleanup = prepared.close().await;
-    let result = match uploaded {
-        Ok(result) => result,
-        Err(error) => {
-            if let Err(cleanup) = cleanup {
-                tracing::warn!(%cleanup, "cannot remove the failed workload archive");
-            }
-            return Err(error);
+    let uploaded = match client.reconnect_workload(&route).await {
+        Ok(session) => {
+            send_and_activate(ctx, &prepared, &session.provider, &limits, progress).await
         }
+        Err(error) => Err(error),
     };
+    let cleanup = prepared.close().await;
+    let result = uploaded.inspect_err(|_| {
+        if let Err(cleanup) = &cleanup {
+            tracing::warn!(%cleanup, "cannot remove the failed workload archive");
+        }
+    })?;
     client
         .save_workload_route(route, request.name, result.id.clone())
         .await?;
@@ -414,14 +418,18 @@ where
     Ok(result)
 }
 
-async fn send_upload<F: AsyncVfsFileSystem + 'static>(
+async fn send_and_activate<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
     prepared: &PreparedUpload<F>,
     provider: &Arc<dyn crate::shared::control::SandboxProvider>,
+    limits: &SandboxLimits,
     progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
 ) -> Result<WorkloadResult, NamedHostError> {
+    let clock = ctx.clock();
+    let deadline = limits.create_timeout().map(|timeout| clock.now() + timeout);
     let read_failure = Arc::new(Mutex::new(None));
     let capture = Arc::clone(&read_failure);
-    let frames = prepared.frames(progress).await?;
+    let frames = prepared.frames(Arc::clone(&progress)).await?;
     let stream = frames.scan((), move |(), frame| {
         let message = match frame {
             Ok(frame) => Some(frame),
@@ -434,9 +442,96 @@ async fn send_upload<F: AsyncVfsFileSystem + 'static>(
         };
         std::future::ready(message)
     });
-    let result = provider.workload_upload(Box::pin(stream)).await;
+    let result = provider
+        .workload_stage(Box::pin(stream), limits.create_timeout())
+        .await;
     if let Some(error) = read_failure.lock().map_err(io_failure)?.take() {
         return Err(error);
     }
-    result.map_err(Into::into)
+    let receipt = result?;
+    let timeout = deadline
+        .map(|due| {
+            due.checked_duration_since(clock.now())
+                .filter(|remaining| !remaining.is_zero())
+                .ok_or_else(|| activation_timeout("total workload deadline"))
+        })
+        .transpose()?;
+    let events = provider.workload_activate(receipt, timeout).await?;
+    finish_activation(ctx, events, deadline, limits, progress).await
+}
+
+async fn finish_activation(
+    ctx: &Ctx,
+    mut events: crate::shared::guest_deploy::WorkloadActivationStream,
+    total: Option<foundation_compact::Instant>,
+    limits: &SandboxLimits,
+    progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
+) -> Result<WorkloadResult, NamedHostError> {
+    use crate::shared::driver::{CreateArtifactStage, CreateProgress};
+    use crate::shared::guest_deploy::WorkloadActivationEvent;
+    use futures::future::{select, Either};
+
+    let clock = ctx.clock();
+    let mut download = None;
+    loop {
+        let silence = clock.now() + limits.create_silence_timeout;
+        let mut deadline = (silence, "workload activation stream");
+        if let Some((_, _, due)) = download {
+            if due <= deadline.0 {
+                deadline = (due, "workload artifact download stalled");
+            }
+        }
+        if let Some(total) = total {
+            if total <= deadline.0 {
+                deadline = (total, "total workload deadline");
+            }
+        }
+        if clock.now() >= deadline.0 {
+            return Err(activation_timeout(deadline.1));
+        }
+        let next = select(
+            events.next(),
+            Box::pin(crate::shared::control::wait_until(deadline.0, ctx)),
+        )
+        .await;
+        let event = match next {
+            Either::Left((event, _)) => event
+                .ok_or_else(|| foundation_errstacks::ErrorTrace::new(SandboxError::StreamLost))??,
+            Either::Right((elapsed, _)) => {
+                elapsed?;
+                return Err(activation_timeout(deadline.1));
+            }
+        };
+        match event {
+            WorkloadActivationEvent::Ready(result) => return Ok(result),
+            WorkloadActivationEvent::Progress(step) => {
+                match step {
+                    CreateProgress::Artifact {
+                        artifact,
+                        stage: CreateArtifactStage::Fetching | CreateArtifactStage::Downloading,
+                        done,
+                        ..
+                    } => {
+                        if download
+                            .is_none_or(|(file, previous, _)| artifact != file || done > previous)
+                        {
+                            download =
+                                Some((artifact, done, clock.now() + limits.create_idle_timeout));
+                        }
+                    }
+                    CreateProgress::Heartbeat { .. } => {}
+                    _ => download = None,
+                }
+                progress(DeployProgress::Activating(step));
+            }
+        }
+    }
+}
+
+fn activation_timeout(stage: &str) -> NamedHostError {
+    foundation_errstacks::ErrorTrace::new(SandboxError::BootTimeout {
+        stage: stage.to_string(),
+        log_tail: Vec::new(),
+    })
+    .into()
 }

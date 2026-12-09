@@ -118,6 +118,10 @@ impl crate::shared::control::SandboxProvider for DisabledControl {
 pub struct ControlService {
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
     workloads: Option<(Arc<crate::native::workload_receive::NativeWorkloads>, Ctx)>,
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    pending_workloads: Arc<crate::native::workload_receive::PendingWorkloads>,
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    workload_caller: Option<crate::native::workload_receive::WorkloadCaller>,
     control: Arc<dyn crate::shared::control::SandboxProvider>,
     limits: crate::shared::limits::SandboxLimits,
     host_identity: Option<crate::host_client::HostIdentity>,
@@ -139,6 +143,10 @@ impl ControlService {
         Self {
             #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
             workloads: None,
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            pending_workloads: Arc::default(),
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            workload_caller: None,
             control,
             limits,
             host_identity: None,
@@ -175,9 +183,10 @@ impl ControlService {
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
     pub(crate) fn with_workloads(mut self, ctx: &Ctx) -> Self {
-        use crate::native::workload_receive::NativeWorkloads;
+        use crate::native::workload_receive::{NativeWorkloads, WorkloadCaller};
         use crate::shared::host::SandboxHost;
 
+        self.workload_caller = ctx.get::<WorkloadCaller>().map(|caller| (*caller).clone());
         let storage = ctx.get::<NativeWorkloads>().map_or_else(
             || {
                 let host = SandboxHost::from_ctx(ctx)?;
@@ -619,7 +628,7 @@ impl SandboxService for ControlService {
         _ctx: RpcCtx,
         request: Request<crate::shared::guest_deploy::WorkloadRequirements>,
     ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadPreflight>> {
-        let (storage, _) = self
+        let (storage, host_ctx) = self
             .workloads
             .as_ref()
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
@@ -627,7 +636,7 @@ impl SandboxService for ControlService {
             .guest_arch
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
         storage
-            .preflight(self.control.as_ref(), arch, &request.msg)
+            .preflight(host_ctx, self.control.as_ref(), arch, &request.msg)
             .await
             .map(Response::new)
             .map_err(|error| self.connect_error(&error))
@@ -671,6 +680,75 @@ impl SandboxService for ControlService {
             .await
             .map(Response::new)
             .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    async fn workload_stage(
+        &self,
+        ctx: RpcCtx,
+        requests: impl FuturesStream<Item = ConnectResult<crate::shared::guest_deploy::WorkloadUpload>>
+            + Send,
+    ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadReceipt>> {
+        use crate::native::workload_receive::WorkloadCaller;
+        use crate::shared::guest_deploy::WorkloadUpload;
+
+        let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref()).map_err(|error| self.connect_error(&error))?;
+        let (storage, host_ctx) = self
+            .workloads
+            .as_ref()
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let arch = self
+            .guest_arch
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let mut requests = Box::pin(requests);
+        let Some(WorkloadUpload::Begin(begin)) = requests.next().await.transpose()? else {
+            return Err(self.connect_error(&SandboxError::InvalidSpec {
+                field: "workload".to_string(),
+                reason: "send exactly one workload header before the archive".to_string(),
+            }.into()));
+        };
+        let stage = storage.verify_upload(
+            host_ctx, self.control.as_ref(), arch, &begin, requests, &self.limits,
+        ).await.map_err(|error| self.connect_error(&error))?;
+        self.pending_workloads.issue(host_ctx, owner, begin, stage, &self.limits)
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    async fn workload_activate(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::guest_deploy::WorkloadReceipt>,
+    ) -> ConnectResult<Pin<Box<dyn FuturesStream<
+        Item = ConnectResult<crate::shared::guest_deploy::WorkloadActivationEvent>
+    > + Send>>> {
+        use crate::native::workload_receive::WorkloadCaller;
+        use crate::shared::guest_deploy::WorkloadActivationEvent;
+        use futures::channel::mpsc;
+
+        let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref()).map_err(|error| self.connect_error(&error))?;
+        let (storage, host_ctx) = self.workloads.clone()
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let arch = self.guest_arch
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let (begin, stage) = self.pending_workloads.claim(&host_ctx, &owner, &request.msg)
+            .map_err(|error| self.connect_error(&error))?;
+        let control = Arc::clone(&self.control);
+        let limits = self.limits.clone();
+        let service = self.clone();
+
+        let deadline = ctx.request.deadline;
+        let monitor = host_ctx.clone();
+        let (send, progress) = mpsc::channel(0);
+        let activate = async move {
+            storage.activate_verified(&host_ctx, control.as_ref(), arch, begin, stage, &limits, Some(send))
+                .await.map(WorkloadActivationEvent::Ready)
+                .map_err(|error| service.connect_error(&error))
+        };
+        Ok(Box::pin(crate::native::workload_receive::activation_events(
+            monitor, &self.limits, deadline, progress, activate,
+        )))
     }
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
@@ -1277,6 +1355,56 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
                     receipt
                 })
                 .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn workload_stage(
+        &self,
+        upload: crate::shared::guest_deploy::WorkloadStream,
+        timeout: Option<Duration>,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadReceipt>> {
+        send_box(async move {
+            let ctx = RpcCtx::client(self.ctx.clone());
+            let ctx = if let Some(timeout) = timeout { ctx.with_deadline(timeout) } else { ctx };
+            self.client.workload_stage(ctx, upload).await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn workload_activate(
+        &self,
+        receipt: crate::shared::guest_deploy::WorkloadReceipt,
+        timeout: Option<Duration>,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadActivationStream>> {
+        use crate::shared::guest_deploy::{WorkloadActivationEvent, WorkloadActivationStream};
+        send_box(async move {
+            let ctx = RpcCtx::client(self.ctx.clone());
+            let ctx = if let Some(timeout) = timeout { ctx.with_deadline(timeout) } else { ctx };
+            let stream = self.client.workload_activate(ctx, Request::new(receipt)).await
+                .map_err(|error| SandboxError::from_connect(error.current_context()))?;
+            let authority = self.authority.clone();
+            let stream = futures::stream::unfold(stream, move |mut stream| {
+                let authority = authority.clone();
+                async move {
+                    let event = match stream.receive().await {
+                        Ok(Some(WorkloadActivationEvent::Ready(mut result))) => {
+                            if let Some(path) = &mut result.service_address {
+                                if path.starts_with('/') {
+                                    *path = format!("{}{path}", authority.trim_end_matches('/'));
+                                }
+                            }
+                            Ok(WorkloadActivationEvent::Ready(result))
+                        }
+                        Ok(Some(event)) => Ok(event),
+                        Ok(None) => return None,
+                        Err(error) => Err(SandboxError::from_connect(error.current_context()).into()),
+                    };
+                    Some((event, stream))
+                }
+            });
+            Ok(Box::pin(stream) as WorkloadActivationStream)
         })
     }
 

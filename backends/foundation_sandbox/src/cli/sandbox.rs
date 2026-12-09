@@ -905,13 +905,8 @@ async fn serve_with_log(
         Ok(manager) => manager,
         Err(code) => return code,
     };
-    if let Err(error) = manager.restore().await {
-        log.event(
-            tracing::Level::ERROR,
-            "restore",
-            error.current_context().variant_name(),
-        ).await;
-        eprintln!("agent_sandbox: the restore failed: {error}");
+    if let Err(code) = restore_serve_manager(&ctx, &manager, &limits, log).await {
+        return code;
     }
     for registration in args.slaves {
         if let Err(error) = registration
@@ -1089,6 +1084,68 @@ async fn publish_local_listener(
             .map_err(|error| named_failure(&error))?;
     }
     Ok(publication)
+}
+
+async fn restore_serve_manager(
+    ctx: &Ctx,
+    manager: &crate::shared::control::SandboxManager,
+    limits: &SandboxLimits,
+    log: &crate::native::diagnostics::ServerLog,
+) -> Result<(), i32> {
+    if let Err(error) = manager.restore().await {
+        log.event(
+            tracing::Level::ERROR,
+            "restore",
+            error.current_context().variant_name(),
+        )
+        .await;
+        eprintln!("agent_sandbox: the restore failed: {error}");
+    }
+    #[cfg(feature = "workload-delivery")]
+    if let Err(error) = restore_workload_selection(ctx, manager, limits).await {
+        log.event(
+            tracing::Level::ERROR,
+            "restore_workload",
+            error.current_context().variant_name(),
+        )
+        .await;
+        return Err(failure(&error));
+    }
+    #[cfg(not(feature = "workload-delivery"))]
+    let _ = (ctx, limits);
+    Ok(())
+}
+
+#[cfg(feature = "workload-delivery")]
+async fn restore_workload_selection(
+    ctx: &Ctx,
+    manager: &crate::shared::control::SandboxManager,
+    limits: &SandboxLimits,
+) -> crate::shared::error::SandboxResult<()> {
+    use crate::native::workload_receive::NativeWorkloads;
+
+    let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(SandboxError::HostNotConfigured)?;
+    files
+        .create_directory_tree_async(host.config.cache_dir.clone(), 0o700)
+        .await
+        .map_err(|error| SandboxError::Io {
+            op: "open workload artifact storage".to_string(),
+            message: error.to_string(),
+        })?;
+    let storage = files
+        .scope_directory_async(host.config.cache_dir.clone())
+        .await
+        .map_err(|error| SandboxError::Io {
+            op: "scope workload artifact storage".to_string(),
+            message: error.to_string(),
+        })?;
+    let workloads = Arc::new(NativeWorkloads::new(storage, host.config.artifact_limits.clone()));
+    workloads.restore(ctx, manager, limits).await?;
+    drop(ctx.insert(workloads));
+    Ok(())
 }
 
 async fn serve_manager(

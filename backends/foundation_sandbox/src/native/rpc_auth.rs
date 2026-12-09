@@ -76,6 +76,8 @@ impl Interceptor for BearerAuth {
             let next = next.clone();
             Box::pin(async move {
                 this.check(&ctx).map_err(|_| this.error())?;
+                #[cfg(feature = "workload-delivery")]
+                let ctx = ctx.with_extension(super::workload_receive::WorkloadCaller::Bearer);
                 next(ctx, call).await
             })
         })
@@ -93,6 +95,8 @@ impl Interceptor for BearerAuth {
                 let next = next.clone();
                 Box::pin(async move {
                     this.check(&ctx).map_err(|_| this.error())?;
+                    #[cfg(feature = "workload-delivery")]
+                    let ctx = ctx.with_extension(super::workload_receive::WorkloadCaller::Bearer);
                     next(ctx, call).await
                 })
             },

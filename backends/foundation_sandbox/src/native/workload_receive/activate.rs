@@ -8,11 +8,12 @@ use std::sync::{Arc, Mutex};
 use flate2::read::GzDecoder;
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem, OpenMode};
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, AsyncVfsFileSystem, OpenMode};
 
 use crate::shared::command::Command;
 use crate::shared::container::{PortRequest, PortResponse};
 use crate::shared::control::{SandboxHandle, SandboxProvider, SandboxState};
+use crate::shared::driver::CreateProgress;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
     WorkloadBegin, WorkloadKind, WorkloadPreflight, WorkloadRequirements, WorkloadResult,
@@ -24,17 +25,21 @@ use crate::shared::rpc::messages::ProbeResponse;
 use crate::shared::sandboxfile::BaseRef;
 use crate::shared::spec::{GuestArch, KernelSource, RootFs, SandboxSpec};
 
+use super::selection::{Generation, Selections};
 use super::verify::VfsReader;
 use super::{invalid, io, relay, stage_workload, DecodedUpload, StagedWorkload};
 
 const WORKLOAD_SHA: &str = "ewe.workload.sha256";
 
+type Progress = futures::channel::mpsc::Sender<CreateProgress>;
+
 /// The rooted filesystem and artifact limits supplied by the native server.
+#[derive(Clone)]
 pub struct NativeWorkloads {
-    services: Mutex<BTreeMap<SandboxId, ServiceRoute>>,
+    services: Arc<Mutex<BTreeMap<SandboxId, ServiceRoute>>>,
     reservations: Arc<relay::PortReservations>,
-    programs: futures::lock::Mutex<BTreeMap<SandboxId, ActiveProgram>>,
-    guest_programs: Mutex<BTreeMap<SandboxId, ExecHandle>>,
+    programs: Arc<futures::lock::Mutex<BTreeMap<SandboxId, ActiveProgram>>>,
+    guest_programs: Arc<Mutex<BTreeMap<SandboxId, ExecHandle>>>,
     fs: Arc<NativeFs>,
     limits: ArtifactLimits,
 }
@@ -52,14 +57,20 @@ impl NativeWorkloads {
     /// Returns an error if the native root cannot be opened.
     pub fn open(root: &Path, limits: ArtifactLimits) -> SandboxResult<Self> {
         let fs = NativeFs::new(root).map_err(|error| io("open workload storage", &error))?;
-        Ok(Self {
-            programs: futures::lock::Mutex::new(BTreeMap::new()),
-            guest_programs: Mutex::new(BTreeMap::new()),
-            services: Mutex::new(BTreeMap::new()),
+        Ok(Self::new(fs, limits))
+    }
+
+    /// Use the host's scoped filesystem for workload staging.
+    #[must_use]
+    pub fn new(fs: NativeFs, limits: ArtifactLimits) -> Self {
+        Self {
+            programs: Arc::default(),
+            guest_programs: Arc::new(Mutex::new(BTreeMap::new())),
+            services: Arc::new(Mutex::new(BTreeMap::new())),
             reservations: Arc::new(relay::PortReservations::default()),
             fs: Arc::new(fs),
             limits,
-        })
+        }
     }
 
     pub(crate) fn attach_reservations(&self, ctx: &Ctx) {
@@ -75,16 +86,126 @@ impl NativeWorkloads {
         }
     }
 
+    /// Restore the selected verified guest according to the host lifecycle policy.
+    /// # Errors
+    /// Returns an error if a selected generation cannot be read or restored.
+    pub async fn restore(
+        &self,
+        ctx: &Ctx,
+        manager: &crate::shared::control::SandboxManager,
+        limits: &SandboxLimits,
+    ) -> SandboxResult<()> {
+        self.attach_reservations(ctx);
+        if manager.workload_recovery_policy() != crate::shared::control::DropPolicy::Detach {
+            return Ok(());
+        }
+        let registry = selections(ctx).await?;
+        for generation in registry.list().await? {
+            if !generation.running {
+                continue;
+            }
+            self.restore_generation(ctx, manager, generation, limits)
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn restore_generation(
+        &self,
+        ctx: &Ctx,
+        control: &dyn SandboxProvider,
+        generation: Generation,
+        limits: &SandboxLimits,
+    ) -> SandboxResult<()> {
+        let name = generation.begin.requirements.name.clone();
+        let stage = self.read_selected_stage(&generation).await?;
+        if let Ok(sandbox) = control.get(generation.id.clone()).await {
+            if generation.begin.manifest.service_port.is_none() {
+                let mut candidate = ReadyCandidate {
+                    sandbox,
+                    startup: None,
+                    published: None,
+                    stage,
+                    cleanup: true,
+                };
+                verify_candidate(ctx, &mut candidate, &generation.begin, limits).await?;
+                let commit = control.commit_workload_name(
+                    name,
+                    None,
+                    generation.id,
+                    Box::pin(std::future::ready(Ok(()))),
+                );
+                finish_replacement(self, candidate, None, None, commit).await?;
+                return Ok(());
+            }
+            sandbox.stop().await?;
+        }
+        let target = WorkloadPreflight {
+            guest_arch: GuestArch::host(),
+            existing_id: Some(generation.id),
+            replaces_expected: false,
+        };
+        activate_guest(
+            self,
+            ctx,
+            control,
+            stage,
+            generation.begin,
+            target,
+            limits,
+            None,
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn read_selected_stage(
+        &self,
+        generation: &Generation,
+    ) -> SandboxResult<StagedWorkload<NativeFs>> {
+        let directory = &generation.upload;
+        let valid = directory
+            .strip_prefix("/upload-")
+            .is_some_and(|id| id.parse::<SandboxId>().is_ok());
+        if !valid {
+            return Err(invalid("the selected guest directory is invalid").into());
+        }
+        let members = generation
+            .begin
+            .manifest
+            .guest
+            .as_ref()
+            .ok_or_else(|| invalid("the selected guest has no verified members"))?;
+        let stage = StagedWorkload {
+            fs: Arc::clone(&self.fs),
+            directory: directory.clone(),
+            retained: true,
+            base: None,
+            expected_sandbox: Some(generation.id.clone()),
+        };
+        let (disk, kernel) = stage.guest_files();
+        for (path, expected) in [(disk, &members.disk), (kernel, &members.kernel)] {
+            check_retained_member(&self.fs, path, expected, self.limits.chunk_bytes).await?;
+        }
+        Ok(stage)
+    }
+
     /// Check target compatibility before receiving a workload.
     ///
     /// # Errors
     /// Returns an error if the host, driver, or active sandbox is incompatible.
     pub async fn preflight(
         &self,
+        ctx: &Ctx,
         control: &dyn SandboxProvider,
         guest_arch: GuestArch,
         requirements: &WorkloadRequirements,
     ) -> SandboxResult<WorkloadPreflight> {
+        let selection = if matches!(requirements.kind, WorkloadKind::Guest { .. }) {
+            selections(ctx).await?.read(&requirements.name).await?
+        } else {
+            None
+        };
         let existing = match control.get_by_name(requirements.name.clone()).await {
             Ok(existing) => Some(existing),
             Err(error) if matches!(error.current_context(), SandboxError::NotFound { .. }) => None,
@@ -125,9 +246,30 @@ impl NativeWorkloads {
                 }
             }
         }
+        let live = existing.as_ref().map(|sandbox| sandbox.id().clone());
+        let selected =
+            selection.filter(|selection| live.as_ref().is_none_or(|id| selection.id == *id));
+        let replaces_expected = requirements.expected_id.as_ref().is_some_and(|id| {
+            selected
+                .as_ref()
+                .is_some_and(|current| current.replaces(id))
+        });
+        let existing_id = live.or_else(|| selected.map(|current| current.id));
+        if requirements
+            .expected_id
+            .as_ref()
+            .is_some_and(|id| existing_id.as_ref() != Some(id))
+            && !replaces_expected
+        {
+            return Err(SandboxError::NameConflict {
+                name: requirements.name.to_string(),
+            }
+            .into());
+        }
         Ok(WorkloadPreflight {
             guest_arch,
-            existing_id: existing.map(|sandbox| sandbox.id().clone()),
+            existing_id,
+            replaces_expected,
         })
     }
 
@@ -144,29 +286,77 @@ impl NativeWorkloads {
         input: DecodedUpload<'_>,
         rpc_limits: &SandboxLimits,
     ) -> SandboxResult<WorkloadResult> {
-        self.preflight(control, guest_arch, &begin.requirements)
+        let stage = self
+            .verify_upload(ctx, control, guest_arch, &begin, input, rpc_limits)
             .await?;
-        let stage = stage_workload(
+        self.activate_verified(ctx, control, guest_arch, begin, stage, rpc_limits, None)
+            .await
+    }
+
+    pub(crate) async fn verify_upload(
+        &self,
+        ctx: &Ctx,
+        control: &dyn SandboxProvider,
+        guest_arch: GuestArch,
+        begin: &WorkloadBegin,
+        input: DecodedUpload<'_>,
+        rpc_limits: &SandboxLimits,
+    ) -> SandboxResult<StagedWorkload<NativeFs>> {
+        let expected = self
+            .preflight(ctx, control, guest_arch, &begin.requirements)
+            .await?;
+        let mut staged = stage_workload(
             ctx,
             Arc::clone(&self.fs),
-            &begin,
+            begin,
             input,
             rpc_limits,
             &self.limits,
         )
         .await?;
+        staged.expected_sandbox = expected.existing_id;
+        Ok(staged)
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "activation keeps the verified input and its progress channel"
+    )]
+    pub(crate) async fn activate_verified(
+        &self,
+        ctx: &Ctx,
+        control: &dyn SandboxProvider,
+        guest_arch: GuestArch,
+        begin: WorkloadBegin,
+        stage: StagedWorkload<NativeFs>,
+        rpc_limits: &SandboxLimits,
+        progress: Option<Progress>,
+    ) -> SandboxResult<WorkloadResult> {
         let target = self
-            .preflight(control, guest_arch, &begin.requirements)
+            .preflight(ctx, control, guest_arch, &begin.requirements)
             .await?;
+        if stage.expected_sandbox != target.existing_id {
+            return Err(SandboxError::NameConflict {
+                name: begin.requirements.name.to_string(),
+            }
+            .into());
+        }
         match begin.requirements.kind {
             WorkloadKind::Guest { .. } => {
-                activate_guest(self, ctx, control, stage, begin, target, rpc_limits).await
+                activate_guest(
+                    self, ctx, control, stage, begin, target, rpc_limits, progress,
+                )
+                .await
             }
             WorkloadKind::Program { .. } => {
-                activate_program(self, ctx, control, stage, begin, target, rpc_limits).await
+                activate_program(
+                    self, ctx, control, stage, begin, target, rpc_limits, progress,
+                )
+                .await
             }
         }
     }
+
     /// Fetch an HTTP response through the workload's previously verified service.
     ///
     /// # Errors
@@ -279,82 +469,333 @@ impl NativeWorkloads {
     }
 }
 
+async fn create_workload(
+    control: &dyn SandboxProvider,
+    spec: SandboxSpec,
+    progress: Option<Progress>,
+) -> SandboxResult<SandboxHandle> {
+    use futures::future::{select, Either};
+
+    let Some(progress) = progress else {
+        return control.create(spec).await;
+    };
+    let created = control
+        .create_on_host_with_progress(spec, progress.clone())
+        .await?;
+    let output = Mutex::new(progress);
+    let mut finish = Box::pin(created.stream.finish(move |event| {
+        let mut output = output
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Err(error) = output.try_send(event) {
+            tracing::debug!(%error, "workload progress receiver is busy or closed");
+        }
+    }));
+    let Some(probe) = created.probe else {
+        return finish.await;
+    };
+    loop {
+        if let Some(request) = probe.take() {
+            probe.complete(probe.run(request).await);
+            continue;
+        }
+        if let Either::Left((result, _)) = select(finish.as_mut(), probe.requested()).await {
+            return result;
+        }
+    }
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "activation carries the verified guest and its target"
+)]
+async fn check_retained_member(
+    files: &NativeFs,
+    path: String,
+    expected: &crate::shared::guest_deploy::WorkloadMember,
+    chunk: usize,
+) -> SandboxResult<()> {
+    use sha2::{Digest as _, Sha256};
+
+    let file = files
+        .open_async(path, OpenMode::Read)
+        .await
+        .map_err(|error| io("open a verified guest member", &error))?;
+    if file
+        .size_async()
+        .await
+        .map_err(|error| io("read the verified guest member size", &error))?
+        != expected.length
+    {
+        return Err(invalid("the selected guest member size changed").into());
+    }
+    let mut digest = Sha256::new();
+    let mut offset = 0;
+    while offset < expected.length {
+        let take = usize::try_from(expected.length - offset)
+            .unwrap_or(usize::MAX)
+            .min(chunk);
+        let bytes = file
+            .read_at_async(take, offset)
+            .await
+            .map_err(|error| io("check a selected guest member", &error))?;
+        if bytes.is_empty() {
+            return Err(invalid("the selected guest member ended before its reported size").into());
+        }
+        digest.update(&bytes);
+        offset += bytes.len() as u64;
+    }
+    super::verify::checksum(&expected.sha256, &format!("{:x}", digest.finalize()))
+}
+
+pub(crate) async fn remember_selected_stop(
+    ctx: &Ctx,
+    name: &crate::shared::ids::SlaveName,
+    id: &SandboxId,
+) -> SandboxResult<()> {
+    selections(ctx).await?.stop(name, id).await
+}
+
+async fn selections(ctx: &Ctx) -> SandboxResult<Selections> {
+    let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(SandboxError::HostNotConfigured)?;
+    let directory = files
+        .open_owned_directory_async(
+            host.config.state_dir.join("workload-authority"),
+            true,
+            0o077,
+        )
+        .await
+        .map_err(|error| io("open guest generation storage", &error))?
+        .ok_or(SandboxError::HostNotConfigured)?;
+    Ok(Selections::new(ctx, directory))
+}
+
+struct ReadyCandidate {
+    sandbox: SandboxHandle,
+    startup: Option<ExecHandle>,
+    published: Option<relay::PublishedListener>,
+    stage: StagedWorkload<NativeFs>,
+    cleanup: bool,
+}
+
+impl Drop for ReadyCandidate {
+    fn drop(&mut self) {
+        use foundation_core::valtron::{from_future, send};
+
+        if !self.cleanup {
+            return;
+        }
+        let sandbox = self.sandbox.clone();
+        if let Err(error) = send(from_future(async move {
+            if let Err(error) = sandbox.stop().await {
+                tracing::warn!(%error, "cannot stop an uncommitted workload candidate");
+            }
+        })) {
+            tracing::warn!(%error, "cannot schedule workload candidate cleanup");
+        }
+    }
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "activation carries the verified guest and its target"
+)]
 async fn activate_guest(
     workloads: &NativeWorkloads,
     ctx: &Ctx,
     control: &dyn SandboxProvider,
-    mut stage: StagedWorkload<NativeFs>,
+    stage: StagedWorkload<NativeFs>,
     begin: WorkloadBegin,
     target: WorkloadPreflight,
     limits: &SandboxLimits,
+    progress: Option<Progress>,
 ) -> SandboxResult<WorkloadResult> {
-    let WorkloadKind::Guest { target: driver } = begin.requirements.kind else {
-        return Err(invalid("the verified upload is not a guest bundle").into());
+    let name = begin.requirements.name.clone();
+    let selections = selections(ctx).await?;
+    let selection = selections.read(&name).await?;
+    let old = match control.get_by_name(name.clone()).await {
+        Ok(sandbox) => Some(sandbox),
+        Err(error) if matches!(error.current_context(), SandboxError::NotFound { .. }) => None,
+        Err(error) => return Err(error),
     };
-    let port = begin.manifest.service_port;
-    if let Some(existing) = target.existing_id {
-        workloads.check_existing_service(&existing, port)?;
-        let sandbox = control.get(existing).await?;
-        if sandbox.info().labels.get(WORKLOAD_SHA) == Some(&begin.sha256) {
-            return workloads.receipt(&sandbox, port, None);
-        }
+    let old_id = old.as_ref().map(|sandbox| sandbox.id().clone());
+    let selected_id = selection.as_ref().map(|current| current.id.clone());
+    if old_id.clone().or_else(|| selected_id.clone()) != target.existing_id {
         return Err(SandboxError::NameConflict {
-            name: begin.requirements.name.to_string(),
+            name: name.to_string(),
         }
         .into());
     }
+    if let Some(old) = &old {
+        let info = old.info();
+        let sha = info.labels.get(WORKLOAD_SHA);
+        let owned = selected_id.as_ref().map_or_else(
+            || control.uses_verified_guest_storage(old.id(), workloads.fs.root()),
+            |id| id == old.id(),
+        );
+        if !owned || sha.is_none() {
+            return Err(SandboxError::NameConflict {
+                name: name.to_string(),
+            }
+            .into());
+        }
+        if sha == Some(&begin.sha256) {
+            workloads.check_existing_service(old.id(), begin.manifest.service_port)?;
+            return workloads.receipt(old, begin.manifest.service_port, None);
+        }
+    }
+
+    let candidate =
+        boot_candidate(workloads, ctx, control, stage, &begin, limits, progress).await?;
+    let generation = Generation::new(
+        candidate.sandbox.id().clone(),
+        candidate.stage.directory.clone(),
+        begin.clone(),
+    );
+    let old_before = old_id.clone();
+    let durable = Box::pin(async move {
+        selections
+            .select(selected_id.as_ref(), old_before.as_ref(), generation)
+            .await
+    });
+    let commit =
+        control.commit_workload_name(name, old_id, candidate.sandbox.id().clone(), durable);
+    finish_replacement(
+        workloads,
+        candidate,
+        old,
+        begin.manifest.service_port,
+        commit,
+    )
+    .await
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "starts the candidate from the verified files"
+)]
+async fn boot_candidate(
+    workloads: &NativeWorkloads,
+    ctx: &Ctx,
+    control: &dyn SandboxProvider,
+    stage: StagedWorkload<NativeFs>,
+    begin: &WorkloadBegin,
+    limits: &SandboxLimits,
+    progress: Option<Progress>,
+) -> SandboxResult<ReadyCandidate> {
+    let WorkloadKind::Guest { target } = begin.requirements.kind else {
+        return Err(invalid("the verified upload is not a guest bundle").into());
+    };
     let (disk, kernel) = stage.guest_files();
     let mut spec = SandboxSpec::new(RootFs::Ext4Image(
         stage.fs.root().join(disk.trim_start_matches('/')),
     ));
-    spec.driver = Some(driver.driver);
+    spec.driver = Some(target.driver);
     spec.kernel = Some(KernelSource::Path(
         stage.fs.root().join(kernel.trim_start_matches('/')),
     ));
-    let published = port
+    let published = begin
+        .manifest
+        .service_port
         .map(|port| relay::publish(&workloads.reservations, &mut spec, port))
         .transpose()?;
-    spec.labels.insert(WORKLOAD_SHA.to_string(), begin.sha256);
-    let sandbox = control
-        .create(spec.with_name(begin.requirements.name))
-        .await?;
-    let release = begin.manifest.guest.and_then(|guest| guest.kernel_release);
+    spec.labels
+        .insert(WORKLOAD_SHA.to_string(), begin.sha256.clone());
+    let sandbox = create_workload(control, spec, progress).await?;
+    let mut candidate = ReadyCandidate {
+        sandbox,
+        startup: None,
+        published,
+        stage,
+        cleanup: true,
+    };
+    verify_candidate(ctx, &mut candidate, begin, limits).await?;
+    Ok(candidate)
+}
+
+async fn verify_candidate(
+    ctx: &Ctx,
+    candidate: &mut ReadyCandidate,
+    begin: &WorkloadBegin,
+    limits: &SandboxLimits,
+) -> SandboxResult<()> {
+    let release = begin
+        .manifest
+        .guest
+        .as_ref()
+        .and_then(|guest| guest.kernel_release.as_ref());
     if let Some(expected) = release {
-        if sandbox
+        if candidate
+            .sandbox
             .info()
             .slave
-            .is_none_or(|slave| slave.kernel != expected)
+            .is_none_or(|slave| &slave.kernel != expected)
         {
-            sandbox.stop().await?;
             return Err(invalid("the guest reports an unexpected Linux kernel release").into());
         }
     }
-    let startup = if begin.manifest.startup.is_empty() {
-        None
-    } else {
-        match sandbox.exec(Command::new(begin.manifest.startup)).await {
-            Ok(handle) => Some(handle),
-            Err(error) => {
-                sandbox.stop().await?;
-                return Err(error);
+    if !begin.manifest.startup.is_empty() {
+        candidate.startup = Some(
+            candidate
+                .sandbox
+                .exec(Command::new(begin.manifest.startup.clone()))
+                .await?,
+        );
+    }
+    if let Some(listener) = &candidate.published {
+        NativeWorkloads::wait_for_service(ctx, listener.address, limits).await?;
+    }
+    Ok(())
+}
+
+async fn finish_replacement(
+    workloads: &NativeWorkloads,
+    mut candidate: ReadyCandidate,
+    old: Option<SandboxHandle>,
+    port: Option<u16>,
+    commit: crate::shared::BoxFuture<'static, SandboxResult<()>>,
+) -> SandboxResult<WorkloadResult> {
+    use foundation_core::valtron::{from_future, send};
+    use futures::channel::oneshot;
+
+    let receipt = workloads.receipt(&candidate.sandbox, port, candidate.published.take())?;
+    let services = Arc::clone(&workloads.services);
+    let programs = Arc::clone(&workloads.guest_programs);
+    let (reply, result) = oneshot::channel();
+    send(from_future(async move {
+        let outcome = match commit.await {
+            Ok(()) => {
+                candidate.stage.retained = true;
+                candidate.cleanup = false;
+                if let Some(startup) = candidate.startup.take() {
+                    programs.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .insert(candidate.sandbox.id().clone(), startup);
+                }
+                if let Some(old) = old {
+                    if let Err(error) = old.stop().await {
+                        tracing::warn!(%error, id = %old.id(), "cannot retire the previous workload");
+                    } else {
+                        services.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(old.id());
+                        programs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(old.id());
+                    }
+                }
+                Ok(receipt)
             }
+            Err(error) => {
+                services.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(candidate.sandbox.id());
+                Err(error)
+            }
+        };
+        if reply.send(outcome).is_err() {
+            tracing::debug!("the workload client left before it received the activation result");
         }
-    };
-    if let Some(listener) = &published {
-        if let Err(error) = NativeWorkloads::wait_for_service(ctx, listener.address, limits).await {
-            sandbox.stop().await?;
-            return Err(error);
-        }
-    }
-    if let Some(handle) = startup {
-        workloads
-            .guest_programs
-            .lock()
-            .map_err(|error| io("retain a guest workload program", &error))?
-            .insert(sandbox.id().clone(), handle);
-    }
-    stage.retained = true;
-    workloads.receipt(&sandbox, port, published)
+    })).map_err(|error| io("schedule guest generation cutover", &error))?;
+    result
+        .await
+        .map_err(|error| io("receive guest generation cutover", &error))?
 }
 
 struct ActiveProgram {
@@ -362,6 +803,10 @@ struct ActiveProgram {
     handle: ExecHandle,
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "activation carries the verified program and its target"
+)]
 async fn activate_program(
     workloads: &NativeWorkloads,
     ctx: &Ctx,
@@ -370,8 +815,9 @@ async fn activate_program(
     begin: WorkloadBegin,
     target: WorkloadPreflight,
     limits: &SandboxLimits,
+    progress: Option<Progress>,
 ) -> SandboxResult<WorkloadResult> {
-    let mut programs = workloads.programs.lock().await;
+    let mut programs = Arc::clone(&workloads.programs).lock_owned().await;
     let live = control.list().await?;
     programs.retain(|id, _| live.iter().any(|info| info.id == id.as_str()));
     let port = begin.manifest.service_port;
@@ -408,64 +854,185 @@ async fn activate_program(
         service_address = published.as_ref().map(|listener| listener.address);
         spec.labels
             .insert(WORKLOAD_SHA.to_string(), begin.sha256.clone());
-        control
-            .create(spec.with_name(begin.requirements.name.clone()))
-            .await?
+        create_workload(
+            control,
+            spec.with_name(begin.requirements.name.clone()),
+            progress,
+        )
+        .await?
     };
     let directory = format!("/tmp/ewe-{}", stage.directory.trim_start_matches('/'));
     let command = Command {
         cwd: Some(directory.clone()),
         ..Command::new(begin.manifest.startup)
     };
-    let mut owns_directory = false;
-    let activated = async {
+    ProgramActivation {
+        workloads: workloads.clone(),
+        ctx: ctx.clone(),
+        target: ProgramTarget {
+            sandbox,
+            discard: new,
+        },
+        stage,
+        command,
+        directory,
+        port,
+        published,
+        service_address,
+        limits: limits.clone(),
+        programs,
+    }
+    .run()
+    .await
+}
+
+struct ProgramTarget {
+    sandbox: SandboxHandle,
+    discard: bool,
+}
+
+impl Drop for ProgramTarget {
+    fn drop(&mut self) {
+        if self.discard {
+            let sandbox = self.sandbox.clone();
+            crate::shared::control::spawn_detached(async move {
+                if let Err(error) = sandbox.stop().await {
+                    tracing::warn!(%error, "cannot stop an uncommitted program sandbox");
+                }
+            });
+        }
+    }
+}
+
+struct ProgramActivation {
+    workloads: NativeWorkloads,
+    ctx: Ctx,
+    target: ProgramTarget,
+    stage: StagedWorkload<NativeFs>,
+    command: Command,
+    directory: String,
+    port: Option<u16>,
+    published: Option<relay::PublishedListener>,
+    service_address: Option<SocketAddrV4>,
+    limits: SandboxLimits,
+    programs: futures::lock::OwnedMutexGuard<BTreeMap<SandboxId, ActiveProgram>>,
+}
+
+impl ProgramActivation {
+    async fn run(mut self) -> SandboxResult<WorkloadResult> {
+        use foundation_core::valtron::{from_future, send};
+        use futures::channel::oneshot;
+
+        let (mut reply, result) = oneshot::channel();
+        send(from_future(async move {
+            let outcome = self.activate(&mut reply).await;
+            let _ = reply.send(outcome);
+        }))
+        .map_err(|error| io("schedule verified program activation", &error))?;
+        result
+            .await
+            .map_err(|error| io("receive program activation result", &error))?
+    }
+
+    async fn activate(
+        &mut self,
+        reply: &mut futures::channel::oneshot::Sender<SandboxResult<WorkloadResult>>,
+    ) -> SandboxResult<WorkloadResult> {
+        let mut owns_directory = false;
+        let outcome = self.install_and_start(reply, &mut owns_directory).await;
+        if outcome.is_err() {
+            if self.target.discard {
+                match self.target.sandbox.stop().await {
+                    Ok(_) => self.target.discard = false,
+                    Err(error) => {
+                        tracing::warn!(%error, "cannot stop an uncommitted program sandbox");
+                    }
+                }
+            } else if owns_directory {
+                remove_failed_directory(&self.target.sandbox, &self.directory).await;
+            }
+        }
+        outcome
+    }
+
+    async fn install_and_start(
+        &mut self,
+        reply: &mut futures::channel::oneshot::Sender<SandboxResult<WorkloadResult>>,
+        owns_directory: &mut bool,
+    ) -> SandboxResult<WorkloadResult> {
+        let sandbox = self.target.sandbox.clone();
+        if reply.is_canceled() {
+            return Err(SandboxError::StreamLost.into());
+        }
         let output = sandbox
-            .run(Command::new(["mkdir", "-m", "700", &directory]))
+            .run(Command::new(["mkdir", "-m", "700", &self.directory]))
             .await?;
         if output.status.exit_code() != Some(0) {
             return Err(invalid("the slave could not make a private program directory").into());
         }
-        owns_directory = true;
-        let input = program_stream(&stage, limits.chunk_bytes).await?;
+        *owns_directory = true;
+        let input = program_stream(&self.stage, self.limits.chunk_bytes).await?;
         sandbox
             .unpack(
-                &directory,
+                &self.directory,
                 input,
                 crate::shared::unpack::UnpackOptions::default(),
             )
             .await?;
-        if let Some(previous) = programs.get(sandbox.id()) {
-            stop_program(ctx, &previous.handle, limits).await?;
+        if reply.is_canceled() {
+            return Err(SandboxError::StreamLost.into());
         }
-        let started = start_program(ctx, &sandbox, &command, service_address, limits).await;
-        match started {
-            Ok(handle) => {
-                programs.insert(sandbox.id().clone(), ActiveProgram { command, handle });
-                Ok(())
-            }
-            Err(error) => {
-                if let Some(previous) = programs.get_mut(sandbox.id()) {
-                    match sandbox.exec(previous.command.clone()).await {
-                        Ok(handle) => previous.handle = handle,
-                        Err(_) => {
-                            tracing::warn!("could not restart the previous verified workload");
-                        }
+        if let Some(previous) = self.programs.get(sandbox.id()) {
+            stop_program(&self.ctx, &previous.handle, &self.limits).await?;
+        }
+        let outcome = self.switch_program(reply).await;
+        if outcome.is_err() {
+            if let Some(previous) = self.programs.get_mut(sandbox.id()) {
+                match sandbox.exec(previous.command.clone()).await {
+                    Ok(handle) => previous.handle = handle,
+                    Err(error) => {
+                        tracing::warn!(%error, "cannot restore the previous verified program");
                     }
                 }
-                Err(error)
             }
         }
+        outcome
     }
-    .await;
-    if let Err(error) = activated {
-        if new {
-            sandbox.stop().await?;
-        } else if owns_directory {
-            remove_failed_directory(&sandbox, &directory).await;
+
+    async fn switch_program(
+        &mut self,
+        reply: &mut futures::channel::oneshot::Sender<SandboxResult<WorkloadResult>>,
+    ) -> SandboxResult<WorkloadResult> {
+        use futures::future::{select, Either};
+
+        let sandbox = &self.target.sandbox;
+        let start = start_program(
+            &self.ctx,
+            sandbox,
+            &self.command,
+            self.service_address,
+            &self.limits,
+        );
+        let handle = match select(Box::pin(reply.cancellation()), Box::pin(start)).await {
+            Either::Left(_) => return Err(SandboxError::StreamLost.into()),
+            Either::Right((result, _)) => result?,
+        };
+        if reply.is_canceled() {
+            return Err(SandboxError::StreamLost.into());
         }
-        return Err(error);
+        let receipt = self
+            .workloads
+            .receipt(sandbox, self.port, self.published.take())?;
+        self.programs.insert(
+            sandbox.id().clone(),
+            ActiveProgram {
+                command: self.command.clone(),
+                handle,
+            },
+        );
+        self.target.discard = false;
+        Ok(receipt)
     }
-    workloads.receipt(&sandbox, port, published)
 }
 
 async fn remove_failed_directory(sandbox: &SandboxHandle, directory: &str) {

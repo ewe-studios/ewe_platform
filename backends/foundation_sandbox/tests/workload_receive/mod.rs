@@ -1,5 +1,12 @@
 //! Verify an upload through separate client and host virtual filesystems.
 
+#[cfg(all(
+    unix,
+    feature = "testing",
+    any(feature = "libkrun", all(target_os = "linux", feature = "firecracker"))
+))]
+mod replacement;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -76,6 +83,7 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
         .expect("finish gzip");
     let begin = WorkloadBegin {
         requirements: WorkloadRequirements {
+            expected_id: None,
             name: "transfer-test".parse().expect("sandbox name"),
             kind: WorkloadKind::Guest {
                 target: GuestBundleTarget {
@@ -89,6 +97,19 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
         manifest,
     };
     (begin, bytes)
+}
+
+pub(super) fn guest_upload() -> foundation_sandbox::shared::guest_deploy::WorkloadStream {
+    let (disk, mut kernel) = image();
+    let arch = GuestArch::host();
+    if arch == GuestArch::Aarch64 {
+        kernel[18..20].copy_from_slice(&[183, 0]);
+    }
+    let (mut begin, bytes) = make_bundle(&disk, &kernel, member(&kernel));
+    begin.requirements.kind = WorkloadKind::Guest {
+        target: GuestBundleTarget { driver: DriverId::Firecracker, arch },
+    };
+    Box::pin(futures::stream::iter([WorkloadUpload::Begin(begin), WorkloadUpload::Chunk(bytes)]))
 }
 
 fn decoded(bytes: &[u8]) -> DecodedUpload<'static> {

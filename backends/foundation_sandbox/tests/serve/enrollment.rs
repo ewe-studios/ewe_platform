@@ -307,3 +307,142 @@ fn wildcard_enrollment_uses_a_single_reachable_address_or_explicit_endpoint() {
         "https://sandbox.example:7443"
     );
 }
+
+#[cfg(feature = "workload-delivery")]
+#[test]
+fn activation_receipt_requires_the_same_certificate_after_reconnect() {
+    use foundation_sandbox::native::workload_receive::NativeWorkloads;
+    use foundation_sandbox::shared::limits::ArtifactLimits;
+
+    let _serial = crate::control::support::serial();
+    super::with_watchdog(|| {
+        let ctx = super::ctx(85);
+        ctx.store(foundation_sandbox::native::host::native_host_file_system().unwrap());
+        let root = StateDirectory(
+            std::env::temp_dir().join(format!("ewe-receipt-{}", SandboxId::generate(&ctx))),
+        );
+        std::fs::create_dir_all(&root.0).unwrap();
+        let config = HostConfig {
+            state_dir: root.0.clone(),
+            ..HostConfig::default()
+        };
+        ctx.store(SandboxHost::native(config));
+        ctx.store(NativeWorkloads::open(&root.0, ArtifactLimits::default()).unwrap());
+        crate::pool::block_on(async {
+            let enrollment = Arc::new(open(&ctx, &root.0.join("auth")).await);
+            let first = test_certificate(&ctx, &enrollment).await;
+            let other = test_certificate(&ctx, &enrollment).await;
+            let shutdown = Arc::new(ShutdownSignal::new());
+            let bound = bind_control_tls(
+                "127.0.0.1:0".parse().unwrap(),
+                Arc::clone(&shutdown),
+                TlsControl::managed(enrollment).unwrap(),
+            )
+            .unwrap();
+            let endpoint = format!("https://{}", bound.local_addr().unwrap());
+            let driver = SimDriver::new(DriverId::Firecracker);
+            let slave = Arc::new(ScriptedSlave::new());
+            slave.with_shutdown_exit(driver.substrate());
+            let manager = super::manager(&ctx, driver, slave);
+            let receipt_lifetime = Duration::from_secs(3);
+            let server_limits = super::client_limits().with_upload_idle_timeout(receipt_lifetime);
+            let done = start_bound(ctx.clone(), manager, bound, None, server_limits).unwrap();
+
+            let connect = |connector: SSLConnector| {
+                SandboxRpcClient::with_authority(
+                    ctx.clone(),
+                    transport(connector),
+                    super::client_limits(),
+                    &endpoint,
+                )
+            };
+            let original = connect(first.clone());
+            let receipt = original
+                .workload_stage(crate::workload_receive::guest_upload(), None)
+                .await
+                .expect("the first certificate stages a workload");
+            drop(original);
+
+            verify_receipt_rejected(&connect(other), receipt.clone()).await;
+            let reopened = connect(first);
+            let result = receive_activation(&reopened, receipt.clone())
+                .await
+                .expect("a new connection with the original certificate activates");
+            verify_receipt_rejected(&reopened, receipt).await;
+            reopened.stop(result.id).await.unwrap();
+            assert!(reopened.list().await.unwrap().is_empty());
+            let expired = reopened
+                .workload_stage(crate::workload_receive::guest_upload(), None)
+                .await
+                .expect("the host issues a fresh receipt");
+            ctx.timer()
+                .sleep_until(ctx.clone(), ctx.clock().now() + receipt_lifetime)
+                .await;
+            verify_receipt_rejected(&reopened, expired).await;
+            drop(reopened);
+            shutdown.turn_on();
+            done.await.unwrap();
+        });
+    });
+}
+
+#[cfg(feature = "workload-delivery")]
+async fn test_certificate(ctx: &Ctx, host: &EnrollmentServer) -> SSLConnector {
+    let key = CaKey::generate(KeyAlgorithm::Ed25519, ctx).unwrap();
+    let response = host
+        .enroll(&EnrollRequest {
+            token: host
+                .issue_invite(Duration::from_mins(1))
+                .unwrap()
+                .encode()
+                .to_string(),
+            // The receipt must distinguish credentials with identical display names.
+            client_name: "test client".to_owned(),
+            csr_pem: key.csr_pem("test client").unwrap(),
+            nonce: vec![19; 32],
+        })
+        .await
+        .unwrap();
+    SSLConnector::with_config(
+        client_config_mutual(
+            &response.ca_cert_pem,
+            &response.client_cert_pem,
+            &key.to_pem(),
+            ctx,
+        )
+        .unwrap(),
+    )
+}
+
+#[cfg(feature = "workload-delivery")]
+async fn receive_activation(
+    client: &SandboxRpcClient,
+    receipt: foundation_sandbox::shared::guest_deploy::WorkloadReceipt,
+) -> foundation_sandbox::shared::error::SandboxResult<
+    foundation_sandbox::shared::guest_deploy::WorkloadResult,
+> {
+    use foundation_sandbox::shared::guest_deploy::WorkloadActivationEvent;
+    use futures::StreamExt as _;
+
+    let mut events = client.workload_activate(receipt, None).await?;
+    while let Some(event) = events.next().await {
+        if let WorkloadActivationEvent::Ready(result) = event? {
+            return Ok(result);
+        }
+    }
+    Err(foundation_sandbox::shared::error::SandboxError::StreamLost.into())
+}
+
+#[cfg(feature = "workload-delivery")]
+async fn verify_receipt_rejected(
+    client: &SandboxRpcClient,
+    receipt: foundation_sandbox::shared::guest_deploy::WorkloadReceipt,
+) {
+    let error = receive_activation(client, receipt)
+        .await
+        .expect_err("the receipt must be refused");
+    assert!(matches!(
+        error.current_context(),
+        foundation_sandbox::shared::error::SandboxError::Unauthorized
+    ));
+}

@@ -289,6 +289,7 @@ fn tcp_needs_token() {
         {
             use foundation_sandbox::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
             let requirements = WorkloadRequirements {
+                expected_id: None,
                 name: "auth-proof".parse().expect("sandbox name"),
                 kind: WorkloadKind::Program {
                     arch: foundation_sandbox::shared::spec::GuestArch::host(),
@@ -322,6 +323,13 @@ fn tcp_needs_token() {
                 error.current_context(),
                 SandboxError::Unauthorized
             ));
+            let stage = connect().with_token(Secret::new("wrong-token"));
+            let error = crate::pool::block_on(stage.workload_stage(
+                Box::pin(futures::stream::empty()),
+                None,
+            )).expect_err("staging requires control-plane authentication");
+            assert!(matches!(error.current_context(), SandboxError::Unauthorized));
+
         }
 
         // Close the keep-alive connection before the drain, so the shutdown
