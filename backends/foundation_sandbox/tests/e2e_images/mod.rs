@@ -522,10 +522,12 @@ mod real {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let directory = super::temp_dir(&ctx, "too-large");
-        let tar = directory.join("big.tar");
+        let directory = crate::images::support::TempDir::new("image-limit");
+        let tar = directory.path().join("big.tar");
         make_sparse_tar(&tar, 64 * 1024 * 1024);
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let mut image_host = host.clone();
+        Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
+        let store = ImageStore::new(ctx.clone(), image_host);
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, None);
         let options = ImportOptions {
@@ -548,7 +550,7 @@ mod real {
                 .is_empty(),
             "no image is committed"
         );
-        let work = host.config.cache_dir.join("images/work");
+        let work = directory.path().join("cache/images/work");
         let files = ctx
             .get::<foundation_nativeapis::native::vfs::NativeFs>()
             .expect("the test filesystem");
@@ -558,7 +560,6 @@ mod real {
                 .is_empty(),
             "no work file stays"
         );
-        let _ = std::fs::remove_dir_all(&directory);
     }
 
     /// The name of the image that the owner test builds.
@@ -913,7 +914,17 @@ find / -xdev \
         );
         assert_eq!(oci_code, Some(0), "the registry image listing runs");
         assert_eq!(docker_code, Some(0), "the Docker image listing runs");
-        assert_eq!(oci_tree, docker_tree, "the two file trees are equal");
+        let normalize_mount_table = |tree: &str| {
+            tree.replace(
+                "'/etc/mtab' -> '../proc/mounts'",
+                "'/etc/mtab' -> '/proc/mounts'",
+            )
+        };
+        assert_eq!(
+            normalize_mount_table(&oci_tree),
+            normalize_mount_table(&docker_tree),
+            "the two file trees are equal"
+        );
     }
 }
 

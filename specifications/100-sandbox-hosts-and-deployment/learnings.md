@@ -618,3 +618,11 @@ The runner reads its input before it calls the native library on the original pr
 The library holds one contiguous guest executable buffer until the guest exits.
 The runner still accepts the same positional configuration path.
 The test reports a malformed configuration through the established usage exit code.
+
+### Isolate image acceptance fixtures
+
+The failed oversized import left no image, but the fixture listed other images from the operator cache.
+A private image store lets it prove that the failed import publishes nothing.
+Docker export rewrites the spelling of the mount table link.
+The comparison keeps all file hashes and attributes, and checks the equivalent link target.
+The sparse-image test started a second runtime around the shared integration runtime. The test now uses the shared runtime.

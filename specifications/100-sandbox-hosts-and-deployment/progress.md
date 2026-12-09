@@ -814,3 +814,12 @@ A real libkrun guest runs with kernel 6.12.62 and Alpine 3.22.8.
 
 The reporter fixtures borrow the response JSON and show collection values when assertions fail.
 The narrow reporter profile passes strict lint.
+
+### Physical image fixture checks
+
+The oversized import uses a private image store and verifies that failure leaves no image or work file.
+The OCI and Docker export comparison accepts two equivalent spellings of the mount table link.
+Both physical tests passed on Tower.
+The cold Python test remained in the guest and was stopped after eight minutes.
+Issue #1762 remains open for the Python fixture.
+All 79 image integration tests passed in a single test thread.

@@ -205,8 +205,8 @@ fn snapshot_keeps_holes() {
 }
 
 /// A virtual file system copy preserves sparse image contents and allocation.
-#[foundation_macros::valtron_test]
-async fn sparse_copy_keeps_holes() {
+#[test]
+fn sparse_copy_keeps_holes() {
     let (_store, dir, _ctx) = support::store("sparse");
     let source = dir.path().join("source.ext4");
     let size = 4 * 1024 * 1024_u64;
@@ -219,7 +219,8 @@ async fn sparse_copy_keeps_holes() {
     drop(file);
     let copy = dir.path().join("copy.ext4");
     let files = foundation_nativeapis::native::vfs::NativeFs::for_host(dir.path()).unwrap();
-    files.clone_path_async(source.clone(), copy.clone()).await.unwrap();
+    crate::pool::block_on(files.clone_path_async(source.clone(), copy.clone()))
+        .expect("copy the sparse image");
     let source_blocks = std::fs::metadata(&source)
         .expect("the source metadata")
         .blocks();

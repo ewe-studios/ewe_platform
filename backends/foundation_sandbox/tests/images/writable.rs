@@ -1,7 +1,7 @@
 //! The writable root rows of section 7 (feature 12): the validation rules and
 //! the exclusive image lock.
 
-use foundation_sandbox::shared::control::testing::{full_capabilities};
+use foundation_sandbox::shared::control::testing::full_capabilities;
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::spec::{RootFs, RootMode, SandboxSpec};
 
@@ -35,16 +35,24 @@ fn writable_needs_a_capability() {
         .expect("a writable ext4 image is valid");
 }
 
-#[foundation_macros::valtron_test]
-async fn writable_lock() {
+#[test]
+fn writable_lock() {
     let directory = super::support::TempDir::new("writable-lock");
     let image = directory.path().join("image.ext4");
     std::fs::write(&image, b"image").unwrap();
     let files = foundation_nativeapis::native::vfs::NativeFs::for_host(directory.path()).unwrap();
-    let first = files.try_lock_path_async(image.clone()).await.unwrap().unwrap();
-    assert!(files.try_lock_path_async(image.clone()).await.unwrap().is_none());
+    let first = crate::pool::block_on(files.try_lock_path_async(image.clone()))
+        .unwrap()
+        .unwrap();
+    assert!(
+        crate::pool::block_on(files.try_lock_path_async(image.clone()))
+            .unwrap()
+            .is_none()
+    );
     drop(first);
-    assert!(files.try_lock_path_async(image).await.unwrap().is_some());
+    assert!(crate::pool::block_on(files.try_lock_path_async(image))
+        .unwrap()
+        .is_some());
 }
 
 #[cfg(all(feature = "firecracker", target_os = "linux"))]

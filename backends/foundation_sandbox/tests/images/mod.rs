@@ -3,7 +3,7 @@
 //! The store tests use real files in a temporary directory. The control tests
 //! use the simulated driver and the scripted slave, so no virtual machine runs.
 
-mod support;
+pub(crate) mod support;
 
 mod control;
 /// The libkrun disk tests need the libkrun driver and its simulation helpers.
