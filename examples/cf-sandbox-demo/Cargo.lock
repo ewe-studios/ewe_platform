@@ -3091,6 +3091,7 @@ dependencies = [
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
+ "foundation_db",
  "foundation_deployment_cloudflare",
  "foundation_deployment_docker",
  "foundation_errstacks",

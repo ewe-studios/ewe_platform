@@ -1821,6 +1821,7 @@ dependencies = [
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
+ "foundation_db",
  "foundation_errstacks",
  "foundation_http",
  "foundation_logging",

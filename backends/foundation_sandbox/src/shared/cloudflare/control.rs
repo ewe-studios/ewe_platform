@@ -26,7 +26,9 @@ use crate::shared::cloudflare::container_service::ContainerControlService;
 use crate::shared::cloudflare::driver::CloudflareContainerDriver;
 use crate::shared::cloudflare::exec::{DirectCallsFactory, DirectExecFileCalls};
 use crate::shared::cloudflare::transport::PortConnector;
-use crate::shared::cloudflare::{CloudflareConfig, CloudflareHost, DoSlaveConnector, DoStorage};
+use foundation_db::core::storage_provider::BlobStore;
+
+use crate::shared::cloudflare::{blob_error, CloudflareConfig, CloudflareHost, DoSlaveConnector};
 use crate::shared::cloudflare::{CloudflareContainerControl, DoRecordStore};
 use crate::shared::container::ContainerControl;
 use crate::shared::control::record::created_unix_ms;
@@ -493,8 +495,9 @@ impl DoControlPlane {
         let id = match id {
             Some(id) => {
                 host.storage
-                    .put(SANDBOX_ID_KEY, id.to_string().into_bytes())
-                    .await?;
+                    .put_blob(SANDBOX_ID_KEY, id.to_string().as_bytes())
+                    .await
+                    .map_err(|error| blob_error(&error))?;
                 Some(id)
             }
             None => stored_sandbox_id(&*host.storage).await?,
@@ -776,7 +779,7 @@ impl DoControlPlane {
                 .inner
                 .host
                 .storage
-                .put(IDLE_DEADLINE_KEY, next.to_string().into_bytes())
+                .put_blob(IDLE_DEADLINE_KEY, next.to_string().as_bytes())
                 .await
             {
                 tracing::warn!(error = %error, "the idle deadline was not stored");
@@ -905,8 +908,12 @@ impl Drop for StreamGuard {
 }
 
 /// The stored sandbox identifier.
-async fn stored_sandbox_id(storage: &dyn DoStorage) -> SandboxResult<Option<SandboxId>> {
-    let Some(bytes) = storage.get(SANDBOX_ID_KEY).await? else {
+async fn stored_sandbox_id(storage: &dyn BlobStore) -> SandboxResult<Option<SandboxId>> {
+    let Some(bytes) = storage
+        .get_blob(SANDBOX_ID_KEY)
+        .await
+        .map_err(|error| blob_error(&error))?
+    else {
         return Ok(None);
     };
     let Ok(text) = String::from_utf8(bytes) else {
@@ -916,8 +923,8 @@ async fn stored_sandbox_id(storage: &dyn DoStorage) -> SandboxResult<Option<Sand
 }
 
 /// The stored idle deadline.
-async fn read_deadline(storage: &dyn DoStorage) -> Option<u64> {
-    let value = match storage.get(IDLE_DEADLINE_KEY).await {
+async fn read_deadline(storage: &dyn BlobStore) -> Option<u64> {
+    let value = match storage.get_blob(IDLE_DEADLINE_KEY).await {
         Ok(value) => value?,
         Err(error) => {
             tracing::warn!(error = %error, "the idle deadline was not read");
@@ -977,7 +984,7 @@ async fn touch_inner(inner: &Inner) {
     if let Err(error) = inner
         .host
         .storage
-        .put(IDLE_DEADLINE_KEY, idle.to_string().into_bytes())
+        .put_blob(IDLE_DEADLINE_KEY, idle.to_string().as_bytes())
         .await
     {
         tracing::warn!(error = %error, "the idle deadline was not stored");

@@ -6,8 +6,8 @@
 //! passes its tests on a native host with fakes. Only [`crate::cloudflare`]
 //! names a `worker` type.
 //!
-//! The trait set: [`ContainerApi`] (the DO's container), [`DoStorage`] (the DO
-//! key-value store), [`DoAlarm`] (the DO's one timer) and [`SandboxIndex`] (the
+//! The trait set: [`ContainerApi`] (the DO's container), [`BlobStore`] (the DO
+//! byte records), [`DoAlarm`] (the DO's one timer) and [`SandboxIndex`] (the
 //! Worker-wide list of sandboxes).
 //!
 //! # Nested sandboxes (feature 11, section 6.6)
@@ -21,6 +21,8 @@
 
 use std::sync::Arc;
 use std::time::Duration;
+
+use foundation_db::core::storage_provider::{BlobStore, StorageError};
 
 use crate::shared::control::RecordWriter;
 use crate::shared::error::SandboxResult;
@@ -192,25 +194,11 @@ impl PartialEq for GuestServiceLaunch {
 
 impl Eq for GuestServiceLaunch {}
 
-/// The key-value store of one DO.
-pub trait DoStorage: Send + Sync + 'static {
-    /// The value under `key`, or `None`.
-    ///
-    /// # Errors
-    /// The error of the store.
-    fn get(&self, key: &str) -> BoxFuture<'_, SandboxResult<Option<Vec<u8>>>>;
-
-    /// Writes `value` under `key`.
-    ///
-    /// # Errors
-    /// The error of the store.
-    fn put(&self, key: &str, value: Vec<u8>) -> BoxFuture<'_, SandboxResult<()>>;
-
-    /// Removes `key`. A missing key is not an error.
-    ///
-    /// # Errors
-    /// The error of the store.
-    fn delete(&self, key: &str) -> BoxFuture<'_, SandboxResult<()>>;
+fn blob_error(error: &StorageError) -> crate::shared::error::SandboxError {
+    crate::shared::error::SandboxError::Io {
+        op: "access Durable Object storage".into(),
+        message: error.to_string(),
+    }
 }
 
 /// The one timer of a DO.
@@ -254,7 +242,7 @@ pub struct CloudflareHost {
     /// The container of this DO.
     pub container: Arc<dyn ContainerApi>,
     /// The key-value store of this DO.
-    pub storage: Arc<dyn DoStorage>,
+    pub storage: Arc<dyn BlobStore>,
     /// The one timer of this DO.
     pub alarm: Arc<dyn DoAlarm>,
     /// The Worker-wide list of sandboxes.

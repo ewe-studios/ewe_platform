@@ -16,9 +16,11 @@ use foundation_netio::shared::http::{
     Proto, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleIncomingRequest, SimpleMethod,
 };
 
+use foundation_db::core::storage_provider::{BlobStore, StorageError};
+
 use crate::shared::cloudflare::{
-    CloudflareHost, ContainerApi, ContainerStart, DoAlarm, DoStorage, PortError, PortRequest,
-    PortResponse, SandboxIndex, ServiceBinding,
+    CloudflareHost, ContainerApi, ContainerStart, DoAlarm, PortError, PortRequest, PortResponse,
+    SandboxIndex, ServiceBinding,
 };
 use crate::shared::control::{RecordStore, RecordWriter, SandboxInfo, StoreRecordWriter};
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -679,23 +681,27 @@ impl MemoryDoStorage {
     }
 }
 
-impl DoStorage for MemoryDoStorage {
-    fn get(&self, key: &str) -> BoxFuture<'_, SandboxResult<Option<Vec<u8>>>> {
-        let value = self.value(key);
-        Box::pin(async move { Ok(value) })
+#[async_trait::async_trait]
+impl BlobStore for MemoryDoStorage {
+    async fn get_blob(&self, key: &str) -> Result<Option<Vec<u8>>, StorageError> {
+        Ok(self.value(key))
     }
 
-    fn put(&self, key: &str, value: Vec<u8>) -> BoxFuture<'_, SandboxResult<()>> {
-        self.insert(key, value);
-        Box::pin(async { Ok(()) })
+    async fn put_blob(&self, key: &str, value: &[u8]) -> Result<(), StorageError> {
+        self.insert(key, value.to_vec());
+        Ok(())
     }
 
-    fn delete(&self, key: &str) -> BoxFuture<'_, SandboxResult<()>> {
+    async fn delete_blob(&self, key: &str) -> Result<(), StorageError> {
         self.values
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(key);
-        Box::pin(async { Ok(()) })
+        Ok(())
+    }
+
+    async fn blob_exists(&self, key: &str) -> Result<bool, StorageError> {
+        Ok(self.value(key).is_some())
     }
 }
 
@@ -922,7 +928,7 @@ pub fn host(
     config: crate::shared::cloudflare::CloudflareConfig,
     service: Option<Arc<dyn ServiceBinding>>,
 ) -> CloudflareHost {
-    let storage_port: Arc<dyn DoStorage> = storage.clone();
+    let storage_port: Arc<dyn BlobStore> = storage.clone();
     let alarm_port: Arc<dyn DoAlarm> = alarm.clone();
     let store: Arc<dyn RecordStore> = Arc::new(crate::shared::cloudflare::DoRecordStore::new(
         storage_port,

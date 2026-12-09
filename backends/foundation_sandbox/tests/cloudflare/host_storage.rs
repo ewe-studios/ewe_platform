@@ -15,11 +15,12 @@ use std::time::Duration;
 
 use foundation_connectrpc::{Request, RpcCtx};
 use foundation_core::url::Uri;
+use foundation_db::core::storage_provider::{BlobStore, StorageError};
 use foundation_netio::shared::http::{Proto, SimpleHeader, SimpleIncomingRequest, SimpleMethod};
 use foundation_sandbox::shared::cloudflare::store::SANDBOX_KEY;
 use foundation_sandbox::shared::cloudflare::testing::{response_status, MemoryDoStorage};
 use foundation_sandbox::shared::cloudflare::HttpRequestParts;
-use foundation_sandbox::shared::cloudflare::{CloudflareHost, DoControlPlane, DoStorage};
+use foundation_sandbox::shared::cloudflare::{CloudflareHost, DoControlPlane};
 use foundation_sandbox::shared::control::service::ControlService;
 use foundation_sandbox::shared::control::{DeferredRecord, RecordWriter, SandboxState};
 use foundation_sandbox::shared::driver::StoredRecord;
@@ -101,6 +102,7 @@ impl RecordWriter for RecordingWriter {
 struct SwitchStorage {
     values: MemoryDoStorage,
     hang_after_reservation: bool,
+    reject_writes: bool,
 }
 
 impl SwitchStorage {
@@ -108,28 +110,69 @@ impl SwitchStorage {
         Self {
             values: MemoryDoStorage::new(),
             hang_after_reservation: false,
+            reject_writes: false,
         }
     }
 }
 
-impl DoStorage for SwitchStorage {
-    fn get(&self, key: &str) -> BoxFuture<'_, SandboxResult<Option<Vec<u8>>>> {
-        let key = key.to_string();
-        Box::pin(async move { Ok(self.values.value(&key)) })
+#[async_trait::async_trait]
+impl BlobStore for SwitchStorage {
+    async fn get_blob(&self, key: &str) -> Result<Option<Vec<u8>>, StorageError> {
+        self.values.get_blob(key).await
     }
 
-    fn put(&self, key: &str, value: Vec<u8>) -> BoxFuture<'_, SandboxResult<()>> {
-        if key == SANDBOX_KEY && self.hang_after_reservation && self.values.value(key).is_some() {
-            return Box::pin(std::future::pending());
+    async fn put_blob(&self, key: &str, value: &[u8]) -> Result<(), StorageError> {
+        if self.reject_writes {
+            return Err(StorageError::Backend("fixture rejected a write".into()));
         }
-        self.values.insert(key, value);
-        Box::pin(async { Ok(()) })
+        if key == SANDBOX_KEY && self.hang_after_reservation && self.values.value(key).is_some() {
+            return std::future::pending().await;
+        }
+        self.values.put_blob(key, value).await
     }
 
-    fn delete(&self, key: &str) -> BoxFuture<'_, SandboxResult<()>> {
-        let key = key.to_string();
-        Box::pin(async move { DoStorage::delete(&self.values, &key).await })
+    async fn delete_blob(&self, key: &str) -> Result<(), StorageError> {
+        self.values.delete_blob(key).await
     }
+
+    async fn blob_exists(&self, key: &str) -> Result<bool, StorageError> {
+        self.values.blob_exists(key).await
+    }
+}
+
+#[test]
+fn rejected_record_write_keeps_the_prior_bytes() {
+    use foundation_sandbox::shared::cloudflare::DoRecordStore;
+    use foundation_sandbox::shared::control::RecordStore;
+
+    let h = Harness::new(98, true, false);
+    let storage = Arc::new(SwitchStorage {
+        reject_writes: true,
+        ..SwitchStorage::new()
+    });
+    let records = DoRecordStore::new(
+        storage.clone(),
+        Arc::clone(&h.host.index),
+        Arc::clone(&h.host.alarm),
+    );
+    assert_eq!(block_on(records.list()).unwrap().len(), 0);
+    let mut record = StoredRecord {
+        id: h.id(),
+        driver: foundation_sandbox::shared::ids::DriverId::CloudflareContainer,
+        spec: spec(),
+        state: SandboxState::Ready,
+        created_unix_ms: 0,
+        expires_at_unix_ms: None,
+        manifest: None,
+        endpoint: None,
+    };
+    let previous = serde_json::to_vec(&record).unwrap();
+    storage.values.insert(SANDBOX_KEY, previous.clone());
+    assert_eq!(block_on(records.list()).unwrap()[0].id, record.id);
+    record.created_unix_ms = 1;
+    let error = block_on(records.put(record)).expect_err("reject the replacement");
+    assert!(error.to_string().contains("fixture rejected a write"));
+    assert_eq!(storage.values.value(SANDBOX_KEY), Some(previous));
 }
 
 /// A future that fires after a fixed wall-clock wait.
@@ -207,7 +250,7 @@ fn planner(
     storage: &Arc<SwitchStorage>,
     writer: Arc<RecordingWriter>,
 ) -> DoControlPlane {
-    let storage: Arc<dyn DoStorage> = Arc::<SwitchStorage>::clone(storage);
+    let storage: Arc<dyn BlobStore> = Arc::<SwitchStorage>::clone(storage);
     let host = CloudflareHost {
         container: Arc::clone(&harness.host.container),
         storage,

@@ -67,8 +67,8 @@ fn restore_live() {
 
 #[test]
 fn restore_preserves_the_record_of_a_retired_driver() {
+    use foundation_db::core::storage_provider::BlobStore;
     use foundation_sandbox::shared::cloudflare::store::SANDBOX_KEY;
-    use foundation_sandbox::shared::cloudflare::DoStorage;
     use foundation_sandbox::shared::driver::StoredRecord;
     use foundation_sandbox::shared::ids::DriverId;
     use foundation_sandbox::shared::limits::SandboxLimits;
@@ -104,7 +104,7 @@ fn restore_preserves_the_record_of_a_retired_driver() {
         }
     ));
     assert_eq!(
-        block_on(h.storage.get(SANDBOX_KEY)).expect("read"),
+        block_on(h.storage.get_blob(SANDBOX_KEY)).expect("read"),
         Some(bytes)
     );
 }

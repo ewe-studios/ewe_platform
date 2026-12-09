@@ -12,13 +12,14 @@ mod sandbox_do;
 use std::sync::Arc;
 
 use foundation_compact::SendWrapper;
+use foundation_db::core::storage_provider::{BlobStore, StorageError};
 use futures::{Stream, StreamExt};
 use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
     port_error_from_text, CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm,
-    DoRecordStore, DoStorage, SandboxIndex,
+    DoRecordStore, SandboxIndex,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
@@ -433,7 +434,7 @@ fn worker_port_response(
     })
 }
 
-/// `DoStorage` over the Durable Object's `worker::Storage`.
+/// `BlobStore` over the Durable Object's `worker::Storage`.
 pub struct WorkerStorage {
     inner: SendWrapper<worker::Storage>,
     tag: SendWrapper<String>,
@@ -457,42 +458,35 @@ impl WorkerStorage {
     }
 }
 
-impl DoStorage for WorkerStorage {
-    fn get(&self, key: &str) -> BoxFuture<'_, SandboxResult<Option<Vec<u8>>>> {
-        let key = key.to_string();
-        Box::pin(SendWrapper::new(async move {
-            self.inner
-                .get::<Vec<u8>>(&key)
-                .await
-                .map_err(worker_error("cloudflare storage get"))
-        }))
+#[async_trait::async_trait]
+impl BlobStore for WorkerStorage {
+    async fn get_blob(&self, key: &str) -> Result<Option<Vec<u8>>, StorageError> {
+        SendWrapper::new(self.inner.get::<Vec<u8>>(key))
+            .await
+            .map_err(|error| StorageError::Backend(format!("cloudflare storage get: {error}")))
     }
 
-    fn put(&self, key: &str, value: Vec<u8>) -> BoxFuture<'_, SandboxResult<()>> {
-        let key = key.to_string();
-        Box::pin(SendWrapper::new(async move {
-            self.inner
-                .put(&key, value)
-                .await
-                .map_err(worker_error("cloudflare storage put"))
-        }))
+    async fn put_blob(&self, key: &str, value: &[u8]) -> Result<(), StorageError> {
+        SendWrapper::new(self.inner.put(key, value))
+            .await
+            .map_err(|error| StorageError::Backend(format!("cloudflare storage put: {error}")))
     }
 
-    fn delete(&self, key: &str) -> BoxFuture<'_, SandboxResult<()>> {
-        let key = key.to_string();
-        Box::pin(SendWrapper::new(async move {
-            self.inner
-                .delete(&key)
-                .await
-                .map(|_removed| ())
-                .map_err(|error| {
-                    worker::console_error!(
-                        "the storage delete of {key} in {} failed: {error}",
-                        self.tag.as_str()
-                    );
-                    worker_error("cloudflare storage delete")(error)
-                })
-        }))
+    async fn delete_blob(&self, key: &str) -> Result<(), StorageError> {
+        SendWrapper::new(self.inner.delete(key))
+            .await
+            .map(|_removed| ())
+            .map_err(|error| {
+                worker::console_error!(
+                    "the storage delete of {key} in {} failed: {error}",
+                    self.tag.as_str()
+                );
+                StorageError::Backend(format!("cloudflare storage delete: {error}"))
+            })
+    }
+
+    async fn blob_exists(&self, key: &str) -> Result<bool, StorageError> {
+        self.get_blob(key).await.map(|value| value.is_some())
     }
 }
 
@@ -560,7 +554,7 @@ impl CloudflareHost {
             ));
         }
         let tag = state.id().to_string();
-        let storage: Arc<dyn DoStorage> =
+        let storage: Arc<dyn BlobStore> =
             Arc::new(WorkerStorage::with_tag(state.storage(), tag.clone()));
         let raw_storage = state
             .as_raw()

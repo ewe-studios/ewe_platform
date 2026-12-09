@@ -753,3 +753,11 @@ The Linux operator profile passes strict all-target lint.
 The run passes 79 image tests, 25 Sandboxfile tests, one release test, and 40 native VFS tests.
 The legacy host file system field remains until the final host integration.
 [Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### #1739 Use the Foundation DB record storage interface
+
+The Cloudflare control plane now uses the Foundation DB byte storage interface.
+The Worker retains its existing Durable Object keys and values.
+Linux passes strict lint and the Cloudflare test selection.
+The Worker WebAssembly check passes with all three affected nested lock files verified.
+A local Worker creates two sandboxes, lists the surviving sandbox, and stops both.

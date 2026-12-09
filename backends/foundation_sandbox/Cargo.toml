@@ -190,7 +190,7 @@ workload-delivery = ["artifacts", "control", "deployment-registry-files"]
 native-lan = ["control", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth", "dep:zeroize", "dep:url"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
 # and the `NetClient` seam of the shared container transport.
-cloudflare = ["control", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
+cloudflare = ["control", "dep:foundation_db", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
 # `SandboxManager` (feature 02).
 control = []
 default = ["control", "firecracker", "artifacts", "artifacts-remote"]

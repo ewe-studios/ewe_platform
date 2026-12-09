@@ -580,3 +580,11 @@ Sandboxfile ADD verifies the canonical build boundary and keeps source paths in 
 The filesystem pool reads one decoder chunk at a time so archive imports can keep backpressure.
 Image cleanup recognizes generated work names and preserves unrelated files.
 [Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Durable Object record compatibility
+
+The Foundation DB blob interface keeps object-safe access to the existing byte records.
+The storage fixture keeps a populated record when an update fails and returns an empty list for a missing record.
+The retired-driver fixture retains its exact record bytes.
+The Worker index still uses its existing ordered storage query.
+The local runtime still skips the internal index test's container section under issue #1526.
