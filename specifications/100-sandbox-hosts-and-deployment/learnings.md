@@ -636,3 +636,8 @@ The Mac uses a non-ASCII Unicode name. Linux still verifies invalid byte preserv
 
 The Windows build omitted a driver helper needed for slave registration.
 The Unix image store and named slave also use helpers when the build has no guest driver.
+
+### Keep the transport message format
+
+The combined filesystem and inter-process communication profile covers the daemon dispatcher and transport tests.
+Checked timestamp conversion prevents truncation. The message keeps its existing flag fields.

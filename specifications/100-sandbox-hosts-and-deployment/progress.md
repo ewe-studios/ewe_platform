@@ -833,3 +833,8 @@ All 40 Linux native filesystem tests passed. A physical Mac verified the selecte
 
 Windows slave registration now reads the injected filesystem directly (#1771).
 The Linux control-only profile passes the locked build check and strict crate lint.
+
+### Native filesystem transport lint
+
+The native Virtual File System (VFS) inter-process communication profile passes strict lint (#1772).
+All 40 native filesystem tests and 14 transport tests passed on Linux.

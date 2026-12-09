@@ -325,7 +325,7 @@ pub struct IpcVfsMetadata {
 
 fn systemtime_to_ms(t: Option<SystemTime>) -> Option<u64> {
     t.and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as u64)
+        .and_then(|d| u64::try_from(d.as_millis()).ok())
 }
 
 fn ms_to_systemtime(ms: Option<u64>) -> Option<SystemTime> {
@@ -396,6 +396,10 @@ impl From<IpcVfsDirEntry> for VfsDirEntry {
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "These independent flags preserve the IPC wire format."
+)]
 pub struct IpcVfsCapabilities {
     pub seekable: bool,
     pub symlinks: bool,
