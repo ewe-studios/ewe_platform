@@ -15,7 +15,8 @@ use foundation_netio::HttpClientBuilder;
 
 #[cfg(feature = "native-lan")]
 use crate::host_client::{
-    connect_native_https_host, register_native_https_host, NativeHttpsRegistration,
+    connect_native_https_host, connect_native_mtls_host, enroll_native_https_host,
+    register_native_https_host, NativeHttpsRegistration,
 };
 use crate::host_client::{
     FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistration, HostRegistry,
@@ -60,20 +61,20 @@ enum HostsCommand {
 
 #[derive(Debug, Subcommand)]
 enum AddHost {
-    /// Register a native control plane that serves HTTPS.
+    /// Enroll a native HTTPS host from an invitation on standard input.
     #[cfg(feature = "native-lan")]
     Https {
         /// The name for this host.
         name: HostName,
-        /// The HTTPS address of the control plane.
-        #[arg(long)]
-        endpoint: String,
-        /// A private file with the control plane token.
-        #[arg(long)]
-        token_file: PathBuf,
-        /// The certificate authority that the client trusts for this host.
-        #[arg(long)]
-        ca_file: PathBuf,
+        /// A native HTTPS address for explicit bearer authentication.
+        #[arg(long, requires_all = ["token_file", "ca_file"])]
+        endpoint: Option<String>,
+        /// A private token file for explicit bearer authentication.
+        #[arg(long, requires_all = ["endpoint", "ca_file"])]
+        token_file: Option<PathBuf>,
+        /// A trusted authority file for explicit bearer authentication.
+        #[arg(long, requires_all = ["endpoint", "token_file"])]
+        ca_file: Option<PathBuf>,
     },
     /// Register an existing Cloudflare deployment.
     Cloudflare {
@@ -111,18 +112,65 @@ pub async fn register(
             token_file,
             ca_file,
         } => {
-            let token = load_token(&token_file, &limits).await?;
-            let ca_pem = read_ca_file(&ca_file, limits.max_error_message).await?;
             let files = host_files(&ctx)?;
-            let request = NativeHttpsRegistration {
-                name,
-                endpoint,
-                ca_pem,
-                token,
-            };
-            register_native_https_host(ctx, files, request, limits).await
+            match (endpoint, token_file, ca_file) {
+                (None, None, None) => {
+                    let invitation = read_enrollment_stdin(limits.max_error_message).await?;
+                    enroll_native_https_host(ctx, files, name, invitation.expose(), limits).await
+                }
+                (Some(endpoint), Some(token_file), Some(ca_file)) => {
+                    let token = load_token(&token_file, &limits).await?;
+                    let ca_pem = read_ca_file(&ca_file, limits.max_error_message).await?;
+                    let request = NativeHttpsRegistration {
+                        name,
+                        endpoint,
+                        ca_pem,
+                        token,
+                    };
+                    register_native_https_host(ctx, files, request, limits).await
+                }
+                _ => Err(NamedHostError::CredentialFailure),
+            }
         }
     }
+}
+
+#[cfg(feature = "native-lan")]
+async fn read_enrollment_stdin(
+    maximum_bytes: usize,
+) -> Result<crate::shared::Secret, NamedHostError> {
+    use std::io::{IsTerminal, Read};
+
+    let stdin = std::io::stdin();
+    if stdin.is_terminal() {
+        return Err(NamedHostError::InvalidEnrollmentInvitation);
+    }
+    let (send, receive) = futures::channel::oneshot::channel();
+    std::thread::Builder::new()
+        .name("ewe-sandbox-enrollment-stdin".to_string())
+        .spawn(move || {
+            let mut input = zeroize::Zeroizing::new(String::new());
+            let read = stdin
+                .lock()
+                .take((maximum_bytes as u64).saturating_add(1))
+                .read_to_string(&mut input);
+            let result = match read {
+                Ok(size) if size <= maximum_bytes => {
+                    let line = input.trim_end_matches(['\r', '\n']);
+                    if line.is_empty() || !line.bytes().all(|byte| byte.is_ascii_graphic()) {
+                        Err(NamedHostError::InvalidEnrollmentInvitation)
+                    } else {
+                        Ok(crate::shared::Secret::new(line))
+                    }
+                }
+                _ => Err(NamedHostError::InvalidEnrollmentInvitation),
+            };
+            let _ = send.send(result);
+        })
+        .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?;
+    receive
+        .await
+        .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?
 }
 
 async fn register_cloudflare(
@@ -304,6 +352,22 @@ impl HostTransport for NativeHostTransport {
                     url,
                     ca_pem,
                     credential,
+                    self.limits.clone(),
+                )
+                .await
+            }
+            #[cfg(feature = "native-lan")]
+            HostEndpoint::HttpsMtls {
+                url,
+                ca_pem,
+                client_cert_pem,
+            } => {
+                connect_native_mtls_host(
+                    self.ctx.clone(),
+                    url,
+                    ca_pem,
+                    client_cert_pem,
+                    credential.expose(),
                     self.limits.clone(),
                 )
                 .await

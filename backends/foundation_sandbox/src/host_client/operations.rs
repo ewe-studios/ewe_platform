@@ -32,6 +32,15 @@ pub enum HostEndpoint {
         /// The trusted certificate authority in PEM format.
         ca_pem: String,
     },
+    /// A native control plane with mutual certificate authentication.
+    HttpsMtls {
+        /// The verified service address.
+        url: String,
+        /// The trusted certificate authority in PEM format.
+        ca_pem: String,
+        /// The enrolled client certificate in PEM format.
+        client_cert_pem: String,
+    },
     /// A control plane reachable through a paired `WireGuard` device.
     WireGuard {
         /// The host name or address to resolve on each connection.

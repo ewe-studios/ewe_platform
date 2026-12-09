@@ -313,6 +313,7 @@ impl CertificateAuthority {
             names.first().map_or("localhost", String::as_str),
         );
         params.distinguished_name = name;
+        params.use_authority_key_identifier_extension = true;
         params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
         params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
         set_validity(&mut params, &self.ctx(), &self.config, lifetime)?;
@@ -355,6 +356,7 @@ impl CertificateAuthority {
         let mut name = DistinguishedName::new();
         name.push(DnType::CommonName, client_name);
         params.distinguished_name = name;
+        params.use_authority_key_identifier_extension = true;
         params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
         params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
         let not_after = set_validity(&mut params, &self.ctx(), &self.config, lifetime)?;

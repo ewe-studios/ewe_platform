@@ -56,6 +56,12 @@ pub(crate) mod https;
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub use https::{connect_native_https_host, register_native_https_host, NativeHttpsRegistration};
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+mod enrollment;
+
+#[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+pub use enrollment::{connect_native_mtls_host, enroll_native_https_host};
+
 /// A name for one host registration.
 #[derive(Clone, Debug, Display, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[display("{_0}")]
@@ -214,6 +220,12 @@ pub enum NamedHostError {
     /// A credential could not be read.
     #[display("the host credential could not be read")]
     CredentialFailure,
+    /// The enrollment invitation is malformed, expired, or untrusted.
+    #[display("the enrollment invitation is invalid or expired")]
+    InvalidEnrollmentInvitation,
+    /// The host rejected enrollment or returned an invalid response.
+    #[display("the host enrollment did not authenticate")]
+    EnrollmentRejected,
     /// A host transport operation failed.
     #[display("host transport failed: {reason}")]
     TransportFailure {

@@ -12,7 +12,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use foundation_connectrpc::{ConnectRpcServe, Router};
+use foundation_connectrpc::{ConnectRpcServe, Interceptor, Router};
 use foundation_context::Ctx;
 use foundation_http::native::serve::Serve;
 use foundation_http::native::server::{HttpServer, ServerConfig};
@@ -173,8 +173,14 @@ pub fn bind_control(
 #[cfg(feature = "native-lan")]
 pub struct TlsControl {
     acceptor: Arc<foundation_netio::native::ssl::SSLAcceptor>,
-    token: Secret,
+    access: TlsAccess,
     identity: crate::host_client::HostIdentity,
+}
+
+#[cfg(feature = "native-lan")]
+enum TlsAccess {
+    Bearer(Secret),
+    Managed(Arc<super::enrollment::EnrollmentServer>),
 }
 
 #[cfg(feature = "native-lan")]
@@ -204,8 +210,26 @@ impl TlsControl {
                 .map_err(|error| ServeError::Tls(error.to_string()))?;
         Ok(Self {
             acceptor: Arc::new(acceptor),
-            token,
+            access: TlsAccess::Bearer(token),
             identity,
+        })
+    }
+    /// Use a managed server identity and require enrolled clients on control routes.
+    ///
+    /// # Errors
+    /// Returns an error when the saved identity cannot configure TLS.
+    pub fn managed(
+        enrollment: Arc<super::enrollment::EnrollmentServer>,
+    ) -> Result<Self, ServeError> {
+        let config = enrollment
+            .tls_config()
+            .map_err(|error| ServeError::Tls(error.to_string()))?;
+        Ok(Self {
+            acceptor: Arc::new(foundation_netio::native::ssl::SSLAcceptor::with_config(
+                config,
+            )),
+            identity: enrollment.identity().clone(),
+            access: TlsAccess::Managed(enrollment),
         })
     }
 }
@@ -347,13 +371,7 @@ pub fn serve_bound(
 ) {
     #[cfg(feature = "native-lan")]
     if let Some((tls, listener)) = &bound.tls {
-        let app = control_app(
-            ctx,
-            control,
-            Some(tls.token.clone()),
-            Some(tls.identity.clone()),
-            limits,
-        );
+        let app = tls_app(ctx, control, tls, limits);
         let mut config = ServerConfig::defaults().with_tls(Arc::clone(&tls.acceptor));
         config.max_body_bytes = limits.max_message_bytes;
         let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
@@ -364,6 +382,7 @@ pub fn serve_bound(
     let host_identity = ctx
         .get::<crate::host_client::HostIdentity>()
         .map(|identity| identity.as_ref().clone());
+    let auth = auth.map(|token| bearer(token, limits));
     let app = control_app(ctx, control, auth, host_identity, limits);
     let mut config = ServerConfig::defaults();
     config.max_body_bytes = limits.max_message_bytes;
@@ -378,10 +397,45 @@ pub fn serve_bound(
     }
 }
 
+fn bearer(token: Secret, limits: &SandboxLimits) -> Arc<dyn Interceptor> {
+    Arc::new(super::rpc_auth::BearerAuth::new(
+        token,
+        limits.max_error_message,
+    ))
+}
+
+#[cfg(feature = "native-lan")]
+fn tls_app(
+    ctx: Ctx,
+    control: Arc<dyn SandboxProvider>,
+    tls: &TlsControl,
+    limits: &SandboxLimits,
+) -> HttpApp<Arc<dyn Serve>> {
+    use super::enrollment::{procedure as enrollment_procedure, register_sandbox_enrollment};
+    use foundation_auth::client_auth::MtlsAuth;
+    use foundation_connectrpc_auth::ClientAuthInterceptor;
+
+    let auth: Arc<dyn Interceptor> = match &tls.access {
+        TlsAccess::Bearer(token) => bearer(token.clone(), limits),
+        TlsAccess::Managed(server) => Arc::new(ClientAuthInterceptor::new(Arc::new(
+            MtlsAuth::new(Arc::clone(server.trust()), &ctx),
+        ))),
+    };
+    let mut app = control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits);
+    if let TlsAccess::Managed(server) = &tls.access {
+        let mut router = Router::new();
+        register_sandbox_enrollment(&mut router, Arc::clone(server));
+        let enroll: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
+        app.router
+            .add_route_any(enrollment_procedure::ENROLL, &enroll);
+    }
+    app
+}
+
 fn control_app(
     ctx: Ctx,
     control: Arc<dyn SandboxProvider>,
-    auth: Option<Secret>,
+    auth: Option<Arc<dyn Interceptor>>,
     host_identity: Option<crate::host_client::HostIdentity>,
     limits: &SandboxLimits,
 ) -> HttpApp<Arc<dyn Serve>> {
@@ -391,11 +445,8 @@ fn control_app(
             .with_guest_arch(crate::shared::spec::GuestArch::host()),
     );
     let mut router = Router::new();
-    if let Some(token) = auth {
-        router = router.with_global_interceptors(vec![Arc::new(super::rpc_auth::BearerAuth::new(
-            token,
-            limits.max_error_message,
-        ))]);
+    if let Some(auth) = auth {
+        router = router.with_global_interceptors(vec![auth]);
     }
     register_sandbox_service(&mut router, service);
     let serve: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));

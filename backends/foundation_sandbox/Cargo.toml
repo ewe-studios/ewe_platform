@@ -86,6 +86,7 @@ foundation_api_common = { workspace = true, optional = true }
 # `control` feature, and the slave server is part of `slave`.
 foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, features = ["netio-core"] }
 zeroize = { workspace = true, optional = true }
+foundation_connectrpc_auth = { workspace = true, optional = true }
 # The signal support of `agent_sandbox run` (feature 06) and the fd readiness of
 # the slave (feature 01). The `signal` feature is also the platform handle that
 # `agent_sandbox` parks on; `fd` is added by the `slave` feature.
@@ -179,7 +180,7 @@ cli = [
 # The public operator command with every supported native adapter.
 operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan"]
 # The native HTTPS listener and named-host transport.
-native-lan = ["control", "deployment-registry-files", "foundation_http/ssl", "foundation_netio/ssl", "dep:zeroize"]
+native-lan = ["control", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth", "dep:zeroize", "dep:url"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
 # and the `NetClient` seam of the shared container transport.
 cloudflare = ["control", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]

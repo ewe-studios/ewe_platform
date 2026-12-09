@@ -49,7 +49,7 @@ use crate::shared::control::{ExitReport, SandboxHandle, SandboxProvider, Sandbox
 use crate::shared::driver::CreateProgress;
 use crate::shared::error::SandboxError;
 use crate::shared::handles::{ExecEvents, ExecHandle};
-#[cfg(any(feature = "artifacts-remote", all(unix, feature = "images")))]
+#[cfg(any(feature = "artifacts-remote", all(unix, feature = "images"), all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::is_image_key;
@@ -97,6 +97,9 @@ pub enum SandboxCommand {
     Run(RunArgs),
     /// Serve the control plane on a Unix domain socket or TCP.
     Serve(ServeArgs),
+    /// Issue a one-use invitation for an operator device.
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    Invite(InviteArgs),
     /// Create one sandbox and print its identifier.
     Create(CreateArgs),
     /// Run one command in an existing sandbox.
@@ -377,12 +380,28 @@ pub struct ServeArgs {
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     #[arg(long, requires = "tls_cert")]
     pub tls_key: Option<PathBuf>,
+    /// The HTTPS origin of the managed listener. The default uses the listen address.
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    #[arg(long, requires = "listen", conflicts_with_all = ["tls_cert", "tls_key", "token_file"])]
+    pub endpoint: Option<String>,
     /// The driver order, as a comma list.
     #[arg(long = "driver-order")]
     pub driver_order: Option<String>,
     /// Register an existing slave. Repeat for multiple slaves.
     #[arg(long = "slave", value_name = "address=ADDRESS,token-file=PATH", value_parser = parse_slave_registration)]
     pub slaves: Vec<crate::native::connect::SlaveRegistration>,
+}
+
+/// The arguments for one enrollment invitation.
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[derive(Debug, Args)]
+pub struct InviteArgs {
+    /// The HTTPS origin of the managed listener.
+    #[arg(long)]
+    endpoint: String,
+    /// The lifetime of the invitation in seconds.
+    #[arg(long, default_value_t = 600)]
+    valid_for_seconds: u64,
 }
 
 /// `doctor`.
@@ -647,6 +666,8 @@ pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         },
         SandboxCommand::Run(args) => run_command(ctx, args, limits).await,
         SandboxCommand::Serve(args) => serve_command(ctx, args, limits).await,
+        #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+        SandboxCommand::Invite(args) => invite_command(ctx, args, limits).await,
         SandboxCommand::Create(args) => create_command(ctx, args, limits).await,
         SandboxCommand::Exec(args) => exec_command(ctx, args, limits).await,
         SandboxCommand::List(args) => list_command(ctx, args, limits).await,
@@ -935,10 +956,19 @@ async fn prepare_tls(
     listen: &ListenAddress,
     limits: &SandboxLimits,
 ) -> Result<Option<(std::net::SocketAddr, TlsControl)>, i32> {
-    let (cert, key) = match (args.tls_cert.as_deref(), args.tls_key.as_deref()) {
-        (None, None) => return Ok(None),
-        (Some(cert), Some(key)) => (cert, key),
-        _ => return Err(usage("TLS needs both --tls-cert and --tls-key")),
+    if args.tls_cert.is_none() && args.tls_key.is_none() {
+        return match listen {
+            ListenAddress::Tcp { addr } if args.token_file.is_none() => {
+                prepare_managed_tls(ctx, *addr, args.endpoint.as_deref(), limits)
+                    .await
+                    .map(Some)
+            }
+            _ if args.endpoint.is_some() => Err(usage("--endpoint needs a managed TCP listener")),
+            _ => Ok(None),
+        };
+    }
+    let (Some(cert), Some(key)) = (args.tls_cert.as_deref(), args.tls_key.as_deref()) else {
+        return Err(usage("TLS needs both --tls-cert and --tls-key"));
     };
     let ListenAddress::Tcp { addr } = listen else {
         return Err(usage("TLS needs an explicit tcp: listen address"));
@@ -960,6 +990,73 @@ async fn prepare_tls(
     let config = TlsControl::from_pem(certificates, private_key, token, identity)
         .map_err(|error| usage(&error.to_string()))?;
     Ok(Some((*addr, config)))
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+async fn prepare_managed_tls(
+    ctx: &Ctx,
+    addr: std::net::SocketAddr,
+    endpoint: Option<&str>,
+    limits: &SandboxLimits,
+) -> Result<(std::net::SocketAddr, TlsControl), i32> {
+    if addr.ip().is_unspecified() || addr.port() == 0 {
+        return Err(usage(
+            "managed TLS needs a specific listen address and port",
+        ));
+    }
+    let default_endpoint = format!("https://{addr}");
+    let server = enrollment_server(ctx, endpoint.unwrap_or(&default_endpoint), limits).await?;
+    let tls = TlsControl::managed(Arc::new(server)).map_err(|error| usage(&error.to_string()))?;
+    Ok((addr, tls))
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+async fn enrollment_server(
+    ctx: &Ctx,
+    endpoint: &str,
+    limits: &SandboxLimits,
+) -> Result<crate::native::enrollment::EnrollmentServer, i32> {
+    let host = SandboxHost::from_ctx(ctx).map_err(|error| failure(&error))?;
+    let config = crate::native::enrollment::EnrollmentConfig {
+        limits: limits.clone(),
+        ..Default::default()
+    };
+    crate::native::enrollment::EnrollmentServer::open(
+        ctx.clone(),
+        &host.config.state_dir,
+        endpoint,
+        config,
+    )
+    .await
+    .map_err(|error| usage(&error.to_string()))
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+async fn invite_command(ctx: Ctx, args: InviteArgs, limits: SandboxLimits) -> i32 {
+    let host = match SandboxHost::from_ctx(&ctx) {
+        Ok(host) => host,
+        Err(error) => return failure(&error),
+    };
+    let config = crate::native::enrollment::EnrollmentConfig {
+        limits,
+        ..Default::default()
+    };
+    let validity = foundation_compact::Duration::from_secs(args.valid_for_seconds);
+    match crate::native::enrollment::EnrollmentServer::issue_invite_from_state(
+        ctx,
+        &host.config.state_dir,
+        &args.endpoint,
+        config,
+        validity,
+    )
+    .await
+    {
+        Ok(secret) => {
+            println!("{}", secret.encode().as_str());
+            0
+        }
+        Err(error) => usage(&error.to_string()),
+    }
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]

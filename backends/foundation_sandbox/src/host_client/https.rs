@@ -30,6 +30,40 @@ pub(crate) async fn connect_https_host(
     token: Secret,
     limits: SandboxLimits,
 ) -> Result<HostSession, NamedHostError> {
+    let value = token.expose();
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return Err(NamedHostError::CredentialFailure);
+    }
+    connect_https(ctx, http, endpoint, Some(token), limits).await
+}
+
+pub(super) async fn connect_https(
+    ctx: Ctx,
+    http: DynNetClient,
+    endpoint: &str,
+    token: Option<Secret>,
+    limits: SandboxLimits,
+) -> Result<HostSession, NamedHostError> {
+    verify_https_endpoint(endpoint)?;
+    let client =
+        SandboxRpcClient::with_authority(ctx, Arc::new(H1Transport::new(http)), limits, endpoint);
+    let client = match token {
+        Some(token) => client.with_token(token),
+        None => client,
+    };
+    let probe = client.probe_info().await?;
+    let identity = probe
+        .host_identity
+        .clone()
+        .ok_or(NamedHostError::HostIdentityMissing)?;
+    Ok(HostSession {
+        identity,
+        probe,
+        provider: Arc::new(client),
+    })
+}
+
+pub(super) fn verify_https_endpoint(endpoint: &str) -> Result<(), NamedHostError> {
     let invalid_endpoint = || NamedHostError::TransportFailure {
         reason: "the control plane needs an HTTPS address without embedded credentials".to_string(),
     };
@@ -44,23 +78,7 @@ pub(crate) async fn connect_https_host(
     {
         return Err(invalid_endpoint());
     }
-    let value = token.expose();
-    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_graphic()) {
-        return Err(NamedHostError::CredentialFailure);
-    }
-    let client =
-        SandboxRpcClient::with_authority(ctx, Arc::new(H1Transport::new(http)), limits, endpoint)
-            .with_token(token);
-    let probe = client.probe_info().await?;
-    let identity = probe
-        .host_identity
-        .clone()
-        .ok_or(NamedHostError::HostIdentityMissing)?;
-    Ok(HostSession {
-        identity,
-        probe,
-        provider: Arc::new(client),
-    })
+    Ok(())
 }
 
 /// Input for a native control-plane registration.
@@ -95,17 +113,28 @@ pub async fn connect_native_https_host(
         return Err(invalid_ca());
     }
     let connector = SSLConnector::from_ca_pem(ca_pem.as_bytes()).map_err(|_| invalid_ca())?;
-    let http = HttpClientBuilder::new()
+    connect_https_host(
+        ctx,
+        native_http(connector, &limits),
+        endpoint,
+        token,
+        limits,
+    )
+    .await
+}
+
+#[cfg(feature = "native-lan")]
+pub(super) fn native_http(connector: SSLConnector, limits: &SandboxLimits) -> DynNetClient {
+    HttpClientBuilder::new()
         .with_tls_connector(connector)
         .expect_continue(false)
         .max_redirects(0)
         .read_timeout(limits.rpc_timeout)
-        .build();
-    connect_https_host(ctx, http, endpoint, token, limits).await
+        .build()
 }
 
 #[cfg(feature = "native-lan")]
-fn certificate_blocks_only(pem: &str) -> bool {
+pub(super) fn certificate_blocks_only(pem: &str) -> bool {
     const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
     const END: &str = "-----END CERTIFICATE-----";
     let pem = pem.trim();
@@ -146,15 +175,8 @@ where
         ca_pem,
         token,
     } = request;
-    if name.is_local() {
-        return Err(NamedHostError::ReservedName);
-    }
     let registry = FileHostRegistry::new(&ctx, files.clone());
-    match registry.host(&name).await {
-        Ok(_) => return Err(NamedHostError::HostConflict { name }),
-        Err(NamedHostError::UnknownHost { .. }) => {}
-        Err(error) => return Err(error),
-    }
+    require_new_host(&registry, &name).await?;
     let session = connect_native_https_host(
         ctx.clone(),
         &endpoint,
@@ -163,15 +185,51 @@ where
         limits.clone(),
     )
     .await?;
-    let credentials = FileHostCredentials::new(files, &limits);
-    let credential = credentials.store(&ctx, &token).await?;
+    save_host(
+        &ctx,
+        registry,
+        FileHostCredentials::new(files, &limits),
+        name,
+        HostEndpoint::Https {
+            url: endpoint,
+            ca_pem,
+        },
+        session,
+        &token,
+    )
+    .await
+}
+
+#[cfg(feature = "native-lan")]
+pub(super) async fn require_new_host(
+    registry: &impl HostRegistry,
+    name: &HostName,
+) -> Result<(), NamedHostError> {
+    if name.is_local() {
+        return Err(NamedHostError::ReservedName);
+    }
+    match registry.host(name).await {
+        Ok(_) => Err(NamedHostError::HostConflict { name: name.clone() }),
+        Err(NamedHostError::UnknownHost { .. }) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(feature = "native-lan")]
+pub(super) async fn save_host<F: AsyncVfsFileSystem>(
+    ctx: &Ctx,
+    registry: impl HostRegistry,
+    credentials: FileHostCredentials<F>,
+    name: HostName,
+    endpoint: HostEndpoint,
+    session: HostSession,
+    secret: &Secret,
+) -> Result<RegisteredHost, NamedHostError> {
+    let credential = credentials.store(ctx, secret).await?;
     let record = RegisteredHost {
         registration: HostRegistration {
             name,
-            endpoint: HostEndpoint::Https {
-                url: endpoint,
-                ca_pem,
-            },
+            endpoint,
             credential,
         },
         identity: session.identity,

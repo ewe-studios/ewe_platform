@@ -76,6 +76,10 @@ pub mod connect;
 #[cfg(feature = "control")]
 pub mod serve;
 
+/// Managed identity and client enrollment for native HTTPS.
+#[cfg(feature = "native-lan")]
+pub mod enrollment;
+
 /// The slave: the engine that serves `SlaveService` in the guest. It is a Linux
 /// program: process control, signals and the PID 1 duties have no meaning on
 /// another target.

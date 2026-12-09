@@ -59,6 +59,63 @@ fn ca_issues_certificate() {
 }
 
 #[test]
+fn issued_leaf_authority_key_identifiers_match_issuer() {
+    use x509_parser::extensions::ParsedExtension;
+
+    let (ctx, _) = ctx_at(NOW);
+    let config = CaConfig::default().with_key_algorithm(KeyAlgorithm::Ed25519);
+    let (ca, _) = CertificateAuthority::generate(&config, &ctx).expect("CA");
+    let (_, issuer) =
+        x509_parser::parse_x509_certificate(ca.ca_cert_der().as_ref()).expect("parse CA");
+    let subject_key_id = issuer
+        .extensions()
+        .iter()
+        .find_map(|extension| match extension.parsed_extension() {
+            ParsedExtension::SubjectKeyIdentifier(id) => Some(id.0),
+            _ => None,
+        })
+        .expect("the CA identifies its public key");
+
+    let server_key = CaKey::generate(KeyAlgorithm::Ed25519, &ctx).expect("server key");
+    let lifetime = Duration::from_hours(1);
+    let server = ca
+        .issue_server_identity(&server_key, &["127.0.0.1".to_string()], lifetime)
+        .expect("issue server");
+    let client_key = CaKey::generate(KeyAlgorithm::Ed25519, &ctx).expect("client key");
+    let csr = client_key.csr_pem("laptop").expect("CSR");
+    let client = ca
+        .sign_client_csr(&csr, "laptop", lifetime)
+        .expect("issue client");
+    let renewed = ca.renew(&csr, "laptop", lifetime).expect("renew client");
+
+    let client_der = pem_to_der(&client.cert_pem);
+    let renewed_der = pem_to_der(&renewed.cert_pem);
+    for (role, der) in [
+        ("server", server.cert_der().as_ref()),
+        ("client", client_der.as_slice()),
+        ("renewed client", renewed_der.as_slice()),
+    ] {
+        let (_, leaf) = x509_parser::parse_x509_certificate(der).expect("parse leaf");
+        leaf.verify_signature(Some(issuer.public_key()))
+            .expect("the leaf chains to the CA");
+        let authority_key_id =
+            leaf.extensions()
+                .iter()
+                .find_map(|extension| match extension.parsed_extension() {
+                    ParsedExtension::AuthorityKeyIdentifier(id) => {
+                        id.key_identifier.as_ref().map(|id| id.0)
+                    }
+                    _ => None,
+                });
+        assert_eq!(
+            authority_key_id,
+            Some(subject_key_id),
+            "{role} certificate must identify the issuer's public key"
+        );
+    }
+}
+
+#[test]
 fn csr_wrong_signature_refused() {
     let (ctx, _clock) = ctx_at(NOW);
     let (ca, _pem) = CertificateAuthority::generate(&CaConfig::new("test CA"), &ctx).expect("CA");

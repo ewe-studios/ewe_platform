@@ -370,6 +370,39 @@ user if the service must run after logout.
 
 ### Register a native HTTPS host on the local network
 
+#### Enroll with one invitation
+
+The native network listener defaults to mutual Transport Layer Security (mTLS).
+The host creates its keys on first use. The client creates its own private key during enrollment.
+
+On the execution host, start the service with a stable state directory.
+
+```bash
+export EWE_SANDBOX_STATE_DIR="$HOME/.local/state/ewe-sandbox"
+ewe_sandbox serve --listen tcp:192.168.50.24:7070 --driver-order docker
+```
+
+On the Mac, use an authenticated administrative connection to receive the signed invitation.
+Replace `linux-host` with the Secure Shell (SSH) destination for your execution host.
+Use the same host account and state directory as the service.
+
+```bash
+ssh linux-host 'EWE_SANDBOX_STATE_DIR="$HOME/.local/state/ewe-sandbox" ewe_sandbox invite --endpoint https://192.168.50.24:7070 --valid-for-seconds 600' |
+  ewe_sandbox hosts add https linux-host
+```
+
+The client reads the invitation from standard input.
+It checks the server identity and saves the credentials for future commands.
+The invitation expires after ten minutes and permits one enrollment.
+
+```bash
+ewe_sandbox create --host linux-host --name lan-demo --driver docker --image alpine:3.22
+ewe_sandbox exec --host linux-host --name lan-demo -- /bin/hostname
+ewe_sandbox stop --host linux-host --name lan-demo --require-clean
+```
+
+#### Supply a server certificate and bearer token
+
 Use an operator build that includes native local area network (LAN) support.
 The host listens on its LAN address. Transport Layer Security (TLS) verifies
 the host certificate and protects the bearer credential.

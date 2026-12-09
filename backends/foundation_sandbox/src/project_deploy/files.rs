@@ -150,11 +150,35 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         &self,
         path: String,
     ) -> Result<Option<T>, RegistryError> {
+        self.read_record(path, false).await
+    }
+
+    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    pub(crate) async fn read_private_file<T: DeserializeOwned>(
+        &self,
+        path: String,
+    ) -> Result<Option<T>, RegistryError> {
+        self.read_record(path, true).await
+    }
+
+    async fn read_record<T: DeserializeOwned>(
+        &self,
+        path: String,
+        private: bool,
+    ) -> Result<Option<T>, RegistryError> {
         let file = match self.files.open_async(path, OpenMode::Read).await {
             Ok(file) => file,
             Err(error) if missing(error.current_context()) => return Ok(None),
             Err(_) => return Err(RegistryError::Storage),
         };
+        if private {
+            let metadata = file.metadata_async().await.map_err(|_| RegistryError::Storage)?;
+            if metadata.file_type != VfsFileType::Regular
+                || cfg!(unix) && metadata.permissions & 0o077 != 0
+            {
+                return Err(RegistryError::Storage);
+            }
+        }
         let size = file
             .size_async()
             .await
@@ -182,6 +206,26 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         name: &str,
         record: &T,
     ) -> Result<(), RegistryError> {
+        self.write_record(directory, name, record, 0o644).await
+    }
+
+    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    pub(crate) async fn write_private_file<T: Serialize + Sync>(
+        &self,
+        directory: &str,
+        name: &str,
+        record: &T,
+    ) -> Result<(), RegistryError> {
+        self.write_record(directory, name, record, 0o600).await
+    }
+
+    async fn write_record<T: Serialize + Sync>(
+        &self,
+        directory: &str,
+        name: &str,
+        record: &T,
+        mode: u32,
+    ) -> Result<(), RegistryError> {
         let bytes = toml::to_string_pretty(record)
             .map_err(|_| RegistryError::Storage)?
             .into_bytes();
@@ -191,7 +235,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         let temp = format!("{directory}/.{}-{name}.tmp", SandboxId::generate(&self.ctx));
         let file = self
             .files
-            .create_async(temp.clone(), 0o644)
+            .create_async(temp.clone(), mode)
             .await
             .map_err(|_| RegistryError::Storage)?;
         let written = self

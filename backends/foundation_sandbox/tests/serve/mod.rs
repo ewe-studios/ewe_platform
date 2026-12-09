@@ -557,3 +557,6 @@ fn https_authenticates_and_returns_identity() {
         assert!(wrong.is_err(), "the listener rejects the wrong token");
     });
 }
+
+#[cfg(feature = "native-lan")]
+mod enrollment;

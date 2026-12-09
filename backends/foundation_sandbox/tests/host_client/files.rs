@@ -101,6 +101,60 @@ fn invalid_https_trust_records_no_host_or_credential() {
     });
 }
 
+#[cfg(feature = "native-lan")]
+#[test]
+fn invalid_enrollment_saves_no_registration_or_key() {
+    use std::time::Duration;
+
+    use foundation_auth::secret::{SecretDomain, SecretIssuer, SecretRequest, SigningKey};
+    use foundation_sandbox::host_client::{enroll_native_https_host, NamedHostError};
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        ctx.store(foundation_core::env::system(&ctx).expect("construct the host effects"));
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open the test registry directory");
+        let issuer = SecretIssuer::new(
+            SecretDomain("ewe.sandbox.enroll"),
+            SigningKey::generate_ed25519(&ctx, None).expect("make an issuer"),
+            ctx.clone(),
+            Duration::from_secs(60),
+        );
+        let mut request = SecretRequest::enroll(Duration::from_secs(30))
+            .with_max_uses(1)
+            .with_subject(format!("{}.{}", "1".repeat(64), "2".repeat(64)));
+        request.audience = Some("https://127.0.0.1:1".to_string());
+        let valid = issuer.issue(&request).expect("sign the fixture").encode();
+        let mut altered = valid.to_string();
+        let offset = altered.len() / 2;
+        let replacement = if altered.as_bytes()[offset] == b'a' {
+            "b"
+        } else {
+            "a"
+        };
+        altered.replace_range(offset..offset + 1, replacement);
+        let expired = issuer
+            .issue(&request.with_not_before(1))
+            .expect("sign the expired fixture")
+            .encode();
+
+        for invitation in [altered.as_str(), expired.as_str()] {
+            let error = enroll_native_https_host(
+                ctx.clone(),
+                files.clone(),
+                "dark-tower".parse().expect("valid host name"),
+                invitation,
+                SandboxLimits::default(),
+            )
+            .await
+            .expect_err("refuse the invitation before dialing");
+            assert!(matches!(error, NamedHostError::InvalidEnrollmentInvitation));
+        }
+        assert!(!directory.0.join("sandbox-hosts/registry.toml").exists());
+        assert!(!directory.0.join("sandbox-host-credentials").exists());
+    });
+}
+
 // WHY: A local service keeps its identity across process restarts.
 // WHAT: A separate context reads the fingerprint stored by the first process.
 #[test]

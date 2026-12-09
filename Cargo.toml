@@ -78,6 +78,7 @@ foundation_netio = { path = "backends/foundation_netio", version = "0.0.20", def
 foundation_core = { path = "backends/foundation_core", version = "0.0.27" }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.20", default-features = false }
+foundation_connectrpc_auth = { path = "backends/foundation_connectrpc_auth", version = "0.0.2", default-features = false }
 foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.7" }
 foundation_context = { path = "backends/foundation_context", version = "0.0.5" }
 # Pure core infrastructure primitives shared by more than one crate (spec 92

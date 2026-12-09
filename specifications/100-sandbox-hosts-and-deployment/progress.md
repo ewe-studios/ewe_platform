@@ -159,3 +159,11 @@ The Dark Tower service stays enabled, active, and available over the local netwo
 
 Strict Clippy still reports existing operator profile warnings.
 [Operator profile lints](https://github.com/ewe-studios/ewe_platform/issues/1703)
+
+## Managed enrollment on the native network listener
+
+A Dark Tower candidate issues a signed invitation while it serves traffic.
+A fresh Linux client enrolls and reopens its saved identity through mutual Transport Layer Security (mTLS).
+It creates a Docker sandbox, receives the expected guest output, and confirms removal.
+The existing service still accepts the explicit server certificate and bearer token.
+The separate Mac enrollment run and the tunnel route checks remain open.

@@ -113,3 +113,17 @@ It refuses certificate files that include other private data.
 The client uses the selected certificate authority without the default root set.
 It disables redirects so the credential stays with the selected endpoint.
 The service keeps its identity in a stable file outside the build and runtime directories.
+
+## Issue invitations while the control plane runs
+
+The invitation command needs the persisted signing identity.
+Opening the running server's trust database in the issuing process caused an access error.
+The issuer now reads the identity while the server retains its database connection.
+The Linux check issues an invitation while the listener runs and verifies enrollment with a fresh client.
+
+Strict OpenSSL verification rejects the original generated leaf certificate because it lacks the issuer key identifier.
+The same root passes strict self-signature verification. [Certificate issue](https://github.com/ewe-studios/ewe_platform/issues/1705)
+
+An overlong Docker socket path also caused a guest startup timeout.
+The same client and listener complete the Docker lifecycle with a short state path.
+[Docker path issue](https://github.com/ewe-studios/ewe_platform/issues/1706)
