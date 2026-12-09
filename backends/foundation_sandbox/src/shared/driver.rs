@@ -1,5 +1,6 @@
 //! The driver interface: what a driver can do on this host.
 
+use std::cmp::Ordering;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -86,13 +87,35 @@ pub enum CreateProgress {
 }
 
 /// An artifact prepared before a guest starts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CreateArtifact {
     /// The Linux kernel.
     Kernel,
     /// The guest root file system.
     RootFileSystem,
+}
+
+impl CreateArtifact {
+    /// The order in which the sandbox manager prepares the artifacts.
+    const fn preparation_rank(self) -> u8 {
+        match self {
+            Self::RootFileSystem => 0,
+            Self::Kernel => 1,
+        }
+    }
+}
+
+impl Ord for CreateArtifact {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.preparation_rank().cmp(&other.preparation_rank())
+    }
+}
+
+impl PartialOrd for CreateArtifact {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 /// A stage of create artifact preparation.

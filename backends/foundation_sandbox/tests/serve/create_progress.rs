@@ -40,6 +40,39 @@ enum Work {
     Deadline,
 }
 
+impl PreparationDriver {
+    async fn report_download(
+        &self,
+        ctx: Ctx,
+        progress: &mut futures::channel::mpsc::Sender<CreateProgress>,
+        artifact: CreateArtifact,
+    ) {
+        let timer = ctx.timer();
+        let clock = ctx.clock();
+        for part in 0..8 {
+            if part == 0 || !matches!(self.work, Work::Silent) {
+                progress
+                    .send(CreateProgress::Artifact {
+                        artifact,
+                        stage: CreateArtifactStage::Downloading,
+                        done: if matches!(self.work, Work::Repeated) {
+                            1
+                        } else {
+                            part + 1
+                        },
+                        total: Some(8),
+                    })
+                    .await
+                    .expect("send progress before cancellation");
+            }
+            timer
+                .sleep_until(ctx.clone(), clock.now() + Duration::from_millis(85))
+                .await;
+        }
+        self.done.store(true, Ordering::SeqCst);
+    }
+}
+
 impl SandboxDriver for PreparationDriver {
     fn id(&self) -> DriverId {
         self.inner.id()
@@ -55,29 +88,8 @@ impl SandboxDriver for PreparationDriver {
         progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
     ) -> BoxFuture<'a, SandboxResult<RootFs>> {
         Box::pin(async move {
-            let timer = ctx.timer();
-            let clock = ctx.clock();
-            for part in 0..8 {
-                if part == 0 || !matches!(self.work, Work::Silent) {
-                    progress
-                        .send(CreateProgress::Artifact {
-                            artifact: CreateArtifact::Kernel,
-                            stage: CreateArtifactStage::Downloading,
-                            done: if matches!(self.work, Work::Repeated) {
-                                1
-                            } else {
-                                part + 1
-                            },
-                            total: Some(8),
-                        })
-                        .await
-                        .expect("send progress before cancellation");
-                }
-                timer
-                    .sleep_until(ctx.clone(), clock.now() + Duration::from_millis(85))
-                    .await;
-            }
-            self.done.store(true, Ordering::SeqCst);
+            self.report_download(ctx, progress, CreateArtifact::RootFileSystem)
+                .await;
             Ok(spec().rootfs)
         })
     }
@@ -90,9 +102,9 @@ impl SandboxDriver for PreparationDriver {
         progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
     ) -> BoxFuture<'a, SandboxResult<()>> {
         Box::pin(async move {
-            self.default_root_with_progress(ctx, progress)
-                .await
-                .map(drop)
+            self.report_download(ctx, progress, CreateArtifact::Kernel)
+                .await;
+            Ok(())
         })
     }
 
@@ -130,6 +142,23 @@ fn create_progress_resets_work_idle_but_duplicates_and_heartbeats_do_not() {
     });
 }
 
+fn create_limits(work: Work) -> SandboxLimits {
+    let heartbeat = if matches!(work, Work::Silent) {
+        Duration::from_secs(5)
+    } else {
+        Duration::from_millis(65)
+    };
+    let mut limits = SandboxLimits::default()
+        .with_rpc_timeout(Duration::from_millis(300))
+        .with_create_heartbeat_interval(heartbeat)
+        .with_create_idle_timeout(Duration::from_millis(440))
+        .with_create_silence_timeout(Duration::from_millis(350));
+    if matches!(work, Work::Deadline) {
+        limits = limits.with_create_timeout(Duration::from_millis(330));
+    }
+    limits
+}
+
 fn check_create(work: Work) {
     let ctx = super::ctx(1730);
     let slave = Arc::new(ScriptedSlave::new());
@@ -157,19 +186,7 @@ fn check_create(work: Work) {
         &ServeConfig::default(),
     )
     .expect("bind test socket");
-    let heartbeat = if matches!(work, Work::Silent) {
-        Duration::from_secs(5)
-    } else {
-        Duration::from_millis(65)
-    };
-    let mut limits = SandboxLimits::default()
-        .with_rpc_timeout(Duration::from_millis(300))
-        .with_create_heartbeat_interval(heartbeat)
-        .with_create_idle_timeout(Duration::from_millis(440))
-        .with_create_silence_timeout(Duration::from_millis(350));
-    if matches!(work, Work::Deadline) {
-        limits = limits.with_create_timeout(Duration::from_millis(330));
-    }
+    let limits = create_limits(work);
     let server_limits = limits.clone();
     let server_ctx = ctx.clone();
     let server =
@@ -179,14 +196,25 @@ fn check_create(work: Work) {
     let mut request = spec().with_name("create-progress-proof".parse().expect("name"));
     request.rootfs = RootFs::HostDefault;
     let first_during_preparation = Arc::new(AtomicBool::new(false));
-    let progress_seen = Arc::clone(&first_during_preparation);
-    let result = crate::pool::block_on(client.create_with_progress(request).finish(move |event| {
-        if matches!(event, CreateProgress::Artifact { done: 1, .. })
-            && !finished.load(Ordering::SeqCst)
-        {
-            progress_seen.store(true, Ordering::SeqCst);
-        }
-    }));
+    let kernel_progress_seen = Arc::new(AtomicBool::new(false));
+    let root_seen = Arc::clone(&first_during_preparation);
+    let kernel_seen = Arc::clone(&kernel_progress_seen);
+    let result =
+        crate::pool::block_on(client.create_with_progress(request).finish(
+            move |event| match event {
+                CreateProgress::Artifact {
+                    artifact: CreateArtifact::RootFileSystem,
+                    done: 1,
+                    ..
+                } if !finished.load(Ordering::SeqCst) => root_seen.store(true, Ordering::SeqCst),
+                CreateProgress::Artifact {
+                    artifact: CreateArtifact::Kernel,
+                    done: 1,
+                    ..
+                } => kernel_seen.store(true, Ordering::SeqCst),
+                _ => {}
+            },
+        ));
     if let Ok(sandbox) = &result {
         crate::pool::block_on(sandbox.stop()).expect("stop only this sandbox");
     }
@@ -199,6 +227,12 @@ fn check_create(work: Work) {
     match work {
         Work::Advancing => {
             result.expect("longer advancing create succeeds");
+            if cfg!(feature = "workload-delivery") {
+                assert!(
+                    kernel_progress_seen.load(Ordering::SeqCst),
+                    "observe the kernel download start after root preparation"
+                );
+            }
         }
         Work::Repeated | Work::Silent => {
             let error = result.err().expect("the create stalls");

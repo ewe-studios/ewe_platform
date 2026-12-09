@@ -2738,3 +2738,11 @@ Only a completed library probe can report that the block feature is absent.
 A scope filter retained the obsolete deadline when it removed unrelated formatting.
 Rebuild the staged tree and compare exact source bytes to catch that difference.
 [Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)
+
+### Create tracks root and kernel work in preparation order
+
+The host prepares the root file system before the kernel.
+Derived ordering treated kernel events that followed root events as regressions.
+The client discarded those events and could report that the download stalled.
+The progress order now follows the host operations and keeps the same serialized names.
+The fixture emits a separate byte sequence for each artifact. [Issue #1776](https://github.com/ewe-studios/ewe_platform/issues/1776)

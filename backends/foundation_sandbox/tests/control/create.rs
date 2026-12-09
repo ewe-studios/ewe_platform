@@ -746,3 +746,62 @@ fn restricted_manager_rejects_other_drivers_and_uses_the_allowed_default() {
     assert_eq!(firecracker.launch_calls(), 0);
     assert_eq!(docker.launch_calls(), 1);
 }
+
+#[test]
+fn create_progress_orders_root_before_kernel() {
+    use foundation_sandbox::shared::driver::{CreateArtifact, CreateArtifactStage, CreatePhase};
+
+    let work = |artifact, stage, done| {
+        CreateProgress::Artifact {
+            artifact,
+            stage,
+            done,
+            total: Some(100),
+        }
+        .advancement()
+        .expect("artifact events carry progress")
+    };
+    let root_ready = work(
+        CreateArtifact::RootFileSystem,
+        CreateArtifactStage::Ready,
+        100,
+    );
+    let kernel_fetch = work(CreateArtifact::Kernel, CreateArtifactStage::Fetching, 0);
+    let kernel_bytes = |done| {
+        work(
+            CreateArtifact::Kernel,
+            CreateArtifactStage::Downloading,
+            done,
+        )
+    };
+    assert!(root_ready < kernel_fetch);
+    assert!(kernel_fetch < kernel_bytes(1));
+    assert!(kernel_bytes(1) < kernel_bytes(2));
+    let duplicate = CreateProgress::Artifact {
+        artifact: CreateArtifact::Kernel,
+        stage: CreateArtifactStage::Downloading,
+        done: 2,
+        total: None,
+    };
+    assert_eq!(duplicate.advancement(), Some(kernel_bytes(2)));
+    assert!(root_ready < kernel_bytes(2));
+    assert_eq!(
+        serde_json::to_value(CreateArtifact::Kernel).expect("serialize kernel"),
+        "kernel"
+    );
+    assert_eq!(
+        serde_json::to_value(CreateArtifact::RootFileSystem).expect("serialize root file system"),
+        "root_file_system"
+    );
+    assert_eq!(
+        CreateProgress::Heartbeat {
+            phase: CreatePhase::Artifact {
+                artifact: CreateArtifact::Kernel,
+                stage: CreateArtifactStage::Downloading,
+            },
+            elapsed_ms: 100,
+        }
+        .advancement(),
+        None,
+    );
+}

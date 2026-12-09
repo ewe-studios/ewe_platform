@@ -1629,3 +1629,12 @@ The focused checks also distinguish a timeout from a successful probe with no bl
 The check uses no virtual machine. The repaired Apple Silicon image build remains under verification.
 The exact branch check found an unused old deadline declaration. The correction removes it.
 [Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)
+
+### Create progress across two downloads
+
+- The native socket test receives root progress before preparation finishes.
+  The same Create receives new kernel bytes and completes.
+- The tests retain checks for duplicate bytes, heartbeat silence, and an explicit deadline.
+- The ordering test checks phase regressions and the names used in serialized events.
+- All 22 native serve tests pass on Linux.
+  Strict native all-target and WebAssembly library lint pass.

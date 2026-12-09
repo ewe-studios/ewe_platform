@@ -274,16 +274,10 @@ fn tcp_needs_token() {
         };
         let client = connect();
         let error = crate::pool::block_on(client.list()).expect_err("no token must fail");
-        assert!(matches!(
-            error.current_context(),
-            SandboxError::Unauthorized
-        ));
+        assert_eq!(error.current_context(), &SandboxError::Unauthorized);
         let wrong = client.with_token(Secret::new("wrong-token"));
         let error = crate::pool::block_on(wrong.list()).expect_err("a wrong token must fail");
-        assert!(matches!(
-            error.current_context(),
-            SandboxError::Unauthorized
-        ));
+        assert_eq!(error.current_context(), &SandboxError::Unauthorized);
 
         #[cfg(feature = "workload-delivery")]
         {
@@ -297,10 +291,7 @@ fn tcp_needs_token() {
             };
             let error = crate::pool::block_on(wrong.workload_preflight(requirements))
                 .expect_err("preflight requires control-plane authentication");
-            assert!(matches!(
-                error.current_context(),
-                SandboxError::Unauthorized
-            ));
+            assert_eq!(error.current_context(), &SandboxError::Unauthorized);
             let id = "aaaaaaaaaaaa".parse().expect("sandbox id");
             let request = foundation_sandbox::shared::container::PortRequest {
                 method: "GET".to_string(),
@@ -311,14 +302,11 @@ fn tcp_needs_token() {
             let Err(error) = crate::pool::block_on(wrong.workload_fetch(id, request)) else {
                 panic!("workload fetch requires control-plane authentication");
             };
-            assert!(matches!(
-                error.current_context(),
-                SandboxError::Unauthorized
-            ));
+            assert_eq!(error.current_context(), &SandboxError::Unauthorized);
             let error =
                 crate::pool::block_on(wrong.workload_upload(Box::pin(futures::stream::empty())))
                     .expect_err("upload requires control-plane authentication");
-            assert!(matches!(error.current_context(), SandboxError::Unauthorized));
+            assert_eq!(error.current_context(), &SandboxError::Unauthorized);
             let error = crate::pool::block_on(wrong.list())
                 .expect_err("List still requires authentication after a rejected upload");
             assert!(
@@ -330,7 +318,7 @@ fn tcp_needs_token() {
                 wrong.workload_stage(Box::pin(futures::stream::empty()), None),
             )
             .expect_err("staging requires control-plane authentication");
-            assert!(matches!(error.current_context(), SandboxError::Unauthorized));
+            assert_eq!(error.current_context(), &SandboxError::Unauthorized);
             let error = crate::pool::block_on(wrong.list())
                 .expect_err("List still requires authentication after a rejected stage");
             assert!(
