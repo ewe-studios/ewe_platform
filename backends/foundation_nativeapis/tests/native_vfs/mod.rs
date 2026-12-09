@@ -257,14 +257,25 @@ async fn native_read_file_prefix_stops_at_the_bound() {
 }
 
 #[cfg(unix)]
-#[valtron_test]
-async fn native_file_stream_preserves_non_text_path_bytes() {
-    use std::io::Read as _;
+fn native_fixture_name(prefix: &str) -> std::ffi::OsString {
     use std::os::unix::ffi::OsStringExt as _;
+
+    if cfg!(target_os = "macos") {
+        // Apple File System (APFS) rejects invalid UTF-8 file names.
+        std::ffi::OsString::from(format!("{prefix}雪"))
+    } else {
+        std::ffi::OsString::from_vec(prefix.bytes().chain([0xff]).collect())
+    }
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn native_file_stream_preserves_platform_path_bytes() {
+    use std::io::Read as _;
 
     let tmp = TempDir::new("native_file_stream");
     let files = NativeFs::for_host(tmp.path()).unwrap();
-    let name = std::ffi::OsString::from_vec(vec![b'a', 0xff]);
+    let name = native_fixture_name("entry-");
     fs::write(tmp.path().join(&name), b"ab").unwrap();
     let file = files
         .open_path_async(PathBuf::from(name), OpenMode::Read)
@@ -848,11 +859,10 @@ async fn archive_reader_keeps_the_stage_until_the_file_closes() {
 #[cfg(unix)]
 #[valtron_test]
 async fn native_path_listing_preserves_bytes_and_inspection_keeps_links() {
-    use std::os::unix::{ffi::OsStringExt, fs::symlink};
-    use std::{ffi::OsString, path::PathBuf};
+    use std::os::unix::fs::symlink;
 
     let tmp = TempDir::new("native_byte_paths");
-    let child = OsString::from_vec(b"file-\xff".to_vec());
+    let child = native_fixture_name("file-");
     fs::create_dir(tmp.path().join("sub")).unwrap();
     fs::write(tmp.path().join("sub").join(&child), b"raw").unwrap();
     fs::write(tmp.path().join("sub/data"), b"abcdef").unwrap();
@@ -880,11 +890,10 @@ async fn native_path_listing_preserves_bytes_and_inspection_keeps_links() {
 #[cfg(unix)]
 #[valtron_test]
 async fn native_link_read_retains_raw_target_bytes() {
-    use std::ffi::OsString;
-    use std::os::unix::{ffi::OsStringExt, fs::symlink};
+    use std::os::unix::fs::symlink;
 
     let tmp = TempDir::new("native_link_bytes");
-    let target = std::path::PathBuf::from(OsString::from_vec(b"target-\xff".to_vec()));
+    let target = PathBuf::from(native_fixture_name("target-"));
     symlink(&target, tmp.path().join("link")).expect("the raw link fixture");
     let files = NativeFs::new(tmp.path()).expect("the native scope");
     assert_eq!(

@@ -823,3 +823,8 @@ Both physical tests passed on Tower.
 The cold Python test remained in the guest and was stopped after eight minutes.
 Issue #1762 remains open for the Python fixture.
 All 79 image integration tests passed in a single test thread.
+
+### Native filesystem fixture names
+
+A native Virtual File System (VFS) test now selects a filename supported by the platform (#1768).
+All 40 Linux native filesystem tests passed. A physical Mac verified the selected name, read, listing, and link target.

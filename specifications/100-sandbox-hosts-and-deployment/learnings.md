@@ -626,3 +626,8 @@ A private image store lets it prove that the failed import publishes nothing.
 Docker export rewrites the spelling of the mount table link.
 The comparison keeps all file hashes and attributes, and checks the equivalent link target.
 The sparse-image test started a second runtime around the shared integration runtime. The test now uses the shared runtime.
+
+### Use names supported by the test filesystem
+
+The hosted Apple File System (APFS) returned an illegal byte sequence error while creating two test fixtures.
+The Mac uses a non-ASCII Unicode name. Linux still verifies invalid byte preservation.
