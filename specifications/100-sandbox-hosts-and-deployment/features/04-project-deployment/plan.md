@@ -28,8 +28,9 @@ Only the client root contains the input disk and kernel.
 
 Use the filesystem types from `foundation_nativeapis` in the sandbox host context.
 Replace the sandbox-owned `HostFs` trait and its test substitute with foundation types.
-Extend the foundation interface when a required filesystem operation is missing.
-Use `foundation_db` for database and key-value operations.
+Extend `foundation_nativeapis` when a required filesystem operation is missing.
+Sandbox code uses the existing database and key-value traits and types from `foundation_db`.
+Implement sandbox-specific storage behavior in `foundation_sandbox`.
 Keep sandbox-specific operations, such as host registration, separate from general storage operations.
 
 Trace sandbox file operations through the injected foundation VFS.
