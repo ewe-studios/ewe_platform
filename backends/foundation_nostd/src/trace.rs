@@ -1,4 +1,4 @@
-//! A minimal no_std `tracing` subscriber.
+//! A minimal `no_std` `tracing` subscriber.
 //!
 //! WHY: `foundation_nostd` has no `std`, so it cannot use `tracing-subscriber`'s
 //! `fmt` layer (which needs `std::io`). This subscriber records the same
@@ -77,6 +77,7 @@ pub struct NoStdSubscriber {
 
 impl NoStdSubscriber {
     /// A subscriber that enables events at or below `max_level`.
+    #[must_use]
     pub const fn new(max_level: Level) -> Self {
         Self { max_level }
     }
@@ -123,8 +124,10 @@ impl Subscriber for NoStdSubscriber {
 
 /// Install [`NoStdSubscriber`] with the given max level as the global default.
 ///
-/// Returns `Err` if a subscriber is already set. A library should usually let
-/// the host call this, but a no_std binary has no other entry point.
+/// A `no_std` binary can call this at its entry point.
+///
+/// # Errors
+/// Returns an error if a global subscriber is already installed.
 pub fn try_init(max_level: Level) -> Result<(), tracing::subscriber::SetGlobalDefaultError> {
     tracing::subscriber::set_global_default(NoStdSubscriber::new(max_level))
 }

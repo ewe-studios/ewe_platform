@@ -11,6 +11,7 @@
 /// The output order is browser, mobile, server, and host.
 /// The host role is on when the browser role or the mobile role is on.
 /// An explicit role wins over the target rule.
+#[must_use]
 pub fn resolve_roles(explicit: [bool; 3], os: &str, families: &str) -> [bool; 4] {
     let [browser, mobile, server] = explicit;
     if browser || mobile || server {
@@ -39,6 +40,9 @@ pub fn emit_action_roles() {
 /// The input order is browser, mobile, and server.
 /// This function reads `CARGO_CFG_TARGET_OS` and `CARGO_CFG_TARGET_FAMILY`
 /// when no explicit role is set.
+///
+/// # Panics
+/// Panics outside a Cargo build if the target environment is absent or invalid.
 pub fn emit_action_roles_with(explicit: [bool; 3]) {
     let os = std::env::var("CARGO_CFG_TARGET_OS").expect("Cargo supplies the target OS");
     let families =

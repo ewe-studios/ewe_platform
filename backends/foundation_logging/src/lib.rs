@@ -226,7 +226,7 @@ pub fn init() {
 ///
 /// # Arguments
 ///
-/// * `filter` - A string specifying the log filter (e.g., "debug", "info", "my_crate=debug")
+/// * `filter` - A string specifying the log filter (e.g., "debug", "info", `my_crate=debug`)
 #[cfg(feature = "tracing")]
 pub fn init_with_filter(filter: &str) {
     use tracing_subscriber::EnvFilter;

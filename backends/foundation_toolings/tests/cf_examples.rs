@@ -306,10 +306,10 @@ fn connect_envelope(message: &[u8]) -> Vec<u8> {
 
 /// A bearer access secret for the test host, and its public key.
 fn access_secret(ctx: &Ctx) -> (String, String) {
-    foundation_core::env::install(ctx, foundation_core::env::system).expect("install the Env");
     use base64::Engine;
     use foundation_auth::secret::{SecretDomain, SecretIssuer, SecretRequest, SigningKey};
     use foundation_compact::Duration;
+    foundation_core::env::install(ctx, foundation_core::env::system).expect("install the Env");
     let key = SigningKey::from_seed([7u8; 32], Some("k1".to_string()));
     let public =
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.verifying_key().as_bytes());
@@ -366,131 +366,9 @@ fn cf_agent_rpc_serves_connect() {
         .build(ctx)
         .expect("start cf-agent-rpc under miniflare");
 
-    let (status, head, _body) = worker
-        .request(
-            "OPTIONS",
-            "/ewe.agent_rpc.v1.AgentService/Health",
-            &[
-                ("Origin", "https://app.example.com"),
-                ("Access-Control-Request-Method", "POST"),
-            ],
-            "",
-            Duration::from_secs(10),
-        )
-        .expect("the CORS preflight");
-    assert_eq!(
-        status,
-        204,
-        "the preflight status\nworker stderr:\n{}",
-        worker.stderr_tail()
-    );
-    let head = head.to_ascii_lowercase();
-    assert!(
-        head.contains("access-control-allow-origin: https://app.example.com"),
-        "the preflight must name the origin; head:\n{head}"
-    );
-
-    let (status, _head, body) = worker
-        .request(
-            "POST",
-            "/ewe.agent_rpc.v1.AgentService/Health",
-            &[
-                ("Origin", "https://app.example.com"),
-                ("Content-Type", "application/proto"),
-                ("Accept-Encoding", "identity"),
-                ("ewe-forwarded-principal", "evil"),
-            ],
-            "",
-            Duration::from_secs(20),
-        )
-        .expect("the forged-principal call");
-    assert_eq!(
-        status,
-        401,
-        "a forged forwarded header must not authenticate; body: {body}\nworker stderr:\n{}",
-        worker.stderr_tail()
-    );
-
     let bearer = format!("Bearer {token}");
-    let (status, _head, body) = worker
-        .request_bytes(
-            "POST",
-            "/ewe.agent_rpc.v1.AgentService/Health",
-            &[
-                ("Content-Type", "application/proto"),
-                ("Accept-Encoding", "identity"),
-                ("Authorization", bearer.as_str()),
-            ],
-            &[],
-            Duration::from_secs(20),
-        )
-        .expect("Health with the access secret");
-    assert_eq!(
-        status,
-        200,
-        "the bearer secret authenticates; body: {body:?}\nworker stderr:\n{}",
-        worker.stderr_tail()
-    );
-
-    let mut create = proto_string(1, "case-one");
-    create.extend(proto_string(2, "mock"));
-
-    let (created_status, _head, created_body) = worker
-        .request_bytes(
-            "POST",
-            "/ewe.agent_rpc.v1.AgentService/CreateInstance",
-            &[
-                ("Content-Type", "application/proto"),
-                ("Accept-Encoding", "identity"),
-                ("Authorization", bearer.as_str()),
-            ],
-            &create,
-            Duration::from_secs(30),
-        )
-        .expect("CreateInstance");
-    assert_eq!(
-        created_status,
-        200,
-        "the instance is created; body: {created_body:?}\nworker stdout:\n{}\nworker stderr:\n{}",
-        worker.stdout_tail(),
-        worker.stderr_tail()
-    );
-
-    let (reset_status, _head, _reset_body) = worker
-        .request(
-            "POST",
-            "/__test/reset",
-            &[("x-ewe-instance", "case-one")],
-            "",
-            Duration::from_secs(20),
-        )
-        .expect("the object reset");
-    assert_eq!(
-        reset_status,
-        200,
-        "the instance object resets; stderr:\n{}",
-        worker.stderr_tail()
-    );
-
-    let (list_status, _head, list_body) = worker
-        .request_bytes(
-            "POST",
-            "/ewe.agent_rpc.v1.AgentService/ListInstances",
-            &[
-                ("Content-Type", "application/proto"),
-                ("Accept-Encoding", "identity"),
-                ("Authorization", bearer.as_str()),
-            ],
-            &[],
-            Duration::from_secs(20),
-        )
-        .expect("ListInstances");
-    assert_eq!(list_status, 200, "ListInstances succeeds");
-    let list_body = decode_body(&list_body);
-    assert!(
-        list_body.windows(8).any(|window| window == b"case-one"),
-        "the list names the instance; body: {list_body:?}"
-    );
+    check_agent_auth(&worker, &bearer);
+    check_agent_instance(&worker, &bearer);
 
     let mut chat = proto_string(1, "case-one");
     chat.extend(proto_string(2, "What is the capital of France?"));
@@ -538,5 +416,134 @@ fn cf_agent_rpc_serves_connect() {
         200,
         "the instance is destroyed; body: {destroy_body:?}\nworker stderr:\n{}",
         worker.stderr_tail()
+    );
+}
+
+fn check_agent_auth(worker: &Miniflare, bearer: &str) {
+    let (status, head, _body) = worker
+        .request(
+            "OPTIONS",
+            "/ewe.agent_rpc.v1.AgentService/Health",
+            &[
+                ("Origin", "https://app.example.com"),
+                ("Access-Control-Request-Method", "POST"),
+            ],
+            "",
+            Duration::from_secs(10),
+        )
+        .expect("the CORS preflight");
+    assert_eq!(
+        status,
+        204,
+        "the preflight status\nworker stderr:\n{}",
+        worker.stderr_tail()
+    );
+    let head = head.to_ascii_lowercase();
+    assert!(
+        head.contains("access-control-allow-origin: https://app.example.com"),
+        "the preflight must name the origin; head:\n{head}"
+    );
+
+    let (status, _head, body) = worker
+        .request(
+            "POST",
+            "/ewe.agent_rpc.v1.AgentService/Health",
+            &[
+                ("Origin", "https://app.example.com"),
+                ("Content-Type", "application/proto"),
+                ("Accept-Encoding", "identity"),
+                ("ewe-forwarded-principal", "evil"),
+            ],
+            "",
+            Duration::from_secs(20),
+        )
+        .expect("the forged-principal call");
+    assert_eq!(
+        status,
+        401,
+        "a forged forwarded header must not authenticate; body: {body}\nworker stderr:\n{}",
+        worker.stderr_tail()
+    );
+
+    let (status, _head, body) = worker
+        .request_bytes(
+            "POST",
+            "/ewe.agent_rpc.v1.AgentService/Health",
+            &[
+                ("Content-Type", "application/proto"),
+                ("Accept-Encoding", "identity"),
+                ("Authorization", bearer),
+            ],
+            &[],
+            Duration::from_secs(20),
+        )
+        .expect("Health with the access secret");
+    assert_eq!(
+        status,
+        200,
+        "the bearer secret authenticates; body: {body:?}\nworker stderr:\n{}",
+        worker.stderr_tail()
+    );
+}
+
+fn check_agent_instance(worker: &Miniflare, bearer: &str) {
+    let mut create = proto_string(1, "case-one");
+    create.extend(proto_string(2, "mock"));
+
+    let (created_status, _head, created_body) = worker
+        .request_bytes(
+            "POST",
+            "/ewe.agent_rpc.v1.AgentService/CreateInstance",
+            &[
+                ("Content-Type", "application/proto"),
+                ("Accept-Encoding", "identity"),
+                ("Authorization", bearer),
+            ],
+            &create,
+            Duration::from_secs(30),
+        )
+        .expect("CreateInstance");
+    assert_eq!(
+        created_status,
+        200,
+        "the instance is created; body: {created_body:?}\nworker stdout:\n{}\nworker stderr:\n{}",
+        worker.stdout_tail(),
+        worker.stderr_tail()
+    );
+
+    let (reset_status, _head, _reset_body) = worker
+        .request(
+            "POST",
+            "/__test/reset",
+            &[("x-ewe-instance", "case-one")],
+            "",
+            Duration::from_secs(20),
+        )
+        .expect("the object reset");
+    assert_eq!(
+        reset_status,
+        200,
+        "the instance object resets; stderr:\n{}",
+        worker.stderr_tail()
+    );
+
+    let (list_status, _head, list_body) = worker
+        .request_bytes(
+            "POST",
+            "/ewe.agent_rpc.v1.AgentService/ListInstances",
+            &[
+                ("Content-Type", "application/proto"),
+                ("Accept-Encoding", "identity"),
+                ("Authorization", bearer),
+            ],
+            &[],
+            Duration::from_secs(20),
+        )
+        .expect("ListInstances");
+    assert_eq!(list_status, 200, "ListInstances succeeds");
+    let list_body = decode_body(&list_body);
+    assert!(
+        list_body.windows(8).any(|window| window == b"case-one"),
+        "the list names the instance; body: {list_body:?}"
     );
 }

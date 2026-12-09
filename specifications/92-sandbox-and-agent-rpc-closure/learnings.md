@@ -1177,3 +1177,11 @@ The logs show where each process ended. Runner memory telemetry is unavailable.
 The isolated native Cloudflare `zones` trial exposed separate unresolved generated-type imports.
 The complete native profile and the existing WebAssembly profiles remain in the plan.
 [Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781) · [Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)
+
+## Feature-specific strict lint
+
+The errstacks serialization code used the standard library prelude to find its string conversion.
+The serde-only build needs the trait from the allocation library.
+The vectors check reached a separate assertion only after the store slice checks passed.
+The Linux commands retain all targets and warnings as errors for the checked feature sets.
+[Strict lint issue](https://github.com/ewe-studios/ewe_platform/issues/1785)

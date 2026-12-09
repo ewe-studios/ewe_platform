@@ -1889,3 +1889,10 @@ NetIO keeps native and QUIC checks. The WebAssembly profiles and Docker integrat
 The planner selected the three named packages. All selected strict profiles pass on Linux.
 Hosted execution remains pending.
 [Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781)
+
+## Strict lint across the Linux crate jobs
+
+The same Linux strict lint commands pass for boringtun, buildtools, browser, errstacks, logging, nostd, toolings, wasm, and vectors.
+The check includes the feature combinations from the failed run.
+The HTTP, reactor, testbed, code generation, and Todo example run in a separate change.
+[Failed pull request run](https://github.com/ewe-studios/ewe_platform/actions/runs/48375428927) · [Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1785)

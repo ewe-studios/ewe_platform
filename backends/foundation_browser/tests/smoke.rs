@@ -241,7 +241,7 @@ fn protocol_page(title: &str, frame: bool, body: &str) -> String {
 /// through every message, asserting each lands in the real browser.
 #[cfg(unix)]
 fn drive_greeting(
-    app: foundation_wasm_ui::App,
+    app: &foundation_wasm_ui::App,
     page: &foundation_browser::Page,
     headful: bool,
 ) -> foundation_browser::Result<()> {
@@ -283,7 +283,7 @@ fn frame_updates_a_real_browser() {
     .unwrap();
     harness.run("frame_updates_a_real_browser", |server, page| {
         drive_greeting(
-            foundation_wasm_ui::App::with_protocol(server.broadcast_sink()),
+            &foundation_wasm_ui::App::with_protocol(server.broadcast_sink()),
             page,
             headful,
         )
@@ -356,7 +356,7 @@ fn primal_test_helper_and_reactive_settle() {
     use foundation_wasm_ui::{html, App};
 
     // Page loads the runtime AND the injected helper (proves both are served).
-    let page_html = r##"<!doctype html><html><head><meta charset=utf-8></head><body>
+    let page_html = r#"<!doctype html><html><head><meta charset=utf-8></head><body>
 <mount-stream api="/__primal/live" transport="sse" protocol="frame"></mount-stream>
 <script type="module">
   import * as ui from '/__primal/foundation-wasm-ui.js';
@@ -365,7 +365,7 @@ fn primal_test_helper_and_reactive_settle() {
   installFrameRuntime(ui); ui.registerWebComponents();
   installPrimalTest();
 </script>
-</body></html>"##;
+</body></html>"#;
 
     let harness = Harness::setup(TestConfig {
         html: page_html.into(),
@@ -392,8 +392,8 @@ fn primal_test_helper_and_reactive_settle() {
 
         // Batched layout read of several selectors in one pass.
         let boxes = page.bounding_boxes(&["#p", "#missing"]).unwrap_or_default();
-        assert!(boxes.get("#p").map(|b| !b.is_null()).unwrap_or(false), "#p has a box");
-        assert!(boxes.get("#missing").map(serde_json::Value::is_null).unwrap_or(false), "#missing is null");
+        assert!(boxes.get("#p").is_some_and(|b| !b.is_null()), "#p has a box");
+        assert!(boxes.get("#missing").is_some_and(serde_json::Value::is_null), "#missing is null");
 
         // In-page helper: the served primal-test.js installed window.__primalTest.
         let has_helper = page
@@ -492,7 +492,7 @@ fn firefox_frame_updates_a_real_browser() {
     };
     harness.run("firefox_frame_updates_a_real_browser", |server, page| {
         drive_greeting(
-            foundation_wasm_ui::App::with_protocol(server.broadcast_sink()),
+            &foundation_wasm_ui::App::with_protocol(server.broadcast_sink()),
             page,
             headful,
         )
@@ -530,7 +530,7 @@ fn firefox_mode1_html_streams_to_real_browser() {
 fn firefox_primal_test_helper_and_reactive_settle() {
     use foundation_wasm_ui::{html, App};
 
-    let page_html = r##"<!doctype html><html><head><meta charset=utf-8></head><body>
+    let page_html = r#"<!doctype html><html><head><meta charset=utf-8></head><body>
 <mount-stream api="/__primal/live" transport="sse" protocol="frame"></mount-stream>
 <script type="module">
   import * as ui from '/__primal/foundation-wasm-ui.js';
@@ -539,7 +539,7 @@ fn firefox_primal_test_helper_and_reactive_settle() {
   installFrameRuntime(ui); ui.registerWebComponents();
   installPrimalTest();
 </script>
-</body></html>"##;
+</body></html>"#;
     let Some(harness) = firefox_or_skip(TestConfig {
         html: page_html.into(),
         ..TestConfig::default()

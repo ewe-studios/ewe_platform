@@ -479,8 +479,8 @@ fn decode_entry(bytes: &[u8]) -> Result<VectorEntry, VectorStoreError> {
         return Err(VectorStoreError::Backend("entry blob truncated".into()));
     }
     let mut data = Vec::with_capacity(dim);
-    for chunk in bytes[4..vec_end].chunks_exact(4) {
-        data.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+    for chunk in bytes[4..vec_end].as_chunks::<4>().0 {
+        data.push(f32::from_le_bytes(*chunk));
     }
     let metadata: VectorMetadata =
         serde_json::from_slice(&bytes[vec_end..]).map_err(backend_err("decode metadata"))?;
