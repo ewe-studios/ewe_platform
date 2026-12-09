@@ -1147,3 +1147,14 @@ The cleanup check only acts on the two successful test creates that the initial 
 A resolver dry run proves which Rust version Cargo uses. It does not prove that Dependabot can update upstream pins.
 The merged entropy guard checks four crates. Its result does not cover the wider entropy issue.
 The named sandbox profiles report individual lint failures. A completed run of those profiles distinguishes lint failures from the former signal 9.
+
+
+## Arm64 Firecracker host on Apple Silicon
+
+Apple Virtualization accepted nested virtualization on M5 with macOS 27.2.1.
+The Debian 13 host reported Linux 6.12.121.
+The Kernel-based Virtual Machine (KVM) device returned interface version 12 and created a virtual machine.
+The container host did not expose that device. A separate temporary Linux host did.
+The first firmware boot gave no console output. The matching Debian kernel and initial RAM disk gave a working console.
+The test reused the normal Linux Firecracker operator and the existing two-agent script.
+[Repeat the test](../../ci/sandbox-agent-demo/nested-arm64.md)
