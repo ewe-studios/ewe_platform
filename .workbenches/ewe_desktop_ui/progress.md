@@ -95,15 +95,22 @@ The Hello application supplies its browser document shell.
 The workbench documentation check passes for 36 files.
 The HTTP test placement check and targeted Rust formatting pass.
 The first strict Clippy check compiles the route and finds five test style issues.
-The fixes are in place. The HTTP suite and Clippy retry wait for the shared build lock.
-The shared Hello suite provides separate host verification.
+The fixes are in place. The HTTP integration suite passes all 16 tests.
+The typed album test checks two request identifiers and their selected state.
+It checks plain HTML, a browser document, a native frame, and an empty response for an unsupported type.
+The strict Clippy retry waits for the shared build lock.
 
 The runtime integration tests pass five checks. Strict runtime Clippy passes.
 The earlier negotiated Hello build passes both browser cases and the iOS and desktop stream cases.
 The Android stream case displays the update in the same window. Its request check finds two initial requests.
 The shared fixture now selects the representation from the real request and checks the response media type.
 A separate test requests both representations and an unsupported type on the same route.
-The revised fixture host tests and the same-route test are pending.
+The current fixture passes both Chromium cases and both cases on the iPhone 17e simulator.
+The iPhone stream case records one index request and one stream request. The same window shows the update.
+The ordinary Hello service returns both representations and status 406 on the same index path.
+The ordinary service delivers a new greeting to the open stream.
+The desktop run cannot observe its windows while the macOS session is locked.
+The Android rerun is in progress. [Prior duplicate request issue](https://github.com/ewe-studios/ewe_platform/issues/1755)
 
 ### Generate a mobile index starter
 
@@ -118,4 +125,4 @@ Verification runs the Rust interaction with the candidate runtime. Mobile packag
 Commit `f6129b737` records selected responses and pending gated requests.
 The earlier private preparation test passes. The history and reset tests wait for the shared build lock.
 The earlier Chromium client opens the prepared index and receives a live update.
-Verification of the current request-aware route remains pending.
+The current request-aware route now passes its separate HTTP integration suite.
