@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr as _;
 use std::sync::Arc;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use foundation_context::Ctx;
 use foundation_http::ShutdownSignal;
 use foundation_nativeapis::signal::{signal_task, SignalEvent, SignalKind};
@@ -422,9 +422,23 @@ pub struct InviteArgs {
 /// `doctor`.
 #[derive(Debug, Args)]
 pub struct DoctorArgs {
+    /// Check one driver or both virtualization drivers.
+    #[arg(long, value_enum, conflicts_with = "driver_order")]
+    pub driver: Option<DoctorDriverArg>,
     /// The driver order, as a comma list.
     #[arg(long = "driver-order")]
     pub driver_order: Option<String>,
+}
+
+/// The virtualization drivers that doctor can check.
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum DoctorDriverArg {
+    /// Check Firecracker.
+    Firecracker,
+    /// Check libkrun.
+    Libkrun,
+    /// Check both drivers.
+    All,
 }
 
 /// `image`: the local sandbox images.
@@ -690,7 +704,7 @@ pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
             stop_or_kill(ctx, args.target, limits, false, args.require_clean).await
         }
         SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true, false).await,
-        SandboxCommand::Doctor(args) => doctor_command(ctx, args).await,
+        SandboxCommand::Doctor(args) => doctor_command(ctx, args, limits).await,
         #[cfg(feature = "images")]
         SandboxCommand::Image(args) => image_command(ctx, args, &limits).await,
         #[cfg(feature = "artifacts-remote")]
@@ -1409,7 +1423,17 @@ fn finish_report(report: &ExitReport, require_clean: bool) -> i32 {
 }
 
 /// `doctor`: report what each driver can do on this host.
-async fn doctor_command(ctx: Ctx, args: DoctorArgs) -> i32 {
+async fn doctor_command(ctx: Ctx, args: DoctorArgs, limits: SandboxLimits) -> i32 {
+    use crate::native::doctor::{diagnose, DoctorSelection};
+
+    if let Some(driver) = args.driver {
+        let selection = match driver {
+            DoctorDriverArg::Firecracker => DoctorSelection::Firecracker,
+            DoctorDriverArg::Libkrun => DoctorSelection::Libkrun,
+            DoctorDriverArg::All => DoctorSelection::All,
+        };
+        return print_doctor_reports(&diagnose(ctx, selection, limits).await);
+    }
     let order = match args.driver_order.as_deref().map(parse_driver_order) {
         Some(Err(error)) => return usage(&error),
         Some(Ok(order)) => Some(order),
@@ -1423,8 +1447,12 @@ async fn doctor_command(ctx: Ctx, args: DoctorArgs) -> i32 {
         Ok(reports) => reports,
         Err(error) => return failure(&error),
     };
+    print_doctor_reports(&reports)
+}
+
+fn print_doctor_reports(reports: &[crate::shared::driver::HostReport]) -> i32 {
     let mut usable = false;
-    for report in &reports {
+    for report in reports {
         usable |= report.usable;
         println!(
             "{}: {}",

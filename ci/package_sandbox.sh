@@ -117,7 +117,7 @@ binary="$stage/check/$name/agent_sandbox$ext"
 test "$(find "$stage/check/$name" -type f -print)" = "$binary"
 "$binary" --help > "$stage/operator-help.log"
 cat "$stage/operator-help.log"
-expected='create deploy doctor exec help hosts image install kernel kill list run serve stop'
+expected='create deploy doctor exec help hosts image install invite kernel kill list run serve stop'
 commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
     LC_ALL=C sort | paste -sd ' ' -)
 test "$commands" = "$expected"
@@ -125,6 +125,10 @@ test "$commands" = "$expected"
 public_operator="$stage/check/ewe_sandbox$ext"
 cp "$binary" "$public_operator"
 "$public_operator" install --help | grep -E '^Usage: ewe_sandbox([.]exe)? install([[:space:]]|$)'
+doctor_help=$("$binary" doctor --help)
+grep -F -- '--driver <DRIVER>' <<< "$doctor_help"
+grep -F -- '--driver-order' <<< "$doctor_help"
+grep -F 'firecracker, libkrun, all' <<< "$doctor_help"
 "$binary" image --help
 "$binary" kernel build --help
 if [[ "$target" != *-linux-gnu ]]; then
@@ -207,7 +211,23 @@ elif [[ "$target" == aarch64-apple-darwin ]]; then
             grep -F 'verified Linux' "$stage/install.log"
         fi
     done
+    if "$binary" doctor --driver=firecracker > "$stage/doctor-firecracker.log" 2>&1; then
+        echo "Expected the macOS package to report Firecracker unavailable." >&2
+        exit 1
+    fi
+    grep -F 'Firecracker requires a Linux build' "$stage/doctor-firecracker.log"
+    if ! "$binary" doctor --driver=libkrun > "$stage/doctor-libkrun.log" 2>&1; then
+        grep -F 'sysctl kern.hv_support is not 1' "$stage/doctor-libkrun.log"
+    fi
+    cat "$stage/doctor-libkrun.log"
+    grep -F '  libkrun: ok' "$stage/doctor-libkrun.log"
 elif [[ "$target" == *-windows-msvc ]]; then
+    if "$binary" doctor --driver=all > "$stage/doctor-all.log" 2>&1; then
+        echo "Expected the Windows package to report both native drivers unavailable." >&2
+        exit 1
+    fi
+    grep -Fx 'firecracker: not usable' "$stage/doctor-all.log"
+    grep -Fx 'libkrun: not usable' "$stage/doctor-all.log"
     if "$binary" image list > "$stage/image-unavailable.log" 2>&1; then
         echo "Expected a local image host requirement." >&2
         exit 1

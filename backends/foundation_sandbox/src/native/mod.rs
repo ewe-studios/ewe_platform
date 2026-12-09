@@ -25,6 +25,10 @@ pub mod firecracker_network;
 #[cfg(feature = "docker")]
 pub mod docker;
 
+/// Inspect the requirements for native virtualization drivers.
+#[cfg(feature = "control")]
+pub mod doctor;
+
 /// Provision a Cloudflare sandbox control plane.
 #[cfg(feature = "deploy-cloudflare")]
 pub mod deploy;
