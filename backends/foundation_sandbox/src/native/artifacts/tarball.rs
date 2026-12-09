@@ -14,8 +14,8 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 use flate2::read::GzDecoder;
-use foundation_core::valtron::block_on_future_scoped;
-use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_core::valtron::{run_background_job, Pipe, PipeSender};
+use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
 use foundation_nativeapis::shared::vfs::OpenMode;
 use tar::EntryType;
 
@@ -75,83 +75,43 @@ fn passes_through_symlink(path: &Path, symlinks: &HashSet<PathBuf>) -> bool {
     false
 }
 
-/// Sets the mode of `path`. A non-Unix host has no mode, so it skips the call.
-#[cfg(unix)]
-fn set_mode(files: &NativeFs, path: &Path, mode: u32) -> SandboxResult<()> {
-    block_on_future_scoped(files.set_path_mode_async(path.to_path_buf(), mode & 0o7777))
-        .map_err(|error| io_error("chmod", path, &error).into())
+enum Extract {
+    Directory(PathBuf, u32),
+    Open(PathBuf),
+    Write(Vec<u8>, u64),
+    Mode(PathBuf, u32),
+    Symlink(PathBuf, PathBuf),
+    HardLink(PathBuf, PathBuf),
 }
 
-#[cfg(not(unix))]
-fn set_mode(_files: &NativeFs, _path: &Path, _mode: u32) -> SandboxResult<()> {
-    Ok(())
+type Command = (Extract, std::sync::mpsc::SyncSender<()>);
+
+// The decoder emits one operation and waits for its acknowledgement on the
+// background pool. The consumer can then open files on the separate VFS pool.
+fn send(ops: &PipeSender<Command>, operation: Extract) -> SandboxResult<()> {
+    let (done, waiting) = std::sync::mpsc::sync_channel(1);
+    let canceled = || SandboxError::Io {
+        op: "unpack archive".to_owned(),
+        message: "the extraction stopped".to_owned(),
+    };
+    ops.try_send((operation, done)).map_err(|_| canceled())?;
+    waiting.recv().map_err(|_| canceled().into())
 }
 
-/// Copies one regular member to `dest` in bounded chunks.
-fn write_member(
-    files: &NativeFs,
-    member: &mut impl Read,
-    dest: &Path,
-    mode: u32,
-    limits: &ArtifactLimits,
-    unpacked: &mut u64,
-) -> SandboxResult<()> {
-    let writer = block_on_future_scoped(files.replace_path_async(dest.to_path_buf(), 0o600))
-        .map_err(|error| io_error("open member", dest, &error))?;
-    let mut buffer = vec![0u8; limits.chunk_bytes];
-    let mut offset = 0u64;
-    loop {
-        let read = member
-            .read(&mut buffer)
-            .map_err(|error| io_error("read member", dest, &error))?;
-        if read == 0 {
-            break;
-        }
-        *unpacked = unpacked.saturating_add(read as u64);
-        if *unpacked > limits.max_unpacked_bytes {
-            return Err(too_large(
-                limits.max_unpacked_bytes,
-                format!("the archive passed the limit after {} bytes", *unpacked),
-            )
-            .into());
-        }
-        block_on_future_scoped(writer.write_all_at_async(buffer[..read].to_vec(), offset))
-            .map_err(|error| io_error("write member", dest, &error))?;
-        offset = offset.saturating_add(read as u64);
-    }
-    drop(writer);
-    set_mode(files, dest, mode)
-}
-
-fn make_directory(files: &NativeFs, path: &Path, mode: u32) -> SandboxResult<()> {
-    block_on_future_scoped(files.create_directory_tree_async(path.to_path_buf(), mode))
-        .map_err(|error| io_error("make directory", path, &error).into())
-}
-
-fn make_parent(files: &NativeFs, dest: &Path) -> SandboxResult<()> {
+fn make_parent(ops: &PipeSender<Command>, dest: &Path) -> SandboxResult<()> {
     if let Some(parent) = dest.parent() {
-        make_directory(files, parent, 0o755)?;
+        send(ops, Extract::Directory(parent.to_path_buf(), 0o755))?;
     }
     Ok(())
 }
 
-/// Unpacks `archive` into `target`.
-///
-/// The caller makes `target` first and removes it on failure.
-///
-/// # Errors
-/// [`SandboxError::ArtifactUnsafePath`] for an unsafe path,
-/// [`SandboxError::ArtifactTooLarge`] for an archive above a limit, and
-/// [`SandboxError::Io`] for a read or write failure.
-pub fn unpack(
-    files: &NativeFs,
+fn decode(
+    file: NativeFile,
     archive: &Path,
     target: &Path,
     limits: &ArtifactLimits,
+    ops: &PipeSender<Command>,
 ) -> SandboxResult<()> {
-    make_directory(files, target, 0o755)?;
-    let file = block_on_future_scoped(files.open_path_async(archive.to_path_buf(), OpenMode::Read))
-        .map_err(|error| io_error("open", archive, &error))?;
     let decoder = GzDecoder::new(std::io::BufReader::new(file.into_reader()));
     let mut reader = tar::Archive::new(decoder);
     let entries = reader
@@ -177,7 +137,7 @@ pub fn unpack(
         let mode = entry.header().mode().unwrap_or(0o644);
         let Some(relative) = checked_relative(&raw)? else {
             // The archive root entry names the target directory itself.
-            set_mode(files, target, mode)?;
+            send(ops, Extract::Mode(target.to_path_buf(), mode))?;
             continue;
         };
         if passes_through_symlink(&relative, &symlinks) {
@@ -186,25 +146,27 @@ pub fn unpack(
         let dest = target.join(&relative);
         match entry.header().entry_type() {
             EntryType::Directory => {
-                make_parent(files, &dest)?;
-                make_directory(files, &dest, mode)?;
-                set_mode(files, &dest, mode)?;
+                make_parent(ops, &dest)?;
+                send(ops, Extract::Directory(dest.clone(), mode))?;
+                send(ops, Extract::Mode(dest, mode))?;
             }
             EntryType::Regular | EntryType::Continuous | EntryType::GNUSparse => {
-                make_parent(files, &dest)?;
-                write_member(files, &mut entry, &dest, mode, limits, &mut unpacked)?;
+                make_parent(ops, &dest)?;
+                send(ops, Extract::Open(dest.clone()))?;
+                write_member(ops, &mut entry, &dest, limits, &mut unpacked)?;
+                send(ops, Extract::Mode(dest, mode))?;
             }
             EntryType::Symlink => {
-                make_parent(files, &dest)?;
+                make_parent(ops, &dest)?;
                 let link = entry
                     .link_name()
                     .map_err(|error| io_error("read link", archive, &error))?
                     .ok_or_else(|| unsafe_path(&raw))?;
-                make_symlink(files, &link, &dest, &raw)?;
+                send(ops, Extract::Symlink(link.into_owned(), dest))?;
                 symlinks.insert(relative);
             }
             EntryType::Link => {
-                make_parent(files, &dest)?;
+                make_parent(ops, &dest)?;
                 let link = entry
                     .link_name()
                     .map_err(|error| io_error("read link", archive, &error))?
@@ -213,10 +175,7 @@ pub fn unpack(
                 if passes_through_symlink(&link_relative, &symlinks) {
                     return Err(unsafe_path(&raw).into());
                 }
-                block_on_future_scoped(
-                    files.link_path_async(target.join(&link_relative), dest.clone()),
-                )
-                .map_err(|error| io_error("hard link", &dest, &error))?;
+                send(ops, Extract::HardLink(target.join(link_relative), dest))?;
             }
             EntryType::Char | EntryType::Block | EntryType::Fifo => {
                 tracing::debug!(
@@ -232,22 +191,127 @@ pub fn unpack(
     Ok(())
 }
 
-/// Makes the symbolic link `dest` with the target `link`.
-#[cfg(unix)]
-fn make_symlink(files: &NativeFs, link: &Path, dest: &Path, _raw: &Path) -> SandboxResult<()> {
-    block_on_future_scoped(files.symlink_path_async(link.to_path_buf(), dest.to_path_buf()))
-        .map_err(|error| io_error("symlink", dest, &error).into())
+fn write_member(
+    ops: &PipeSender<Command>,
+    member: &mut impl Read,
+    dest: &Path,
+    limits: &ArtifactLimits,
+    unpacked: &mut u64,
+) -> SandboxResult<()> {
+    let mut buffer = vec![0; limits.chunk_bytes];
+    let mut offset = 0u64;
+    loop {
+        let read = member
+            .read(&mut buffer)
+            .map_err(|error| io_error("read member", dest, &error))?;
+        if read == 0 {
+            break;
+        }
+        *unpacked = unpacked.saturating_add(read as u64);
+        if *unpacked > limits.max_unpacked_bytes {
+            return Err(too_large(
+                limits.max_unpacked_bytes,
+                format!("the archive passed the limit after {} bytes", *unpacked),
+            )
+            .into());
+        }
+        send(ops, Extract::Write(buffer[..read].to_vec(), offset))?;
+        offset = offset.saturating_add(read as u64);
+    }
+    Ok(())
 }
 
-/// A non-Unix host cannot make a symbolic link. The skip keeps the tree usable
-/// for the tests that run there.
-#[cfg(not(unix))]
-fn make_symlink(_files: &NativeFs, link: &Path, dest: &Path, raw: &Path) -> SandboxResult<()> {
-    tracing::debug!(
-        path = %raw.display(),
-        target = %link.display(),
-        dest = %dest.display(),
-        "artifact unpack skips a symbolic link on this host"
-    );
-    Ok(())
+/// Unpacks a compressed archive inside the caller's staging directory.
+/// # Errors
+/// Returns an error for an invalid archive, unsafe member, limit, or file operation.
+pub async fn unpack(
+    files: &NativeFs,
+    archive: &Path,
+    target: &Path,
+    limits: &ArtifactLimits,
+) -> SandboxResult<()> {
+    files
+        .create_directory_tree_async(target.to_path_buf(), 0o755)
+        .await
+        .map_err(|error| io_error("make the extraction directory", target, &error))?;
+    let file = files
+        .open_path_async(archive.to_path_buf(), OpenMode::Read)
+        .await
+        .map_err(|error| io_error("open archive", archive, &error))?;
+    let (ops, commands) = Pipe::with_depth(1);
+    let (decoded, result) = futures::channel::oneshot::channel();
+    let archive_path = archive.to_path_buf();
+    let target = target.to_path_buf();
+    let limits = limits.clone();
+    run_background_job(move || {
+        let result = decode(file, &archive_path, &target, &limits, &ops);
+        drop(ops);
+        let _ = decoded.send(result);
+    })
+    .map_err(|error| io_error("start archive decoder", archive, &error))?;
+
+    let mut open = None;
+    while let Some((operation, done)) = commands.receive().await {
+        apply(files, &mut open, operation).await?;
+        done.try_send(())
+            .map_err(|error| io_error("acknowledge archive member", archive, &error))?;
+    }
+    result
+        .await
+        .map_err(|error| io_error("finish archive decoder", archive, &error))?
+}
+
+async fn apply(
+    files: &NativeFs,
+    open: &mut Option<(NativeFile, PathBuf)>,
+    operation: Extract,
+) -> SandboxResult<()> {
+    match operation {
+        Extract::Directory(path, mode) => files
+            .create_directory_tree_async(path.clone(), mode)
+            .await
+            .map_err(|error| io_error("make directory", &path, &error).into()),
+        Extract::Open(path) => {
+            let file = files
+                .replace_path_async(path.clone(), 0o600)
+                .await
+                .map_err(|error| io_error("open member", &path, &error))?;
+            *open = Some((file, path));
+            Ok(())
+        }
+        Extract::Write(bytes, offset) => {
+            let (file, path) = open.as_ref().ok_or_else(|| SandboxError::Io {
+                op: "write member".to_owned(),
+                message: "the archive did not open a member".to_owned(),
+            })?;
+            file.write_all_at_async(bytes, offset)
+                .await
+                .map_err(|error| io_error("write member", path, &error).into())
+        }
+        Extract::Mode(path, mode) => {
+            drop(open.take());
+            #[cfg(unix)]
+            files
+                .set_path_mode_async(path.clone(), mode & 0o7777)
+                .await
+                .map_err(|error| io_error("chmod", &path, &error))?;
+            #[cfg(not(unix))]
+            let _ = (path, mode);
+            Ok(())
+        }
+        Extract::Symlink(link, path) => {
+            #[cfg(unix)]
+            files
+                .symlink_path_async(link, path.clone())
+                .await
+                .map_err(|error| io_error("symlink", &path, &error))?;
+            #[cfg(not(unix))]
+            tracing::debug!(target = %link.display(), dest = %path.display(), "artifact unpack skips a symbolic link on this host");
+            Ok(())
+        }
+        Extract::HardLink(link, path) => files
+            .link_path_async(link, path.clone())
+            .await
+            .map_err(|error| io_error("hard link", &path, &error).into()),
+    }
 }

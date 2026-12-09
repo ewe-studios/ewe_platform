@@ -652,3 +652,11 @@ The artifact store migration still owns the legacy filesystem argument used by t
 Firecracker resolves the default kernel before the virtual machine boot deadline begins.
 [Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
 [Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Hosted sandbox audit repair
+
+- The contract includes 21 control routes. Workload upload is the only request stream.
+- The listener tests use the command entry. An empty, absent or oversized token returns the usage status.
+- Remove blocking future drives from archive extraction and diagnostics. Keep the original source boundary checks.
+- Linux passed the four reported cases, 37 native filesystem tests, 35 artifact tests, and staged release installation.
+- Linux also passed diagnostic rotation, rejected request logging, and both strict Clippy profiles.

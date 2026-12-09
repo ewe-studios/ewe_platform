@@ -787,3 +787,33 @@ async fn native_image_copy_preserves_data_and_rejects_the_same_inode() {
     assert!(files.clone_path_async(PathBuf::from("source"), PathBuf::from("alias")).await.is_err());
     assert_eq!(contents, fs::read(&source_path).expect("the source is intact"));
 }
+
+// The archive decoder can outlive the caller while it still has a file open.
+#[valtron_test]
+async fn archive_reader_keeps_the_stage_until_the_file_closes() {
+    use std::io::Read as _;
+
+    let dir = TempDir::new("archive-reader-stage");
+    let files = NativeFs::new(dir.path()).expect("open the filesystem");
+    let path = PathBuf::from("stage");
+    let stage = files
+        .create_staging_directory_async(path.clone(), 0o700)
+        .await
+        .expect("create the stage");
+    let archive = path.join("archive");
+    fs::write(dir.path().join(&archive), b"archive bytes").expect("write the fixture archive");
+    let scoped = files.with_staging_lifetime(&stage);
+    let mut reader = scoped
+        .open_path_async(archive, OpenMode::Read)
+        .await
+        .expect("open the staged archive")
+        .into_reader();
+    drop(scoped);
+    drop(stage);
+    assert!(dir.path().join(&path).is_dir());
+    let mut bytes = [0; 13];
+    reader.read_exact(&mut bytes).expect("read the staged archive");
+    assert_eq!(&bytes, b"archive bytes");
+    drop(reader);
+    assert!(!dir.path().join(path).exists());
+}

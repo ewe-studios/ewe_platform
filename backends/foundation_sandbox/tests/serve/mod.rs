@@ -659,6 +659,7 @@ fn private_log_rotates_or_truncates_at_its_configured_limit() {
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::native::diagnostics::{ServerLog, ServerLogConfig};
 
+    crate::pool::pool();
     for keep_previous in [true, false] {
         let root = SocketPath::new("rotation");
         std::fs::create_dir(&root.0).expect("log root");
@@ -673,8 +674,10 @@ fn private_log_rotates_or_truncates_at_its_configured_limit() {
             },
         ))
         .expect("open log");
-        log.event(tracing::Level::INFO, "test", "before-rotation");
-        log.event(tracing::Level::INFO, "test", "after-rotation");
+        block_on_future_scoped(async {
+            log.event(tracing::Level::INFO, "test", "before-rotation").await;
+            log.event(tracing::Level::INFO, "test", "after-rotation").await;
+        });
         let path = ServerLog::path(&root.0);
         let contents = std::fs::read_to_string(&path).expect("current log");
         assert!(contents.contains("after-rotation"));

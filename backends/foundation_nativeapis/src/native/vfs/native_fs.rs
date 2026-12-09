@@ -213,6 +213,7 @@ impl Drop for StagingPath {
 struct NativeRoot {
     directory: PathBuf,
     host_paths: bool,
+    stage: Option<NativeStagingDirectory>,
 }
 
 impl NativeRoot {
@@ -298,6 +299,7 @@ impl NativeFs {
             root: Arc::new(NativeRoot {
                 directory: root,
                 host_paths,
+                stage: None,
             }),
             pool: OffloadPool::new(&config)?,
         })
@@ -306,6 +308,20 @@ impl NativeFs {
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root.directory
+    }
+
+    /// Retains a temporary directory through operations submitted on this handle.
+    /// The filesystem keeps its current path scope.
+    #[must_use]
+    pub fn with_staging_lifetime(&self, stage: &NativeStagingDirectory) -> Self {
+        Self {
+            root: Arc::new(NativeRoot {
+                directory: self.root.directory.clone(),
+                host_paths: self.root.host_paths,
+                stage: Some(stage.clone()),
+            }),
+            pool: self.pool.clone(),
+        }
     }
 
     /// Restricts an existing filesystem to an existing subdirectory.
@@ -344,6 +360,7 @@ impl NativeFs {
             root: Arc::new(NativeRoot {
                 directory,
                 host_paths: false,
+                stage: self.root.stage.clone(),
             }),
             pool: self.pool.clone(),
         }
@@ -655,7 +672,7 @@ impl NativeFs {
             path: fs_path,
             mode,
             pool: self.pool.clone(),
-            stage: None,
+            stage: self.root.stage.clone(),
         })
     }
 
@@ -852,7 +869,7 @@ impl NativeFs {
                     path,
                     mode: OpenMode::Write,
                     pool,
-                    stage,
+                    stage: stage.or_else(|| root.stage.clone()),
                 })
             })
             .await
@@ -1187,6 +1204,17 @@ pub struct NativeFile {
     stage: Option<NativeStagingDirectory>,
 }
 
+struct NativeFileReader {
+    file: std::fs::File,
+    _stage: Option<NativeStagingDirectory>,
+}
+
+impl std::io::Read for NativeFileReader {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        std::io::Read::read(&mut self.file, buffer)
+    }
+}
+
 impl NativeFile {
     fn duplicate_for_io(&self) -> VfsResult<(std::fs::File, Option<NativeStagingDirectory>)> {
         Ok((self.file.try_clone().map_err(io_err)?, self.stage.clone()))
@@ -1195,7 +1223,10 @@ impl NativeFile {
     /// Gives synchronous parsers a streaming reader over this file.
     #[must_use]
     pub fn into_reader(self) -> impl std::io::Read + Send {
-        self.file
+        NativeFileReader {
+            file: self.file,
+            _stage: self.stage,
+        }
     }
 
     /// Runs a synchronous parser on the filesystem offload pool.
@@ -1207,18 +1238,22 @@ impl NativeFile {
         T: Send + 'static,
         F: FnOnce(&mut dyn std::io::Read) -> std::io::Result<T> + Send + 'static,
     {
-        let mut file = self.file;
-        self.pool
-            .offload(move || parse(&mut file).map_err(io_err))
+        let pool = self.pool.clone();
+        let mut reader = self.into_reader();
+        pool.offload(move || parse(&mut reader).map_err(io_err))
             .await
     }
 
-    /// Locks the handle until it is dropped. Use this at a synchronous I/O boundary.
-    ///
+    /// Obtains an exclusive lock on this open file without blocking the caller.
     /// # Errors
-    /// Returns an error if the operating system cannot lock this file.
-    pub fn lock_exclusive_blocking(&self) -> VfsResult<()> {
-        self.file.lock().map_err(io_err)
+    /// Returns an error if the file cannot be locked.
+    pub async fn lock_exclusive_async(self) -> VfsResult<Self> {
+        let pool = self.pool.clone();
+        pool.offload(move || {
+            self.file.lock().map_err(io_err)?;
+            Ok(self)
+        })
+        .await
     }
 
     /// Writes the complete buffer from the supplied byte offset.

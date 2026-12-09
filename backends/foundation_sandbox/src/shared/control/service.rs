@@ -275,31 +275,11 @@ type CreateStep = ConnectResult<CreateEvent>;
 struct CreateSteps {
     inner: crate::shared::handles::CreateStream,
     max_error_message: usize,
-    #[cfg(all(not(target_family = "wasm"), feature = "control"))]
-    log: Option<CreateLog>,
 }
 
 impl CreateSteps {
     /// Maps one result to its response event.
     fn result_event(&self, result: SandboxResult<SandboxHandle>) -> CreateStep {
-        #[cfg(all(not(target_family = "wasm"), feature = "control"))]
-        if let Some(log) = &self.log {
-            match &result {
-                Ok(handle) => {
-                    let info = handle.info();
-                    log.event(
-                        tracing::Level::DEBUG,
-                        "create",
-                        format_args!("guest {} ready on {}", info.id, info.driver),
-                    );
-                }
-                Err(error) => log.event(
-                    tracing::Level::ERROR,
-                    "create_driver",
-                    error.current_context().variant_name(),
-                ),
-            }
-        }
         match result {
             Ok(handle) => Ok(CreateEvent::Created(handle.info())),
             Err(error) => Err(ErrorTrace::new(
@@ -307,22 +287,10 @@ impl CreateSteps {
             )),
         }
     }
-
-    /// Maps one progress point to its response event.
-    fn progress_event(&self, progress: crate::shared::driver::CreateProgress) -> CreateEvent {
-        #[cfg(all(not(target_family = "wasm"), feature = "control"))]
-        if let Some(log) = &self.log {
-            log.event(
-                tracing::Level::TRACE,
-                "create_driver",
-                format_args!("{progress:?}"),
-            );
-        }
-        CreateEvent::Progress(progress)
-    }
 }
 
 #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+#[derive(Clone)]
 struct CreateLog {
     sink: crate::native::diagnostics::ServerLog,
     clock: Arc<dyn foundation_context::Clock>,
@@ -332,17 +300,45 @@ struct CreateLog {
 
 #[cfg(all(not(target_family = "wasm"), feature = "control"))]
 impl CreateLog {
-    fn event(&self, level: tracing::Level, stage: &'static str, detail: impl std::fmt::Display) {
+    async fn event(
+        &self,
+        level: tracing::Level,
+        stage: &'static str,
+        detail: impl std::fmt::Display + Send,
+    ) {
         let elapsed = self.clock.now().duration_since(self.start).as_millis();
         let name = self
             .name
             .as_ref()
             .map_or("-", crate::shared::ids::SlaveName::as_str);
-        self.sink.event(
-            level,
-            stage,
-            format_args!("name={name} elapsed_ms={elapsed} {detail}"),
-        );
+        self.sink
+            .event(level, stage, format!("name={name} elapsed_ms={elapsed} {detail}"))
+            .await;
+    }
+
+    async fn record_step(&self, step: &CreateStep) {
+        match step {
+            Ok(CreateEvent::Created(info)) => {
+                self.event(
+                    tracing::Level::DEBUG,
+                    "create",
+                    format!("guest {} ready on {}", info.id, info.driver),
+                )
+                .await;
+            }
+            Ok(CreateEvent::Progress(progress)) => {
+                self.event(tracing::Level::TRACE, "create_driver", format!("{progress:?}"))
+                    .await;
+            }
+            Err(error) => {
+                self.event(
+                    tracing::Level::ERROR,
+                    "create_driver",
+                    format!("{:?}", error.current_context().code()),
+                )
+                .await;
+            }
+        }
     }
 }
 
@@ -352,7 +348,7 @@ impl Iterator for CreateSteps {
     fn next(&mut self) -> Option<Self::Item> {
         let item = self.inner.next()?;
         Some(match item {
-            Stream::Pending(progress) => Stream::Next(Ok(self.progress_event(progress))),
+            Stream::Pending(progress) => Stream::Next(Ok(CreateEvent::Progress(progress))),
             Stream::Next(result) => Stream::Next(self.result_event(result)),
             Stream::Wait => Stream::Wait,
             Stream::Ignore => Stream::Ignore,
@@ -364,7 +360,7 @@ impl Iterator for CreateSteps {
                     .map(|item| match item {
                         StreamSpread::Done(result) => StreamSpread::Done(self.result_event(result)),
                         StreamSpread::Pending(progress) => {
-                            StreamSpread::Pending(Ok(self.progress_event(progress)))
+                            StreamSpread::Pending(Ok(CreateEvent::Progress(progress)))
                         }
                     })
                     .collect(),
@@ -489,14 +485,14 @@ impl ControlService {
         });
         #[cfg(all(not(target_family = "wasm"), feature = "control"))]
         if let Some(log) = &log {
-            log.event(tracing::Level::DEBUG, "create", "accepted");
+            log.event(tracing::Level::DEBUG, "create", "accepted").await;
             let boot_ms = spec.limits.create_deadline().as_millis();
             let idle_ms = spec.limits.create_idle_timeout.as_millis();
             log.event(
                 tracing::Level::TRACE,
                 "create",
-                format_args!("boot_budget_ms={boot_ms} idle_budget_ms={idle_ms}"),
-            );
+                format!("boot_budget_ms={boot_ms} idle_budget_ms={idle_ms}"),
+            ).await;
         }
         // The response owns the preparation future. On a Durable Object that
         // future drives container and storage I/O on the request coroutine.
@@ -514,39 +510,51 @@ impl ControlService {
             drop(progress);
             self.control.create_on_host(spec).await
         };
-        let created = created.map_err(|error| {
-            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
-            if let Some(log) = &log {
-                log.event(
-                    tracing::Level::ERROR,
-                    "create_prepare",
-                    error.current_context().variant_name(),
-                );
+        let created = match created {
+            Ok(created) => created,
+            Err(error) => {
+                #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+                if let Some(log) = &log {
+                    log.event(
+                        tracing::Level::ERROR,
+                        "create_prepare",
+                        error.current_context().variant_name(),
+                    )
+                    .await;
+                }
+                return Err(self.connect_error(&error));
             }
-            self.connect_error(&error)
-        })?;
+        };
         let steps = CreateSteps {
             inner: created.stream,
-            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
-            log,
             max_error_message: self.limits.max_error_message,
         };
         let parked = foundation_core::valtron::StreamParkingFutureStream::new(steps);
         let probe = created.probe;
-        let stream = futures::stream::unfold((parked, probe), |(mut parked, probe)| async move {
-            loop {
-                // The create task must not await a slave promise. It asks the
-                // probe for each `Info` and `Prepare` call; this host coroutine
-                // runs the call and hands the answer back. After an answer, the
-                // loop drives the create stream again, so the task reads it.
-                let item = match &probe {
-                    Some(probe) => next_with_probe(&mut parked, probe.as_ref()).await,
-                    None => futures::StreamExt::next(&mut parked).await,
-                };
-                match item {
-                    Some(Stream::Next(event)) => return Some((event, (parked, probe))),
-                    Some(_) => {}
-                    None => return None,
+        let stream = futures::stream::unfold((parked, probe), move |(mut parked, probe)| {
+            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+            let log = log.clone();
+            async move {
+                loop {
+                    // The create task must not await a slave promise. It asks the
+                    // probe for each `Info` and `Prepare` call; this host coroutine
+                    // runs the call and hands the answer back. After an answer, the
+                    // loop drives the create stream again, so the task reads it.
+                    let item = match &probe {
+                        Some(probe) => next_with_probe(&mut parked, probe.as_ref()).await,
+                        None => futures::StreamExt::next(&mut parked).await,
+                    };
+                    match item {
+                        Some(Stream::Next(event)) => {
+                            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+                            if let Some(log) = &log {
+                                log.record_step(&event).await;
+                            }
+                            return Some((event, (parked, probe)));
+                        }
+                        Some(_) => {}
+                        None => return None,
+                    }
                 }
             }
         });

@@ -494,3 +494,10 @@ The launch guard must own the Firecracker run directory before preparation start
 The Linux Kernel-based Virtual Machine (KVM) probe opens a character device.
 The driver resolves the device through its injected filesystem before it uses the operating system call.
 [Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Keep archive and diagnostic file operations asynchronous
+
+- Decode one archive operation on the background pool. Wait for its acknowledgement before decoding the next operation.
+- Await each filesystem operation on the caller. Keep the staging directory alive until its file handles close.
+- Hold the diagnostic file lease through each append or rotation. A canceled request does not cancel an append already in progress.
+- Test the route counts and request stream roles together when the control service changes.

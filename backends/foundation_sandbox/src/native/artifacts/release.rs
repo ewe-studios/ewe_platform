@@ -3,6 +3,8 @@
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
+use foundation_nativeapis::native::vfs::NativeFs;
+
 use sha2::{Digest as _, Sha256};
 
 use super::{fetch, invalid, tarball, ArtifactKind, ArtifactSpec, ArtifactStore};
@@ -43,13 +45,14 @@ impl ArtifactStore {
     ) -> SandboxResult<()> {
         let host = SandboxHost::from_ctx(&self.ctx)?;
         let stage = self.temp_beside(&self.root.join("release"))?;
-        self.fs.create_dir_all(&stage, 0o700)?;
-        let result = self
-            .activate_release(source, expected_tag, drivers, &host, &stage)
-            .await;
-        let cleaned = self.fs.remove_dir_all(&stage);
-        result?;
-        cleaned
+        let files = self.native_files()?;
+        files.create_directory_tree_async(self.root.clone(), 0o700).await
+            .map_err(|error| super::artifact_file_error("prepare the release cache", &self.root, error))?;
+        let staging = files.create_staging_directory_async(stage.clone(), 0o700).await
+            .map_err(|error| super::artifact_file_error("stage a sandbox release", &stage, error))?;
+        let files = files.with_staging_lifetime(&staging);
+        self.activate_release(source, expected_tag, drivers, &host, &stage, &files)
+            .await
     }
 
     async fn activate_release(
@@ -59,6 +62,7 @@ impl ArtifactStore {
         drivers: &[KernelDriver],
         host: &SandboxHost,
         stage: &Path,
+        files: &NativeFs,
     ) -> SandboxResult<()> {
         let catalog = self
             .load_release_catalog(source, expected_tag, stage)
@@ -75,7 +79,7 @@ impl ArtifactStore {
                 )
             })?;
         let guest_dir = self
-            .unpack_release_asset(source, &guest.file, &guest.sha256, stage)
+            .unpack_release_asset(source, &guest.file, &guest.sha256, stage, files)
             .await?;
         let disk = self.release_member(&guest_dir, "guest.ext4")?;
         let manifest = self.release_member(&guest_dir, "guest.json")?;
@@ -98,7 +102,7 @@ impl ArtifactStore {
                     )
                 })?;
             let directory = self
-                .unpack_release_asset(source, &entry.file, &entry.sha256, stage)
+                .unpack_release_asset(source, &entry.file, &entry.sha256, stage, files)
                 .await?;
             let kernel = match arch {
                 GuestArch::X86_64 => "vmlinux",
@@ -222,6 +226,7 @@ impl ArtifactStore {
         name: &str,
         digest: &str,
         stage: &Path,
+        files: &NativeFs,
     ) -> SandboxResult<PathBuf> {
         let archive = match source {
             ReleaseSource::Staged(path) => path.with_file_name(name),
@@ -229,11 +234,7 @@ impl ArtifactStore {
         };
         self.verify_release_file(&archive, digest, self.limits.max_download_bytes)?;
         let directory = stage.join(name);
-        let files = self
-            .ctx
-            .get::<foundation_nativeapis::native::vfs::NativeFs>()
-            .ok_or(SandboxError::HostNotConfigured)?;
-        tarball::unpack(&files, &archive, &directory, &self.limits)?;
+        tarball::unpack(files, &archive, &directory, &self.limits).await?;
         Ok(directory)
     }
 

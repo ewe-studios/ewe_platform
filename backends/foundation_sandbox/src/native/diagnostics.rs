@@ -3,9 +3,10 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use foundation_core::valtron::block_on_future_scoped;
+use foundation_core::valtron::{from_future, send};
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, VfsError, VfsResult};
+use std::sync::{Arc, Mutex};
 use tracing::level_filters::LevelFilter;
 use tracing::Dispatch;
 
@@ -32,7 +33,11 @@ impl Default for ServerLogConfig {
 
 /// Writes only explicit diagnostic events to the scoped subscriber.
 #[derive(Clone)]
-pub struct ServerLog(Dispatch);
+pub struct ServerLog {
+    files: NativeFs,
+    config: ServerLogConfig,
+    append_order: Arc<futures::lock::Mutex<()>>,
+}
 
 impl ServerLog {
     /// Open the log under the resolved sandbox directory.
@@ -56,17 +61,11 @@ impl ServerLog {
         files
             .open_owned_file_async("/server.lock".to_owned())
             .await?;
-        let subscriber = tracing_subscriber::fmt()
-            .with_ansi(false)
-            .with_target(false)
-            .with_max_level(config.level)
-            .with_writer(move || EventWriter {
-                bytes: Vec::new(),
-                files: files.clone(),
-                config,
-            })
-            .finish();
-        Ok(Self(Dispatch::new(subscriber)))
+        Ok(Self {
+            files,
+            config,
+            append_order: Arc::new(futures::lock::Mutex::new(())),
+        })
     }
 
     /// Return the log location for the resolved sandbox directory.
@@ -76,13 +75,25 @@ impl ServerLog {
     }
 
     /// Record one safe event. Do not pass request contents or raw errors.
-    pub fn event(
+    pub async fn event(
         &self,
         level: tracing::Level,
         stage: &'static str,
-        detail: impl std::fmt::Display,
+        detail: impl std::fmt::Display + Send,
     ) {
-        tracing::dispatcher::with_default(&self.0, || match level {
+        if self.config.level < level {
+            return;
+        }
+        let bytes = Arc::new(Mutex::new(Vec::new()));
+        let capture = Arc::clone(&bytes);
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_target(false)
+            .with_max_level(self.config.level)
+            .with_writer(move || EventWriter(Arc::clone(&capture)))
+            .finish();
+        let dispatch = Dispatch::new(subscriber);
+        tracing::dispatcher::with_default(&dispatch, || match level {
             tracing::Level::ERROR => {
                 foundation_logging::error!(stage, result = %detail, "sandbox control");
             }
@@ -99,18 +110,42 @@ impl ServerLog {
                 foundation_logging::trace!(stage, result = %detail, "sandbox control");
             }
         });
+        let bytes = std::mem::take(
+            &mut *bytes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        if bytes.is_empty() {
+            return;
+        }
+        let (complete, written) = futures::channel::oneshot::channel();
+        let log = self.clone();
+        if let Err(error) = send(from_future(async move {
+            let result = log.append(bytes).await;
+            let _ = complete.send(result);
+        })) {
+            eprintln!("ewe_sandbox: cannot queue a control log event: {error}");
+            return;
+        }
+        match written.await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => eprintln!(
+                "ewe_sandbox: cannot write {}: {error}",
+                self.files.root().join("server.log").display()
+            ),
+            Err(error) => eprintln!("ewe_sandbox: the control log writer is unavailable: {error}"),
+        }
     }
 }
 
-struct EventWriter {
-    bytes: Vec<u8>,
-    files: NativeFs,
-    config: ServerLogConfig,
-}
+struct EventWriter(Arc<Mutex<Vec<u8>>>);
 
 impl Write for EventWriter {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.bytes.write(bytes)
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .write(bytes)
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -118,49 +153,37 @@ impl Write for EventWriter {
     }
 }
 
-impl EventWriter {
-    fn append(&mut self) -> VfsResult<()> {
-        let lock =
-            block_on_future_scoped(self.files.open_owned_file_async("/server.lock".to_owned()))?;
-        lock.lock_exclusive_blocking()?;
-        block_on_future_scoped(async {
-            let mut file = self
-                .files
-                .open_owned_file_async("/server.log".to_owned())
-                .await?;
-            let size = file.size_async().await?;
-            let offset = if size < self.config.max_bytes {
-                size
+impl ServerLog {
+    async fn append(&self, bytes: Vec<u8>) -> VfsResult<()> {
+        let _order = self.append_order.lock().await;
+        let _lock = self
+            .files
+            .open_owned_file_async("/server.lock".to_owned())
+            .await?
+            .lock_exclusive_async()
+            .await?;
+        let mut file = self
+            .files
+            .open_owned_file_async("/server.log".to_owned())
+            .await?;
+        let size = file.size_async().await?;
+        let offset = if size < self.config.max_bytes {
+            size
+        } else {
+            if self.config.keep_previous {
+                drop(file);
+                self.files
+                    .rename_entry_async("/server.log".to_owned(), "/server.log.1".to_owned())
+                    .await?;
+                file = self
+                    .files
+                    .open_owned_file_async("/server.log".to_owned())
+                    .await?;
             } else {
-                if self.config.keep_previous {
-                    drop(file);
-                    self.files
-                        .rename_entry_async("/server.log".to_owned(), "/server.log.1".to_owned())
-                        .await?;
-                    file = self
-                        .files
-                        .open_owned_file_async("/server.log".to_owned())
-                        .await?;
-                } else {
-                    file.truncate_async(0).await?;
-                }
-                0
-            };
-            file.write_all_at_async(std::mem::take(&mut self.bytes), offset)
-                .await
-        })
-    }
-}
-
-impl Drop for EventWriter {
-    fn drop(&mut self) {
-        if !self.bytes.is_empty() {
-            if let Err(error) = self.append() {
-                eprintln!(
-                    "ewe_sandbox: cannot write {}: {error}",
-                    self.files.root().join("server.log").display()
-                );
+                file.truncate_async(0).await?;
             }
-        }
+            0
+        };
+        file.write_all_at_async(bytes, offset).await
     }
 }

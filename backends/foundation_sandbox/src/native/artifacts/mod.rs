@@ -31,7 +31,6 @@ use std::task::{Context as TaskContext, Poll};
 
 use foundation_context::env::Timer;
 use foundation_context::Ctx;
-use foundation_core::valtron::block_on_future_scoped;
 use foundation_nativeapis::native::vfs::{
     native_fs::{NativeFile, NativeStagingDirectory},
     NativeFs,
@@ -444,7 +443,7 @@ impl Job {
                 }
             }
             Phase::Unpack => {
-                self.unpack(store)?;
+                self.unpack(store).await?;
                 self.phase = Phase::Commit;
                 self.commit().await
             }
@@ -461,12 +460,14 @@ impl Job {
     }
 
     /// Unpacks the downloaded archive into the entry.
-    fn unpack(&self, store: &ArtifactStore) -> SandboxResult<()> {
+    async fn unpack(&mut self, store: &ArtifactStore) -> SandboxResult<()> {
         let archive = self.tmp.join(TMP_ARCHIVE);
         let target = self.tmp.join(TREE_PAYLOAD);
-        tarball::unpack(&self.files, &archive, &target, &store.limits)?;
+        let stage = self.stage.as_ref().ok_or(SandboxError::HostNotConfigured)?;
+        let files = self.files.with_staging_lifetime(stage);
+        tarball::unpack(&files, &archive, &target, &store.limits).await?;
         // The archive is not part of the published tree.
-        block_on_future_scoped(self.files.remove_file_entry_async(archive.clone()))
+        self.files.remove_file_entry_async(archive.clone()).await
             .map_err(|error| artifact_file_error("remove the unpacked archive", &archive, error))?;
         Ok(())
     }

@@ -861,16 +861,16 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
             return EXIT_FAILURE;
         }
     };
-    log.event(tracing::Level::INFO, "startup", "begin");
+    log.event(tracing::Level::INFO, "startup", "begin").await;
     ctx.store(log.clone());
     if args.slave_log_level != tracing::level_filters::LevelFilter::DEBUG {
         ctx.store(crate::native::SlaveLogLevel(args.slave_log_level));
     }
     let code = serve_with_log(ctx, args, limits, &log).await;
     if code == 0 {
-        log.event(tracing::Level::INFO, "shutdown", "complete");
+        log.event(tracing::Level::INFO, "shutdown", "complete").await;
     } else {
-        log.event(tracing::Level::ERROR, "serve", code);
+        log.event(tracing::Level::ERROR, "serve", code).await;
     }
     code
 }
@@ -888,7 +888,7 @@ async fn serve_with_log(
                 tracing::Level::ERROR,
                 "configuration",
                 "invalid listen address",
-            );
+            ).await;
             return code;
         }
     };
@@ -910,7 +910,7 @@ async fn serve_with_log(
             tracing::Level::ERROR,
             "restore",
             error.current_context().variant_name(),
-        );
+        ).await;
         eprintln!("agent_sandbox: the restore failed: {error}");
     }
     for registration in args.slaves {
@@ -922,7 +922,7 @@ async fn serve_with_log(
                 tracing::Level::ERROR,
                 "slave_registration",
                 "registration failed",
-            );
+            ).await;
             return failure(&error);
         }
     }
@@ -938,7 +938,7 @@ async fn serve_with_log(
     let bound = match bound {
         Ok(bound) => bound,
         Err(error) => {
-            log.event(tracing::Level::ERROR, "bind", "listener bind failed");
+            log.event(tracing::Level::ERROR, "bind", "listener bind failed").await;
             return report_bind_error(&listen, &error);
         }
     };
@@ -947,7 +947,7 @@ async fn serve_with_log(
         Ok(publication) => publication,
         Err(code) => return code,
     };
-    log.event(tracing::Level::INFO, "listener", &listen);
+    log.event(tracing::Level::INFO, "listener", &listen).await;
     match bound.local_addr() {
         Some(addr) if uses_tls => eprintln!("agent_sandbox: listening on https://{addr}"),
         Some(addr) => eprintln!("agent_sandbox: listening on tcp:{addr}"),
@@ -958,7 +958,7 @@ async fn serve_with_log(
     let served = match start_bound(ctx, control, bound, security.auth, limits) {
         Ok(done) => Some(wait_for_server(done, signals, &shutdown).await),
         Err(error) => {
-            log.event(tracing::Level::ERROR, "start", "control server failed");
+            log.event(tracing::Level::ERROR, "start", "control server failed").await;
             eprintln!("agent_sandbox: {error}");
             None
         }
@@ -973,7 +973,7 @@ async fn serve_with_log(
     let Some(served) = served else {
         return EXIT_FAILURE;
     };
-    log.event(tracing::Level::TRACE, "cleanup", "stop live sandboxes");
+    log.event(tracing::Level::TRACE, "cleanup", "stop live sandboxes").await;
     stop_live_sandboxes(manager.as_ref()).await;
     if served.is_err() {
         eprintln!("agent_sandbox: the control server exited without a result");
@@ -1025,7 +1025,7 @@ async fn serve_security(
                 tracing::Level::ERROR,
                 "tls",
                 "listener credentials or endpoint unavailable",
-            );
+            ).await;
             return Err(code);
         }
     };
@@ -1050,7 +1050,7 @@ async fn serve_security(
                     tracing::Level::ERROR,
                     "authentication",
                     "cannot load listener credential",
-                );
+                ).await;
                 return Err(code);
             }
         }
