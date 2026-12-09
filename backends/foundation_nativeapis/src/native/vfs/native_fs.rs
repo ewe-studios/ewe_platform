@@ -201,6 +201,27 @@ impl NativeRoot {
             resolve_under(&self.directory, path)
         }
     }
+
+    fn resolve_entry(&self, path: &str) -> VfsResult<PathBuf> {
+        if self.host_paths {
+            return self.resolve(path);
+        }
+        let normalized = shared_normalize(path)?;
+        let Some((parent, name)) = normalized.rsplit_once('/') else {
+            return Ok(self.directory.clone());
+        };
+        if name.is_empty() {
+            return Ok(self.directory.clone());
+        }
+        let mut components = Path::new(name).components();
+        if !matches!(components.next(), Some(std::path::Component::Normal(_)))
+            || components.next().is_some()
+        {
+            return Err(VfsError::InvalidPath { path: normalized }.into());
+        }
+        self.resolve(if parent.is_empty() { "/" } else { parent })
+            .map(|parent| parent.join(name))
+    }
 }
 
 impl NativeFs {
@@ -275,6 +296,22 @@ impl NativeFs {
                     Err(std::fs::TryLockError::WouldBlock) => Ok(None),
                     Err(std::fs::TryLockError::Error(source)) => Err(io_err(source)),
                 }
+            })
+            .await
+    }
+
+    /// Reads metadata for the entry itself without following its final link.
+    /// On a rooted filesystem, links in parent directories must stay within the root.
+    ///
+    /// # Errors
+    /// Returns an error for missing entries, invalid paths, or inaccessible parents.
+    pub async fn symlink_metadata_async(&self, path: String) -> VfsResult<VfsMetadata> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let entry = root.resolve_entry(&path)?;
+                let metadata = std::fs::symlink_metadata(entry).map_err(io_err)?;
+                Ok(fs_metadata_to_vfs(&metadata))
             })
             .await
     }

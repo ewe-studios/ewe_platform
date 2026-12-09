@@ -351,3 +351,9 @@ Legacy path selection is a filesystem operation even when the returned value is 
 The native entry point owns direct access to operating system paths.
 Tests can supply memory storage to verify settings without reading files from the host.
 The added native filesystem feature edges require three nested lock updates.
+
+### Native metadata without following the final link
+
+The scoped filesystem checks containment on the parent.
+It inspects the final pathname without following a link.
+A final pathname must contain one native path component.

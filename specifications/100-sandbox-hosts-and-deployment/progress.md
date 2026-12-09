@@ -473,3 +473,10 @@ A memory fixture detects a legacy cache that exists only in its filesystem.
 All 19 Linux host tests, strict operator lint, and the WebAssembly Cloudflare build pass.
 The 40 tracked nested dependency graphs resolve with locked metadata.
 The TLS, diagnostics, and remaining filesystem changes are open.
+
+### Native metadata without following the final link
+
+The native filesystem can inspect a link without reading metadata from its target.
+The rooted test rejects access through a linked parent.
+All 23 Linux native filesystem tests and strict lint pass.
+The TLS and diagnostic paths will use the verified metadata operation.

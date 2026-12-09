@@ -76,6 +76,25 @@ async fn native_host_paths_use_the_platform_path_syntax() {
     assert_eq!(data, b"mode = 'test'");
 }
 
+// WHY: Private data paths must distinguish a link from the linked entry.
+// WHAT: Inspect the link itself and reject paths through a linked parent.
+#[cfg(unix)]
+#[valtron_test]
+async fn scoped_metadata_does_not_follow_the_final_link() {
+    let root = TempDir::new("no_follow_root");
+    let outside = TempDir::new("no_follow_outside");
+    fs::write(outside.path().join("private.txt"), b"outside").unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.path().join("link")).unwrap();
+
+    let fs = NativeFs::new(root.path()).unwrap();
+    let metadata = fs.symlink_metadata_async("/link".to_owned()).await.unwrap();
+    assert_eq!(metadata.file_type, VfsFileType::Symlink);
+    assert!(fs
+        .symlink_metadata_async("/link/private.txt".to_owned())
+        .await
+        .is_err());
+}
+
 #[test]
 fn test_write_and_read_back() {
     let tmp = TempDir::new("write");
