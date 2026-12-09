@@ -529,7 +529,7 @@ impl SandboxDriver for LibkrunDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.run_root()?.join(id.as_str());
+            let run_dir = host.run_root(&ctx).await?.join(id.as_str());
             files(&ctx)?
                 .remove_directory_tree_async(run_dir)
                 .await
@@ -715,7 +715,7 @@ async fn prepare_plan(
         "agent_sandbox guest",
     )
     .await?;
-    let run_dir = host.run_root()?.join(id.as_str());
+    let run_dir = host.run_root(ctx).await?.join(id.as_str());
     let boot_root = run_dir.join("root");
 
     let prepared = async {
@@ -1378,7 +1378,7 @@ async fn probe_dir(ctx: &Ctx, host: &SandboxHost) -> Option<PathBuf> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
+    let dir = host.run_root(ctx).await.ok()?.join(format!("probe-{suffix}"));
     files(ctx)
         .ok()?
         .create_directory_tree_async(dir.clone(), 0o700)

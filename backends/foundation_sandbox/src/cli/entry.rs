@@ -164,17 +164,8 @@ fn host_command(command: HostCommand) -> i32 {
         ctx.store(foundation_tasks::TaskEnv::native(&ctx));
     }
     #[cfg(feature = "deploy-cloudflare-cli")]
-    if let HostCommand::Deploy(ref args) = command {
+    if matches!(&command, HostCommand::Deploy(_)) {
         ctx.store(foundation_tasks::TaskEnv::native(&ctx));
-        if args.subcommand().is_none() {
-            match foundation_sandbox::cli::deploy::workload_storage(&ctx) {
-                Ok(filesystem) => ctx.store(filesystem),
-                Err(error) => {
-                    eprintln!("ewe_sandbox: {error}");
-                    return 125;
-                }
-            }
-        }
     }
     run_host(ctx, env, command)
 }
@@ -194,6 +185,15 @@ async fn run_host(
         HostCommand::Install(args) => run_install(ctx, args).await,
         #[cfg(feature = "deploy-cloudflare-cli")]
         HostCommand::Deploy(args) => {
+            if args.subcommand().is_none() {
+                match foundation_sandbox::cli::deploy::workload_storage(&ctx).await {
+                    Ok(filesystem) => ctx.store(filesystem),
+                    Err(error) => {
+                        eprintln!("ewe_sandbox: {error}");
+                        return 125;
+                    }
+                }
+            }
             run_task(
                 ctx,
                 "deploy",

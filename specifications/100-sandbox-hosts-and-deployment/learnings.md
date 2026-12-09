@@ -603,3 +603,10 @@ The Durable Object idle alarm previously cleared itself when Create had no durab
 The pending Create record gives that alarm ownership of the temporary container across object restart.
 The alarm checks for a committed sandbox record before it destroys an expired pending container.
 [Cloudflare disconnect cleanup](https://github.com/ewe-studios/ewe_platform/issues/1733)
+
+### Short socket folders and test fixtures
+
+Private short socket folders retain the existing owner and mode checks.
+A configured symbolic link to the host registry still opens the selected registry.
+An invalid invitation still fails before the registry is created.
+The libkrun fixture verifies the short socket, simulated exit, and run directory cleanup.

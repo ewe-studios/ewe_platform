@@ -43,7 +43,7 @@ pub mod deploy;
 #[cfg(any(feature = "artifacts", all(unix, feature = "control")))]
 mod publication;
 
-/// The real host file system behind `HostFs`.
+/// Native host configuration, process and socket access.
 pub mod host;
 
 /// Select the local operator facilities supported by the host.

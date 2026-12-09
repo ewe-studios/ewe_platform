@@ -11,7 +11,6 @@ use std::time::Duration;
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::artifacts::sha256_hex;
-use foundation_sandbox::native::host::NativeFs as LegacyNativeFs;
 use foundation_sandbox::native::images::import::{
     ImageImporter, ImageSource, ImportOptions, ImportReport,
 };
@@ -213,7 +212,6 @@ impl Harness {
         };
         let host = SandboxHost {
             processes: spawner,
-            fs: Arc::new(LegacyNativeFs),
             connector: Arc::new(super::support::NoConnector),
             config: Arc::new(config),
         };

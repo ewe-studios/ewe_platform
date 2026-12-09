@@ -608,7 +608,7 @@ impl SandboxDriver for FirecrackerDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.run_root()?.join(id.as_str());
+            let run_dir = host.run_root(&ctx).await?.join(id.as_str());
             files(&ctx)?
                 .remove_directory_tree_async(run_dir)
                 .await
@@ -1331,7 +1331,7 @@ async fn prepare_plan(
         }
         _ => None,
     };
-    let run_dir = host.run_root()?.join(id.as_str());
+    let run_dir = host.run_root(ctx).await?.join(id.as_str());
     check_socket_path(&run_dir.join("v.sock"))?;
     check_socket_path(&run_dir.join("fc.sock"))?;
     guard.arm_path(Arc::clone(&files), run_dir.clone());
@@ -1577,7 +1577,7 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
+    let dir = host.run_root(ctx).await.ok()?.join(format!("probe-{suffix}"));
     files
         .create_directory_tree_async(dir.clone(), 0o700)
         .await
@@ -1934,7 +1934,7 @@ pub async fn sweep_stale_run_dirs(ctx: &Ctx, limits: &SandboxLimits) -> SandboxR
     let host = SandboxHost::from_ctx(ctx)?;
     let files = files(ctx)?;
     let now = ctx.clock().wall_now();
-    let run_root = host.run_root()?;
+    let run_root = host.run_root(ctx).await?;
     let scoped = files
         .scope_directory_async(run_root.clone())
         .await

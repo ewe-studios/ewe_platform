@@ -204,13 +204,9 @@ fn snapshot_keeps_holes() {
     assert_eq!(at(&source), at(&copy));
 }
 
-/// The sparse copy keeps the holes when the file system has no reflink.
-///
-/// The snapshot tries a reflink first. This test drives the path that a file
-/// system without reflink uses, so it proves the copy on a host where the
-/// reflink succeeds too (issue #1434).
-#[test]
-fn sparse_copy_keeps_holes() {
+/// A virtual file system copy preserves sparse image contents and allocation.
+#[foundation_macros::valtron_test]
+async fn sparse_copy_keeps_holes() {
     let (_store, dir, _ctx) = support::store("sparse");
     let source = dir.path().join("source.ext4");
     let size = 4 * 1024 * 1024_u64;
@@ -222,12 +218,8 @@ fn sparse_copy_keeps_holes() {
     file.flush().expect("the flush");
     drop(file);
     let copy = dir.path().join("copy.ext4");
-    match foundation_sandbox::native::host::sparse_copy_for_test(&source, &copy) {
-        Ok(()) => {}
-        // A file system that does not report data extents has no sparse copy.
-        Err(error) if error.kind() == std::io::ErrorKind::Unsupported => return,
-        Err(error) => panic!("the sparse copy: {error}"),
-    }
+    let files = foundation_nativeapis::native::vfs::NativeFs::for_host(dir.path()).unwrap();
+    files.clone_path_async(source.clone(), copy.clone()).await.unwrap();
     let source_blocks = std::fs::metadata(&source)
         .expect("the source metadata")
         .blocks();

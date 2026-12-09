@@ -133,7 +133,7 @@ async fn list_hosts(
     parallelism: usize,
 ) -> Result<(), NamedHostError> {
     use futures::{FutureExt as _, StreamExt as _};
-    let client = client(ctx, limits)?;
+    let client = client(ctx, limits).await?;
     let mut hosts = client.hosts().await?;
     hosts.sort_by(|a, b| a.registration.name.cmp(&b.registration.name));
     let local = HostName::local();
@@ -218,7 +218,7 @@ async fn local_endpoint(ctx: &Ctx) -> Result<String, NamedHostError> {
     if let Some((record, _)) = crate::native::local_tls::discover(ctx).await? {
         return Ok(format!("{} HTTPS mTLS", record.endpoint));
     }
-    Ok(format!("unix:{} HTTP", local_socket(ctx)?.display()))
+    Ok(format!("unix:{} HTTP", local_socket(ctx).await?.display()))
 }
 
 /// Verify the endpoint and save its identity and credential.
@@ -258,7 +258,7 @@ pub async fn register(
                     return Err(NamedHostError::ReservedName);
                 }
                 crate::host_client::https::verify_https_endpoint(&endpoint)?;
-                let files = host_files(&ctx)?;
+                let files = host_files(&ctx).await?;
                 let token = load_token(&token_file, &limits).await?;
                 let ca_pem = read_ca_file(&ca_file, limits.max_error_message).await?;
                 let request = NativeHttpsRegistration {
@@ -286,7 +286,7 @@ async fn enroll_from_stdin(
     let invitation = read_enrollment_stdin(limits.max_error_message).await?;
     crate::host_client::enrollment::enroll_with_files(
         ctx.clone(),
-        || host_files(&ctx),
+        host_files(&ctx),
         name,
         invitation.expose(),
         limits,
@@ -343,7 +343,7 @@ async fn register_cloudflare(
     if name.is_local() {
         return Err(NamedHostError::ReservedName);
     }
-    let files = host_files(&ctx)?;
+    let files = host_files(&ctx).await?;
     let registry = FileHostRegistry::new(&ctx, files.clone());
     match registry.host(&name).await {
         Ok(_) => return Err(NamedHostError::HostConflict { name }),
@@ -416,23 +416,34 @@ async fn read_ca_file(path: &Path, maximum_bytes: usize) -> Result<String, Named
     String::from_utf8(bytes).map_err(|_| invalid())
 }
 
-pub(super) fn host_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
-    let host = SandboxHost::from_ctx(ctx)?;
+pub(super) async fn host_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(NamedHostError::ServicesMissing)?;
     let root = ctx
         .get::<HostRegistryRoot>()
         .ok_or(NamedHostError::ServicesMissing)?;
-    host.fs.create_dir_all(&root.0, 0o700)?;
-    NativeFs::new(&root.0).map_err(|_| NamedHostError::RegistryFailure)
+    files
+        .create_directory_tree_async(root.0.clone(), 0o700)
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)?;
+    files
+        .scope_directory_async(root.0.clone())
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)
 }
 
-pub(super) fn local_socket(ctx: &Ctx) -> Result<PathBuf, NamedHostError> {
+pub(super) async fn local_socket(ctx: &Ctx) -> Result<PathBuf, NamedHostError> {
     let host = SandboxHost::from_ctx(ctx)?;
     let socket = std::path::Path::new("control.sock");
-    Ok(host.run_root_for(socket)?.join(socket))
+    Ok(host.run_root_for(ctx, socket).await?.join(socket))
 }
 
-pub(super) fn client(ctx: &Ctx, limits: &SandboxLimits) -> Result<NamedHostClient, NamedHostError> {
-    let files = host_files(ctx)?;
+pub(super) async fn client(
+    ctx: &Ctx,
+    limits: &SandboxLimits,
+) -> Result<NamedHostClient, NamedHostError> {
+    let files = host_files(ctx).await?;
     let transport = NativeHostTransport {
         ctx: ctx.clone(),
         limits: limits.clone(),
@@ -489,7 +500,7 @@ impl NativeHostTransport {
             });
         }
         // Saved local routes use the account identity from the Unix listener.
-        let files = host_files(&self.ctx)?;
+        let files = host_files(&self.ctx).await?;
         session.identity = FileHostRegistry::new(&self.ctx, files)
             .local_identity(&self.ctx)
             .await?;
@@ -508,7 +519,7 @@ impl HostTransport for NativeHostTransport {
         {
             return self.managed_local(endpoint, credentials).await;
         }
-        let socket = local_socket(&self.ctx)?;
+        let socket = local_socket(&self.ctx).await?;
         let error_at_socket = |error: &dyn std::fmt::Display| NamedHostError::TransportFailure {
             reason: format!(
                 "cannot reach the local listener at unix:{}: {error}. See {}",
@@ -530,7 +541,7 @@ impl HostTransport for NativeHostTransport {
             .host_identity
             .clone()
             .ok_or(NamedHostError::HostIdentityMissing)?;
-        let files = host_files(&self.ctx)?;
+        let files = host_files(&self.ctx).await?;
         let expected = FileHostRegistry::new(&self.ctx, files)
             .local_identity(&self.ctx)
             .await?;

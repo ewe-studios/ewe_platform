@@ -41,12 +41,12 @@ pub async fn enroll_native_https_host<F>(
 where
     F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
 {
-    enroll_with_files(ctx, || Ok(files), name, invitation, limits).await
+    enroll_with_files(ctx, std::future::ready(Ok(files)), name, invitation, limits).await
 }
 
 pub(crate) async fn enroll_with_files<F>(
     ctx: Ctx,
-    files: impl FnOnce() -> Result<F, NamedHostError>,
+    files: impl std::future::Future<Output = Result<F, NamedHostError>>,
     name: HostName,
     invitation: &str,
     limits: SandboxLimits,
@@ -60,7 +60,7 @@ where
     let invite = EnrollmentInvite::verify(invitation, &ctx)
         .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?;
     verify_https_endpoint(&invite.endpoint)?;
-    let files = files()?;
+    let files = files.await?;
     let registry = FileHostRegistry::new(&ctx, files.clone());
     require_new_host(&registry, &name).await?;
 

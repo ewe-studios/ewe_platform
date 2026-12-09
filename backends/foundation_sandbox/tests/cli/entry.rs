@@ -794,6 +794,12 @@ fn hosts_keeps_failed_registrations_in_the_output() {
         identity: HostIdentity::new([5; 32]),
     }))
     .expect("save a registered but offline host");
+    #[cfg(unix)]
+    let registry_path = {
+        let link = root.join("registry-link");
+        std::os::unix::fs::symlink(&registry_path, &link).expect("link the configured registry");
+        link
+    };
     let output = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
         .args(["hosts", "--probe-timeout-seconds", "1"])
         .env("EWE_SANDBOX_CONFIG_DIR", &root)

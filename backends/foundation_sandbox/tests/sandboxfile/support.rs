@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use foundation_context::Ctx;
-use foundation_sandbox::native::host::NativeFs;
 use foundation_sandbox::native::images::build::executor::{
     BuildEvent, BuildProgress, ImageBuilder,
 };
@@ -196,7 +195,6 @@ impl Harness {
                 spawner.with_native_probe_output("sh", |_| Ok(()));
                 spawner
             },
-            fs: Arc::new(NativeFs),
             connector: Arc::new(NoConnector),
             config: Arc::new(config),
         };

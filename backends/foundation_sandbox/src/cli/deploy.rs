@@ -203,8 +203,9 @@ async fn fetch_workload(
         return Err(input("supply a path within the workload service"));
     }
     let limits = crate::shared::limits::SandboxLimits::default();
-    let client =
-        crate::cli::hosts::client(task.context(), &limits).map_err(TaskError::operation)?;
+    let client = crate::cli::hosts::client(task.context(), &limits)
+        .await
+        .map_err(TaskError::operation)?;
     let request = crate::shared::container::PortRequest {
         method: "GET".to_owned(),
         path,
@@ -240,10 +241,12 @@ pub struct WorkloadStorage(NativeFs);
 ///
 /// # Errors
 /// Returns an error when the configured storage is unavailable.
-pub fn workload_storage(
+pub async fn workload_storage(
     ctx: &foundation_context::Ctx,
 ) -> Result<WorkloadStorage, crate::host_client::NamedHostError> {
-    crate::cli::hosts::host_files(ctx).map(WorkloadStorage)
+    crate::cli::hosts::host_files(ctx)
+        .await
+        .map(WorkloadStorage)
 }
 
 async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
@@ -271,8 +274,9 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         None,
         args.timeout,
     );
-    let client =
-        crate::cli::hosts::client(task.context(), &limits).map_err(TaskError::operation)?;
+    let client = crate::cli::hosts::client(task.context(), &limits)
+        .await
+        .map_err(TaskError::operation)?;
     let staging = task.require::<WorkloadStorage>()?.0.clone();
     let context = task.context().fork();
     #[cfg(all(target_os = "linux", feature = "images", feature = "artifacts-remote"))]

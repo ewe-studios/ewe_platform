@@ -154,15 +154,8 @@ fn install_host(
     spawner: &FakeProcessSpawner,
     connector: Arc<dyn SlaveConnector>,
 ) {
-    // The artifact store still uses its own fixture during the migration.
-    let artifacts = foundation_sandbox::shared::control::testing::FakeHostFs::new();
-    let slave = std::path::Path::new("/bin/agent_sandbox-x86_64");
-    if let Some(bytes) = fs.file(slave) {
-        artifacts.insert_file(slave, bytes);
-    }
     let host = SandboxHost {
         processes: Arc::new(spawner.clone()),
-        fs: Arc::new(artifacts),
         connector,
         config: Arc::new(host_config()),
     };
@@ -643,7 +636,6 @@ fn probe_missing_binary() {
     config.firecracker_path = Some(PathBuf::from("/bin/missing-firecracker"));
     let host = SandboxHost {
         processes: Arc::new(spawner.clone()),
-        fs: Arc::new(foundation_sandbox::shared::control::testing::FakeHostFs::new()),
         connector: Arc::new(NativeConnector),
         config: Arc::new(config),
     };

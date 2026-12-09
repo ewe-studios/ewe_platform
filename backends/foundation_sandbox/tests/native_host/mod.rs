@@ -545,8 +545,8 @@ fn discover_order() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn long_state_uses_a_private_short_socket_root() {
+#[foundation_macros::valtron_test]
+async fn long_state_uses_a_private_short_socket_root() {
     use std::os::unix::fs::PermissionsExt as _;
 
     use foundation_sandbox::shared::host::SandboxHost;
@@ -557,7 +557,9 @@ fn long_state_uses_a_private_short_socket_root() {
         state_dir: state.clone(),
         ..HostConfig::default()
     });
-    let runtime = host.run_root().expect("open the short run directory");
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_nativeapis::native::vfs::NativeFs::for_host(&home).unwrap());
+    let runtime = host.run_root(&ctx).await.expect("open the short run directory");
     assert_ne!(runtime, state);
     assert_eq!(host.config.state_dir, state);
     let socket = runtime.join("000000000000/slave.sock");
@@ -567,7 +569,7 @@ fn long_state_uses_a_private_short_socket_root() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o777, 0o700);
-    assert_eq!(host.run_root().expect("reopen the run directory"), runtime);
+    assert_eq!(host.run_root(&ctx).await.expect("reopen the run directory"), runtime);
     std::fs::remove_dir(&runtime).expect("remove the run directory");
     std::fs::remove_dir_all(home).expect("remove the fixture home");
 }

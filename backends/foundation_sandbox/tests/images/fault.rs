@@ -41,7 +41,6 @@ fn fake_store(directory: &support::TempDir, executable: Option<&str>) -> ImageSt
         processes: Arc::new(
             foundation_sandbox::shared::control::testing::FakeProcessSpawner::new(),
         ),
-        fs: Arc::new(foundation_sandbox::native::host::NativeFs),
         connector: Arc::new(support::NoConnector),
         config: Arc::new(config),
     };

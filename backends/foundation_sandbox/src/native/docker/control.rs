@@ -500,7 +500,7 @@ async fn remove_run_dir(ctx: &Ctx, id: &str) -> SandboxResult<()> {
     let Ok(host) = crate::shared::host::SandboxHost::from_ctx(ctx) else {
         return Ok(());
     };
-    let dir = host.run_root()?.join(id);
+    let dir = host.run_root(ctx).await?.join(id);
     files(ctx)?
         .remove_directory_tree_async(dir)
         .await

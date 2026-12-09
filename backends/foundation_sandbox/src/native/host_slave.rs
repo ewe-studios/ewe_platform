@@ -46,7 +46,7 @@ impl HostSlaveDriver {
         validate_host_spec(&spec)?;
         let host = SandboxHost::from_ctx(ctx)?;
         let filesystem = files(ctx)?;
-        let dir = run_dir(&host, id)?;
+        let dir = run_dir(ctx, &host, id).await?;
         let socket = dir.join("slave.sock");
         check_socket_path(&socket)?;
         let endpoint = SlaveEndpoint::Unix {
@@ -195,7 +195,7 @@ impl SandboxDriver for HostSlaveDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let dir = run_dir(&host, &id)?;
+            let dir = run_dir(&ctx, &host, &id).await?;
             let files = files(&ctx)?;
             files
                 .remove_directory_tree_async(dir)
@@ -228,10 +228,10 @@ fn validate_host_spec(spec: &SandboxSpec) -> SandboxResult<()> {
     Ok(())
 }
 
-fn run_dir(host: &SandboxHost, id: &SandboxId) -> SandboxResult<PathBuf> {
+async fn run_dir(ctx: &Ctx, host: &SandboxHost, id: &SandboxId) -> SandboxResult<PathBuf> {
     let directory = Path::new("host-slaves").join(id.as_str());
     Ok(host
-        .run_root_for(&directory.join("slave.sock"))?
+        .run_root_for(ctx, &directory.join("slave.sock")).await?
         .join(directory))
 }
 

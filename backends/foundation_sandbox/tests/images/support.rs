@@ -10,7 +10,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use foundation_sandbox::native::host::NativeFs;
 use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{FakeProcessSpawner, SimDriver};
 use foundation_sandbox::shared::control::{MemoryRecordStore, RecordStore, SandboxManager};
@@ -80,7 +79,6 @@ impl SlaveConnector for NoConnector {
 pub fn host(dir: &TempDir, limits: ImageLimits) -> SandboxHost {
     SandboxHost {
         processes: Arc::new(FakeProcessSpawner::new()),
-        fs: Arc::new(NativeFs),
         connector: Arc::new(NoConnector),
         config: Arc::new(HostConfig {
             state_dir: dir.path().join("state"),

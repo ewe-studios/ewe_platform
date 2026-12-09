@@ -117,7 +117,6 @@ pub fn install_host_with(
 ) {
     let host = SandboxHost {
         processes: Arc::new(spawner.clone()),
-        fs: Arc::new(foundation_sandbox::shared::control::testing::FakeHostFs::new()),
         connector,
         config: Arc::new(config),
     };

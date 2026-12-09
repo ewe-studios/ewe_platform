@@ -49,7 +49,6 @@ fn simulated(tag: &str) -> (Ctx, DriverFiles, DockerDriverConfig) {
     fs.insert_file("/bin/agent_sandbox-aarch64", b"slave");
     let host = SandboxHost {
         processes: Arc::new(FakeProcessSpawner::new()),
-        fs: Arc::new(foundation_sandbox::shared::control::testing::FakeHostFs::new()),
         connector: Arc::new(NativeConnector),
         config: Arc::new(host_config()),
     };
@@ -498,7 +497,6 @@ fn launch_fault_matrix() {
         // Replace the host file system with one that has no slave.
         let host = SandboxHost {
             processes: Arc::new(FakeProcessSpawner::new()),
-            fs: Arc::new(foundation_sandbox::shared::control::testing::FakeHostFs::new()),
             connector: Arc::new(NativeConnector),
             config: Arc::new(host_config()),
         };

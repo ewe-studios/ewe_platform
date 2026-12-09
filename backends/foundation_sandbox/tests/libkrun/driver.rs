@@ -277,23 +277,36 @@ fn launch_fault_matrix() {
         assert!(!fs.has_dir(&run_dir()), "no run directory is left");
     }
 
-    // The socket path is too long.
+    // A long state path uses the short private root.
     {
         let (ctx, _clock) = sim_ctx(11, Duration::from_millis(1));
         let fs = seeded_fs();
         let spawner = FakeProcessSpawner::new();
+        spawner.exit_next_with(70);
         let mut config = host_config();
         config.state_dir = PathBuf::from("/tmp").join("a".repeat(100));
-        let run_dir = config.state_dir.join(sandbox_id().as_str());
+        let original_run_dir = config.state_dir.join(sandbox_id().as_str());
         install_host_with(&ctx, &fs, &spawner, Arc::new(FailingConnector), config);
         let deadline = ctx.clock().now() + Duration::from_secs(10);
-        let result = result_of(run_launch(&driver, &ctx, sim_spec(), deadline));
-        assert!(matches!(
-            result,
-            Err(error)
-                if matches!(error.current_context(), SandboxError::SocketPathTooLong { .. })
-        ));
-        assert!(!fs.has_dir(&run_dir), "no run directory is left");
+        let sandbox = result_of(run_launch(&driver, &ctx, sim_spec(), deadline))
+            .expect("launch with the short socket");
+        let exit = crate::pool::block_on(sandbox.handle.exited());
+        assert_eq!(exit.code, Some(70));
+        crate::pool::block_on(sandbox.handle.cleanup()).expect("remove the short run directory");
+        let specs = spawner.specs();
+        assert_eq!(specs.len(), 1, "the short path reaches the process adapter");
+        let short_run_dir = &specs[0].cwd;
+        assert_ne!(&original_run_dir, short_run_dir);
+        foundation_sandbox::shared::ids::check_socket_path(&short_run_dir.join("slave.sock"))
+            .expect("the fallback socket path fits");
+        assert!(
+            !fs.has_dir(short_run_dir),
+            "cleanup removes the run directory"
+        );
+        assert!(
+            !fs.has_dir(&original_run_dir),
+            "no long run directory is created"
+        );
     }
 }
 

@@ -75,7 +75,8 @@ mod real {
         let settings_files =
             foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(files.clone());
         ctx.store(files);
-        let config = HostConfig::discover(&settings_files, |name| std::env::var(name).ok(), &exe_dir);
+        let config =
+            HostConfig::discover(&settings_files, |name| std::env::var(name).ok(), &exe_dir);
         if config.firecracker_path.is_none() {
             eprintln!("skip: the firecracker program is not found");
             return None;
@@ -548,9 +549,11 @@ mod real {
             "no image is committed"
         );
         let work = host.config.cache_dir.join("images/work");
+        let files = ctx
+            .get::<foundation_nativeapis::native::vfs::NativeFs>()
+            .expect("the test filesystem");
         assert!(
-            host.fs
-                .read_dir(&work)
+            crate::pool::block_on(files.list_paths_async(work))
                 .expect("the work directory is readable")
                 .is_empty(),
             "no work file stays"
@@ -965,7 +968,8 @@ mod krun {
         let settings_files =
             foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(files.clone());
         ctx.store(files);
-        let config = HostConfig::discover(&settings_files, |name| std::env::var(name).ok(), &exe_dir);
+        let config =
+            HostConfig::discover(&settings_files, |name| std::env::var(name).ok(), &exe_dir);
         if !mkfs_available(&config) {
             eprintln!("skip: mkfs.ext4 is not installed");
             return None;

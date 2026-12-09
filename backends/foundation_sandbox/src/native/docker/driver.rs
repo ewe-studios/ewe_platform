@@ -505,7 +505,7 @@ impl SandboxDriver for DockerDriver {
                 remove_run_dir(&ctx, &id).await?;
                 return Ok(None);
             }
-            let substrate = build_substrate(&ctx, &api, &config, &id, &inspected, removal_timeout)?;
+            let substrate = build_substrate(&ctx, &api, &config, &id, &inspected, removal_timeout).await?;
             Ok(Some(substrate))
         })
     }
@@ -762,7 +762,7 @@ async fn prepare(
         Err(error) => return fail(state, error).await,
     };
     let run_dir = if state.config.link == DockerLink::Unix {
-        let dir = match host.run_root() {
+        let dir = match host.run_root(ctx).await {
             Ok(root) => root.join(id.as_str()),
             Err(error) => return fail(state, error).await,
         };
@@ -1064,7 +1064,7 @@ async fn start(
         &plan.id,
         &inspected,
         plan.spec.limits.rpc_timeout,
-    ) {
+    ).await {
         Ok(substrate) => substrate,
         Err(error) => return fail(state, error).await,
     };
@@ -1152,7 +1152,7 @@ async fn fail(
 }
 
 /// Builds the substrate of a running container.
-fn build_substrate(
+async fn build_substrate(
     ctx: &Ctx,
     api: &Arc<dyn DockerApi>,
     config: &DockerDriverConfig,
@@ -1160,9 +1160,9 @@ fn build_substrate(
     inspected: &ContainerInspectResponse,
     removal_timeout: Duration,
 ) -> SandboxResult<Substrate> {
-    let endpoint = endpoint_of(ctx, config, id, inspected)?;
+    let endpoint = endpoint_of(ctx, config, id, inspected).await?;
     let run_dir = if config.link == DockerLink::Unix {
-        Some(run_dir(ctx, id)?)
+        Some(run_dir(ctx, id).await?)
     } else {
         None
     };
@@ -1190,7 +1190,7 @@ fn build_substrate(
 }
 
 /// The slave endpoint of one inspected container.
-fn endpoint_of(
+async fn endpoint_of(
     ctx: &Ctx,
     config: &DockerDriverConfig,
     id: &SandboxId,
@@ -1198,7 +1198,7 @@ fn endpoint_of(
 ) -> SandboxResult<SlaveEndpoint> {
     match config.link {
         DockerLink::Unix => Ok(SlaveEndpoint::Unix {
-            path: run_dir(ctx, id)?.join("slave.sock"),
+            path: run_dir(ctx, id).await?.join("slave.sock"),
         }),
         DockerLink::Tcp => {
             let port = published_port(inspected, SLAVE_PORT).ok_or_else(|| SandboxError::Io {
@@ -1214,9 +1214,9 @@ fn endpoint_of(
 }
 
 /// The run directory of one sandbox.
-fn run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<PathBuf> {
+async fn run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<PathBuf> {
     let host = SandboxHost::from_ctx(ctx)?;
-    Ok(host.run_root()?.join(id.as_str()))
+    Ok(host.run_root(ctx).await?.join(id.as_str()))
 }
 
 /// Removes the run directory of one sandbox, when it exists.
@@ -1225,7 +1225,7 @@ async fn remove_run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<()> {
         return Ok(());
     };
     let files = files(ctx)?;
-    let dir = host.run_root()?.join(id.as_str());
+    let dir = host.run_root(ctx).await?.join(id.as_str());
     files
         .remove_directory_tree_async(dir)
         .await

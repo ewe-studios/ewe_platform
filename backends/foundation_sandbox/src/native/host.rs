@@ -1,12 +1,8 @@
 //! The real side effects of the native control plane.
 //!
-//! This module holds the only code of the control side that starts a host
-//! process, dials a socket or touches the real file system (invariant I12 of
-//! feature 05). The library reads the [`SandboxHost`] bundle from the
-//! [`Ctx`](foundation_context::Ctx); only a boundary builds it with
-//! [`SandboxHost::native`].
+//! Native adapters start processes and connect sockets.
+//! The host entry point builds the [`SandboxHost`] bundle and installs its filesystem in [`Ctx`].
 //!
-//! - [`NativeFs`] is the real [`HostFs`].
 //! - [`NativeProcessSpawner`] starts one host process on a dedicated thread, so
 //!   `PR_SET_PDEATHSIG` names a thread that lives as long as the process.
 //! - [`NativeConnector`] turns a slave endpoint into a Connect RPC transport.
@@ -16,7 +12,6 @@
 //! The module is native only. A Worker has no host file system.
 
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
 #[cfg(unix)]
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
@@ -58,7 +53,7 @@ use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};
 #[cfg(unix)]
 use crate::shared::host::{ChildProcess, ProcessExit, ProcessSpawner, ProcessSpec};
-use crate::shared::host::{HostConfig, HostFs, SandboxHost, SlaveConnector};
+use crate::shared::host::{HostConfig, SandboxHost, SlaveConnector};
 use crate::shared::ids::DriverId;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::GuestArch;
@@ -175,440 +170,10 @@ pub async fn local_manager_configured(
     Ok(Arc::new(manager))
 }
 
-/// The host file system behind [`HostFs`].
-///
-/// The value holds no state, so a clone is free.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NativeFs;
-
-impl NativeFs {
-    /// The real host file system.
-    #[must_use]
-    pub fn new() -> Self {
-        Self
-    }
-}
-
-/// A host input or output error with its operation and path.
 fn io_error(op: &str, path: &Path, error: &std::io::Error) -> SandboxError {
     SandboxError::Io {
         op: op.to_string(),
         message: format!("{}: {error}", path.display()),
-    }
-}
-
-impl HostFs for NativeFs {
-    fn create_dir_all(&self, path: &Path, mode: u32) -> SandboxResult<()> {
-        let mut builder = std::fs::DirBuilder::new();
-        builder.recursive(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            builder.mode(mode & 0o7777);
-        }
-        #[cfg(not(unix))]
-        let _ = mode;
-        builder
-            .create(path)
-            .map_err(|error| io_error("create_dir_all", path, &error).into())
-    }
-
-    #[cfg(unix)]
-    fn short_run_directory(&self, state: &Path) -> SandboxResult<PathBuf> {
-        use sha2::{Digest, Sha256};
-        use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
-
-        let absolute = std::path::absolute(state)
-            .map_err(|error| io_error("resolve state path", state, &error))?;
-        let digest = format!(
-            "{:x}",
-            Sha256::digest(absolute.as_os_str().as_encoded_bytes())
-        );
-        // SAFETY: geteuid reads this process's effective user identifier.
-        let owner = unsafe { libc::geteuid() };
-        let path = PathBuf::from(format!("/tmp/ewe-sbx-{owner}-{}", &digest[..16]));
-        match std::fs::DirBuilder::new().mode(0o700).create(&path) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(io_error("create short run directory", &path, &error).into()),
-        }
-        let metadata = std::fs::symlink_metadata(&path)
-            .map_err(|error| io_error("inspect short run directory", &path, &error))?;
-        if !metadata.is_dir() || metadata.uid() != owner || metadata.mode() & 0o077 != 0 {
-            return Err(SandboxError::Io {
-                op: "inspect short run directory".to_string(),
-                message: format!(
-                    "{} must be private and owned by the current user",
-                    path.display()
-                ),
-            }
-            .into());
-        }
-        Ok(path)
-    }
-
-    #[cfg(unix)]
-    fn set_executable(&self, path: &Path) -> SandboxResult<()> {
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
-            .map_err(|error| io_error("set executable permission", path, &error).into())
-    }
-
-    fn remove_dir_all(&self, path: &Path) -> SandboxResult<()> {
-        match std::fs::remove_dir_all(path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(io_error("remove_dir_all", path, &error).into()),
-        }
-    }
-
-    fn remove_file(&self, path: &Path) -> SandboxResult<()> {
-        match std::fs::remove_file(path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(io_error("remove_file", path, &error).into()),
-        }
-    }
-
-    fn write(&self, path: &Path, data: &[u8]) -> SandboxResult<()> {
-        std::fs::write(path, data).map_err(|error| io_error("write", path, &error).into())
-    }
-
-    fn read(&self, path: &Path, max: usize) -> SandboxResult<Vec<u8>> {
-        let file = File::open(path).map_err(|error| io_error("read", path, &error))?;
-        let mut bytes = Vec::new();
-        file.take(max as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|error| io_error("read", path, &error))?;
-        Ok(bytes)
-    }
-
-    fn open_read(&self, path: &Path) -> SandboxResult<Box<dyn Read + Send + Sync>> {
-        let file = File::open(path).map_err(|error| io_error("open_read", path, &error))?;
-        Ok(Box::new(file))
-    }
-
-    fn file_size(&self, path: &Path) -> SandboxResult<u64> {
-        std::fs::metadata(path)
-            .map(|metadata| metadata.len())
-            .map_err(|error| io_error("file_size", path, &error).into())
-    }
-
-    fn tail(&self, path: &Path, max: usize) -> SandboxResult<Vec<u8>> {
-        let mut file = File::open(path).map_err(|error| io_error("tail", path, &error))?;
-        let length = file
-            .seek(SeekFrom::End(0))
-            .map_err(|error| io_error("tail", path, &error))?;
-        let start = length.saturating_sub(max as u64);
-        file.seek(SeekFrom::Start(start))
-            .map_err(|error| io_error("tail", path, &error))?;
-        let mut bytes = Vec::new();
-        file.take(max as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|error| io_error("tail", path, &error))?;
-        Ok(bytes)
-    }
-
-    fn exists(&self, path: &Path) -> bool {
-        path.exists()
-    }
-
-    fn rename(&self, from: &Path, to: &Path) -> SandboxResult<()> {
-        std::fs::rename(from, to).map_err(|error| {
-            SandboxError::Io {
-                op: "rename".to_string(),
-                message: format!("{} to {}: {error}", from.display(), to.display()),
-            }
-            .into()
-        })
-    }
-
-    fn create_file(&self, path: &Path) -> SandboxResult<Box<dyn Write + Send>> {
-        let file = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(path)
-            .map_err(|error| io_error("create_file", path, &error))?;
-        Ok(Box::new(file))
-    }
-
-    fn modified(&self, path: &Path) -> Option<foundation_compact::SystemTime> {
-        std::fs::metadata(path)
-            .and_then(|metadata| metadata.modified())
-            .ok()
-    }
-
-    fn read_dir(&self, path: &Path) -> SandboxResult<Vec<PathBuf>> {
-        let entries =
-            std::fs::read_dir(path).map_err(|error| io_error("read_dir", path, &error))?;
-        let mut paths = Vec::new();
-        for entry in entries {
-            let entry = entry.map_err(|error| io_error("read_dir", path, &error))?;
-            paths.push(entry.path());
-        }
-        Ok(paths)
-    }
-
-    fn is_openable_read_write(&self, path: &Path) -> bool {
-        OpenOptions::new().read(true).write(true).open(path).is_ok()
-    }
-
-    fn entry_meta(&self, path: &Path) -> SandboxResult<crate::shared::host::EntryMeta> {
-        let metadata = std::fs::symlink_metadata(path)
-            .map_err(|error| io_error("entry_meta", path, &error))?;
-        let file_type = metadata.file_type();
-        let kind = if file_type.is_symlink() {
-            crate::shared::host::EntryKind::Symlink
-        } else if file_type.is_dir() {
-            crate::shared::host::EntryKind::Directory
-        } else if file_type.is_file() {
-            crate::shared::host::EntryKind::File
-        } else {
-            crate::shared::host::EntryKind::Other
-        };
-        #[cfg(unix)]
-        let mode = {
-            use std::os::unix::fs::MetadataExt as _;
-            metadata.mode() & 0o7777
-        };
-        #[cfg(not(unix))]
-        let mode = if file_type.is_dir() { 0o755 } else { 0o644 };
-        Ok(crate::shared::host::EntryMeta {
-            kind,
-            mode,
-            size: metadata.len(),
-        })
-    }
-
-    fn canonicalize(&self, path: &Path) -> SandboxResult<PathBuf> {
-        std::fs::canonicalize(path).map_err(|error| io_error("canonicalize", path, &error).into())
-    }
-
-    fn read_link(&self, path: &Path) -> SandboxResult<PathBuf> {
-        std::fs::read_link(path).map_err(|error| io_error("read_link", path, &error).into())
-    }
-
-    fn read_stream(&self, path: &Path) -> SandboxResult<Box<dyn Read + Send>> {
-        let file = File::open(path).map_err(|error| io_error("read_stream", path, &error))?;
-        Ok(Box::new(file))
-    }
-
-    fn clone_file(&self, from: &Path, to: &Path) -> SandboxResult<()> {
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|error| io_error("clone_file", parent, &error))?;
-        }
-        if reflink(from, to) {
-            return Ok(());
-        }
-        // A reflink needs a file system that supports it. A sparse copy keeps
-        // the holes on every file system that reports them, and it needs no
-        // extra right.
-        if sparse_copy(from, to).is_ok() {
-            return Ok(());
-        }
-        // The file system cannot report its holes, or the copy failed. A plain
-        // copy writes every byte, and it truncates the target first.
-        let mut source = File::open(from).map_err(|error| io_error("clone_file", from, &error))?;
-        let mut target = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(to)
-            .map_err(|error| io_error("clone_file", to, &error))?;
-        std::io::copy(&mut source, &mut target)
-            .map_err(|error| io_error("clone_file", to, &error))?;
-        Ok(())
-    }
-
-    fn lock_exclusive(&self, path: &Path) -> SandboxResult<crate::shared::host::FileLock> {
-        #[cfg(unix)]
-        {
-            use std::os::fd::{AsRawFd as _, OwnedFd};
-
-            let file = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(path)
-                .map_err(|error| io_error("lock_exclusive", path, &error))?;
-            let fd = OwnedFd::from(file);
-            // SAFETY: `fd` is an open descriptor of this process. `flock` reads
-            // only that descriptor and changes the lock state of its file.
-            let result = unsafe { libc::flock(fd.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
-            if result != 0 {
-                return Err(
-                    io_error("lock_exclusive", path, &std::io::Error::last_os_error()).into(),
-                );
-            }
-            Ok(crate::shared::host::FileLock::new(fd))
-        }
-        #[cfg(not(unix))]
-        {
-            Err(io_error(
-                "lock_exclusive",
-                path,
-                &std::io::Error::from(std::io::ErrorKind::Unsupported),
-            )
-            .into())
-        }
-    }
-}
-
-/// Copies the data extents of one file and leaves its holes as holes.
-///
-/// The kernel reports the extents with `SEEK_DATA` and `SEEK_HOLE`. A file
-/// system that does not report them returns an error, and the caller copies
-/// every byte instead.
-///
-/// # Errors
-/// The operating system error of the seek, the read or the write. A file
-/// system without extent reporting also gives an error.
-fn sparse_copy(from: &Path, to: &Path) -> std::io::Result<()> {
-    let mut source = File::open(from)?;
-    let size = source.metadata()?.len();
-    let mut target = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(to)?;
-    target.set_len(size)?;
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    {
-        use std::os::fd::AsRawFd as _;
-
-        // The two calls have different numbers on the two systems: Linux
-        // uses `SEEK_DATA = 3` and `SEEK_HOLE = 4`; macOS uses the reverse.
-        #[cfg(target_os = "linux")]
-        const SEEK_DATA: libc::c_int = 3;
-        #[cfg(target_os = "linux")]
-        const SEEK_HOLE: libc::c_int = 4;
-        #[cfg(target_os = "macos")]
-        const SEEK_DATA: libc::c_int = 4;
-        #[cfg(target_os = "macos")]
-        const SEEK_HOLE: libc::c_int = 3;
-        let too_large = || {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "the file is too large for a sparse copy",
-            )
-        };
-        let mut offset = 0_u64;
-        while offset < size {
-            let start = libc::off_t::try_from(offset).map_err(|_| too_large())?;
-            // SAFETY: the descriptor is open, and the offsets come from the
-            // file's own length.
-            let data = unsafe { libc::lseek(source.as_raw_fd(), start, SEEK_DATA) };
-            if data < 0 {
-                let error = std::io::Error::last_os_error();
-                if error.raw_os_error() == Some(libc::ENXIO) {
-                    // The rest of the file is a hole.
-                    break;
-                }
-                return Err(error);
-            }
-            // SAFETY: the same open descriptor and a valid extent offset.
-            let hole = unsafe { libc::lseek(source.as_raw_fd(), data, SEEK_HOLE) };
-            let hole = if hole < 0 {
-                let error = std::io::Error::last_os_error();
-                if error.raw_os_error() == Some(libc::ENXIO) {
-                    // macOS reports no hole after the last data extent. The
-                    // extent runs to the end of the file.
-                    libc::off_t::try_from(size).map_err(|_| too_large())?
-                } else {
-                    return Err(error);
-                }
-            } else {
-                hole
-            };
-            let data = u64::try_from(data).map_err(|_| too_large())?;
-            let hole = u64::try_from(hole).map_err(|_| too_large())?;
-            if hole <= data {
-                // A file system that reports no progress would loop for ever.
-                break;
-            }
-            let length = hole - data;
-            source.seek(SeekFrom::Start(data))?;
-            target.seek(SeekFrom::Start(data))?;
-            let copied = std::io::copy(&mut (&mut source).take(length), &mut target)?;
-            if copied != length {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::UnexpectedEof,
-                    "the source ended before the extent did",
-                ));
-            }
-            offset = hole;
-        }
-        target.flush()?;
-        Ok(())
-    }
-    // Another target cannot report extents. The caller copies every byte.
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    {
-        let _ = (source, target);
-        Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
-    }
-}
-
-/// The sparse copy, for the integration test of the snapshot path.
-///
-/// The test needs the path that a file system without reflink uses. The
-/// function stays out of the public documentation.
-///
-/// # Errors
-/// The operating system error of the sparse copy.
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub fn sparse_copy_for_test(from: &Path, to: &Path) -> std::io::Result<()> {
-    sparse_copy(from, to)
-}
-
-/// Tries a copy-on-write clone of one file. It returns `false` when the file
-/// system or the operating system has no clone call, so the caller copies.
-fn reflink(from: &Path, to: &Path) -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        use std::os::fd::AsRawFd as _;
-
-        // C libraries use different types for the request in `linux/fs.h`.
-        #[cfg(target_env = "musl")]
-        type IoctlRequest = libc::c_int;
-        #[cfg(not(target_env = "musl"))]
-        type IoctlRequest = libc::c_ulong;
-        const FICLONE: IoctlRequest = 0x4004_9409;
-        let Ok(source) = File::open(from) else {
-            return false;
-        };
-        let Ok(target) = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(to)
-        else {
-            return false;
-        };
-        // SAFETY: both descriptors are open, and FICLONE takes the source
-        // descriptor as its argument.
-        unsafe { libc::ioctl(target.as_raw_fd(), FICLONE, source.as_raw_fd()) == 0 }
-    }
-    #[cfg(target_os = "macos")]
-    {
-        use std::ffi::CString;
-
-        let (Ok(source), Ok(target)) = (
-            CString::new(from.as_os_str().as_encoded_bytes()),
-            CString::new(to.as_os_str().as_encoded_bytes()),
-        ) else {
-            return false;
-        };
-        // SAFETY: both strings are valid and live for the call; `clonefile`
-        // reads them only during the call.
-        unsafe { libc::clonefile(source.as_ptr(), target.as_ptr(), 0) == 0 }
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    {
-        let _ = (from, to);
-        false
     }
 }
 
@@ -617,7 +182,42 @@ fn reflink(from: &Path, to: &Path) -> bool {
 /// Only a boundary builds this bundle. A library call reads it with
 /// [`SandboxHost::from_ctx`].
 impl SandboxHost {
-    /// The real processes, file system, connector and configuration.
+    /// Select a run root where the default socket path fits.
+    /// # Errors
+    /// Returns an error if the private run directory cannot be opened.
+    pub async fn run_root(&self, ctx: &Ctx) -> SandboxResult<PathBuf> {
+        self.run_root_for(ctx, Path::new("000000000000/slave.sock")).await
+    }
+
+    /// Select a run root where the given relative socket path fits.
+    /// # Errors
+    /// Returns an error if the private run directory cannot be opened.
+    pub async fn run_root_for(&self, ctx: &Ctx, socket: &Path) -> SandboxResult<PathBuf> {
+        let state = &self.config.state_dir;
+        #[cfg(unix)]
+        if crate::shared::ids::check_socket_path(&state.join(socket)).is_err() {
+            use sha2::{Digest, Sha256};
+
+            let files = ctx.get::<FoundationNativeFs>().ok_or(SandboxError::HostNotConfigured)?;
+            let absolute = std::path::absolute(state)
+                .map_err(|error| io_error("resolve state path", state, &error))?;
+            let digest = format!("{:x}", Sha256::digest(absolute.as_os_str().as_encoded_bytes()));
+            // SAFETY: geteuid reads this process's effective user identifier.
+            let owner = unsafe { libc::geteuid() };
+            let path = PathBuf::from(format!("/tmp/ewe-sbx-{owner}-{}", &digest[..16]));
+            files.open_owned_directory_async(path.clone(), true, 0o077).await
+                .map_err(|error| SandboxError::Io {
+                    op: "open the private run directory".into(),
+                    message: format!("{}: {error}", path.display()),
+                })?;
+            return Ok(path);
+        }
+        #[cfg(not(unix))]
+        let _ = (ctx, socket);
+        Ok(state.clone())
+    }
+
+    /// The real processes, connector and configuration.
     ///
     /// The process spawner starts one dedicated thread that outlives every
     /// child. The child of that thread dies with the host process, because
@@ -627,13 +227,12 @@ impl SandboxHost {
     pub fn native(config: HostConfig) -> Self {
         Self {
             processes: Arc::new(NativeProcessSpawner::new()),
-            fs: Arc::new(NativeFs::new()),
             connector: Arc::new(NativeConnector),
             config: Arc::new(config),
         }
     }
 
-    /// The real file system, connector and configuration.
+    /// The real connector and configuration.
     ///
     /// A non-Unix host has no process spawner. The CLI builds this bundle on
     /// Windows to check its configuration; it cannot start a sandbox there.
@@ -641,7 +240,6 @@ impl SandboxHost {
     #[must_use]
     pub fn native(config: HostConfig) -> Self {
         Self {
-            fs: Arc::new(NativeFs::new()),
             connector: Arc::new(NativeConnector),
             config: Arc::new(config),
         }

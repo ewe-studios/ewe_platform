@@ -868,7 +868,8 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
     }
     let code = serve_with_log(ctx, args, limits, &log).await;
     if code == 0 {
-        log.event(tracing::Level::INFO, "shutdown", "complete").await;
+        log.event(tracing::Level::INFO, "shutdown", "complete")
+            .await;
     } else {
         log.event(tracing::Level::ERROR, "serve", code).await;
     }
@@ -881,14 +882,15 @@ async fn serve_with_log(
     limits: SandboxLimits,
     log: &crate::native::diagnostics::ServerLog,
 ) -> i32 {
-    let listen = match resolve_serve_listen(&ctx, &args) {
+    let listen = match resolve_serve_listen(&ctx, &args).await {
         Ok(listen) => listen,
         Err(code) => {
             log.event(
                 tracing::Level::ERROR,
                 "configuration",
                 "invalid listen address",
-            ).await;
+            )
+            .await;
             return code;
         }
     };
@@ -917,7 +919,8 @@ async fn serve_with_log(
                 tracing::Level::ERROR,
                 "slave_registration",
                 "registration failed",
-            ).await;
+            )
+            .await;
             return failure(&error);
         }
     }
@@ -933,7 +936,8 @@ async fn serve_with_log(
     let bound = match bound {
         Ok(bound) => bound,
         Err(error) => {
-            log.event(tracing::Level::ERROR, "bind", "listener bind failed").await;
+            log.event(tracing::Level::ERROR, "bind", "listener bind failed")
+                .await;
             return report_bind_error(&listen, &error);
         }
     };
@@ -953,7 +957,8 @@ async fn serve_with_log(
     let served = match start_bound(ctx, control, bound, security.auth, limits) {
         Ok(done) => Some(wait_for_server(done, signals, &shutdown).await),
         Err(error) => {
-            log.event(tracing::Level::ERROR, "start", "control server failed").await;
+            log.event(tracing::Level::ERROR, "start", "control server failed")
+                .await;
             eprintln!("agent_sandbox: {error}");
             None
         }
@@ -968,7 +973,8 @@ async fn serve_with_log(
     let Some(served) = served else {
         return EXIT_FAILURE;
     };
-    log.event(tracing::Level::TRACE, "cleanup", "stop live sandboxes").await;
+    log.event(tracing::Level::TRACE, "cleanup", "stop live sandboxes")
+        .await;
     stop_live_sandboxes(manager.as_ref()).await;
     if served.is_err() {
         eprintln!("agent_sandbox: the control server exited without a result");
@@ -1020,7 +1026,8 @@ async fn serve_security(
                 tracing::Level::ERROR,
                 "tls",
                 "listener credentials or endpoint unavailable",
-            ).await;
+            )
+            .await;
             return Err(code);
         }
     };
@@ -1045,7 +1052,8 @@ async fn serve_security(
                     tracing::Level::ERROR,
                     "authentication",
                     "cannot load listener credential",
-                ).await;
+                )
+                .await;
                 return Err(code);
             }
         }
@@ -1142,7 +1150,10 @@ async fn restore_workload_selection(
             op: "scope workload artifact storage".to_string(),
             message: error.to_string(),
         })?;
-    let workloads = Arc::new(NativeWorkloads::new(storage, host.config.artifact_limits.clone()));
+    let workloads = Arc::new(NativeWorkloads::new(
+        storage,
+        host.config.artifact_limits.clone(),
+    ));
     workloads.restore(ctx, manager, limits).await?;
     drop(ctx.insert(workloads));
     Ok(())
@@ -1181,7 +1192,7 @@ async fn stop_live_sandboxes(manager: &dyn SandboxProvider) {
     }
 }
 
-fn resolve_serve_listen(ctx: &Ctx, args: &ServeArgs) -> Result<ListenAddress, i32> {
+async fn resolve_serve_listen(ctx: &Ctx, args: &ServeArgs) -> Result<ListenAddress, i32> {
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     if let (Some(ip), Some(port)) = (args.address, args.port) {
         return Ok(ListenAddress::Tcp {
@@ -1194,7 +1205,7 @@ fn resolve_serve_listen(ctx: &Ctx, args: &ServeArgs) -> Result<ListenAddress, i3
         Some(raw) => parse_listen(raw).map_err(|error| usage(&error))?,
         #[cfg(all(unix, feature = "deploy-cloudflare-cli"))]
         None => ListenAddress::Unix {
-            path: crate::cli::hosts::local_socket(ctx).map_err(|error| named_failure(&error))?,
+            path: crate::cli::hosts::local_socket(ctx).await.map_err(|error| named_failure(&error))?,
         },
         #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
         None => return Err(usage("serve needs --listen")),
@@ -1227,7 +1238,9 @@ fn report_bind_error(listen: &ListenAddress, error: &ServeError) -> i32 {
 
 #[cfg(feature = "deploy-cloudflare-cli")]
 async fn load_serve_identity(ctx: &Ctx) -> Result<crate::host_client::HostIdentity, i32> {
-    let files = crate::cli::hosts::host_files(ctx).map_err(|error| named_failure(&error))?;
+    let files = crate::cli::hosts::host_files(ctx)
+        .await
+        .map_err(|error| named_failure(&error))?;
     crate::host_client::FileHostRegistry::new(ctx, files)
         .local_identity(ctx)
         .await
@@ -1502,7 +1515,7 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
         if request.connect.uses_named_route(&ctx) {
             let host = request.connect.host.unwrap_or_else(HostName::local);
             let local = host.is_local();
-            let client = match crate::cli::hosts::client(&ctx, &limits) {
+            let client = match crate::cli::hosts::client(&ctx, &limits).await {
                 Ok(client) => client,
                 Err(error) => return named_failure(&error),
             };
@@ -1649,7 +1662,7 @@ async fn stop_or_kill(
     #[cfg(feature = "deploy-cloudflare-cli")]
     if let Some(name) = &args.name {
         if args.connect.uses_named_route(&ctx) {
-            let client = match crate::cli::hosts::client(&ctx, &limits) {
+            let client = match crate::cli::hosts::client(&ctx, &limits).await {
                 Ok(client) => client,
                 Err(error) => return named_failure(&error),
             };
@@ -2399,8 +2412,9 @@ async fn command_provider(
 ) -> Result<Arc<dyn SandboxProvider>, i32> {
     #[cfg(feature = "deploy-cloudflare-cli")]
     if args.uses_named_route(ctx) {
-        let client =
-            crate::cli::hosts::client(ctx, limits).map_err(|error| named_failure(&error))?;
+        let client = crate::cli::hosts::client(ctx, limits)
+            .await
+            .map_err(|error| named_failure(&error))?;
         let host = args.host.clone().unwrap_or_else(HostName::local);
         return client
             .provider(&host)
@@ -2420,8 +2434,9 @@ async fn select_sandbox(
     #[cfg(feature = "deploy-cloudflare-cli")]
     if let Some(name) = name {
         if args.uses_named_route(ctx) {
-            let client =
-                crate::cli::hosts::client(ctx, limits).map_err(|error| named_failure(&error))?;
+            let client = crate::cli::hosts::client(ctx, limits)
+                .await
+                .map_err(|error| named_failure(&error))?;
             return client
                 .lookup(args.host.as_ref(), name)
                 .await
@@ -2604,7 +2619,7 @@ async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<S
         driver = Some(DriverId::Firecracker);
     }
     let rootfs = if let Some(path) = &args.rootfs {
-        rootfs_from_path(path)?
+        rootfs_from_path(ctx, path).await?
     } else if let Some(key) = &args.image_key {
         if !is_image_key(key) {
             return Err(usage(
@@ -2669,8 +2684,13 @@ async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<S
 }
 
 /// The root file system that a path names.
-fn rootfs_from_path(path: &Path) -> Result<RootFs, i32> {
-    if path.is_dir() {
+async fn rootfs_from_path(ctx: &Ctx, path: &Path) -> Result<RootFs, i32> {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_nativeapis::shared::vfs::VfsFileType;
+
+    let files = ctx.get::<NativeFs>().ok_or_else(|| usage("the host file system is not configured"))?;
+    if files.stat_path_async(path.to_path_buf()).await
+        .is_ok_and(|metadata| metadata.file_type == VfsFileType::Directory) {
         return Ok(RootFs::Directory(path.to_path_buf()));
     }
     match path.extension().and_then(|extension| extension.to_str()) {

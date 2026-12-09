@@ -110,7 +110,6 @@ impl Harness {
         };
         let host = SandboxHost {
             processes: spawner,
-            fs: Arc::new(foundation_sandbox::native::host::NativeFs),
             connector: Arc::new(super::support::NoConnector),
             config: Arc::new(config),
         };

@@ -782,3 +782,18 @@ The hosted one-slot Worker leaves the sandbox list empty after a client disconne
 A second hosted Create reaches ready and stops on request.
 The restart test expires a pending container and preserves an unclaimed container.
 [Cloudflare disconnect cleanup](https://github.com/ewe-studios/ewe_platform/issues/1733)
+
+### #1739 Remove the sandbox filesystem interface
+
+The native control plane reads the Foundation virtual file system from its context.
+The old host filesystem trait, native wrapper, and simulation fake are removed.
+The short Unix socket path, host registry, doctor probe, and remote installer use injected storage.
+Linux passes strict operator lint, source boundaries, the host, doctor, installer, and libkrun tests, and both Sandboxfile fetch regressions.
+
+### Integrated package verification
+
+Nonpublishing run 48351773132 passed at 44d2e96.
+Linux Arm64, Linux AMD64, macOS Arm64, and Windows AMD64 packages passed.
+Catalog assembly and the hosted installed-artifact boot passed.
+The Firecracker boot reported kernel 6.1.155 and ran the program built from the released Alpine image.
+The release attachment job skipped.

@@ -5,7 +5,7 @@ use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::workload_receive::NativeWorkloads;
 use foundation_sandbox::shared::control::testing::{
-    FakeHostFs, FakeProcessSpawner, ScriptedSlave, SimDriver,
+    FakeProcessSpawner, ScriptedSlave, SimDriver,
 };
 use foundation_sandbox::shared::control::{
     DropPolicy, ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
@@ -25,7 +25,6 @@ fn configure(ctx: &Ctx, root: &Path) {
     ctx.store(NativeFs::for_host(root).expect("the native test filesystem"));
     ctx.store(SandboxHost {
         processes: Arc::new(FakeProcessSpawner::new()),
-        fs: Arc::new(FakeHostFs::new()),
         connector,
         config: Arc::new(HostConfig {
             state_dir: root.join("state"),
