@@ -16,6 +16,9 @@ pub trait NodeIdAllocator: Send + Sync {
     fn reserve(&self, minimum: u32, count: u32) -> Result<u32, LowerError>;
 }
 
+// Hosts reserve identifiers below this floor for the receiving view.
+const FIRST_MOUNTED_NODE: u32 = 3;
+
 struct Sequence {
     next: Mutex<u64>,
     last: u32,
@@ -217,7 +220,7 @@ pub fn full_view<S: Serialize + ?Sized>(
     html: &Html,
     state: Option<&S>,
 ) -> ActionResult {
-    let tree = frame_tree(ctx, html, 3, None)?;
+    let tree = frame_tree(ctx, html, FIRST_MOUNTED_NODE, None)?;
     let placement = table!(PlaceT {
         kind: PlacementKind::FullView,
         root_node: tree.root
@@ -313,7 +316,10 @@ pub fn place<S: Serialize + ?Sized>(
     let tree = frame_tree(
         ctx,
         &html,
-        minimum.checked_add(1).ok_or(LowerError::IdOverflow)?,
+        minimum
+            .checked_add(1)
+            .ok_or(LowerError::IdOverflow)?
+            .max(FIRST_MOUNTED_NODE),
         None,
     )?;
     placement.root_node = tree.root;

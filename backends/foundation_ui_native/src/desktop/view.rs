@@ -1,0 +1,677 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
+
+use super::DesktopError;
+use crate::EventInput;
+use foundation_ui_runtime::action::ActionRef;
+use foundation_ui_wire::{
+    vocab, writer::columnar_rows, Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT,
+    MobileOperation, NodeKind, Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT,
+    SelectorKind, TargetSelector, UiOperation, UiOperationT, WebOperation, WireLimits,
+};
+
+/// The validated root of a Foundation desktop view.
+#[derive(Clone)]
+pub struct DesktopView(DesktopNode);
+
+pub(crate) struct DesktopUpdate {
+    placements: Vec<Placement>,
+    max_depth: usize,
+}
+
+struct Placement {
+    kind: PlacementKind,
+    target: Selector,
+    child: Option<Selector>,
+    content: Option<DesktopNode>,
+}
+
+enum Selector {
+    Receiving,
+    Named(String),
+    Typed { kind: NodeKind, name: String },
+    Node(u32),
+}
+
+/// A renderable node from a verified Foundation desktop view.
+#[derive(Clone)]
+pub struct DesktopNode {
+    instance: Arc<()>,
+    id: u32,
+    name: Option<String>,
+    label: Option<String>,
+    text: Option<String>,
+    kind: NodeKind,
+    axis: Axis,
+    alignment: Option<Alignment>,
+    width: Option<LengthT>,
+    height: Option<LengthT>,
+    classes: Option<String>,
+    hidden: bool,
+    tap: Option<String>,
+    parent: u32,
+    enabled: bool,
+    value: Option<String>,
+    live: Option<LiveMountT>,
+    children: Vec<DesktopNode>,
+}
+
+struct StagedNode {
+    node: DesktopNode,
+    children: Vec<u32>,
+}
+
+impl DesktopView {
+    /// Decode one full-view message into renderable desktop nodes.
+    ///
+    /// # Errors
+    ///
+    /// Rejects unsupported operations or invalid tree topology.
+    pub fn from_frame(frame: &OwnedFrame, limits: &WireLimits) -> Result<Self, DesktopError> {
+        let DesktopUpdate { mut placements, .. } = DesktopUpdate::from_frame(frame, limits)?;
+        if placements.len() != 1 {
+            return Err(malformed("Expected one complete desktop view"));
+        }
+        let placement = placements.remove(0);
+        if placement.kind != PlacementKind::FullView {
+            return Err(malformed("Expected a full-view placement"));
+        }
+        placement
+            .content
+            .map(Self)
+            .ok_or_else(|| malformed("Missing desktop view tree"))
+    }
+
+    pub(crate) fn region_instance(&self, name: &str) -> Option<Arc<()>> {
+        let path = find_path(&self.0, &Selector::Named(name.to_owned()))?;
+        let node = path
+            .iter()
+            .fold(&self.0, |node, &index| &node.children[index]);
+        (node.kind() == NodeKind::STACK).then(|| Arc::clone(&node.instance))
+    }
+
+    pub(crate) fn stream_mounts(&self) -> BTreeMap<u32, (Arc<()>, LiveMountT)> {
+        let mut mounts = BTreeMap::new();
+        let mut nodes = vec![&self.0];
+        while let Some(node) = nodes.pop() {
+            if let Some(mount) = &node.live {
+                mounts.insert(node.id, (Arc::clone(&node.instance), mount.clone()));
+            }
+            nodes.extend(&node.children);
+        }
+        mounts
+    }
+
+    pub(crate) fn apply(
+        &mut self,
+        update: DesktopUpdate,
+        receiving_mount: Option<u32>,
+    ) -> Result<(), DesktopError> {
+        let mut next = self.clone();
+        for placement in update.placements {
+            next.place(placement, receiving_mount)?;
+        }
+        let mut names = BTreeSet::new();
+        validate_names(&next.0, &mut names, update.max_depth)?;
+        self.0 = next.0;
+        Ok(())
+    }
+
+    fn place(
+        &mut self,
+        placement: Placement,
+        receiving_mount: Option<u32>,
+    ) -> Result<(), DesktopError> {
+        if placement.kind == PlacementKind::FullView {
+            let mut content = placement
+                .content
+                .ok_or_else(|| malformed("Missing desktop view tree"))?;
+            if let Some(id) = receiving_mount {
+                let path = find_path(&self.0, &Selector::Node(id))
+                    .ok_or_else(|| malformed("Missing desktop receiving mount"))?;
+                let mount = at_path(&mut self.0, &path);
+                content.parent = mount.id;
+                mount.children = vec![content];
+            } else {
+                self.0 = content;
+            }
+            return Ok(());
+        }
+        let target = match (&placement.target, receiving_mount) {
+            (Selector::Receiving, Some(id)) => Selector::Node(id),
+            _ => placement.target,
+        };
+        let mut path = find_path(&self.0, &target)
+            .ok_or_else(|| malformed("Missing desktop placement target"))?;
+        if placement.kind == PlacementKind::Remove {
+            let index = path
+                .pop()
+                .ok_or_else(|| malformed("Cannot remove the desktop root"))?;
+            at_path(&mut self.0, &path).children.remove(index);
+            return Ok(());
+        }
+        let mut content = placement
+            .content
+            .ok_or_else(|| malformed("Missing desktop placement tree"))?;
+        let target = at_path(&mut self.0, &path);
+        if placement.kind == PlacementKind::Swap {
+            content.parent = target.parent;
+            *target = content;
+            return Ok(());
+        }
+        if target.kind != NodeKind::STACK {
+            return Err(malformed("Only a stack accepts placed child controls"));
+        }
+        let child = placement
+            .child
+            .as_ref()
+            .map(|selector| {
+                target
+                    .children
+                    .iter()
+                    .position(|child| matches_selector(child, selector))
+                    .ok_or_else(|| malformed("Missing desktop placement child"))
+            })
+            .transpose()?;
+        let index = match placement.kind {
+            PlacementKind::Before => child.unwrap_or(0),
+            PlacementKind::After => child.map_or(target.children.len(), |index| index + 1),
+            _ => target.children.len(),
+        };
+        content.parent = target.id;
+        target.children.insert(index, content);
+        Ok(())
+    }
+}
+
+impl DesktopUpdate {
+    pub(crate) fn from_frame(
+        frame: &OwnedFrame,
+        limits: &WireLimits,
+    ) -> Result<Self, DesktopError> {
+        let frame = frame.view();
+        let body = frame
+            .kind_as_frame_message()
+            .ok_or_else(|| malformed("Expected a message frame"))?;
+        let messages = body
+            .messages()
+            .ok_or_else(|| malformed("Missing view messages"))?;
+        if messages.is_empty() {
+            return Err(malformed("Missing desktop placements"));
+        }
+        let placements = messages
+            .iter()
+            .map(|message| {
+                if message.control().is_some() || message.data().is_some() {
+                    return Err(DesktopError::Unsupported {
+                        operation: "Desktop view cannot display control or data messages",
+                    });
+                }
+                let operation = message
+                    .operation()
+                    .ok_or_else(|| malformed("Missing view operation"))?;
+                check_platform(operation)?;
+                if operation.columnar().is_some() {
+                    return Err(DesktopError::Unsupported {
+                        operation: "Columnar rows outside a desktop placement",
+                    });
+                }
+                let place = operation.ui_as_place().ok_or(DesktopError::Unsupported {
+                    operation: "Expected a desktop placement",
+                })?;
+                decode_placement(place, limits)
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            placements,
+            max_depth: limits.depth(),
+        })
+    }
+
+    pub(crate) fn has_full_view(&self) -> bool {
+        self.placements
+            .iter()
+            .any(|operation| operation.kind == PlacementKind::FullView)
+    }
+}
+
+fn decode_placement(place: Place<'_>, limits: &WireLimits) -> Result<Placement, DesktopError> {
+    let kind = place.kind();
+    if !matches!(
+        kind,
+        PlacementKind::FullView
+            | PlacementKind::Append
+            | PlacementKind::Before
+            | PlacementKind::After
+            | PlacementKind::Swap
+            | PlacementKind::Remove
+    ) {
+        return Err(malformed("Unknown desktop placement"));
+    }
+    let target = if kind == PlacementKind::FullView {
+        if place.target().is_some() {
+            return Err(malformed("A full view uses the receiving window or region"));
+        }
+        Selector::Receiving
+    } else {
+        decode_selector(
+            place
+                .target()
+                .ok_or_else(|| malformed("Missing desktop placement target"))?,
+        )?
+    };
+    let child = place.child().map(decode_selector).transpose()?;
+    if child.is_some() && !matches!(kind, PlacementKind::Before | PlacementKind::After) {
+        return Err(malformed("Only Before and After use a placement child"));
+    }
+    let content = if kind == PlacementKind::Remove {
+        if place.root_node() != 0 || place.operations().is_some_and(|ops| !ops.is_empty()) {
+            return Err(malformed("Remove cannot include desktop content"));
+        }
+        None
+    } else {
+        Some(decode_tree(place, limits)?)
+    };
+    Ok(Placement {
+        kind,
+        target,
+        child,
+        content,
+    })
+}
+
+fn decode_selector(target: TargetSelector<'_>) -> Result<Selector, DesktopError> {
+    match target.kind() {
+        SelectorKind::Receiving => Ok(Selector::Receiving),
+        SelectorKind::NodeId if target.node_id() != 0 => Ok(Selector::Node(target.node_id())),
+        SelectorKind::Id | SelectorKind::View => target
+            .text()
+            .filter(|name| vocab::valid_name(name))
+            .map(|name| Selector::Named(name.to_owned()))
+            .ok_or_else(|| malformed("Invalid desktop placement name")),
+        SelectorKind::TypedId => target
+            .text()
+            .and_then(|value| value.split_once('#'))
+            .filter(|(_, name)| vocab::valid_name(name))
+            .and_then(|(tag, name)| {
+                vocab::portable_kind(tag).map(|kind| Selector::Typed {
+                    kind,
+                    name: name.to_owned(),
+                })
+            })
+            .ok_or_else(|| malformed("Invalid desktop typed placement target")),
+        _ => Err(DesktopError::Unsupported {
+            operation: "Desktop placement requires a receiving, named or wire target",
+        }),
+    }
+}
+
+fn decode_tree(place: Place<'_>, limits: &WireLimits) -> Result<DesktopNode, DesktopError> {
+    let mut nodes = BTreeMap::new();
+    let operations = place
+        .operations()
+        .ok_or_else(|| malformed("Missing full-view operations"))?;
+    for operation in operations {
+        check_platform(operation)?;
+        if operation.ui_type() != UiOperation::NONE {
+            apply(&mut nodes, operation.unpack().ui)?;
+        }
+        if let Some(batch) = operation.columnar() {
+            for row in columnar_rows(batch).map_err(|error| malformed(error.to_string()))? {
+                apply(&mut nodes, row)?;
+            }
+        } else if operation.ui_type() == UiOperation::NONE {
+            return Err(malformed("Empty full-view operation"));
+        }
+    }
+
+    let root = build(&mut nodes, place.root_node(), 0, limits.depth())?;
+    if !nodes.is_empty() {
+        return Err(malformed("The full view contains detached nodes"));
+    }
+    let mut names = BTreeSet::new();
+    validate_names(&root, &mut names, limits.depth())?;
+    Ok(root)
+}
+
+fn matches_selector(node: &DesktopNode, selector: &Selector) -> bool {
+    match selector {
+        Selector::Receiving => true,
+        Selector::Named(name) => node.name() == Some(name),
+        Selector::Typed { kind, name } => node.kind() == *kind && node.name() == Some(name),
+        Selector::Node(id) => node.id == *id,
+    }
+}
+
+fn find_path(root: &DesktopNode, selector: &Selector) -> Option<Vec<usize>> {
+    fn visit(root: &DesktopNode, selector: &Selector, path: &mut Vec<usize>) -> bool {
+        if matches_selector(root, selector) {
+            return true;
+        }
+        for (index, child) in root.children.iter().enumerate() {
+            path.push(index);
+            if visit(child, selector, path) {
+                return true;
+            }
+            path.pop();
+        }
+        false
+    }
+    let mut path = Vec::new();
+    visit(root, selector, &mut path).then_some(path)
+}
+
+fn at_path<'a>(root: &'a mut DesktopNode, path: &[usize]) -> &'a mut DesktopNode {
+    path.iter()
+        .fold(root, |node, &index| &mut node.children[index])
+}
+
+fn malformed(detail: impl Into<String>) -> DesktopError {
+    DesktopError::Frame {
+        detail: detail.into(),
+    }
+}
+
+fn check_platform(operation: Operation<'_>) -> Result<(), DesktopError> {
+    if operation.mobile_type() != MobileOperation::NONE {
+        return Err(DesktopError::Unsupported {
+            operation: "Mobile operation",
+        });
+    }
+    // The shared lowering adds web-only bookkeeping to some portable nodes.
+    // Native frames discard that metadata before reaching this host.
+    if operation.web_type() != WebOperation::NONE {
+        return Err(DesktopError::Unsupported {
+            operation: "Web operation",
+        });
+    }
+    if operation.ui_type().variant_name().is_none() {
+        return Err(malformed("Unknown view operation"));
+    }
+    Ok(())
+}
+
+fn register_node(
+    nodes: &mut BTreeMap<u32, StagedNode>,
+    id: u32,
+    kind: NodeKind,
+    live: Option<LiveMountT>,
+) -> Result<(), DesktopError> {
+    if id == 0 || nodes.contains_key(&id) {
+        return Err(malformed("Duplicate or empty node identifier"));
+    }
+    nodes.insert(
+        id,
+        StagedNode {
+            node: DesktopNode {
+                instance: Arc::new(()),
+                id,
+                name: None,
+                label: None,
+                text: None,
+                kind,
+                axis: Axis::Vertical,
+                alignment: None,
+                width: None,
+                height: None,
+                classes: None,
+                hidden: false,
+                tap: None,
+                parent: 0,
+                enabled: true,
+                value: None,
+                live,
+                children: Vec::new(),
+            },
+            children: Vec::new(),
+        },
+    );
+    Ok(())
+}
+
+fn apply(
+    nodes: &mut BTreeMap<u32, StagedNode>,
+    operation: UiOperationT,
+) -> Result<(), DesktopError> {
+    match operation {
+        UiOperationT::CreateNode(node) => {
+            if !matches!(
+                node.kind,
+                NodeKind::STACK | NodeKind::TEXT | NodeKind::BUTTON
+            ) {
+                return Err(DesktopError::Unsupported {
+                    operation: node.kind.variant_name().unwrap_or("Unknown node kind"),
+                });
+            }
+            register_node(nodes, node.node_id, node.kind, None)?;
+        }
+        UiOperationT::LiveMount(mount) => {
+            register_node(nodes, mount.node_id, NodeKind::STACK, Some(*mount))?;
+        }
+        UiOperationT::SetText(row) => {
+            let node = &mut find(nodes, row.node_id)?.node;
+            node.text = row.text;
+        }
+        UiOperationT::SetProp(row) => {
+            let node = &mut find(nodes, row.node_id)?.node;
+            match (row.prop, row.value) {
+                (PropId::ID, PropValueT::Text(value)) => {
+                    let name = value
+                        .v
+                        .filter(|name| vocab::valid_name(name))
+                        .ok_or_else(|| malformed("Invalid named element identifier"))?;
+                    node.name = Some(name);
+                }
+                (PropId::A11Y_LABEL, PropValueT::Text(value)) => node.label = value.v,
+                (PropId::AXIS, PropValueT::Axis(value))
+                    if matches!(value.v, Axis::Vertical | Axis::Horizontal) =>
+                {
+                    node.axis = value.v;
+                }
+                (PropId::ALIGN, PropValueT::Alignment(value)) => node.alignment = Some(value.v),
+                (PropId::WIDTH | PropId::HEIGHT, PropValueT::Length(value)) => {
+                    let length = value
+                        .v
+                        .filter(|length| {
+                            length.value.is_finite()
+                                && length.value >= 0.0
+                                && matches!(
+                                    length.unit,
+                                    LengthUnit::Point | LengthUnit::Percent | LengthUnit::Auto
+                                )
+                        })
+                        .ok_or_else(|| malformed("Invalid layout length"))?;
+                    if row.prop == PropId::WIDTH {
+                        node.width = Some(length);
+                    } else {
+                        node.height = Some(length);
+                    }
+                }
+                (PropId::UTILITY_CLASSES, PropValueT::Text(value)) => node.classes = value.v,
+                (PropId::HIDDEN, PropValueT::Bool(value)) => node.hidden = value.v,
+                (PropId::ENABLED, PropValueT::Bool(value)) => node.enabled = value.v,
+                (PropId::VALUE, PropValueT::Text(value)) if node.kind == NodeKind::BUTTON => {
+                    node.value = value.v;
+                }
+                (prop, _) => {
+                    return Err(DesktopError::Unsupported {
+                        operation: prop.variant_name().unwrap_or("Unknown node property"),
+                    });
+                }
+            }
+        }
+        UiOperationT::BindAction(row) => {
+            let node = &mut find(nodes, row.node_id)?.node;
+            if node.kind != NodeKind::BUTTON || row.event != EventId::TAP {
+                return Err(DesktopError::Unsupported {
+                    operation: "Expected a button tap binding",
+                });
+            }
+            let reference = row
+                .action
+                .ok_or_else(|| malformed("Missing button action"))?;
+            ActionRef::parse(&reference)
+                .map_err(|_| malformed("Invalid button action reference"))?;
+            node.tap = Some(reference);
+        }
+        UiOperationT::AppendChild(row) => {
+            find(nodes, row.child_id)?;
+            let parent = find(nodes, row.parent_id)?;
+            if parent.node.kind != NodeKind::STACK {
+                return Err(malformed("Only a stack can contain child controls"));
+            }
+            parent.children.push(row.child_id);
+        }
+        _ => {
+            return Err(DesktopError::Unsupported {
+                operation: "Expected text, stack or button construction",
+            });
+        }
+    }
+    Ok(())
+}
+
+fn find(nodes: &mut BTreeMap<u32, StagedNode>, id: u32) -> Result<&mut StagedNode, DesktopError> {
+    nodes
+        .get_mut(&id)
+        .ok_or_else(|| malformed(format!("Unknown view node {id}")))
+}
+
+fn build(
+    nodes: &mut BTreeMap<u32, StagedNode>,
+    id: u32,
+    parent: u32,
+    depth: usize,
+) -> Result<DesktopNode, DesktopError> {
+    if depth == 0 {
+        return Err(malformed("Desktop view exceeds the wire depth limit"));
+    }
+    let StagedNode { mut node, children } = nodes
+        .remove(&id)
+        .ok_or_else(|| malformed("Missing or multiply attached view node"))?;
+    node.parent = parent;
+    for child in children {
+        node.children.push(build(nodes, child, id, depth - 1)?);
+    }
+    Ok(node)
+}
+
+fn validate_names<'a>(
+    node: &'a DesktopNode,
+    names: &mut BTreeSet<&'a str>,
+    depth: usize,
+) -> Result<(), DesktopError> {
+    if depth == 0 {
+        return Err(malformed("Desktop view exceeds the wire depth limit"));
+    }
+    if let Some(name) = node.name.as_deref() {
+        if !names.insert(name) {
+            return Err(malformed("Duplicate named element identifier"));
+        }
+    }
+    for child in &node.children {
+        validate_names(child, names, depth - 1)?;
+    }
+    Ok(())
+}
+
+impl DesktopView {
+    /// The root node of this view.
+    #[must_use]
+    pub fn root(&self) -> &DesktopNode {
+        &self.0
+    }
+}
+
+impl DesktopNode {
+    /// The internal Foundation wire identity.
+    #[must_use]
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// The application-defined element name, if supplied.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    /// The author-provided accessibility label, if supplied.
+    #[must_use]
+    pub fn label(&self) -> Option<&str> {
+        self.label.as_deref()
+    }
+
+    /// The text content for this element.
+    #[must_use]
+    pub fn text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+
+    /// The Foundation node type.
+    #[must_use]
+    pub fn kind(&self) -> NodeKind {
+        self.kind
+    }
+
+    /// The layout axis of a stack.
+    #[must_use]
+    pub fn axis(&self) -> Axis {
+        self.axis
+    }
+
+    /// The cross-axis alignment of a stack.
+    #[must_use]
+    pub fn alignment(&self) -> Option<Alignment> {
+        self.alignment
+    }
+
+    /// The requested element width.
+    #[must_use]
+    pub fn width(&self) -> Option<&LengthT> {
+        self.width.as_ref()
+    }
+
+    /// The requested element height.
+    #[must_use]
+    pub fn height(&self) -> Option<&LengthT> {
+        self.height.as_ref()
+    }
+
+    /// The named theme utilities of this element.
+    #[must_use]
+    pub fn classes(&self) -> &str {
+        self.classes.as_deref().unwrap_or_default()
+    }
+
+    /// Whether the element is hidden.
+    #[must_use]
+    pub fn is_hidden(&self) -> bool {
+        self.hidden
+    }
+
+    /// The registered tap action and its event input for an enabled button.
+    #[must_use]
+    pub fn tap_action(&self) -> Option<(&str, EventInput)> {
+        let reference = self.tap.as_deref().filter(|_| self.enabled)?;
+        Some((
+            reference,
+            EventInput {
+                node_id: self.id,
+                event_name: "tap".to_owned(),
+                value: self.value.clone().unwrap_or_default(),
+                checked: false,
+                parent_node: self.parent,
+                state: Vec::new(),
+            },
+        ))
+    }
+
+    /// The child nodes, in render order.
+    #[must_use]
+    pub fn children(&self) -> &[Self] {
+        &self.children
+    }
+}

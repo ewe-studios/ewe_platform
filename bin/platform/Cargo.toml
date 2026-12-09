@@ -50,7 +50,7 @@ clap.workspace = true
 
 # -- http
 bytes = { version = "1.6.1" }
-http = { version = "1.1" }
+http.workspace = true
 
 # -- serde
 serde_json = { version = "1.0.114" }

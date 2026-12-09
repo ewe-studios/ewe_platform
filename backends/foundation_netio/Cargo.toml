@@ -14,6 +14,7 @@ keywords.workspace = true
 workspace = true
 
 [dependencies]
+http.workspace = true
 # -- Workspace dependencies
 
 foundation_core = { path = "../foundation_core", version = "0.0.27" }

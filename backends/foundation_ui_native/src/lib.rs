@@ -9,6 +9,11 @@ pub mod android_device_host;
 
 pub mod command;
 mod core;
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
+pub mod desktop;
 pub mod graphics;
 mod host;
 #[cfg(not(target_family = "wasm"))]

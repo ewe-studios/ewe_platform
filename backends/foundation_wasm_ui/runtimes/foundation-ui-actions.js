@@ -627,12 +627,15 @@ export function createApp(options) {
     const {mount, moduleLoader, onError = console.error} = options;
     const doc = mount.ownerDocument;
     const registry = new JsActionRegistry();
-    const local = await WasmActionTransport.boot(moduleLoader, options.moduleUrl, {
-      registry, start: options.start, startArgs: options.startArgs, imports: options.imports,
-      window: doc.defaultView,
-      bindings: options.bindings, storage: options.storage,
-    });
-    cleanup.push(() => moduleLoader.runtime.dispose(), () => local.close());
+    let local;
+    if (options.moduleUrl !== undefined) {
+      local = await WasmActionTransport.boot(moduleLoader, options.moduleUrl, {
+        registry, start: options.start, startArgs: options.startArgs, imports: options.imports,
+        window: doc.defaultView,
+        bindings: options.bindings, storage: options.storage,
+      });
+      cleanup.push(() => moduleLoader.runtime.dispose(), () => local.close());
+    }
     const runtime = ui.Patcher.runtime;
     const connections = ui.frameConnections();
     cleanup.push(() => connections.close());
@@ -652,10 +655,11 @@ export function createApp(options) {
     ui.registerWebComponents();
     cleanup.push(frames.registerView(options.view, mount));
     let manager;
-    const server = typeof options.transport === "function" ? await options.transport()
+    const server = options.transport === false ? undefined
+      : typeof options.transport === "function" ? await options.transport()
       : options.transport?.socket ? WebSocketActionTransport.connect(connections, options.transport.socket)
       : new FetchActionTransport({url: options.transport?.http ?? "/action", hello: () => manager.hello()});
-    cleanup.push(() => server.close?.());
+    cleanup.push(() => server?.close?.());
     manager = installActionRuntime(ui, {registry, frames, server, local, behaviours, document: doc, onError,
       onReconnect: options.onReconnect});
     cleanup.push(manager.dispose);
@@ -669,14 +673,18 @@ export function createApp(options) {
       mount.addEventListener("ewe:data", receive);
       cleanup.push(() => mount.removeEventListener("ewe:data", receive));
     }
-    for (const bytes of await server.send(manager.hello())) await manager.receive(bytes);
-    const view = frames.registerLoader(mount, async signal => {
-      const response = await fetch(options.initialRoute, {
-        signal, headers: {"X-Ewe-Hello": base64urlEncode(manager.hello())},
-      });
-      return readViewResponse(response, frames.maxFrameBytes);
-    }, {onError: error => onError({code: "ViewRecovery", detail: error.message})});
-    await view.open();
+    if (server) {
+      for (const bytes of await server.send(manager.hello())) await manager.receive(bytes);
+    }
+    if (options.initialRoute !== undefined) {
+      const view = frames.registerLoader(mount, async signal => {
+        const response = await fetch(options.initialRoute, {
+          signal, headers: {"X-Ewe-Hello": base64urlEncode(manager.hello())},
+        });
+        return readViewResponse(response, frames.maxFrameBytes);
+      }, {onError: error => onError({code: "ViewRecovery", detail: error.message})});
+      await view.open();
+    }
     const deliveries = initialDeliveries;
     initialDeliveries = null;
     await Promise.all(deliveries);

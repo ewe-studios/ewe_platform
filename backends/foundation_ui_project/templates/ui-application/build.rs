@@ -4,6 +4,14 @@ fn main() -> std::io::Result<()> {
         return Ok(());
     }
 
+    #[cfg(feature = "desktop-launch")]
+    if matches!(
+        std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
+        Ok("macos" | "windows" | "linux")
+    ) {
+        foundation_resources::build::DesktopLaunch::from_cargo("../public").build()?;
+    }
+
     // Dependency builds package resources only when the caller selects a resource target.
     println!("cargo:rerun-if-env-changed=EWE_RESOURCE_TARGET");
     if !cfg!(feature = "package-resources") && std::env::var_os("EWE_RESOURCE_TARGET").is_none() {

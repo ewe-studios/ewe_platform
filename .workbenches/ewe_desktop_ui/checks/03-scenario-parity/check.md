@@ -22,6 +22,7 @@ Set `acceptance-source` to the repository-relative Rust file path.
 Set `acceptance-package` to the Cargo package name and `acceptance-target` to its integration test target name.
 The check verifies the registration against Cargo and runs each feature's target.
 The file declares an `ewe_specs` specification and the scenario methods.
+An async scenario can place `#[tokio::test]` or `#[valtron::test]` between `#[scenario]` and its method.
 A test name in the table must match its method name and the name that the test harness reports.
 Each mapped test must pass.
 Each feature needs a dedicated target. A test in that target without a mapping fails the check.

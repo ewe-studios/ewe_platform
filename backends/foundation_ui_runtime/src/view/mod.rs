@@ -17,10 +17,12 @@ macro_rules! table {
 }
 
 mod lower;
+mod platform;
 mod properties;
 mod render;
 
 pub use lower::lower;
+pub use platform::{RenderFuture, RenderPlatform};
 pub use properties::{core_kind, property};
 pub use render::{full_view, mount, place, render, NodeIdAllocator, Target, ViewIds};
 

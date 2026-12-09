@@ -111,9 +111,15 @@ async fn drive_sse(
 /// [`Broadcaster`], and detach.
 pub struct StreamHandler {
     channel: Option<LiveChannel>,
-    native: bool,
+    representation: Representation,
     frame_channel: bool,
     config: SseTransportConfig,
+}
+
+enum Representation {
+    Web,
+    Native,
+    Client,
 }
 
 impl ServeFactory for StreamHandler {
@@ -121,7 +127,7 @@ impl ServeFactory for StreamHandler {
         Self {
             frame_channel: true,
             channel: None,
-            native: false,
+            representation: Representation::Web,
             config: ctx
                 .get::<SseTransportConfig>()
                 .map_or_default(|config| *config),
@@ -150,7 +156,18 @@ impl StreamHandler {
     #[must_use]
     pub fn native(ctx: &Ctx) -> Self {
         Self {
-            native: true,
+            representation: Representation::Native,
+            ..Self::create(ctx)
+        }
+    }
+    /// Select the frame representation from the subscription request.
+    ///
+    /// A browser can omit the capability header. A native host sends its
+    /// current capabilities in `X-Ewe-Hello` on the same request.
+    #[must_use]
+    pub fn for_clients(ctx: &Ctx) -> Self {
+        Self {
+            representation: Representation::Client,
             ..Self::create(ctx)
         }
     }
@@ -198,11 +215,26 @@ impl Serve for StreamHandler {
                     &ctx,
                 );
             }
-            replay = match if self.native {
-                channel.subscribe_native(transport, cursor.unwrap_or(0))
-            } else {
-                channel.subscribe_web(transport, cursor.unwrap_or(0))
-            } {
+            let cursor = cursor.unwrap_or(0);
+            let subscription = match self.representation {
+                Representation::Web => channel.subscribe_web(transport, cursor),
+                Representation::Native => channel.subscribe_native(transport, cursor),
+                Representation::Client => {
+                    let writer = ctx
+                        .get_cloned::<foundation_ui_wire::writer::WriterConfig>()
+                        .unwrap_or_default();
+                    let caps = match crate::response::client_caps(&req, &writer) {
+                        Ok(caps) => caps,
+                        Err(error) => {
+                            return ConnectionResult::Async(Box::pin(async move {
+                                crate::delivery::error_response(&ctx, conn, error).await
+                            }));
+                        }
+                    };
+                    channel.subscribe_with_caps(transport, &caps, cursor)
+                }
+            };
+            replay = match subscription {
                 Ok(history) => history,
                 Err(error) => {
                     let status = if matches!(error, LiveError::ResumeTooOld { .. }) {

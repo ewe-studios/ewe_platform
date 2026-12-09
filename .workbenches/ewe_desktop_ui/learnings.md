@@ -9,6 +9,10 @@
 | 03 | Story structure and executable evidence need separate checks | Story review | 2026-12-08 |
 | 04 | Desktop example evidence has limits | GPUI research | 2026-12-08 |
 | 05 | Acceptance driver research precedes implementation | Task 02 | 2026-12-08 |
+| 06 | An idle event stream blocked the desktop window | Story 01 | 2026-12-09 |
+| 07 | Test routes must share the application's route table | Story 01 | 2026-12-09 |
+| 08 | A capture must use the observed macOS window | Story 01 | 2026-12-09 |
+| 09 | Prepared responses need a separate route namespace | Story 01 | 2026-12-09 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -47,10 +51,53 @@ The cookbook launch provides no measured zoom result. These records provide no a
 
 The owner discussed the evidence and specified stable receiver names and explicit command targets.
 The original discussion did not approve the recovered notes. The owner approved the five notes and three stories in a later message.
-The approval check matches the owner message in the session archive. Executable acceptance evidence remains pending.
+The approval check matches the owner message in the session archive.
 
 ## 05. Acceptance driver research precedes implementation
 
-The uncommitted acceptance driver draft is paused.
+The team pauses its first acceptance driver draft for research.
 The [research task](tasks/02-research-rendering-and-input/task.md) tracks the source trace, existing tests, and raw host observations.
-The coordinator will discuss this evidence and the open questions with the owner before choosing an acceptance driver.
+Story 01 uses real rendering hosts for its acceptance tests.
+
+## 06. An idle event stream blocked the desktop window
+
+The desktop read the initial view successfully. It then waited for the next server event in the window thread.
+A process sample showed that the asynchronous stream adapter used a blocking queue read.
+The test stopped its own child process after the accessibility probe timed out.
+
+The parking adapter now yields until a producer supplies data. It still reports connection progress and errors.
+The desktop entry point keeps the Valtron runtime alive for the duration of the window.
+The fixture and the ordinary server both push a new greeting into the same window.
+
+## 07. Test routes must share the application's route table
+
+The test server compared the raw request path to its route names.
+A stream request includes a query string. The comparison returned a not-found response for that request.
+
+The fixture now registers routes in the running application's route table.
+The dispatcher separates the query string from the path and releases its read lock before it calls the handler.
+A test registers a new route while another response remains open.
+
+
+## 08. A capture must use the observed macOS window
+
+The first onscreen window from a process can differ from the window that exposes the named Accessibility element.
+The observer matches the Accessibility window to the same process, title when available, and window bounds.
+It rejects an ambiguous match and uses the selected window number for the capture.
+The desktop test observes the splash, initial content, and pushed change in the selected window.
+A two-window test captures each selected window at its own width.
+
+
+## 09. Prepared responses need a separate route namespace
+
+A prepared response uses the same live route table as the private preparation handler.
+The test fixture accepts prepared targets only below `/app/`.
+The browser fixture reads its assets from that namespace.
+The ordinary server keeps the root asset paths.
+
+The response stores repeated header values separately.
+The Hypertext Transfer Protocol (HTTP) writer emits one Set-Cookie field per value.
+The reader keeps each cookie intact when an expiry date contains a comma.
+
+The native HTTP test client rejects custom methods before it sends a request.
+A server routing test must use a client that can send the selected method.

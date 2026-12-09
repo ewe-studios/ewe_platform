@@ -1,0 +1,103 @@
+//! Render a Foundation view in a native desktop window.
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+mod host;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+mod stream;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+mod style;
+mod view;
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub use host::{
+    point, px, run_action, run_combined_action, run_frame, run_remote_action,
+    run_remote_action_with_streams, run_remote_view, size, Bounds, GeneratedTheme, LaunchAssets,
+    RemoteRegion, TitlebarOptions, WindowBounds, WindowOptions,
+};
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub use stream::DesktopStreams;
+
+use derive_more::{Display, Error};
+use foundation_ui_wire::{OwnedFrame, Platform};
+
+use crate::{CoreError, EventInput, NativeCore};
+use view::DesktopUpdate;
+pub use view::{DesktopNode, DesktopView};
+
+/// A desktop action has a valid reply only if the host can present its view.
+#[derive(Debug, Display, Error)]
+pub enum DesktopError {
+    #[display("The native core must select the desktop platform")]
+    WrongPlatform,
+    #[display("The action did not return a desktop view frame")]
+    MissingFrame,
+    #[display("The desktop application exited before it opened a window")]
+    NotOpened,
+    #[display("Desktop action failed: {_0}")]
+    Action(#[error(source)] CoreError),
+    #[display("Invalid desktop frame: {detail}")]
+    Frame { detail: String },
+    #[display("Unsupported desktop view operation: {operation}")]
+    Unsupported { operation: &'static str },
+    #[display("Desktop live stream failed: {detail}")]
+    Stream { detail: String },
+    #[display("Cannot load the desktop launch assets: {detail}")]
+    Launch { detail: String },
+    #[display("Cannot open the desktop window: {detail}")]
+    Window { detail: String },
+}
+
+impl DesktopView {
+    /// Obtain the complete desktop view from a registered Foundation action.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an incompatible native platform, action error, or invalid frame.
+    pub async fn from_action(core: &NativeCore, reference: String) -> Result<Self, DesktopError> {
+        Self::from_event(core, reference, EventInput::receiving_view()).await
+    }
+
+    /// Obtain the new view for an interaction.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an incompatible platform, failed action, or invalid reply frame.
+    pub async fn from_event(
+        core: &NativeCore,
+        reference: String,
+        event: EventInput,
+    ) -> Result<Self, DesktopError> {
+        let frame = reply(core, reference, event).await?;
+        Self::from_frame(&frame, core.limits())
+    }
+}
+
+impl DesktopUpdate {
+    async fn from_event(
+        core: &NativeCore,
+        reference: String,
+        event: EventInput,
+    ) -> Result<Self, DesktopError> {
+        let frame = reply(core, reference, event).await?;
+        Self::from_frame(&frame, core.limits())
+    }
+}
+
+async fn reply(
+    core: &NativeCore,
+    reference: String,
+    event: EventInput,
+) -> Result<OwnedFrame, DesktopError> {
+    if core.platform() != Platform::Desktop {
+        return Err(DesktopError::WrongPlatform);
+    }
+    let bytes = core
+        .trigger(reference, event)
+        .await
+        .map_err(DesktopError::Action)?
+        .ok_or(DesktopError::MissingFrame)?;
+    OwnedFrame::new(bytes, core.limits()).map_err(|error| DesktopError::Frame {
+        detail: error.to_string(),
+    })
+}

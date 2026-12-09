@@ -1,5 +1,6 @@
 package ewe.ui.compose
 
+import android.util.Base64
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -89,6 +90,32 @@ fun RemoteEweScreen(
         host.loadView(onInstalled = { onViewReady(checkNotNull(host.bridge)) }) {
             connection.initial(initialPath)
         }
+    }
+}
+
+/** Load a complete native view and attach the declared streams without an action connection. */
+@Composable
+fun RemoteEweScreen(
+    endpoint: HttpUrl,
+    initialPath: String,
+    modifier: Modifier = Modifier,
+    theme: EweTheme = EweTheme(),
+) {
+    EweHost(listOf(endpoint, initialPath), "Connecting…", modifier, theme) { host ->
+        val hello = SubscriptionFrames.hello(0u)
+        val header = Base64.encodeToString(hello, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request().newBuilder().header("X-Ewe-Hello", header).build()
+            chain.proceed(request)
+        }.build()
+        host.onClose {
+            client.dispatcher.cancelAll()
+            client.connectionPool.evictAll()
+        }
+        val initial = HttpActionConnection(client, endpoint, maxFrameBytes = host.store.maxFrameBytes)
+        initial.configure(hello)
+        host.attachReadOnly(OkHttpChannelFactory(client, endpoint))
+        host.loadView(onInstalled = {}) { initial.initial(initialPath) }
     }
 }
 
@@ -241,7 +268,6 @@ private class ScreenHost(val store: NodeStore, private val loading: String) : Au
         }
         graphics = core::graphics
         onClose(binding::close)
-        bridge = EventBridge(store, binding, scope)
         val factory = channels ?: object : ChannelFactory {
             override fun open(
                 endpoint: String,
@@ -252,9 +278,24 @@ private class ScreenHost(val store: NodeStore, private val loading: String) : Au
                 onClose: (Throwable?) -> Unit,
             ): Channel = error("A local screen cannot open a remote channel")
         }
+        attachMounts(binding, factory, manager)
+        return binding
+    }
+
+    fun attachReadOnly(factory: ChannelFactory) {
+        val core = object : ActionCore {
+            override fun hello(): ByteArray = error("This screen has no action connection.")
+            override fun applyCapsFrame(frame: ByteArray): Unit = error("This screen has no action connection.")
+            override suspend fun trigger(reference: String, event: EventInput): ByteArray? =
+                error("This screen has no action connection.")
+        }
+        attachMounts(core, factory, null)
+    }
+
+    private fun attachMounts(core: ActionCore, factory: ChannelFactory, manager: ConnectionManager?) {
+        bridge = EventBridge(store, core, scope)
         val mounts = LiveMountHost(store, factory, manager)
         onClose(mounts::close)
-        return binding
     }
 
     fun apply(frame: ByteArray, name: String) {

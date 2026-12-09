@@ -1,24 +1,11 @@
 //! Compile the editable launcher icon, splash image, and launch colors for native applications.
 use super::{publish, Inputs, Target};
+use crate::LaunchBackground as Background;
 use image::{imageops::FilterType, DynamicImage, ImageFormat, ImageReader};
-use serde::Deserialize;
 use std::{env, fs, io, path::Path};
 
 mod android;
 mod apple;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Theme {
-    background: Background,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Background {
-    light: String,
-    dark: String,
-}
 
 fn input_error(path: &Path, error: impl std::fmt::Display) -> io::Error {
     io::Error::new(
@@ -50,18 +37,7 @@ fn write(dir: &Path, name: &str, contents: impl AsRef<[u8]>) -> io::Result<()> {
 pub fn stage(public: &Path, target: Target, destination: &Path) -> io::Result<()> {
     let settings = public.join("launch-theme.toml");
     let source = fs::read_to_string(&settings).map_err(|e| input_error(&settings, e))?;
-    let theme: Theme = toml::from_str(&source).map_err(|e| input_error(&settings, e))?;
-    for color in [&theme.background.light, &theme.background.dark] {
-        if color.len() != 7
-            || !color.starts_with('#')
-            || !color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
-        {
-            return Err(input_error(
-                &settings,
-                format!("Expected #RRGGBB, found {color}"),
-            ));
-        }
-    }
+    let background = Background::parse(&source).map_err(|e| input_error(&settings, e))?;
     let icon = public.join("icon.png");
     let picture = image(&icon)?;
     if picture.width() != picture.height()
@@ -77,11 +53,11 @@ pub fn stage(public: &Path, target: Target, destination: &Path) -> io::Result<()
     let inputs = tempfile::tempdir()?;
     let name = match target {
         Target::Android => {
-            android::write_assets(inputs.path(), &icon, &splash, &theme.background)?;
+            android::write_assets(inputs.path(), &icon, &splash, &background)?;
             "res"
         }
         Target::Apple => {
-            apple::write_assets(inputs.path(), &picture, &splash_picture, &theme.background)?;
+            apple::write_assets(inputs.path(), &picture, &splash_picture, &background)?;
             "Launch.xcassets"
         }
         Target::Web => {

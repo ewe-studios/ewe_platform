@@ -112,7 +112,8 @@ pub type ActionFuture<'a> = Pin<Box<dyn Future<Output = ActionResult> + Send + '
 #[cfg(target_family = "wasm")]
 pub type ActionFuture<'a> = Pin<Box<dyn Future<Output = ActionResult> + 'a>>;
 
-/// The action macro implements this trait for the author's function.
+/// The action macro implements this trait for an application function.
+/// A view implements it through [`RenderPlatform`](crate::view::RenderPlatform).
 pub trait Action<E = String>: Send + Sync + 'static {
     type State: Serialize + DeserializeOwned + Send + 'static;
     const NAME: &'static str;

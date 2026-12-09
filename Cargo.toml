@@ -7,6 +7,7 @@ members = [
   # backends/* also matches backends/cloudflare, which is a container directory
   # without a manifest. foundation_* keeps the flat crates without that container.
   "backends/foundation_*",
+  "backends/foundation_ui_native/tests/acceptance/hello/app/android",
   "backends/cloudflare/*",
   "infrastructure/*",
   "examples/platform_demo",
@@ -71,6 +72,9 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 
 
 [workspace.dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.16", default-features = false }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", default-features = false }
+foundation_theme = { path = "backends/foundation_theme", version = "0.0.6" }
 # BoringTun uses JNI 0.19. Wry and the platform TLS verifier require JNI 0.21.
 jni = { version = "0.22.4", features = ["invocation"] }
 
@@ -149,6 +153,7 @@ uniffi = { version = "=0.32.2", default-features = false }
 async-trait = "0.1"
 foundation_macros = { path = "backends/foundation_macros", version = "0.0.27" }
 foundation_browser = { path = "backends/foundation_browser", version = "0.0.10" }
+foundation_testing = { path = "backends/foundation_testing", version = "0.0.9" }
 # Path-only so Cargo removes test-only publication edges.
 foundation_testbed = { path = "backends/foundation_testbed", default-features = false }
 trybuild = "1.0.125"
@@ -229,6 +234,7 @@ serde_yaml_ng = "0.10.0"
 # same answer for common extensions; the embedders keep using this one.
 new_mime_guess = "4.0.4"
 
+http = "1.5"
 regex = "1.12.2"
 shlex = "2.0.1"
 concurrent-queue = { version = "2.5.0"}

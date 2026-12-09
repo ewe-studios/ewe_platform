@@ -124,7 +124,7 @@ impl ViewRequest {
     }
 }
 
-fn client_caps(
+pub(crate) fn client_caps(
     request: &http::SimpleIncomingRequest,
     writer: &WriterConfig,
 ) -> Result<ClientCaps, ViewError> {

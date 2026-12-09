@@ -26,13 +26,22 @@ public struct EweTheme {
         let name = specific ? String(word.dropFirst(4)) : String(word)
         for (key, pair) in utilities[name] ?? [:] where pair.count == 2 {
           let value = pair[dark ? 1 : 0]
-          if (key == "color" || key == "background") ? Self.color(value) != nil : Self.length(value) != nil {
+          if Self.supports(key, value) {
             values[key] = value
           }
         }
       }
     }
     return values
+  }
+
+  private static func supports(_ property: String, _ value: String) -> Bool {
+    switch property {
+    case "color", "background": color(value) != nil
+    case "justify-content": value == "center"
+    case "max-width", "max-height": value == "100%"
+    default: length(value) != nil
+    }
   }
 
   static func length(_ value: String) -> CGFloat? {
@@ -70,6 +79,7 @@ private struct PulseStyle: ViewModifier {
 struct EweNodeStyle: ViewModifier {
   let theme: EweTheme
   let node: NodeRecord
+  var sizeNode = false
   @Environment(\.colorScheme) private var scheme
   @ScaledMetric private var fontScale: CGFloat = 1
 
@@ -82,12 +92,39 @@ struct EweNodeStyle: ViewModifier {
     if case .color(let token) = node.props[.color] { color = theme.colors[token] }
     var background = values["background"].flatMap(EweTheme.color)
     if case .color(let token) = node.props[.background] { background = theme.colors[token] }
-    var font = values["font-size"].flatMap(EweTheme.length).map { Font.system(size: $0 * fontScale) }
+    let fontSize = values["font-size"].flatMap(EweTheme.length)
+    var font = fontSize.map { Font.system(size: $0 * fontScale) }
     if case .font(let token) = node.props[.font] { font = theme.fonts[token] }
-    return content.padding(padding)
+    let radius = values["border-radius"].flatMap(EweTheme.length) ?? 0
+    let lineHeight = node.kind == .text ? values["line-height"].flatMap(EweTheme.length) : nil
+    var view = AnyView(content)
+    if let lineHeight {
+      let points = lineHeight * fontScale
+      if #available(iOS 26, macOS 26, *) {
+        view = AnyView(view.lineHeight(.exact(points: points)))
+      } else {
+        view = AnyView(view.frame(minHeight: points))
+      }
+    }
+    let centeredStack = node.kind == .stack && values["justify-content"] == "center"
+    let size = NodeSize(
+      node: node, limitWidth: values["max-width"] == "100%",
+      limitHeight: values["max-height"] == "100%")
+    if sizeNode && centeredStack {
+      view = AnyView(view.padding(padding).modifier(size))
+    } else {
+      if sizeNode { view = AnyView(view.modifier(size)) }
+      view = AnyView(view.padding(padding))
+    }
+    let styled = view
       .modifier(PulseStyle(enabled: classes.split(separator: " ").contains("animate-pulse")))
       .foregroundColor(color)
-      .background(background ?? Color.clear)
-      .transformEnvironment(\.font) { if let font { $0 = font } }
+    if radius > 0 {
+      view = AnyView(styled.background(
+        background ?? Color.clear, in: RoundedRectangle(cornerRadius: radius, style: .circular)))
+    } else {
+      view = AnyView(styled.background(background ?? Color.clear))
+    }
+    return view.transformEnvironment(\.font) { if let font { $0 = font } }
   }
 }

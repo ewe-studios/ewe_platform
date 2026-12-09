@@ -97,7 +97,12 @@ impl Dispatcher {
         let result = match admission.selected {
             Ok((entry, request)) => {
                 let root = (self.target_lookup)(ctx, entry.name(), request.node_id);
-                let mut call = Context::for_action(ctx.clone(), connection.surface(), root);
+                let mut call = Context::for_action_on_platform(
+                    ctx.clone(),
+                    connection.surface(),
+                    connection.caps().platform,
+                    root,
+                );
                 call.child_caller = admission.child_caller;
                 invoke_in_context(call, entry.as_ref(), request)
                     .await

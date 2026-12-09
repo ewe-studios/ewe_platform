@@ -4,11 +4,23 @@ use crate::{auto_dark, GeneratedTheme};
 #[cfg(feature = "native-manifest")]
 use alloc::{collections::BTreeMap, format, string::String};
 
+pub(super) const PORTABLE_LAYOUT_UTILITIES: &[(&str, &str, &str)] = &[
+    ("justify-center", "justify-content", "center"),
+    ("max-w-full", "max-width", "100%"),
+    ("max-h-full", "max-height", "100%"),
+];
+
+/// The property values for each named utility, in light and dark order.
+#[cfg(feature = "native-manifest")]
+pub type NativeUtilities = BTreeMap<String, BTreeMap<&'static str, [String; 2]>>;
+
 pub(super) fn shared_utilities(category: &str) -> &'static [(&'static str, &'static str)] {
     match category {
         "color" => &[("text", "color"), ("bg", "background")],
         "padding" | "spacing" => &[("p", "padding")],
         "font-size" => &[("text", "font-size")],
+        "radius" => &[("rounded", "border-radius")],
+        "line-height" => &[("leading", "line-height")],
         _ => &[],
     }
 }
@@ -22,6 +34,13 @@ impl GeneratedTheme {
     /// Serialization to a string cannot fail for this map of string keys and values.
     #[must_use]
     pub fn native_manifest(&self) -> String {
+        serde_json::to_string(&self.native_utilities())
+            .expect("A map of strings always has a JSON representation")
+    }
+
+    /// Resolve the light and dark property values for each native utility.
+    #[must_use]
+    pub fn native_utilities(&self) -> NativeUtilities {
         let mut entries = BTreeMap::new();
         for token in self.tokens() {
             let mappings = shared_utilities(&token.category);
@@ -48,6 +67,12 @@ impl GeneratedTheme {
                     );
             }
         }
-        serde_json::to_string(&entries).expect("A map of strings always has a JSON representation")
+        for &(class, property, value) in PORTABLE_LAYOUT_UTILITIES {
+            entries
+                .entry(String::from(class))
+                .or_default()
+                .insert(property, [String::from(value), String::from(value)]);
+        }
+        entries
     }
 }

@@ -20,12 +20,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 pub enum NativePlatform {
     Ios,
     Android,
+    Desktop,
 }
 impl From<NativePlatform> for Platform {
     fn from(platform: NativePlatform) -> Self {
         match platform {
             NativePlatform::Ios => Self::Ios,
             NativePlatform::Android => Self::Android,
+            NativePlatform::Desktop => Self::Desktop,
         }
     }
 }
@@ -198,6 +200,14 @@ impl NativeCore {
     pub fn push_ops(&self, ops: Vec<OperationT>) -> Result<u64, CoreError> {
         let push = self.prepare_push(ops)?;
         Ok(self.publish(push))
+    }
+
+    #[cfg(all(
+        feature = "desktop",
+        any(target_os = "macos", target_os = "windows", target_os = "linux")
+    ))]
+    pub(crate) fn platform(&self) -> Platform {
+        self.caps.platform
     }
 
     pub(crate) fn limits(&self) -> &foundation_ui_wire::WireLimits {

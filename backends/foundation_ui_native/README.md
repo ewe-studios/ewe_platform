@@ -97,6 +97,63 @@ Attach a `FrameListener` before calling `push_ops` to send a later message.
 The core assigns the next sequence number when the push succeeds.
 Enable `app` to use `CoreSink` for updates that come from local signals.
 
+## Open a desktop view with GPUI
+
+Enable the `desktop` feature on macOS, Windows, or Linux to use Zed's Rust user interface framework (GPUI).
+Build the native core for `NativePlatform::Desktop` and register a host action that returns `full_view`.
+Call the desktop host from the application's main thread.
+
+```rust,ignore
+use foundation_ui_native::{
+    desktop::{run_action, GeneratedTheme, LaunchAssets, WindowOptions},
+    NativeCore, NativePlatform,
+};
+
+let core = NativeCore::builder(NativePlatform::Desktop, ctx, registry).build();
+let launch = LaunchAssets::new(
+    foundation_resources::bundled_desktop_launch!(),
+    "Application startup artwork",
+);
+run_action(
+    core,
+    "host:open_view".into(),
+    WindowOptions::default(),
+    GeneratedTheme::from_tokens(Vec::new()),
+    launch,
+)?;
+```
+
+The host renders shared text, stacks, and buttons from a complete view.
+Pass the application theme to apply its colors, sizing, and typography.
+A bound button sends its tap action and applies the reply to its own receiving view.
+A full view replaces the previous content. A named placement changes its target within that receiving view.
+For a remote view, pass a service address and HTTP client to `DesktopStreams`.
+Call `run_remote_view` to get the initial view and subscribe to its stream declarations.
+The initial response contains one Foundation frame.
+A dedicated server-sent event stream applies named updates while the window is idle.
+The host closes a stream when its mount leaves the view.
+The window displays the application's bundled splash while it waits for the initial content.
+Use the same editable `public/splash.png` and `public/launch-theme.toml` that mobile launch resources use.
+Call `foundation_resources::build::DesktopLaunch::from_cargo("public").build()` in `build.rs`.
+Enable the `desktop-launch` build feature of `foundation_resources`.
+Generated application packages expose `DESKTOP_LAUNCH` when their `desktop-launch` feature is on.
+Set `EWE_DESKTOP_LAUNCH_PUBLIC` to use another directory.
+Use `DesktopLaunch::from_inputs` to select both input paths directly.
+The host maps named elements to accessibility identifiers through GPUI.
+
+See the [GPUI build requirements](../../examples/gpui/README.md#build-requirements) for each desktop platform.
+The acceptance tests need macOS 14 or later, a graphical session, Xcode, and Accessibility and Screen Recording permissions.
+
+```sh
+cargo test --locked -p foundation_ui_native --features desktop-test,hello-server --test hello_spec -- desktop::open_the_shared_view_in_a_real_desktop_window --exact
+cargo test --locked -p foundation_ui_native --features desktop-test,hello-server --test hello_spec -- desktop_example::see_the_server_greeting_change_in_the_open_view --exact
+cargo run --locked -p foundation_ui_native --features desktop-hello --bin foundation-desktop-hello
+```
+
+Pass `-- --server URL` to the same application to connect to the Hello demo service.
+Omit the option to run the embedded action without a service.
+See [Story 01](../../.workbenches/ewe_desktop_ui/stories/01-render-hello/STORY.md).
+
 ## Generate and check bindings
 
 Run these commands from the workspace root.

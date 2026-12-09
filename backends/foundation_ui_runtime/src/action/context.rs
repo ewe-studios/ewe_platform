@@ -10,7 +10,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_ui_wire::writer::{write_messages, ClientCaps, FrameHeader, WriterConfig};
 use foundation_ui_wire::{
     AttachStateT, DataT, ErrorCode, MessagePackBlobT, MessageT, MountSurface, OperationT, PlaceT,
-    UiOperation, UiOperationT,
+    Platform, UiOperation, UiOperationT,
 };
 use serde::Serialize;
 
@@ -37,6 +37,7 @@ pub trait ChildActionCaller: Send + Sync {
 pub struct Context {
     inner: Ctx,
     surface: MountSurface,
+    platform: Platform,
     state_root: Option<u32>,
     is_action: bool,
     pub(crate) child_caller: Option<Arc<dyn ChildActionCaller>>,
@@ -51,11 +52,19 @@ impl Context {
     }
 
     /// Starts a render on the selected surface.
+    /// A native surface leaves the platform unknown.
     #[must_use]
     pub fn for_render_on(inner: Ctx, surface: MountSurface) -> Self {
+        Self::for_render_on_platform(inner, surface, default_platform(surface))
+    }
+
+    /// Starts a render for a platform explicitly supplied by the host.
+    #[must_use]
+    pub fn for_render_on_platform(inner: Ctx, surface: MountSurface, platform: Platform) -> Self {
         Self {
             inner,
             surface,
+            platform,
             state_root: None,
             is_action: false,
             child_caller: None,
@@ -64,11 +73,24 @@ impl Context {
     }
 
     /// Starts an action with the component root supplied by the host.
+    /// A native surface leaves the platform unknown.
     #[must_use]
     pub fn for_action(inner: Ctx, surface: MountSurface, state_root: Option<u32>) -> Self {
+        Self::for_action_on_platform(inner, surface, default_platform(surface), state_root)
+    }
+
+    /// Starts an action for the platform declared by its receiving host.
+    #[must_use]
+    pub fn for_action_on_platform(
+        inner: Ctx,
+        surface: MountSurface,
+        platform: Platform,
+        state_root: Option<u32>,
+    ) -> Self {
         Self {
             inner,
             surface,
+            platform,
             state_root,
             is_action: true,
             child_caller: None,
@@ -124,6 +146,12 @@ impl Context {
         self.surface
     }
 
+    /// Returns the platform that receives the view.
+    #[must_use]
+    pub fn platform(&self) -> Platform {
+        self.platform
+    }
+
     #[must_use]
     pub fn state_root(&self) -> Option<u32> {
         self.state_root
@@ -137,6 +165,14 @@ impl Context {
     #[must_use]
     pub fn into_receiver(self) -> ActionReceiver {
         self.receiver
+    }
+}
+
+fn default_platform(surface: MountSurface) -> Platform {
+    if surface == MountSurface::Web {
+        Platform::Web
+    } else {
+        Platform::Unknown
     }
 }
 

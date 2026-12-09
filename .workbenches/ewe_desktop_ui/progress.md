@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-08.
+Updated 2026-12-09.
 
 ## Active unit
 
@@ -21,26 +21,31 @@ Updated 2026-12-08.
 - Moved Gherkin scenarios into feature records. Each story links to its feature.
 - Recovered four GPUI research notes under the three stories. Each feature links to its related notes.
 
-- The owner approved the five research notes and the three stories. Executable acceptance evidence remains pending.
+- The owner approved the five research notes and the three stories.
+- The eight Story 01 cases pass on macOS, Chromium, Android, and iOS.
+- The desktop reads the initial view and listens for server updates. An update changes the lower greeting in the same window.
+- The ordinary desktop demo shows the same behavior with the ordinary server.
+- The macOS observer matches Accessibility and capture windows. Both migrated desktop cases pass.
+- All eight cases pass with the reusable observers. The Swift and Android observer changes are on the feature branch.
+- The shared Hypertext Transfer Protocol (HTTP) route table accepts new routes while an earlier response is open.
+- The framework exports connection and router handles and sends typed buffered responses.
+- The updated HTTP suite passed 256 tests and ignored one doctest. The WebAssembly check also passed.
 
 ## Next
 
-- Review the rendering and input evidence with the owner before choosing an acceptance driver.
-- Reproduce the available browser and mobile observations. Record missing desktop translation and host checks.
-
+- Review the rendering and input evidence for Stories 02 and 03 before choosing acceptance drivers.
 - Continue reviewing target conditions and trace the desktop entry points.
 - Map direct GPUI coverage on macOS, Linux, and Windows.
 - Confirm negative examples for hello and the gallery with the owner. Confirm the gallery rules for the first and last images.
-- Register each feature's Rust acceptance source, Cargo package, and test target. Map each scenario to its test.
+- Register the Rust test targets for Stories 02 and 03. Map each scenario to its test.
 - Obtain an independent syntax review when the feature documents and acceptance sources are ready.
 - Run the registered Rust acceptance tests after implementation.
 
 ## Blockers
 
-The three stories have feature records. They still need registered Rust acceptance tests and consumer demonstrations.
+The Hello delivery waits for the corrected Android application entry point.
+Stories 02 and 03 still need Rust acceptance results and consumer demonstrations.
 The specification lock remains pending until the executable scenarios are ready.
-The uncommitted driver draft and its registrations are paused while the research task runs.
-Compilation and acceptance results for the draft remain unverified.
 
 ## Last check report
 
@@ -49,9 +54,13 @@ The initial metadata and documentation checks ran successfully. Independent veri
 The syntax gate rejects a missing report, missing findings, and changes to source content or scope.
 It rejects review findings for Python in an executable specification, Rust code fence, and Rust source file.
 The combined lock and handoff command fails when the syntax report is missing.
-The current stories do not have a syntax review receipt or executable acceptance results.
+Story 01 has acceptance results for all eight registered tests.
+The default HTTP suite passed 253 tests. The multi and QUIC suite passed 256 tests. Each ignored one doctest.
+The WebAssembly build checks and 16 writer and routing tests passed.
+Both configured HTTP Clippy runs passed.
+All 22 Valtron stream adapter tests passed.
 
-The documentation check passed for 24 files with zero problems.
+The documentation check passed for 36 files with zero problems.
 A text review found the examples and ordered events in the stories and Gherkin in their feature records.
 The story prose and Gherkin contain no references to markup, the desktop toolkit, or technical routes.
 Scenario parity returned status 1 for each story because the feature lacks acceptance source, package, and target registration.
@@ -60,3 +69,11 @@ The same check rejected a wrong target, partial registration, missing source, an
 
 The documentation check passed for 28 files with zero problems after the research recovery.
 The approval check matches the owner message for all five notes and three stories.
+
+### Mobile starter draft
+
+The Android launcher opens the embedded greeting on the visible emulator.
+The remote Android application receives a greeting update through its open stream.
+The Swift compiler accepts the iOS launcher and generated bindings. The simulator acceptance run remains pending.
+The native HTTP suite passes 256 tests. It skips one documentation test.
+The embedded browser case passes. The remote browser case fails when the test client sends a custom method.

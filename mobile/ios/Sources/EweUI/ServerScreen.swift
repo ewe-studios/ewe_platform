@@ -19,8 +19,8 @@
     #endif
     let base: URL
     let initial: String
-    private let prepare: @MainActor (URLActionTransport, NodeStore) async throws
-      -> (NativeActionCore, SocketActionConnection?)
+    private let prepare: (@MainActor (URLActionTransport, NodeStore) async throws
+      -> (NativeActionCore, SocketActionConnection?))?
     private var managed: ConnectionManager?
     let session: URLSession
     @State private var connection: EventBridge?
@@ -80,6 +80,16 @@
       }
     }
 
+    /// Load the complete view and its streams without opening an action connection.
+    public init(readOnlyAt base: URL, initial: String, session: URLSession = .shared, theme: EweTheme = EweTheme()) {
+      self.base = base
+      self.initial = initial
+      self.session = session
+      self.theme = theme
+      self.onViewReady = { _ in }
+      self.prepare = nil
+    }
+
     public var body: some View {
       Group {
         if let connection {
@@ -131,22 +141,45 @@
       connection?.store.recovery?.close()
       connection?.store.liveHost?.close()
       issue = nil
-      let live = LiveMountHost(factory: URLSessionChannelFactory(session: session, baseURL: base), connections: managed)
+      let capabilities = prepare == nil ? SubscriptionFrames.hello(0).base64EncodedString()
+        .replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "") : nil
+      let factory = URLSessionChannelFactory(session: session, baseURL: base) { url in
+        var request = URLRequest(url: url)
+        request.setValue(capabilities, forHTTPHeaderField: "X-Ewe-Hello")
+        return request
+      }
+      let live = LiveMountHost(factory: factory, connections: managed)
       let store = NodeStore(live: live)
       #if os(iOS)
         store.commands = presenter.commandHost()
       #endif
       do {
-        let endpoint = base.appending(path: "action")
-        let transport = URLActionTransport(maxFrameBytes: store.maxFrameBytes, session: session) {
-          URLRequest(url: endpoint)
+        let core: any ActionCore
+        let request: URLRequest
+        let socket: SocketActionConnection?
+        let initialURL = base.appending(path: initial)
+        if let prepare {
+          let endpoint = base.appending(path: "action")
+          let transport = URLActionTransport(maxFrameBytes: store.maxFrameBytes, session: session) {
+            URLRequest(url: endpoint)
+          }
+          (core, socket) = try await prepare(transport, store)
+          request = transport.viewRequest(initialURL)
+        } else {
+          var initialRequest = URLRequest(url: initialURL)
+          initialRequest.setValue("application/vnd.ewe.frame", forHTTPHeaderField: "Accept")
+          initialRequest.setValue(capabilities, forHTTPHeaderField: "X-Ewe-Hello")
+          request = initialRequest
+          core = ReadOnlyActionCore()
+          socket = nil
         }
-        let (core, socket) = try await prepare(transport, store)
         let bridge = EventBridge(store: store, core: core)
         let limit = store.maxFrameBytes
         let loader = store.registerLoader {
           try await socket?.awaitReady()
-          return try await readInitial(transport.viewRequest(base.appending(path: initial)), limit: limit)
+          return try await readInitial(request, limit: limit)
         }
         loader.onInstalled = { [weak bridge] in
           self.issue = nil
@@ -159,6 +192,16 @@
         try await loader.open()
         connection = bridge
       } catch { if !Task.isCancelled { issue = error.localizedDescription } }
+    }
+  }
+
+  @MainActor private final class ReadOnlyActionCore: ActionCore {
+    func trigger(reference: String, event: EventInput) async throws -> Data? {
+      throw CocoaError(.featureUnsupported)
+    }
+
+    func applyCapsFrame(_ frame: Data) throws {
+      throw CocoaError(.featureUnsupported)
     }
   }
 #endif

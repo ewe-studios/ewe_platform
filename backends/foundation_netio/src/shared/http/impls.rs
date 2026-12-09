@@ -2808,9 +2808,14 @@ fn render_status_line(status: &Status) -> Vec<u8> {
 fn render_header_block(headers: &SimpleHeaders) -> Vec<u8> {
     let mut encoded_headers: Vec<String> = headers
         .iter()
-        .map(|(key, value)| {
-            let joined_value = value.join(", ");
-            format!("{key}: {joined_value}\r\n")
+        .map(|(key, values)| {
+            if *key == SimpleHeader::SET_COOKIE {
+                return values
+                    .iter()
+                    .map(|value| format!("{key}: {value}\r\n"))
+                    .collect();
+            }
+            format!("{key}: {}\r\n", values.join(", "))
         })
         .collect();
     // Terminating CRLF that ends the header block.
@@ -3575,6 +3580,7 @@ static ALLOWED_HEADER_NAME_CHARS: &[char] = &[
 static TRANSFER_ENCODING_VALUES: &[&str] = &["chunked", "compress", "deflate", "gzip"];
 
 static NO_SPLIT_HEADERS: &[SimpleHeader] = &[
+    SimpleHeader::SET_COOKIE,
     SimpleHeader::DATE,
     SimpleHeader::ETAG,
     SimpleHeader::SERVER,

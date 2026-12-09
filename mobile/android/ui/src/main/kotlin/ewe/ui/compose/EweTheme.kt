@@ -30,6 +30,10 @@ class EweTheme(
         internal fun length(text: String): Float? =
             text.removeSuffix("px").removeSuffix("pt").toFloatOrNull()?.takeIf { it.isFinite() && it >= 0 }
 
+        internal fun fraction(text: String): Float? =
+            text.takeIf { it.endsWith('%') }?.dropLast(1)?.toFloatOrNull()
+                ?.takeIf { it.isFinite() && it >= 0 }?.div(100)?.coerceAtMost(1f)
+
         internal fun color(text: String): Color? {
             if (!text.startsWith('#')) return null
             var hex = text.substring(1)
@@ -50,7 +54,9 @@ class EweTheme(
                     val value = if (dark) pair.second else pair.first
                     val supported = when (key) {
                         "color", "background" -> color(value) != null
-                        "padding", "font-size" -> length(value) != null
+                        "padding", "font-size", "line-height", "border-radius" -> length(value) != null
+                        "max-width", "max-height" -> length(value) != null || fraction(value) != null
+                        "justify-content" -> value == "center"
                         else -> false
                     }
                     if (supported) put(key, value)
@@ -72,6 +78,11 @@ internal class NodeAppearance(
     val font: TextStyle?
     val fontSize: Float?
     val padding: Float
+    val radius = values["border-radius"]?.let(EweTheme::length)
+    val maxWidth = values["max-width"]
+    val maxHeight = values["max-height"]
+    val centered = values["justify-content"] == "center"
+    val lineHeight = values["line-height"]?.let(EweTheme::length)
 
     init {
         fun color(prop: UShort, key: String): Color? {

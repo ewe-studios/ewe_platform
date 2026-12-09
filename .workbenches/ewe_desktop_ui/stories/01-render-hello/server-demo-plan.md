@@ -13,10 +13,10 @@ Use the approved [Hello presentation](design/desktop-plan.md) for both paths.
 1. Open the local demo on a host. Its local action displays `hello`.
 2. Open the combined demo. Rendering instructions place the local greeting above a separate named server view.
 3. Change the greeting on the server while the client stays open.
-4. Activate “Refresh greeting” in the client. Its registered server action reads the current greeting and returns a new frame.
+4. The server sends the new greeting through the open stream.
 5. Read the new greeting in the same window or screen.
 
-The proposed refresh control gives the tester a deliberate way to invoke the server action.
+The initial view declares the subscription with `mount-stream`.
 The server reads editable content at request time. A text or supported layout change requires no client build or installation.
 The clients render Foundation primitives they support. A new primitive can require a renderer update.
 
@@ -25,9 +25,9 @@ The clients render Foundation primitives they support. A new primitive can requi
 Run the local and remote examples on web, desktop, iOS, and Android.
 For the remote example, start a separate server process at a fixture-owned endpoint.
 Give its initial greeting a value available only to that server.
-After each host opens, change the content and invoke its server action through a visible control.
+After the initial greeting appears, release the prepared update from the test server.
 Observe the new text through each real host driver. Keep the client process and the server running throughout.
-Check the server receipt for the action so the test also proves that the request reached its destination.
+Check that the server sends the update on the existing subscription while the client stays idle.
 Run the local example with the demo server stopped and verify the local greeting.
 
 ## Approved implementation scope
@@ -45,8 +45,8 @@ The shared scenario calls its domain steps. Each driver supplies the matching st
 
 The server fixture owns the server process, its endpoint, and its editable greeting.
 The remote driver starts the desktop client with that endpoint.
-The client declares the server action and supplies the transport to `NativeCore::remote`.
-The existing action router sends the interaction to the server.
+The client requests the complete initial view from the service.
+The host opens the stream declared by the initial view.
 The desktop renderer consumes the returned Foundation frame through its usual rendering path.
 The driver observes the window after the first reply and after a second reply updates the same window.
 
@@ -59,7 +59,7 @@ Use the placement and target in each instruction to determine which content chan
 The Hello action supplies the local view above the server view.
 A targeted reply updates the server view while the local view keeps its content.
 Verify the splash with the first reply held back. Release the reply and observe both views.
-Refresh the server greeting and verify both greetings and the original window identity.
+Send a server update and verify both greetings in the original window.
 
 ### Application launch assets
 
@@ -81,3 +81,131 @@ Verify the normal build with a replacement image and changed colors. Verify that
 The application supplies its window settings, theme, accessible splash description, action names, and named view targets.
 The host selects the server endpoint at launch. Tests inject their endpoints and wait settings.
 Keep sample greetings and expected colors in the example and its tests.
+
+### Desktop screen ownership
+
+The window owns its root screen through a GPUI entity.
+The root keeps entity handles for mounted regions that own independent interaction state.
+Use the stable region name for routing and its current entity for delivery.
+A remote refresh keeps its pending state and error in the receiving region.
+A delayed reply cannot update a replacement region with the same name.
+Verify that another region can respond while a remote request waits.
+
+### Browser startup
+
+Use the existing Hello fixture for both browser scenarios.
+Use the framework runtime as the only WebAssembly module.
+Supply the root mount and any required bindings or transport settings to `createApp`.
+The first request for the server demo returns a complete Hypertext Markup Language (HTML) page.
+The server renders both greetings from the shared view.
+Verify that both greetings appear with JavaScript disabled.
+With JavaScript enabled, call `app.boot()` to attach to the existing page.
+Mount the stream for later updates. Startup must preserve the content from the first response.
+A streamed update changes the lower greeting and preserves the upper greeting.
+Check that the local scenario runs with the action server stopped.
+
+### Desktop application entry point
+
+Build the ordinary Hello desktop application from `hello/app/desktop/app.rs`.
+The application selects the desktop renderer and its source of rendering instructions.
+The embedded Rust core can supply instructions without a server.
+The remote application supplies the service connection.
+The desktop host manages the window, application splash, theme, and named views.
+Rendering instructions establish each receiving view and its updates.
+The launcher supplies no list of remote regions or test controls.
+Keep the approved application artwork and window design.
+The acceptance driver launches the same application and observes it through macOS accessibility.
+The test server controls the first response and any delays.
+Verify local startup without a server and a streamed update after remote startup.
+Change a receiving region in the server response and verify the same executable displays it.
+Use production startup, rendering, and accessibility code in the application.
+Keep test controls in the driver or test server.
+Any exception requires explicit owner approval before implementation.
+
+### Program the remote stub before each scenario
+
+The fixture owns a test server and a control client.
+The control client sends each endpoint and its ordered replies to the test server before application startup.
+The application receives the ordinary service address.
+The test server answers real application requests and records which requests it receives.
+Each scenario has its own response state.
+Prepare the initial view and the update before opening the application.
+After observing the initial state, tell the stub to publish the update. Observe both greetings in the same view.
+
+Use the Hello application module to prepare the replies.
+The fixture calls the application function directly or invokes its registered action with the scenario inputs.
+It sends the resulting rendering instructions to the stub before the scenario steps run.
+The stub serves the initial view and publishes the prepared update on the open subscription.
+The scenario observes the greetings before and after the server changes its greeting.
+Keep the expected greetings independent of the generated replies.
+
+### Hello source layout
+
+Keep the Hello application under `hello/app/`.
+Group shared actions, views, theme, assets, server code, and platform entry points there.
+Use `hello/app/desktop/app.rs` for the desktop entry point.
+Keep scenario setup, protocol drivers, observations, and stub controls on the test side.
+Tests import the application modules to prepare responses.
+Application modules have no dependency on the acceptance drivers or stub.
+
+### One initial action for all remote hosts
+
+The Hello application defines one action that returns the complete initial view.
+The action places the stream mount in the region that receives later updates.
+The browser receives the complete document on its first request.
+Desktop and mobile receive rendering instructions for the same view on their first request.
+Each client mounts the complete view at its root and opens the declared stream.
+Use one application stream address. The framework selects the representation for each subscriber.
+Expose the existing stream mount as `<MountStream>` in the shared view syntax.
+The server runs the action directly. Startup requires no remote action exchange.
+The test fixture uses the same application action and supplies its output to the stub.
+
+### Reusable test server for Hello
+
+The fixture registers responses by request method and path on one in-process server.
+Use the normal view response writer for a prepared application view.
+The fixture publishes application messages through the live channel sender.
+The channel assigns stream positions and encodes outgoing frames.
+A private preparation route accepts the method, path, status, headers, and response body.
+The application handler returns the prepared response or status 404 for an unknown route.
+Keep application views and scenario expectations outside the stub.
+Use Foundation channels for synchronization. Verify the same open subscription delivers the update.
+
+### Android observation timeout
+
+Use a shared asynchronous `with_timeout(future, duration, ctx)` helper from the Foundation timer module.
+The helper uses the injected clock and returns a typed timeout error.
+Keep the Android screen polling interval and the overall observation timeout separate.
+Verify completion before the deadline and timeout with a pending future.
+
+### Shared application router
+
+Store the live Foundation router in an `Arc<RwLock<Router<S>>>`.
+Expose a clone of the handle to the fixture before server startup.
+Use the same router for request dispatch and later registration.
+Release the read guard before invoking any handler or awaiting any operation.
+Verify registration during an open stream and the normal missing-route and wrong-method responses.
+
+Export the native handler connection as `foundation_http::Connection`.
+Export `RouterHandle` and `WeakRouterHandle` for the live route table.
+The fixture uses these public types for its handlers and later route registration.
+
+Use shared HTTP types for the prepared method, target, status, and headers.
+Register prepared responses only below `/app/`. The control route stays outside this namespace.
+The browser fixture loads assets under `/app/`. The ordinary demo keeps its existing asset paths.
+Use the HTTP framework to register the target and send the prepared response.
+Record the actual request descriptors before forwarding each request.
+Verify the method, target path, and stream query parameters on those descriptors.
+
+### Scenario exchange history and shutdown
+
+Give each scenario its own list of application exchanges. Order entries by request arrival.
+Pair each received request with the response the server actually sends.
+Include prepared assets, initial views, streams, and routing errors. Keep fixture control traffic outside this list.
+Let the test inspect a snapshot while a stream remains open.
+Keep each stream update with the request that opened the stream. Capture fixture data as it passes through the server.
+Distinguish an open response, a completed response, and a failed write.
+Have the fixture call the stub's shutdown method during scenario cleanup.
+Stop active streams and wait for the server to stop before clearing scenario history and prepared routes.
+Verify that two overlapping requests retain their own responses.
+Verify that the next scenario starts with empty history and no prepared routes.

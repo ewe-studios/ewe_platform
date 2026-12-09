@@ -156,10 +156,9 @@ import SwiftUI
         identified = AnyView(content.accessibilityElement(children: .contain))
       default: identified = content
       }
-      let styled = identified.modifier(NodeSize(node: n))
-        .modifier(EweNodeStyle(theme: screen.theme, node: n))
+      let styled = identified.modifier(EweNodeStyle(theme: screen.theme, node: n, sizeNode: true))
         .disabled(n.props[.enabled] == .bool(false))
-        .accessibilityIdentifier("ewe-node-\(n.id)")
+        .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)")
       let accessible: AnyView
       if case .text(let label) = n.props[.a11yLabel] {
         accessible = AnyView(styled.accessibilityLabel(label))
@@ -173,10 +172,22 @@ import SwiftUI
   }
 
 }
-@MainActor private struct NodeSize: ViewModifier {
+@MainActor struct NodeSize: ViewModifier {
   let node: NodeRecord
+  var limitWidth = false
+  var limitHeight = false
+
   func body(content: Content) -> some View {
-    var view = AnyView(content.frame(width: node.points(.width), height: node.points(.height)))
+    let width = node.points(.width)
+    let height = node.points(.height)
+    var view = AnyView(content.frame(
+      width: limitWidth ? nil : width, height: limitHeight ? nil : height))
+    if limitWidth, let width {
+      view = AnyView(view.frame(minWidth: 0, idealWidth: width, maxWidth: width))
+    }
+    if limitHeight, let height {
+      view = AnyView(view.frame(minHeight: 0, idealHeight: height, maxHeight: height))
+    }
     if case .length(let value, "%") = node.props[.width] {
       view = AnyView(
         view.containerRelativeFrame(.horizontal) { size, _ in max(0, size * CGFloat(value) / 100) })
