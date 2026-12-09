@@ -1896,3 +1896,12 @@ The same Linux strict lint commands pass for boringtun, buildtools, browser, err
 The check includes the feature combinations from the failed run.
 The HTTP, reactor, testbed, code generation, and Todo example run in a separate change.
 [Failed pull request run](https://github.com/ewe-studios/ewe_platform/actions/runs/48375428927) · [Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1785)
+
+## Strict lint after the first Linux crate fixes
+
+The exact Linux Codegentools, Reactor, and Testbed lint commands pass.
+The Reactor suite passes 25 tests. Its existing ignored example stays ignored.
+The HTTP no-default, all-feature, and failed-run configurations pass strict lint.
+The 40 focused HTTP response, stream, and server tests pass.
+The Linux HTTP powerset has 8,960 rows. The local check does not finish that powerset.
+[Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1787)

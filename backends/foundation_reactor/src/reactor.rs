@@ -965,7 +965,7 @@ impl Reactor {
     /// WHAT: drain the kernel-delivered buffers queued for `token`.
     ///
     /// HOW: forwards to the selector's inbox. Returns `None` on backends without
-    /// one (epoll, kqueue, io_uring readiness mode), which tells the caller to
+    /// one (epoll, kqueue, `io_uring` readiness mode), which tells the caller to
     /// read the fd itself.
     ///
     /// # Panics

@@ -6,6 +6,8 @@
 //! WHAT: the error that carries a failed run keeps the whole page text.
 //! HOW: builds each error from a page text and reads its message.
 
+#![cfg(feature = "wasm")]
+
 use foundation_testbed::wasm::error::WasmTestbedError;
 
 /// A page text with one passing case, one failing case and its message.

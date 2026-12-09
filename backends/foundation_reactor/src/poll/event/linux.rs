@@ -67,7 +67,7 @@ impl Event {
 }
 
 impl Event {
-    /// WHY: the io_uring selector synthesises events from CQE poll masks rather
+    /// WHY: the `io_uring` selector synthesises events from CQE poll masks rather
     /// than receiving them from `epoll_wait`. Without this it would have to
     /// `transmute` a `libc::epoll_event` into an `Event`.
     ///

@@ -1,6 +1,6 @@
-//! Linux io_uring readiness selector (F41 — Decision 14 §Scope 1).
+//! Linux `io_uring` readiness selector (F41 — Decision 14 §Scope 1).
 //!
-//! WHY: epoll costs one syscall per readiness wait and cannot batch. io_uring
+//! WHY: epoll costs one syscall per readiness wait and cannot batch. `io_uring`
 //! submits a **multishot** `IORING_OP_POLL_ADD` once per fd at registration and
 //! then delivers every subsequent readiness transition as a completion queue
 //! entry, so the steady state is one `io_uring_enter` per *batch* of ready fds
@@ -87,11 +87,8 @@ impl std::fmt::Debug for Selector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("uring::Selector")
             .field("ring_fd", &self.ring.as_raw_fd())
-            .field(
-                "registered",
-                &self.entries.lock().map(|e| e.len()).unwrap_or(0),
-            )
-            .finish()
+            .field("registered", &self.entries.lock().map_or(0, |e| e.len()))
+            .finish_non_exhaustive()
     }
 }
 
@@ -111,14 +108,14 @@ impl Selector {
 
     /// WHY: one ring per selector, mirroring one epoll fd per selector.
     ///
-    /// WHAT: create the io_uring instance backing this selector.
+    /// WHAT: create the `io_uring` instance backing this selector.
     ///
     /// HOW: `IoUring::new` performs `io_uring_setup`, which is also the first
     /// tier of the Decision 14 OQ#14.3 probe: it fails on `CONFIG_IO_URING=n`
     /// and on hosts with `kernel.io_uring_disabled` set.
     ///
     /// # Errors
-    /// Returns the `io::Error` from `io_uring_setup` when io_uring is
+    /// Returns the `io::Error` from `io_uring_setup` when `io_uring` is
     /// unavailable or administratively disabled.
     ///
     /// # Panics
@@ -321,7 +318,7 @@ impl Selector {
         }
     }
 
-    /// `EVFILT_VNODE` is a kqueue concept with no io_uring equivalent.
+    /// `EVFILT_VNODE` is a kqueue concept with no `io_uring` equivalent.
     ///
     /// # Errors
     /// Always returns `io::ErrorKind::Unsupported`.
@@ -352,7 +349,7 @@ impl Selector {
         fn is_benign(e: &io::Error) -> bool {
             matches!(
                 e.raw_os_error(),
-                Some(libc::ETIME) | Some(libc::EBUSY) | Some(libc::EAGAIN)
+                Some(libc::ETIME | libc::EBUSY | libc::EAGAIN)
             )
         }
 
@@ -396,17 +393,18 @@ impl Selector {
             if user_data == TRACKING_USER_DATA {
                 continue;
             }
-            let token = Token(user_data as usize);
-            let result = cqe.result();
+            let Ok(token) = usize::try_from(user_data) else {
+                continue;
+            };
 
             // A cancelled or failed poll posts a negative result. It also ends
             // the multishot registration, but the fd is being deregistered, so
             // there is nothing to re-arm.
-            if result < 0 {
+            let Ok(result) = u32::try_from(cqe.result()) else {
                 continue;
-            }
-
-            *seen.entry(token).or_insert(0) |= result as u32;
+            };
+            let token = Token(token);
+            *seen.entry(token).or_insert(0) |= result;
 
             // IORING_CQE_F_MORE clear means the kernel dropped the multishot
             // registration; without a fresh POLL_ADD this fd goes deaf.

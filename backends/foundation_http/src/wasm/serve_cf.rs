@@ -34,7 +34,7 @@ pub trait CfServeFactory: CfServe + Sized {
 // HttpApp<Arc<dyn CfServe>> convenience methods
 
 impl HttpApp<Arc<dyn CfServe>> {
-    /// Create a new empty `HttpApp` for CfServe handlers.
+    /// Create a new empty `HttpApp` for `CfServe` handlers.
     ///
     /// This is a host entry point: it uses the real host clock. Use
     /// [`HttpApp::with_ctx`] in a deterministic test.

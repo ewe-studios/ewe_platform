@@ -33,6 +33,7 @@ pub struct CfConn {
 
 impl CfConn {
     /// Create a new connection with default 200 status.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             status: 200,

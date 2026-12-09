@@ -1185,3 +1185,12 @@ The serde-only build needs the trait from the allocation library.
 The vectors check reached a separate assertion only after the store slice checks passed.
 The Linux commands retain all targets and warnings as errors for the checked feature sets.
 [Strict lint issue](https://github.com/ewe-studios/ewe_platform/issues/1785)
+
+## Kernel and target checks in crate lint
+
+The Reactor completion queue reported conversions from kernel results that could lose sign or width.
+Checked conversions now keep the error and completion paths distinct.
+The separate send and receive handlers retain their existing completion and rearm order.
+The Testbed feature check exposed two tests that imported the optional module without its feature.
+The HTTP host build must exclude web bindings that compile only on WebAssembly.
+[Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1787)

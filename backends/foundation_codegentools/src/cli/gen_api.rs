@@ -243,6 +243,67 @@ fn camel_to_snake(name: &str) -> String {
     result
 }
 
+/// Remove old flags and references for the providers that the command rebuilds.
+fn clear_provider_features(
+    features: &mut toml::map::Map<String, toml::Value>,
+    provider_snake: &str,
+    all_feature: &str,
+    prefix: &str,
+    regenerated: &BTreeSet<String>,
+) {
+    // Step 0: Clear provider features.
+    // If `regenerated` is non-empty (partial regen via --spec), only clear
+    // features for those sub-providers. Otherwise clear ALL provider features.
+    let full_regeneration = regenerated.is_empty();
+    let old_features: Vec<String> = features
+        .keys()
+        .filter(|k| {
+            if *k == provider_snake {
+                return full_regeneration;
+            }
+            if !k.starts_with(prefix) {
+                return false;
+            }
+            if full_regeneration {
+                return true; // Clear everything for full regeneration
+            }
+            // For partial regen, only clear features belonging to regenerated sub-providers
+            let without_prefix = k.strip_prefix(prefix).unwrap_or("");
+            regenerated.iter().any(|sub| {
+                without_prefix == *sub // bare sub-provider feature
+                    || without_prefix.starts_with(&format!("{sub}_")) // nested feature
+                    || without_prefix.starts_with(&format!("{sub}/"))
+            })
+        })
+        .cloned()
+        .collect();
+    for old in &old_features {
+        features.remove(old);
+    }
+    if !old_features.is_empty() {
+        println!(
+            "Removed {} stale feature(s) for regenerated sub-providers",
+            old_features.len()
+        );
+    }
+
+    // Also clean up references to cleared features from the base provider feature
+    // and the *_all feature, since they still reference removed sub-features.
+    if !full_regeneration && !old_features.is_empty() {
+        let removed_set: BTreeSet<String> = old_features.iter().cloned().collect();
+
+        // Clean base provider feature (e.g., gcp = [...])
+        if let Some(toml::Value::Array(ref mut arr)) = features.get_mut(provider_snake) {
+            arr.retain(|v| v.as_str().is_none_or(|s| !removed_set.contains(s)));
+        }
+
+        // Clean *_all feature (e.g., gcp_all = [...])
+        if let Some(toml::Value::Array(ref mut arr)) = features.get_mut(all_feature) {
+            arr.retain(|v| v.as_str().is_none_or(|s| !removed_set.contains(s)));
+        }
+    }
+}
+
 /// Fix up feature flags for all providers so they have the standard pattern:
 ///   - `provider = []` — enables the module but no specific APIs
 ///   - `provider_<api>` — individual API feature
@@ -255,7 +316,6 @@ fn camel_to_snake(name: &str) -> String {
 /// When `regenerated` is provided, only clears/rebuilds features for those
 /// sub-providers. When None, clears ALL provider features and rebuilds from
 /// the current directory structure.
-#[allow(clippy::too_many_lines)] // Long by design: one flow per subcommand; splitting it is a refactor, not a lint fix.
 fn fix_hierarchical_features(
     provider: &str,
     provider_dir: &Path,
@@ -315,57 +375,7 @@ fn fix_hierarchical_features(
     let all_feature = format!("{provider_snake}_all");
     let prefix = format!("{provider_snake}_");
 
-    // Step 0: Clear provider features.
-    // If `regenerated` is non-empty (partial regen via --spec), only clear
-    // features for those sub-providers. Otherwise clear ALL provider features.
-    let full_regeneration = regenerated.is_empty();
-    let old_features: Vec<String> = features
-        .keys()
-        .filter(|k| {
-            if *k == &provider_snake {
-                return full_regeneration;
-            }
-            if !k.starts_with(&prefix) {
-                return false;
-            }
-            if full_regeneration {
-                return true; // Clear everything for full regeneration
-            }
-            // For partial regen, only clear features belonging to regenerated sub-providers
-            let without_prefix = k.strip_prefix(&prefix).unwrap_or("");
-            regenerated.iter().any(|sub| {
-                without_prefix == *sub // bare sub-provider feature
-                    || without_prefix.starts_with(&format!("{sub}_")) // nested feature
-                    || without_prefix.starts_with(&format!("{sub}/"))
-            })
-        })
-        .cloned()
-        .collect();
-    for old in &old_features {
-        features.remove(old);
-    }
-    if !old_features.is_empty() {
-        println!(
-            "Removed {} stale feature(s) for regenerated sub-providers",
-            old_features.len()
-        );
-    }
-
-    // Also clean up references to cleared features from the base provider feature
-    // and the *_all feature, since they still reference removed sub-features.
-    if !full_regeneration && !old_features.is_empty() {
-        let removed_set: BTreeSet<String> = old_features.iter().cloned().collect();
-
-        // Clean base provider feature (e.g., gcp = [...])
-        if let Some(toml::Value::Array(ref mut arr)) = features.get_mut(&provider_snake) {
-            arr.retain(|v| v.as_str().is_none_or(|s| !removed_set.contains(s)));
-        }
-
-        // Clean *_all feature (e.g., gcp_all = [...])
-        if let Some(toml::Value::Array(ref mut arr)) = features.get_mut(&all_feature) {
-            arr.retain(|v| v.as_str().is_none_or(|s| !removed_set.contains(s)));
-        }
-    }
+    clear_provider_features(features, &provider_snake, &all_feature, &prefix, regenerated);
 
     // Step 1: Ensure base provider feature exists (e.g., cloudflare = [])
     //    This enables the provider module without any specific API.
@@ -872,6 +882,13 @@ pub fn run(matches: &clap::ArgMatches) -> Result<(), BoxedError> {
 ///
 /// # Errors
 /// Returns an error from the selected command.
+///
+/// # Panics
+/// Panics if a caller supplies arguments outside the command schema.
+#[allow(
+    clippy::too_many_lines,
+    reason = "keep each command branch together in the dispatcher"
+)]
 pub fn run_subcommand(name: &str, arguments: &clap::ArgMatches) -> Result<(), BoxedError> {
     match name {
         // raw spec -> canonical artefact (spec-56 decision 05). Runs before
