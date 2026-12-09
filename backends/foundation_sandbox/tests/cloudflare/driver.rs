@@ -6,7 +6,7 @@ use foundation_core::valtron::Stream;
 use foundation_sandbox::shared::cloudflare::driver::CloudflareContainerDriver;
 use foundation_sandbox::shared::cloudflare::transport::PortConnector;
 use foundation_sandbox::shared::cloudflare::{
-    port_error_from_text, port_fetch_error, CloudflareConfig, ContainerApi, PortError,
+    CloudflareConfig, ContainerApi, PortError, port_error_from_text, port_fetch_error,
 };
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::SandboxState;
@@ -18,7 +18,7 @@ use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
 use foundation_sandbox::shared::spec::{HostMount, NetworkMode, RootFs, RootMode};
 
-use super::support::{self, block_on, spec, Harness};
+use super::support::{self, Harness, block_on, spec};
 
 /// The connector of a harness.
 fn connector(h: &Harness) -> Arc<PortConnector> {
@@ -213,6 +213,26 @@ fn not_listening_text_match() {
         port_error_from_text("internal error", 64 * 1024),
         PortError::Other(_)
     ));
+}
+
+// WHY: An operator can set a byte limit smaller than one error string.
+// WHAT: Keep valid text and classify provider errors before truncation.
+#[test]
+fn port_errors_preserve_utf8_under_the_configured_byte_limit() {
+    let config = CloudflareConfig::default().with_max_error_message(4);
+    let max = config.max_error_message;
+    assert_eq!(
+        port_error_from_text("aé☃ detail", max),
+        PortError::Other("aé".to_owned())
+    );
+    assert_eq!(
+        port_error_from_text("aé☃ error: TcpPortState", max),
+        PortError::PortOwnerMismatch("aé".to_owned())
+    );
+    assert_eq!(
+        port_error_from_text("☃ the container is not listening", max),
+        PortError::NotListening
+    );
 }
 
 /// The local `wrangler dev` runtime rejects a port of another Durable Object.

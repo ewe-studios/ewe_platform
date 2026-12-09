@@ -2754,3 +2754,11 @@ A completed wait indicates that the guest exited.
 The driver preserves the last wait error when Create reports a failure.
 A completed wait after a retry clears the previous provider error.
 The existing start retry budget applies in both cases. [Issue #1774](https://github.com/ewe-studios/ewe_platform/issues/1774)
+
+## Bound Cloudflare errors before forwarding them
+
+Container port conversion already used the configured limit.
+Request construction and errors after the response stream opened could still forward raw text.
+The same UTF-8 boundary rule now applies to each path.
+Keep error classification before truncation to preserve the type.
+[Issue #889](https://github.com/ewe-studios/ewe_platform/issues/889)

@@ -49,8 +49,8 @@ pub use control::{DoControlPlane, HttpRequestParts, HttpResponseParts, StopReaso
 pub use do_slave::{DoSlaveConnector, ServiceBinding};
 pub use driver::CloudflareContainerDriver;
 pub use exec::{DirectCallsFactory, DirectExecFileCalls};
-pub use platform::{as_cloudflare, CloudflarePlatform};
-pub use routing::{is_create_path, route, RouteTarget};
+pub use platform::{CloudflarePlatform, as_cloudflare};
+pub use routing::{RouteTarget, is_create_path, route};
 pub use store::DoRecordStore;
 pub use transport::{ContainerPortTransport, PortConnector, PortSource};
 
@@ -489,25 +489,24 @@ impl CloudflareConfig {
 /// native host.
 #[must_use]
 pub fn port_error_from_text(text: &str, max_error_message: usize) -> PortError {
-    let max = max_error_message;
     if text.contains("the container is not listening") {
         PortError::NotListening
     } else if crate::shared::error::is_local_container_port_limit(text) {
         // The local container runtime refused the port of a container that
         // another Durable Object made (issue #1221).
-        PortError::PortOwnerMismatch(text[..char_boundary(text, max)].to_string())
+        PortError::PortOwnerMismatch(bounded_port_error_message(text, max_error_message))
     } else {
-        PortError::Other(text[..char_boundary(text, max)].to_string())
+        PortError::Other(bounded_port_error_message(text, max_error_message))
     }
 }
 
-/// The largest byte index at or below `max` that is a character boundary.
-fn char_boundary(text: &str, max: usize) -> usize {
+/// Copy at most the configured byte limit without cutting a character.
+pub(crate) fn bounded_port_error_message(text: &str, max: usize) -> String {
     let mut end = text.len().min(max);
     while end > 0 && !text.is_char_boundary(end) {
         end -= 1;
     }
-    end
+    text[..end].to_owned()
 }
 
 /// One failed port fetch as a sandbox error.

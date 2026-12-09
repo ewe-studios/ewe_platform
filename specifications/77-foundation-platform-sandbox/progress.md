@@ -1648,3 +1648,10 @@ The exact branch check found an unused old deadline declaration. The correction 
 - The driver keeps the existing start retry limits.
 - The 94 Linux Cloudflare tests pass.
   Strict native test and WebAssembly library lint pass.
+
+## Apply the Cloudflare port error limit
+
+The Worker uses the caller's byte limit for request errors and response stream errors.
+A four-byte limit preserves complete characters and the typed port-owner error.
+The focused Linux run passes 94 Cloudflare tests. Strict WebAssembly lint passes.
+[Issue #889](https://github.com/ewe-studios/ewe_platform/issues/889)

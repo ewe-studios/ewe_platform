@@ -18,8 +18,8 @@ use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
-    port_error_from_text, CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm,
-    DoRecordStore, SandboxIndex,
+    CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm, DoRecordStore,
+    SandboxIndex, bounded_port_error_message, port_error_from_text,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
@@ -52,7 +52,7 @@ pub fn sandbox_object_stub(
     binding: &str,
     name: &str,
 ) -> worker::Result<worker::Stub> {
-    use crate::project_deploy::{DurableObjectLocationHint, DURABLE_OBJECT_LOCATION_HINT_BINDING};
+    use crate::project_deploy::{DURABLE_OBJECT_LOCATION_HINT_BINDING, DurableObjectLocationHint};
 
     let namespace = env.durable_object(binding)?;
     let key = JsValue::from(DURABLE_OBJECT_LOCATION_HINT_BINDING);
@@ -368,14 +368,16 @@ impl ContainerApi for WorkerContainer {
     ) -> BoxFuture<'_, Result<PortResponse, PortError>> {
         Box::pin(SendWrapper::new(async move {
             let Some(container) = self.container() else {
-                return Err(PortError::Other(
-                    "the Durable Object has no container".to_string(),
-                ));
+                return Err(PortError::Other(bounded_port_error_message(
+                    "the Durable Object has no container",
+                    self.max_error_message,
+                )));
             };
             let fetcher = container.get_tcp_port(port).map_err(|error| {
                 port_error_from_text(&error.to_string(), self.max_error_message)
             })?;
-            let worker_request = worker_port_request("http://container.local", request)?;
+            let worker_request =
+                worker_port_request("http://container.local", request, self.max_error_message)?;
             let response = fetcher
                 .fetch_request(worker_request)
                 .await
@@ -390,12 +392,13 @@ impl ContainerApi for WorkerContainer {
 fn worker_port_request(
     authority: &str,
     request: PortRequest,
+    limit: usize,
 ) -> Result<worker::Request, PortError> {
     let headers = worker::Headers::new();
     for (name, value) in request.headers {
-        headers
-            .append(&name, &value)
-            .map_err(|error| PortError::Other(error.to_string()))?;
+        headers.append(&name, &value).map_err(|error| {
+            PortError::Other(bounded_port_error_message(&error.to_string(), limit))
+        })?;
     }
     let mut init = worker::RequestInit::new();
     init.with_method(worker::Method::from(request.method));
@@ -406,7 +409,7 @@ fn worker_port_request(
     }
     let path = format!("{authority}/{}", request.path.trim_start_matches('/'));
     worker::Request::new_with_init(&path, &init)
-        .map_err(|error| PortError::Other(error.to_string()))
+        .map_err(|error| PortError::Other(bounded_port_error_message(&error.to_string(), limit)))
 }
 
 fn worker_port_response(
@@ -418,11 +421,11 @@ fn worker_port_response(
     let stream = response
         .stream()
         .map_err(|error| port_error_from_text(&error.to_string(), limit))?;
-    let body = stream.map(|item| {
+    let body = stream.map(move |item| {
         item.map_err(|error| {
             SandboxError::Io {
                 op: "container fetch".to_string(),
-                message: error.to_string(),
+                message: bounded_port_error_message(&error.to_string(), limit),
             }
             .into()
         })
