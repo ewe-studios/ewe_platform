@@ -13,6 +13,31 @@ The general workload command and its remote acceptance test remain open.
 
 Review the wire format, manifest encoding, release catalog, and transfer retry rules before implementation.
 
+## Filesystem isolation fixture
+
+A virtual filesystem (VFS) gives each caller a separate view of its files.
+Inject two VFS instances with distinct roots on one machine.
+Only the client root contains the input disk and kernel.
+
+1. Confirm the host cannot open either client file through its VFS.
+2. Run the public deployment operation through the control plane.
+3. Read the staged files through the host VFS. Compare each digest with the corresponding client digest.
+4. Repeat the storage checks with a non-native backend.
+
+## Sandbox file access audit
+
+Use the filesystem types from `foundation_nativeapis` in the sandbox host context.
+Replace the sandbox-owned `HostFs` trait and its test substitute with foundation types.
+Extend the foundation interface when a required filesystem operation is missing.
+Use `foundation_db` for database and key-value operations.
+Keep sandbox-specific operations, such as host registration, separate from general storage operations.
+
+Trace sandbox file operations through the injected foundation VFS.
+Include settings, credentials, logs, cache discovery, project inputs, archive extraction, and guest staging.
+Preserve private permissions, link checks, locks, and atomic replacement where the operation requires them.
+Record native driver and operating system operations that require a native handle.
+Test each repaired path. Add a source check for new file access outside the designated adapters.
+
 ## Acceptance on separate machines
 
 Use a registered client and a Firecracker host with separate filesystems.

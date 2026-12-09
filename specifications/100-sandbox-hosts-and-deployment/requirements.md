@@ -50,7 +50,12 @@ A virtual private server can run its own control plane. A cloud service can also
 Expose registration, lookup, creation, deployment, execution, and stop through public async Rust interfaces in `foundation_sandbox`.
 The operator binary parses commands and calls these interfaces. A Worker can call the same interfaces.
 Inject the registry, credential store, host transport, build service, and deployment provider.
-Use the existing `foundation_nativeapis` virtual filesystem and `foundation_db` storage interfaces where applicable.
+Use the `foundation_nativeapis` virtual filesystem (VFS) for sandbox file operations.
+This includes configuration files, credential files, private logs, project inputs, and staged artifacts.
+The client and host each receive their own VFS.
+Use `foundation_db` interfaces for general database and key-value operations.
+Extend the relevant foundation interface when a required storage operation is missing.
+Sandbox interfaces can express domain operations, such as registering a host or reserving a sandbox name.
 Keep credentials in the credential store. Registry records hold credential references.
 Store the sandbox identifier with its name and host identity. Host adapters publish supported workloads, artifact formats, architectures, and drivers.
 Reuse the existing deployment provider and project plans for infrastructure changes.
