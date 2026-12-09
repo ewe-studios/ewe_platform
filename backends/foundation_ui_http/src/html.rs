@@ -16,9 +16,14 @@ pub(crate) fn write(
     html: &Html,
     tokens: &TokenTable,
     out: &mut dyn Write,
+    document: bool,
 ) -> Result<(), ViewError> {
     let mut html = html.clone();
     web_tree(&mut html, tokens)?;
+    if document {
+        out.write_all(b"<!DOCTYPE html>")
+            .map_err(ViewError::Write)?;
+    }
     html.write_markup(|chunk| out.write_all(chunk.as_bytes()))
         .map_err(ViewError::Write)
 }

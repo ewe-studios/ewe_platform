@@ -51,7 +51,9 @@ Pass the platform, context, and registry to `NativeCore::builder(platform, ctx, 
 
 ## Serve a negotiated index
 
-Register `IndexRoute::new(IndexView, IndexDocument::new("Hello"))` as the GET handler for `/`. The route runs the same action once for the requesting platform.
+Register `MediaHtmlRoute::new(render)` as the GET handler for `/`. The renderer receives a `ViewRequest` and returns rendered `Html`.
+The Hello renderer runs its index action once for the requesting platform. Other renderers can read typed input or load application state from the request.
+Use `.with_document(document)` to add a browser document shell. The wrapper accepts and returns `Html`. It applies only to the HTML representation.
 
 Browsers receive the complete HTML document. HTML means HyperText Markup Language. Native hosts request `application/vnd.ewe.frame` and send their capabilities in `X-Ewe-Hello`. The service returns a render frame for the receiving host. [Service entry point](../../tests/acceptance/hello/app/server.rs)
 

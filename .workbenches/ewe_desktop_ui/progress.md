@@ -88,3 +88,12 @@ The embedded browser case passes. The remote browser case fails when the test cl
 The owner approves one index action for the browser and native hosts.
 Implementation starts in the runtime, the rendered route, and the application starters.
 Verification must use the same route for a browser document and a native frame.
+
+The owner approves media selection for request-aware rendered routes.
+`MediaHtmlRoute` selects the response and uses the framework body writer.
+The Hello application supplies its browser document shell.
+The workbench documentation check passes for 36 files.
+The HTTP test placement check and targeted Rust formatting pass.
+The first strict Clippy check compiles the route and finds five test style issues.
+The fixes are in place. The HTTP suite and Clippy retry wait for the shared build lock.
+The shared Hello suite provides separate host verification.

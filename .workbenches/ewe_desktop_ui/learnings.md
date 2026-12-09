@@ -141,3 +141,10 @@ The container test checks the painted pixels inside two finite parent regions.
 The iPhone 17e simulator shows both full cards before and after a service update.
 The local observation records both element bounds in one window.
 [Renderer issue](https://github.com/ewe-studios/ewe_platform/issues/1748)
+
+## 14. Select how to write the application view
+
+The app can derive typed input and state from a request.
+`MediaHtmlRoute` accepts a request-aware renderer and receives its view.
+A browser shell wraps the Hypertext Markup Language (HTML) output.
+The native frame uses the same original view.

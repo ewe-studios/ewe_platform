@@ -106,7 +106,11 @@ impl ViewRequest {
     /// Creates a receiver for targeted view operations.
     #[must_use]
     pub fn render_context(&self) -> Context {
-        Context::for_render_on(self.session.ctx.clone(), self.session.caps.mount)
+        Context::for_render_on_platform(
+            self.session.ctx.clone(),
+            self.session.caps.mount,
+            self.session.caps.platform,
+        )
     }
 
     /// Returns the request's reactive scope. The body writer keeps the scope alive.
@@ -255,6 +259,7 @@ impl Response {
 pub struct ViewBody {
     session: ViewSession,
     response: Response,
+    document: bool,
 }
 
 impl ViewSession {
@@ -270,7 +275,8 @@ impl ViewSession {
         if self.caps.vocabulary_version < 6 {
             return Err(ViewError::UnsupportedVocabulary);
         }
-        let view = Context::for_render_on(self.ctx.clone(), self.caps.mount);
+        let view =
+            Context::for_render_on_platform(self.ctx.clone(), self.caps.mount, self.caps.platform);
         if let Some(state) = state {
             state.render(&view, tree)?;
         } else {
@@ -302,11 +308,17 @@ impl ViewSession {
         ViewBody {
             session: self,
             response,
+            document: false,
         }
     }
 }
 
 impl ViewBody {
+    pub(crate) fn for_document(mut self) -> Self {
+        self.document = true;
+        self
+    }
+
     /// Borrows the original response.
     #[must_use]
     pub fn response(&self) -> &Response {
@@ -328,7 +340,7 @@ impl ViewBody {
                     .ctx
                     .get::<foundation_ui_wire::vocab::TokenTable>()
                     .unwrap_or_default();
-                html::write(&tree, &tokens, out)
+                html::write(&tree, &tokens, out, self.document)
             }
             Response::Json(value) => value.write_json(out),
             Response::Frame(body) => {

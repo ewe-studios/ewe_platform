@@ -267,3 +267,30 @@ Keep Hello content, splash expectations, and scenario assertions in the Hello te
 Move the live preparation checks into crate integration tests with the _tests.rs file suffix.
 Keep the open subscription while testing dynamic registration. Check invalid preparation separately.
 Remove the probe traffic from the Hello scenario. Verify that Hello imports the public test support.
+
+### Media selection for rendered routes
+
+Use `MediaHtmlRoute` to select an HTTP representation before the framework writes the response body.
+Give the route a request-aware renderer. The application supplies any action input or state.
+For example, read an album identifier from the request and load its current state.
+The wrapper receives rendered content. It does not create an action event.
+
+The app can use `with_document` to supply a function from `Html` to `Html` for its document shell.
+Without this function, the framework writes the rendered view directly.
+Apply the function only to the HTML representation. The frame uses the original view.
+
+The Hello service and fixture use the same `IndexView`. The Hello app supplies the browser shell.
+Verify both representations for typed request data and non-unit state.
+Verify HTML with and without a shell. Retain the existing media negotiation matrix.
+
+### Exercise live representation selection
+
+Register one request-aware Hello index route at `/` in each isolated fixture.
+Let the real host request select the representation. The same registered route can serve a document or a native frame.
+Record the response status and media type from the value sent to the host.
+Hold the desktop initial response until the driver observes the splash in its window.
+
+Check the first content and later stream update on Chromium, iOS, Android, and desktop.
+Keep startup and subscription requests in the scenario history. Do not add control requests to that history.
+In a separate technical test, send opposite and unsupported Accept values to the same route.
+Check the exchanged response status, media type, and body.
