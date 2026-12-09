@@ -457,3 +457,10 @@ Rooted instances keep the existing containment checks.
 The Linux native filesystem suite passes all 22 tests. Strict lint also passes.
 The sandbox settings and remaining storage migrations are open.
 [Sandbox filesystem issue](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Static Linux release guest
+
+Both Linux package jobs fail before they build the guest archive. The host client export lacks the control feature gate.
+The export now shares the module gate. The AMD64 musl guest builds with release options.
+The hosted package verification remains open.
+[Static guest build issue](https://github.com/ewe-studios/ewe_platform/issues/1740)

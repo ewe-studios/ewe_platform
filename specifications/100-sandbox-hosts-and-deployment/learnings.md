@@ -338,3 +338,9 @@ User settings can name paths outside the current working directory.
 A trusted entry point can open a filesystem with native path syntax.
 A project, guest, or transfer receives a rooted filesystem instead.
 The same directory handle keeps the path policy of the filesystem that opened it.
+
+### Static Linux release guest
+
+The packaged guest enables the command line and guest services without the control plane.
+Gate the public host-client exports with the module that defines them.
+Verify the release guest feature set separately from the operator feature set.
