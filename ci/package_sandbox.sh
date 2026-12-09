@@ -133,7 +133,22 @@ cp "$binary" "$public_operator"
 doctor_help=$("$binary" doctor --help)
 grep -F -- '--driver <DRIVER>' <<< "$doctor_help"
 grep -F -- '--driver-order' <<< "$doctor_help"
-grep -F 'firecracker, libkrun, all' <<< "$doctor_help"
+check_doctor_selection() {
+    local selection=$1 expected_drivers=$2 log="$stage/doctor-selection-$1.log"
+    local status=0 drivers
+    EWE_SANDBOX_CACHE_DIR="$stage/doctor-cache" EWE_SANDBOX_STATE_DIR="$stage/doctor-state" \
+        "$binary" doctor --driver="$selection" > "$log" 2>&1 || status=$?
+    cat "$log"
+    # Doctor can return 1 when the runner cannot use any selected driver.
+    test "$status" -le 1
+    drivers=$(tr -d '\r' < "$log" |
+        sed -nE 's/^(firecracker|libkrun): (ok|not usable)$/\1/p' |
+        LC_ALL=C sort | paste -sd ' ' -)
+    test "$drivers" = "$expected_drivers"
+}
+check_doctor_selection firecracker firecracker
+check_doctor_selection libkrun libkrun
+check_doctor_selection all 'firecracker libkrun'
 "$binary" image --help
 "$binary" kernel build --help
 if [[ "$target" != *-linux-gnu ]]; then
