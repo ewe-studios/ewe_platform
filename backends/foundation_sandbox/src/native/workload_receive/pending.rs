@@ -9,7 +9,6 @@ use std::task::Poll;
 use foundation_compact::{rng::Rng, Instant};
 use foundation_connectrpc::{Code, ConnectError, ConnectResult, RpcCtx};
 use foundation_context::Ctx;
-use foundation_nativeapis::native::vfs::NativeFs;
 use futures::{channel::mpsc, Stream};
 
 use crate::shared::control::{spawn_detached, wait_until};
@@ -18,7 +17,8 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{WorkloadActivationEvent, WorkloadBegin, WorkloadReceipt};
 use crate::shared::limits::SandboxLimits;
 
-use super::{io, StagedWorkload};
+use super::input::VerifiedWorkload;
+use super::io;
 
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) enum WorkloadCaller {
@@ -62,7 +62,7 @@ struct Pending {
     owner: WorkloadCaller,
     until: Instant,
     begin: WorkloadBegin,
-    stage: StagedWorkload<NativeFs>,
+    stage: VerifiedWorkload,
 }
 
 impl PendingWorkloads {
@@ -71,7 +71,7 @@ impl PendingWorkloads {
         ctx: &Ctx,
         owner: WorkloadCaller,
         begin: WorkloadBegin,
-        stage: StagedWorkload<NativeFs>,
+        stage: VerifiedWorkload,
         limits: &SandboxLimits,
     ) -> SandboxResult<WorkloadReceipt> {
         let id = {
@@ -135,7 +135,7 @@ impl PendingWorkloads {
         ctx: &Ctx,
         owner: &WorkloadCaller,
         receipt: &WorkloadReceipt,
-    ) -> SandboxResult<(WorkloadBegin, StagedWorkload<NativeFs>)> {
+    ) -> SandboxResult<(WorkloadBegin, VerifiedWorkload)> {
         let now = ctx.clock().now();
         let mut entries = self
             .entries

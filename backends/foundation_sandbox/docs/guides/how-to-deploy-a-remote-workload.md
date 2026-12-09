@@ -99,6 +99,14 @@ between separate client and host roots through the public deployment operation.
 It compares staged guest bytes with their original digests. It also checks an
 incompatible target, a corrupt upload, and an incomplete upload.
 
+A service that starts the native listener can set its upload filesystem with
+`NativeWorkloads::with_staging`. Program archives stream from that filesystem.
+A guest disk and kernel get native paths only when the driver needs them.
+
+The [native listener test](../../tests/serve/workload_staging.rs) sends an upload to an in-memory host filesystem.
+It checks the staged digests and verifies that native files appear during activation.
+It also checks cleanup after an interrupted upload and a failed driver launch.
+
 A physical Firecracker check on Dark Tower used independent client and host
 directories and a Linux release disk and kernel. It reported Linux 6.1.155
 and Alpine 3.22.8. The client used managed Transport Layer Security (TLS) and a saved host name.

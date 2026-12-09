@@ -1,13 +1,14 @@
 //! Verify an authenticated workload in a private virtual filesystem directory.
 
 mod activate;
+mod input;
 mod pending;
 mod relay;
 mod selection;
 mod verify;
 
-pub use activate::NativeWorkloads;
 pub(crate) use activate::remember_selected_stop;
+pub use activate::NativeWorkloads;
 pub(crate) use pending::{activation_events, PendingWorkloads, WorkloadCaller};
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
@@ -39,7 +40,6 @@ pub struct StagedWorkload<F: AsyncVfsFileSystem + 'static> {
     fs: Arc<F>,
     directory: String,
     retained: bool,
-    pub(super) expected_sandbox: Option<SandboxId>,
     base: Option<crate::shared::sandboxfile::BaseRef>,
 }
 
@@ -134,7 +134,6 @@ async fn start_stage<F: AsyncVfsFileSystem + 'static>(
                     fs,
                     directory,
                     retained: false,
-                    expected_sandbox: None,
                     base: None,
                 };
                 vfs.chmod(&stage.directory, 0o700)

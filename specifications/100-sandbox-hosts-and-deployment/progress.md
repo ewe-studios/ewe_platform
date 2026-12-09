@@ -703,3 +703,15 @@ The ordinary restart policy keeps the selection and waits for an explicit deploy
 A focused restart test relaunches the verified selection under the recovery policy.
 A deliberate stop remains stopped under both policies.
 [Same-name guest replacement](https://github.com/ewe-studios/ewe_platform/issues/1747)
+
+### Injected upload staging on the native listener
+
+NativeWorkloads accepts a caller-supplied asynchronous virtual filesystem.
+The server keeps the upload there through receipt verification and issuance.
+Program activation streams the verified archive from that filesystem.
+Guest activation copies verified disk and kernel members to the native driver root.
+The real Unix listener test uses an in-memory upload filesystem and a separate native root.
+It checks both staged member digests before activation and both native member digests at launch.
+A partial transfer leaves both roots clear. A failed launch removes its native files and preserves the selected guest files.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+[Deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)

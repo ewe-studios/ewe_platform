@@ -610,6 +610,9 @@ fn https_authenticates_and_returns_identity() {
 
 mod create_progress;
 
+#[cfg(all(feature = "workload-delivery", any(target_os = "linux", target_os = "macos")))]
+mod workload_staging;
+
 #[cfg(feature = "native-lan")]
 mod enrollment;
 

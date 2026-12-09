@@ -25,6 +25,9 @@ use crate::shared::rpc::messages::ProbeResponse;
 use crate::shared::sandboxfile::BaseRef;
 use crate::shared::spec::{GuestArch, KernelSource, RootFs, SandboxSpec};
 
+use super::input::{
+    self, GuestInput, ProgramInput, VerifiedInput, VerifiedWorkload, WorkloadStager,
+};
 use super::selection::{Generation, Selections};
 use super::verify::VfsReader;
 use super::{invalid, io, relay, stage_workload, DecodedUpload, StagedWorkload};
@@ -41,6 +44,7 @@ pub struct NativeWorkloads {
     programs: Arc<futures::lock::Mutex<BTreeMap<SandboxId, ActiveProgram>>>,
     guest_programs: Arc<Mutex<BTreeMap<SandboxId, ExecHandle>>>,
     fs: Arc<NativeFs>,
+    stager: Option<Arc<WorkloadStager>>,
     limits: ArtifactLimits,
 }
 
@@ -69,8 +73,18 @@ impl NativeWorkloads {
             services: Arc::new(Mutex::new(BTreeMap::new())),
             reservations: Arc::new(relay::PortReservations::default()),
             fs: Arc::new(fs),
+            stager: None,
             limits,
         }
+    }
+
+    /// Stage uploads in a caller-supplied filesystem.
+    ///
+    /// Programs stream from this filesystem. A guest needs native paths when the driver starts.
+    #[must_use]
+    pub fn with_staging<F: AsyncVfsFileSystem + 'static>(mut self, fs: Arc<F>) -> Self {
+        self.stager = Some(input::with_injected_staging(fs));
+        self
     }
 
     pub(crate) fn attach_reservations(&self, ctx: &Ctx) {
@@ -149,7 +163,7 @@ impl NativeWorkloads {
             self,
             ctx,
             control,
-            stage,
+            GuestInput::Native(stage),
             generation.begin,
             target,
             limits,
@@ -181,7 +195,6 @@ impl NativeWorkloads {
             directory: directory.clone(),
             retained: true,
             base: None,
-            expected_sandbox: Some(generation.id.clone()),
         };
         let (disk, kernel) = stage.guest_files();
         for (path, expected) in [(disk, &members.disk), (kernel, &members.kernel)] {
@@ -301,21 +314,28 @@ impl NativeWorkloads {
         begin: &WorkloadBegin,
         input: DecodedUpload<'_>,
         rpc_limits: &SandboxLimits,
-    ) -> SandboxResult<StagedWorkload<NativeFs>> {
+    ) -> SandboxResult<VerifiedWorkload> {
         let expected = self
             .preflight(ctx, control, guest_arch, &begin.requirements)
             .await?;
-        let mut staged = stage_workload(
-            ctx,
-            Arc::clone(&self.fs),
-            begin,
+        let input = if let Some(stager) = &self.stager {
+            stager(ctx, begin, input, rpc_limits, &self.limits).await?
+        } else {
+            let files = stage_workload(
+                ctx,
+                Arc::clone(&self.fs),
+                begin,
+                input,
+                rpc_limits,
+                &self.limits,
+            )
+            .await?;
+            VerifiedInput::native(files, begin.requirements.kind)
+        };
+        Ok(VerifiedWorkload {
+            existing_id: expected.existing_id,
             input,
-            rpc_limits,
-            &self.limits,
-        )
-        .await?;
-        staged.expected_sandbox = expected.existing_id;
-        Ok(staged)
+        })
     }
 
     #[allow(
@@ -328,27 +348,27 @@ impl NativeWorkloads {
         control: &dyn SandboxProvider,
         guest_arch: GuestArch,
         begin: WorkloadBegin,
-        stage: StagedWorkload<NativeFs>,
+        stage: VerifiedWorkload,
         rpc_limits: &SandboxLimits,
         progress: Option<Progress>,
     ) -> SandboxResult<WorkloadResult> {
         let target = self
             .preflight(ctx, control, guest_arch, &begin.requirements)
             .await?;
-        if stage.expected_sandbox != target.existing_id {
+        if stage.existing_id != target.existing_id {
             return Err(SandboxError::NameConflict {
                 name: begin.requirements.name.to_string(),
             }
             .into());
         }
-        match begin.requirements.kind {
-            WorkloadKind::Guest { .. } => {
+        match stage.input {
+            VerifiedInput::Guest(stage) => {
                 activate_guest(
                     self, ctx, control, stage, begin, target, rpc_limits, progress,
                 )
                 .await
             }
-            WorkloadKind::Program { .. } => {
+            VerifiedInput::Program(stage) => {
                 activate_program(
                     self, ctx, control, stage, begin, target, rpc_limits, progress,
                 )
@@ -607,7 +627,7 @@ async fn activate_guest(
     workloads: &NativeWorkloads,
     ctx: &Ctx,
     control: &dyn SandboxProvider,
-    stage: StagedWorkload<NativeFs>,
+    stage: GuestInput,
     begin: WorkloadBegin,
     target: WorkloadPreflight,
     limits: &SandboxLimits,
@@ -648,6 +668,9 @@ async fn activate_guest(
         }
     }
 
+    let stage = stage
+        .materialize(ctx, &workloads.fs, &begin, limits.chunk_bytes)
+        .await?;
     let candidate =
         boot_candidate(workloads, ctx, control, stage, &begin, limits, progress).await?;
     let generation = Generation::new(
@@ -811,7 +834,7 @@ async fn activate_program(
     workloads: &NativeWorkloads,
     ctx: &Ctx,
     control: &dyn SandboxProvider,
-    stage: StagedWorkload<NativeFs>,
+    stage: ProgramInput,
     begin: WorkloadBegin,
     target: WorkloadPreflight,
     limits: &SandboxLimits,
@@ -908,7 +931,7 @@ struct ProgramActivation {
     workloads: NativeWorkloads,
     ctx: Ctx,
     target: ProgramTarget,
-    stage: StagedWorkload<NativeFs>,
+    stage: ProgramInput,
     command: Command,
     directory: String,
     port: Option<u16>,
@@ -971,7 +994,7 @@ impl ProgramActivation {
             return Err(invalid("the slave could not make a private program directory").into());
         }
         *owns_directory = true;
-        let input = program_stream(&self.stage, self.limits.chunk_bytes).await?;
+        let input = self.stage.open(self.limits.chunk_bytes).await?;
         sandbox
             .unpack(
                 &self.directory,
@@ -1091,8 +1114,8 @@ async fn stop_program(ctx: &Ctx, handle: &ExecHandle, limits: &SandboxLimits) ->
     }
 }
 
-async fn program_stream(
-    stage: &StagedWorkload<NativeFs>,
+pub(super) async fn program_stream<F: AsyncVfsFileSystem + 'static>(
+    stage: StagedWorkload<F>,
     chunk_bytes: usize,
 ) -> SandboxResult<crate::shared::BoxByteStream> {
     use foundation_nativeapis::shared::vfs::SyncFile;
@@ -1106,14 +1129,14 @@ async fn program_stream(
         file: SyncFile::new(Arc::new(file)),
         offset: 0,
     });
-    let stream = futures::stream::unfold(Some(reader), move |reader| async move {
-        let mut reader = reader?;
+    let stream = futures::stream::unfold(Some((reader, stage)), move |state| async move {
+        let (mut reader, stage) = state?;
         let (send, done) = futures::channel::oneshot::channel();
         let start = foundation_core::valtron::run_background_job(move || {
             let mut buffer = vec![0; chunk_bytes];
             let result = reader.read(&mut buffer).map(|size| {
                 buffer.truncate(size);
-                (buffer, reader)
+                (buffer, reader, stage)
             });
             let _ = send.send(result);
         })
@@ -1122,8 +1145,8 @@ async fn program_stream(
             return Some((Err(error), None));
         }
         match done.await {
-            Ok(Ok((bytes, _))) if bytes.is_empty() => None,
-            Ok(Ok((bytes, reader))) => Some((Ok(bytes), Some(reader))),
+            Ok(Ok((bytes, _, _))) if bytes.is_empty() => None,
+            Ok(Ok((bytes, reader, stage))) => Some((Ok(bytes), Some((reader, stage)))),
             Ok(Err(error)) => Some((Err(io("read the program archive", &error)), None)),
             Err(error) => Some((Err(io("wait for the program archive reader", &error)), None)),
         }

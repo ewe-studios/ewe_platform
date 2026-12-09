@@ -537,3 +537,13 @@ The manager holds a name reservation until it publishes the verified candidate.
 The client can use the prior saved identifier to recover after a lost result.
 A completed retry requires the same approved host identity and the exact saved name.
 [Same-name guest replacement](https://github.com/ewe-studios/ewe_platform/issues/1747)
+
+### Keep the upload filesystem independent of driver paths
+
+The server keeps verified uploads in the supplied asynchronous filesystem until the receipt is used.
+A typed activation operation owns those files without adding a second filesystem interface.
+An incomplete request is removed before any native guest materialization.
+A bounded copy checks each guest member again before the driver receives its native path.
+The copy task retains both stage directories until every submitted write ends.
+Dropping the activation response cancels further copying and leaves cleanup with the copy task.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
