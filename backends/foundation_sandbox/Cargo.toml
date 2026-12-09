@@ -10,6 +10,7 @@ description = "One core library that starts sandboxes and runs commands in them:
 keywords = ["sandbox", "firecracker", "cloudflare", "rpc", "foundation"]
 
 [dependencies]
+foundation_sandbox_release.workspace = true
 foundation_db = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 url = { workspace = true, optional = true }

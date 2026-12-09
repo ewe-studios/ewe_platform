@@ -11,6 +11,9 @@ use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::images::ImageManifest;
+use foundation_sandbox::shared::release_catalog::{
+    RELEASE_FIRECRACKER_KERNEL_NAME, RELEASE_GUEST_NAME, RELEASE_LIBKRUN_KERNEL_NAME,
+};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 
 struct Directory(PathBuf);
@@ -40,7 +43,7 @@ fn archive(path: &Path, files: &[(&str, &[u8])]) -> String {
     sha256_hex(&bytes)
 }
 
-fn release_fixture(path: &Path, kernel: &[u8]) -> (PathBuf, PathBuf) {
+fn release_fixture(path: &Path, kernel: &[u8], source_version: &str) -> (PathBuf, PathBuf) {
     let tag = "agent_sandbox-v99.0.0";
     let arch = GuestArch::host();
     let guest_file = format!("linux-build-{tag}-{}.tar.gz", arch.as_str());
@@ -68,7 +71,7 @@ fn release_fixture(path: &Path, kernel: &[u8]) -> (PathBuf, PathBuf) {
     let record = serde_json::to_vec(&serde_json::json!({
         "inputs": {
             "source_url": "https://example.invalid/linux.tar.xz",
-            "source_version": "6.1.155",
+            "source_version": source_version,
             "source_sha256": "0".repeat(64),
             "profile_revision": "fixture",
             "profile_sha256": "0".repeat(64),
@@ -92,10 +95,10 @@ fn release_fixture(path: &Path, kernel: &[u8]) -> (PathBuf, PathBuf) {
         ],
     );
     let catalog = serde_json::to_vec(&serde_json::json!({
-        "version": 1,
+        "version": 2,
         "release_tag": tag,
-        "guests": [{"arch": arch, "file": guest_file, "sha256": guest_hash}],
-        "kernels": [{"driver": "firecracker", "arch": arch, "file": kernel_file, "sha256": kernel_hash}],
+        "guests": [{"name": RELEASE_GUEST_NAME, "arch": arch, "file": guest_file, "sha256": guest_hash}],
+        "kernels": [{"name": RELEASE_FIRECRACKER_KERNEL_NAME, "driver": "firecracker", "arch": arch, "file": kernel_file, "sha256": kernel_hash}],
     })).expect("encode the release catalog");
     let catalog_path = path.join("sandbox-release-catalog.json");
     std::fs::write(&catalog_path, &catalog).expect("write the release catalog");
@@ -113,7 +116,7 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
     let directory =
         Directory(std::env::temp_dir().join(format!("ewe-release-{}", SandboxId::generate(&ctx))));
     std::fs::create_dir(&directory.0).expect("create the release fixture directory");
-    let (catalog, kernel_archive) = release_fixture(&directory.0, b"fixture kernel");
+    let (catalog, kernel_archive) = release_fixture(&directory.0, b"fixture kernel", "6.1.155");
     let host = SandboxHost::native(HostConfig {
         cache_dir: directory.0.join("cache"),
         ..HostConfig::default()
@@ -124,10 +127,21 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
     let drivers = [KernelDriver::Firecracker];
     let install = || store.install_release(&source, Some("agent_sandbox-v99.0.0"), &drivers);
     let images = ImageStore::new(ctx, host);
-    let image = ImageRef::Tag("linux-build".into());
+    let image = ImageRef::Tag(RELEASE_GUEST_NAME.into());
+    let local_tag = directory.0.join("cache/images/tags/alpine=3.22.8");
+    std::fs::write(&local_tag, b"0123456789abcdef0123456789abcdef")
+        .expect("write an old local tag");
+    assert!(
+        !images.has(&image),
+        "a local tag cannot supply the release name"
+    );
     let resolve_kernel = || {
         store
-            .named_kernel("build-kernel", KernelDriver::Firecracker, GuestArch::host())
+            .named_kernel(
+                RELEASE_FIRECRACKER_KERNEL_NAME,
+                KernelDriver::Firecracker,
+                GuestArch::host(),
+            )
             .expect("read the named kernel")
             .expect("the kernel name is present")
             .0
@@ -142,13 +156,37 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
         std::fs::read(&kernel).expect("read the installed kernel"),
         b"fixture kernel"
     );
+    assert_eq!(
+        std::fs::read(&local_tag).expect("keep the old local tag"),
+        b"0123456789abcdef0123456789abcdef"
+    );
+    for (name, driver) in [
+        (RELEASE_LIBKRUN_KERNEL_NAME, KernelDriver::Firecracker),
+        (RELEASE_FIRECRACKER_KERNEL_NAME, KernelDriver::Libkrun),
+    ] {
+        assert!(store
+            .named_kernel(name, driver, GuestArch::host())
+            .expect("look up an incompatible kernel")
+            .is_none());
+    }
+    assert!(store
+        .named_kernel(
+            "ewe/linux-kernel:../6.1.155",
+            KernelDriver::Firecracker,
+            GuestArch::host()
+        )
+        .is_err());
 
     crate::pool::block_on(install()).expect("reuse the verified release");
     assert_eq!(resolve_kernel(), kernel);
     #[cfg(feature = "testing")]
     verify_named_create(&images, &disk);
 
-    release_fixture(&directory.0, b"new kernel");
+    release_fixture(&directory.0, b"wrong kernel version", "6.12.62");
+    crate::pool::block_on(install()).expect_err("refuse mismatched kernel provenance");
+    assert_eq!(resolve_kernel(), kernel);
+
+    release_fixture(&directory.0, b"new kernel", "6.1.155");
     std::fs::write(kernel_archive, b"corrupted download").expect("corrupt the upgrade archive");
     crate::pool::block_on(install()).expect_err("refuse the corrupted upgrade");
     assert_eq!(resolve_kernel(), kernel);
@@ -191,8 +229,8 @@ fn verify_named_create(images: &ImageStore, disk: &Path) {
         Arc::new(MemoryRecordStore::new()),
     )
     .with_image_resolver(Arc::new(images.clone()));
-    let mut spec = SandboxSpec::new(RootFs::ContainerImage("linux-build".into()));
-    spec.kernel = Some(KernelSource::Named("build-kernel".into()));
+    let mut spec = SandboxSpec::new(RootFs::ContainerImage(RELEASE_GUEST_NAME.into()));
+    spec.kernel = Some(KernelSource::Named(RELEASE_FIRECRACKER_KERNEL_NAME.into()));
     let sandbox = crate::control::support::block_on(manager.create(spec))
         .expect("create from the installed image tag");
     assert_eq!(sandbox.info().driver, DriverId::Firecracker);
@@ -203,7 +241,7 @@ fn verify_named_create(images: &ImageStore, disk: &Path) {
     assert_eq!(launched.rootfs, RootFs::Ext4Image(disk.to_owned()));
     assert_eq!(
         launched.kernel,
-        Some(KernelSource::Named("build-kernel".into()))
+        Some(KernelSource::Named(RELEASE_FIRECRACKER_KERNEL_NAME.into()))
     );
     drop(support);
 }

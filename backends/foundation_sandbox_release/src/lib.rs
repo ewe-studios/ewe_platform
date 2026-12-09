@@ -1,0 +1,272 @@
+//! File names and metadata shared by sandbox release tools and the installer.
+
+use std::collections::HashSet;
+
+use serde::{Deserialize, Serialize};
+
+mod arch;
+/// Parse versioned guest and kernel names.
+pub mod release_name;
+
+pub use arch::GuestArch;
+use release_name::{ReleaseGuestName, ReleaseKernelName};
+
+/// Catalog file name in a sandbox release.
+pub const CATALOG_FILE: &str = "sandbox-release-catalog.json";
+/// Checksum sidecar for the catalog file.
+pub const CATALOG_SUMS: &str = "sandbox-release-catalog.json.sha256";
+/// Name of the installed first-party guest image.
+pub const RELEASE_GUEST_NAME: &str = "ewe/alpine:3.22.8";
+/// Name of the first-party Firecracker kernel.
+pub const RELEASE_FIRECRACKER_KERNEL_NAME: &str = "ewe/linux-kernel:6.1.155";
+/// Name of the first-party libkrun kernel.
+pub const RELEASE_LIBKRUN_KERNEL_NAME: &str = "ewe/linux-kernel:6.12.62";
+/// Current version of the catalog format.
+pub const CATALOG_VERSION: u32 = 2;
+/// Guest architectures included in a complete release.
+pub const GUEST_ARCHITECTURES: [GuestArch; 2] = [GuestArch::X86_64, GuestArch::Aarch64];
+/// Kernel variants included for each architecture.
+pub const KERNEL_DRIVERS: [KernelDriver; 2] = [KernelDriver::Firecracker, KernelDriver::Libkrun];
+
+/// The virtual machine driver that loads a kernel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KernelDriver {
+    /// Firecracker.
+    Firecracker,
+    /// libkrun.
+    Libkrun,
+}
+
+impl KernelDriver {
+    /// Driver name used in the release archive.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Firecracker => "firecracker",
+            Self::Libkrun => "libkrun",
+        }
+    }
+
+    /// Name of this driver's pinned kernel in the operator release.
+    #[must_use]
+    pub fn release_name(self) -> &'static str {
+        match self {
+            Self::Firecracker => RELEASE_FIRECRACKER_KERNEL_NAME,
+            Self::Libkrun => RELEASE_LIBKRUN_KERNEL_NAME,
+        }
+    }
+}
+
+/// Release manifest shared by the publisher and installer.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Catalog {
+    /// Catalog format version.
+    pub version: u32,
+    /// Stable tag of the matching operator release.
+    pub release_tag: String,
+    /// Guest filesystem archives.
+    pub guests: Vec<GuestAsset>,
+    /// Kernel archives.
+    pub kernels: Vec<KernelAsset>,
+}
+
+/// A guest filesystem archive for one processor architecture.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuestAsset {
+    /// Versioned first-party guest name. Version 1 catalogs omit this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Guest architecture.
+    pub arch: GuestArch,
+    /// Archive file name.
+    pub file: String,
+    /// Lower-case SHA-256 digest of the archive.
+    pub sha256: String,
+}
+
+/// A kernel archive for one driver and processor architecture.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KernelAsset {
+    /// Versioned Linux kernel name. Version 1 catalogs omit this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Virtual machine driver.
+    pub driver: KernelDriver,
+    /// Guest architecture.
+    pub arch: GuestArch,
+    /// Archive file name.
+    pub file: String,
+    /// Lower-case SHA-256 digest of the archive.
+    pub sha256: String,
+}
+
+/// Construct the file name for a guest archive.
+#[must_use]
+pub fn guest_archive(tag: &str, arch: GuestArch) -> String {
+    format!("linux-build-{tag}-{}.tar.gz", arch.as_str())
+}
+
+/// Construct the file name for a kernel archive.
+#[must_use]
+pub fn kernel_archive(tag: &str, driver: KernelDriver, arch: GuestArch) -> String {
+    format!(
+        "build-kernel-{tag}-{}-{}.tar.gz",
+        driver.name(),
+        arch.as_str()
+    )
+}
+
+/// Check for a stable operator release tag.
+#[must_use]
+pub fn stable_tag(tag: &str) -> bool {
+    tag.strip_prefix("agent_sandbox-v").is_some_and(|version| {
+        let mut parts = version.split('.');
+        parts
+            .by_ref()
+            .take(3)
+            .filter(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+            .count()
+            == 3
+            && parts.next().is_none()
+    })
+}
+
+/// Check a stable tag and an optional expected release tag.
+///
+/// # Errors
+/// Returns an error for an invalid or different release tag.
+pub fn validate_tag(tag: &str, expected: Option<&str>) -> Result<(), CatalogError> {
+    if !stable_tag(tag) || expected.is_some_and(|release| release != tag) {
+        return Err(CatalogError::InvalidTag);
+    }
+    Ok(())
+}
+
+impl Catalog {
+    /// Check the version, tag, archive names, and digests.
+    ///
+    /// # Errors
+    /// Returns an error for invalid metadata and duplicate archives.
+    pub fn validate(&self, expected_tag: Option<&str>) -> Result<(), CatalogError> {
+        validate_tag(&self.release_tag, expected_tag)?;
+        if !matches!(self.version, 1 | CATALOG_VERSION) {
+            return Err(CatalogError::UnsupportedVersion);
+        }
+        let mut files = HashSet::new();
+        for entry in &self.guests {
+            entry.logical_name(self.version)?;
+        }
+        for entry in &self.kernels {
+            entry.logical_name(self.version)?;
+        }
+        let guests = self.guests.iter().map(|asset| {
+            (
+                &asset.file,
+                &asset.sha256,
+                guest_archive(&self.release_tag, asset.arch),
+            )
+        });
+        let kernels = self.kernels.iter().map(|asset| {
+            (
+                &asset.file,
+                &asset.sha256,
+                kernel_archive(&self.release_tag, asset.driver, asset.arch),
+            )
+        });
+        for (file, digest, expected) in guests.chain(kernels) {
+            if file != &expected || !valid_digest(digest) || !files.insert(file) {
+                return Err(CatalogError::InvalidArchive);
+            }
+        }
+        Ok(())
+    }
+
+    /// Check that every release variant is present.
+    ///
+    /// # Errors
+    /// Returns an error for invalid metadata or a missing archive.
+    pub fn validate_complete(&self, expected_tag: &str) -> Result<(), CatalogError> {
+        self.validate(Some(expected_tag))?;
+        if self.guests.len() != GUEST_ARCHITECTURES.len()
+            || self.kernels.len() != GUEST_ARCHITECTURES.len() * KERNEL_DRIVERS.len()
+        {
+            return Err(CatalogError::MissingArchive);
+        }
+        Ok(())
+    }
+}
+
+impl GuestAsset {
+    /// Read the versioned image name, including the pinned guest in a version 1 release.
+    ///
+    /// # Errors
+    /// Returns an error when the current format lacks a valid first-party name.
+    pub fn logical_name(&self, version: u32) -> Result<ReleaseGuestName<'_>, CatalogError> {
+        let name = self
+            .name
+            .as_deref()
+            .or_else(|| (version == 1).then_some(RELEASE_GUEST_NAME));
+        name.and_then(ReleaseGuestName::parse)
+            .ok_or(CatalogError::InvalidGuestName)
+    }
+}
+
+impl KernelAsset {
+    /// Read the versioned kernel name, including the pinned kernel in a version 1 release.
+    ///
+    /// # Errors
+    /// Returns an error when the current format lacks a valid first-party kernel name.
+    pub fn logical_name(&self, version: u32) -> Result<ReleaseKernelName<'_>, CatalogError> {
+        let name = self
+            .name
+            .as_deref()
+            .or_else(|| (version == 1).then(|| self.driver.release_name()));
+        name.and_then(ReleaseKernelName::parse)
+            .ok_or(CatalogError::InvalidKernelName)
+    }
+}
+
+/// Invalid release catalog metadata.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CatalogError {
+    /// The operator release tag is invalid or does not match.
+    InvalidTag,
+    /// The catalog version is unsupported.
+    UnsupportedVersion,
+    /// An archive name or digest is invalid or duplicated.
+    InvalidArchive,
+    /// The catalog lacks a required release archive.
+    MissingArchive,
+    /// A versioned guest name is missing or invalid.
+    InvalidGuestName,
+    /// A versioned kernel name is missing or invalid.
+    InvalidKernelName,
+}
+
+impl std::fmt::Display for CatalogError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::InvalidTag => "the catalog must match the operator release tag",
+            Self::UnsupportedVersion => "unsupported catalog version",
+            Self::InvalidArchive => "invalid or duplicate archive entry",
+            Self::MissingArchive => "missing guest or kernel archive",
+            Self::InvalidGuestName => "invalid or missing first-party guest name",
+            Self::InvalidKernelName => "invalid or missing first-party kernel name",
+        })
+    }
+}
+
+impl std::error::Error for CatalogError {}
+
+/// Check a lowercase SHA-256 digest.
+#[must_use]
+pub fn valid_digest(digest: &str) -> bool {
+    digest.len() == 64
+        && digest
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}

@@ -335,7 +335,11 @@ jobs:
       - name: Verify the archive checksums and write the catalog
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
-        run: python3 ci/sandbox_release_catalog.py dist "$SANDBOX_TAG"
+        run: |
+          toolchain=$(cat ci/release-rust-toolchain)
+          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          cargo "+$toolchain" run --locked --profile uat -p foundation_ci -- \
+            sandbox-release-catalog --dir dist --tag "$SANDBOX_TAG"
       - uses: actions/upload-artifact@v7
         with:
           name: sandbox-release-catalog
@@ -420,8 +424,8 @@ jobs:
           find "$state" -mindepth 1 -maxdepth 1 -type d | sort > "$proof/state-after"
           diff -u "$proof/state-before" "$proof/state-after"
 
-          reply=$(sandbox run --driver firecracker --kernel-name build-kernel \
-            --image linux-build -- /bin/sh -c 'uname -r; echo release-guest' </dev/null)
+          reply=$(sandbox run --driver firecracker --kernel-name ewe/linux-kernel:6.1.155 \
+            --image ewe/alpine:3.22.8 -- /bin/sh -c 'uname -r; echo release-guest' </dev/null)
           printf '%s\n' "$reply"
           kernel_archive="$PWD/dist/build-kernel-$SANDBOX_TAG-firecracker-x86_64.tar.gz"
           kernel_release=$(tar -xOf "$kernel_archive" build.json |
@@ -435,12 +439,12 @@ jobs:
           printf '%s\n' 'Hello from your program.'
           PROGRAM
           cat > Sandboxfile <<'SANDBOXFILE'
-          FROM image:linux-build
+          FROM image:ewe/alpine:3.22.8
           ADD --mode 0755 hello /usr/local/bin/hello
           CMD ["/usr/local/bin/hello"]
           SANDBOXFILE
           sandbox image build --tag guide-program .
-          reply=$(sandbox run --driver firecracker --kernel-name build-kernel \
+          reply=$(sandbox run --driver firecracker --kernel-name ewe/linux-kernel:6.1.155 \
             --image guide-program -- /usr/local/bin/hello </dev/null)
           printf '%s\n' "$reply"
           test "$reply" = 'Hello from your program.'

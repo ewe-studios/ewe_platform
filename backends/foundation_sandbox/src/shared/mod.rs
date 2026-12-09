@@ -24,6 +24,8 @@ pub mod krun_config;
 pub mod limits;
 pub mod listen;
 pub mod platform;
+pub use foundation_sandbox_release as release_catalog;
+pub use foundation_sandbox_release::release_name;
 pub mod rpc;
 pub mod sequence;
 pub mod serde_helpers;

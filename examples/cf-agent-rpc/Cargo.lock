@@ -1815,6 +1815,7 @@ dependencies = [
  "foundation_http",
  "foundation_macros",
  "foundation_netio",
+ "foundation_sandbox_release",
  "futures",
  "libc",
  "serde",
@@ -1823,6 +1824,13 @@ dependencies = [
  "sha2 0.10.9",
  "tracing",
  "worker",
+]
+
+[[package]]
+name = "foundation_sandbox_release"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

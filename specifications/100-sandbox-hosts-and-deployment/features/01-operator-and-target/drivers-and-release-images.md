@@ -20,7 +20,7 @@ The owner approves this plan and assigns implementation. Product verification re
 
 ```sh
 ewe_sandbox create --host dark-tower --name web --driver docker --image alpine:3.22
-ewe_sandbox create --host dark-tower --name build --driver firecracker --image linux-build --kernel-name build-kernel
+ewe_sandbox create --host dark-tower --name build --driver firecracker --image ewe/alpine:3.22.8 --kernel-name ewe/linux-kernel:6.1.155
 ewe_sandbox exec --name build -- uname -r
 ```
 
@@ -36,6 +36,20 @@ The selected driver belongs to the sandbox for its lifetime.
 
 Build the guest from a versioned Sandboxfile and each supported kernel from a versioned Kernelfile.
 Publish the resulting artifacts and manifest with the matching operator release on GitHub.
+The Rust release library generates the catalog from the standard asset definitions.
+Register catalog generation as a task in `foundation_ci` through `foundation_tasks`.
+The release workflow calls this task with the release tag and staged asset directory.
+Verify each archive checksum before writing the catalog and its checksum.
+Check the generated catalog with the installer and the release attachment validator.
+Use one typed catalog for generation, installation, and publication.
+Keep the shared catalog data independent of the sandbox transport and its Protocol Buffers compiler.
+The installer and continuous integration (CI) task use the same data types.
+The task streams file checksums and publishes both verified catalog files.
+Generation requires both guest architectures and both kernel variants for each architecture.
+Staged installation can select the assets for one execution host.
+Catalog version 2 adds logical image and kernel names. The installer still reads version 1.
+Keep the archive and checksum filenames.
+Reject invalid tags, missing sidecars, and checksum mismatches before changing the previous catalog.
 Cover supported Linux and macOS hosts on AMD64 and Arm64.
 Select guest architecture and kernel format for the execution driver.
 For example, macOS can run a Linux guest through libkrun.
@@ -43,7 +57,7 @@ Docker uses the kernel supplied by its runtime.
 
 Use the public installation library to stream and verify the matching release assets.
 Install them under the configured sandbox directory. The default is `$HOME/config/ewe_sandbox`.
-Register `linux-build` and `build-kernel` in the stores that the runtime actually queries.
+Register `ewe/alpine:3.22.8` and `ewe/linux-kernel:6.1.155` in the stores that the runtime actually queries.
 Keep driver-specific kernel variants under the logical kernel name where formats differ.
 An interrupted or corrupt download must preserve the last verified installation.
 A repeat installation reuses matching verified assets. Explicit directory overrides still work.
@@ -69,7 +83,7 @@ Scenario: Respect a restriction
 
 Scenario: Boot published artifacts after installation
   Given a supported execution host has a clean home directory
-  When the operator runs install and creates a virtual machine using linux-build and build-kernel
+  When the operator runs install and creates a virtual machine using ewe/alpine:3.22.8 and ewe/linux-kernel:6.1.155
   Then the guest reports its expected kernel and runs a program from the released filesystem
   And the operator needs no manual download, import, architecture lookup, or path export
 ```
@@ -77,3 +91,27 @@ Scenario: Boot published artifacts after installation
 Check each supported architecture and platform separately.
 Record local builds, downloaded release assets, and successful guest boots as separate results.
 The public guide explains what install fetches and how each recipe produces its release artifact.
+
+## Names for project-built artifacts
+
+Use the `ewe/` namespace for every standard image and kernel published by the project.
+Use the same logical name in the catalog, installer, recipe, and runtime.
+Name each guest after its distribution and pin its distribution version.
+The current Alpine recipe uses Alpine 3.22.8.
+A published Debian guest uses `ewe/debian:<distribution-version>`.
+Keep the upstream version, operator release tag, and content digest separate.
+Name each project kernel `ewe/linux-kernel:<upstream-version>`.
+The current Firecracker recipe selects `ewe/linux-kernel:6.1.155`.
+The current libkrun recipe selects `ewe/linux-kernel:6.12.62`.
+Use the driver and guest architecture to select a compatible artifact for the requested kernel version.
+A Sandboxfile can select the installed image with `FROM image:ewe/alpine:3.22.8`.
+User-built image names remain available outside the standard namespace.
+Resolve catalog names to verified artifacts before constructing local storage paths.
+
+Given a clean home directory with the standard release assets installed,
+when the user builds a Sandboxfile with `FROM image:ewe/alpine:3.22.8`,
+then the builder selects the verified project image.
+
+Given the user selects `--kernel-name ewe/linux-kernel:6.1.155`,
+when the selected driver boots the guest,
+then it loads the compatible verified project kernel.

@@ -11,6 +11,8 @@ use crate::shared::error::{SandboxError, SandboxResult};
 #[cfg(unix)]
 use crate::shared::host::ProcessSpec;
 use crate::shared::host::{HostFs, SandboxHost};
+pub use crate::shared::release_catalog::KernelDriver;
+use crate::shared::release_name::ReleaseKernelName;
 use crate::shared::spec::GuestArch;
 
 use super::{fetch, invalid, ArtifactStore};
@@ -25,15 +27,6 @@ const KRUNFW_REVISION: &str = "v5.1.0";
 const KRUN_VERSION: &str = "6.12.62";
 const KRUN_SOURCE_URL: &str = "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.62.tar.xz";
 const KRUN_SOURCE_SHA: &str = "13e2c685ac8fab5dd992dd105732554dae514aef350c2a8c7418e7b74eb62c13";
-
-/// The virtual machine driver that loads a kernel.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum KernelDriver {
-    /// Firecracker.
-    Firecracker,
-    /// libkrun.
-    Libkrun,
-}
 
 /// The runtime and architecture of a kernel build.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -481,6 +474,27 @@ fn target_tag(cache: &Path, name: &str, profile: KernelProfile) -> PathBuf {
         .join(name)
 }
 
+fn release_target_tag(
+    cache: &Path,
+    name: ReleaseKernelName<'_>,
+    profile: KernelProfile,
+) -> PathBuf {
+    target_tag(&cache.join("release"), name.version(), profile)
+}
+
+fn check_release_version(record: &KernelRecord, name: ReleaseKernelName<'_>) -> SandboxResult<()> {
+    if record.inputs.source_version == name.version() {
+        return Ok(());
+    }
+    Err(invalid(
+        "release kernel",
+        &format!(
+            "the build record must use upstream Linux {}",
+            name.version()
+        ),
+    ))
+}
+
 impl ArtifactStore {
     /// Finds a cached tag for this driver and architecture, and verifies its digest.
     ///
@@ -493,14 +507,18 @@ impl ArtifactStore {
         arch: GuestArch,
     ) -> SandboxResult<Option<(PathBuf, KernelRecord)>> {
         let profile = KernelProfile::for_target(driver, arch);
-        if !valid_tag(name) {
+        let release = ReleaseKernelName::parse(name);
+        let cache = self.root.join("kernel-build");
+        let tag = if let Some(release) = release {
+            release_target_tag(&cache, release, profile)
+        } else if valid_tag(name) {
+            target_tag(&cache, name, profile)
+        } else {
             return Err(invalid(
                 "kernel tag",
-                "use letters, digits, dots, hyphens, or underscores",
+                "use a plain local tag or a versioned release kernel name",
             ));
-        }
-        let cache = self.root.join("kernel-build");
-        let tag = target_tag(&cache, name, profile);
+        };
         if !self.fs.exists(&tag) {
             return Ok(None);
         }
@@ -522,6 +540,9 @@ impl ArtifactStore {
         if record.arch != profile.arch() || record.profile != profile {
             return Err(invalid("kernel profile", &format!("expected {profile:?}")));
         }
+        if let Some(release) = release {
+            check_release_version(&record, release)?;
+        }
         let kernel = entry.join(profile.artifact());
         verify_digest(&record.kernel_sha256, &digest(self.fs.as_ref(), &kernel)?)?;
         Ok(Some((kernel, record)))
@@ -531,7 +552,7 @@ impl ArtifactStore {
     pub(super) fn prepare_release_kernel(
         &self,
         directory: &Path,
-        name: &str,
+        name: ReleaseKernelName<'_>,
         driver: KernelDriver,
         arch: GuestArch,
     ) -> SandboxResult<(PathBuf, String)> {
@@ -545,6 +566,7 @@ impl ArtifactStore {
                 "the build record has a different target",
             ));
         }
+        check_release_version(&record, name)?;
         let fs = self.fs.as_ref();
         verify_digest(
             &record.kernel_sha256,
@@ -560,7 +582,7 @@ impl ArtifactStore {
             .file_name()
             .and_then(std::ffi::OsStr::to_str)
             .ok_or_else(|| invalid("release kernel", "the cached kernel has no content key"))?;
-        Ok((target_tag(&cache, name, profile), key.to_string()))
+        Ok((release_target_tag(&cache, name, profile), key.to_string()))
     }
 
     /// Builds one kernel and publishes its cache tag.

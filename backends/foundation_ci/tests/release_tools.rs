@@ -172,10 +172,9 @@ esac
     let args = fs::read_to_string(&upload).unwrap();
     for name in [amd, arm, "operator.tar.gz"] {
         assert!(args.lines().any(|arg| Path::new(arg) == dist.join(name)));
-        assert!(
-            args.lines()
-                .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256")))
-        );
+        assert!(args
+            .lines()
+            .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256"))));
     }
 
     verify_sandbox_publication(tools, &dist, &upload, write_asset, run);
@@ -246,8 +245,12 @@ fn verify_sandbox_publication(
     assert!(!invalid.status.success());
     assert!(!upload.exists());
 
-    catalog["guests"][0]["sha256"] = serde_json::json!(digest);
-    write_catalog(&catalog);
+    let generated = std::process::Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
+        .arg(dist)
+        .output()
+        .unwrap();
+    assert!(generated.status.success(), "{generated:?}");
     let assets = fs::read_dir(dist)
         .unwrap()
         .map(|file| {
@@ -278,14 +281,113 @@ fn verify_sandbox_publication(
     assert_eq!(fs::read_to_string(&state).unwrap(), complete);
     let args = fs::read_to_string(upload).unwrap();
     let already_uploaded = assets[0].split('"').nth(3).unwrap();
-    assert!(
-        !args
-            .lines()
-            .any(|arg| Path::new(arg) == dist.join(already_uploaded))
-    );
+    assert!(!args
+        .lines()
+        .any(|arg| Path::new(arg) == dist.join(already_uploaded)));
 
     fs::remove_file(upload).unwrap();
     let idempotent = run(true, true);
     assert!(idempotent.status.success(), "{idempotent:?}");
     assert!(!upload.exists());
+}
+
+// WHY: Release installers need a catalog that names only verified assets.
+// WHAT: A complete matrix generates a matching catalog and invalid inputs preserve it.
+#[test]
+fn sandbox_catalog_task_writes_verified_recipe_assets() {
+    use sha2::{Digest, Sha256};
+    use std::{fs, process::Command};
+
+    let dir = tempfile::tempdir().unwrap();
+    let tag = "agent_sandbox-v9.9.9";
+    let files = [
+        format!("linux-build-{tag}-x86_64.tar.gz"),
+        format!("linux-build-{tag}-aarch64.tar.gz"),
+        format!("build-kernel-{tag}-firecracker-x86_64.tar.gz"),
+        format!("build-kernel-{tag}-firecracker-aarch64.tar.gz"),
+        format!("build-kernel-{tag}-libkrun-x86_64.tar.gz"),
+        format!("build-kernel-{tag}-libkrun-aarch64.tar.gz"),
+    ];
+    for name in &files {
+        fs::write(dir.path().join(name), name.as_bytes()).unwrap();
+        let digest = hex::encode(Sha256::digest(name.as_bytes()));
+        fs::write(
+            dir.path().join(format!("{name}.sha256")),
+            format!("{digest}  {name}\n"),
+        )
+        .unwrap();
+    }
+    let run = |release_tag: &str| {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .args(["sandbox-release-catalog", "--tag", release_tag, "--dir"])
+            .arg(dir.path())
+            .output()
+            .unwrap()
+    };
+    let catalog = dir.path().join("sandbox-release-catalog.json");
+    let sidecar = dir.path().join("sandbox-release-catalog.json.sha256");
+    let result = run(tag);
+    assert!(result.status.success(), "{result:?}");
+    let body = fs::read(&catalog).unwrap();
+    let expected_checksum = format!(
+        "{}  sandbox-release-catalog.json\n",
+        hex::encode(Sha256::digest(&body))
+    );
+    assert_eq!(fs::read_to_string(&sidecar).unwrap(), expected_checksum);
+    let document: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(document["release_tag"], tag);
+    assert_eq!(document["version"], 2);
+    let recipe = include_str!("../../../ci/sandbox-release/guest/Sandboxfile");
+    let base = recipe
+        .lines()
+        .next()
+        .unwrap()
+        .strip_prefix("FROM ")
+        .unwrap();
+    for guest in document["guests"].as_array().unwrap() {
+        assert_eq!(guest["name"], format!("ewe/{base}"));
+    }
+    let recipes = [
+        include_str!("../../../ci/sandbox-release/firecracker/Kernelfile"),
+        include_str!("../../../ci/sandbox-release/libkrun/Kernelfile"),
+    ];
+    for (kernel, recipe) in document["kernels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip([recipes[0], recipes[0], recipes[1], recipes[1]])
+    {
+        let version = recipe
+            .lines()
+            .next()
+            .unwrap()
+            .strip_prefix("FROM linux:")
+            .unwrap();
+        assert_eq!(kernel["name"], format!("ewe/linux-kernel:{version}"));
+    }
+    for (index, name) in files.iter().enumerate() {
+        let entry = if index < 2 {
+            &document["guests"][index]
+        } else {
+            &document["kernels"][index - 2]
+        };
+        assert_eq!(entry["file"], *name);
+        assert_eq!(
+            entry["sha256"],
+            hex::encode(Sha256::digest(name.as_bytes()))
+        );
+    }
+    assert!(!run("agent_sandbox-v9.9.9-preview").status.success());
+    let checksum_path = dir.path().join(format!("{}.sha256", files[0]));
+    let checksum = fs::read(&checksum_path).unwrap();
+    fs::remove_file(&checksum_path).unwrap();
+    assert!(!run(tag).status.success());
+    fs::write(checksum_path, checksum).unwrap();
+    let archive = dir.path().join(&files[0]);
+    fs::write(&archive, b"corrupt").unwrap();
+    assert!(!run(tag).status.success());
+    fs::remove_file(&archive).unwrap();
+    assert!(!run(tag).status.success());
+    assert_eq!(fs::read(&catalog).unwrap(), body);
+    assert_eq!(fs::read_to_string(sidecar).unwrap(), expected_checksum);
 }

@@ -5337,6 +5337,7 @@ dependencies = [
  "foundation_cloudflare_storage",
  "foundation_core",
  "foundation_netio",
+ "foundation_sandbox_release",
  "foundation_tasks",
  "futures-util",
  "hex",
@@ -7141,6 +7142,7 @@ dependencies = [
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_reactor",
+ "foundation_sandbox_release",
  "foundation_tasks",
  "foundation_wireguard",
  "futures",
@@ -7157,6 +7159,14 @@ dependencies = [
  "url",
  "worker",
  "zeroize",
+]
+
+[[package]]
+name = "foundation_sandbox_release"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

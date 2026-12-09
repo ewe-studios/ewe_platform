@@ -24,7 +24,7 @@ downloads, driver requirements, and supported platforms are in the
 
 | Guide | Verification |
 | --- | --- |
-| [Install staged release artifacts](how-to-install-staged-release-artifacts.md) | Staged AMD64 guest and Firecracker kernel archives installed into a clean Linux home. The mixed-driver guide records the resulting real boot. [Install tests](../../tests/install/) cover catalog acceptance and verification failures. |
+| [Install staged release artifacts](how-to-install-staged-release-artifacts.md) | The AMD64 guest and Firecracker kernel installed into a clean Linux home. A named guest using both versioned references reported Linux 6.1.155 and Alpine 3.22.8. [Install tests](../../tests/install/) cover catalog acceptance and verification failures. |
 
 ## Cloudflare
 

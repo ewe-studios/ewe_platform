@@ -1,6 +1,10 @@
 //! Validate release archives and attach them to the release for an existing tag.
-use crate::{CiEnvironment, workspace::capture};
+use crate::{workspace::capture, CiEnvironment};
 use clap::Args;
+use foundation_sandbox_release::{
+    guest_archive, kernel_archive, stable_tag, Catalog, CATALOG_FILE, GUEST_ARCHITECTURES,
+    KERNEL_DRIVERS,
+};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Deserialize;
 use std::{
@@ -32,20 +36,8 @@ pub(super) fn register(set: &mut TaskSet) -> TaskResult {
     set.expose("attach-binaries", &["attach-binaries"])
 }
 
-const SANDBOX_CATALOG: &str = "sandbox-release-catalog.json";
-const GUEST_ARCHITECTURES: [&str; 2] = ["x86_64", "aarch64"];
-const KERNEL_DRIVERS: [&str; 2] = ["firecracker", "libkrun"];
-
-fn guest_archive(tag: &str, arch: &str) -> String {
-    format!("linux-build-{tag}-{arch}.tar.gz")
-}
-
-fn kernel_archive(tag: &str, driver: &str, arch: &str) -> String {
-    format!("build-kernel-{tag}-{driver}-{arch}.tar.gz")
-}
-
 fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<PathBuf>, TaskError> {
-    let sandbox = stable_sandbox_tag(tag);
+    let sandbox = stable_tag(tag);
     let slave_names = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
         .map(|target| format!("agent-sandbox-slave-{tag}-{target}"));
     let hosts = [
@@ -63,7 +55,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         .chain(guest_archives.iter())
         .chain(kernel_archives.iter().flatten())
         .map(String::as_str)
-        .chain(["install-release.sh", SANDBOX_CATALOG]);
+        .chain(["install-release.sh", CATALOG_FILE]);
     let mut archives = BTreeMap::<String, (Option<PathBuf>, Option<PathBuf>)>::new();
     for item in fs::read_dir(dir).map_err(TaskError::operation)? {
         let item = item.map_err(TaskError::operation)?;
@@ -162,72 +154,27 @@ fn verify_checksum(name: &str, archive: &Path, checksum: &Path) -> Result<String
     Ok(hash.to_owned())
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SandboxCatalog {
-    version: u32,
-    release_tag: String,
-    guests: Vec<CatalogGuest>,
-    kernels: Vec<CatalogKernel>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CatalogGuest {
-    arch: String,
-    file: String,
-    sha256: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CatalogKernel {
-    driver: String,
-    arch: String,
-    file: String,
-    sha256: String,
-}
-
 fn verify_sandbox_catalog(dir: &Path, tag: &str, digests: &BTreeMap<String, String>) -> TaskResult {
-    let file = fs::File::open(dir.join(SANDBOX_CATALOG)).map_err(TaskError::operation)?;
-    let catalog: SandboxCatalog =
+    let file = fs::File::open(dir.join(CATALOG_FILE)).map_err(TaskError::operation)?;
+    let catalog: Catalog =
         serde_json::from_reader(BufReader::new(file)).map_err(TaskError::operation)?;
-    if catalog.version != 1 || catalog.release_tag != tag {
-        return Err(TaskError::operation(
-            "The catalog does not identify this sandbox release",
-        ));
-    }
-    let mut expected = GUEST_ARCHITECTURES
-        .into_iter()
-        .map(|arch| guest_archive(tag, arch))
-        .chain(KERNEL_DRIVERS.into_iter().flat_map(|driver| {
-            GUEST_ARCHITECTURES
-                .into_iter()
-                .map(move |arch| kernel_archive(tag, driver, arch))
-        }))
-        .collect::<std::collections::BTreeSet<_>>();
+    catalog
+        .validate_complete(tag)
+        .map_err(TaskError::operation)?;
     let guests = catalog
         .guests
         .iter()
-        .map(|asset| (&asset.file, &asset.sha256, guest_archive(tag, &asset.arch)));
-    let kernels = catalog.kernels.iter().map(|asset| {
-        (
-            &asset.file,
-            &asset.sha256,
-            kernel_archive(tag, &asset.driver, &asset.arch),
-        )
-    });
-    for (file, digest, name) in guests.chain(kernels) {
-        if file != &name || !expected.remove(file) || digests.get(file) != Some(digest) {
+        .map(|entry| (&entry.file, &entry.sha256));
+    let kernels = catalog
+        .kernels
+        .iter()
+        .map(|entry| (&entry.file, &entry.sha256));
+    for (file, digest) in guests.chain(kernels) {
+        if digests.get(file) != Some(digest) {
             return Err(TaskError::operation(format!(
                 "Invalid sandbox catalog entry {file}"
             )));
         }
-    }
-    if let Some(file) = expected.first() {
-        return Err(TaskError::operation(format!(
-            "Missing sandbox catalog entry {file}"
-        )));
     }
     Ok(())
 }
@@ -281,7 +228,7 @@ async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
         .repo
         .or_else(|| host.text("GITHUB_REPOSITORY"))
         .ok_or_else(|| TaskError::operation("Missing release repository"))?;
-    if args.publish_sandbox && !stable_sandbox_tag(&args.tag) {
+    if args.publish_sandbox && !stable_tag(&args.tag) {
         return Err(TaskError::operation(
             "Expected a stable sandbox release tag",
         ));
@@ -316,19 +263,6 @@ async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
 
 fn upload_command(repo: &str, tag: &str) -> ProcessCommand {
     ProcessCommand::new("gh").args(["release", "upload", "--repo", repo, "--clobber", "--", tag])
-}
-
-fn stable_sandbox_tag(tag: &str) -> bool {
-    tag.strip_prefix("agent_sandbox-v").is_some_and(|version| {
-        let mut parts = version.split('.');
-        parts
-            .by_ref()
-            .take(3)
-            .filter(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
-            .count()
-            == 3
-            && parts.next().is_none()
-    })
 }
 
 #[derive(Deserialize)]

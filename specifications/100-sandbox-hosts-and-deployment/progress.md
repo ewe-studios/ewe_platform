@@ -305,3 +305,28 @@ Strict Linux Clippy and twenty isolated repeats pass.
 All 423 tests in the Linux Cloudflare profile pass with four test threads.
 The default run passes this regression, then stalls in separate control tests.
 [Parallel control test issue](https://github.com/ewe-studios/ewe_platform/issues/1550)
+
+### Package doctor selectors
+
+- Package verification #1716 runs all three doctor selectors against the extracted operator.
+  The check accepts an unavailable driver and requires the exact selected reports.
+  Windows, macOS, and both Linux package jobs hit the old help-format check.
+  The signed macOS preview package passed the new check. The exact hosted rerun uses `7d450fcfa`.
+  [Prior package matrix](https://github.com/ewe-studios/ewe_platform/actions/runs/48277499313)
+  [Nonpublishing rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/48284497297)
+
+### Shared Rust release catalog
+
+The release task generates catalog version 2 and keeps version 1 readable.
+The installer uses the versioned Alpine and Linux kernel names.
+Two catalog library tests and three release tool tests pass on Linux.
+The Rust task verifies all six real AMD64 and Arm64 archives and writes the catalog checksum.
+The one-shot and saved named Firecracker guests report Linux 6.1.155 and Alpine 3.22.8.
+A Sandboxfile rebuilds from the installed Alpine name.
+The named guest stops and the host list is empty.
+The Arm64 archive check uses the hosted package output.
+[AArch64 package and archive build](https://github.com/ewe-studios/ewe_platform/actions/runs/48284497297/job/148243960554)
+[Catalog correction](https://github.com/ewe-studios/ewe_platform/issues/1722)
+
+The same lifecycle passes with the catalog built from all six real archives.
+Catalog SHA-256 is `47827ffa76dd4af8610bd0676ff3c3e860531b796e17fa18495012abd4c4af41`.

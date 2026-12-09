@@ -331,7 +331,7 @@ async fn install_release_artifacts(
     store.install_release(&source, release_tag, drivers).await?;
     message(
         task,
-        "ok: verified and installed linux-build and build-kernel",
+        "ok: verified and installed the released guest and kernel assets",
     )
     .await
 }

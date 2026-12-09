@@ -14,11 +14,21 @@ ewe_sandbox install --driver firecracker \
 ```
 
 Replace the example catalog path with your staged file.
-The installer verifies the archives and registers the image as `linux-build` and kernel as `build-kernel`.
+The installer verifies the archives and registers `ewe/alpine:3.22.8` and `ewe/linux-kernel:6.1.155`.
+The first name identifies the distribution and version. The second identifies the upstream Linux version.
+A matching libkrun install uses `ewe/linux-kernel:6.12.62`.
 A fresh installation keeps sandbox data under `$HOME/config/ewe_sandbox`.
 
 A repeat installation keeps the verified artifacts. Retain them for later sandboxes.
-To verify a real boot, complete the named Firecracker create, execute, and stop steps below.
+To verify a boot on a Linux execution host with Firecracker, run:
+
+```sh
+ewe_sandbox run --driver firecracker --image ewe/alpine:3.22.8 \
+  --kernel-name ewe/linux-kernel:6.1.155 -- /bin/sh -c 'uname -r; cat /etc/alpine-release'
+```
+
+The guest prints `6.1.155` and `3.22.8`. The one-shot command stops the guest on exit.
+For the recorded named-host workflow, use the create, execute, and stop commands in the next guide.
 
 Use these same artifact names in the [Mac-to-Linux named two-driver guide](how-to-run-two-drivers-from-macos.md).
 The staged boot check covers AMD64 Firecracker. See the [acceptance record](README.md#release-and-builds) for other platforms.

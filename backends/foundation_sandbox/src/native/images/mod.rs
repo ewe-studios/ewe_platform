@@ -21,6 +21,7 @@ use crate::native::publication::FilePublication;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{EntryKind, HostFs, ProcessSpec, SandboxHost};
 use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
+use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::BoxFuture;
 
@@ -56,6 +57,8 @@ const IMAGES: &str = "images";
 const STORE: &str = "store";
 /// The tags directory name.
 const TAGS: &str = "tags";
+/// The directory of verified release tags.
+const RELEASE_TAGS: &str = "release-tags";
 /// The work directory name.
 const WORK: &str = "work";
 
@@ -82,7 +85,7 @@ impl std::fmt::Debug for ImageStore {
 impl ImageStore {
     /// The store below the cache directory of `host`.
     ///
-    /// It makes the three directories and removes the work images that are
+    /// It makes the store directories and removes the work images that are
     /// older than `ImageLimits::work_max_age`.
     #[must_use]
     pub fn new(ctx: Ctx, host: SandboxHost) -> Self {
@@ -94,7 +97,7 @@ impl ImageStore {
     }
 
     fn ensure_dirs(&self) {
-        for directory in [STORE, TAGS, WORK] {
+        for directory in [STORE, TAGS, RELEASE_TAGS, WORK] {
             if let Err(error) = self
                 .host
                 .fs
@@ -115,6 +118,12 @@ impl ImageStore {
 
     fn tags_dir(&self) -> PathBuf {
         self.root.join(TAGS)
+    }
+
+    fn release_tag(&self, name: ReleaseGuestName<'_>) -> PathBuf {
+        self.root
+            .join(RELEASE_TAGS)
+            .join(format!("{}={}", name.distribution(), name.version()))
     }
 
     fn work_dir(&self) -> PathBuf {
@@ -522,7 +531,7 @@ impl ImageStore {
         &self,
         artifact: &Path,
         manifest: ImageManifest,
-        name: &str,
+        name: ReleaseGuestName<'_>,
     ) -> SandboxResult<(PathBuf, String)> {
         manifest.check_schema()?;
         check_arch(&manifest)?;
@@ -564,7 +573,7 @@ impl ImageStore {
             }
             .into());
         };
-        Ok((self.tags_dir().join(name), key))
+        Ok((self.release_tag(name), key))
     }
 
     /// Exports a committed image as a guest disk, manifest, and checksum.
@@ -684,14 +693,16 @@ impl ImageStore {
             .into());
         }
         self.host.fs.remove_dir_all(&store)?;
-        for tag in self.host.fs.read_dir(&self.tags_dir())? {
-            let names_key = self
-                .host
-                .fs
-                .read(&tag, 64)
-                .is_ok_and(|body| body == key.as_bytes());
-            if names_key {
-                self.host.fs.remove_file(&tag)?;
+        for directory in [self.tags_dir(), self.root.join(RELEASE_TAGS)] {
+            for tag in self.host.fs.read_dir(&directory)? {
+                let names_key = self
+                    .host
+                    .fs
+                    .read(&tag, 64)
+                    .is_ok_and(|body| body == key.as_bytes());
+                if names_key {
+                    self.host.fs.remove_file(&tag)?;
+                }
             }
         }
         Ok(())
@@ -714,14 +725,19 @@ impl ImageStore {
                 }
             }
             ImageRef::Tag(name) => {
-                if !valid_tag(name) {
+                let path = if let Some(release) = ReleaseGuestName::parse(name) {
+                    self.release_tag(release)
+                } else if valid_tag(name) {
+                    self.tags_dir().join(name)
+                } else {
                     return Err(SandboxError::InvalidSpec {
                         field: "image".to_string(),
-                        reason: format!("an image tag is a plain file name: {name}"),
+                        reason: format!(
+                            "use a plain local tag or a versioned release name: {name}"
+                        ),
                     }
                     .into());
-                }
-                let path = self.tags_dir().join(name);
+                };
                 let body = self
                     .host
                     .fs

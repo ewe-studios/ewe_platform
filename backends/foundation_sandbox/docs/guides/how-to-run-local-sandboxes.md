@@ -3,6 +3,21 @@
 Use a supported installed command. The public v0.0.8 command is `agent_sandbox`.
 These commands run on the execution host.
 
+## Check virtualization drivers
+
+Use the preview operator on the execution host.
+
+```sh
+ewe_sandbox doctor --driver=firecracker
+ewe_sandbox doctor --driver=libkrun
+ewe_sandbox doctor --driver=all
+```
+
+Each command prints one report for each selected driver. A driver reports
+`ok` or `not usable`, followed by the individual checks. The `all` selector
+reports both drivers. The command returns status 1 if none of its selected
+drivers are usable. The checks require no sandbox cleanup.
+
 ## Docker on Linux
 
 Start Docker Engine and use an account that can reach it.

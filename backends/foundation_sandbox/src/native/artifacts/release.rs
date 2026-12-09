@@ -3,20 +3,19 @@
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
-use super::kernelfile::KernelDriver;
 use super::{fetch, invalid, tarball, ArtifactKind, ArtifactSpec, ArtifactStore};
 use crate::native::images::ImageStore;
 use crate::native::publication::FilePublication;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{EntryKind, SandboxHost};
 use crate::shared::images::ImageManifest;
+use crate::shared::release_catalog::{
+    valid_digest, validate_tag, Catalog, KernelDriver, CATALOG_FILE, CATALOG_SUMS,
+};
 use crate::shared::spec::GuestArch;
 
-const CATALOG_FILE: &str = "sandbox-release-catalog.json";
-const CATALOG_SUMS: &str = "sandbox-release-catalog.json.sha256";
 const DOWNLOAD_ROOT: &str = "https://github.com/ewe-studios/ewe_platform/releases/download";
 
 /// The matching operator release or a staged copy of its assets.
@@ -26,57 +25,6 @@ pub enum ReleaseSource {
     Published(String),
     /// The local catalog file. Keep its checksum and archives beside it.
     Staged(PathBuf),
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Catalog {
-    version: u32,
-    release_tag: String,
-    guests: Vec<GuestAsset>,
-    kernels: Vec<KernelAsset>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct GuestAsset {
-    arch: GuestArch,
-    file: String,
-    sha256: String,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Driver {
-    Firecracker,
-    Libkrun,
-}
-
-impl Driver {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Firecracker => "firecracker",
-            Self::Libkrun => "libkrun",
-        }
-    }
-}
-
-impl From<KernelDriver> for Driver {
-    fn from(driver: KernelDriver) -> Self {
-        match driver {
-            KernelDriver::Firecracker => Self::Firecracker,
-            KernelDriver::Libkrun => Self::Libkrun,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct KernelAsset {
-    driver: Driver,
-    arch: GuestArch,
-    file: String,
-    sha256: String,
 }
 
 impl ArtifactStore {
@@ -142,7 +90,7 @@ impl ArtifactStore {
             let entry = catalog
                 .kernels
                 .iter()
-                .find(|entry| entry.arch == arch && entry.driver == Driver::from(driver))
+                .find(|entry| entry.arch == arch && entry.driver == driver)
                 .ok_or_else(|| {
                     invalid(
                         "release kernel",
@@ -159,11 +107,26 @@ impl ArtifactStore {
             for name in [kernel, "build.json", "resolved.config"] {
                 self.release_member(&directory, name)?;
             }
-            kernels.push(self.prepare_release_kernel(&directory, "build-kernel", driver, arch)?);
+            kernels.push(
+                self.prepare_release_kernel(
+                    &directory,
+                    entry
+                        .logical_name(catalog.version)
+                        .map_err(|error| invalid("release kernel", &error.to_string()))?,
+                    driver,
+                    arch,
+                )?,
+            );
         }
         let images = ImageStore::new(self.ctx.clone(), host.clone());
         let image = images
-            .prepare_release_image(&disk, manifest, "linux-build")
+            .prepare_release_image(
+                &disk,
+                manifest,
+                guest
+                    .logical_name(catalog.version)
+                    .map_err(|error| invalid("release guest", &error.to_string()))?,
+            )
             .await?;
         let guard = self.root.join("release.publish.guard");
         self.fs.write(&guard, b"")?;
@@ -187,7 +150,8 @@ impl ArtifactStore {
     ) -> SandboxResult<Catalog> {
         let (path, tag) = match source {
             ReleaseSource::Published(tag) => {
-                validate_tag(tag, expected_tag)?;
+                validate_tag(tag, expected_tag)
+                    .map_err(|error| invalid("release tag", &error.to_string()))?;
                 let path = stage.join(CATALOG_SUMS);
                 self.download_release_checksum(tag, &path).await?;
                 let digest = checksum(&self.read_release_metadata(&path)?, CATALOG_FILE)?;
@@ -212,7 +176,9 @@ impl ArtifactStore {
         };
         let catalog: Catalog = serde_json::from_slice(&self.read_release_metadata(&path)?)
             .map_err(|error| invalid("release catalog", &error.to_string()))?;
-        catalog.validate(tag)?;
+        catalog
+            .validate(tag)
+            .map_err(|error| invalid("release catalog", &error.to_string()))?;
         Ok(catalog)
     }
 
@@ -328,66 +294,6 @@ impl ArtifactStore {
     }
 }
 
-impl Catalog {
-    fn validate(&self, expected_tag: Option<&str>) -> SandboxResult<()> {
-        validate_tag(&self.release_tag, expected_tag)?;
-        if self.version != 1 {
-            return Err(invalid("release catalog", "unsupported catalog version"));
-        }
-        let mut files = std::collections::HashSet::new();
-        for guest in &self.guests {
-            let expected = format!(
-                "linux-build-{}-{}.tar.gz",
-                self.release_tag,
-                guest.arch.as_str()
-            );
-            validate_asset(&guest.file, &expected, &guest.sha256, &mut files)?;
-        }
-        for kernel in &self.kernels {
-            let expected = format!(
-                "build-kernel-{}-{}-{}.tar.gz",
-                self.release_tag,
-                kernel.driver.name(),
-                kernel.arch.as_str()
-            );
-            validate_asset(&kernel.file, &expected, &kernel.sha256, &mut files)?;
-        }
-        Ok(())
-    }
-}
-
-fn validate_asset(
-    file: &str,
-    expected: &str,
-    digest: &str,
-    files: &mut std::collections::HashSet<String>,
-) -> SandboxResult<()> {
-    if file != expected || !valid_digest(digest) || !files.insert(file.to_owned()) {
-        return Err(invalid(
-            "release catalog",
-            "invalid or duplicate archive entry",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_tag(tag: &str, expected: Option<&str>) -> SandboxResult<()> {
-    let valid = tag.strip_prefix("agent_sandbox-v").is_some_and(|version| {
-        let components: Vec<_> = version.split('.').collect();
-        components.len() == 3
-            && components
-                .iter()
-                .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
-    });
-    if !valid || expected.is_some_and(|expected| tag != expected) {
-        return Err(invalid(
-            "release tag",
-            "the catalog must match the operator release tag",
-        ));
-    }
-    Ok(())
-}
-
 fn checksum(bytes: &[u8], name: &str) -> SandboxResult<String> {
     let contents = std::str::from_utf8(bytes)
         .map_err(|error| invalid("release checksum", &error.to_string()))?;
@@ -403,11 +309,4 @@ fn checksum(bytes: &[u8], name: &str) -> SandboxResult<String> {
         "release checksum",
         "the checksum must name the expected file",
     ))
-}
-
-fn valid_digest(digest: &str) -> bool {
-    digest.len() == 64
-        && digest
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }

@@ -35,7 +35,7 @@ The signed invitation enters standard input. The client saves its verified host 
 
 ```sh
 ewe_sandbox create --host staged --name vm-from-mac --driver firecracker \
-  --image linux-build --kernel-name build-kernel
+  --image ewe/alpine:3.22.8 --kernel-name ewe/linux-kernel:6.1.155
 ewe_sandbox exec --host staged --name vm-from-mac -- /bin/uname -r
 ewe_sandbox exec --host staged --name vm-from-mac -- /bin/echo 'mac verified released guest'
 ewe_sandbox stop --host staged --name vm-from-mac --require-clean
@@ -53,4 +53,6 @@ Press Ctrl-C in the Linux terminal when you finish with the control plane.
 
 A Mac uses one saved registration for both real drivers on the same Linux host.
 The staged Firecracker guest reports Linux `6.1.155`. Both sandboxes stop cleanly.
+A separate Linux check verifies the versioned names shown above.
+It reports Linux `6.1.155` and Alpine `3.22.8` from the installed guest.
 See the [acceptance record](README.md#named-linux-hosts).

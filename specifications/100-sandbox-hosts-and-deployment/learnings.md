@@ -224,3 +224,15 @@ The local installer calls a separate macOS libkrun preparation function.
 The first response frame can arrive before the guard schedules its first timer.
 If both clocks move in that interval, the guard can first wait after the new time.
 The test now observes the first guard deadline with the injected timer before it advances time.
+
+### Package doctor selectors
+
+- Clap prints descriptive possible values on separate lines.
+  The old package assertion required a comma-separated list and failed after the option checks.
+  Check the selected driver reports to keep release acceptance independent of help layout.
+
+### Shared Rust release catalog
+
+The sandbox transport build requires the Protocol Buffers compiler.
+The shared catalog package keeps it outside the continuous integration task dependencies.
+Logical names describe verified upstream versions. Archive files keep flat, release-specific names.

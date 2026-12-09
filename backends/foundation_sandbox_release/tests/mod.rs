@@ -1,0 +1,69 @@
+use foundation_sandbox_release::{
+    guest_archive, kernel_archive, Catalog, CatalogError, GuestArch, GuestAsset, KernelAsset,
+    KernelDriver, RELEASE_FIRECRACKER_KERNEL_NAME, RELEASE_GUEST_NAME,
+};
+
+const TAG: &str = "agent_sandbox-v9.9.9";
+
+fn staged_catalog(version: u32) -> Catalog {
+    let arch = GuestArch::X86_64;
+    let driver = KernelDriver::Firecracker;
+    Catalog {
+        version,
+        release_tag: TAG.to_owned(),
+        guests: vec![GuestAsset {
+            name: None,
+            arch,
+            file: guest_archive(TAG, arch),
+            sha256: "a".repeat(64),
+        }],
+        kernels: vec![KernelAsset {
+            name: None,
+            arch,
+            driver,
+            file: kernel_archive(TAG, driver, arch),
+            sha256: "b".repeat(64),
+        }],
+    }
+}
+
+// WHY: Staged catalogs from the earlier preview omit logical names.
+// WHAT: Version 1 metadata retains the verified recipe names.
+#[test]
+fn reads_legacy_catalog() {
+    let body = serde_json::to_vec(&staged_catalog(1)).unwrap();
+    let catalog: Catalog = serde_json::from_slice(&body).unwrap();
+    assert_eq!(catalog.validate(Some(TAG)), Ok(()));
+    let guest = catalog.guests[0].logical_name(1).unwrap();
+    assert_eq!(guest.distribution(), "alpine");
+    assert_eq!(guest.version(), "3.22.8");
+    let kernel = catalog.kernels[0].logical_name(1).unwrap();
+    assert_eq!(kernel.version(), "6.1.155");
+    assert_eq!(
+        catalog.validate_complete(TAG),
+        Err(CatalogError::MissingArchive)
+    );
+}
+
+// WHY: Logical reference names must never carry storage paths.
+// WHAT: Version 2 requires typed names for both guest and kernel entries.
+#[test]
+fn requires_safe_versioned_names() {
+    let mut catalog = staged_catalog(2);
+    assert_eq!(
+        catalog.validate(Some(TAG)),
+        Err(CatalogError::InvalidGuestName)
+    );
+    catalog.guests[0].name = Some("ewe/../alpine:3.22.8".to_owned());
+    assert_eq!(
+        catalog.validate(Some(TAG)),
+        Err(CatalogError::InvalidGuestName)
+    );
+    catalog.guests[0].name = Some(RELEASE_GUEST_NAME.to_owned());
+    assert_eq!(
+        catalog.validate(Some(TAG)),
+        Err(CatalogError::InvalidKernelName)
+    );
+    catalog.kernels[0].name = Some(RELEASE_FIRECRACKER_KERNEL_NAME.to_owned());
+    assert_eq!(catalog.validate(Some(TAG)), Ok(()));
+}

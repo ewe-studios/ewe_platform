@@ -29,6 +29,7 @@ use crate::shared::handles::{CreateStream, ExecFileCalls};
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::{apply_manifest, check_arch};
 use crate::shared::limits::SandboxLimits;
+use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::rpc::messages::{PrepareRequest, SlaveInfo, SlaveLimits};
 use crate::shared::spec::{GuestMount, NetworkMode, RootFs, RootSetup, SandboxSpec};
 use crate::shared::BoxFuture;
@@ -311,6 +312,9 @@ async fn resolve_image(
 ) -> SandboxResult<(SandboxSpec, Option<crate::shared::images::ImageManifest>)> {
     let (reference, required) = match &spec.rootfs {
         RootFs::Image(reference) => (reference.clone(), true),
+        RootFs::ContainerImage(name) if ReleaseGuestName::parse(name).is_some() => {
+            (crate::shared::spec::ImageRef::Tag(name.clone()), true)
+        }
         RootFs::ContainerImage(name)
             if spec.driver.or(inner.config.only_driver) != Some(DriverId::Docker)
                 && !name.contains('/')

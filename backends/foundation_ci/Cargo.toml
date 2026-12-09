@@ -27,6 +27,7 @@ blocking.workspace = true
 clap.workspace = true
 chrono.workspace = true
 foundation_tasks.workspace = true
+foundation_sandbox_release.workspace = true
 futures-util.workspace = true
 regex.workspace = true
 shlex.workspace = true
