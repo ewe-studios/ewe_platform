@@ -350,3 +350,11 @@ A separate process lists the host by its saved name using mutual Transport Layer
 The explicit native registration command passes the same test.
 Malformed input and plaintext explicit addresses fail before the registry is created.
 The disposable listener and registry are removed.
+
+### Tagged Windows package verification
+
+The Windows package passes the archive, command alias, driver, image, kernel, and client connection checks.
+The tagged build succeeds. Its final check expects a catalog option that the Windows client does not expose.
+The revised packaging script checks the Windows client connection option and keeps the catalog check on Unix hosts.
+The platform fixtures pass. Run the hosted package checks before publication.
+[Windows package issue](https://github.com/ewe-studios/ewe_platform/issues/1729)

@@ -286,7 +286,21 @@ if [[ "$tag" =~ ^agent_sandbox-v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
     mkdir "$stage/release-check"
     tar -xzf "dist/$archive" -C "$stage/release-check"
     tagged="$stage/release-check/$name/agent_sandbox$ext"
-    "$tagged" install --help > "$stage/tagged-install-help.log"
-    grep -F -- '--release-catalog' "$stage/tagged-install-help.log"
+    tagged_help="$stage/tagged-install-help.log"
+    printf 'Check tagged operator for %s\n' "$target"
+    if ! "$tagged" install --help > "$tagged_help" 2>&1; then
+        cat "$tagged_help" >&2
+        printf 'The tagged operator did not print install help.\n' >&2
+        exit 1
+    fi
+    if [[ "$target" == *-windows-msvc ]]; then
+        grep -F -- '--connect <CONNECT>' "$tagged_help"
+        if grep -F -- '--release-catalog' "$tagged_help"; then
+            printf 'The Windows client must use a separate execution host for a release catalog.\n' >&2
+            exit 1
+        fi
+    else
+        grep -F -- '--release-catalog' "$tagged_help"
+    fi
 fi
 printf 'name=%s\n' "$name" >> "${GITHUB_OUTPUT:-/dev/stdout}"

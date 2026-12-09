@@ -254,3 +254,10 @@ Compare paths inside the extracted package and report errors from operator help.
 The short command and explicit managed command use the same enrollment function.
 Validate the invitation and its secure origin before the command opens its registry.
 Check explicit bearer endpoints before reading the token file.
+
+### Tagged Windows package verification
+
+The Windows operator connects to a separate execution host.
+The local catalog installer is available on Unix hosts with image support.
+The packaging check must use the install options supported by its target platform.
+[Failed Windows package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48294412094/job/148278921372)
