@@ -574,3 +574,10 @@ The public Ewe Python base remains open.
 - The hosted Linux audit rejects unchecked duration subtraction in the Cloudflare progress test.
 - The test now checks the timing subtraction and keeps the same tolerance.
 - Linux strict Clippy passed for the hosted Cloudflare test profile.
+
+### Managed enrollment state storage
+
+- The enrollment service opens its state and trust directories through the injected virtual filesystem (VFS).
+- Linux passed strict operator Clippy, 19 serve tests, and the separate-process managed listener check.
+- The upgrade test compares the saved server certificate fingerprint before and after reopening the same state.
+- The storage boundary check includes the enrollment source.

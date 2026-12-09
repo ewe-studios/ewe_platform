@@ -7,6 +7,7 @@ fn storage_adapters_use_the_injected_filesystem() {
             "diagnostics",
             include_str!("../../src/native/diagnostics.rs"),
         ),
+        ("enrollment", include_str!("../../src/native/enrollment.rs")),
         ("local_tls", include_str!("../../src/native/local_tls.rs")),
         ("record", include_str!("../../src/native/record.rs")),
     ];

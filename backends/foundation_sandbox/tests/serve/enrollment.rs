@@ -53,11 +53,48 @@ fn transport(connector: SSLConnector) -> Arc<H1Transport> {
 }
 
 #[test]
+fn managed_enrollment_keeps_the_saved_certificate_after_directory_migration() {
+    use foundation_sandbox::native::{host::native_host_file_system, local_tls::LocalTlsRoot};
+
+    let _serial = crate::control::support::serial();
+    let ctx = super::ctx(84);
+    ctx.store(native_host_file_system().expect("open fixture filesystem"));
+    let root = StateDirectory(
+        std::env::temp_dir().join(format!("ewe-enroll-legacy-{}", SandboxId::generate(&ctx))),
+    );
+    let state = root.0.join("state");
+    crate::pool::block_on(async {
+        let saved = open(&ctx, &state).await;
+        let invite = saved.issue_invite(Duration::from_mins(1)).unwrap().encode();
+        let initial = EnrollmentInvite::verify(&invite, &ctx).unwrap();
+        drop(saved);
+        ctx.store(LocalTlsRoot::discover(|key| {
+            (key == "EWE_SANDBOX_CONFIG_DIR").then(|| root.0.to_str().unwrap().to_owned())
+        }));
+        let reopened = open(&ctx, &state).await;
+        let invite = reopened
+            .issue_invite(Duration::from_mins(1))
+            .unwrap()
+            .encode();
+        let restored = EnrollmentInvite::verify(&invite, &ctx).unwrap();
+        assert_eq!(restored.identity, initial.identity);
+        assert_eq!(
+            restored.tls_fingerprint_sha256,
+            initial.tls_fingerprint_sha256
+        );
+    });
+}
+
+#[test]
 fn managed_enrollment_issues_and_checks_client_certificates() {
     let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
         let ctx = super::ctx(83);
         ctx.store(SandboxHost::native(HostConfig::default()));
+        ctx.store(
+            foundation_sandbox::native::host::native_host_file_system()
+                .expect("open fixture filesystem"),
+        );
         let directory = StateDirectory(
             std::env::temp_dir().join(format!("ewe-enroll-{}", SandboxId::generate(&ctx))),
         );

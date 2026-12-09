@@ -431,3 +431,9 @@ The workload activation receipt needs the configured activation window after the
 
 - The hosted audit runs a distinct Cloudflare test feature profile.
 - Check that the settle interval contains the timing tolerance before subtraction.
+
+### Preserve the saved managed enrollment identity
+
+- Open the trust directory under the VFS scope before checking for a legacy identity.
+- Check the identity entry without following a symbolic link.
+- Keep using the legacy record when it exists. This preserves the server certificate that enrolled clients already trust.
