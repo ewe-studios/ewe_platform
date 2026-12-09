@@ -32,6 +32,7 @@ Updated 2026-12-09.
 - The updated HTTP suite passed 256 tests and ignored one doctest. The WebAssembly check also passed.
 - The browser sends explicit media types for index frames and mounted content. The JavaScript suite passed 189 tests and skipped one.
 - The browser runtime bundle check passed. The negotiated index still needs a full host acceptance run.
+- The Android user interface module compiles with capability headers on dedicated HTTP streams.
 
 ## Next
 

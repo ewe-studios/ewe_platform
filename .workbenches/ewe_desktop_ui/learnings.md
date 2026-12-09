@@ -14,6 +14,7 @@
 | 08 | A capture must use the observed macOS window | Story 01 | 2026-12-09 |
 | 09 | Prepared responses need a separate route namespace | Story 01 | 2026-12-09 |
 | 10 | Browser view requests need explicit media types | Story 01 | 2026-12-09 |
+| 11 | Android dedicated streams need capability headers | Story 01 | 2026-12-09 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -112,3 +113,11 @@ A chunked frame stream uses its own media type.
 The browser tests verify request headers and preserve caller-provided values.
 Run `node --test backends/foundation_wasm_ui/integration/test/*.test.js` to check the JavaScript runtime.
 Run `ewe_ui task run wasm-bundle:runtime --check` to verify both generated browser bundles.
+
+## 11. Android dedicated streams need capability headers
+
+The Android channel factory used a capability header only on shared HTTP stream requests.
+The service also needs platform capabilities when it returns frames to a dedicated stream.
+The same factory now sends the header on both HTTP paths.
+
+Run `gradle --offline -p mobile/android :ui:compileDebugKotlin` to check the Android user interface module.
