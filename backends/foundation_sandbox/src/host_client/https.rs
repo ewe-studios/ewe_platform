@@ -125,6 +125,10 @@ pub async fn connect_native_https_host(
 
 #[cfg(feature = "native-lan")]
 pub(super) fn native_http(connector: SSLConnector, limits: &SandboxLimits) -> DynNetClient {
+    let reply_timeout = limits
+        .rpc_timeout
+        .max(limits.create_idle_timeout)
+        .max(limits.upload_idle_timeout);
     HttpClientBuilder::new()
         .with_tls_connector(connector)
         .expect_continue(false)
@@ -135,7 +139,7 @@ pub(super) fn native_http(connector: SSLConnector, limits: &SandboxLimits) -> Dy
                 .max(limits.create_silence_timeout)
                 .max(limits.create_idle_timeout),
         )
-        .ttfb_timeout(limits.rpc_timeout)
+        .ttfb_timeout(reply_timeout)
         .build()
 }
 

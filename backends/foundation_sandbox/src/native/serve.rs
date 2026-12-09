@@ -587,12 +587,13 @@ fn control_app(
     host_identity: Option<crate::host_client::HostIdentity>,
     limits: &SandboxLimits,
 ) -> HttpApp<Arc<dyn Serve>> {
-    let service = Arc::new(
-        ControlService::new(control, limits.clone())
-            .with_log(&ctx)
-            .with_host_identity(host_identity)
-            .with_guest_arch(crate::shared::spec::GuestArch::host()),
-    );
+    let service = ControlService::new(control, limits.clone())
+        .with_log(&ctx)
+        .with_host_identity(host_identity)
+        .with_guest_arch(crate::shared::spec::GuestArch::host());
+    #[cfg(feature = "workload-delivery")]
+    let service = service.with_workloads(&ctx);
+    let service = Arc::new(service);
     let mut router = Router::new();
     if let Some(auth) = auth {
         router = router.with_global_interceptors(vec![auth]);
@@ -604,6 +605,9 @@ fn control_app(
     for path in [
         procedure::PROBE,
         procedure::CREATE,
+        procedure::WORKLOAD_PREFLIGHT,
+        procedure::WORKLOAD_UPLOAD,
+        procedure::WORKLOAD_FETCH,
         procedure::GET,
         procedure::LIST,
         procedure::STOP,

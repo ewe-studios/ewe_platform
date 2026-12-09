@@ -178,12 +178,14 @@ artifacts-remote = [
 # feature pulls the signal handle of `agent_sandbox run` and the HTTP server of
 # `serve`; it pulls no C TLS library, so the guest stays a static musl
 # program (decision D11).
-deploy-cloudflare-cli = ["cli", "deployment-project-task"]
+deploy-cloudflare-cli = ["cli", "deployment-project-task", "workload-client"]
+workload-client = ["control", "artifacts", "deployment-registry-files"]
 cli = [
     "dep:clap",
 ]
 # The public operator command with every supported native adapter.
-operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan"]
+operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan", "workload-delivery"]
+workload-delivery = ["artifacts", "control"]
 # The native HTTPS listener and named-host transport.
 native-lan = ["control", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth", "dep:zeroize", "dep:url"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)

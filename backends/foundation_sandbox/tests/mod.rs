@@ -119,6 +119,9 @@ mod libkrun_runner;
 #[cfg(all(unix, feature = "control", feature = "testing"))]
 mod serve;
 
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+mod workload_receive;
+
 /// The command-line tests of feature 06.
 #[cfg(all(not(target_family = "wasm"), feature = "cli", feature = "control"))]
 mod cli;
@@ -151,3 +154,10 @@ mod install;
     feature = "slave"
 ))]
 mod named_slaves;
+
+#[cfg(all(
+    feature = "workload-client",
+    feature = "workload-delivery",
+    not(target_family = "wasm")
+))]
+mod workload_client;

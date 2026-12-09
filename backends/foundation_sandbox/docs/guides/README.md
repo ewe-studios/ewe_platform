@@ -12,6 +12,7 @@ downloads, driver requirements, and supported platforms are in the
 | [Enroll a Linux host](how-to-enroll-a-linux-host.md) | The same Mac enrollment accepted a signed invitation. [Enrollment tests](../../tests/serve/enrollment.rs) cover reuse, expiration, and invalid signatures. |
 | [Register a Linux host with a bearer token](how-to-register-a-host-with-a-bearer-token.md) | A fresh Mac registration used an explicit certificate and token to run and stop a named Docker sandbox on Linux. [Server tests](../../tests/serve/mod.rs) check certificate trust and token rejection. |
 | [Forward a private control socket](how-to-forward-a-private-control-socket.md) | A Mac client used a private Secure Shell (SSH) forward to run and stop a Docker sandbox on Linux. |
+| [Deploy a workload to a named host](how-to-deploy-a-remote-workload.md) | Separate virtual filesystem roots check staged file digests. A physical Firecracker check used independent client and host directories on Linux. |
 
 ## Local operations
 
@@ -58,8 +59,8 @@ A hosted check for the same progress sequence remains open.
   A manual network switch with the same enrolled host remains pending.
 - The [nested tests](../../tests/nested/) cover nested driver behavior.
   A standalone operator walkthrough with a matching run remains pending.
-- Windows remote operation, Intel Mac runtime packaging, and remote deployment
-  in one named command have no matching operator proof in this index.
+- Windows remote operation and Intel Mac runtime packaging have no matching
+  operator proof in this index. The deployment guide records its tested clients.
 - The [Cloud Run agent example](../../../../examples/cloud-run-agent/README.md)
   runs an agent on Cloud Run. It uses a separate mechanism.
 

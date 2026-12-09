@@ -108,6 +108,21 @@ pub trait HostRegistry: Send + Sync {
     /// Returns a registry failure or an error when a different route exists.
     async fn insert_route(&self, route: SandboxRoute) -> Result<(), NamedHostError>;
 
+    /// Replace the route if its earlier host identity and sandbox still match.
+    ///
+    /// # Errors
+    /// Returns a registry error if the store cannot replace the route atomically.
+    async fn replace_route(
+        &self,
+        previous: &SandboxRoute,
+        replacement: SandboxRoute,
+    ) -> Result<(), NamedHostError> {
+        if previous == &replacement {
+            return Ok(());
+        }
+        Err(NamedHostError::RegistryFailure)
+    }
+
     /// Delete the route only if its saved identifiers still match.
     ///
     /// # Errors
@@ -163,6 +178,13 @@ pub struct NamedHostServices {
     pub credentials: Arc<dyn HostCredentials>,
     /// The transport that authenticates each control plane.
     pub transport: Arc<dyn HostTransport>,
+}
+
+#[cfg(feature = "workload-client")]
+pub(crate) struct WorkloadRoute {
+    pub(crate) host: HostName,
+    pub(crate) session: HostSession,
+    pub(crate) saved: Option<SandboxRoute>,
 }
 
 /// Resolve names and send sandbox requests to verified control planes.
@@ -379,6 +401,79 @@ impl NamedHostClient {
             return Err(NamedHostError::HostIdentityChanged { name: route.host });
         }
         Ok((session, route))
+    }
+
+    /// Open the service published by a saved workload through its verified host.
+    ///
+    /// The host selects the private guest port. The response body streams on the
+    /// authenticated control connection.
+    ///
+    /// # Errors
+    /// Returns a route, authentication, connection, or published service error.
+    #[cfg(feature = "workload-client")]
+    pub async fn workload_fetch(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+        request: crate::shared::container::PortRequest,
+    ) -> Result<crate::shared::container::PortResponse, NamedHostError> {
+        let (session, route) = self.open_route(host, name).await?;
+        session
+            .provider
+            .workload_fetch(route.id, request)
+            .await
+            .map_err(Into::into)
+    }
+
+    #[cfg(feature = "workload-client")]
+    pub(crate) async fn workload_route(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<WorkloadRoute, NamedHostError> {
+        let routes = self.0.registry.routes(name).await?;
+        let saved = match resolve_sandbox_route(&routes, name, host) {
+            Ok(route) => Some(route.clone()),
+            Err(NamedHostError::UnknownSandbox { .. }) => None,
+            Err(error) => return Err(error),
+        };
+        let host = saved
+            .as_ref()
+            .map(|route| &route.host)
+            .or(host)
+            .cloned()
+            .unwrap_or_else(HostName::local);
+        let session = self.connect(&host).await?;
+        if saved
+            .as_ref()
+            .is_some_and(|route| route.identity != session.identity)
+        {
+            return Err(NamedHostError::HostIdentityChanged { name: host });
+        }
+        Ok(WorkloadRoute {
+            host,
+            session,
+            saved,
+        })
+    }
+
+    #[cfg(feature = "workload-client")]
+    pub(crate) async fn save_workload_route(
+        &self,
+        route: WorkloadRoute,
+        name: SlaveName,
+        id: crate::shared::ids::SandboxId,
+    ) -> Result<(), NamedHostError> {
+        let replacement = SandboxRoute {
+            host: route.host,
+            identity: route.session.identity,
+            name,
+            id,
+        };
+        if let Some(previous) = route.saved {
+            return self.0.registry.replace_route(&previous, replacement).await;
+        }
+        self.0.registry.insert_route(replacement).await
     }
 
     async fn connect(&self, host: &HostName) -> Result<HostSession, NamedHostError> {

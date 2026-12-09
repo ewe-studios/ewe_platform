@@ -261,15 +261,18 @@ fn tcp_needs_token() {
             Some(Secret::new("correct-token")),
         );
 
-        let client = SandboxRpcClient::connect(
-            ctx.clone(),
-            ConnectAddr::Tcp {
-                host: "127.0.0.1".to_string(),
-                port,
-            },
-            client_limits(),
-        )
-        .expect("the client connects");
+        let connect = || {
+            SandboxRpcClient::connect(
+                ctx.clone(),
+                ConnectAddr::Tcp {
+                    host: "127.0.0.1".to_string(),
+                    port,
+                },
+                client_limits(),
+            )
+            .expect("the client connects")
+        };
+        let client = connect();
         let error = crate::pool::block_on(client.list()).expect_err("no token must fail");
         assert!(matches!(
             error.current_context(),
@@ -281,6 +284,45 @@ fn tcp_needs_token() {
             error.current_context(),
             SandboxError::Unauthorized
         ));
+
+        #[cfg(feature = "workload-delivery")]
+        {
+            use foundation_sandbox::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
+            let requirements = WorkloadRequirements {
+                name: "auth-proof".parse().expect("sandbox name"),
+                kind: WorkloadKind::Program {
+                    arch: foundation_sandbox::shared::spec::GuestArch::host(),
+                },
+            };
+            let error = crate::pool::block_on(wrong.workload_preflight(requirements))
+                .expect_err("preflight requires control-plane authentication");
+            assert!(matches!(
+                error.current_context(),
+                SandboxError::Unauthorized
+            ));
+            let id = "aaaaaaaaaaaa".parse().expect("sandbox id");
+            let request = foundation_sandbox::shared::container::PortRequest {
+                method: "GET".to_string(),
+                path: "/".to_string(),
+                headers: vec![],
+                body: vec![],
+            };
+            let Err(error) = crate::pool::block_on(wrong.workload_fetch(id, request)) else {
+                panic!("workload fetch requires control-plane authentication");
+            };
+            assert!(matches!(
+                error.current_context(),
+                SandboxError::Unauthorized
+            ));
+            let upload = connect().with_token(Secret::new("wrong-token"));
+            let error =
+                crate::pool::block_on(upload.workload_upload(Box::pin(futures::stream::empty())))
+                    .expect_err("upload requires control-plane authentication");
+            assert!(matches!(
+                error.current_context(),
+                SandboxError::Unauthorized
+            ));
+        }
 
         // Close the keep-alive connection before the drain, so the shutdown
         // does not wait for an idle connection. `with_token` moved `client`

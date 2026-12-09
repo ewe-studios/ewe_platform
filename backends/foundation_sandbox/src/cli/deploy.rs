@@ -1,27 +1,67 @@
-//! The command adapter for deploying a sandbox control plane.
+//! The command adapter for deploying sandbox workloads and control planes.
 
 #[cfg(feature = "deployment-project-task")]
 #[path = "deploy_project.rs"]
 mod project;
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem as _, VfsFileType};
 
 use clap::{Args, Subcommand};
 use foundation_deployment_cloudflare::deploy::ContainerImage;
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult, TaskSet};
+use futures::StreamExt as _;
 
+use crate::host_client::HostName;
 use crate::native::deploy::{cloudflare_on_native_host, CloudflareAccount, CloudflareDeployment};
+use crate::native::workload::{DeployFiles, DeployInput, DeployProgress, DeployRequest};
+use crate::shared::ids::SlaveName;
 use crate::shared::{host::SandboxHost, Secret, CLOUDFLARE_SANDBOX_IMAGE};
 
-/// Select a hosting platform for the sandbox control plane.
+/// Deploy a local workload or select a control plane deployment operation.
 #[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
 pub struct DeployArgs {
+    /// The registered host that runs the workload.
+    #[arg(long)]
+    host: Option<HostName>,
+    /// The name of the deployed sandbox.
+    #[arg(long, required = true)]
+    name: Option<SlaveName>,
+    /// The directory or compressed program archive on this client.
+    #[arg(required_unless_present = "rootfs", conflicts_with = "rootfs")]
+    input: Option<PathBuf>,
+    /// The local ext4 disk of a prebuilt guest.
+    #[arg(long, requires = "kernel")]
+    rootfs: Option<PathBuf>,
+    /// The local Linux kernel to load with the disk.
+    #[arg(long, requires = "rootfs")]
+    kernel: Option<PathBuf>,
+    /// Override the Sandboxfile for the prebuilt guest.
+    #[arg(long, requires = "rootfs")]
+    file: Option<PathBuf>,
     #[command(subcommand)]
-    target: DeployTarget,
+    target: Option<DeployTarget>,
 }
 
 #[derive(Debug, Subcommand)]
 enum DeployTarget {
+    /// Read a published workload service through its saved host.
+    Fetch {
+        /// The registered host for this workload.
+        #[arg(long)]
+        host: Option<HostName>,
+        /// The saved sandbox name.
+        #[arg(long)]
+        name: SlaveName,
+        /// The request path within the published service.
+        #[arg(default_value = "/")]
+        path: String,
+    },
+
     /// Set up and inspect named project deployments.
     #[cfg(feature = "deployment-project-task")]
     Project {
@@ -66,14 +106,18 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         return Err(TaskError::Cancelled);
     }
     let (name, worker_main, guest_image, token_file) = match args.target {
-        DeployTarget::Cloudflare {
+        None => return deploy_workload(task, args).await,
+        Some(DeployTarget::Fetch { host, name, path }) => {
+            return fetch_workload(task, host.as_ref(), &name, path).await;
+        }
+        Some(DeployTarget::Cloudflare {
             name,
             worker_main,
             guest_image,
             token_file,
-        } => (name, worker_main, guest_image, token_file),
+        }) => (name, worker_main, guest_image, token_file),
         #[cfg(feature = "deployment-project-task")]
-        DeployTarget::Project { command } => return project::run(task, command).await,
+        Some(DeployTarget::Project { command }) => return project::run(task, command).await,
     };
     let account = CloudflareAccount {
         id: required_env("CLOUDFLARE_ACCOUNT_ID")?,
@@ -136,6 +180,247 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         .write(OutputStream::Stdout, message.as_bytes())
         .await
         .map_err(TaskError::operation)
+}
+
+async fn fetch_workload(
+    task: TaskContext,
+    host: Option<&HostName>,
+    name: &SlaveName,
+    path: String,
+) -> TaskResult {
+    if !path.starts_with('/') || path.starts_with("//") {
+        return Err(input("supply a path within the workload service"));
+    }
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let client =
+        crate::cli::hosts::client(task.context(), &limits).map_err(TaskError::operation)?;
+    let request = crate::shared::container::PortRequest {
+        method: "GET".to_owned(),
+        path,
+        headers: Vec::new(),
+        body: Vec::new(),
+    };
+    let response = client
+        .workload_fetch(host, name, request)
+        .await
+        .map_err(TaskError::operation)?;
+    if !(200..300).contains(&response.status) {
+        return Err(TaskError::operation(std::io::Error::other(format!(
+            "the workload service returned HTTP {}",
+            response.status
+        ))));
+    }
+    let output = Arc::clone(&task.require::<TaskEnv>()?.output);
+    let mut body = response.body;
+    while let Some(bytes) = body.next().await {
+        let bytes = bytes.map_err(TaskError::operation)?;
+        output
+            .write(OutputStream::Stdout, &bytes)
+            .await
+            .map_err(TaskError::operation)?;
+    }
+    Ok(())
+}
+
+/// The private storage selected for local workload uploads.
+pub struct WorkloadStorage(NativeFs);
+
+/// Open the private workload storage at the host entry point.
+///
+/// # Errors
+/// Returns an error when the configured storage is unavailable.
+pub fn workload_storage(
+    ctx: &foundation_context::Ctx,
+) -> Result<WorkloadStorage, crate::host_client::NamedHostError> {
+    crate::cli::hosts::host_files(ctx).map(WorkloadStorage)
+}
+
+async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
+    let workload = match (args.input, args.rootfs, args.kernel) {
+        (Some(path), None, None) => DeployInput::ProjectOrArchive(path),
+        (None, Some(disk), Some(kernel)) => DeployInput::Guest {
+            disk,
+            kernel,
+            recipe: args.file,
+        },
+        _ => {
+            return Err(input(
+                "supply a directory, compressed program, or disk and kernel",
+            ));
+        }
+    };
+    let (workload, source) = client_source(workload).await?;
+    let request = DeployRequest {
+        host: args.host,
+        name: args.name.ok_or_else(|| input("supply a sandbox name"))?,
+        input: workload,
+    };
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let client =
+        crate::cli::hosts::client(task.context(), &limits).map_err(TaskError::operation)?;
+    let staging = task.require::<WorkloadStorage>()?.0.clone();
+    let context = task.context().fork();
+    #[cfg(all(target_os = "linux", feature = "images", feature = "artifacts-remote"))]
+    context.store(guest_builder(source.root().to_path_buf()).map_err(TaskError::operation)?);
+    let files = DeployFiles {
+        source: Arc::new(source),
+        staging: Arc::new(staging),
+    };
+    let progress = Arc::new(|progress| match progress {
+        DeployProgress::Accepted => eprintln!("ewe_sandbox: target accepted the workload"),
+        DeployProgress::Packaged { bytes } => eprintln!("ewe_sandbox: prepared {bytes} bytes"),
+        DeployProgress::Sending { bytes, total } if bytes == total => {
+            eprintln!("ewe_sandbox: sent {total} bytes, waiting for activation");
+        }
+        DeployProgress::Sending { .. } => {}
+    });
+    let result =
+        crate::native::workload::deploy(&context, &client, files, request, limits, progress)
+            .await
+            .map_err(TaskError::operation)?;
+    let output = match result.service_address {
+        Some(address) => format!("{}\n{address}\n", result.id),
+        None => format!("{}\n", result.id),
+    };
+    task.require::<TaskEnv>()?
+        .output
+        .write(OutputStream::Stdout, output.as_bytes())
+        .await
+        .map_err(TaskError::operation)
+}
+
+#[cfg(all(target_os = "linux", feature = "images", feature = "artifacts-remote"))]
+fn guest_builder(source_root: PathBuf) -> std::io::Result<crate::native::workload::GuestBuild> {
+    use crate::native::workload::{background, GuestBuild};
+    use crate::shared::spec::GuestArch;
+    use std::process::{Command, Stdio};
+
+    let operator = std::env::current_exe()?;
+    Ok(GuestBuild::new(move |project, arch| {
+        let operator = operator.clone();
+        let directory = source_root.join(project);
+        Box::pin(background(move || {
+            if arch != GuestArch::host() {
+                return Err(std::io::Error::other(
+                    "this client cannot build the target guest architecture. Supply the portable builds directory or explicit disk and kernel",
+                ));
+            }
+            let selected = match arch {
+                GuestArch::X86_64 => "--amd64",
+                GuestArch::Aarch64 => "--arm64",
+            };
+            for command in [["image", "build", "."], ["kernel", "build", selected]] {
+                let outcome = Command::new(&operator)
+                    .current_dir(&directory)
+                    .args(command)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .status()?;
+                if !outcome.success() {
+                    return Err(std::io::Error::other(format!(
+                        "the {} build failed with {outcome}",
+                        command[0]
+                    )));
+                }
+            }
+            Ok(())
+        }))
+    }))
+}
+
+struct ClientPaths {
+    directory: PathBuf,
+    root: PathBuf,
+}
+
+impl ClientPaths {
+    fn open(first: &Path) -> Result<Self, TaskError> {
+        let directory = std::env::current_dir().map_err(TaskError::operation)?;
+        let absolute = directory.join(first);
+        let root = absolute
+            .ancestors()
+            .last()
+            .ok_or_else(|| input("cannot find the input volume"))?
+            .to_path_buf();
+        Ok(Self { directory, root })
+    }
+
+    fn translate(&self, path: &Path) -> Result<PathBuf, TaskError> {
+        let absolute = self.directory.join(path);
+        let relative = absolute
+            .strip_prefix(&self.root)
+            .map_err(|_| input("use one client volume for this deployment"))?;
+        let mut result = PathBuf::new();
+        for part in relative.components() {
+            match part {
+                Component::CurDir => {}
+                Component::Normal(value) => result.push(value),
+                Component::ParentDir if result.pop() => {}
+                _ => return Err(input("the input path leaves the client volume")),
+            }
+        }
+        Ok(result)
+    }
+}
+
+async fn client_source(input: DeployInput) -> Result<(DeployInput, NativeFs), TaskError> {
+    let first = match &input {
+        DeployInput::ProjectOrArchive(path) | DeployInput::Guest { disk: path, .. } => path,
+    };
+    let paths = ClientPaths::open(first)?;
+    let filesystem = NativeFs::new(&paths.root).map_err(TaskError::operation)?;
+    let input = match input {
+        DeployInput::ProjectOrArchive(path) => {
+            let path = paths.translate(&path)?;
+            let source =
+                crate::native::workload::virtual_path(&path).map_err(TaskError::operation)?;
+            if filesystem
+                .exists_async(source.clone())
+                .await
+                .map_err(TaskError::operation)?
+                && filesystem
+                    .stat_async(source)
+                    .await
+                    .map_err(TaskError::operation)?
+                    .file_type
+                    == VfsFileType::Directory
+            {
+                let project = NativeFs::new(paths.root.join(path)).map_err(TaskError::operation)?;
+                return Ok((DeployInput::ProjectOrArchive(PathBuf::new()), project));
+            }
+            DeployInput::ProjectOrArchive(path)
+        }
+        DeployInput::Guest {
+            disk,
+            kernel,
+            recipe,
+        } => {
+            let disk = paths.translate(&disk)?;
+            let kernel = paths.translate(&kernel)?;
+            let recipe = if let Some(recipe) = recipe {
+                paths.translate(&recipe)?
+            } else {
+                let beside = disk.with_file_name("Sandboxfile");
+                let path =
+                    crate::native::workload::virtual_path(&beside).map_err(TaskError::operation)?;
+                if filesystem
+                    .exists_async(path)
+                    .await
+                    .map_err(TaskError::operation)?
+                {
+                    beside
+                } else {
+                    paths.translate(Path::new("Sandboxfile"))?
+                }
+            };
+            DeployInput::Guest {
+                disk,
+                kernel,
+                recipe: Some(recipe),
+            }
+        }
+    };
+    Ok((input, filesystem))
 }
 
 fn required_env(name: &str) -> Result<String, TaskError> {

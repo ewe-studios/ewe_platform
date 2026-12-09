@@ -1,0 +1,92 @@
+# Deploy a workload to a named host
+
+Use matching preview builds of `ewe_sandbox` on the client and the Linux host.
+[Enroll the Linux host](how-to-enroll-a-linux-host.md) and save it as `baremetal`.
+The client checks the host architecture before it prepares the upload.
+
+## Deploy a project directory
+
+Put a `Sandboxfile` and the files it uses in the same project directory.
+Use a base image that the host can open. Declare the startup command with
+`CMD`. Give the command an argument list in JSON format.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox exec --host baremetal --name my-app -- /bin/sh -c 'uname -m'
+ewe_sandbox stop --host baremetal --name my-app
+```
+
+Use the name again to select the same deployment. If more than one saved host
+has that name, pass `--host` to select one. A new name with no saved route
+uses the local host if you omit `--host`.
+
+For a project with a `Kernelfile`, provide compatible guest build outputs or
+run the command from a Linux client with the configured image and kernel
+builders. You can also build on another machine and transfer the prebuilt files.
+
+## Read the published service
+
+Set `EXPOSE` to the port that the program uses inside the guest.
+Start the service on an address reachable from the guest network.
+Use Firecracker on the enrolled host for this preview workflow.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox deploy fetch --host baremetal --name my-app /
+ewe_sandbox stop --host baremetal --name my-app
+```
+
+Fetch sends a Hypertext Transfer Protocol (HTTP) GET through the saved host connection.
+It writes the successful response body to standard output.
+The guest listening port remains private to the host and guest.
+
+## Deploy prebuilt files
+
+For a prebuilt program archive, place `Sandboxfile`, the program files, and
+`manifest.json` at the archive root. Set the JSON field `arch` to
+`"x86_64"` or `"aarch64"`. Use a gzip-compressed tar archive.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app.tar.gz
+```
+
+For a prebuilt guest, use an ext4 root disk and a matching Linux kernel.
+Use the guest's `Sandboxfile`. An adjacent portable build record supplies
+additional checks when available.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-guest \
+  --rootfs ./guest.ext4 --kernel ./vmlinux --file ./Sandboxfile
+ewe_sandbox exec --host baremetal --name my-guest -- /bin/sh -c 'uname -r; cat /etc/alpine-release'
+ewe_sandbox stop --host baremetal --name my-guest
+ewe_sandbox list --host baremetal
+```
+
+All inputs are paths on the client. The host stages and verifies the uploaded
+bytes in its own filesystem. For this workflow, a host must have a compatible
+driver and permission to start it.
+
+Rust applications can call the [async deploy operation](../../src/native/workload.rs).
+Provide the client input filesystem and private staging filesystem to this call.
+
+## Verification
+
+The [virtual filesystem test](../../tests/workload_client/mod.rs) checks transfer
+between separate client and host roots through the public deployment operation.
+It compares staged guest bytes with their original digests. It also checks an
+incompatible target, a corrupt upload, and an incomplete upload.
+
+A physical Firecracker check on Dark Tower used independent client and host
+directories and a Linux release disk and kernel. It reported Linux 6.1.155
+and Alpine 3.22.8. The client used managed Transport Layer Security (TLS) and a saved host name.
+After stop, the isolated host list was empty.
+
+A separate managed TLS run uploaded a Python guest with `EXPOSE`. Run this
+command twice to repeat its service check. The response identifies Alpine 3.25.0.
+
+```sh
+ewe_sandbox deploy fetch --host f04-tower --name f04-fetch-python /os-release
+```
+
+Both response bodies matched. The guest stopped and the host list was empty.
+The separate Mac run remains open.

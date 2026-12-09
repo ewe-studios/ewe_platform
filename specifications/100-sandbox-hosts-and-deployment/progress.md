@@ -505,3 +505,40 @@ The TLS and diagnostic paths will use the verified metadata operation.
 - The read uses the configured recipe limit plus one byte to detect larger input.
 - Linux passed 26 native VFS tests and the oversized-recipe command test.
 - Strict Clippy checks passed for the native VFS tests and all operator targets.
+
+### Workload delivery on the native control plane
+
+The native receiver checks the target before it reads archive bytes.
+It stages and verifies the upload in the injected virtual filesystem.
+A test uses separate client and host roots. It checks both verified guest files through the host root.
+Short uploads and a changed kernel digest preserve the pre-existing host file.
+A separate Dark Tower run transfers one 14,880,155-byte archive and boots the verified disk and kernel.
+The guest reports Linux 6.1.155 and Alpine 3.22.8. Stop leaves an empty list.
+A native Docker project deploy starts a program and updates the same sandbox on a second deploy.
+The native control plane reserves a private listener and links it to the sandbox identifier.
+A Dark Tower Firecracker run transfers 28,850,034 bytes and returns ten consecutive authenticated Python responses.
+The guest reports Linux 6.1.155 and Alpine 3.25.0. Stop leaves an empty list.
+An identical guest redeploy returns the same identifier. A changed guest disk needs a new name.
+The separate-machine acceptance remains open.
+
+### Feature 04 client transfer
+
+The public client selects a verified host and checks its capabilities before it sends an artifact.
+The deploy command reads a project, program archive, or disk and kernel from the client.
+The Linux public deployment test checks the guest disk and kernel digests on the receiver.
+Separate memory filesystem roots isolate the client inputs, archive, and host storage.
+The test rejects an incompatible target before upload. The receiver rejects damaged and incomplete uploads.
+An isolated Dark Tower Firecracker run transferred one 14,880,155-byte archive.
+A second same-machine run enrolled an independent client with a signed invitation.
+It used managed Transport Layer Security (TLS) and a saved host name.
+The guest reported Linux 6.1.155 and Alpine 3.22.8. Stop left an empty host list.
+The Python directory test uses a Linux AMD64 base from Docker Hub.
+The base digest is `sha256:fbf2c61c22a913e496b04e7cba07834d2b927f92970b5d2b68fdb1f648773474`.
+The client sends the recipe and Python source. The program runs on an independent Firecracker guest.
+Inside the guest, an HTTP request returns the expected text. Redeploy preserves the identifier.
+Stop leaves an empty host list.
+A managed TLS run uploads the Python guest and fetches `/os-release` twice with `deploy fetch`.
+Both bodies match and show Alpine 3.25.0. Stop leaves an empty host list.
+The separate Mac network run remains open.
+The public Ewe Python base remains open.
+[Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)

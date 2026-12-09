@@ -614,7 +614,7 @@ impl NetworkRuntime {
             listeners.push((listener, target));
         }
 
-        let published = bind_published(config)?;
+        let published = bind_published(config, ctx)?;
 
         // One guest port has one forward. An explicit forward wins over the DNS
         // default, and the first DNS server is the resolver.
@@ -780,7 +780,12 @@ fn is_public_ipv4(address: Ipv4Addr) -> bool {
         )
 }
 
-fn bind_published(config: &GuestNetworkConfig) -> SandboxResult<Vec<(TcpListener, SocketAddr)>> {
+fn bind_published(
+    config: &GuestNetworkConfig,
+    ctx: &Ctx,
+) -> SandboxResult<Vec<(TcpListener, SocketAddr)>> {
+    #[cfg(not(feature = "workload-delivery"))]
+    let _ = ctx;
     config
         .published_tcp
         .iter()
@@ -793,8 +798,16 @@ fn bind_published(config: &GuestNetworkConfig) -> SandboxResult<Vec<(TcpListener
                 }
                 .into());
             }
+            #[cfg(feature = "workload-delivery")]
+            let reserved = ctx
+                .get::<crate::native::workload_receive::PortReservations>()
+                .map(|ports| ports.claim(port.host))
+                .transpose()?
+                .flatten();
+            #[cfg(not(feature = "workload-delivery"))]
+            let reserved = None;
             let bind = || {
-                let listener = TcpListener::bind(port.host)?;
+                let listener = reserved.map_or_else(|| TcpListener::bind(port.host), Ok)?;
                 listener.set_nonblocking(true)?;
                 Ok::<_, std::io::Error>(listener)
             };

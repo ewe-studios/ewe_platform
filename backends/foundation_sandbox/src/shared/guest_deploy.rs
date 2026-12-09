@@ -45,3 +45,117 @@ impl GuestBundleTarget {
         Ok(())
     }
 }
+
+/// The workload and sandbox selected by the caller.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkloadRequirements {
+    /// The sandbox name on the verified host.
+    pub name: crate::shared::ids::SlaveName,
+    /// The required execution format.
+    pub kind: WorkloadKind,
+}
+
+/// The execution format the host must accept before upload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WorkloadKind {
+    /// A program archive for the guest architecture.
+    Program {
+        /// The architecture of the program.
+        arch: GuestArch,
+    },
+    /// A disk and custom kernel for the selected driver.
+    Guest {
+        /// The target architecture and driver.
+        target: GuestBundleTarget,
+    },
+}
+
+/// Host information confirmed before the client sends artifact bytes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkloadPreflight {
+    /// The execution host architecture.
+    pub guest_arch: GuestArch,
+    /// The current sandbox, if the host already has this name.
+    pub existing_id: Option<crate::shared::ids::SandboxId>,
+}
+
+/// The first upload message. The receiver verifies its claims before activation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkloadBegin {
+    /// The preflight requirements.
+    pub requirements: WorkloadRequirements,
+    /// The byte length of the compressed archive.
+    pub length: u64,
+    /// The lowercase Secure Hash Algorithm 256 (SHA-256) archive digest.
+    pub sha256: String,
+    /// The recipe and artifact metadata.
+    pub manifest: WorkloadManifest,
+}
+
+/// Recipe and artifact metadata for the received archive.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkloadManifest {
+    /// The SHA-256 digest of the originating Sandboxfile.
+    pub sandboxfile_sha256: String,
+    /// The startup argument vector.
+    pub startup: Vec<String>,
+    /// The TCP service port inside the guest, when declared.
+    pub service_port: Option<u16>,
+    /// The guest disk and kernel metadata for a guest bundle.
+    pub guest: Option<GuestBundleMembers>,
+}
+
+/// The files and kernel recipe of a complete guest.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuestBundleMembers {
+    /// The ext4 guest disk.
+    pub disk: WorkloadMember,
+    /// The Linux kernel.
+    pub kernel: WorkloadMember,
+    /// The digest of the optional originating Kernelfile.
+    pub kernelfile_sha256: Option<String>,
+    /// The kernel release recorded by the build, when known.
+    pub kernel_release: Option<String>,
+}
+
+/// The verified length and digest of one bundle member.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkloadMember {
+    /// The byte length.
+    pub length: u64,
+    /// The lowercase SHA-256 digest.
+    pub sha256: String,
+}
+
+/// One part of the single workload upload.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one upload carries one small manifest"
+)]
+pub enum WorkloadUpload {
+    /// The metadata, sent before any artifact bytes.
+    Begin(WorkloadBegin),
+    /// The next bytes of the compressed archive.
+    Chunk(Vec<u8>),
+}
+
+/// An owned stream of workload upload messages.
+pub type WorkloadStream =
+    std::pin::Pin<Box<dyn futures::Stream<Item = WorkloadUpload> + Send + 'static>>;
+
+/// The ready sandbox returned by activation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkloadResult {
+    /// The new or updated sandbox.
+    pub id: crate::shared::ids::SandboxId,
+    /// A service address reachable by the client, when available.
+    pub service_address: Option<String>,
+}
+
+pub(crate) fn unsupported_delivery() -> foundation_errstacks::ErrorTrace<SandboxError> {
+    SandboxError::UnsupportedCapability {
+        capability: "workload upload".to_string(),
+    }
+    .into()
+}

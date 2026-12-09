@@ -378,3 +378,31 @@ A final pathname must contain one native path component.
 - A size check before opening the file leaves time for the file to grow.
 - Apply the size cap to the read operation. Reject a regular file that exceeds the cap.
 - Keep the native path representation so the recipe path can contain non-text bytes on Unix.
+
+### Workload delivery staging
+
+The host cannot read the client input path through its own virtual filesystem.
+The host reads staged artifacts through its injected filesystem and checks their hashes before activation.
+A rejected archive never reaches the driver or the running slave.
+The slave needs an existing private directory before it applies an archive.
+The native service keeps its injected filesystem from server startup through the request.
+An unauthorized upload can affect the error of the next call through the same connection.
+[Connection error after an unauthorized upload](https://github.com/ewe-studios/ewe_platform/issues/1741)
+The guest stops a program when the caller drops its execution stream.
+The deployment service retains the stream through readiness and until the sandbox stops.
+The Firecracker driver takes the bound socket from the control plane. This removes a second bind.
+The Python server sends an HTTP version 1.0 reply without a connection-close header.
+The workload relay opens a fresh connection for each request.
+[HTTP version 1.0 connection reuse](https://github.com/ewe-studios/ewe_platform/issues/1743)
+
+### Feature 04 client transfer
+
+An unqualified new name uses the local host when no saved route exists.
+The client checks the actual kernel header before upload. This caught a bad byte literal in the first candidate.
+The staged archive retains the expected size and digest for each guest member.
+A memory filesystem fixture and a physical Firecracker boot test answer different questions.
+The first checks file isolation and byte integrity. The second checks the installed driver and guest runtime.
+A service address for a remote client requires an authenticated relay through the saved control plane.
+The first Python directory upload sent 394 bytes. The client timed out while Firecracker started.
+The workload activation receipt needs the configured activation window after the last request byte.
+[Upload activation timeout](https://github.com/ewe-studios/ewe_platform/issues/1742)

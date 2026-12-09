@@ -22,6 +22,8 @@ use crate::shared::control::probe::SlaveProbe;
 use crate::shared::control::send_box;
 use crate::shared::control::{ExitReport, RemoteSandboxOps, SandboxHandle, SandboxInfo};
 use crate::shared::error::{SandboxError, SandboxResult};
+#[cfg(not(target_family = "wasm"))]
+use crate::shared::rpc::messages::ContainerFetchEvent;
 use crate::shared::rpc::messages::{
     CreateEvent, CreateRequest, Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse,
     ExecRequest, ExecSignalRequest, FileChunk, FileReadRequest, FileWriteAbortRequest,
@@ -114,6 +116,8 @@ impl crate::shared::control::SandboxProvider for DisabledControl {
 /// `SandboxService` on any control plane.
 #[derive(Clone)]
 pub struct ControlService {
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    workloads: Option<(Arc<crate::native::workload_receive::NativeWorkloads>, Ctx)>,
     control: Arc<dyn crate::shared::control::SandboxProvider>,
     limits: crate::shared::limits::SandboxLimits,
     host_identity: Option<crate::host_client::HostIdentity>,
@@ -133,6 +137,8 @@ impl ControlService {
         limits: crate::shared::limits::SandboxLimits,
     ) -> Self {
         Self {
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            workloads: None,
             control,
             limits,
             host_identity: None,
@@ -165,6 +171,63 @@ impl ControlService {
             .get::<crate::native::diagnostics::ServerLog>()
             .map(|log| ((*log).clone(), ctx.clock()));
         self
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    pub(crate) fn with_workloads(mut self, ctx: &Ctx) -> Self {
+        use crate::native::workload_receive::NativeWorkloads;
+        use crate::shared::host::SandboxHost;
+
+        let storage = ctx.get::<NativeWorkloads>().map_or_else(
+            || {
+                let host = SandboxHost::from_ctx(ctx)?;
+                NativeWorkloads::open(&host.config.cache_dir, host.config.artifact_limits.clone())
+                    .map(Arc::new)
+            },
+            Ok,
+        );
+        match storage {
+            Ok(storage) => {
+                storage.attach_reservations(ctx);
+                self.workloads = Some((storage, ctx.clone()));
+            }
+            Err(error) => tracing::debug!(%error, "workload storage is unavailable"),
+        }
+        self
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn fetch_workload_service(
+        &self,
+        request: Request<Scoped<crate::shared::container::PortRequest>>,
+    ) -> BoxFuture<'_, ConnectResult<WorkloadFetchResponse>> {
+        send_box(async move {
+            let (storage, _) = self
+                .workloads
+                .as_ref()
+                .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+            let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
+            let reply = storage
+                .fetch(
+                    sandbox.id(),
+                    request.msg.inner,
+                    self.limits.max_message_bytes,
+                )
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+            let head = futures::stream::iter([Ok(ContainerFetchEvent::Head {
+                status: reply.status,
+                headers: reply.headers,
+            })]);
+            let maximum = self.limits.max_error_message;
+            let body = reply.body.map(move |chunk| {
+                chunk
+                    .map(|data| ContainerFetchEvent::Chunk { data })
+                    .map_err(|error| ErrorTrace::new(error.current_context().to_connect(maximum)))
+            });
+            let response: WorkloadFetchResponse = Box::pin(head.chain(body));
+            Ok(response)
+        })
     }
 
     fn connect_error(&self, error: &ErrorTrace<SandboxError>) -> ErrorTrace<ConnectError> {
@@ -356,6 +419,10 @@ async fn next_with_probe(
     }
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+type WorkloadFetchResponse =
+    Pin<Box<dyn FuturesStream<Item = ConnectResult<ContainerFetchEvent>> + Send + 'static>>;
+
 type CreateResponse = Pin<Box<dyn FuturesStream<Item = ConnectResult<CreateEvent>> + Send>>;
 
 #[cfg(feature = "control")]
@@ -538,6 +605,75 @@ impl SandboxService for ControlService {
         }
     }
 
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    async fn workload_preflight(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<crate::shared::guest_deploy::WorkloadRequirements>,
+    ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadPreflight>> {
+        let (storage, _) = self
+            .workloads
+            .as_ref()
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let arch = self
+            .guest_arch
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        storage
+            .preflight(self.control.as_ref(), arch, &request.msg)
+            .await
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    async fn workload_upload(
+        &self,
+        _ctx: RpcCtx,
+        requests: impl FuturesStream<Item = ConnectResult<crate::shared::guest_deploy::WorkloadUpload>>
+            + Send,
+    ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadResult>> {
+        use crate::shared::guest_deploy::WorkloadUpload;
+
+        let (storage, host_ctx) = self
+            .workloads
+            .as_ref()
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let arch = self
+            .guest_arch
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let mut requests = Box::pin(requests);
+        let Some(WorkloadUpload::Begin(begin)) = requests.next().await.transpose()? else {
+            return Err(self.connect_error(
+                &SandboxError::InvalidSpec {
+                    field: "workload".to_string(),
+                    reason: "send exactly one workload header before the archive".to_string(),
+                }
+                .into(),
+            ));
+        };
+        storage
+            .deploy(
+                host_ctx,
+                self.control.as_ref(),
+                arch,
+                begin,
+                requests,
+                &self.limits,
+            )
+            .await
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn workload_fetch(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<Scoped<crate::shared::container::PortRequest>>,
+    ) -> impl std::future::Future<Output = ConnectResult<WorkloadFetchResponse>> + Send {
+        self.fetch_workload_service(request)
+    }
+
     async fn get(
         &self,
         _ctx: RpcCtx,
@@ -565,7 +701,7 @@ impl SandboxService for ControlService {
         _ctx: RpcCtx,
         request: Request<SandboxRef>,
     ) -> ConnectResult<Response<ExitReport>> {
-        let id = request.msg.sandbox_id.parse().map_err(|_| {
+        let id: crate::shared::ids::SandboxId = request.msg.sandbox_id.parse().map_err(|_| {
             ErrorTrace::<ConnectError>::new(
                 SandboxError::NotFound {
                     what: "sandbox".to_string(),
@@ -575,9 +711,13 @@ impl SandboxService for ControlService {
         })?;
         let report = self
             .control
-            .stop(id)
+            .stop(id.clone())
             .await
             .map_err(|error| self.connect_error(&error))?;
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        if let Some((workloads, _)) = &self.workloads {
+            workloads.forget(&id);
+        }
         Ok(Response::new(report))
     }
 
@@ -586,7 +726,7 @@ impl SandboxService for ControlService {
         _ctx: RpcCtx,
         request: Request<SandboxRef>,
     ) -> ConnectResult<Response<ExitReport>> {
-        let id = request.msg.sandbox_id.parse().map_err(|_| {
+        let id: crate::shared::ids::SandboxId = request.msg.sandbox_id.parse().map_err(|_| {
             ErrorTrace::<ConnectError>::new(
                 SandboxError::NotFound {
                     what: "sandbox".to_string(),
@@ -596,9 +736,13 @@ impl SandboxService for ControlService {
         })?;
         let report = self
             .control
-            .kill(id)
+            .kill(id.clone())
             .await
             .map_err(|error| self.connect_error(&error))?;
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        if let Some((workloads, _)) = &self.workloads {
+            workloads.forget(&id);
+        }
         Ok(Response::new(report))
     }
 
@@ -1089,6 +1233,88 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
                 )
             }
         }
+    }
+
+    fn workload_preflight(
+        &self,
+        requirements: crate::shared::guest_deploy::WorkloadRequirements,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadPreflight>> {
+        send_box(async move {
+            self.client
+                .workload_preflight(
+                    self.rpc_ctx(self.limits.rpc_timeout),
+                    Request::new(requirements),
+                )
+                .await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn workload_upload(
+        &self,
+        upload: crate::shared::guest_deploy::WorkloadStream,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadResult>> {
+        send_box(async move {
+            self.client
+                .workload_upload(RpcCtx::client(self.ctx.clone()), upload)
+                .await
+                .map(|response| {
+                    let mut receipt = response.msg;
+                    if let Some(path) = &mut receipt.service_address {
+                        if path.starts_with('/') {
+                            *path = format!("{}{path}", self.authority.trim_end_matches('/'));
+                        }
+                    }
+                    receipt
+                })
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn workload_fetch(
+        &self,
+        id: crate::shared::ids::SandboxId,
+        request: crate::shared::container::PortRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::container::PortResponse>> {
+        send_box(async move {
+            let scoped = Scoped {
+                sandbox_id: id.to_string(),
+                inner: request,
+            };
+            let mut stream = self
+                .client
+                .workload_fetch(RpcCtx::client(self.ctx.clone()), Request::new(scoped))
+                .await
+                .map_err(|error| SandboxError::from_connect(error.current_context()))?;
+            let Some(ContainerFetchEvent::Head { status, headers }) = stream
+                .receive()
+                .await
+                .map_err(|error| SandboxError::from_connect(error.current_context()))?
+            else {
+                return Err(SandboxError::StreamLost.into());
+            };
+            let body = futures::stream::unfold(Some(stream), |stream| async move {
+                let mut stream = stream?;
+                match stream.receive().await {
+                    Ok(Some(ContainerFetchEvent::Chunk { data })) => Some((Ok(data), Some(stream))),
+                    Ok(Some(ContainerFetchEvent::Head { .. })) => {
+                        Some((Err(SandboxError::StreamLost.into()), None))
+                    }
+                    Ok(None) => None,
+                    Err(error) => Some((
+                        Err(SandboxError::from_connect(error.current_context()).into()),
+                        None,
+                    )),
+                }
+            });
+            Ok(crate::shared::container::PortResponse {
+                status,
+                headers,
+                body: Box::pin(body),
+            })
+        })
     }
 
     fn get(

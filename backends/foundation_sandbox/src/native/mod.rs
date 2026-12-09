@@ -42,6 +42,10 @@ pub mod host;
 /// Select the local operator facilities supported by the host.
 pub mod operator;
 
+/// Build and transfer a client-owned workload to a registered host.
+#[cfg(feature = "workload-client")]
+pub mod workload;
+
 /// The tools for a local or remote execution host.
 #[cfg(feature = "installer-runtime")]
 pub mod install;
@@ -79,6 +83,10 @@ pub mod connect;
 /// The `SandboxService` server on a Unix domain socket or TCP (feature 06).
 #[cfg(feature = "control")]
 pub mod serve;
+
+/// Stage and verify a native workload upload.
+#[cfg(feature = "workload-delivery")]
+pub mod workload_receive;
 
 /// Private control plane diagnostics.
 #[cfg(feature = "control")]

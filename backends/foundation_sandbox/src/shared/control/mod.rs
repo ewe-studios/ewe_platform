@@ -279,6 +279,37 @@ pub trait SandboxProvider: Send + Sync + 'static {
         self.create_on_host(spec)
     }
 
+    /// Checks workload compatibility before the client sends artifacts.
+    fn workload_preflight(
+        &self,
+        _requirements: crate::shared::guest_deploy::WorkloadRequirements,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadPreflight>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Streams a workload to the selected control plane for verification and activation.
+    fn workload_upload(
+        &self,
+        _upload: crate::shared::guest_deploy::WorkloadStream,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadResult>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Fetches an HTTP reply from a published workload service.
+    fn workload_fetch(
+        &self,
+        _id: SandboxId,
+        _request: crate::shared::container::PortRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::container::PortResponse>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
     /// Finds a live sandbox.
     fn get(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>>;
 

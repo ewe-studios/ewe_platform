@@ -8,14 +8,19 @@
 use foundation_connectrpc::{service, ConnectResult, Request, Response, RpcCtx};
 
 use super::messages::{
-    CreateEvent, CreateRequest, Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse,
-    ExecRequest, ExecSignalRequest, FileChunk, FileReadRequest, FileWriteAbortRequest,
-    FileWriteBeginRequest, FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse,
-    FileWriteCommitRequest, FileWriteCommitResponse, ListResponse, ProbeResponse, SandboxInfo,
-    SandboxRef, Scoped, UnpackAbortRequest, UnpackBeginRequest, UnpackBeginResponse,
-    UnpackChunkRequest, UnpackChunkResponse, UnpackCommitRequest, UnpackCommitResponse,
+    ContainerFetchEvent, CreateEvent, CreateRequest, Empty, ExecEventMsg, ExecInputRequest,
+    ExecInputResponse, ExecRequest, ExecSignalRequest, FileChunk, FileReadRequest,
+    FileWriteAbortRequest, FileWriteBeginRequest, FileWriteBeginResponse, FileWriteChunkRequest,
+    FileWriteChunkResponse, FileWriteCommitRequest, FileWriteCommitResponse, ListResponse,
+    ProbeResponse, SandboxInfo, SandboxRef, Scoped, UnpackAbortRequest, UnpackBeginRequest,
+    UnpackBeginResponse, UnpackChunkRequest, UnpackChunkResponse, UnpackCommitRequest,
+    UnpackCommitResponse,
 };
+use crate::shared::container::PortRequest;
 use crate::shared::control::ExitReport;
+use crate::shared::guest_deploy::{
+    WorkloadPreflight, WorkloadRequirements, WorkloadResult, WorkloadUpload,
+};
 
 /// The service that runs in the control plane.
 #[service(package = "ewe.sandbox.control.v1", codecs(json))]
@@ -33,6 +38,27 @@ pub trait SandboxService {
         ctx: RpcCtx,
         req: Request<CreateRequest>,
     ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<CreateEvent>>>;
+
+    /// Checks workload requirements before artifact upload.
+    async fn workload_preflight(
+        &self,
+        ctx: RpcCtx,
+        req: Request<WorkloadRequirements>,
+    ) -> ConnectResult<Response<WorkloadPreflight>>;
+
+    /// Stages and verifies one workload stream before activation.
+    async fn workload_upload(
+        &self,
+        ctx: RpcCtx,
+        reqs: impl futures::Stream<Item = ConnectResult<WorkloadUpload>> + Send,
+    ) -> ConnectResult<Response<WorkloadResult>>;
+
+    /// Streams an HTTP reply from the sandbox's published workload service.
+    async fn workload_fetch(
+        &self,
+        ctx: RpcCtx,
+        req: Request<Scoped<PortRequest>>,
+    ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<ContainerFetchEvent>>>;
 
     /// Finds one sandbox.
     async fn get(

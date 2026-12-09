@@ -183,6 +183,34 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
         self.write(&records).await
     }
 
+    async fn replace_route(
+        &self,
+        previous: &SandboxRoute,
+        replacement: SandboxRoute,
+    ) -> Result<(), NamedHostError> {
+        if previous.host != replacement.host
+            || previous.name != replacement.name
+            || previous.identity != replacement.identity
+        {
+            return Err(NamedHostError::RegistryFailure);
+        }
+        let _guard = self.lock().await?;
+        let mut records = self.read().await?;
+        let current = records
+            .routes
+            .iter_mut()
+            .find(|route| route.host == previous.host && route.name == previous.name)
+            .ok_or(NamedHostError::RegistryFailure)?;
+        if current == &replacement {
+            return Ok(());
+        }
+        if current != previous {
+            return Err(NamedHostError::RegistryFailure);
+        }
+        *current = replacement;
+        self.write(&records).await
+    }
+
     async fn remove_route(&self, route: &SandboxRoute) -> Result<(), NamedHostError> {
         let _guard = self.lock().await?;
         let mut records = self.read().await?;

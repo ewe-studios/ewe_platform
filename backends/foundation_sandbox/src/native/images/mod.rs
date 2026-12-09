@@ -36,7 +36,7 @@ pub mod build;
 
 /// The build file grammar (feature 14).
 #[cfg(feature = "images")]
-pub mod sandboxfile;
+pub use crate::shared::sandboxfile;
 
 /// The registry reference and the registry client (feature 15).
 #[cfg(feature = "images")]
