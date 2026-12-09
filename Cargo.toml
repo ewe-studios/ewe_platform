@@ -30,6 +30,8 @@ exclude = [
   "backends/foundation_ai_agentrpc_dst",
   # infrastructure/docker is its own nested workspace root (like platform_android)
   "infrastructure/docker",
+  # Firecracker has its own upstream workspace.
+  "infrastructure/firecracker",
   # infrastructure/sandbox_worker is its own workspace root: it builds for
   # wasm32 only (spec 77 feature 08).
   "infrastructure/sandbox_worker",

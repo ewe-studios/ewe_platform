@@ -49,3 +49,12 @@ The demo at commit `af4e4543c` proves an older Linux guest route with `agent-sla
 The image and upload bundle sizes do not show each executable's cost.
 The lean `agent_sandbox slave` build and the linked host both need separate measurements.
 [Older hosted demo](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113)
+
+## 2026-12-10
+
+The platform workspace includes directories that match `infrastructure/*`.
+A plain Git checkout leaves a directory for the Firecracker submodule.
+Cargo tries to load its missing manifest during package discovery.
+The upstream repository also defines its own workspace.
+Exclude `infrastructure/firecracker` from the platform workspace in both checkout forms.
+[Build failure](https://github.com/ewe-studios/ewe_platform/issues/1786)
