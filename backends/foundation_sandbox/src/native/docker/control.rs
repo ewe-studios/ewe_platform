@@ -23,6 +23,7 @@ use serde_json::json;
 use crate::native::docker::api::{
     create_body, is_not_found, map_error, DockerApi, LABEL_CONTAINER_CONTROL,
 };
+use crate::native::driver_files::{file_error, files};
 use crate::shared::command::{Command, ExecEvent, ExitStatus};
 use crate::shared::container::{
     ContainerCapabilities, ContainerControl, ContainerHandle, ContainerId, ContainerInfo,
@@ -246,7 +247,7 @@ impl ContainerOps for DockerContainerOps {
                 Err(error) if is_not_found(&error) => {}
                 Err(error) => return Err(map_error(error).into()),
             }
-            remove_run_dir(&ctx, id.as_str())
+            remove_run_dir(&ctx, id.as_str()).await
         })
     }
 
@@ -495,15 +496,15 @@ pub fn exit_of(response: &ContainerWaitResponse) -> SubstrateExit {
 }
 
 /// Removes the run directory of a container, when this host has one.
-fn remove_run_dir(ctx: &Ctx, id: &str) -> SandboxResult<()> {
+async fn remove_run_dir(ctx: &Ctx, id: &str) -> SandboxResult<()> {
     let Ok(host) = crate::shared::host::SandboxHost::from_ctx(ctx) else {
         return Ok(());
     };
     let dir = host.run_root()?.join(id);
-    if host.fs.exists(&dir) {
-        host.fs.remove_dir_all(&dir)?;
-    }
-    Ok(())
+    files(ctx)?
+        .remove_directory_tree_async(dir)
+        .await
+        .map_err(|error| file_error("remove Docker run directory", error).into())
 }
 
 /// The last `max` bytes of the container log.

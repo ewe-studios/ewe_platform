@@ -13,6 +13,13 @@ pub mod artifacts;
 #[cfg(feature = "firecracker")]
 pub mod firecracker;
 
+#[cfg(any(
+    feature = "docker",
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun"),
+    all(target_os = "linux", feature = "firecracker")
+))]
+mod driver_files;
+
 /// The Firecracker guest network (spec 92, feature 02, task T11).
 ///
 /// It is a host boundary, like [`host`]: it runs the user-space stack on the frame

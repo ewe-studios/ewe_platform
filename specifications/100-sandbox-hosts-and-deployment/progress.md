@@ -638,3 +638,17 @@ The public Ewe Python base remains open.
 - The native virtual filesystem opens and locks an existing image without a wait.
 - File copies keep sparse ranges when the filesystem supports them. Copying over the same inode fails before truncation.
 - Linux passed 36 native filesystem tests and strict Clippy.
+
+### Native driver filesystem migration
+
+Docker, Firecracker, and libkrun use the injected native filesystem for driver file access.
+The native filesystem opens writable guest disks and gives each driver an exclusive file lock.
+Driver simulation uses private native roots for fixture files and run directories.
+Strict Linux lint passes for the operator, with all three drivers and testing enabled.
+All 58 focused driver simulation tests pass.
+Dark Tower verifies a Firecracker boot, ten authenticated fetches, and shutdown.
+It also verifies a Docker workload update, identifier reuse, and shutdown.
+The artifact store migration still owns the legacy filesystem argument used by the two virtual machine drivers.
+Firecracker resolves the default kernel before the virtual machine boot deadline begins.
+[Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)

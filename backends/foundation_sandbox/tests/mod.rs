@@ -7,6 +7,17 @@ mod address_reporter;
 
 mod pool;
 
+#[cfg(all(
+    unix,
+    feature = "testing",
+    any(
+        feature = "docker",
+        feature = "libkrun",
+        all(target_os = "linux", feature = "firecracker")
+    )
+))]
+mod driver_files;
+
 mod contract;
 
 mod host_client;

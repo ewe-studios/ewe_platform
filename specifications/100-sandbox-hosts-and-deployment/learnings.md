@@ -484,3 +484,13 @@ An explicit prebuilt kernel can boot from its transferred bundle.
 
 - A guest disk lease must lock the existing regular file. Creating or replacing a path could lock a different file.
 - Try a copy-on-write clone first. Copy sparse ranges when a clone fails. Fall back to a sequential copy.
+
+### Native driver file access
+
+The same file handle holds the writable guest disk lock until the sandbox stops.
+A private lock-file operation cannot replace the lock on the guest disk.
+Docker reads the size and tar bytes from the same open file.
+The launch guard must own the Firecracker run directory before preparation starts to write files.
+The Linux Kernel-based Virtual Machine (KVM) probe opens a character device.
+The driver resolves the device through its injected filesystem before it uses the operating system call.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)

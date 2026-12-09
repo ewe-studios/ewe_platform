@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::driver_files::DriverFiles;
 use foundation_context::Ctx;
 use foundation_sandbox::native::libkrun::driver::{
     capabilities, krun_exit_error, KrunHandle, LibkrunDriver, USER_ROOT_TAG,
 };
-use foundation_sandbox::shared::control::testing::{FakeHostFs, FakeProcessSpawner};
+use foundation_sandbox::shared::control::testing::FakeProcessSpawner;
 use foundation_sandbox::shared::driver::{
     Capabilities, CreateProgress, HostReport, SandboxDriver, SlaveEndpoint, SubstrateHandle,
 };
@@ -207,7 +208,15 @@ fn launch_with_explicit_kernel_checks_format_and_preserves_path() {
         .file(&run_dir().join("krun.json"))
         .expect("runner config");
     let config: KrunRunnerConfig = serde_json::from_slice(&json).expect("valid config");
-    assert_eq!(config.kernel, Some(path));
+    assert_eq!(
+        config.kernel,
+        Some(
+            fs.root()
+                .canonicalize()
+                .expect("the fixture root")
+                .join("kernel")
+        )
+    );
 }
 
 #[test]
@@ -218,7 +227,7 @@ fn launch_fault_matrix() {
     // The root directory does not exist.
     {
         let (ctx, _clock) = sim_ctx(8, Duration::from_millis(1));
-        let fs = FakeHostFs::new();
+        let fs = DriverFiles::new();
         fs.insert_file("/bin/agent_sandbox", b"runner");
         fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
         let spawner = FakeProcessSpawner::new();
@@ -237,7 +246,7 @@ fn launch_fault_matrix() {
     // The runner is missing.
     {
         let (ctx, _clock) = sim_ctx(9, Duration::from_millis(1));
-        let fs = FakeHostFs::new();
+        let fs = DriverFiles::new();
         fs.insert_dir("/root");
         fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
         let spawner = FakeProcessSpawner::new();
@@ -425,7 +434,7 @@ fn probe_missing_runner() {
     let _guard = serial();
     // Every process wait resolves at once, so a probe never blocks a test.
     let (ctx, _clock) = sim_ctx(14, Duration::from_secs(60));
-    let fs = FakeHostFs::new();
+    let fs = DriverFiles::new();
     fs.insert_dir("/root");
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     let spawner = FakeProcessSpawner::new();
@@ -490,7 +499,7 @@ fn handle_model() {
     let handle = KrunHandle::new(
         ctx.clone(),
         Arc::from(child),
-        Arc::new(fs.clone()),
+        Arc::new(fs.native()),
         run_dir(),
         None,
         None,
@@ -499,7 +508,7 @@ fn handle_model() {
     let handle = KrunHandle::new(
         ctx.clone(),
         Arc::from(child),
-        Arc::new(fs.clone()),
+        Arc::new(fs.native()),
         run_dir(),
         None,
     );
@@ -569,18 +578,18 @@ fn no_krun_symbols_outside_runner() {
 
 /// Scripts the programs of the host probe, so a manager create can choose the
 /// driver with no real machine.
-fn script_probe(spawner: &FakeProcessSpawner, fs: &FakeHostFs) {
+fn script_probe(spawner: &FakeProcessSpawner, fs: &DriverFiles) {
     #[cfg(target_os = "linux")]
     fs.insert_file("/dev/kvm", b"");
-    spawner.with_program_output(
-        fs.clone(),
+    spawner.with_native_probe_output(
+        fs.root(),
         "agent_sandbox",
         "{\"library\":\"/fake/libkrun.dylib\",\"max_vcpus\":8}\n",
     );
     #[cfg(target_os = "macos")]
     {
-        spawner.with_program_output(fs.clone(), "sysctl", "1\n");
-        spawner.with_program_output(fs.clone(), "codesign", "com.apple.security.hypervisor\n");
+        spawner.with_native_probe_output(fs.root(), "sysctl", "1\n");
+        spawner.with_native_probe_output(fs.root(), "codesign", "com.apple.security.hypervisor\n");
     }
 }
 

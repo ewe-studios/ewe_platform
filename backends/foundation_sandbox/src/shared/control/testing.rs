@@ -2717,6 +2717,38 @@ struct SpawnerState {
     fs: Option<FakeHostFs>,
     exit_next_with: Option<NextExit>,
     program_outputs: HashMap<String, (String, FakeHostFs)>,
+    native_probe_outputs: HashMap<String, (String, std::path::PathBuf)>,
+}
+
+#[cfg(unix)]
+impl SpawnerState {
+    fn write_native_probe_output(
+        &self,
+        spec: &crate::shared::host::ProcessSpec,
+    ) -> SandboxResult<bool> {
+        let program = spec
+            .program
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("");
+        let version = spec.args == ["--version"];
+        let is_runner = spec.args.first().is_some_and(|arg| arg == "krun");
+        let is_probe = spec.args.get(1).is_some_and(|arg| arg == "--probe");
+        let probe_key = if version { "--version" } else { program };
+        let Some((text, root)) = self
+            .native_probe_outputs
+            .get(probe_key)
+            .filter(|_| version || is_probe || !is_runner)
+        else {
+            return Ok(false);
+        };
+        let relative = spec.stdout.strip_prefix("/").unwrap_or(&spec.stdout);
+        std::fs::write(root.join(relative), text).map_err(|error| SandboxError::Io {
+            op: "write the probe fixture".to_string(),
+            message: error.to_string(),
+        })?;
+        Ok(true)
+    }
 }
 
 /// How the next fake child ends at once.
@@ -2765,6 +2797,15 @@ impl FakeProcessSpawner {
             .unwrap_or_else(PoisonError::into_inner)
             .program_outputs
             .insert(program.to_string(), (text.to_string(), fs));
+    }
+
+    /// Writes a probe response in the real rooted filesystem used by the driver.
+    pub fn with_native_probe_output(&self, root: &std::path::Path, program: &str, text: &str) {
+        self.state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .native_probe_outputs
+            .insert(program.to_string(), (text.to_string(), root.to_owned()));
     }
 
     /// Makes the next non-`--version` child exit at once with `code`.
@@ -2834,6 +2875,18 @@ impl crate::shared::host::ProcessSpawner for FakeProcessSpawner {
             live: Arc::clone(&live),
         };
         state.children.push(control.clone());
+        if state.write_native_probe_output(&spec)? {
+            drop(state);
+            control.record(crate::shared::host::ProcessExit {
+                code: Some(0),
+                signal: None,
+            });
+            return Ok(Box::new(FakeChildProcess {
+                pid,
+                state: child_state,
+                live,
+            }));
+        }
         // A `--version` probe exits at once with its output.
         if spec.args == ["--version"] {
             if let (Some(text), Some(fs)) = (state.version_output.clone(), state.fs.clone()) {
