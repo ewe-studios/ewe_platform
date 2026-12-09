@@ -57,18 +57,16 @@ impl TaskOutput for Lines {
         self.output.flush()
     }
 }
-pub async fn find(
-    ctx: &TaskContext,
-    command: ProcessCommand,
-    pattern: &str,
-) -> Result<Option<String>, TaskError> {
-    let lines = Arc::new(Lines {
+fn matcher(ctx: &TaskContext, pattern: &str) -> Result<Lines, TaskError> {
+    Ok(Lines {
         state: Mutex::default(),
         matcher: Regex::new(pattern).map_err(TaskError::operation)?,
         limit: ctx.require::<crate::tasks::NativeBuildEnv>()?.query_bytes(),
         output: ctx.require::<TaskEnv>()?.output.clone(),
-    });
-    ctx.exec_with_output(command, lines.clone()).await?;
+    })
+}
+
+fn finish(lines: &Lines) -> Result<Option<String>, TaskError> {
     let mut state = lines
         .state
         .lock()
@@ -77,4 +75,47 @@ pub async fn find(
         lines.check(&mut state).map_err(TaskError::operation)?;
     }
     Ok(state.1.take())
+}
+
+pub async fn find(
+    ctx: &TaskContext,
+    command: ProcessCommand,
+    pattern: &str,
+) -> Result<Option<String>, TaskError> {
+    let lines = Arc::new(matcher(ctx, pattern)?);
+    ctx.exec_with_output(command, lines.clone()).await?;
+    finish(&lines)
+}
+
+#[cfg(all(
+    feature = "android-device-host",
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
+pub(super) async fn find_in_shell(
+    ctx: &TaskContext,
+    mut shell: crate::android_device_host::Shell,
+    pattern: &str,
+) -> Result<Option<String>, TaskError> {
+    use crate::android_device_host::ShellOutput;
+    let lines = matcher(ctx, pattern)?;
+    while let Some(event) = shell.next().await.map_err(TaskError::operation)? {
+        let (stream, bytes) = match event {
+            ShellOutput::Stdout(bytes) => (OutputStream::Stdout, bytes),
+            ShellOutput::Stderr(bytes) => (OutputStream::Stderr, bytes),
+            ShellOutput::Exit(0) => return finish(&lines),
+            ShellOutput::Exit(code) => {
+                return Err(TaskError::Exit {
+                    program: "Android shell".into(),
+                    code: i32::from(code),
+                });
+            }
+        };
+        lines
+            .write(stream, &bytes)
+            .await
+            .map_err(TaskError::operation)?;
+    }
+    Err(TaskError::operation(
+        "The shell did not return an exit status",
+    ))
 }

@@ -111,8 +111,8 @@ sequenceDiagram
 Dropping the final owner terminates the helper during a blocked request.
 
 Explicit async close waits for cleanup and can report an error.
-The proposed automatic path signals the supervisor immediately. The supervisor kills and reaps the owned child independently.
-Measure the disappearance of the child after final drop. Clarify whether the owner also requires reaping before the destructor returns.
+The owner requires the final destructor to kill the child and collect its exit status before it returns.
+The waiting caller receives a closed session error when the pipe closes.
 One dropped clone leaves the session usable while another owning handle remains.
 
 For the initial implementation, propose one active operation per device handle with a bounded queue.

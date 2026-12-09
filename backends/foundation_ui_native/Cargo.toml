@@ -13,6 +13,7 @@ autotests = false
 crate-type = ["lib", "staticlib", "cdylib"]
 
 [features]
+android-device-host = ["dep:jni"]
 storage = ["dep:foundation_db", "dep:serde", "dep:serde_json"]
 tasks = ["dep:foundation_ui_project", "dep:foundation_tasks", "dep:clap", "dep:tempfile", "dep:serde_json", "dep:sha2", "dep:hex", "dep:zip", "dep:plist", "dep:regex", "dep:serde", "dep:toml", "dep:quick-xml", "dep:sha1", "dep:base64", "dep:uuid"]
 bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
@@ -55,6 +56,9 @@ foundation_ui_wire.workspace = true
 foundation_wasm_ui = { path = "../foundation_wasm_ui", optional = true, version = "0.1.14" }
 foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0.12" }
 
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+jni = { workspace = true, optional = true }
+
 [target.'cfg(target_os = "android")'.dependencies]
 ash.workspace = true
 libc.workspace = true
@@ -85,3 +89,8 @@ path = "tests/mod.rs"
 
 [lints]
 workspace = true
+
+[[test]]
+name = "android_device_host"
+path = "tests/android_device_host/mod.rs"
+required-features = ["android-device-host"]

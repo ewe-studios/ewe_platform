@@ -27,5 +27,14 @@ A wire check of the production helper reports separate shell streams and remote 
 The same check transfers 131,072 exact bytes and installs and launches the test application.
 These checks use only the fixture's headless Android emulator.
 
-The Rust session, the two runtimes, and the screen adapter are in implementation verification.
-The Rust build waits for the shared Cargo target.
+The production bridge passes the shell and binary transfer checks through direct and server connections.
+The server check also reads the fixture's screen, taps its button, and observes the changed greeting.
+A focused Rust check drops the production helper while a device shell blocks. It confirms that Rust reaps the process.
+The full Rust integration suite passes five tests on the Apple Silicon Mac with the headless emulator.
+Both runtimes transfer exact bytes and activate the same control through the public `Screen` driver.
+Both runtimes retain the device selection after a forced disconnect.
+The embedded runtime releases a blocked call and keeps the Java Virtual Machine (JVM) available for the next session.
+The helper destructor kills and reaps its child before it returns.
+See `.artefacts/android-device-host/full-rust.log` for the local test receipt.
+
+Linux, Windows, and physical Android devices remain unverified.
