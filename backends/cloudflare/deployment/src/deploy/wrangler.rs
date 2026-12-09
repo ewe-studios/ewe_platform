@@ -19,6 +19,8 @@ use crate::deploy::plan::{
 };
 use crate::deploy::{deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture};
 
+pub use super::wrangler_output::{prepare_wrangler_output, WranglerOutputLimits};
+
 /// The supported fallback deploy adapter.
 ///
 /// `worker_name` goes to the `--name` flag of `status` and `rollback`. When it
@@ -281,9 +283,6 @@ pub fn wrangler_toml_with_build(plan: &DeploymentPlan, build_command: &str) -> S
         "compatibility_date = {}",
         toml_string(&plan.worker.compatibility_date)
     );
-    if !is_wasm_module(&plan.worker.main) {
-        let _ = writeln!(toml, "\n[build]\ncommand = {}", toml_string(build_command));
-    }
     if !plan.routes.is_empty() {
         let routes: Vec<String> = plan
             .routes
@@ -298,6 +297,10 @@ pub fn wrangler_toml_with_build(plan: &DeploymentPlan, build_command: &str) -> S
             })
             .collect();
         let _ = writeln!(toml, "routes = [{}]", routes.join(", "));
+    }
+
+    if !is_wasm_module(&plan.worker.main) {
+        let _ = writeln!(toml, "\n[build]\ncommand = {}", toml_string(build_command));
     }
 
     if let Some(cpu_ms) = plan.worker.cpu_ms {

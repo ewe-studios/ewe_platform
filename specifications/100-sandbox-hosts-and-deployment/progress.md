@@ -82,6 +82,13 @@ Each Worker upload gets a fresh multipart delimiter from the deployment context.
 The shared encoder and the direct Cloudflare upload checks pass on Linux.
 [Cloudflare upload checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48181372791)
 [Shared upload checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48182773697)
+The Rust adapter streams the Wrangler artifact and keeps each module name, format, and byte.
+Six local tests check the artifact reader, its limits, and the top-level route table.
+Strict Rust lint passes for these tests and the adapter.
+The generated sandbox-only project accepts the genuine Wrangler artifact and reaches credential validation.
+The malformed artifact fails at the multipart boundary check. Both runs remove their staging directories.
+[Wrangler route issue](https://github.com/ewe-studios/ewe_platform/issues/1691)
+[Wrangler update strategy issue](https://github.com/ewe-studios/ewe_platform/issues/1697)
 The live deployment and container isolation checks remain pending.
 
 ## Cloudflare Worker crate boundaries

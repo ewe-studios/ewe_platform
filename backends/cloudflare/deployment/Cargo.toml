@@ -72,6 +72,9 @@ workspace = true
 workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+async-fs = "2.3.0"
+futures-lite = { workspace = true }
+multer = "3.1.0"
 foundation_cloudflare_access = { path = "../access", version = "0.1.4", optional = true }
 foundation_cloudflare_accounts = { path = "../accounts", version = "0.1.4", optional = true }
 foundation_cloudflare_ai = { path = "../ai", version = "0.1.4", optional = true }
@@ -354,6 +357,7 @@ workers = ["dep:worker", "dep:js-sys", "dep:wasm-bindgen", "dep:serde", "dep:ser
 zones = ["cloudflare_zones"]
 
 [dev-dependencies]
+toml = { workspace = true }
 # `SimulatedClock` for the clock-injection test (spec 70 feature 134).
 [dev-dependencies.foundation_core]
 path = "../../foundation_core"

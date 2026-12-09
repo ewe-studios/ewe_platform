@@ -50,6 +50,13 @@ The dry-run output omits Durable Object migrations.
 With container rollout disabled, the dry run includes the container name and class.
 Keep the migrations, routes, and secret references in the deployment plan.
 The prepared runtime bundle excludes source map files.
+Stage module data in local files with names that are independent of the logical module names.
+Let the multipart reader process each chunk before it receives more data.
+
+Wrangler can include the provider's default Durable Object code update strategy in the artifact.
+Cloudflare defers this update for up to 300 seconds by default.
+The Rust deployer uses the same default. Check the artifact for the default and reject overrides.
+[Cloudflare code update settings](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
 
 A multipart upload sends named parts within one request. A delimiter separates the parts.
 Module data can contain a fixed delimiter value. Generate a fresh value for each upload.
