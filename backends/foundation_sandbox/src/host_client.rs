@@ -57,7 +57,7 @@ pub(crate) mod https;
 pub use https::{connect_native_https_host, register_native_https_host, NativeHttpsRegistration};
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
-mod enrollment;
+pub(crate) mod enrollment;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub use enrollment::{connect_native_mtls_host, enroll_native_https_host};

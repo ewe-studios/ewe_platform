@@ -28,7 +28,7 @@ Replace the example SSH destination and endpoint. Use the same Linux account tha
 
 ```sh
 ssh -T operator@linux-host.example '"$HOME/.local/bin/ewe_sandbox" invite --endpoint https://192.0.2.24:7070' |
-  ewe_sandbox hosts add https staged
+  ewe_sandbox hosts add staged
 ```
 
 The signed invitation enters standard input. The client saves its verified host and client certificate.

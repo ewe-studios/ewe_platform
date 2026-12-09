@@ -42,6 +42,7 @@ file target/sandbox/agent_sandbox-x86_64
 
 Start with the [operator how-tos](docs/guides/README.md) for direct commands,
 expected output, cleanup, and the verification for each workflow.
+Enroll a named Linux host with `ewe_sandbox hosts add NAME` and a signed invitation on standard input.
 
 The [operator guide](../../docs/sandbox.md) covers the host and driver matrix,
 installation, local and remote use, and security boundaries. Use the

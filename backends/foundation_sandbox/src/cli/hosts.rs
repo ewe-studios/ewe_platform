@@ -15,8 +15,8 @@ use foundation_netio::HttpClientBuilder;
 
 #[cfg(feature = "native-lan")]
 use crate::host_client::{
-    connect_native_https_host, connect_native_mtls_host, enroll_native_https_host,
-    register_native_https_host, NativeHttpsRegistration,
+    connect_native_https_host, connect_native_mtls_host, register_native_https_host,
+    NativeHttpsRegistration,
 };
 use crate::host_client::{
     FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistration, HostRegistry,
@@ -47,9 +47,13 @@ pub struct HostsArgs {
 #[derive(Debug, Subcommand)]
 enum HostsCommand {
     /// Add an existing control plane.
+    #[command(args_conflicts_with_subcommands = true, arg_required_else_help = true)]
     Add {
+        /// Enroll this name from a signed invitation on standard input.
+        #[cfg(feature = "native-lan")]
+        name: Option<HostName>,
         #[command(subcommand)]
-        host: AddHost,
+        host: Option<AddHost>,
     },
 }
 
@@ -92,8 +96,16 @@ pub async fn register(
     args: HostsArgs,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
-    let HostsCommand::Add { host } = args.command;
-    match host {
+    let HostsCommand::Add {
+        #[cfg(feature = "native-lan")]
+        name,
+        host,
+    } = args.command;
+    #[cfg(feature = "native-lan")]
+    if let Some(name) = name {
+        return enroll_from_stdin(ctx, name, limits).await;
+    }
+    match host.ok_or(NamedHostError::CredentialFailure)? {
         AddHost::Cloudflare {
             name,
             endpoint,
@@ -105,28 +117,41 @@ pub async fn register(
             endpoint,
             token_file,
             ca_file,
-        } => {
-            let files = host_files(&ctx)?;
-            match (endpoint, token_file, ca_file) {
-                (None, None, None) => {
-                    let invitation = read_enrollment_stdin(limits.max_error_message).await?;
-                    enroll_native_https_host(ctx, files, name, invitation.expose(), limits).await
-                }
-                (Some(endpoint), Some(token_file), Some(ca_file)) => {
-                    let token = load_token(&token_file, &limits).await?;
-                    let ca_pem = read_ca_file(&ca_file, limits.max_error_message).await?;
-                    let request = NativeHttpsRegistration {
-                        name,
-                        endpoint,
-                        ca_pem,
-                        token,
-                    };
-                    register_native_https_host(ctx, files, request, limits).await
-                }
-                _ => Err(NamedHostError::CredentialFailure),
+        } => match (endpoint, token_file, ca_file) {
+            (None, None, None) => enroll_from_stdin(ctx, name, limits).await,
+            (Some(endpoint), Some(token_file), Some(ca_file)) => {
+                crate::host_client::https::verify_https_endpoint(&endpoint)?;
+                let files = host_files(&ctx)?;
+                let token = load_token(&token_file, &limits).await?;
+                let ca_pem = read_ca_file(&ca_file, limits.max_error_message).await?;
+                let request = NativeHttpsRegistration {
+                    name,
+                    endpoint,
+                    ca_pem,
+                    token,
+                };
+                register_native_https_host(ctx, files, request, limits).await
             }
-        }
+            _ => Err(NamedHostError::CredentialFailure),
+        },
     }
+}
+
+#[cfg(feature = "native-lan")]
+async fn enroll_from_stdin(
+    ctx: Ctx,
+    name: HostName,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError> {
+    let invitation = read_enrollment_stdin(limits.max_error_message).await?;
+    crate::host_client::enrollment::enroll_with_files(
+        ctx.clone(),
+        || host_files(&ctx),
+        name,
+        invitation.expose(),
+        limits,
+    )
+    .await
 }
 
 #[cfg(feature = "native-lan")]
@@ -174,6 +199,7 @@ async fn register_cloudflare(
     token_file: PathBuf,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
+    crate::host_client::https::verify_https_endpoint(&endpoint)?;
     if name.is_local() {
         return Err(NamedHostError::ReservedName);
     }

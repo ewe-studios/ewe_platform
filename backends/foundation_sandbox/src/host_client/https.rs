@@ -63,7 +63,7 @@ pub(super) async fn connect_https(
     })
 }
 
-pub(super) fn verify_https_endpoint(endpoint: &str) -> Result<(), NamedHostError> {
+pub(crate) fn verify_https_endpoint(endpoint: &str) -> Result<(), NamedHostError> {
     let invalid_endpoint = || NamedHostError::TransportFailure {
         reason: "the control plane needs an HTTPS address without embedded credentials".to_string(),
     };

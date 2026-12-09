@@ -22,12 +22,13 @@ Replace the example destination and endpoint.
 
 ```sh
 ssh -T operator@linux-host.example '"$HOME/.local/bin/ewe_sandbox" invite --endpoint https://192.0.2.24:7070' |
-  ewe_sandbox hosts add https linux-host
+  ewe_sandbox hosts add linux-host
 ```
 
 The signed invitation permits one enrollment and expires after ten minutes by default.
 Keep the invitation in this pipe and out of shell history, messages, and logs.
 The client creates its private key and stores the certificate in its private registry.
+The explicit `hosts add https linux-host` form also accepts the signed invitation.
 
 ```sh
 ewe_sandbox list --host linux-host

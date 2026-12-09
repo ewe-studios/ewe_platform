@@ -428,3 +428,86 @@ fn serve_network_flags_refuse_ambiguous_arguments_and_token_only_mode() {
     assert_eq!(output.status.code(), Some(64), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stderr).contains("need managed TLS"));
 }
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn hosts_add_rejects_invalid_input_before_creating_the_registry() {
+    use std::io::Write as _;
+    use std::process::Stdio;
+
+    let registry = std::env::temp_dir().join(format!("ewe-host-invalid-{}", std::process::id()));
+    assert!(!registry.exists());
+    for args in [
+        vec!["hosts", "add", "native-host"],
+        vec!["hosts", "add", "https", "native-host"],
+    ] {
+        let mut child = Command::new(UNIFIED)
+            .args(args)
+            .env("EWE_SANDBOX_REGISTRY_DIR", &registry)
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("run host registration");
+        child
+            .stdin
+            .take()
+            .expect("test input")
+            .write_all(b"invalid-invitation\n")
+            .expect("write the test input");
+        let output = child.wait_with_output().expect("registration exits");
+        assert!(!output.status.success(), "{output:?}");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(error.contains("invitation is invalid"), "{error}");
+        assert!(!registry.exists());
+    }
+    for mode in ["https", "cloudflare"] {
+        let mut args = vec![
+            "hosts",
+            "add",
+            mode,
+            "native-host",
+            "--endpoint",
+            "http://127.0.0.1:65535",
+            "--token-file",
+            "missing-token",
+        ];
+        if mode == "https" {
+            args.extend(["--ca-file", "missing-ca"]);
+        }
+        let output = Command::new(UNIFIED)
+            .args(args)
+            .env("EWE_SANDBOX_REGISTRY_DIR", &registry)
+            .output()
+            .expect("run explicit registration");
+        assert!(!output.status.success(), "{output:?}");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(error.contains("needs an HTTPS address"), "{error}");
+        assert!(!registry.exists());
+    }
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn hosts_add_rejects_mixed_registration_modes() {
+    for args in [
+        vec![
+            "hosts",
+            "add",
+            "native-host",
+            "--endpoint",
+            "https://localhost",
+        ],
+        vec!["hosts", "add", "native-host", "https", "other-host"],
+        vec![
+            "hosts",
+            "add",
+            "https",
+            "native-host",
+            "--token-file",
+            "token",
+        ],
+    ] {
+        let output = invoke(UNIFIED, &args);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+    }
+}

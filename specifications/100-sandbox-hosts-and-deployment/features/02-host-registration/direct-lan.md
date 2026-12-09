@@ -112,3 +112,54 @@ then it explains how to supply that endpoint explicitly.
 Given a network listener with a single selected driver,
 when the client creates a sandbox without a driver argument,
 then the service uses the selected driver.
+
+## Secure registration by default
+
+Use `ewe_sandbox hosts add dark-tower` to enroll the native host from a signed invitation on standard input.
+Keep the explicit certificate and token mode encrypted.
+Reject a plaintext network endpoint before sending credentials or saving a host.
+Preserve existing registrations and the existing explicit registration syntax.
+Omitting the transport word changes only command parsing.
+
+## Select a secure transport after enrollment
+
+Mutual Transport Layer Security (mTLS) authenticates the enrolled client and the registered server.
+Hypertext Transfer Protocol (HTTP) carries the sandbox calls.
+The enrollment connection provides an authenticated starting point.
+Each peer reports its supported secure transports over the authenticated connection.
+Each advertised endpoint must authenticate the same registered host.
+The client router selects from the shared capabilities and available routes.
+Prefer HTTP/3 over QUIC, then HTTP/2 over TLS, then HTTP/1.1 over TLS by default.
+This preference does not assert that one protocol is fastest on every network.
+Preserve client certificate requirements and server verification on every managed connection.
+The explicit bearer mode retains its configured trust and authorization requirements.
+
+A bounded connection attempt can fall back when the network blocks a transport or the peer cannot negotiate it.
+An invalid certificate, changed identity, or authorization rejection stops the operation.
+Select the connection before submitting a command that can change state.
+If delivery becomes uncertain after submission, report that outcome unless the operation supports safe replay.
+
+```gherkin
+Scenario: Select a shared secure transport
+  Given an enrolled client and host advertise all three secure transports
+  When the client connects and executes a named command
+  Then the peers select HTTP/3 when it is reachable
+  And the client verifies the registered host and presents its enrolled identity
+
+Scenario: Use an available secure transport
+  Given the route blocks QUIC and both peers support HTTP/2
+  When the client connects
+  Then the command uses HTTP/2 with mutual authentication
+  When only HTTP/1.1 over TLS is available
+  Then the command succeeds with the same registered identity
+
+Scenario: Reject an identity failure
+  Given a candidate endpoint presents an unexpected certificate
+  When the client connects
+  Then the client reports the authentication failure and sends no command
+
+Scenario: Prevent duplicate execution
+  Given the host may have received a create request before the connection failed
+  When the router considers another connection
+  Then it cannot submit a duplicate create without a verified replay guarantee
+```

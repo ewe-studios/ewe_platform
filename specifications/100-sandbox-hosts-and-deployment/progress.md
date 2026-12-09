@@ -342,3 +342,11 @@ All 575 operator integration tests pass with four test threads.
 The package extracts one operator and checks its relative file name.
 Archive and help fixtures pass. The Windows hosted rerun remains open.
 [Windows package issue](https://github.com/ewe-studios/ewe_platform/issues/1729)
+
+### Secure registration command
+
+A fresh Linux registry accepts a signed invitation with `hosts add NAME`.
+A separate process lists the host by its saved name using mutual Transport Layer Security.
+The explicit native registration command passes the same test.
+Malformed input and plaintext explicit addresses fail before the registry is created.
+The disposable listener and registry are removed.

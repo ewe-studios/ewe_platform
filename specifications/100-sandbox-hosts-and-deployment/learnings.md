@@ -248,3 +248,9 @@ Image tests use the test context to make unique work directories.
 
 Shell tools on Windows can print different forms of the same absolute path.
 Compare paths inside the extracted package and report errors from operator help.
+
+### Registration before writing local state
+
+The short command and explicit managed command use the same enrollment function.
+Validate the invitation and its secure origin before the command opens its registry.
+Check explicit bearer endpoints before reading the token file.

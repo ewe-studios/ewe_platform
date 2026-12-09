@@ -41,14 +41,28 @@ pub async fn enroll_native_https_host<F>(
 where
     F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
 {
-    let registry = FileHostRegistry::new(&ctx, files.clone());
-    require_new_host(&registry, &name).await?;
+    enroll_with_files(ctx, || Ok(files), name, invitation, limits).await
+}
+
+pub(crate) async fn enroll_with_files<F>(
+    ctx: Ctx,
+    files: impl FnOnce() -> Result<F, NamedHostError>,
+    name: HostName,
+    invitation: &str,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError>
+where
+    F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
+{
     if invitation.len() > limits.max_error_message {
         return Err(NamedHostError::InvalidEnrollmentInvitation);
     }
     let invite = EnrollmentInvite::verify(invitation, &ctx)
         .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?;
     verify_https_endpoint(&invite.endpoint)?;
+    let files = files()?;
+    let registry = FileHostRegistry::new(&ctx, files.clone());
+    require_new_host(&registry, &name).await?;
 
     let (key, response) = request_certificate(&ctx, &invite, &name, invitation, &limits).await?;
     let key_pem = key.to_pem();
