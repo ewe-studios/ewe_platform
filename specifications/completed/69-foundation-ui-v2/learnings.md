@@ -2219,3 +2219,8 @@ Run public checks in a separate workflow with read-only permissions.
 The publisher verifies the signatures with a temporary GnuPG home.
 GnuPG warns about the directory permissions. The recovery completes.
 [GnuPG permissions issue](https://github.com/ewe-studios/ewe_platform/issues/1295)
+
+## Todo application router
+
+The application now stores a shared router.
+The route setup helper uses that type and keeps the same public paths and handlers.

@@ -2988,3 +2988,10 @@ The Swift package tag points to the approved package revision.
 Both hosted starter jobs stop during tool setup.
 The public verification workflow provides a separate run for these checks.
 [Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/native-ui-v0.1.2) · [Recovery run](https://github.com/ewe-studios/ewe_platform/actions/runs/46159654050) · [Starter issue](https://github.com/ewe-studios/ewe_platform/issues/1297)
+
+## Todo server route registration
+
+The Todo server registers its routes through the shared application router.
+The Linux server build and nine tests pass after browser preparation with the pinned WebAssembly binding tool.
+The hosted Android example run remains open.
+[Todo route registration issue](https://github.com/ewe-studios/ewe_platform/issues/1718)
