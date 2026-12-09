@@ -193,54 +193,19 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         host.config = Arc::new(config);
         scoped.store(host.clone());
         #[cfg(target_os = "macos")]
-        if selected == InstallDriver::Krun && !args.check {
-            let before = driver.probe(scoped.clone()).await;
-            if before
-                .checks
-                .iter()
-                .any(|check| check.name == "libkrun" && !check.ok)
-            {
-                let result = if let Some(brew) = tools.find("brew") {
-                    tools
-                        .run(
-                            task,
-                            &host,
-                            &stage,
-                            brew,
-                            vec!["install".into(), "libkrun".into()],
-                        )
-                        .await
-                        .map(|_| ())
-                } else {
-                    Err(failure(
-                        "install Homebrew, then retry to install its libkrun package",
-                    ))
-                };
-                if let Err(error) = result {
-                    errors.push(error.to_string());
-                }
-            }
-        }
-        #[cfg(target_os = "macos")]
-        if let Some(path) = host
-            .config
-            .krun_runner_path
-            .as_ref()
-            .filter(|_| selected == InstallDriver::Krun)
-        {
-            let args = vec![
-                "--verify".into(),
-                "--strict".into(),
-                path.display().to_string(),
-            ];
-            if let Err(error) = tools
-                .run(task, &host, &stage, "/usr/bin/codesign".into(), args)
-                .await
-            {
-                errors.push(format!(
-                    "the libkrun runner signature is invalid. Install the signed package. {error}"
-                ));
-            }
+        if selected == InstallDriver::Krun {
+            errors.extend(
+                prepare_krun(
+                    task,
+                    &host,
+                    &stage,
+                    &tools,
+                    args.check,
+                    driver.as_ref(),
+                    &scoped,
+                )
+                .await,
+            );
         }
         let report = driver.probe(scoped).await;
         print_report(task, &report).await?;
@@ -271,6 +236,63 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     result?;
     cleanup?;
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+async fn prepare_krun(
+    task: &TaskContext,
+    host: &SandboxHost,
+    stage: &Path,
+    tools: &system::SystemTools,
+    check: bool,
+    driver: &dyn crate::shared::driver::SandboxDriver,
+    ctx: &foundation_context::Ctx,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    if !check {
+        let before = driver.probe(ctx.clone()).await;
+        if before
+            .checks
+            .iter()
+            .any(|check| check.name == "libkrun" && !check.ok)
+        {
+            let result = if let Some(brew) = tools.find("brew") {
+                tools
+                    .run(
+                        task,
+                        host,
+                        stage,
+                        brew,
+                        vec!["install".into(), "libkrun".into()],
+                    )
+                    .await
+                    .map(|_| ())
+            } else {
+                Err(failure(
+                    "install Homebrew, then retry to install its libkrun package",
+                ))
+            };
+            if let Err(error) = result {
+                errors.push(error.to_string());
+            }
+        }
+    }
+    if let Some(path) = &host.config.krun_runner_path {
+        let args = vec![
+            "--verify".into(),
+            "--strict".into(),
+            path.display().to_string(),
+        ];
+        if let Err(error) = tools
+            .run(task, host, stage, "/usr/bin/codesign".into(), args)
+            .await
+        {
+            errors.push(format!(
+                "the libkrun runner signature is invalid. Install the signed package. {error}"
+            ));
+        }
+    }
+    errors
 }
 
 #[cfg(all(feature = "images", any(target_os = "linux", target_os = "macos")))]

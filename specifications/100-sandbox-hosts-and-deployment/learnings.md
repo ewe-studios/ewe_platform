@@ -209,3 +209,11 @@ The existing read and write readiness paths still park while the peer is busy.
 Driver selection now checks an explicit kernel before it creates a sandbox record.
 Docker refuses a custom kernel. Firecracker and libkrun use their existing kernel resolvers.
 The automatic selection loop can try the next compatible driver when a required kernel is unavailable.
+
+## Installer feature boundaries
+
+
+The installer profile can run without the image store feature.
+The release image preparation method must use the same feature limits as its caller.
+The installer test sets the catalog field only when the build includes that field.
+The local installer calls a separate macOS libkrun preparation function.

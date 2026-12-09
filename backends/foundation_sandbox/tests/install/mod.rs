@@ -141,7 +141,8 @@ fn native_installer_rejects_build_tools_with_libkrun() {
         driver: Some(InstallDriver::Krun),
         check: true,
         build_tools: true,
-        ..LocalInstall::default()
+        #[cfg(feature = "images")]
+        release_catalog: None,
     });
     let error = futures::executor::block_on(run(&task, request))
         .expect_err("the unsupported driver combination fails before acquiring tools");

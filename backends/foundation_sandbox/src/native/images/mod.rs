@@ -517,7 +517,7 @@ impl ImageStore {
         Ok((store.join("rootfs.ext4"), manifest))
     }
 
-    #[cfg(feature = "installer-runtime")]
+    #[cfg(all(feature = "installer-runtime", feature = "images"))]
     pub(crate) async fn prepare_release_image(
         &self,
         artifact: &Path,

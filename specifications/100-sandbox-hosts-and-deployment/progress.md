@@ -283,3 +283,13 @@ The unpack test passes ten repeats with explicit input shutdown.
 The earlier input pipe stalls in one of five isolated repeats.
 [Unpack input shutdown](https://github.com/ewe-studios/ewe_platform/issues/1711)
 [Kernel selection preflight](https://github.com/ewe-studios/ewe_platform/issues/1713)
+
+## Installed package checks
+
+
+The integrated Linux installer profile exposed three strict Clippy errors.
+The repair keeps the staged release image support in the image feature profile.
+[Installer profile checks](https://github.com/ewe-studios/ewe_platform/issues/1714)
+
+Strict Linux Clippy and all nine focused installer tests pass.
+Hosted macOS validation remains open.
