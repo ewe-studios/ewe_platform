@@ -45,6 +45,8 @@ pub mod probe;
 #[cfg(feature = "control")]
 pub mod record;
 #[cfg(feature = "control")]
+pub mod run;
+#[cfg(feature = "control")]
 pub mod service;
 #[cfg(feature = "control")]
 pub mod slave_client;

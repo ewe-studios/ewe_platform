@@ -22,6 +22,7 @@ mod properties;
 mod record_writer;
 mod restore;
 mod rpc;
+mod run;
 mod service_create;
 mod sim_driver;
 mod stop;

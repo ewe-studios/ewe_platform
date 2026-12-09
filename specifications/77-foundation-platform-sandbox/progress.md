@@ -1549,3 +1549,14 @@ The second Python service still responds after the first guest stops.
 [Firecracker boot proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48174605294/job/147874418323)
 The library test rejects a negative frame check interval with the full operator feature set.
 [Typed helper verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48179125400)
+
+## Typed sandbox run
+
+The public `SandboxRun` creates a sandbox and executes one command with a typed stream.
+It reports startup and cleanup failures separately. A command exit stops the sandbox.
+A failed command startup or a caller abort kills it.
+Three external library tests pass. The host command uses the same lifecycle.
+The hosted Linux command starts the static guest twice.
+The first run returns the expected text. The second preserves program exit code `7`.
+Both run directories disappear.
+[Typed run and Firecracker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48190172752)
