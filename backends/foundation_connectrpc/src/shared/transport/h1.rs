@@ -177,10 +177,10 @@ impl H1Transport {
     #[cfg(target_family = "wasm")]
     fn open_fixed(
         &self,
-        request: RequestDescriptor,
-        body: Bytes,
+        request: &RequestDescriptor,
+        body: &Bytes,
     ) -> Result<TransportStream, TransportError> {
-        let (url_str, method, headers) = Self::request_parts(&request);
+        let (url_str, method, headers) = Self::request_parts(request);
         let body = if body.is_empty() {
             SendSafeBody::None
         } else {
@@ -193,7 +193,50 @@ impl H1Transport {
             .headers(headers)
             .body(body)
             .build();
-        self.start(prepared, Arc::new(ClosedSendBody))
+        #[cfg(feature = "wasm-fetch")]
+        {
+            Ok(self.fetch_in_request(prepared))
+        }
+        #[cfg(not(feature = "wasm-fetch"))]
+        {
+            self.start(prepared, Arc::new(ClosedSendBody))
+        }
+    }
+
+    /// Let the response consumers drive Fetch in the current Worker request.
+    #[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
+    fn fetch_in_request(&self, request: PreparedRequest) -> TransportStream {
+        use futures::{channel::oneshot, stream, FutureExt, TryStreamExt};
+
+        let client = Arc::clone(&self.client);
+        let (publish_body, receive_body) = oneshot::channel();
+        let head = async move {
+            let response = client
+                .send_async(request)
+                .await
+                .map_err(http_to_transport_error)?;
+            let (status, headers, body) = response.into_async_parts();
+            drop(publish_body.send(body));
+            Ok((status, headers))
+        }
+        .shared();
+        let body_head = head.clone();
+        let body = stream::once(async move {
+            body_head.await?;
+            let body = receive_body.await.map_err(|_| TransportError::Canceled)?;
+            Ok(body
+                .map_ok(Bytes::from)
+                .map_err(|error| TransportError::Connect(Arc::from(error))))
+        })
+        .try_flatten();
+        let (trailer_tx, trailers) = Pipe::with_depth(1);
+        let _ = trailer_tx.close();
+        TransportStream {
+            send_body: Arc::new(ClosedSendBody),
+            head: Box::pin(stream::once(head)),
+            recv_body: Box::pin(body),
+            trailers,
+        }
     }
 }
 
@@ -274,7 +317,7 @@ impl Transport for H1Transport {
         request: RequestDescriptor,
         body: Bytes,
     ) -> Result<TransportStream, TransportError> {
-        self.open_fixed(request, body)
+        self.open_fixed(&request, &body)
     }
 
     #[cfg(not(target_family = "wasm"))]

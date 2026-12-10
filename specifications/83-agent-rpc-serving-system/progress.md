@@ -17,7 +17,7 @@ first, then `LEARNINGS.md` (the handoff guide at the top) before touching code._
 | 03 — agent RPC core | ✅ 4/4 | branch `spec83/f03-agent-rpc-core` |
 | 04 — native host and DST | 🔎 T17 and T18 done; pull request #909 open. The DST harness uses a scripted registry until #908 part (b) lands | `c9e6f1c85` |
 | 05 — Worker host and web client | 🔎 T20, T21, T22 and T26 done; pull request #990 | `973562c5d` |
-| 06 — Cloudflare host | 🔎 T4, T5 and T6 done; in pull request #1009 | `056c7ea74` |
+| 06 — Cloudflare host | 🔎 Local native transport and registrar TCP receipt verified. Hosted protocol and public routing evidence remains open. | [Acceptance receipts](#feature-06-acceptance-receipts) |
 | 07 — pluggable agent RPC landing | ✅ landed (#126 on master); T0 complete | — |
 | 08 — key protection at rest | 🔎 K1 to K6 done, the `keys` commands wired; pull request #993 | `b5cddb07b` |
 
@@ -350,3 +350,22 @@ The observed response does not identify which ingress or account rule refused th
 The provider lookup confirms all disposable Workers are absent.
 
 [Open ingress issue #1813](https://github.com/ewe-studios/ewe_platform/issues/1813)
+
+## Feature 06 acceptance receipts
+
+- T4. The deployed Spec92 sandbox demo streamed Workers AI answers on the Worker and Durable Object paths.
+  The local Spec83 two-owner test streamed a mock provider reply through Connect.
+  Neither receipt proves both Connect and gRPC-Web on the deployed Spec83 thin Worker.
+- T5. The deployed Spec92 demo used the guest service relay to reach a native model container.
+  The exact local Spec83 Workerd test uses the generated agent client and the native model server.
+  A direct JavaScript Fetch reads the real server's capabilities.
+  Two concurrent remote requests return a typed stream with clean completion and a typed `not_found`, respectively.
+  The test uses a deterministic loopback model provider and removes the native host.
+  Public remote model selection and same-name isolation with two authenticated owners remain open.
+- T7. The exact integration build runs the native registrar as a container supervisor.
+  A version 2 manifest starts `ai_agentrpc serve`, and the TCP startup and readiness probes pass.
+  `GetCapabilities` returns the declared model on the container's loopback port.
+  The registrar exits successfully and the test removes the network-isolated container.
+  The current native manifest supports one TCP listener. The earlier dual-listener requirement remains open.
+
+[Spec92 deployed and manifest receipts](../92-sandbox-and-agent-rpc-closure/progress.md) · [Workerd transport issue #1830](https://github.com/ewe-studios/ewe_platform/issues/1830)

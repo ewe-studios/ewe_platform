@@ -653,14 +653,8 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         let exchange =
             self.build_streaming_exchange(&spec, headers, transport_stream, &call_ctx)?;
 
-        // Spawn reader/writer tasks.
-        spawn_reader_writer(
-            exchange.reader_task,
-            exchange.writer_task,
-            call_ctx.cancel_signal(),
-        )?;
-
-        let (mut sender, mut receiver) = exchange.conn.split();
+        let (mut sender, mut receiver) =
+            start_server_exchange(exchange, fixed_body.is_some(), call_ctx.cancel_signal())?;
 
         if fixed_body.is_some() {
             // The body went out with the open; dropping the sender half-closes
@@ -2051,6 +2045,70 @@ fn split_grpc_web_unary(body: &Bytes) -> ConnectResult<(Bytes, SimpleHeaders)> {
         offset = end;
     }
     Ok((message, trailers))
+}
+
+fn start_server_exchange(
+    exchange: ClientExchange,
+    fixed_body: bool,
+    cancel: &CancelSignal,
+) -> ConnectResult<(Box<dyn ClientSender>, Box<dyn ClientReceiver>)> {
+    let (sender, receiver) = exchange.conn.split();
+    #[cfg(not(all(target_family = "wasm", feature = "wasm-fetch")))]
+    let _ = fixed_body;
+    #[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
+    if fixed_body {
+        // Sending is already complete. Drive the response on its caller's
+        // request, which owns Fetch and response body reads on a Worker.
+        return Ok((
+            sender,
+            Box::new(RequestReceiver {
+                reader: Some(Box::pin(until_cancelled(exchange.reader_task, cancel.clone()))),
+                receiver,
+            }),
+        ));
+    }
+    spawn_reader_writer(exchange.reader_task, exchange.writer_task, cancel)?;
+    Ok((sender, receiver))
+}
+
+#[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
+struct RequestReceiver {
+    reader: Option<BoxFuture<'static, ConnectResult<()>>>,
+    receiver: Box<dyn ClientReceiver>,
+}
+
+#[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
+async fn read_in_request<T>(
+    reader: &mut Option<BoxFuture<'static, ConnectResult<()>>>,
+    receive: BoxFuture<'_, ConnectResult<T>>,
+) -> ConnectResult<T> {
+    let Some(active) = reader.as_mut() else {
+        return receive.await;
+    };
+    match futures::future::select(receive, active).await {
+        futures::future::Either::Left((result, _)) => result,
+        futures::future::Either::Right((_, receive)) => {
+            // The protocol reader publishes its terminal outcome through the
+            // response pipe, after any frames already sent to that pipe.
+            *reader = None;
+            receive.await
+        }
+    }
+}
+
+#[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
+impl ClientReceiver for RequestReceiver {
+    fn receive(&mut self) -> BoxFuture<'_, ConnectResult<Option<Bytes>>> {
+        Box::pin(read_in_request(&mut self.reader, self.receiver.receive()))
+    }
+
+    fn response_headers(&mut self) -> BoxFuture<'_, ConnectResult<&SimpleHeaders>> {
+        Box::pin(read_in_request(&mut self.reader, self.receiver.response_headers()))
+    }
+
+    fn response_trailers(&mut self) -> BoxFuture<'_, ConnectResult<&SimpleHeaders>> {
+        Box::pin(read_in_request(&mut self.reader, self.receiver.response_trailers()))
+    }
 }
 
 /// Spawn the reader and writer tasks on the valtron pool.

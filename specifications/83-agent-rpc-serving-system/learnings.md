@@ -15,3 +15,26 @@ The example gate returns HTTP 401 for an unauthorized request.
 The error response from the outer path carried no gate marker.
 Read only the first 256 error bytes and record the known markers.
 Keep both example rows open until the authorized ingress returns the expected stream.
+
+## Feature 06 model transport and registrar
+
+The request-scoped Workerd Fetch control reached the native model server.
+The previous generated agent client hung before its first outbound request.
+A diagnostic executor poll produced an outbound request but did not deliver the model event.
+The repair keeps the Fetch response and the protocol reader within the calling request.
+It preserves bounded body flow, terminal status and ownership of the transport on drop.
+
+The Worker model list contains typed provider names, model identifiers and secret references.
+The older remote agent helper reads a deployment URL and optional bearer secret.
+Its public Worker entry does not select or call the helper.
+Evidence for direct remote transport does not establish public owner isolation.
+
+The current manifest selects one native listener and one security policy.
+The local registrar test uses the supported private TCP loopback policy.
+The deployed model demo also declares a loopback service rather than a public container listener.
+
+The request cancellation test returns the typed canceled status after the first frame.
+The next Fetch succeeds on the same host.
+All 28 ConnectRPC WebAssembly integration cases pass in both Workerd and Chromium.
+The optional strict WebAssembly profile has a separate lint repair.
+[ConnectRPC WebAssembly lint issue #1832](https://github.com/ewe-studios/ewe_platform/issues/1832)
