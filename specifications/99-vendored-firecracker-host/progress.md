@@ -419,3 +419,24 @@ A separate Linux host installed the exact staged packages and catalog with Cargo
 It booted libkrun and the Firecracker 6.1.155 guest.
 It built the guide program from its Sandboxfile and booted the resulting image.
 Both guest drivers stopped and left no test jail or child control group.
+
+### Production package and installed boot verification
+
+The nonpublishing workflow passed on commit `43cdf55350e82f01b094c8d841f4b66a0a79e3ea`.
+It built packages for Linux x86-64, Linux Arm64, macOS Arm64, and Windows x86-64.
+It assembled the version 3 catalog with four image archives and four kernel archives.
+The catalog checksum is `1022633964c25c5b0dc758bf701e782770f497333a5b4abea009042d08c5cdc4`.
+[Nonpublishing release workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/48548562287)
+
+The installed Linux x86-64 operator verified both drivers.
+The libkrun guest returned `libkrun-guest`.
+Firecracker returned Linux `6.1.155` and `release-guest` from a jailed guest.
+The installed operator built an image with a Sandboxfile `ADD` step.
+The built guest returned `Hello from your program.`.
+[Installed boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/48548562287/job/149205942564)
+
+A separate local run installed the same archive and catalog with Cargo and rustup unavailable.
+It repeated both driver checks and the Sandboxfile check.
+The local test removed its private jail and control group.
+The staged macOS install passed signature verification and opened `ewe_sandbox` from a new Zsh session.
+This workflow did not publish a release.

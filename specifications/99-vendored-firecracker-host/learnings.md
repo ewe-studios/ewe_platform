@@ -288,3 +288,10 @@ The packaged Linux operator uses verified guest and kernel archives.
 Its normal install needs the host runtime tools, including the ext4 file system utility.
 The optional source example builds a guest program and requires an Ubuntu AMD64 toolchain.
 The installed-boot workflow needs the normal install.
+
+### Separate runtime checks from build prerequisites
+
+The package build can use Cargo to build release artifacts.
+The installed runtime check uses the packaged binary and the verified catalog.
+An isolated host check masks Cargo and rustup before it installs either runtime.
+Both drivers and a sandbox image build work with staged release artifacts in that environment.
